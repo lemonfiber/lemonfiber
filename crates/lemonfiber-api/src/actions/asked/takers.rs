@@ -147,6 +147,7 @@ pub const TAKES_AGREEMENT: &[&str] = &[
     "migrate-adopt",
     "migrate-beside",
     "migrate-import",
+    "playback-stats-forget",
     "uninstall",
     "quality-set",
     "quality-upgrade",

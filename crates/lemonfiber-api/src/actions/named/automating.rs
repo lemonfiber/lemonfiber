@@ -1,6 +1,6 @@
 //! The acts on the automations a stack runs beside its services: a cross-seed pass and its
 //! proof, an announce watcher's filters read again, a line replayed and its proof, a
-//! backfill of playback statistics asked and their proof, a library cleanup plan drawn,
+//! backfill of playback statistics asked, their proof and the viewing history deleted, a library cleanup plan drawn,
 //! applied and proved, the metrics dashboards written again and the pipeline proved, and a
 //! member's own viewing history hidden or shown again.
 
@@ -12,7 +12,7 @@ use lemonfiber_core::app::{
 use super::{Arguments, Refused};
 
 /// Every act on an automation.
-const ABOUT: [&str; 13] = [
+const ABOUT: [&str; 14] = [
     "cross-seed-search",
     "cross-seed-prove",
     "announce-reload",
@@ -20,6 +20,7 @@ const ABOUT: [&str; 13] = [
     "announce-prove",
     "playback-stats-backfill",
     "playback-stats-prove",
+    "playback-stats-forget",
     "cleanup-plan",
     "cleanup-apply",
     "cleanup-prove",
@@ -47,6 +48,9 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     Ok(Command::Automations(match action {
         "playback-stats-backfill" => Automating::PlaybackStats(PlaybackStatsAction::Backfill),
         "playback-stats-prove" => Automating::PlaybackStats(PlaybackStatsAction::Prove),
+        "playback-stats-forget" => Automating::PlaybackStats(PlaybackStatsAction::Forget {
+            confirm: given.confirm,
+        }),
         "cleanup-plan" => Automating::Cleanup(CleanupAction::Plan),
         "cleanup-apply" => Automating::Cleanup(CleanupAction::Apply {
             id: given.id.ok_or_else(|| missing("id"))?,

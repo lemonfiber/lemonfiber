@@ -75,6 +75,7 @@ pub const OFFERED: &[&str] = &[
     "announce-prove",
     "playback-stats-backfill",
     "playback-stats-prove",
+    "playback-stats-forget",
     "cleanup-plan",
     "cleanup-apply",
     "cleanup-prove",

@@ -195,12 +195,6 @@ async fn written(
         .await?;
     }
     let unsettled = followed(ctx, changing).await;
-    if changing
-        .get(super::own::MEMBER_HISTORY)
-        .is_some_and(|value| !value.is_none_or(crate::config::reads_as_on))
-    {
-        crate::automations::turned_off(ctx)?;
-    }
     let seeded = if changing.contains_key(crate::plex_link::SETTING) {
         Box::pin(crate::seed::run::seeded(ctx, false)).await.ok()
     } else {

@@ -555,6 +555,14 @@ fn each_playback_stats_command_reaches_the_core_as_its_action() {
             PlaybackStatsAction::Backfill,
         ),
         (PlaybackStatsCommand::Prove, PlaybackStatsAction::Prove),
+        (
+            PlaybackStatsCommand::Forget { confirm: true },
+            PlaybackStatsAction::Forget { confirm: true },
+        ),
+        (
+            PlaybackStatsCommand::Forget { confirm: false },
+            PlaybackStatsAction::Forget { confirm: false },
+        ),
         (PlaybackStatsCommand::Record, PlaybackStatsAction::Record),
     ] {
         assert_eq!(

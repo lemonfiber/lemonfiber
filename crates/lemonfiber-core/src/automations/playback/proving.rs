@@ -52,12 +52,13 @@ pub(super) fn held(ctx: &Ctx, recorder: &Recorder, sessions: &[Streaming]) -> Ca
     let now = sessions
         .iter()
         .find(|session| session.session == last.session);
-    let agrees = |account: &str, item: &str| {
-        play.account.as_deref().is_none_or(|held| held == account)
-            && play.item.as_ref().is_none_or(|held| held.id == item)
+    let agrees = |account: Option<&str>, item: Option<&str>| {
+        same(play.account.as_deref(), account)
+            && same(play.item.as_ref().map(|held| held.id.as_str()), item)
     };
-    let held_then = agrees(&last.account, &last.item);
-    let held_now = now.is_none_or(|said| agrees(&said.account, &said.item.id));
+    let held_then = agrees(last.account.as_deref(), last.item.as_deref());
+    let held_now =
+        now.is_none_or(|said| agrees(Some(said.account.as_str()), Some(said.item.id.as_str())));
     if held_then && held_now {
         Came::Working
     } else {
@@ -65,6 +66,11 @@ pub(super) fn held(ctx: &Ctx, recorder: &Recorder, sessions: &[Streaming]) -> Ca
             why: DISAGREES.to_owned(),
         }
     }
+}
+
+/// Whether what is kept is what was said, where both are.
+fn same(kept: Option<&str>, said: Option<&str>) -> bool {
+    kept.zip(said).is_none_or(|(kept, said)| kept == said)
 }
 
 /// Keep what the proof came to, run now.

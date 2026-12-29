@@ -141,7 +141,9 @@ pub const fn answering(command: &Command) -> Answering {
         | Command::Automations(
             Automating::CrossSeed(CrossSeedAction::Search)
             | Automating::Announce(AnnounceAction::Reload | AnnounceAction::Replay { .. })
-            | Automating::PlaybackStats(PlaybackStatsAction::Backfill)
+            | Automating::PlaybackStats(
+                PlaybackStatsAction::Backfill | PlaybackStatsAction::Forget { .. },
+            )
             | Automating::Watched(_),
         ) => {
             Answering::Now
