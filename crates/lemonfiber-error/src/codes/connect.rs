@@ -25,9 +25,9 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "Your own server did not answer from one of the places it has to: this computer, \
-            inside the stack, or the address your household opens. The message says which. \
-            Nothing was changed.",
+        meaning: "Your own server did not answer from one of the places it has to: the computer \
+            lemonfiber runs on, inside the stack, or the address your household opens. The \
+            message says which. Nothing was changed.",
         remedy: "Check that it is on and answers other devices, then connect again.",
         household: fault,
     }
@@ -57,7 +57,8 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "Different servers answered from this computer, from inside the stack or at the \
+        meaning: "Different servers answered from the computer lemonfiber runs on, \
+            from inside the stack or at the \
             address your household opens. Nothing was changed.",
         remedy: "Give an address that opens the same server on every device at home.",
         household: fault,
@@ -165,7 +166,7 @@ codes! {
         status: 500,
         since: "0.20.0",
         meaning: "This computer gave nothing random to make a password from. Nothing was changed.",
-        remedy: "Do this again; if it keeps failing, restart this computer.",
+        remedy: "Do this again; if it keeps failing, restart the computer lemonfiber runs on.",
         household: fault,
     }
     /// Said where an answer names an offer that no longer stands.

@@ -201,7 +201,7 @@ async fn an_answer_too_large_or_not_of_such_a_server_is_refused_and_none_of_it_s
 
         assert_eq!(code, connect::NOT_SUCH_A_SERVER, "{why}");
         assert!(
-            said.contains(why) && said.contains("from this computer"),
+            said.contains(why) && said.contains("from the computer lemonfiber runs on"),
             "{said}"
         );
         assert!(!said.contains("private"), "{said}");
@@ -215,7 +215,7 @@ async fn a_place_it_cannot_be_read_from_is_refused_by_name_and_never_passed_over
     let ctx = machine(&answered, &silent);
     let here = refusal(&ctx, &given(LAN)).await;
     assert!(
-        matches!(&here, Some((connect::UNREACHED, said)) if said.contains("from this computer")),
+        matches!(&here, Some((connect::UNREACHED, said)) if said.contains("from the computer lemonfiber runs on")),
         "{here:?}"
     );
 
