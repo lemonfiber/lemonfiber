@@ -23,6 +23,7 @@ use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
+use crate::doctor::unowned::UnownedCheck;
 use crate::doctor::vpn::{budget_for, Up, VpnCheck};
 use crate::doctor::way_in::{WayIn, WayInCheck};
 use crate::doctor::wiring::WiringCheck;
@@ -387,6 +388,12 @@ pub(super) fn owned(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Defe
             Box::new(OwnedCheck::new(parts)) as Box<dyn Check>
         }
     })
+}
+
+/// Each service that belongs to whoever comes to it first and that lemonfiber does not hold,
+/// each asked who owns it when the check runs.
+pub(super) fn unowned(ctx: &Ctx) -> UnownedCheck {
+    UnownedCheck::new(Arc::new(crate::seed::run::owning::Standings::of(ctx)))
 }
 
 /// Whether every series the media server holds opens onto its seasons, built when it runs.

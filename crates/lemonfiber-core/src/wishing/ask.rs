@@ -10,7 +10,7 @@ pub(super) use telling::said;
 
 use lemonfiber_contract::capabilities::request::intake::Fills;
 
-use super::{not_working, reached, refused, refused_with, titled, Cause, Reached};
+use super::{not_working, reached, refused, refused_with, titled, unanswered, Cause, Reached};
 use crate::app::Ctx;
 use crate::error::codes::wish::{ALREADY_HERE, NOTHING_LEFT, NOT_ITS_SEASON};
 use crate::error::Problem;
@@ -55,7 +55,7 @@ pub(super) async fn asked(
     let detail = titled(ctx, &reached, wish.kind, &wish.id, vouched).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
+        .map_err(|_| unanswered(ctx, Cause::AllowanceUnread))?;
     let unchanged = |outcome, said: &str| AskedReport {
         member: reached.member.name.clone(),
         title: wish.id.clone(),

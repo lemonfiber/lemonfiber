@@ -173,4 +173,17 @@ codes! {
             remedy: "Try again in a moment.",
         },
     }
+    /// Said where the request service stays closed to the household because lemonfiber does
+    /// not hold it yet, and did not answer before anything was asked.
+    NOT_READY = "WISH-16" {
+        severity: Error,
+        status: 503,
+        since: "0.20.0",
+        meaning: "Asking isn't ready yet, so nothing was searched or asked for.",
+        remedy: "Try again a little later.",
+        household: {
+            said: "Asking isn't ready yet. Nothing was searched or asked for.",
+            remedy: "Try again a little later.",
+        },
+    }
 }

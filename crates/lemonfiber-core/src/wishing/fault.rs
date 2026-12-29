@@ -1,14 +1,4 @@
-//! Why asking was not working, kept for the operator and for nobody else.
-//!
-//! **One code per cause, and nothing else.** Every failure a member's search, ask or picture
-//! is refused as `WISH-8` for is one [`Cause`], and each cause is a code of the registry's
-//! `ASKING` family. What is kept is that code, how many times it happened and when last.
-//! An upstream error can carry an address holding a key, a header or the body of an answer,
-//! so none of what it says is read, kept or written anywhere.
-//!
-//! **The member is told what they were told before.** The refusal stays `WISH-8` with its
-//! household sentence; the cause goes only where the operator reads it, which is
-//! `lemonfiber doctor`.
+//! Why asking was not working, kept for the operator as a code of the registry's `ASKING` family.
 
 use std::collections::BTreeMap;
 
@@ -21,10 +11,11 @@ use crate::error::codes::asking::{
     KEPT_NOWHERE, KEPT_UNWRITTEN, LIMITS_UNREAD, LOOKUP_UNANSWERED, MEMBER_UNLINKED,
     PICTURE_UNREACHED, REQUESTS_UNREACHED, SEARCH_UNANSWERED, SERVER_UNREACHED, STACK_UNREAD,
 };
+use crate::error::codes::wish::{NOT_READY, NOT_WORKING};
 use crate::error::{Code, Problem};
 use crate::instant::Instant;
 
-/// What a member's search, ask or picture was refused as `WISH-8` for.
+/// What a member's search, ask or picture was refused as `WISH-8` or `WISH-16` for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Cause {
     /// The stack's description could not be read.
@@ -114,26 +105,39 @@ pub(crate) struct Kept {
 /// Every cause kept, by its code.
 pub(crate) type Faults = BTreeMap<String, Kept>;
 
-/// The refusal as `WISH-8`, with `cause` kept for the operator first, unless this run only
-/// says what it would do.
+/// The refusal as `WISH-8`, with `cause` kept for the operator.
 pub(super) fn not_working(ctx: &Ctx, cause: Cause) -> Box<Problem> {
-    if !ctx.dry_run {
-        let mut faults = kept(ctx);
-        let code = cause.code().as_str().to_owned();
-        let times = faults.get(&code).map_or(0, |was| was.times);
-        faults.insert(
-            code,
-            Kept {
-                times: times.saturating_add(1),
-                last: ctx.stamp(),
-            },
-        );
-        crate::app::record::keep_beside(ctx, ASKING_FAULTS, &faults);
+    noted(ctx, cause);
+    super::refused(NOT_WORKING, "Asking isn't working right now.")
+}
+
+/// The refusal where the request service did not answer before anything was searched or asked
+/// for, with `cause` kept for the operator: as `WISH-16` while it is closed to the household,
+/// and as `WISH-8` otherwise.
+pub(super) fn unanswered(ctx: &Ctx, cause: Cause) -> Box<Problem> {
+    if !crate::seed::run::owning::requests_closed(ctx) {
+        return not_working(ctx, cause);
     }
-    super::refused(
-        crate::error::codes::wish::NOT_WORKING,
-        "Asking isn't working right now.",
-    )
+    noted(ctx, cause);
+    super::refused(NOT_READY, "Asking isn't ready yet.")
+}
+
+/// `cause` kept for the operator, unless this run only says what it would do.
+fn noted(ctx: &Ctx, cause: Cause) {
+    if ctx.dry_run {
+        return;
+    }
+    let mut faults = kept(ctx);
+    let code = cause.code().as_str().to_owned();
+    let times = faults.get(&code).map_or(0, |was| was.times);
+    faults.insert(
+        code,
+        Kept {
+            times: times.saturating_add(1),
+            last: ctx.stamp(),
+        },
+    );
+    crate::app::record::keep_beside(ctx, ASKING_FAULTS, &faults);
 }
 
 /// Every cause kept, or none where nothing is or it cannot be read.

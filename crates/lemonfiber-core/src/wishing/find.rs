@@ -3,7 +3,7 @@
 use futures_util::future::join_all;
 
 use super::place::Place;
-use super::{capitalised, not_working, reached, refused, Cause, Reached};
+use super::{capitalised, not_working, reached, refused, unanswered, Cause, Reached};
 use crate::app::Ctx;
 use crate::error::codes::wish::{CANNOT_FETCH, NOT_A_SEARCH};
 use crate::error::Problem;
@@ -62,7 +62,7 @@ pub(super) async fn found(
     }
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
+        .map_err(|_| unanswered(ctx, Cause::AllowanceUnread))?;
     let mut titles = Vec::new();
     let mut next = Some(place.page);
     for _ in 0..READ_PER_PAGE {
@@ -73,7 +73,13 @@ pub(super) async fn found(
             .requests
             .search(term, &reached.kinds, page)
             .await
-            .map_err(|_| not_working(ctx, Cause::SearchUnanswered))?;
+            .map_err(|_| {
+                if page == place.page {
+                    unanswered(ctx, Cause::SearchUnanswered)
+                } else {
+                    not_working(ctx, Cause::SearchUnanswered)
+                }
+            })?;
         next = read.next.filter(|after| *after > page);
         for title in shown(&reached, read.titles).await {
             if !place.shown.contains(&title.id) {

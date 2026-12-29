@@ -2,7 +2,7 @@
 //! lookup, under the household's policy.
 
 use super::ask::{nothing_left, said, ON_ITS_WAY};
-use super::{capitalised, not_working, reached, refused, searched, Cause};
+use super::{capitalised, not_working, reached, refused, searched, unanswered, Cause};
 use crate::app::Ctx;
 use crate::collected::store::{Ask, Asking, Standing};
 use crate::collected::{Collector, Medium, Unit};
@@ -36,7 +36,7 @@ pub(super) async fn found(
     let (_, curator) = curator_of(ctx, unit).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
+        .map_err(|_| unanswered(ctx, Cause::AllowanceUnread))?;
     let page = curator
         .lookup(unit, term, after)
         .await
@@ -94,7 +94,7 @@ pub(super) async fn asked(
     let candidate = candidate_of(ctx, &curator, unit, reference, vouched).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
+        .map_err(|_| unanswered(ctx, Cause::AllowanceUnread))?;
     let kept = crate::collected::run::every(ctx);
     let left = crate::collected::run::left(
         &kept,

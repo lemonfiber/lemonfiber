@@ -107,8 +107,8 @@ pub struct SecretEntered {
     /// as nobody owns it any more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opened: Vec<crate::seed::Wiring>,
-    /// Each running part the household reaches that belongs to whoever comes to it first and
-    /// that lemonfiber does not hold for certain once it is done.
+    /// Each running part that belongs to whoever comes to it first and that lemonfiber does not
+    /// hold for certain once it is done.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unowned: Vec<crate::model::Unowned>,
     /// Each proof owed a service it starts, with what asking it came to.
@@ -231,8 +231,8 @@ pub struct SettingChange {
     /// as nobody owns it any more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opened: Vec<crate::seed::Wiring>,
-    /// Each running part the household reaches that belongs to whoever comes to it first and
-    /// that lemonfiber does not hold for certain once it is done.
+    /// Each running part that belongs to whoever comes to it first and that lemonfiber does not
+    /// hold for certain once it is done.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unowned: Vec<crate::model::Unowned>,
     /// Each proof owed a service it starts, with what asking it came to.

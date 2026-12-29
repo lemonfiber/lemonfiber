@@ -76,6 +76,16 @@ pub(crate) fn unopened_now(ctx: &Ctx) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
+/// Whether the request service the household asks through is closed to it.
+pub(crate) fn requests_closed(ctx: &Ctx) -> bool {
+    crate::seed::run::managed(ctx).is_some_and(|(_, _, fillers)| {
+        let closed = unopened_now(ctx);
+        crate::app::targets::request_service(&fillers).is_some_and(|speaker| {
+            closed.contains(&fillers.fronted_by(speaker).unwrap_or(speaker).id)
+        })
+    })
+}
+
 /// Each filler of `request.intake` among `fillers`, with the part it stands in front of.
 fn request_services(fillers: &Fillers) -> impl Iterator<Item = (&Filler, &Filler)> {
     fillers

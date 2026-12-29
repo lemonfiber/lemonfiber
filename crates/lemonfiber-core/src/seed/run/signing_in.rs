@@ -14,7 +14,7 @@ use lemonfiber_contract::capabilities::request::intake;
 use super::{handing, owed, tokens, Ctx};
 use crate::app::needing::Needed;
 use crate::app::targets::{MediaServer, Pairing};
-use crate::ports::service::{Credential, Endpoint, Failure, IdentitySource, Requests};
+use crate::ports::service::{Endpoint, Failure, IdentitySource, Requests};
 use crate::seed::{State, Wiring, IDENTITY};
 use crate::wiring::{Filler, Fillers};
 
@@ -216,7 +216,7 @@ impl SigningIn<'_> {
     }
 
     /// The credential the request service reaches the server with after a sign-in.
-    fn handing(&self) -> Box<dyn crate::seed::Handing + '_> {
+    fn handing(&self) -> Box<dyn handing::Keying + '_> {
         handing::handing(
             self.ctx,
             self.fillers,
@@ -259,13 +259,11 @@ impl SigningIn<'_> {
     /// Point the request service at the server under a credential made for it there.
     async fn pointed(&self) -> Result<(), State> {
         let handing = self.handing();
-        if let Some(Credential::ApiKey(key)) = handing.made().await? {
-            let linked = self.requests.link_media_server(&self.at(), &key).await;
-            let kept = handing.kept(linked.is_ok()).await;
-            linked.map_err(|failure| crate::seed::unreached(&failure))?;
-            kept?;
-        }
-        Ok(())
+        let key = handing.key().await?;
+        let linked = self.requests.link_media_server(&self.at(), &key).await;
+        let kept = handing.kept(linked.is_ok()).await;
+        linked.map_err(|failure| crate::seed::unreached(&failure))?;
+        kept
     }
 
     /// The sign-in not made, since the password it would hand over cannot be replaced.

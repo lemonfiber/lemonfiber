@@ -43,8 +43,8 @@ pub struct FirstStart {
     /// as nobody owns it any more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opened: Vec<crate::seed::Wiring>,
-    /// Each running part the household reaches that belongs to whoever comes to it first and
-    /// that lemonfiber does not hold for certain once the start is done.
+    /// Each running part that belongs to whoever comes to it first and that lemonfiber does not
+    /// hold for certain once the start is done.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unowned: Vec<crate::model::Unowned>,
     /// Each part it could not claim, stopped again unless `unstopped` names it.

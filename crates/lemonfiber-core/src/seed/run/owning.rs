@@ -46,7 +46,9 @@ use coded::Coded;
 pub(crate) use installing::{claimed_as_installed, Installing};
 #[cfg(test)]
 pub(crate) use opening::came_to;
-pub(crate) use opening::{followed, recorded_held, shut, unopened, unopened_here, unopened_now};
+pub(crate) use opening::{
+    followed, recorded_held, requests_closed, shut, unopened, unopened_here, unopened_now,
+};
 #[cfg(test)]
 pub(crate) use recording::UNDER;
 pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouched};

@@ -427,9 +427,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(crate::doctor::waking::WakingCheck::new(ctx.clone())),
         Box::new(crate::doctor::waking::ReturnCheck::new(ctx.clone())),
         Box::new(deferring::owned(ctx, manifest)),
-        Box::new(crate::doctor::unowned::UnownedCheck::new(Arc::new(
-            crate::seed::run::owning::Standings::of(ctx),
-        ))),
+        Box::new(deferring::unowned(ctx)),
         Box::new(deferring::gated(ctx, manifest)),
         Box::new(deferring::way_in(ctx, manifest)),
         Box::new(deferring::declined(ctx, manifest)),

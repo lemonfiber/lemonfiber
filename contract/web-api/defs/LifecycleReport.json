@@ -275,7 +275,7 @@
       }
     },
     "unowned": {
-      "description": "Each running part the household reaches that belongs to whoever comes to it first and\nthat lemonfiber does not hold for certain once the start is done.",
+      "description": "Each running part that belongs to whoever comes to it first and that lemonfiber does not\nhold for certain once the start is done.",
       "type": "array",
       "items": {
         "$ref": "Unowned.json"
