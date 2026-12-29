@@ -26,7 +26,7 @@ use super::minted;
 use super::Ctx;
 use crate::app::gating;
 use crate::app::targets::{MediaServer, Pairing};
-use crate::app_keys::GATE_APP;
+use crate::app_keys::{withdrawn, GATE_APP};
 use crate::ports::service::{Admitted, AppKeys, Gated, Gating, PlexLink, Target};
 use crate::seed::{State, Wiring};
 
@@ -241,24 +241,19 @@ async fn minted_into(
 ) -> Result<(), State> {
     let key = minted::mint(client, GATE_APP).await?;
     if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
-        let _ = client.revoke(&key).await;
+        let detail = withdrawn(client, &key, &detail).await;
         return Err(State::Failed { detail });
     }
     let wanted = match wanted(ctx, curators, routed, (client, &key), admitted).await {
         Ok(wanted) => wanted,
         Err(state) => {
-            let _ = client.revoke(&key).await;
-            return Err(state);
+            return Err(minted::unhanded(client, &key, state).await);
         }
     };
     if let Err(failure) = gate.admit(&wanted).await {
-        let _ = client.revoke(&key).await;
-        return Err(State::Failed {
-            detail: format!(
-                "the routes could not be handed to the request gate, so the new key was \
-                 revoked again: {failure}"
-            ),
-        });
+        let why = format!("the request gate would not take the new key: {failure}");
+        let detail = withdrawn(client, &key, &why).await;
+        return Err(State::Failed { detail });
     }
     Ok(())
 }

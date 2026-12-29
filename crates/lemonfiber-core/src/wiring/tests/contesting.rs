@@ -152,3 +152,24 @@ fn a_link_that_says_neither_what_it_asks_for_nor_what_it_names_is_left_out() {
         Some(Vec::new())
     );
 }
+
+/// Installing a second stream guard says, before it happens, that nothing is handed either
+/// until one is chosen.
+#[test]
+fn a_second_stream_guard_is_said_to_contest_what_the_core_asks_of_one() {
+    let guard = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
+    let manifest = written(&service("door", &format!("\"{guard}\"")));
+    let second = plugin_filling("another", "another-guard", guard);
+    let made = manifest.map(|manifest| contested_by(&manifest, &[], &second, &Chosen::default()));
+    assert_eq!(
+        made,
+        Some(vec![super::super::Contest {
+            by: crate::PRODUCT.to_owned(),
+            capability: guard.to_owned(),
+            claimants: vec![
+                "door".to_owned(),
+                "another-guard (plugin another)".to_owned()
+            ],
+        }])
+    );
+}

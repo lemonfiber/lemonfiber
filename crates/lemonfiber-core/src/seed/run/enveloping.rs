@@ -33,7 +33,7 @@ pub(super) const LIVE: &str = "The pass service's live-stream paths";
 /// Apply the stream guard the envelope it enforces where it speaks the contract, and write
 /// the pass service the media server's live-stream paths where it runs, each said as a
 /// connection of its own: one passing nothing where the media server is `kept_off` the
-/// household.
+/// household. Where several guard and none is chosen, that none was handed it.
 pub(super) async fn seed_envelope(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -41,7 +41,11 @@ pub(super) async fn seed_envelope(
     kept_off: &BTreeSet<String>,
 ) -> Vec<Wiring> {
     let Some((guarding, _)) = fillers.filling(guard::CAPABILITY) else {
-        return Vec::new();
+        let undecided = keeping_out::undecided(fillers);
+        return undecided
+            .map(|detail| settled(ENVELOPE, State::Failed { detail }))
+            .into_iter()
+            .collect();
     };
     Box::pin(envelope_through(ctx, fillers, guarding, project, kept_off)).await
 }

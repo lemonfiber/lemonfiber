@@ -6,6 +6,7 @@
 //! is handed over is the service's own step.
 
 use super::Ctx;
+use crate::app_keys::withdrawn;
 use crate::ports::service::{AppKeys, Failure};
 use crate::seed::{State, Wiring};
 
@@ -21,11 +22,24 @@ pub(super) async fn mint(client: &dyn AppKeys, app: &str) -> Result<String, Stat
     if key.split_whitespace().count() == 1 {
         return Ok(key);
     }
-    let _ = client.revoke(&key).await;
+    let why = "the media server minted a key that is not one word";
     Err(State::Failed {
-        detail: "the media server minted a key that is not one word, so it was revoked again"
-            .to_owned(),
+        detail: withdrawn(client, &key, why).await,
     })
+}
+
+/// `state`, which kept `key` from being handed to anybody, once the key is taken back: the
+/// failure to take it back, where the server did not.
+pub(super) async fn unhanded(client: &dyn AppKeys, key: &str, state: State) -> State {
+    match client.revoke(key).await {
+        Ok(()) => state,
+        Err(failure) => State::Failed {
+            detail: format!(
+                "a new key nobody holds could not be revoked again: {failure}. It opens the \
+                 media server until `lemonfiber seed` revokes it"
+            ),
+        },
+    }
 }
 
 /// Revoke every key in `keys`, stopping at the first the server refuses.

@@ -189,3 +189,61 @@ async fn a_new_key_is_named_to_the_guard_of_the_fillers_given_and_to_one_at_mino
         "a guard not answering stops the change"
     );
 }
+
+/// Two guards at `minor`, and none chosen, beside the media server.
+fn two(project: &std::path::Path, minor: u32) -> crate::wiring::Fillers {
+    let installed: Vec<crate::plugin::Installed> = media::moved()
+        .into_iter()
+        .chain([
+            crate::test_support::a_stream_guard(minor),
+            crate::test_support::contracted(
+                "another",
+                "another-guard",
+                lemonfiber_contract::capabilities::stream::guard::CAPABILITY,
+            ),
+        ])
+        .collect();
+    crate::test_support::stack_fillers(Vec::new(), &installed, Some(project), &[])
+}
+
+#[tokio::test]
+async fn with_two_guards_and_none_chosen_no_key_is_handed_out_and_neither_is_asked() {
+    let http = listing(Some("one"), &[Answer::reply(200, "null")]);
+    let (ctx, project) = machine("key-two-guards", Arc::clone(&http), false);
+    let why = crate::app::keeping_out::kept_out(&ctx, &two(&project, 1), "two")
+        .await
+        .err()
+        .unwrap_or_default();
+    for said in [
+        "could not be told to refuse the new key",
+        "stream-guard and another-guard",
+        "`lemonfiber wiring fill`",
+    ] {
+        assert!(why.contains(said), "{said}: {why}");
+    }
+    assert!(http.requests().is_empty());
+
+    let theirs = two(&project, 1).leaving(std::collections::BTreeSet::from([
+        "another-guard".to_owned()
+    ]));
+    assert_eq!(crate::app::keeping_out::undecided(&theirs), None);
+}
+
+#[tokio::test]
+async fn with_two_guards_and_none_chosen_the_seed_says_neither_was_handed_its_envelope() {
+    let http = listing(Some("one"), &[Answer::reply(200, "null")]);
+    let (ctx, project) = machine("envelope-two-guards", Arc::clone(&http), false);
+    let wirings = seed_envelope(
+        &ctx,
+        &two(&project, 1),
+        Some(&project),
+        &std::collections::BTreeSet::new(),
+    )
+    .await;
+    assert!(
+        matches!(state(&wirings, ENVELOPE), Some(State::Failed { detail })
+            if detail.contains("stream-guard and another-guard")),
+        "{wirings:?}"
+    );
+    assert!(envelopes(&http).is_empty());
+}

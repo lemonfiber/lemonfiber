@@ -23,6 +23,7 @@ pub enum Astrayed {
 pub struct Keys {
     answers: BTreeMap<&'static str, Astrayed>,
     calls: Mutex<Vec<String>>,
+    keeping: bool,
 }
 
 impl Keys {
@@ -33,6 +34,17 @@ impl Keys {
         Arc::new(Self {
             answers: answers.iter().cloned().collect(),
             calls: Mutex::default(),
+            keeping: false,
+        })
+    }
+
+    /// A server that revokes no key.
+    #[must_use]
+    pub fn keeping() -> Arc<Self> {
+        Arc::new(Self {
+            answers: BTreeMap::new(),
+            calls: Mutex::default(),
+            keeping: true,
         })
     }
 
@@ -77,6 +89,11 @@ impl AppKeys for Keys {
 
     async fn revoke(&self, key: &str) -> Result<(), Failure> {
         self.called(format!("revoke {key}"));
+        if self.keeping {
+            return Err(Failure::Unavailable {
+                service: "media server".to_owned(),
+            });
+        }
         Ok(())
     }
 

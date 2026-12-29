@@ -130,20 +130,29 @@ pub(super) fn guarded_keys(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) 
 
 /// The stream guard as the core asks it and the keys it is to refuse, where the stack runs
 /// one: a guard that refuses none is asked nothing.
-async fn guard(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<Guard> {
+///
+/// # Errors
+///
+/// Why none is asked, where several guard and none is chosen.
+async fn guard(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<Option<Guard>, String> {
     use lemonfiber_contract::capabilities::stream::guard as contract;
 
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    let (guarding, _) = fillers.filling(contract::CAPABILITY)?;
+    let Some((guarding, _)) = fillers.filling(contract::CAPABILITY) else {
+        return crate::app::keeping_out::undecided(&fillers).map_or(Ok(None), Err);
+    };
     let keeps = crate::app::keeping_out::keeps(guarding);
     let plugin = guarding.brought_by().map(str::to_owned);
     if !keeps {
-        return Some(Guard {
+        return Ok(Some(Guard {
             plugin,
             keeps,
             service: None,
             keys: None,
-        });
+        }));
     }
     let asked = crate::app::targets::spoken(ctx, guarding, contract::CAPABILITY, contract::MAJOR);
     let service = match Box::pin(asked).await {
@@ -153,7 +162,7 @@ async fn guard(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<Gu
         crate::app::targets::Spoken::Unanswered | crate::app::targets::Spoken::Not => None,
     };
     let keys = crate::app::keeping_out::filed(ctx, &fillers).await;
-    Some(Guard {
+    Ok(Some(Guard {
         plugin,
         keeps,
         service,
@@ -162,7 +171,7 @@ async fn guard(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<Gu
                 .map(|(app, key)| (holder(app), key))
                 .collect()
         }),
-    })
+    }))
 }
 
 /// What the media server holds under the names the core mints keys under that lemonfiber

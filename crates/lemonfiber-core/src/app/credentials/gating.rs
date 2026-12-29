@@ -19,12 +19,12 @@ use std::sync::Arc;
 use lemonfiber_manifest::Service;
 
 use super::declining::{NO_ADMINISTRATOR, UNTAKEN};
-use super::rotating::{said, unproven, would_rotate};
+use super::rotating::{finished, handed_back, said, unproven, would_rotate};
 use crate::app::gating;
 use crate::app::targets::MediaServer;
 use crate::app::Ctx;
-use crate::app_keys::GATE_APP;
-use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State};
+use crate::app_keys::{withdrawn, GATE_APP};
+use crate::credential::{Held, Origin, Rotation, State};
 use crate::ports::digest::sha256;
 use crate::ports::service::{Admitted, AppKeys, Gated, Gating, Target};
 use crate::wiring::Fillers;
@@ -66,12 +66,10 @@ const ROTATING: &str = "a real run would mint a new key on the media server, han
 const LANDED: &str = "The media server took the new key, and the request gate holds it";
 
 /// Why a new key was revoked before it was ever used.
-const UNWRITTEN: &str =
-    "the new key could not be handed to the request gate, so it was revoked again";
+const UNWRITTEN: &str = "the new key could not be handed to the request gate";
 
 /// Why a new key was revoked once the gate did not answer holding it.
-const UNHELD: &str = "the request gate did not answer holding the new key, so it was revoked \
-                      and the old routes handed back";
+const UNHELD: &str = "the request gate did not answer holding the new key";
 
 /// The key's line in the inventory, where the stack runs the gate beside a media server
 /// it answers for: there where the gate answers presenting one on its media server route.
@@ -144,34 +142,24 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         Err(failure) => return unproven(held, &said(&failure)),
     };
     if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, &minted).await {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, &why);
+        let said = withdrawn(client.as_ref(), &minted, &why).await;
+        return unproven(held, &said);
     }
     let after = presenting(&before, &minted);
     let handed = minted.split_whitespace().count() == 1 && gate.admit(&after).await.is_ok();
     if !handed {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, UNWRITTEN);
+        let said = withdrawn(client.as_ref(), &minted, UNWRITTEN).await;
+        return unproven(held, &said);
     }
     if !holds(gate.as_ref(), &minted).await {
-        put_back(gate.as_ref(), client.as_ref(), &before, &minted).await;
-        return unproven(held, UNHELD);
+        let said = put_back(gate.as_ref(), client.as_ref(), &before, (&minted, UNHELD)).await;
+        return unproven(held, &said);
     }
     if client.answers_to(&minted).await.is_err() {
-        put_back(gate.as_ref(), client.as_ref(), &before, &minted).await;
-        return unproven(held, UNTAKEN);
+        let said = put_back(gate.as_ref(), client.as_ref(), &before, (&minted, UNTAKEN)).await;
+        return unproven(held, &said);
     }
-    for other in &filed {
-        let _ = client.revoke(other).await;
-    }
-    Rotation::landed(
-        &held.name,
-        LANDED,
-        vec![Propagation {
-            consumer: CONSUMER.to_owned(),
-            reach: Reach::Updated,
-        }],
-    )
+    finished(client.as_ref(), &filed, (held, LANDED), CONSUMER).await
 }
 
 /// The gate, where it can be asked over its contract and may be handed a key `server`
@@ -251,10 +239,15 @@ async fn holds(gate: &dyn Gating, key: &str) -> bool {
     })
 }
 
-/// Hand the gate `before` again and revoke `minted`.
-async fn put_back(gate: &dyn Gating, client: &dyn AppKeys, before: &[Gated], minted: &str) {
-    let _ = gate.admit(before).await;
-    let _ = client.revoke(minted).await;
+/// Hand the gate `before` again and revoke `minted`, and say `why`, with what became of both.
+async fn put_back(
+    gate: &dyn Gating,
+    client: &dyn AppKeys,
+    before: &[Gated],
+    (minted, why): (&str, &str),
+) -> String {
+    let back = gate.admit(before).await;
+    handed_back(&withdrawn(client, minted, why).await, back)
 }
 
 #[cfg(test)]

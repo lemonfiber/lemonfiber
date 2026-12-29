@@ -19,7 +19,7 @@ use lemonfiber_sidecar::TokenHash;
 use super::Ctx;
 use crate::app::invite::declining;
 use crate::app::targets::MediaServer;
-use crate::app_keys::DECLINE_APP;
+use crate::app_keys::{withdrawn, DECLINE_APP};
 use crate::ports::service::{AppKeys, Declining};
 use crate::seed::{State, Wiring};
 
@@ -168,16 +168,13 @@ async fn minted(
         Err(state) => return state,
     };
     if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
-        let _ = client.revoke(&key).await;
+        let detail = withdrawn(client, &key, &detail).await;
         return State::Failed { detail };
     }
     if let Err(failure) = decline.hold(&key, pins, None).await {
-        let _ = client.revoke(&key).await;
-        return State::Failed {
-            detail: format!(
-                "the decline service would not take the key, so it was revoked again: {failure}"
-            ),
-        };
+        let why = format!("the decline service would not take the new key: {failure}");
+        let detail = withdrawn(client, &key, &why).await;
+        return State::Failed { detail };
     }
     super::minted::revoking(client, filed).await
 }

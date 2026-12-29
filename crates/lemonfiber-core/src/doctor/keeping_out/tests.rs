@@ -50,7 +50,7 @@ fn tried(key: &str, times: u64) -> Tried {
 }
 
 async fn verdicts(guard: Option<Guard>) -> Vec<Verdict> {
-    let check = GuardedKeysCheck::new(guard);
+    let check = GuardedKeysCheck::new(Ok(guard));
     assert_eq!(check.category(), Category::Services);
     let found = check.run().await;
     assert!(found.iter().all(|one| one.check == "services.guarded-keys"));
@@ -184,4 +184,15 @@ async fn a_guard_or_a_key_list_that_cannot_be_read_is_unverified() {
             "{verdicts:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn several_guards_and_none_chosen_is_unverified_saying_how_to_choose() {
+    let why = "door and another each guard, choose one".to_owned();
+    let found = GuardedKeysCheck::new(Err(why.clone())).run().await;
+    assert!(
+        matches!(found.as_slice(), [one] if matches!(&one.verdict,
+            Verdict::Unverified { reason } if *reason == why)),
+        "{found:?}"
+    );
 }

@@ -33,20 +33,43 @@ pub(crate) fn keeps(guarding: &Filler) -> bool {
         .is_some_and(|minor| minor >= MINOR)
 }
 
+/// Why no stream guard is told anything while several could be and none is chosen: nothing
+/// where one is, where none is here, and where one of them is the operator's own to run.
+pub(crate) fn undecided(fillers: &Fillers) -> Option<String> {
+    if fillers.filling(guard::CAPABILITY).is_some() {
+        return None;
+    }
+    let guards = |one: &&Filler| one.provides.iter().any(|name| name == guard::CAPABILITY);
+    let named: Vec<&str> = fillers
+        .services()
+        .filter(guards)
+        .map(|one| one.id.as_str())
+        .collect();
+    let theirs = fillers.unmanaged().any(|one| guards(&one));
+    (named.len() > 1 && !theirs).then(|| {
+        format!(
+            "{} each guard the media server's streams and none is chosen; choose one with \
+             `lemonfiber wiring fill`",
+            named.join(" and ")
+        )
+    })
+}
+
 /// Have the stream guard keep `key` out, before anything is handed it. Nothing is told
 /// where no guard is here, the guard speaks minor `0`, or it holds no envelope yet and so
-/// lets nobody in.
+/// lets nobody in. With several and none chosen no key may be handed out: each still
+/// enforces what it was last handed, and would let the new one through.
 ///
 /// # Errors
 ///
 /// Why the guard could not be told, where it is one to tell.
 pub(crate) async fn kept_out(ctx: &Ctx, fillers: &Fillers, key: &str) -> Result<(), String> {
-    let Some((guarding, _)) = fillers
-        .filling(guard::CAPABILITY)
-        .filter(|(guarding, _)| keeps(guarding))
-    else {
-        return Ok(());
+    let Some((guarding, _)) = fillers.filling(guard::CAPABILITY) else {
+        return undecided(fillers).map_or(Ok(()), |why| Err(format!("{UNTOLD}: {why}")));
     };
+    if !keeps(guarding) {
+        return Ok(());
+    }
     match Box::pin(spoken(ctx, guarding, guard::CAPABILITY, guard::MAJOR)).await {
         Spoken::Over(adapter) => told(&guard::Adapter(adapter), named(key)).await,
         Spoken::Unanswered | Spoken::Not => {

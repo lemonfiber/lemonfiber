@@ -49,14 +49,14 @@ pub struct Guard {
 
 /// Reports a key the stream guard does not refuse, and each try to use one through it.
 pub struct GuardedKeysCheck {
-    /// The guard, absent where the stack runs none.
-    guard: Option<Guard>,
+    /// The guard, absent where the stack runs none, or why none of several is asked.
+    guard: Result<Option<Guard>, String>,
 }
 
 impl GuardedKeysCheck {
-    /// A check over the guard given.
+    /// A check over the guard given, or over why none of several is asked.
     #[must_use]
-    pub const fn new(guard: Option<Guard>) -> Self {
+    pub const fn new(guard: Result<Option<Guard>, String>) -> Self {
         Self { guard }
     }
 }
@@ -68,7 +68,7 @@ impl Check for GuardedKeysCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        ran(self.guard.as_ref())
+        ran(&self.guard)
             .await
             .into_iter()
             .map(|verdict| Finding::in_category(Category::Services, CHECK, TITLE, verdict))
@@ -77,11 +77,19 @@ impl Check for GuardedKeysCheck {
 }
 
 /// What the guard refuses, and who tried it.
-async fn ran(guard: Option<&Guard>) -> Vec<Verdict> {
+async fn ran(guard: &Result<Option<Guard>, String>) -> Vec<Verdict> {
+    let guard = match guard {
+        Ok(guard) => guard,
+        Err(why) => {
+            return vec![Verdict::Unverified {
+                reason: why.clone(),
+            }]
+        }
+    };
     let Some(guard) = guard else {
         return vec![Verdict::Skipped {
-            reason: "this stack has no stream guard, or several with none chosen among them, so \
-                     none was asked whether it refuses a key"
+            reason: "this stack has no stream guard, so nothing stands in front of its media \
+                     server to refuse a key"
                 .to_owned(),
         }];
     };

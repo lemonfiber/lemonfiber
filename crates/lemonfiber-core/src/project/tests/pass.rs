@@ -113,3 +113,31 @@ fn a_service_holding_the_pass_services_id_leaves_the_pass_service_out() {
     assert!(!text(&entry(&project, crate::pass::SERVICE), "image").contains("lemonfiber"));
     assert_eq!(project.text.matches("\n  pass:\n").count(), 1);
 }
+
+/// With two guards and none chosen, no service of the project but the guards themselves
+/// publishes to the household what it did not publish before, so nothing goes round them.
+#[test]
+fn a_second_guard_and_none_chosen_publishes_no_other_service_any_wider() {
+    let guard = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
+    let mut media: Vec<crate::plugin::Installed> =
+        crate::test_support::media::moved().into_iter().collect();
+    let before = project(&carried(), &media);
+    media.push(an_installed(
+        "another",
+        vec![a_placed("another-guard", &[guard], Some(8080))],
+    ));
+    let after = project(&carried(), &media);
+    let mut looked = 0;
+    for id in ["jellyfin", "jellyfin-adapter", "door"] {
+        let (was, is) = (ports(&entry(&before, id)), ports(&entry(&after, id)));
+        assert_eq!(was, is, "{id}");
+        looked += was.len();
+        if id != "door" {
+            assert!(
+                is.iter().all(|port| port.starts_with("127.0.0.1:")),
+                "{id}: {is:?}"
+            );
+        }
+    }
+    assert!(looked > 0);
+}

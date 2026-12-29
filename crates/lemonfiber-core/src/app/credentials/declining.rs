@@ -17,11 +17,11 @@ use std::sync::Arc;
 use lemonfiber_manifest::Service;
 use lemonfiber_sidecar::TokenHash;
 
-use super::rotating::{said, unproven, would_rotate};
+use super::rotating::{finished, handed_back, said, unproven, would_rotate};
 use crate::app::invite::declining;
 use crate::app::Ctx;
-use crate::app_keys::DECLINE_APP;
-use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State};
+use crate::app_keys::{withdrawn, DECLINE_APP};
+use crate::credential::{Held, Origin, Rotation, State};
 use crate::ports::service::{AppKeys, Declining, KeyHeld};
 use crate::wiring::Fillers;
 
@@ -65,16 +65,13 @@ pub(super) const NO_ADMINISTRATOR: &str =
      a key with; run lemonfiber seed";
 
 /// Why a new key was revoked before it was ever used.
-const UNWRITTEN: &str =
-    "the new key could not be handed to the decline service, so it was revoked again";
+const UNWRITTEN: &str = "the new key could not be handed to the decline service";
 
 /// Why a new key was revoked once the media server refused it.
-pub(super) const UNTAKEN: &str =
-    "The media server did not take the new key, so it was revoked and the old one put back";
+pub(super) const UNTAKEN: &str = "The media server did not take the new key";
 
 /// Why a new key was revoked once the service did not hold it.
-const UNHELD: &str = "the decline service did not answer holding the new key, so it was revoked \
-                      and the old one handed back";
+const UNHELD: &str = "the decline service did not answer holding the new key";
 
 /// The key's line in the inventory, where the stack runs the decline service: there where
 /// the service answers holding one.
@@ -141,41 +138,43 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     };
     let key = minted.trim();
     if key.is_empty() || key.split_whitespace().nth(1).is_some() {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, UNWRITTEN);
+        let said = withdrawn(client.as_ref(), &minted, UNWRITTEN).await;
+        return unproven(held, &said);
     }
     if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, key).await {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, &why);
+        let said = withdrawn(client.as_ref(), &minted, &why).await;
+        return unproven(held, &said);
     }
     let fingerprint = TokenHash::of(key);
     if decline.hold(&minted, &pins, None).await.is_err() {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, UNWRITTEN);
+        let said = withdrawn(client.as_ref(), &minted, UNWRITTEN).await;
+        return unproven(held, &said);
     }
     let holds = decline
         .held()
         .await
         .is_ok_and(|holding| holding.is_some_and(|holding| holding.key == fingerprint.as_str()));
     if !holds {
-        put_back(decline.as_ref(), client.as_ref(), (&old, &pins), &minted).await;
-        return unproven(held, UNHELD);
+        let said = put_back(
+            decline.as_ref(),
+            client.as_ref(),
+            (&old, &pins),
+            (&minted, UNHELD),
+        )
+        .await;
+        return unproven(held, &said);
     }
     if client.answers_to(&minted).await.is_err() {
-        put_back(decline.as_ref(), client.as_ref(), (&old, &pins), &minted).await;
-        return unproven(held, UNTAKEN);
+        let said = put_back(
+            decline.as_ref(),
+            client.as_ref(),
+            (&old, &pins),
+            (&minted, UNTAKEN),
+        )
+        .await;
+        return unproven(held, &said);
     }
-    for other in &filed {
-        let _ = client.revoke(other).await;
-    }
-    Rotation::landed(
-        &held.name,
-        LANDED,
-        vec![Propagation {
-            consumer: CONSUMER.to_owned(),
-            reach: Reach::Updated,
-        }],
-    )
+    finished(client.as_ref(), &filed, (held, LANDED), CONSUMER).await
 }
 
 /// The decline service under `project`, where it can be asked and may be handed a key
@@ -189,15 +188,16 @@ async fn asked(
     declining::asked(ctx, fillers).await
 }
 
-/// Hand the service `old` again, with the certificates it accepted, and revoke `minted`.
+/// Hand the service `old` again, with the certificates it accepted, and revoke `minted`, and
+/// say `why`, with what became of both.
 async fn put_back(
     decline: &dyn Declining,
     client: &dyn AppKeys,
     (old, pins): (&str, &[String]),
-    minted: &str,
-) {
-    let _ = decline.hold(old, pins, None).await;
-    let _ = client.revoke(minted).await;
+    (minted, why): (&str, &str),
+) -> String {
+    let back = decline.hold(old, pins, None).await;
+    handed_back(&withdrawn(client, minted, why).await, back)
 }
 
 #[cfg(test)]
