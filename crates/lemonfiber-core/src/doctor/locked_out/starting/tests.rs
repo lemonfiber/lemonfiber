@@ -5,6 +5,7 @@ use lemonfiber_fixtures::support::{refused, spoke, Recording};
 use super::Running;
 use crate::app::Ctx;
 use crate::doctor::locked_out::Service;
+use crate::fence::{HELD, HOLDS, NFTABLES_HELD};
 use crate::ports::process::Output;
 use crate::test_support::guards::{with_decline, Decline, DECLINE};
 use crate::test_support::Holds as _;
@@ -19,6 +20,9 @@ fn machine(ran: Output) -> (Ctx, Arc<Recording>) {
         .build();
     ctx.settings.stack_dir = Some(scratch.to_path_buf());
     ctx.settings.env_file = Some(scratch.join(".env"));
+    for (named, answer) in [(NFTABLES_HELD, HOLDS), (HELD, "192.168.65.254\n")] {
+        assert!(crate::config::store::write(&scratch.join(named), answer).is_ok());
+    }
     (ctx.holding(scratch), runner)
 }
 

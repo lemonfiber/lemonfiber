@@ -246,6 +246,7 @@ fn filler(stack: Option<&std::path::Path>) -> crate::wiring::Filler {
         rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
         accounts: None,
+        accounts_at: None,
         native: None,
         replaces: None,
         via: None,

@@ -244,7 +244,7 @@ pub(crate) fn offered(judged: &Judged, offers: &Offers) -> Vec<Offered> {
             let at = match judged.stands.get(&member.id)? {
                 Stand::Out => offers.get(&member.id).map(|offer| offer.offered),
                 Stand::Open => None,
-                Stand::Code | Stand::Unsure | Stand::Theirs(_) => return None,
+                Stand::Code | Stand::Unsure | Stand::Pending | Stand::Theirs(_) => return None,
             };
             let kept = judged.held.of(&member.id);
             let recorded =

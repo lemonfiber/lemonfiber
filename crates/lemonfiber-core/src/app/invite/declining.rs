@@ -16,7 +16,7 @@ use crate::error::{codes, Problem, Remedy};
 use crate::invitation::{on_record, Offers};
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{
-    Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
+    Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
 };
 use crate::wiring::Fillers;
 

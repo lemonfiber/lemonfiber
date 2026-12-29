@@ -11,10 +11,11 @@ use crate::test_support::a_context;
 /// A context whose record is `kept`, where one is.
 fn a_house(kept: Option<&str>) -> Ctx {
     let scratch = lemonfiber_fixtures::scratch::Scratch::named("accesses");
+    let _ = std::fs::create_dir_all(&scratch);
     let env = scratch.join(".env");
     let mut context = a_context().holding(scratch).build();
     if let Some(kept) = kept {
-        let _ = std::fs::write(env.with_file_name(RECORD), kept);
+        assert!(std::fs::write(env.with_file_name(RECORD), kept).is_ok());
     }
     context.settings.env_file = Some(env);
     context
@@ -71,7 +72,7 @@ fn what_is_noted_of_one_account_leaves_every_other_as_it_was() {
     };
     let first = noted(&house, &member("1"), &mut |access| access.reset = Some(at));
     let second = noted(&house, &member("2"), &mut |access| {
-        access.chosen = Some(chosen)
+        access.chosen = Some(chosen);
     });
     let third = noted(&house, &member("1"), &mut |access| access.owed = Some(at));
     assert!(first.is_ok() && second.is_ok() && third.is_ok());

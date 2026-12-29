@@ -38,6 +38,19 @@ pub(super) fn begun(ctx: &Ctx, held: &Held, member: &Member) -> Option<Instant> 
     .map(|()| now)
 }
 
+/// Write down that the account of `member` is as it was offered, so the offer stands.
+///
+/// # Errors
+///
+/// Where the record cannot be read or written.
+pub(super) fn settled(ctx: &Ctx, member: &Member) -> Result<(), Box<Problem>> {
+    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
+        if let Some(offer) = offers.get_mut(&member.id) {
+            offer.unfinished = false;
+        }
+    })
+}
+
 /// Put `before`, what was on record of `member` before [`begun`], back on it, where nothing was
 /// done at the media server since.
 pub(super) fn as_it_was(ctx: &Ctx, member: &Member, before: Option<&Offer>) {

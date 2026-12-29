@@ -1,12 +1,13 @@
 //! What the command line asks the core for itself: whether a walkthrough is worth taking,
 //! the logs read, what is still coming down, how the web surface is served, a new
-//! password for it, and a rehearsed wake of the hourly upkeep.
+//! password for it, another administrator's new password, and a rehearsed wake of the hourly upkeep.
 
-use lemonfiber_core::app::{dispatch, Command, ReadingLogs};
+use lemonfiber_core::app::{dispatch, Command, ReadingLogs, Reissuing};
 use lemonfiber_core::companion::served::Served;
 use lemonfiber_fixtures::passwords::another_password;
 use lemonfiber_fixtures::typing::Typing;
 
+use crate::house::{administered, MEMBER};
 use crate::world::World;
 use crate::Seen;
 
@@ -51,6 +52,13 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         let answered = dispatch(command, &ctx).await;
         seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     }
+    let household = World::named("administrator").housing(administered());
+    let reset = Command::Reissue(Reissuing::at_the_terminal(MEMBER.to_owned()));
+    let shown = dispatch(reset, &household.ctx).await;
+    seen.dispatched(
+        &household,
+        shown.map(|outcome| outcome.envelope().to_json()),
+    );
     let woke = dispatch(Command::Upkeep, &ctx.rehearsing()).await;
     seen.dispatched(&world, woke.map(|outcome| outcome.envelope().to_json()));
     Some(())

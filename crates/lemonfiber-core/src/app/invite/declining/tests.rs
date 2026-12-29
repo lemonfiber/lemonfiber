@@ -70,7 +70,7 @@ fn the_invitations_hold_each_finished_offer_of_the_household() {
     let ana = held.invitations.iter().find(|one| one.account == "9");
     assert!(ana.is_some_and(|one| {
         one.token == TokenHash::of("ana-token").as_str()
-            && one.sealed.is_some()
+            && !one.sealed.is_empty()
             && !one.code
             && (one.issued, one.lapses) == (1_791_021_600, 1_791_194_400)
     }));

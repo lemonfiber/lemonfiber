@@ -565,3 +565,36 @@ fn an_invitation_is_said_as_offered_and_any_other_outcome_says_nothing_here() {
         .text()
         .is_empty());
 }
+
+/// Somebody whose account is held outside the stack is told where they accept, and nothing of a
+/// link or a password chosen here.
+#[test]
+fn somebody_shared_with_is_told_where_they_accept() {
+    for (standing, words) in [
+        (InvitationStanding::Made, "is invited"),
+        (InvitationStanding::Waiting, "was already invited"),
+    ] {
+        let report = Invitation {
+            standing,
+            rehearsed: true,
+            entry: InvitationEntry {
+                own_account: Some("accounts.example".to_owned()),
+                ..InvitationEntry::default()
+            },
+            ..offered(Vec::new())
+        };
+
+        let said = invitation(&report).text();
+
+        assert!(said.contains(words), "{said}");
+        assert!(said.contains("accept it at accounts.example"), "{said}");
+        assert!(
+            said.contains("the account they have at accounts.example"),
+            "{said}"
+        );
+        assert!(
+            !said.contains("link") && !said.contains("password"),
+            "{said}"
+        );
+    }
+}

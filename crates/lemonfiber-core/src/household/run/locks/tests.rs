@@ -1,5 +1,8 @@
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+
+use lemonfiber_fixtures::scratch::Scratch;
 
 use super::gathered;
 use crate::app::Ctx;
@@ -10,7 +13,9 @@ use crate::test_support::guards::{with_decline, Decline};
 
 /// A stack of its own whose decline service is `decline`, where it runs one.
 fn a_house(decline: Option<Decline>) -> Ctx {
-    let scratch = lemonfiber_fixtures::scratch::Scratch::named("household-locks");
+    static MADE: AtomicUsize = AtomicUsize::new(0);
+    let made = MADE.fetch_add(1, Ordering::SeqCst);
+    let scratch = Scratch::new(&format!("household-locks-{made}"));
     let env = scratch.join(".env");
     let mut context = a_context().holding(scratch).build();
     context.settings.env_file = Some(env);

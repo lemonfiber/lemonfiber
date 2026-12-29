@@ -93,6 +93,19 @@ pub fn inviting(ctx: Ctx) -> Ctx {
     ctx
 }
 
+/// `ctx`'s media server, moved in already, with the household's accounts held at `host`, a
+/// service outside the stack.
+pub fn held_at(ctx: &Ctx, host: &str) {
+    if let Some(mut installed) = moved() {
+        for placed in &mut installed.services {
+            if placed.service == ADAPTER {
+                placed.fields.accounts_at = Some(host.to_owned());
+            }
+        }
+        MOVED.moved_in_as(ctx, installed);
+    }
+}
+
 /// When every claimed account in these fixtures was last seen.
 pub const LAST_SEEN: lemonfiber_core::instant::Instant =
     lemonfiber_core::instant::Instant::from_seconds(1_767_225_600);

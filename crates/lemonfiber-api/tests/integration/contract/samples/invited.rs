@@ -35,6 +35,7 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
                 said: "A device that was signed in at the request service stays signed in there"
                     .to_owned(),
             }],
+            own_account: None,
         },
         applied: Some(lemonfiber_core::model::Applied {
             limit: Some("nothing above about 12".to_owned()),

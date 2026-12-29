@@ -101,7 +101,7 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
         let said = format!("{}{tried}", entry.way_said.unwrap_or_default());
         match entry.way_in {
             Some(WayIn::Open) => {
-                let check = format!("{CHECK}.{}", account.id);
+                let check = format!("services.open-accounts.{}", account.id);
                 found.push((check, Verdict::Warn(open(account, &said))));
             }
             Some(WayIn::NotKnown) => unsure.push(format!("{}: {said}", account.name)),

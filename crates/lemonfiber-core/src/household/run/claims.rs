@@ -88,13 +88,15 @@ pub(crate) fn entry(
     let access = judged.held.of(&account.id).unwrap_or(&nothing);
     let stand = judged.stands.get(&account.id).copied();
     let passwordless = judged.passwordless.contains(&account.id);
-    let told = match stand.unwrap_or(Stand::Unsure) {
+    let stands = stand.unwrap_or(Stand::Unsure);
+    let told = match stands {
+        _ if judged.outside.is_some() => shared(stands, judged, offer, now),
         _ if passwordless => open(None),
         Stand::Open => open(counting(access)),
         Stand::Out => invited(offer, now),
         Stand::Code => coded(account, offer, now),
         Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
-        Stand::Unsure | Stand::Theirs(Some(_)) => not_known(None),
+        Stand::Unsure | Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
     };
     let out = offer.filter(|_| !matches!(stand, Some(Stand::Theirs(_))));
@@ -111,7 +113,9 @@ pub(crate) fn entry(
         }),
         code_used: access.code_used,
         invited_at: out.map(|offer| offer.offered),
-        link_until: out.map(|offer| offer.lapses),
+        link_until: out
+            .filter(|_| judged.outside.is_none())
+            .map(|offer| offer.lapses),
         tried_at: told.tried_at,
         locked: None,
     }
@@ -196,6 +200,22 @@ fn open(tried: Option<Tried>) -> Told {
     }
 }
 
+/// What is said of an account a service outside the stack holds, which stands as `stand`.
+fn shared(stand: Stand, judged: &Judged, offer: Option<&Offer>, now: Instant) -> Told {
+    let host = judged.outside.as_deref().unwrap_or_default();
+    if matches!(stand, Stand::Theirs(_)) {
+        let said = format!("gets in with their own account at {host}");
+        return Told::plain(WayIn::Password, said);
+    }
+    let stands = match offer {
+        Some(offer) if offer.lapses > now => "; the invitation is good still",
+        Some(_) => "; the invitation ran out",
+        None => "; lemonfiber did not invite them",
+    };
+    let said = format!("not accepted yet with their account at {host}{stands}");
+    Told::plain(WayIn::Invited, said)
+}
+
 fn invited(offer: Option<&Offer>, now: Instant) -> Told {
     let link = offer.map_or("", |offer| {
         if offer.lapses > now {
@@ -213,7 +233,7 @@ fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
         "the link to choose one is good still".to_owned()
     } else {
         format!(
-            "the link to choose one has run out, and `{}` gives a new one",
+            "the link to choose one has run out, and {} gives a new one",
             crate::shell::reissue(&account.name)
         )
     };

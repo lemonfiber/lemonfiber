@@ -38,6 +38,11 @@ fn invitation(report: &Invitation) -> Lines {
         lines.put("Nothing was made. This is what the invitation would say:".to_owned());
     }
     lines.put(match report.standing {
+        InvitationStanding::Made | InvitationStanding::Waiting | InvitationStanding::Reset
+            if report.entry.own_account.is_some() =>
+        {
+            entering::shared(report)
+        }
         InvitationStanding::Made => format!(
             "{} is invited — send them this link, where they choose a password within {} hours",
             report.name, report.hours
@@ -59,7 +64,9 @@ fn invitation(report: &Invitation) -> Lines {
         ),
     });
     entering::link(&mut lines, &report.entry);
-    if report.rehearsed && report.standing != InvitationStanding::Joined {
+    let given_a_link =
+        report.standing != InvitationStanding::Joined && report.entry.own_account.is_none();
+    if report.rehearsed && given_a_link {
         lines.put(NO_LINK_YET.to_owned());
     }
     if report.entry.link.is_some() {
@@ -111,10 +118,13 @@ fn invitation(report: &Invitation) -> Lines {
         return footer(lines, report);
     }
 
-    lines.spaced(format!(
-        "Tell them they sign in as `{}`, with the password they choose.",
-        report.name
-    ));
+    lines.spaced(match &report.entry.own_account {
+        Some(host) => format!("Tell them they sign in with the account they have at {host}."),
+        None => format!(
+            "Tell them they sign in as `{}`, with the password they choose.",
+            report.name
+        ),
+    });
 
     // Said here because here is where somebody is being asked to join. Telling them
     // afterwards is telling them once they have already put their watching on a

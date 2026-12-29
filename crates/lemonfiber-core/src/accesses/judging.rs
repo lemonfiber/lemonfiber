@@ -27,6 +27,9 @@ pub(crate) enum Stand {
     Theirs(Option<Chosen>),
     /// No invitation, and open to anybody who knows its name.
     Open,
+    /// Shared with at the service outside the stack that holds the accounts, by somebody other
+    /// than this program, and not accepted.
+    Pending,
 }
 
 /// A household as the media server answered it, with how each account stands.
@@ -43,6 +46,8 @@ pub(crate) struct Judged {
     /// Whether what the decline service recorded of claims was read and kept, or there is no
     /// such service.
     pub(crate) heard: bool,
+    /// The host outside the stack that holds the accounts, where one does.
+    pub(crate) outside: Option<String>,
 }
 
 /// `accounts` as they were just read, judged on `offers`, on what is on record and on what the
@@ -54,12 +59,21 @@ pub(crate) async fn judged(
     offers: &Offers,
 ) -> Judged {
     let (held, heard) = claims_read(ctx).await;
-    let changes = changes(server, &accounts, offers).await;
+    let outside = crate::app::targets::accounts_outside(ctx);
+    let changes = if outside.is_some() {
+        BTreeMap::new()
+    } else {
+        changes(server, &accounts, offers).await
+    };
     let mut stands = BTreeMap::new();
     let mut judged = Vec::new();
     let mut passwordless = BTreeSet::new();
     for account in accounts {
-        let stand = stand(&account, offers, &held, changes.get(&account.id));
+        let stand = if outside.is_some() {
+            shared(&account, offers)
+        } else {
+            stand(&account, offers, &held, changes.get(&account.id))
+        };
         if account.tells_password && !account.claimed {
             passwordless.insert(account.id.clone());
         }
@@ -74,6 +88,7 @@ pub(crate) async fn judged(
         passwordless,
         held,
         heard,
+        outside,
     }
 }
 
@@ -198,6 +213,18 @@ fn stand(
                 Stand::Out
             }
         }
+    }
+}
+
+/// How `account` stands where a service outside the stack holds the accounts: whether its person
+/// accepted the share is that service's to say, and it says so of every account.
+fn shared(account: &Member, offers: &Offers) -> Stand {
+    if account.claimed {
+        Stand::Theirs(None)
+    } else if offers.contains_key(&account.id) {
+        Stand::Out
+    } else {
+        Stand::Pending
     }
 }
 

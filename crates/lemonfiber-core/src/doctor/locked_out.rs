@@ -46,6 +46,8 @@ pub(crate) struct Locked {
     pub(crate) id: String,
     /// The decline service.
     pub(crate) service: Arc<dyn Service>,
+    /// Whether the engine holds a container of it, running or not.
+    pub(crate) made: bool,
     /// The media server's id in the stack, where the stack runs one.
     pub(crate) server: Option<String>,
     /// The media server's accounts, where they can be asked for.
@@ -166,6 +168,16 @@ async fn ran(check: &LockedOutCheck) -> Vec<Finding> {
             vec![(
                 CHECK.to_owned(),
                 wording::skipped("this media server lets an account it locked in again by itself"),
+            )],
+            Vec::new(),
+        ),
+        Asked::Unanswered if !locked.made => (
+            vec![(
+                CHECK.to_owned(),
+                wording::skipped(
+                    "the engine names no container of the service that lets a locked account in \
+                     again, so it cannot be asked which are locked",
+                ),
             )],
             Vec::new(),
         ),

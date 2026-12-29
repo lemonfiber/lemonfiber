@@ -166,7 +166,7 @@ async fn an_invitation_carries_the_link_that_answers_it() {
     );
     assert!(held
         .as_ref()
-        .is_some_and(|one| one.lapses > one.issued && one.sealed.is_some() && !one.code));
+        .is_some_and(|one| one.lapses > one.issued && !one.sealed.is_empty() && !one.code));
     assert!(decline
         .invitations()
         .is_some_and(|handed| handed.invitations.len() == 1));

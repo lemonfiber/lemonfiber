@@ -144,6 +144,7 @@ fn read(placed: &Placed) -> Read<'_> {
         joins,
         with,
         accounts_in: _,
+        accounts_at: _,
         pictures: _,
         rebuilt: _,
         tmpfs,

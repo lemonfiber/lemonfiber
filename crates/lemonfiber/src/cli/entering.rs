@@ -2,6 +2,21 @@
 
 use clap::Args;
 
+use super::RawAllowance;
+
+/// Who is invited, and with what.
+#[derive(Debug, Args)]
+pub struct RawInvite {
+    /// What they will sign in as.
+    pub name: String,
+    /// What the account is to let them watch.
+    #[command(flatten)]
+    pub allowance: RawAllowance,
+    /// Whether to give a one-time code too.
+    #[command(flatten)]
+    pub code: RawCode,
+}
+
 /// Whether somebody gets a one-time code beside their link.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Args)]
 pub struct RawCode {
@@ -13,9 +28,11 @@ pub struct RawCode {
     pub code: bool,
 }
 
-/// What a reset is told beside whose it is.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Args)]
+/// Whose way in is given anew, and what else is to be done.
+#[derive(Debug, Args)]
 pub struct RawReissue {
+    /// Whose account.
+    pub name: String,
     /// Whether to give a one-time code too.
     #[command(flatten)]
     pub code: RawCode,

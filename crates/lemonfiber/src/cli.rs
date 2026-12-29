@@ -51,7 +51,7 @@ pub use companion::{CompanionCommand, RawCompanion};
 pub use credentials::{Granting, RawCredentials};
 pub use device_keys::{DeviceKeyCommand, RawDeviceKey};
 pub use downloads::{DownloadsCommand, RawDownloads};
-pub use entering::{RawCode, RawReissue};
+pub use entering::{RawCode, RawInvite, RawReissue};
 pub use keys::{KeyCommand, RawKey};
 pub use live::{RawPlay, RawTune, Watching};
 pub use logs::RawLogs;

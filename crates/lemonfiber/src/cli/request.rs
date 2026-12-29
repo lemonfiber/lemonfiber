@@ -12,9 +12,9 @@ use clap::Subcommand;
 
 use super::{
     AlertCommand, Asked, Beside, ConfigAction, HostingCommand, HouseholdCommand, MigrateCommand,
-    PluginCommand, QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCode, RawCompanion,
-    RawCredentials, RawDeviceKey, RawDoctor, RawDown, RawDownloads, RawKey, RawLogs, RawNotify,
-    RawPass, RawPushEndpoint, RawReissue, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace,
+    PluginCommand, QualityCommand, QueueCommand, RawBandwidth, RawCompanion, RawCredentials,
+    RawDeviceKey, RawDoctor, RawDown, RawDownloads, RawInvite, RawKey, RawLogs, RawNotify, RawPass,
+    RawPushEndpoint, RawReissue, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace,
     RawStopSeeding, RawSwitch, RawTrace, RawUi, RawUp, RawWhom, SubtitlesCommand, UpdateCommand,
     Watching,
 };
@@ -371,29 +371,14 @@ pub enum Request {
     /// Makes them an account on the media server with a password nobody is told, and
     /// prints the link to send them. It opens a page where they choose their own; an
     /// invitation nobody takes up is withdrawn.
-    Invite {
-        /// What they will sign in as.
-        name: String,
-        /// What the account is to let them watch.
-        #[command(flatten)]
-        allowance: RawAllowance,
-        /// Whether to give a one-time code too.
-        #[command(flatten)]
-        code: RawCode,
-    },
+    Invite(RawInvite),
     /// Let somebody choose a new password, without you choosing or seeing it.
     ///
     /// Their old password stops working and every device of theirs is signed out of the
     /// media server and of lemonfiber at once. What this prints is a new link to send
     /// them, where they choose the next one. Another administrator of the media server
     /// gets no link: a new password of theirs is shown here, this once.
-    Reissue {
-        /// Whose account.
-        name: String,
-        /// What else is to be done.
-        #[command(flatten)]
-        asked: RawReissue,
-    },
+    Reissue(RawReissue),
     /// Take somebody out of the household, in both places they have an account.
     ///
     /// Revokes access to the media server and to the request service. Their watch

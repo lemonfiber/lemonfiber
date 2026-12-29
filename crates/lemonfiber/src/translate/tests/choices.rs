@@ -1,7 +1,7 @@
 //! Quality, configuration, bundles and downloads, as commands.
 
 use super::*;
-use lemonfiber::cli::{RawCode, RawRestart};
+use lemonfiber::cli::{RawCode, RawInvite, RawRestart};
 use lemonfiber_core::app::Automating;
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Gathering, Tracing};
@@ -263,15 +263,15 @@ fn a_bundle_told_where_to_go_goes_there() {
 
 /// One invitation, told what to do about unrated content or told nothing.
 fn offering(unrated: Option<RawUnrated>) -> Command {
-    invitation(
-        "ana".to_owned(),
-        RawAllowance {
+    invitation(RawInvite {
+        name: "ana".to_owned(),
+        allowance: RawAllowance {
             libraries: vec!["Films".to_owned()],
             age_limit: Some(12),
             unrated,
         },
-        RawCode::default(),
-    )
+        code: RawCode::default(),
+    })
 }
 
 /// The same invitation as it reaches the core, told what to do or told nothing.

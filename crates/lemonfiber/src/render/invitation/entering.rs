@@ -2,7 +2,8 @@
 //! reset signed them out, and another administrator's new password.
 
 use lemonfiber_core::model::{
-    AdministratorReset, InvitationEntry, ResetSignedOut, SignedOutHow, SignedOutOf,
+    AdministratorReset, Invitation, InvitationEntry, InvitationStanding, ResetSignedOut,
+    SignedOutHow,
 };
 
 use super::Lines;
@@ -10,6 +11,19 @@ use super::Lines;
 /// Said under a link whose page is not encrypted on its way.
 const UNENCRYPTED: &str = "  What they type there is not encrypted: anybody listening in on your \
     home network could read it.";
+
+/// What is said first of somebody the media server is shared with, who accepts with an account
+/// they have outside the stack.
+pub(super) fn shared(report: &Invitation) -> String {
+    let (name, hours) = (&report.name, report.hours);
+    let host = report.entry.own_account.as_deref().unwrap_or_default();
+    let invited = if report.standing == InvitationStanding::Waiting {
+        "was already invited, so the invitation was dated again"
+    } else {
+        "is invited"
+    };
+    format!("{name} {invited} — they accept it at {host}, with the account they have there, within {hours} hours")
+}
 
 /// The personal link, with what is worth knowing of it.
 pub(super) fn link(lines: &mut Lines, entry: &InvitationEntry) {
@@ -58,23 +72,16 @@ pub(super) fn signed_out(
     for place in rest {
         lines.put(place.said.clone());
     }
-    let requests = places
-        .iter()
-        .find(|one| one.place == SignedOutOf::RequestService);
-    match requests.map(|one| one.how) {
-        Some(SignedOutHow::StillSignedIn | SignedOutHow::NotKnown) => {
-            lines.put(format!(
-                "  For a lost device: {} --lost",
-                lemonfiber_core::shell::reissue(name)
-            ));
-        }
-        Some(SignedOutHow::SignedOut) if rehearsed => {
-            lines.put(format!(
-                "  To go ahead: {} --lost --confirm",
-                lemonfiber_core::shell::reissue(name)
-            ));
-        }
-        Some(SignedOutHow::SignedOut) | None => {}
+    for place in places {
+        let Some(command) = place.for_a_lost_device(name, rehearsed) else {
+            continue;
+        };
+        let lead = if place.how == SignedOutHow::SignedOut {
+            "To go ahead"
+        } else {
+            "For a lost device"
+        };
+        lines.put(format!("  {lead}: {command}"));
     }
 }
 

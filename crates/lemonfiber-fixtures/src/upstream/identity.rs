@@ -153,21 +153,26 @@ impl Household for Upstream {
         Ok(())
     }
     async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure> {
-        Ok(match id {
-            "a7f3" => Opening::Asks,
-            "b8e4" => Opening::Opens,
-            "off" => Opening::Untried {
-                because: Untried::Off,
-            },
-            by => Opening::Untried {
-                because: Untried::Outside { by: by.to_owned() },
-            },
-        })
+        Ok(opening(id))
     }
     async fn signed_by_code(&self, id: &str) -> Result<Option<Signed>, Failure> {
         Ok((id == "code-for-phone").then(|| Signed {
             id: "a7f3".to_owned(),
             token: "token".to_owned(),
         }))
+    }
+}
+
+/// What trying account `id` without a password came to.
+fn opening(id: &str) -> Opening {
+    match id {
+        "a7f3" => Opening::Asks,
+        "b8e4" => Opening::Opens,
+        "off" => Opening::Untried {
+            because: Untried::Off,
+        },
+        by => Opening::Untried {
+            because: Untried::Outside { by: by.to_owned() },
+        },
     }
 }
