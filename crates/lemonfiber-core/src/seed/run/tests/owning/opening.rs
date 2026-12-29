@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::model::Ownerless;
 use crate::seed::run::owning::{
-    left_to_the_operator, recorded_held, shut, unopened_here, unopened_now, unowned_here, Asking,
-    FIELD,
+    left_to_the_operator, recorded_held, shut, unopened_here, unopened_now, unowned_here, unsure,
+    Asking, FIELD,
 };
 
 /// The request service.
@@ -252,5 +252,35 @@ async fn leaving_a_service_nobody_owns_to_the_operator_is_named_before_it_is_don
 
         assert_eq!(said.first().map(|one| one.standing), standing, "{name}");
         assert!(again.is_empty(), "{name}: it is theirs already");
+    }
+}
+
+#[tokio::test]
+async fn a_seed_says_which_way_a_request_service_is_not_held_and_nothing_of_one_that_is() {
+    let yes = || Answer::reply(200, "true");
+    for (name, recorded, (owned, answers), refused_it) in [
+        ("held", true, (yes(), taken()), None),
+        ("changed", true, (yes(), refused()), Some(true)),
+        (
+            "silent",
+            true,
+            (Answer::Silent, Answer::Silent),
+            Some(false),
+        ),
+        ("closed", false, (yes(), refused()), Some(false)),
+    ] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("unsure-{name}"));
+        let ctx = running(&project, saying(owned, answers), recorded);
+
+        let said = unsure(&ctx).await;
+
+        assert_eq!(
+            said.iter()
+                .find(|one| one.connection.contains(ASKER))
+                .map(|one| matches!(one.state, crate::seed::State::Refused { .. })),
+            refused_it,
+            "{name}: {said:?}"
+        );
+        assert!(unsure(&ctx.rehearsing()).await.is_empty(), "{name}");
     }
 }
