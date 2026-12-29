@@ -681,6 +681,47 @@ fn a_choice_reads_an_ask_its_named_service_makes_and_a_filler_speaking_it() {
 }
 
 #[test]
+fn a_choice_for_what_lemonfiber_asks_needs_a_filler_that_provides_it() {
+    let choice = |asks: &str, end: &str| {
+        format!(
+            "{TABLES}\n[[wiring]]\nby = \"lemonfiber\"\n{asks}{end}why = \"The stack's choice\"\n"
+        )
+    };
+    assert!(reads(
+        "itself",
+        PART,
+        &files(),
+        &[],
+        &choice("asks = \"download.usenet\"\n", "filled_by = \"sabnzbd\"\n")
+    ));
+    let said = broken(
+        "itself-unfilled",
+        PART,
+        &files(),
+        &[],
+        &choice("asks = \"media.serve\"\n", "filled_by = \"sabnzbd\"\n"),
+    );
+    assert!(
+        names(
+            &said,
+            &["chooses sabnzbd for media.serve", "provides or speaks"]
+        ),
+        "{said:?}"
+    );
+    let said = broken(
+        "itself-by-name",
+        PART,
+        &files(),
+        &[],
+        &choice("", "to = \"sabnzbd\"\n"),
+    );
+    assert!(
+        names(&said, &["wiring by lemonfiber names lemonfiber"]),
+        "{said:?}"
+    );
+}
+
+#[test]
 fn a_choice_needs_an_ask_made_once_by_a_known_asker() {
     let choice = format!("{TABLES}\n[[wiring]]\nby = \"sabnzbd\"\nasks = \"indexer.search\"\nfilled_by = \"sabnzbd\"\nwhy = \"The stack's choice\"\n");
     let unnamed = PART.replace(

@@ -196,6 +196,9 @@ pub(super) fn answering(
 /// left out: the part's own service asks for itself, by its plugin's asks, and each of
 /// those is settled by the stack's choice for that capability as every plugin's ask is.
 ///
+/// A choice the stack made for what lemonfiber itself asks is no link of its own: it settles
+/// the core's ask.
+///
 /// A link naming a `why` it should not have, or asking for something of the wrong
 /// shape, is the validator's business rather than this one's: what is read here is a
 /// manifest that has already been checked, and a reader that second-guessed it would
@@ -220,6 +223,7 @@ pub fn settle_trusting(
 ) -> Vec<Wired> {
     let stack = manifest.wirings.iter().filter_map(|wiring| {
         let reaches = match (wiring.asks.as_deref(), wiring.to.as_deref()) {
+            (Some(_), None) if wiring.by == lemonfiber_manifest::ITSELF => return None,
             (Some(_), None) if crate::project::moving(installed, &wiring.by, trusted).is_some() => {
                 return None;
             }
