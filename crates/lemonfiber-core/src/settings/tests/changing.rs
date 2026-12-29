@@ -759,7 +759,7 @@ async fn a_moved_setting_names_the_default_it_falls_back_to() {
 }
 
 #[tokio::test]
-async fn turning_members_history_off_is_recorded_and_lets_go_of_what_was_kept_under_them() {
+async fn turning_members_history_off_is_recorded() {
     let machine = machine("member-history", running(&[]));
     let off = agreed(
         &machine.ctx,

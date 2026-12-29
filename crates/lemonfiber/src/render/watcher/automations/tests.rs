@@ -136,6 +136,7 @@ fn statistics(
             seconds: 5_400,
         }],
         stale: true,
+        forgetting: None,
         rehearsed: false,
     }
 }
@@ -165,7 +166,9 @@ fn playback_statistics_say_what_keeps_them_from_being_whole_and_each_day_naming_
 fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehearsal_kept_nothing()
 {
     use lemonfiber_core::instant::Instant;
-    use lemonfiber_core::model::{PlaybackReporting, PlaybackState, PlaybackStatsReport};
+    use lemonfiber_core::model::{
+        Forgetting, HistoryForgetting, PlaybackReporting, PlaybackState, PlaybackStatsReport,
+    };
     for (state, said) in [
         (PlaybackState::Verifying, "being verified."),
         (PlaybackState::Ingesting, "recording."),
@@ -195,6 +198,24 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
         (
             |report| report.last_heard = Some(Instant::from_seconds(0)),
             "A session was last heard ",
+        ),
+        (
+            |report| {
+                report.forgetting = Some(HistoryForgetting {
+                    state: Forgetting::Unconfirmed,
+                    plays: 3,
+                });
+            },
+            "Plays kept under a member: 3. Nothing was deleted. Deleting them cannot be undone",
+        ),
+        (
+            |report| {
+                report.forgetting = Some(HistoryForgetting {
+                    state: Forgetting::Done,
+                    plays: 3,
+                });
+            },
+            "Deleted for good, plays kept under a member: 3.",
         ),
         (
             |report| report.backfill.reporting = PlaybackReporting::Kept,

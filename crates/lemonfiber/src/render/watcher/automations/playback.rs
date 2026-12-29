@@ -1,6 +1,8 @@
 //! Playback statistics, as `lemonfiber playback-stats` says them.
 
-use lemonfiber_core::model::{PlaybackReporting, PlaybackState, PlaybackStatsReport};
+use lemonfiber_core::model::{
+    Forgetting, HistoryForgetting, PlaybackReporting, PlaybackState, PlaybackStatsReport,
+};
 
 use super::proved_by;
 use crate::render::Lines;
@@ -17,6 +19,9 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
     let mut lines = Lines::default();
     if report.rehearsed {
         lines.put("Rehearsal: nothing was asked of the recorder or kept.");
+    }
+    if let Some(forgetting) = &report.forgetting {
+        lines.put(forgotten(forgetting));
     }
     lines.put(format!("Playback statistics are {}.", state(report.state)));
     if report.state == PlaybackState::Unconfigured {
@@ -63,6 +68,20 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
         ));
     }
     lines
+}
+
+/// What deleting the viewing history kept per member came to, in words.
+fn forgotten(forgetting: &HistoryForgetting) -> String {
+    match forgetting.state {
+        Forgetting::Unconfirmed => format!(
+            "Plays kept under a member: {}. Nothing was deleted. Deleting them cannot be undone, and each day's totals stay: `lemonfiber playback-stats forget --confirm`.",
+            forgetting.plays
+        ),
+        Forgetting::Done => format!(
+            "Deleted for good, plays kept under a member: {}. Each day's totals stay.",
+            forgetting.plays
+        ),
+    }
 }
 
 /// Where the statistics stand, in words.
