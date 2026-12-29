@@ -8,9 +8,10 @@
 
 use futures_util::future::BoxFuture;
 
+use crate::app::engine::{self, Claim};
 use crate::app::putting_back::{Noted, Reversal};
 use crate::app::staying::holds_accounts;
-use crate::app::{engine, Ctx};
+use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
@@ -68,13 +69,31 @@ fn comes_to(aside: &Aside) -> UndoneUpdate {
 ///
 /// # Errors
 ///
-/// Every refusal made before anything stops, and where the earlier version did not hold,
-/// with the version it was to replace put on again.
+/// Every refusal made before anything stops, a scheduled run of either version that does not
+/// end among them, and where the earlier version did not hold, with the version it was to
+/// replace put on again.
 pub(crate) fn undone<'a>(
     ctx: &'a Ctx,
     change: &'a Change,
 ) -> BoxFuture<'a, Result<Reversal, Box<Problem>>> {
-    Box::pin(alone(ctx, change))
+    Box::pin(followed(ctx, change))
+}
+
+/// [`undone`], with the ports the proxy publishes brought in step after it.
+async fn followed(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
+    let before = super::read_or_empty(ctx).installed().to_vec();
+    let undone = alone(ctx, change).await;
+    let ports = Box::pin(crate::seed::run::republished_since(ctx, &before)).await;
+    match undone {
+        Ok(mut undone) => {
+            undone.unsettled.extend(ports);
+            Ok(undone)
+        }
+        Err(refused) => {
+            crate::seed::run::aloud(ctx, ports.as_slice()).await;
+            Err(refused)
+        }
+    }
 }
 
 /// What an undo of an update is called where it holds the stack.
@@ -85,7 +104,7 @@ async fn alone(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
     let claim = engine::claimed(ctx, UNDO).await?;
     let undone = Box::pin(async {
         super::aside::mended_under(ctx, &claim).await?;
-        put_back(ctx, change).await
+        put_back(ctx, &claim, change).await
     })
     .await;
     engine::released(claim).await;
@@ -93,12 +112,13 @@ async fn alone(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
 }
 
 /// [`undone`], step by step.
-async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> {
+async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal, Box<Problem>> {
     let mut judged = judged(ctx, change).await?;
     let update = comes_to(&judged.aside);
     if ctx.dry_run {
         return Ok(reported(&judged, update, true));
     }
+    let _rested = super::holding::quiet(ctx, claim, UNDO, [&judged.now, &judged.would]).await?;
     let returning = Returning {
         aside: &judged.aside,
         at: &judged.at,
@@ -124,9 +144,12 @@ async fn put_back(ctx: &Ctx, change: &Change) -> Result<Reversal, Box<Problem>> 
     };
     let versions = (&judged.now, &mut judged.would);
     match swapped(ctx, &swapping, versions, &mut judged.account).await? {
-        Swapped::On(_, said) => {
+        Swapped::On {
+            unsettled, said, ..
+        } => {
             let mut undone = reported(&judged, update, false);
             undone.noted.extend(said);
+            undone.unsettled = unsettled;
             Ok(undone)
         }
         Swapped::Back(shut) => Err(Box::new(refused::unheld(change, &judged.account, &shut))),
@@ -162,5 +185,6 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
         rehearsed,
         ended: super::granting::unkept(now, &would.granted),
         given: super::granting::given_since(would, &now.granted),
+        unsettled: Vec::new(),
     }
 }

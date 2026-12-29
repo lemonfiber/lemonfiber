@@ -4,6 +4,7 @@
 
 use crate::condition::Fault;
 use crate::error::codes::host::NOT_SCHEDULED;
+use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::{Code, Diagnose, Problem, Remedy, State};
 use crate::instant::{Instant, MINUTE};
 use crate::model::RunReport;
@@ -15,8 +16,12 @@ use crate::stack::compose::Action;
 
 use super::Ctx;
 
-/// Every code a run of a service on its schedule is refused with before it runs.
-pub const REFUSALS: [Code; 1] = [NOT_SCHEDULED];
+mod resting;
+pub(crate) use resting::{rested, still_going, Rested};
+
+/// Every code a run of a service on its schedule is refused with before it runs, and the one
+/// an operation that waited for such a run is refused with.
+pub const REFUSALS: [Code; 2] = [NOT_SCHEDULED, RUN_STILL_GOING];
 
 /// Why nothing was looked at while another run of the service holds its lock.
 const RUNNING: &str = "a run of it is still going, which accounts for this minute when it ends";
@@ -60,7 +65,10 @@ pub(crate) async fn run(ctx: &Ctx, service: &str, now: bool) -> Result<RunReport
             )
         })?
         else {
-            return held(RUNNING);
+            return held(
+                &kept::kept_from(&directory, service)
+                    .map_or_else(|| RUNNING.to_owned(), |doing| kept_from(&doing, now)),
+            );
         };
         Some(lock)
     };
@@ -119,6 +127,17 @@ pub(crate) async fn run(ctx: &Ctx, service: &str, now: bool) -> Result<RunReport
         ran: Some(ran),
         ..report(service, false, true, None)
     })
+}
+
+/// Why nothing was looked at while the operation `doing` keeps the service from running:
+/// what becomes of its times, or of a run asked for `now`.
+fn kept_from(doing: &str, now: bool) -> String {
+    let after = if now {
+        "ask for the run again once that is done"
+    } else {
+        "its times are looked at again once that is done"
+    };
+    format!("another operation is working on the stack ({doing}), so {after}")
 }
 
 /// Where the records of every service's runs are kept, where anything is configured.

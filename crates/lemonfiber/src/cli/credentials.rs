@@ -19,7 +19,8 @@ pub struct RawCredentials {
     #[arg(long, value_name = "NAME", conflicts_with = "rotate")]
     pub reveal: Option<String>,
     /// Replace one credential, proving the replacement against the live service
-    /// before the existing value stops being the one in force.
+    /// before the existing value stops being the one in force. Exits as a failure where a
+    /// service that uses it was not reached, though the replacement is in force.
     #[arg(long, value_name = "NAME")]
     pub rotate: Option<String>,
     /// Yes, print it in the clear — having read what that costs.

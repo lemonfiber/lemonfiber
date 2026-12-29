@@ -35,8 +35,11 @@ pub(crate) enum Out {
     Removed,
     /// Not in the household, and nothing says why.
     Gone,
-    /// In it, with their account switched off.
+    /// In it, with their account switched off, or switched off in the older data where nobody
+    /// says who is in it.
     Off,
+    /// In it, with their account switched on, which the older data holds switched off.
+    Shut,
     /// In it, as far as can be told, and without a password in the older data alone: anybody
     /// who knows their name would sign in.
     Open,
@@ -112,7 +115,7 @@ impl Staying {
         older.iter().filter(move |member| {
             !matches!(
                 telling.out(member, &Openings::default()),
-                Some(Out::Removed | Out::Gone | Out::Off)
+                Some(Out::Removed | Out::Gone | Out::Off | Out::Shut)
             )
         })
     }
@@ -186,20 +189,21 @@ impl Staying {
     }
 
     /// Why `member` of the older data does not belong in the household as that data holds them,
-    /// where they do not: never the account lemonfiber signs in with, nor one the older data
-    /// holds switched off. Where only one of the two has a password on it, they do not either,
-    /// nor where the older data's could not be told.
+    /// where they do not: never the account lemonfiber signs in with. Where only one of the two
+    /// has a password on it, they do not either, nor where the older data's could not be told, or
+    /// where the older data alone holds them switched off, which may be how it was locked.
     fn out(&self, member: &Member, opens: &Openings) -> Option<Out> {
         if is_own(member) {
             return None;
         }
-        let is_on = !member.access.disabled;
+        let is_off = member.access.disabled;
         match self.now.is_some().then(|| self.found(member)) {
-            Some(Some(now)) if is_on => self.unlike(now, opens.asks(member)),
-            Some(Some(_)) => None,
+            Some(Some(now)) if now.access.disabled => Some(Out::Off),
+            Some(Some(_)) if is_off => Some(Out::Shut),
+            Some(Some(now)) => self.unlike(now, opens.asks(member)),
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
-            _ if !is_on => None,
             Some(None) => Some(Out::Gone),
+            None if is_off => Some(Out::Off),
             None => match opens.asks(member) {
                 Ok(true) => None,
                 Ok(false) => Some(Out::Open),
@@ -214,12 +218,9 @@ impl Staying {
         now.iter().find(|one| one.id == member.id)
     }
 
-    /// Why somebody who is in the household as `now` says does not belong in it as the older
-    /// data holds them, `asks` being whether that data asks them for a password.
+    /// Why somebody who may be in the household as `now` says does not belong in it as the
+    /// older data holds them, `asks` being whether that data asks them for a password.
     fn unlike(&self, now: &Member, asks: Result<bool, &Untried>) -> Option<Out> {
-        if now.access.disabled {
-            return Some(Out::Off);
-        }
         match (asks, self.opens.asks(now)) {
             (Err(Untried::Outside { by }), Err(Untried::Outside { by: now })) if by == now => None,
             (Err(why), _) => Some(Out::Untold(why.clone())),
@@ -257,7 +258,7 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
     out.iter()
         .filter(|(one, _)| administers(one))
         .min_by_key(|(_, why)| match why {
-            Out::Off => 0,
+            Out::Off | Out::Shut => 0,
             Out::Gone => 1,
             Out::Reset => 2,
             Out::Open => 3,
@@ -273,8 +274,9 @@ fn role_lost(member: &Member, plugin: &str) -> String {
         return String::new();
     }
     format!(
-        ". They administered {plugin} and come back as a member, so make them administrator \
-         again in {plugin}"
+        ". They administered {plugin} and come back as a member: make them administrator again \
+         in {plugin} once they have chosen a new password, and not before, since reissue takes \
+         no administrator"
     )
 }
 
@@ -322,9 +324,37 @@ pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
             "they were not in the household any more when {came}, and the data that came back \
              holds their account, so it is switched off. Where that is a mistake, run \
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
-             choose a new password{role}"
+             choose a new password. Switching it on in {plugin} itself lets the password they \
+             had then open it again{role}"
         ),
     }
+}
+
+/// What is said of `member`, whose account in `plugin` the older data that `came` brought back
+/// holds switched off, with the step that switches it on.
+pub(crate) fn came_shut(member: &Member, plugin: &str, came: &str) -> Noted {
+    let (name, role) = (&member.name, role_lost(member, plugin));
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "when {came}, their account in {plugin} came back switched off, as it was when that \
+             data was copied, so it stays off. Run lemonfiber reissue {name} to switch it on \
+             again with everything in it, and they choose a new password. Switching it on in \
+             {plugin} itself lets the password they had then open it again{role}"
+        ),
+    }
+}
+
+/// What is said of `member`, whose account in `plugin` stays switched off as it was: nothing
+/// but where they administer it in the older data, a role that switching it off takes away.
+pub(crate) fn role_taken(member: &Member, plugin: &str) -> Option<Noted> {
+    member.access.administrator.then(|| Noted {
+        target: member.name.clone(),
+        because: format!(
+            "their account is switched off, as before, and it administered {plugin} in the data \
+             that came back. It lost that role, so switched on again it is a member's"
+        ),
+    })
 }
 
 /// What is said of `member`, whose account in `plugin` is switched off since the older data
@@ -337,7 +367,8 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
             "when {came}, their account in {plugin} came back without a password, as it was \
              before they chose one, and anybody who knows the name could have signed in, so it \
              is switched off. Run lemonfiber reissue {name} to switch it on again with \
-             everything in it, and they choose a new password{role}"
+             everything in it, and they choose a new password. Switching it on in {plugin} \
+             itself lets anybody in who knows the name{role}"
         ),
     }
 }
@@ -345,13 +376,34 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
 /// What is said of `member`, whose account in `plugin` is switched off since it could not be
 /// told, for `why`, whether the older data that `came` brought back asks a password of them.
 pub(crate) fn came_untold(member: &Member, plugin: &str, came: &str, why: &Untried) -> Noted {
-    let (name, role) = (&member.name, role_lost(member, plugin));
+    let name = &member.name;
+    let on_again = match why {
+        Untried::Outside { by } => {
+            let role = if member.access.administrator {
+                format!(
+                    ". They administered {plugin} and come back as a member: make them \
+                     administrator again in {plugin} once that is so"
+                )
+            } else {
+                String::new()
+            };
+            format!(
+                "Look at {by} whether {name} may still sign in, and only then switch it on in \
+                 {plugin} itself: there is no password of it here to end{role}"
+            )
+        }
+        _ => format!(
+            "Run lemonfiber reissue {name} to switch it on again with everything in it, and they \
+             choose a new password. Switching it on in {plugin} itself lets the password it came \
+             back with open it again, or anybody in who knows the name where it has none{}",
+            role_lost(member, plugin)
+        ),
+    };
     Noted {
         target: name.clone(),
         because: format!(
             "when {came}, whether their account in {plugin} came back with a password could \
-             not be told ({why}), so it is switched off. Run lemonfiber reissue {name} to switch \
-             it on again with everything in it, and they choose a new password{role}"
+             not be told ({why}), so it is switched off. {on_again}"
         ),
     }
 }
@@ -406,7 +458,8 @@ pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Note
             "when {came}, their account in {plugin} came back with the password that had been \
              taken off it since, so it is switched off and that password opens nothing. Run \
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
-             choose a new password{role}"
+             choose a new password. Switching it on in {plugin} itself lets that password open \
+             it again{role}"
         ),
     }
 }

@@ -188,6 +188,41 @@ pub(crate) async fn reached(
     restarted_with(ctx, &services, unwritten).await
 }
 
+/// Every service whose secrets file reads `holding`.
+///
+/// # Errors
+///
+/// Where the record of what is installed cannot be read.
+pub(crate) fn readers_of(ctx: &Ctx, holding: &Holding) -> Result<Vec<String>, Box<Problem>> {
+    let register = crate::app::plugins::read(ctx)?;
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let resolved = Resolved::of(ctx, manifest.as_ref(), register.installed());
+    Ok(holding_it(
+        manifest.as_ref(),
+        register.installed(),
+        &resolved,
+        holding,
+    ))
+}
+
+/// Every service of `manifest`'s and `installed`'s whose secrets file reads `holding`.
+fn holding_it(
+    manifest: Option<&lemonfiber_manifest::Manifest>,
+    installed: &[Installed],
+    resolved: &Resolved,
+    holding: &Holding,
+) -> Vec<String> {
+    super::files::every_file(manifest, installed, resolved)
+        .into_iter()
+        .filter(|(_, _, variables)| {
+            variables
+                .iter()
+                .any(|variable| variable.holding == *holding)
+        })
+        .map(|(service, _, _)| service)
+        .collect()
+}
+
 /// Every service whose secrets file reads `holding`, each such file written again with
 /// what is held now, and why they could not be written where they could not.
 pub(crate) fn reread_by(
@@ -197,15 +232,7 @@ pub(crate) fn reread_by(
     resolved: &Resolved,
 ) -> (Vec<String>, Option<String>) {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let services: Vec<String> = super::files::every_file(manifest.as_ref(), installed, resolved)
-        .into_iter()
-        .filter(|(_, _, variables)| {
-            variables
-                .iter()
-                .any(|variable| variable.holding == *holding)
-        })
-        .map(|(service, _, _)| service)
-        .collect();
+    let services = holding_it(manifest.as_ref(), installed, resolved, holding);
     if services.is_empty() {
         return (services, None);
     }
@@ -217,7 +244,7 @@ pub(crate) fn reread_by(
 
 /// How far a value written into the secrets files of `services` reached each of them:
 /// each running one restarted to read it, unless the files could not be written for
-/// `unwritten`.
+/// `unwritten`, and each named as not reached where what runs could not be read.
 pub(crate) async fn restarted_with(
     ctx: &Ctx,
     services: &[String],
@@ -226,21 +253,30 @@ pub(crate) async fn restarted_with(
     if services.is_empty() {
         return Vec::new();
     }
-    let running = restarting::running(ctx, services).await.unwrap_or_default();
-    let unrestarted = match unwritten {
-        Some(_) => None,
-        None => restarting::restarted(ctx, &running).await,
+    let running = restarting::running(ctx, services).await;
+    let unrestarted = match (&unwritten, &running) {
+        (None, Ok(running)) => restarting::restarted(ctx, running).await,
+        _ => None,
     };
     services
         .iter()
         .map(|service| {
-            let reach = match (&unwritten, &unrestarted, running.contains(service)) {
-                (Some(why), _, _) | (None, Some(why), true) => Reach::Failed {
+            let ran = running
+                .as_ref()
+                .is_ok_and(|running| running.contains(service));
+            let reach = match (&unwritten, &running, &unrestarted) {
+                (Some(why), ..) => Reach::Failed {
                     detail: why.clone(),
                 },
-                (None, None, true) => Reach::Updated,
-                (None, _, false) => Reach::Pending {
-                    detail: format!("lemonfiber up --service {service}"),
+                (None, Err(why), _) => Reach::Failed {
+                    detail: restarting::unseen(service, why),
+                },
+                (None, Ok(_), Some(why)) if ran => Reach::Failed {
+                    detail: why.clone(),
+                },
+                (None, Ok(_), None) if ran => Reach::Updated,
+                (None, Ok(_), _) => Reach::Pending {
+                    detail: restarting::starting(service),
                 },
             };
             Propagation {

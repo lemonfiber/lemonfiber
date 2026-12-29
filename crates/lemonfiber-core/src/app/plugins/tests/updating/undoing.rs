@@ -23,6 +23,9 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::rollback::Reversal as Reversible;
 use crate::test_support::media;
 
+/// The id of the image the engine says the plugin runs.
+pub(super) const RUNS: &str = "image-komga";
+
 /// What stands between the household and the plugin.
 const DOOR: &str = "door";
 
@@ -34,7 +37,7 @@ fn why(refused: Option<Box<Problem>>) -> String {
 }
 
 /// The stamp of the last update on the record.
-fn last(ctx: &Ctx) -> Option<Instant> {
+pub(super) fn last(ctx: &Ctx) -> Option<Instant> {
     journalled(ctx)
         .iter()
         .rev()
@@ -43,7 +46,7 @@ fn last(ctx: &Ctx) -> Option<Instant> {
 }
 
 /// A machine updated to 1.3.0 whose engine holds the image each version runs.
-async fn moved(name: &str) -> Ctx {
+pub(super) async fn moved(name: &str) -> Ctx {
     let ctx = machine(name).await;
     assert_eq!(
         updated(&ctx, name).await.map(|one| one.install.recorded),
@@ -51,14 +54,14 @@ async fn moved(name: &str) -> Ctx {
     );
     let ids: Vec<(String, &str)> = [PINNED, REPINNED]
         .iter()
-        .map(|digest| (format!("{}@{digest}", image(&ctx)), "id"))
+        .map(|digest| (format!("{}@{digest}", image(&ctx)), RUNS))
         .collect();
     let ids: Vec<(&str, &str)> = ids.iter().map(|(at, id)| (at.as_str(), *id)).collect();
     ctx.with_images(Pulled::identifying(&ids))
 }
 
 /// The image the plugin runs, without its digest.
-fn image(ctx: &Ctx) -> String {
+pub(super) fn image(ctx: &Ctx) -> String {
     crate::app::plugins::read_or_empty(ctx)
         .installed()
         .iter()
@@ -315,7 +318,7 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
 
 /// `ctx` whose version kept holds the household's accounts, with somebody removed since, and
 /// what remembers each command its engine is given.
-fn holding_accounts(ctx: Ctx) -> (Ctx, Arc<Recording>) {
+pub(super) fn holding_accounts(ctx: Ctx) -> (Ctx, Arc<Recording>) {
     let about = root(&ctx).join("komga/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
@@ -334,7 +337,10 @@ fn starts(runner: &Recording) -> Vec<bool> {
         .seen()
         .iter()
         .filter(|argv| argv.iter().any(|word| word == "up"))
-        .map(|argv| argv.iter().any(|word| word.ends_with("closed.yml")))
+        .map(|argv| {
+            argv.iter()
+                .any(|word| word.ends_with(".lemonfiber-closed.yml"))
+        })
         .collect()
 }
 
@@ -396,7 +402,7 @@ async fn an_undo_that_removes_somebody_again_goes_through() {
 }
 
 /// `ctx` with a door in front of the plugin, installed and running.
-fn behind_a_door(mut ctx: Ctx) -> Ctx {
+pub(super) fn behind_a_door(mut ctx: Ctx) -> Ctx {
     let mut register = crate::app::plugins::read_or_empty(&ctx);
     let mut door = crate::test_support::an_installed(
         DOOR,

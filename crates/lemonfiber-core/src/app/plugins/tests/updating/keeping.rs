@@ -392,3 +392,34 @@ async fn removing_a_plugin_that_was_updated_takes_the_version_kept_with_it() {
     assert_eq!(gone.map(|one| one.removed), Some(true));
     assert_eq!(kept(&ctx), Vec::<String>::new());
 }
+
+/// The reading of an update of one plugin says until when it can be undone and what that sets
+/// aside, or why nothing undoes it, and changes nothing.
+#[tokio::test]
+async fn the_reading_of_an_update_says_until_when_it_can_be_undone() {
+    let mut ctx = machine("keeping-said").await;
+    ctx.dry_run = true;
+    for (days, irreversible, words) in [
+        (
+            "30",
+            false,
+            "1.11.0 is kept with its data for 30 days at most",
+        ),
+        ("0", true, "only restoring the backup"),
+    ] {
+        crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", days)]);
+
+        let read = updating(&ctx, &source("keeping-said-next", &next())).await;
+
+        let steps = update(read).map(|one| one.steps).unwrap_or_default();
+        assert_eq!(steps.len(), 1, "{steps:?}");
+        assert!(
+            steps
+                .iter()
+                .all(|one| one.irreversible == irreversible && one.because.contains(words)),
+            "{steps:?}"
+        );
+    }
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(kept(&ctx), Vec::<String>::new());
+}

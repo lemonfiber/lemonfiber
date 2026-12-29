@@ -146,12 +146,12 @@ pub struct Returning {
     /// The forms the last start named, which is what comes back where nothing is
     /// pinned.
     ///
-    /// Empty means every form, the same way naming no form to `up` does — so a
-    /// machine that has started the whole stack and a machine that has started
-    /// nothing at all agree about what a restart should bring back, which is the
-    /// whole stack in both cases.
+    /// Empty means every form, the same way naming no form to `up` does, and absent
+    /// means nothing was ever started here. A restart brings back the whole stack in
+    /// both cases; what is in the stack here is every form's services in the first and
+    /// none in the second.
     #[serde(default)]
-    last_run: Vec<String>,
+    last_run: Option<Vec<String>>,
     /// Whether the last thing that happened to the stack was a stop the operator
     /// asked for.
     ///
@@ -206,10 +206,18 @@ impl Returning {
         self.halted
     }
 
-    /// The forms the last start named, where naming none is every form.
+    /// The forms the last start named, where naming none is every form, as is a machine
+    /// that never started any.
     #[must_use]
     pub fn last_run(&self) -> &[String] {
-        &self.last_run
+        self.last_started().unwrap_or_default()
+    }
+
+    /// The forms the last start named, where naming none is every form, or nothing where
+    /// none was ever started here.
+    #[must_use]
+    pub fn last_started(&self) -> Option<&[String]> {
+        self.last_run.as_deref()
     }
 
     /// Record that these forms were started.
@@ -217,7 +225,7 @@ impl Returning {
     /// Which also un-stops the record: a start is the operator saying they want it
     /// running, and a deliberate stop three days ago has been answered by it.
     pub fn started(&mut self, forms: &[String]) {
-        self.last_run = forms.to_vec();
+        self.last_run = Some(forms.to_vec());
         self.halted = false;
     }
 
@@ -259,7 +267,7 @@ impl Returning {
     #[must_use]
     pub fn forms(&self) -> &[String] {
         if self.pinned.is_empty() {
-            &self.last_run
+            self.last_run()
         } else {
             &self.pinned
         }

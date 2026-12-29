@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "remedy": {
+      "type": [
+        "ref:Remedy"
+      ],
+      "required": true
+    },
+    "step": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

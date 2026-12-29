@@ -195,7 +195,9 @@ fn reseeded(ctx: &Ctx, returning: &Returning<'_>, stack: &Path) -> Result<(), St
             )
             .map_err(Fault::new)
             .and_then(|text| {
-                confined.written(&at, stack, &text.unwrap_or_default(), Readable::Owner)
+                text.map_or(Ok(()), |text| {
+                    confined.written(&at, stack, &text, Readable::Owner)
+                })
             });
             written.map_err(|fault| refused(fault.message))?;
         }

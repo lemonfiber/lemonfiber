@@ -28,7 +28,7 @@ use super::{aside, proving};
 pub(super) use recording::finished;
 use refused::{another_plugin, installed_as, unheld};
 pub(super) use restoring::restored;
-pub(super) use swapping::{opened, staying, swapped, Swapped, Swapping};
+pub(super) use swapping::{opened, staying, swapped, unlaid, Swapped, Swapping};
 
 mod owing;
 mod recording;
@@ -97,6 +97,7 @@ pub(crate) async fn update(
     );
     let mut account = started(&was, &would, &read.manifest, changes, wiring, taking);
     account.install.ended = ended;
+    account.steps = crate::update::run::moving::stepped(ctx, &was, &would);
     account.reshipped = super::kept::reshipped(ctx, &was, &would, stack, path);
     account.install.waiting =
         super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
@@ -124,7 +125,9 @@ pub(crate) async fn update(
         returning: None,
     };
     match swapping::swapped(ctx, &swapping, (&was, &mut would), &mut account).await? {
-        Swapped::On(after, _) => claimed(ctx, &swapping, &would, account, &after, offer).await,
+        Swapped::On {
+            after, unsettled, ..
+        } => claimed(ctx, &swapping, &would, account, (after, unsettled), offer).await,
         Swapped::Back(_) => Ok(answering(held.installed().to_vec(), account, offer)),
     }
 }
@@ -140,14 +143,17 @@ async fn claimed(
     swapping: &Swapping<'_>,
     would: &Installed,
     mut account: Update,
-    after: &Register,
+    (after, unsettled): (Register, Vec<crate::model::Unsettled>),
     offer: String,
 ) -> Result<Installs, Box<Problem>> {
     let (manifest, stack) = (swapping.manifest, swapping.stack_manifest);
     super::guarding::journalled(ctx, stack, would)?;
     let ran = super::claimed::recorded(ctx, manifest, would, stack).await?;
     account.install.recipes_ran.extend(ran);
-    Ok(answering(after.installed().to_vec(), account, offer))
+    Ok(Installs {
+        unsettled,
+        ..answering(after.installed().to_vec(), account, offer)
+    })
 }
 
 /// The account as it stands before anything is done: what would go back is not yet
@@ -187,6 +193,7 @@ pub(super) fn started(
             waiting: Vec::new(),
             secured: None,
         },
+        steps: Vec::new(),
         reshipped: Vec::new(),
         stopped: None,
         restored: None,
@@ -259,6 +266,7 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         substituted: Vec::new(),
         sources: Vec::new(),
         unvetted: None,
+        unsettled: Vec::new(),
         guards: Vec::new(),
         unproxied: false,
     }
