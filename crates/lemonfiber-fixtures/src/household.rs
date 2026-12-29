@@ -268,6 +268,7 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             name: "ana".to_owned(),
             claimed: true,
             tells_password: true,
+            last_signed_in: None,
             access: Access::default(),
             last_seen: None,
         })

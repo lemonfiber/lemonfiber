@@ -51,6 +51,7 @@ fn account(id: &str, claimed: bool) -> Member {
         name: format!("somebody-{id}"),
         claimed,
         tells_password: true,
+        last_signed_in: None,
         ..Member::default()
     }
 }

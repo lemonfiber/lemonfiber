@@ -93,6 +93,7 @@ pub fn member(id: &str, name: &str, claimed: bool) -> Member {
         name: name.to_owned(),
         claimed,
         tells_password: true,
+        last_signed_in: None,
         access: Access {
             every_library: true,
             ..Access::default()
