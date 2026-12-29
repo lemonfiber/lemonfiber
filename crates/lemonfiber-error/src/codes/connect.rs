@@ -104,7 +104,7 @@ codes! {
         household: fault,
     }
     /// Said where nothing here can be a server of the operator's own.
-    NOT_OFFERED = "CONNECT-11" {
+    OWN_SERVER_NOT_OFFERED = "CONNECT-11" {
         severity: Error,
         status: 409,
         since: "0.20.0",
@@ -170,7 +170,7 @@ codes! {
         household: fault,
     }
     /// Said where an answer names an offer that no longer stands.
-    OFFER_MOVED = "CONNECT-18" {
+    CONNECTION_OFFER_MOVED = "CONNECT-18" {
         severity: Error,
         status: 400,
         since: "0.20.0",
@@ -179,7 +179,7 @@ codes! {
         household: fault,
     }
     /// Said where the server's own first setup was never done.
-    NOT_SET_UP = "CONNECT-19" {
+    OWN_SERVER_NOT_SET_UP = "CONNECT-19" {
         severity: Error,
         status: 409,
         since: "0.20.0",
@@ -226,6 +226,16 @@ codes! {
         meaning: "The request service is already set up with another media server, or did not \
             say whether it is. Nothing was changed.",
         remedy: "Start the request service and try again, or keep the media server you have.",
+        household: fault,
+    }
+    /// Said where the engine will not set what the program in front of the server needs.
+    ENGINE_REFUSES = "CONNECT-24" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Docker on the computer lemonfiber runs on refuses a network setting that the \
+            program in front of your own server needs. Nothing was changed.",
+        remedy: "Update Docker and that computer, then connect again.",
         household: fault,
     }
 }

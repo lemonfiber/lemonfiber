@@ -13,6 +13,7 @@ use lemonfiber_words::text::plain;
 
 use super::Lines;
 
+mod own;
 mod reset;
 mod scheduled;
 pub(super) use reset::reset;
@@ -419,12 +420,7 @@ pub(super) fn describe(condition: Condition) -> &'static str {
 /// the same container.
 pub(crate) fn doing(service: &Service) -> String {
     if let Some(own) = &service.own {
-        let answers = if own.answers {
-            "answers"
-        } else {
-            "does not answer"
-        };
-        return format!("yours, {answers}");
+        return own::stands(own);
     }
     match service.state {
         // The code is the whole reason this is not simply "stopped", so it
@@ -489,7 +485,7 @@ pub(super) fn show(services: &[Service]) -> Lines {
 /// What a service is for, as the tail of the line naming it.
 fn what_for(service: &Service) -> String {
     if let Some(own) = &service.own {
-        return format!(" — your own media server {} at {}", own.name, own.address);
+        return own::named(own);
     }
     if service.describes.trim().is_empty() {
         return String::new();

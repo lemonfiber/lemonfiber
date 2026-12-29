@@ -226,14 +226,11 @@ pub(crate) fn stands_for_theirs(ctx: &Ctx, id: &str) -> bool {
 ///
 /// The refusal, which leaves it to whoever runs the server.
 pub(crate) fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let named: &[String] = match command {
-        Command::Start { services, .. } => services,
-        Command::Halt(halting) => &halting.services,
-        Command::Restart(restart) => &restart.services,
-        Command::Update(asked) => asked.service.as_slice(),
-        _ => return Ok(()),
-    };
-    if named.iter().any(|id| stands_for_theirs(ctx, id)) {
+    if command
+        .acted_on()
+        .iter()
+        .any(|id| stands_for_theirs(ctx, id))
+    {
         return Err(Box::new(Problem::new(
             SERVICE_LEFT_TO_OPERATOR,
             "that is your own media server, which lemonfiber never starts, stops or updates",

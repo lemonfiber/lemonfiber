@@ -30,6 +30,7 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
         ],
         replaces: None,
         guessing: None,
+        guessing_said: None,
         code: None,
         code_ends: None,
         agreement: None,
@@ -46,6 +47,7 @@ fn said(report: &ConnectionReport) -> String {
 fn an_offer_names_everything_made_there_what_guessing_meets_and_how_to_agree() {
     let said = said(&ConnectionReport {
         guessing: Some(Guessing::LocksNone),
+        guessing_said: Some("Use long passwords there.".to_owned()),
         agreement: Some("a1b2c3-00".to_owned()),
         ..report(ConnectionStanding::Offered)
     });

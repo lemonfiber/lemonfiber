@@ -22,6 +22,8 @@ pub(crate) enum Unproven {
     /// It presents a certificate no public authority vouches for and nobody agreed to,
     /// whose SHA-256 this is.
     Certificate(String),
+    /// The engine will not set this for the program that would carry to it.
+    Unset(String),
     /// Another server answers in one of the three places.
     Another(Place),
     /// Its release is older than the oldest it is connected at.
@@ -59,7 +61,7 @@ pub(crate) fn unusable(why: Unusable, given: &str) -> Problem {
                  question mark or # . {UNCHANGED}"
             ),
             Remedy::new("Give the address you open your server at in a browser")
-                .with_detail("http://192.168.1.20:8096"),
+                .with_detail(super::EXAMPLE_ADDRESS),
         ),
         Unusable::ItselfAlone => Problem::new(
             connect::THIS_COMPUTER_ALONE,
@@ -69,7 +71,7 @@ pub(crate) fn unusable(why: Unusable, given: &str) -> Problem {
                  to each of those that address means the device it is on. {UNCHANGED}"
             ),
             Remedy::new("Give the address other devices at home open your server at")
-                .with_detail("http://192.168.1.20:8096"),
+                .with_detail(super::EXAMPLE_ADDRESS),
         ),
     }
 }
@@ -90,7 +92,7 @@ pub(crate) fn not_a_digest(given: &str) -> Problem {
 /// The refusal of an answer to another offer than `standing`, the one that stands now.
 pub(crate) fn offer_moved(standing: &str) -> Problem {
     Problem::new(
-        connect::OFFER_MOVED,
+        connect::CONNECTION_OFFER_MOVED,
         "that answers another offer than the one that stands now",
         format!("What the server says of itself, or what was given, differs since. {UNCHANGED}"),
         Remedy::new("Read the offer again, and answer the name it prints")
@@ -102,7 +104,7 @@ pub(crate) fn offer_moved(standing: &str) -> Problem {
 /// The refusal where nothing here can be the operator's own server.
 pub(crate) fn not_offered() -> Problem {
     Problem::new(
-        connect::NOT_OFFERED,
+        connect::OWN_SERVER_NOT_OFFERED,
         "the media server here cannot be one you run yourself",
         format!(
             "There is no media server in this stack, or the plugin that brings it does not say \
@@ -165,7 +167,7 @@ pub(crate) fn requests_unread(name: &str) -> Problem {
         connect::REQUESTS_IN_USE,
         format!("{name} did not say whether it is already set up"),
         format!("Set up, it would know the people of another media server. {UNCHANGED}"),
-        Remedy::new("Start it, and do this again").with_detail("lemonfiber start"),
+        Remedy::new("Start it, and do this again").with_detail("lemonfiber up"),
     )
 }
 
@@ -257,7 +259,7 @@ pub(crate) fn not_made_for(name: &str) -> Problem {
 /// The refusal of the server at `address`, whose own first setup was never done.
 pub(crate) fn not_set_up(address: &str) -> Problem {
     Problem::new(
-        connect::NOT_SET_UP,
+        connect::OWN_SERVER_NOT_SET_UP,
         "that server has not been set up yet",
         "Nobody owns it, so nobody can let lemonfiber in. Nothing was made there.",
         Remedy::new("Open it and finish its own setup, then do this again").with_detail(address),
@@ -299,6 +301,19 @@ pub(crate) fn refused(why: &Unproven, given: &Given, own: &Own) -> Problem {
             .with_detail(format!("--certificate {sha256}")),
         )
         .with_detail(sha256.clone()),
+        Unproven::Unset(setting) => Problem::new(
+            connect::ENGINE_REFUSES,
+            "Docker here will not start what lemonfiber puts in front of your own server",
+            format!(
+                "That program needs {setting} set in its own network, or a film would stutter, \
+                 and Docker refuses to set it. {UNCHANGED}"
+            ),
+            Remedy::new(
+                "Update Docker and the computer lemonfiber runs on, and connect again; until \
+                 then keep using the media server lemonfiber runs",
+            ),
+        )
+        .with_detail(setting.clone()),
         Unproven::Another(from) => Problem::new(
             connect::NOT_ONE_SERVER,
             format!(

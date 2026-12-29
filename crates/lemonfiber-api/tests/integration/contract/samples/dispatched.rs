@@ -45,6 +45,7 @@ fn gathered() -> Option<Outcome> {
 /// Every other answer, written out.
 fn described() -> Vec<Outcome> {
     vec![
+        Outcome::Connection(super::built::a_connection()),
         Outcome::Password(PasswordReport {
             device_keys_revoked: true,
         }),

@@ -126,6 +126,7 @@ async fn inside(
         .map_err(|why| Unproven::Unread(Place::Inside, Untold::Unreached(why)))?;
     match answered {
         Answered::Untrusted { sha256 } => Err(Unproven::Certificate(sha256)),
+        Answered::Unset { setting } => Err(Unproven::Unset(setting)),
         Answered::Told {
             reached,
             status,

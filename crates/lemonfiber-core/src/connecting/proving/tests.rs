@@ -324,3 +324,20 @@ async fn an_address_of_this_machine_is_another_to_an_engine_that_runs_elsewhere(
     let refused = refusal(&ctx, &given(LAN)).await.map(|(code, _)| code);
     assert_eq!(refused, Some(connect::UNENCRYPTED));
 }
+
+#[tokio::test]
+async fn an_engine_that_refuses_what_the_line_needs_is_said_before_anything_is_offered() {
+    let http = answering("12.4");
+    let mut ctx = machine("", &http);
+    ctx.seams.program = Proving::answering(Err(crate::ports::program::Unran::Refused {
+        reason: r#"sysctl "net.ipv4.tcp_rmem" not allowed in host network namespace"#.to_owned(),
+    }));
+
+    let refused = refusal(&ctx, &given(LAN)).await;
+
+    assert!(
+        matches!(&refused, Some((connect::ENGINE_REFUSES, said)) if said.contains("tcp_rmem")),
+        "{refused:?}"
+    );
+    assert!(http.requests().is_empty());
+}

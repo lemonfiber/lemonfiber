@@ -400,7 +400,7 @@ impl Arguments {
             item_id: Some(lemonfiber_core::ports::service::CuratorId::from(1)),
             language: Some("en".to_owned()),
             code: Some(Handed("123456".to_owned())),
-            address: Some("http://192.168.1.20:8096".to_owned()),
+            address: Some(lemonfiber_core::connecting::EXAMPLE_ADDRESS.to_owned()),
             server_password: Some(Handed("a-password".to_owned())),
             ..Self::default()
         }

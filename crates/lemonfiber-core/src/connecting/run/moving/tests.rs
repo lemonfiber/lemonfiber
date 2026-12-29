@@ -53,7 +53,7 @@ async fn the_same_server_at_another_address_is_offered_and_reached_there_after_t
     assert_eq!(address(&ctx), Some(both(LAN)));
     assert_eq!(
         told(&ctx, &moving(Some("another"))).await.err(),
-        Some(codes::OFFER_MOVED)
+        Some(codes::CONNECTION_OFFER_MOVED)
     );
     let name = offered
         .ok()

@@ -40,6 +40,13 @@ jobs:
           cargo run --quiet --locked --example contract -p lemonfiber-api
           cargo run --quiet --locked --example surface -p lemonfiber-api
           cargo run --quiet --locked --example contracts -p lemonfiber-contract
+          cargo run --quiet --locked --example plugin_schema -p lemonfiber-core > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/plugin-manifest.schema.json
+          for which in root:stack-manifest service:stack-service; do
+            cargo run --quiet --locked --example stack_schema -p lemonfiber-core -- "${which%%:*}" > "$RUNNER_TEMP/one"
+            mv "$RUNNER_TEMP/one" "contract/${which#*:}.schema.json"
+          done
+          cargo run --quiet --locked --example codes -p lemonfiber -- json > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/codes.json
+          cargo run --quiet --locked --example codes -p lemonfiber -- reference > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" reference/error-codes.md
           git add -A contract reference
           git status --short
           git diff --cached | gzip -9 | base64 -w 180 | sed "s/^/GENERATED /"

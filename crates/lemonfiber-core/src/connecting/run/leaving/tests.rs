@@ -10,7 +10,7 @@ use crate::config::paths::CONNECTED;
 use crate::error::codes::connect as codes;
 use crate::model::{ConnectionReport, ConnectionStanding};
 use crate::ports::digest::sha256;
-use crate::test_support::adapted::{answered, taken};
+use crate::test_support::adapted::{answered, taken, unavailable};
 use crate::test_support::media;
 
 const OUR_KEY: &str = "0123456789abcdef0123456789abcdef";
@@ -22,7 +22,7 @@ const THEIR_KEY: &str = "fedcba9876543210fedcba9876543210";
 fn serving(who: Answer, refusing: &[&'static str]) -> Arc<Fake> {
     let act = |path: &'static str| {
         let answer = if refusing.contains(&path) {
-            Answer::reply(500, "")
+            unavailable()
         } else {
             taken()
         };
@@ -139,7 +139,7 @@ async fn what_goes_and_who_stays_is_listed_before_anything_is_taken_out() {
         told(&ctx, &leaving(&[], false, Some("another")))
             .await
             .err(),
-        Some(codes::OFFER_MOVED)
+        Some(codes::CONNECTION_OFFER_MOVED)
     );
     assert_eq!(
         told(&ctx, &leaving(&["carol"], false, None)).await.err(),
@@ -190,7 +190,7 @@ async fn what_could_not_be_taken_out_is_named_and_the_next_run_finishes_it() {
 
     let again = serving(who(ID, true), &[]);
     let ctx = ctx.with_http(Arc::clone(&again) as Arc<dyn crate::ports::http::Http>);
-    assert!(resumed(&ctx).await.is_ok());
+    assert_eq!(resumed(&ctx).await.map_err(|why| why.code), Ok(()));
 
     assert_eq!(asked(&again, "leave").len(), 1);
     assert!(!kept(&ctx));

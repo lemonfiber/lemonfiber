@@ -25,6 +25,7 @@ mod household;
 mod inviting;
 mod letting_go;
 mod migrate;
+mod naming;
 pub(crate) mod polling;
 mod quality;
 mod queueing;

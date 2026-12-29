@@ -45,6 +45,7 @@ fn run(image: &str) -> Run {
         pids_limit: 1,
         read_only: true,
         memory: None,
+        sysctls: Vec::new(),
         bound: None,
         within: Duration::from_secs(1),
         read_at_most: 1024,

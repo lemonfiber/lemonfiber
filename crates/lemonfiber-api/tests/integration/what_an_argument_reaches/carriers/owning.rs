@@ -39,50 +39,68 @@ pub(super) fn agrees(command: &Command, offer: &str) -> bool {
     agreement == Some(offer)
 }
 
-pub(super) fn carries_names(command: &Command) -> bool {
+fn carries_names(command: &Command) -> bool {
     leaving(command).is_some_and(|one| one.remove == ["ana"])
 }
 
-pub(super) fn give_names(given: &mut Arguments) {
+fn give_names(given: &mut Arguments) {
     given.names = vec!["ana".to_owned()];
 }
 
-pub(super) fn carries_forget(command: &Command) -> bool {
+fn carries_forget(command: &Command) -> bool {
     leaving(command).is_some_and(|one| one.forget)
 }
 
-pub(super) fn give_forget(given: &mut Arguments) {
+fn give_forget(given: &mut Arguments) {
     given.forget = Some(true);
 }
 
-pub(super) fn carries_address(command: &Command) -> bool {
+fn carries_address(command: &Command) -> bool {
     connecting(command).is_some_and(|one| one.address == ADDRESS)
 }
 
-pub(super) fn give_address(given: &mut Arguments) {
+fn give_address(given: &mut Arguments) {
     given.address = Some(ADDRESS.to_owned());
 }
 
-pub(super) fn carries_household_address(command: &Command) -> bool {
+fn carries_household_address(command: &Command) -> bool {
     connecting(command).is_some_and(|one| one.household.as_deref() == Some(ADDRESS))
 }
 
-pub(super) fn give_household_address(given: &mut Arguments) {
+fn give_household_address(given: &mut Arguments) {
     given.household_address = Some(ADDRESS.to_owned());
 }
 
-pub(super) fn carries_certificate(command: &Command) -> bool {
+fn carries_certificate(command: &Command) -> bool {
     connecting(command).is_some_and(|one| one.certificate.as_deref() == Some(CERTIFICATE))
 }
 
-pub(super) fn give_certificate(given: &mut Arguments) {
+fn give_certificate(given: &mut Arguments) {
     given.certificate = Some(CERTIFICATE.to_owned());
 }
 
-pub(super) fn carries_server_password(command: &Command) -> bool {
+fn carries_server_password(command: &Command) -> bool {
     signing_in(command).is_some_and(|one| one.password == PASSWORD)
 }
 
-pub(super) fn give_server_password(given: &mut Arguments) {
+fn give_server_password(given: &mut Arguments) {
     given.server_password = Some(Handed(PASSWORD.to_owned()));
 }
+
+/// Every argument such a server is connected, let in, moved or left with.
+pub(super) const SWEEPS: [super::Sweep; 6] = [
+    ("names", give_names, carries_names),
+    ("forget", give_forget, carries_forget),
+    ("address", give_address, carries_address),
+    (
+        "household_address",
+        give_household_address,
+        carries_household_address,
+    ),
+    ("certificate", give_certificate, carries_certificate),
+    (
+        "server_password",
+        give_server_password,
+        carries_server_password,
+    ),
+];

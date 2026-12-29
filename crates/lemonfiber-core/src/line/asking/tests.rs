@@ -5,7 +5,7 @@ use lemonfiber_fixtures::proving::Proving;
 
 use super::{asked_of, Answered, Reached, ASK};
 use crate::app::Ctx;
-use crate::ports::program::Joined;
+use crate::ports::program::{Joined, Unran};
 use crate::test_support::a_context;
 
 const IMAGE: &str = "ghcr.io/lemonfiber/egress@sha256:9e1d";
@@ -124,4 +124,29 @@ async fn an_answer_that_cannot_be_read_is_never_taken_for_one() {
     )
     .await;
     assert!(unpinned.is_err_and(|why| why.contains("pins no image")));
+}
+
+#[tokio::test]
+async fn an_engine_that_will_not_set_what_the_line_needs_is_told_apart_by_the_setting() {
+    let refused = |reason: &str| {
+        Proving::answering(Err(Unran::Refused {
+            reason: reason.to_owned(),
+        }))
+    };
+    let program = refused(
+        "error during container init: open sysctl net.ipv4.tcp_wmem file: no such file or directory",
+    );
+    assert_eq!(
+        finds(&program, None).await,
+        Ok(Answered::Unset {
+            setting: "net.ipv4.tcp_wmem".to_owned(),
+        })
+    );
+    let asked = program.asked();
+    let set = asked.first().map(|run| run.sysctls.len());
+    assert_eq!(set, Some(crate::line::KERNEL.len()));
+
+    assert!(finds(&refused("no space left on device"), None)
+        .await
+        .is_err());
 }
