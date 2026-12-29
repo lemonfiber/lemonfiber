@@ -126,6 +126,17 @@ pub enum OnRecord {
     Read(Accesses),
 }
 
+impl OnRecord {
+    /// What is recorded of the account the media server files as `id`, where that can be read.
+    #[must_use]
+    pub fn of(&self, id: &str) -> Option<&Access> {
+        match self {
+            Self::Read(held) => held.accounts.get(id),
+            Self::Missing | Self::Unreadable(_) => None,
+        }
+    }
+}
+
 /// The record's file, or that there is none.
 #[derive(Default, Deserialize)]
 #[serde(from = "Accesses")]
@@ -182,15 +193,45 @@ pub enum TakenUp {
 /// from whose password the media server says was changed since, where it could be asked.
 ///
 /// Never from [`Member::claimed`]: a media server that keeps a password on every account
-/// answers that for everybody.
+/// answers that for everybody. `offered` is no earlier than the password the offer itself gave
+/// the account, so any change after it is somebody's own. That nobody took it up is said only
+/// where the media server's record reaches back to the offer and names no change since.
 #[must_use]
-pub const fn taken_up(
-    _member: &Member,
-    _offered: Instant,
-    _held: &OnRecord,
-    _changed: Option<&PasswordsChanged>,
+pub fn taken_up(
+    member: &Member,
+    offered: Instant,
+    held: &OnRecord,
+    changed: Option<&PasswordsChanged>,
 ) -> TakenUp {
-    TakenUp::NotKnown
+    let chosen = held.of(&member.id).and_then(|access| access.chosen);
+    let chosen = chosen.filter(|chosen| chosen.at >= offered);
+    if let Some(chosen) = chosen.filter(|chosen| chosen.finished) {
+        return TakenUp::Yes(chosen);
+    }
+    let theirs: Vec<Option<Instant>> = changed
+        .into_iter()
+        .flat_map(|record| &record.changed)
+        .filter(|one| one.member == member.id)
+        .map(|one| one.at)
+        .collect();
+    let latest = theirs.iter().flatten().max().copied();
+    if let Some(at) = latest.filter(|at| *at > offered) {
+        let by = chosen.map_or(Way::MediaServer, |begun| begun.by);
+        return TakenUp::Yes(Chosen {
+            at,
+            by,
+            finished: true,
+        });
+    }
+    if let Some(begun) = chosen {
+        return TakenUp::Yes(begun);
+    }
+    let whole = changed.is_some_and(|record| record.reaches_back) && !theirs.contains(&None);
+    if whole && !matches!(held, OnRecord::Unreadable(_)) {
+        TakenUp::No
+    } else {
+        TakenUp::NotKnown
+    }
 }
 
 #[cfg(test)]
