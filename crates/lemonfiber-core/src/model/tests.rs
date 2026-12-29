@@ -126,7 +126,6 @@ fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
     let invitation = Invitation {
         name: "ana".to_owned(),
         address: "https://media.home.arpa".to_owned(),
-        decline: Some("https://decline.home.arpa/a-decline-token".to_owned()),
         join: Some("lemonfiber://join?claim=a-claim-token".to_owned()),
         unjoinable: None,
         caution: None,
@@ -137,11 +136,16 @@ fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
         standing: InvitationStanding::Made,
         applied: None,
         linked: Linked::Made,
-        entry: crate::model::InvitationEntry::default(),
+        entry: crate::model::InvitationEntry {
+            link: Some("https://decline.home.arpa/invitation/a-link-token".to_owned()),
+            code: Some("a-code-token".to_owned()),
+            ..crate::model::InvitationEntry::default()
+        },
     };
     let debugged = format!("{invitation:?}");
 
     assert!(debugged.contains("ana"));
-    assert!(!debugged.contains("a-decline-token"));
+    assert!(!debugged.contains("a-link-token"));
+    assert!(!debugged.contains("a-code-token"));
     assert!(!debugged.contains("a-claim-token"));
 }

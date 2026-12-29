@@ -193,7 +193,13 @@ fn inviting(name: &str) -> Command {
 #[tokio::test]
 async fn nothing_takes_back_an_account_lemonfiber_never_offered() {
     let elsewhere = offered_in_january(&["12"]);
-    for record in [None, Some("{}"), Some("not a record"), Some(&*elsewhere)] {
+    let nobody = offered_in_january(&[]);
+    for record in [
+        None,
+        Some(&*nobody),
+        Some("not a record"),
+        Some(&*elsewhere),
+    ] {
         for command in [
             everybody(),
             Command::Household {
@@ -398,14 +404,18 @@ async fn a_silent_media_server_forgets_nobody_elses_invitation() {
     den.push(media::member("12", "fay", true));
     let reissuing = Command::Reissue(Reissuing::at_the_terminal("fay".to_owned()));
     for (command, household, recorded) in [
-        (inviting("dee"), media::answered(&den), r#""4""#),
-        (inviting("dee"), media::refusing(), r#""4""#),
-        (reissuing, media::answered(&den), r#""12""#),
+        (inviting("dee"), vec![media::answered(&den)], r#""4""#),
+        (
+            inviting("dee"),
+            vec![media::refusing(), media::answered(&den)],
+            r#""4""#,
+        ),
+        (reissuing, vec![media::answered(&den)], r#""12""#),
     ] {
         let ran = remembering(
             "silent",
             command,
-            vec![household],
+            household,
             vec![media::refusing()],
             Some(&record),
         )
@@ -428,7 +438,7 @@ async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
         everybody(),
         vec![media::answered(&household())],
         vec![media::refusing()],
-        Some("{}"),
+        Some(&offered_in_january(&[])),
     )
     .await;
 

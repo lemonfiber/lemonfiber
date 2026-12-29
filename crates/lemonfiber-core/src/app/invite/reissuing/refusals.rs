@@ -1,7 +1,7 @@
 //! What is said where a reset was not made.
 
 use crate::error::{codes, Problem, Remedy};
-use crate::shell::reissue;
+use crate::shell::{reissue, remove};
 
 /// Said where the media server will not say who holds an account.
 pub(super) fn unreadable() -> Problem {
@@ -78,9 +78,48 @@ pub(super) fn would_not_reset(name: &str, administers: bool) -> Problem {
     )
 }
 
+/// Said where the account of `name` and its password are held at `host`.
+pub(super) fn held_outside(name: &str, host: &str) -> Problem {
+    Problem::new(
+        codes::reissue::HELD_OUTSIDE,
+        format!("{name}'s password is at {host}, so it cannot be reset here"),
+        "Nothing was reset. The account is their own there, and only they can change its password",
+        Remedy::new(format!("Have them change it at {host}")),
+    )
+    .or_try(
+        Remedy::new("Or see what taking them out of the household comes to")
+            .with_detail(remove(name)),
+    )
+}
+
+/// Said where a device of `name`'s is lost and their account is held at `host`, with what became
+/// of the request service where there is one.
+pub(super) fn share_stays(name: &str, host: &str, requests: Option<String>) -> Problem {
+    let meaning = [
+        Some(format!(
+            "The device is signed in to their own account at {host}, which is still shared with, \
+             so whoever has it can go on watching."
+        )),
+        requests,
+    ];
+    Problem::new(
+        codes::reissue::SHARE_STAYS,
+        format!("a lost device of {name}'s can still be watched on"),
+        spoken(meaning),
+        Remedy::new(format!(
+            "Have {name} sign the device out at {host}, or change their password there and sign \
+             every device out"
+        )),
+    )
+    .or_try(
+        Remedy::new("Or take them out of the household, and invite them again after")
+            .with_detail(remove(name)),
+    )
+}
+
 /// The command that finishes a reset of `name` for a lost device.
 pub(super) fn again(name: &str) -> String {
-    format!("{} --lost --confirm", reissue(name))
+    crate::shell::reissue_lost(name, true)
 }
 
 /// Why an account was not switched off, and whether every device the media server names for it

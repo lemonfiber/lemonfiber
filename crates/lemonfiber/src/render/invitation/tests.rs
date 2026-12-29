@@ -11,7 +11,6 @@ fn offered(withdrawn: Vec<String>) -> Invitation {
     Invitation {
         name: "ana".to_owned(),
         address: "http://192.168.1.20:8096".to_owned(),
-        decline: None,
         join: None,
         unjoinable: None,
         caution: None,
@@ -565,4 +564,37 @@ fn an_invitation_is_said_as_offered_and_any_other_outcome_says_nothing_here() {
     assert!(super::offered(&Outcome::Stuck(StuckReport::default()))
         .text()
         .is_empty());
+}
+
+/// Somebody whose account is held outside the stack is told where they accept, and nothing of a
+/// link or a password chosen here.
+#[test]
+fn somebody_shared_with_is_told_where_they_accept() {
+    for (standing, words) in [
+        (InvitationStanding::Made, "is invited"),
+        (InvitationStanding::Waiting, "was already invited"),
+    ] {
+        let report = Invitation {
+            standing,
+            rehearsed: true,
+            entry: InvitationEntry {
+                own_account: Some("accounts.example".to_owned()),
+                ..InvitationEntry::default()
+            },
+            ..offered(Vec::new())
+        };
+
+        let said = invitation(&report).text();
+
+        assert!(said.contains(words), "{said}");
+        assert!(said.contains("accept it at accounts.example"), "{said}");
+        assert!(
+            said.contains("the account they have at accounts.example"),
+            "{said}"
+        );
+        assert!(
+            !said.contains("link") && !said.contains("password"),
+            "{said}"
+        );
+    }
 }

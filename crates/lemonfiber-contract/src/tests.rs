@@ -68,7 +68,7 @@ fn the_highest_minor_of_a_major_counts_the_fields_its_operations_gained() {
             .map(|capability| capability.highest_minor())
     };
     assert_eq!(highest("books.curate"), Some(2));
-    assert_eq!(highest("identity.source"), Some(3));
+    assert_eq!(highest("identity.source"), Some(4));
     assert_eq!(highest("invite.decline"), Some(1));
     assert_eq!(highest("request.intake"), Some(4));
     assert_eq!(highest("stream.guard"), Some(1));

@@ -682,12 +682,11 @@ async fn a_replacement_reaches_the_decline_service_before_the_old_pin_is_withdra
 /// again where that is another one than it holds.
 #[tokio::test]
 async fn the_service_is_told_which_server_it_acts_on() {
+    let mut declared = lemonfiber_fixtures::declaring::enforceable();
+    declared.ports.internal_tls = Some(8920);
     let http = Fake::by_path(vec![
         (media::serve("filed_as"), media::answered(&["kept"])),
-        (
-            media::serve("declared"),
-            media::answered(&lemonfiber_fixtures::declaring::enforceable()),
-        ),
+        (media::serve("declared"), media::answered(&declared)),
     ]);
     let (ctx, at, decline) = decline_ctx("decline-key-told", true, Some("kept"), http.clone());
 
@@ -704,9 +703,9 @@ async fn the_service_is_told_which_server_it_acts_on() {
         .flatten()
         .and_then(|held| held.server);
     assert!(
-        told.as_ref()
-            .is_some_and(|server| server.native == "jellyfin"
-                && server.address.starts_with("https://jellyfin:")),
+        told.as_ref().is_some_and(
+            |server| server.native == "jellyfin" && server.address == "https://jellyfin:8920"
+        ),
         "{told:?}"
     );
 }

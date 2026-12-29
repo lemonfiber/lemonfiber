@@ -191,7 +191,7 @@ async fn nobody_is_tried_who_need_not_or_may_not_be() {
         .env_file
         .as_ref()
         .map(|env| env.with_file_name(INVITATIONS));
-    assert!(offers.is_some_and(|at| std::fs::write(at, offer.to_string()).is_ok()));
+    assert!(offers.is_some_and(|at| std::fs::write(at, media::on_offer(&offer)).is_ok()));
 
     asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
     asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
@@ -245,4 +245,17 @@ async fn an_account_is_tried_again_after_an_hour() {
         kept(&ctx, "1").map(|one| one.answered),
         Some(Answered::Asks)
     );
+}
+
+/// Nobody is tried whose account a service outside the stack holds.
+#[tokio::test]
+async fn nobody_is_tried_whose_account_is_held_outside_the_stack() {
+    let accounts = [somebody("1", 10)];
+    let answer = media::answered(&Opening::Opens);
+    let (ctx, http) = machine("outside", &accounts, &accounts, answer);
+    media::held_at(&ctx, "accounts.example");
+
+    asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
+
+    assert!(tried(&http).is_empty());
 }

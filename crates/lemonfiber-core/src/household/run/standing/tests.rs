@@ -84,6 +84,7 @@ fn an_offer_recorded_between_the_reading_and_the_closing_stays() {
         passwordless: std::collections::BTreeSet::new(),
         held: OnRecord::Missing,
         heard: true,
+        outside: None,
     };
     let removed = BTreeMap::from([("6".to_owned(), "somebody-6".to_owned())]);
 
@@ -119,6 +120,7 @@ fn an_offer_whose_claim_cannot_be_written_down_stays() {
         passwordless: std::collections::BTreeSet::new(),
         held: OnRecord::Missing,
         heard: true,
+        outside: None,
     };
 
     close_taken_up(&ctx, &judged, &before, &BTreeMap::new());

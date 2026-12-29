@@ -44,6 +44,7 @@ fn judged(each: Vec<(Member, Stand)>) -> Judged {
         passwordless: std::collections::BTreeSet::new(),
         held: OnRecord::Missing,
         heard: true,
+        outside: None,
     }
 }
 

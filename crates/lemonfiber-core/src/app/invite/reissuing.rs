@@ -25,7 +25,7 @@ mod refusals;
 mod switching;
 
 pub(super) use refusals::would_not_reissue;
-use refusals::{at_the_terminal, itself, nobody_here, unreadable};
+use refusals::{at_the_terminal, held_outside, itself, nobody_here, unreadable};
 
 /// Give somebody a new way in to the account they have, and hand back what to send them.
 ///
@@ -36,7 +36,8 @@ use refusals::{at_the_terminal, itself, nobody_here, unreadable};
 ///
 /// Returns a [`Problem`] where what is kept of offers and accounts cannot be read or written,
 /// where the stack has no media server or it will not answer, where nobody is named or nobody
-/// by that name is here, where the account is the one lemonfiber signs in as, where another
+/// by that name is here, where the account is the one lemonfiber signs in as, where a service
+/// outside the stack holds it, where another
 /// administrator's is asked for anywhere but at the command line, where nothing serves the page
 /// a new password is chosen on, and where the media server would not take the reset. Each but
 /// the last comes before anything is changed. Asked for a lost device, one that stops short of
@@ -91,6 +92,9 @@ async fn attempted(
     let member = named(household, name)
         .cloned()
         .ok_or_else(|| Box::new(nobody_here(name)))?;
+    if let Some(host) = crate::app::targets::accounts_at(ctx, manifest) {
+        return Err(Box::new(held_outside(&member.name, &host)));
+    }
     let owed = match crate::accesses::on_record(ctx) {
         OnRecord::Unreadable(problem) => return Err(problem),
         held => held.of(&member.id).and_then(|access| access.owed),
@@ -266,7 +270,6 @@ fn renewed(
     Invitation {
         name,
         address: reachable.url,
-        decline: None,
         join: None,
         unjoinable: None,
         caution: reachable.caution,

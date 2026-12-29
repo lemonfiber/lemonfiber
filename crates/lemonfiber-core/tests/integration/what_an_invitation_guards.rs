@@ -19,7 +19,7 @@ use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{InvitationStanding, MemberStanding};
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{Invited, Member};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{moment, stamp, DAY, HOUR};
@@ -329,11 +329,21 @@ async fn a_switched_off_account_offered_again_is_switched_back_on() {
 /// with nothing to date it.
 #[tokio::test]
 async fn a_new_account_whose_offer_cannot_be_written_down_is_taken_back() {
+    let env = recorded_admin("unrecorded");
+    let record = env.with_file_name("invitations.json");
+    let server = a_server(Answers::accepted());
+    let losing_the_record = Fake::handing(move |request| {
+        if request.url.contains(media::identity("invite")) {
+            let _ = std::fs::write(&record, "not a record");
+        }
+        let server = Arc::clone(&server);
+        Box::pin(async move { server.send(&request).await })
+    });
     let ran = running(
         "unrecorded",
         inviting("dee", Allowance::default()),
-        a_server(Answers::accepted()),
-        unreadable_record,
+        losing_the_record,
+        our_offers,
     )
     .await;
 
@@ -347,6 +357,22 @@ async fn a_new_account_whose_offer_cannot_be_written_down_is_taken_back() {
         ran.readied().is_empty(),
         "an account nothing dates was readied anyway"
     );
+}
+
+/// A record of offers that cannot be read stops an offer before any account is made.
+#[tokio::test]
+async fn nobody_is_offered_an_account_over_a_record_that_cannot_be_read() {
+    let ran = running(
+        "offer-unread",
+        inviting("dee", Allowance::default()),
+        a_server(Answers::accepted()),
+        unreadable_record,
+    )
+    .await;
+
+    assert_eq!(ran.refusal(), Some("CONFIG-1"));
+    assert!(media::asked(&ran.sent, "invite").is_empty());
+    assert!(ran.deleted().is_empty() && ran.readied().is_empty());
 }
 
 /// A new account the media server will not ready is taken back.
@@ -420,7 +446,7 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
             },
         ),
         a_server(Answers {
-            narrowing: media::refusing(),
+            readying: media::refusing(),
             ..Answers::accepted()
         }),
         our_offers,
@@ -434,11 +460,39 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
         .unwrap_or_else(|| unreachable!("a refused policy refuses the offer"));
     assert_eq!(problem.code.as_str(), "INVITE-8");
     assert!(problem.meaning.contains("still there"), "{problem:?}");
-    assert_eq!(ran.narrowed(), ["11"]);
+    assert_eq!(ran.readied(), ["11"]);
     assert!(
         !ran.deleted().contains(&"11".to_owned()),
         "an account that was already here was taken away"
     );
+}
+
+/// Somebody already in the household is held to what was chosen on the account they have, and
+/// where the media server will not have that, it is said.
+#[tokio::test]
+async fn somebody_already_here_is_only_held_to_what_was_chosen() {
+    for (scratch, narrowing, refusal) in [
+        ("held-to", media::taken(), None),
+        ("not-held-to", media::refusing(), Some("INVITE-8")),
+    ] {
+        let allowance = Allowance {
+            age_limit: Some(12),
+            ..Allowance::default()
+        };
+        let server = a_server(Answers {
+            narrowing,
+            ..Answers::accepted()
+        });
+        let ran = running(scratch, inviting("fay", allowance), server, our_offers).await;
+
+        assert_eq!(ran.refusal(), refusal);
+        assert_eq!(ran.narrowed(), ["12"]);
+        assert!(!ran.reset_anybody() && ran.readied().is_empty());
+        assert_eq!(
+            invitation(&ran).map(|said| said.standing),
+            refusal.is_none().then_some(InvitationStanding::Joined)
+        );
+    }
 }
 
 /// A reset that cannot be written down is refused before the password comes off.
@@ -452,7 +506,7 @@ async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
     )
     .await;
 
-    assert_eq!(ran.refusal(), Some("INVITE-9"));
+    assert_eq!(ran.refusal(), Some("CONFIG-1"));
     assert!(!ran.reset_anybody(), "a password came off an undated reset");
 }
 
@@ -669,7 +723,19 @@ async fn reading_the_household_closes_an_offer_taken_up_in_time() {
     let ran = running(
         "read-closes",
         Command::Household { member: None },
-        a_server(Answers::accepted()),
+        a_server(Answers {
+            recorded: media::changed(&[
+                Invited {
+                    member: "12".to_owned(),
+                    at: Some(moment(-DAY + 11 * HOUR)),
+                },
+                Invited {
+                    member: "1".to_owned(),
+                    at: Some(Instant::from_seconds(1_768_000_000)),
+                },
+            ]),
+            ..Answers::accepted()
+        }),
         offered_to_fay_and_owner,
     )
     .await;

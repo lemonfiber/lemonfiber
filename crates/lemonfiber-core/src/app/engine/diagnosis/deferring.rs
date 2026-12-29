@@ -133,8 +133,10 @@ async fn locked(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<L
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
     let (service, _) = fillers.filling(decline::CAPABILITY)?;
     let household = crate::app::members::household(ctx).await;
+    let containers = ctx.seams.engine.list(&ctx.settings.project).await;
     Some(Locked {
         id: service.id.clone(),
+        made: containers.is_ok_and(|held| held.iter().any(|one| one.service == service.id)),
         service: Arc::new(crate::doctor::locked_out::starting::Running(ctx.clone())),
         server: crate::app::targets::served_by(ctx, manifest),
         household,

@@ -73,6 +73,17 @@ pub(crate) fn not_told(name: &str) -> crate::error::Problem {
     )
 }
 
+/// Said where a one-time code was asked for an account that is held at `host`.
+pub(crate) fn no_code_outside(host: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::NO_CODE_OUTSIDE,
+        format!("no one-time code can be given: the household's accounts are held at {host}"),
+        "Nothing was made. A code stands in for a password here, and theirs is the one of the \
+         account they have there",
+        crate::error::Remedy::new("Invite them without a code"),
+    )
+}
+
 /// Said where an invitation offered again could not be dated again, so its window is not
 /// real.
 ///

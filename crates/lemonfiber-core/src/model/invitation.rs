@@ -130,16 +130,6 @@ pub struct Invitation {
     /// with — those resolve only on this machine or inside the stack, and an
     /// invitation carrying one sends somebody an address that cannot open.
     pub address: String,
-    /// Where they can decline it instead, where the stack runs the decline service.
-    ///
-    /// A page on the household's own network that refuses this invitation and nothing
-    /// else, and switches the account made for it off. Its token is in this address
-    /// alone: offering the same person again mints a new one, and the old address stops
-    /// declining anything. Absent on a rehearsal, for somebody already in the household,
-    /// and where the stack runs no decline service.
-    /// The page behind `link` declines it too, and takes the place of this.
-    #[schemars(transform = lemonfiber_error::withheld::secret)]
-    pub decline: Option<String>,
     /// The link the companion app opens this invitation at, `lemonfiber://join` with the
     /// address, certificate fingerprint and identifier pairing names, the name to sign in
     /// as, when it lapses in seconds since the Unix epoch, and a claim token where there is

@@ -88,8 +88,8 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
             Consent {
                 confirm,
                 offer,
-                with_code,
-                lost,
+                with_code: with_code.too(),
+                lost: lost.is_lost(),
             },
             RawAllowance {
                 libraries,

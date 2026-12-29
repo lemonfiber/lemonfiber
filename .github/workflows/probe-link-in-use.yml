@@ -44,7 +44,7 @@ jobs:
         if: always()
         run: |
           set -x
-          for made in capability-contracts contract surface codes reference capabilities shapes plugin-schema; do
+          for made in capability-contracts contract surface codes reference capabilities shapes plugin-schema extension-points; do
             just "$made" || echo "::error::just $made failed"
           done
           git add -A contract reference

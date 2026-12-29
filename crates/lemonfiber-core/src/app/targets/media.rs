@@ -331,6 +331,23 @@ pub(crate) fn hosted(ctx: &Ctx, manifest: &Manifest) -> Option<MediaServer> {
     MediaServer::of(&fillers_here(ctx, manifest))
 }
 
+/// The host outside the stack that holds the household's accounts, where the media server's
+/// plugin names one: nobody's password is set or read here then, and an invitation is a share
+/// with the account somebody has there.
+#[must_use]
+pub(crate) fn accounts_at(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
+    let fillers = fillers_here(ctx, manifest);
+    let (filler, _) = fillers.filling(IDENTITY)?;
+    filler.accounts_at.clone()
+}
+
+/// [`accounts_at`] of the stack written to disk.
+#[must_use]
+pub(crate) fn accounts_outside(ctx: &Ctx) -> Option<String> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    accounts_at(ctx, &manifest)
+}
+
 /// The stack's services and every installed plugin's, with the stack written where the
 /// settings say.
 #[must_use]
