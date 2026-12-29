@@ -194,8 +194,11 @@ fn forms_stand_once_somebody_s_start_of_them_came_up_whole_until_others_are_star
 
     returning.started(&["library".to_owned()]);
     assert!(!returning.stands());
+    returning.fell_short(&["seerr".to_owned()]);
+    assert_eq!(returning.short(), ["seerr"]);
     returning.stood();
     assert!(returning.stands());
+    assert!(returning.short().is_empty());
 
     returning.started(&["library".to_owned()]);
     assert!(returning.stands(), "the same forms again change nothing");

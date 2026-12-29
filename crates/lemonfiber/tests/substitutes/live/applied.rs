@@ -4,7 +4,7 @@
 //! the core applies read back as applied by a seed again, what the substitute serves from it
 //! asked for, and the run undone.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
 use super::core::{Core, Ran};
@@ -177,6 +177,14 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         "no form reads as up over {:?}",
         part.forms
     );
+    if let Serves::Watched = part.serves {
+        let followed = following(&core, &substitution.stands_in_for);
+        assert!(
+            followed.is_ok(),
+            "{}: {followed:?}",
+            substitution.stands_in_for
+        );
+    }
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
         assert!(
@@ -326,7 +334,7 @@ fn served(
         Serves::Held => Ok(()),
         Serves::Watched => {
             watched(core, &substitution.plugin)?;
-            following(core)
+            following(core, &substitution.plugin)
         }
     }
 }
@@ -493,14 +501,18 @@ const BESIDE: &str = "search";
 /// The service of the stack of [`WATCHED`] that is stopped alone.
 const ALONE: &str = "jellyfin";
 
+/// The tag of the monitor of the household's way in to [`ALONE`].
+const ALONE_TAG: &str = "lemonfiber:entry:jellyfin";
+
 /// The watcher's monitors held to what is in the stack here: none for what never ran, those of
 /// a form switched to and gone again with it, each named with its history before and after,
-/// and one of a service stopped alone kept and expected down.
+/// and one of a service stopped alone kept and expected down, each read out of `plugin`, the
+/// watcher itself, as well.
 ///
 /// # Errors
 ///
 /// What was read or said, where it is anything else.
-fn following(core: &Core) -> Result<(), String> {
+fn following(core: &Core, plugin: &str) -> Result<(), String> {
     let own = WATCHED.forms;
     let both: Vec<&str> = own.iter().copied().chain([BESIDE]).collect();
     let switch = |forms: &[&str]| {
@@ -508,9 +520,11 @@ fn following(core: &Core) -> Result<(), String> {
         args.extend(forms);
         core.approved_installs(&args)
     };
-    let before = ids_watched(core)?;
+    let before = tags_watched(core)?;
+    holding(plugin, &before)?;
     step(&switch(&both), "a switch that adds a form");
-    let during = ids_watched(core)?;
+    let during = tags_watched(core)?;
+    holding(plugin, &during)?;
     let added: Vec<&String> = during
         .keys()
         .filter(|service| !before.contains_key(*service))
@@ -526,13 +540,17 @@ fn following(core: &Core) -> Result<(), String> {
             .pointer("/data/watched")
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default();
-        said.contains("history") && added.iter().all(|service| said.contains(service.as_str()))
+        said.contains("history")
+            && added
+                .iter()
+                .filter_map(|tag| tag.rsplit(':').next())
+                .all(|id| said.contains(id))
     };
     let mut rehearsing = vec!["--dry-run", "switch"];
     rehearsing.extend(own);
     let rehearsed = core.run(&rehearsing, "");
     step(&rehearsed, "a rehearsed switch back");
-    if !named(&rehearsed) || ids_watched(core)? != during {
+    if !named(&rehearsed) || tags_watched(core)? != during {
         return Err(format!(
             "{added:?} is not named before it: {}",
             rehearsed.printed
@@ -540,7 +558,8 @@ fn following(core: &Core) -> Result<(), String> {
     }
     let back = switch(own);
     step(&back, "a switch back");
-    let after = ids_watched(core)?;
+    let after = tags_watched(core)?;
+    holding(plugin, &after)?;
     if !named(&back) || !after.keys().eq(before.keys()) {
         return Err(format!("{before:?} is now {after:?}: {}", back.printed));
     }
@@ -548,25 +567,25 @@ fn following(core: &Core) -> Result<(), String> {
         &core.run(&["down", "--service", ALONE], ""),
         "a service stopped alone",
     );
-    let stopped = ids_watched(core)?;
+    let stopped = tags_watched(core)?;
     step(
         &core.run(&["up", "--service", ALONE], ""),
         "the service again",
     );
-    if stopped.get(ALONE).map(String::as_str) == Some("expected-down") {
+    if stopped.get(ALONE_TAG).map(String::as_str) == Some("expected-down") {
         Ok(())
     } else {
         Err(format!("{ALONE}, stopped alone, reads {stopped:?}"))
     }
 }
 
-/// The state of each service and each entry point the watcher holds a monitor of, by its id,
-/// as the core reads it.
+/// The state of each service and each entry point the watcher holds a monitor of, by the
+/// monitor's tag, as the core reads it.
 ///
 /// # Errors
 ///
 /// What was read, where it lists no monitors.
-fn ids_watched(core: &Core) -> Result<BTreeMap<String, String>, String> {
+fn tags_watched(core: &Core) -> Result<BTreeMap<String, String>, String> {
     let read = core.run(&["watcher"], "");
     let monitors = read
         .said
@@ -576,14 +595,108 @@ fn ids_watched(core: &Core) -> Result<BTreeMap<String, String>, String> {
     Ok(monitors
         .iter()
         .filter_map(|monitor| {
-            let service = monitor
-                .pointer("/covers/service")
-                .or_else(|| monitor.pointer("/covers/entry-point"))?
-                .as_str()?;
-            let state = monitor.get("state")?.as_str()?;
-            Some((service.to_owned(), state.to_owned()))
+            let covers = monitor.get("covers")?;
+            let tag = [("service", "service"), ("entry-point", "entry")]
+                .into_iter()
+                .find_map(|(kind, word)| {
+                    let id = covers.get(kind)?.as_str()?;
+                    Some(format!("lemonfiber:{word}:{id}"))
+                })?;
+            Some((tag, monitor.get("state")?.as_str()?.to_owned()))
         })
         .collect())
+}
+
+/// How long a watcher is given to hold what it was told: longer than Gatus takes to read its
+/// configuration again.
+const TOLD_WITHIN: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// `plugin`'s own watcher held to a monitor of each of `tags` and of no other service or entry
+/// point, asked itself and never through the core.
+///
+/// # Errors
+///
+/// What it holds after [`TOLD_WITHIN`], or why it could not be asked.
+fn holding(plugin: &str, tags: &BTreeMap<String, String>) -> Result<(), String> {
+    let began = std::time::Instant::now();
+    loop {
+        let itself = held_itself(plugin)?;
+        if itself.iter().eq(tags.keys()) {
+            println!("{plugin} itself holds {itself:?}");
+            return Ok(());
+        }
+        if began.elapsed() > TOLD_WITHIN {
+            return Err(format!("{plugin} itself holds {itself:?}, not {tags:?}"));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+}
+
+/// The name of each monitor of a service or an entry point `plugin`'s own watcher holds under a
+/// tag of lemonfiber's.
+///
+/// # Errors
+///
+/// Why it could not be asked.
+fn held_itself(plugin: &str) -> Result<BTreeSet<String>, String> {
+    let named: Vec<String> = match plugin {
+        "gatus" => {
+            let port = printed("docker", &["port", &container(plugin)])?;
+            let at = port
+                .lines()
+                .find_map(|line| line.rsplit("-> ").next())
+                .ok_or_else(|| format!("{plugin} publishes no port"))?;
+            let answered = fetched(
+                &format!("http://{at}/api/v1/endpoints/statuses?page=1&pageSize=1"),
+                &[],
+            )?;
+            serde_json::from_str::<Vec<serde_json::Value>>(&answered)
+                .map_err(|why| format!("{why}: {answered}"))?
+                .iter()
+                .filter_map(|one| one.get("name")?.as_str().map(str::to_owned))
+                .collect()
+        }
+        "uptime-kuma" => printed(
+            "docker",
+            &[
+                "exec",
+                &container(plugin),
+                "sqlite3",
+                "/app/data/kuma.db",
+                "SELECT name FROM monitor",
+            ],
+        )?
+        .lines()
+        .map(str::to_owned)
+        .collect(),
+        other => return Err(format!("nothing here reads the monitors of {other} itself")),
+    };
+    Ok(named
+        .into_iter()
+        .filter(|name| {
+            name.starts_with("lemonfiber:service:") || name.starts_with("lemonfiber:entry:")
+        })
+        .collect())
+}
+
+/// What `program` prints, run with `args`.
+///
+/// # Errors
+///
+/// Where it cannot be run or fails, with what it said.
+fn printed(program: &str, args: &[&str]) -> Result<String, String> {
+    let output = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|why| format!("{program}: {why}"))?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(format!(
+            "{program} {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))
+    }
 }
 
 /// The household name the bundle's `plugin` is reached at through the proxy.
