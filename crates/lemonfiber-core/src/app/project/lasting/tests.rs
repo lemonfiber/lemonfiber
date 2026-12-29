@@ -213,7 +213,7 @@ async fn a_guard_that_is_not_up_or_not_started_or_names_no_file_is_not_asked() {
     let (ctx, manifest, _) = machine("lasting-unasked", &program, up());
     let other = ["sonarr".to_owned()];
     assert!(stood(&ctx, &manifest, &other, Duration::ZERO).await.is_ok());
-    let unnamed = reading(&ctx, None);
+    let unnamed = reading(manifest, None);
     assert!(stood(&ctx, &unnamed, &guard, Duration::ZERO).await.is_ok());
 
     assert!(program.asked().is_empty());

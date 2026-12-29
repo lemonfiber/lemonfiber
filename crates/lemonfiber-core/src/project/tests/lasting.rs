@@ -201,6 +201,6 @@ fn only_a_guard_that_reads_its_last_rules_is_tried_before_a_start() {
         assert_eq!(guarded.lasting == [image(&manifest)], tried);
         assert!(guarded
             .inside
-            .contains(&client.services.first().map(pinned).unwrap_or_default()));
+            .contains_key(&client.services.first().map(pinned).unwrap_or_default()));
     }
 }

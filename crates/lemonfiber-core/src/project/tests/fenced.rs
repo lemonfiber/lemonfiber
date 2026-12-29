@@ -175,7 +175,7 @@ fn a_fenced_service_no_fence_can_be_written_for_is_held_back_on_no_network() {
                 .iter()
                 .filter(|(service, _)| service == "solver")
                 .collect::<Vec<_>>(),
-            vec![&("solver".to_owned(), why)]
+            vec![&("solver".to_owned(), why.clone())]
         );
         assert_ne!(
             text(&entry(&project, "solver-fence"), "image"),

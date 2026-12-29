@@ -70,7 +70,7 @@ async fn readied(ctx: &Ctx, image: Option<&str>) -> Option<String> {
 /// A project holding `fenced` behind fences and `egressed` beside egresses.
 fn holding_back(fenced: &[&str], egressed: &[&str]) -> Guarded {
     Guarded {
-        inside: Vec::new(),
+        inside: std::collections::BTreeMap::new(),
         lasting: Vec::new(),
         fenced: fenced.iter().map(|id| (*id).to_owned()).collect(),
         egressed: egressed.iter().map(|id| (*id).to_owned()).collect(),
