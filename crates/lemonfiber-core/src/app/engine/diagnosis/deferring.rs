@@ -18,12 +18,14 @@ use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
 use crate::doctor::keeping_out::{holder, Guard, GuardedKeysCheck};
 use crate::doctor::owned::{OwnedCheck, Part};
+use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
 use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
 use crate::doctor::vpn::{budget_for, Up, VpnCheck};
+use crate::doctor::way_in::{WayIn, WayInCheck};
 use crate::doctor::wiring::WiringCheck;
 use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
@@ -182,6 +184,27 @@ pub(super) fn astray(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Def
     })
 }
 
+/// Whether members can play in a browser, built when it runs, so what runs and who is in
+/// the household are read as they stand then.
+pub(super) fn playing(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
+    let (ctx, manifest) = (ctx.clone(), manifest.clone());
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let (ctx, manifest) = (ctx.clone(), manifest.clone());
+        async move {
+            let lacking = crate::screening::lacking(&ctx).await;
+            Box::new(PlayingCheck::new(lacking, here(&ctx, &manifest).await)) as Box<dyn Check>
+        }
+    })
+}
+
+/// Whether anybody but whoever runs the media server has an account in it, claimed or not.
+async fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Household {
+    let Some(server) = crate::app::targets::identity(ctx, manifest).await else {
+        return Household::Unread;
+    };
+    Household::of(server.household().await.ok().as_deref())
+}
+
 /// How the request service is linked to Plex, built when it runs, so the media server is
 /// asked over its contracts for whose account the request service's owner is.
 pub(super) fn plex_link(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
@@ -239,6 +262,41 @@ pub(super) fn gated(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Defe
             )) as Box<dyn Check>
         }
     })
+}
+
+/// Whether the household reaches the media server through the guard in front of it, built
+/// when it runs, so both are read as they stand then.
+pub(super) fn way_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
+    let (ctx, manifest) = (ctx.clone(), manifest.clone());
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let (ctx, manifest) = (ctx.clone(), manifest.clone());
+        async move {
+            let way = entered(&ctx, &manifest).await;
+            Box::new(WayInCheck::new(ctx.seams.http.clone(), way)) as Box<dyn Check>
+        }
+    })
+}
+
+/// The household's way in as the engine says both services on it stand, or why there is none
+/// to ask.
+async fn entered(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Result<WayIn, String> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|why| format!("what runs could not be read: {why}"))?;
+    let surveyed = crate::docker::survey_beside(
+        manifest,
+        &crate::app::plugins::read_beside(ctx, manifest),
+        &manifest.profile_ids::<Vec<String>>(),
+        &containers,
+        &crate::app::engine::halted::load(ctx),
+        ctx.settings.supported(),
+    );
+    crate::app::engine::status::way_in(ctx, manifest, &surveyed)
+        .ok_or("no guard stands between the household and a media server here")
+        .map_err(str::to_owned)
 }
 
 /// The request gate as the core asks it, and where the last place read in its record is
@@ -317,7 +375,7 @@ pub(super) fn stored(
                     ctx.settings.data_root.clone(),
                     ctx.settings.storage_state.clone(),
                     ctx.environment,
-                    ctx.settings.service_user,
+                    crate::app::project::operated(&ctx),
                     Some(committed),
                     crate::app::project::crowded(&ctx),
                 )

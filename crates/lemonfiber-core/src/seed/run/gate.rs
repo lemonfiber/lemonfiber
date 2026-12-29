@@ -18,6 +18,10 @@ use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::media::serve;
 
+mod following;
+
+pub(super) use following::regate;
+
 use super::minted;
 use super::Ctx;
 use crate::app::gating;
@@ -27,7 +31,7 @@ use crate::ports::service::{Admitted, AppKeys, Gated, Gating, PlexLink, Target};
 use crate::seed::{State, Wiring};
 
 /// What the report calls this connection.
-const CONNECTION: &str = "The request gate's routes";
+pub(super) const CONNECTION: &str = "The request gate's routes";
 
 /// Hold the gate to a route for each fulfilling curator and, where it asks the media
 /// server in the API the server is paired in and may hold its key, one for the media

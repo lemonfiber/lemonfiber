@@ -2,7 +2,7 @@
 //! can stand.
 
 use crate::alert::{Alert, Moment, Notification};
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::queue::Stall;
 
 /// A title, a member, a device, a path and two addresses nobody has.
@@ -57,7 +57,7 @@ pub(crate) fn naming(kind: &str, moment: Moment) -> Alert {
         severity: Severity::Error,
         summary: named(),
         meaning: named(),
-        remedies: vec![named()],
+        remedies: vec![Remedy::new(named()).with_detail(named())],
         affected: vec![check],
         exit: None,
     }

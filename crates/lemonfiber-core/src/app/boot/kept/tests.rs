@@ -4,11 +4,12 @@ use crate::model::{BootOutcome, BootReport, BootTunnel};
 use crate::test_support::spoke;
 use crate::test_support::Holds as _;
 
+use super::super::kept_apart;
 use super::super::tests::{
     asked, asked_for_the_library, awake, ctx_answering, ctx_at, ctx_coming_back, never_there,
     plugged_in, run, settings_at, Machine,
 };
-use super::booted;
+use super::{booted, verified};
 
 /// What the read answers for `ctx`, or why it refused.
 async fn read(ctx: &Ctx) -> Result<BootReport, String> {
@@ -214,4 +215,31 @@ fn a_tunnel_is_held_where_a_check_of_it_passed_and_not_checked_where_none_did() 
     );
     assert_eq!(super::super::found(&[skipped]), BootTunnel::NotChecked);
     assert_eq!(super::super::found(&[]), BootTunnel::NotChecked);
+}
+
+/// What did not follow a start nobody asked for is kept with what the start came to, and the
+/// run's own answer, which the service manager reads as the job's, no longer holds it.
+#[tokio::test]
+async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
+    let (settings, dir) = settings_at("kept-unsettled");
+    let ctx = ctx_coming_back(settings).holding(dir);
+    asked_for_the_library(&ctx);
+    let mut report = run(&ctx)
+        .await
+        .unwrap_or_else(|why| unreachable!("the stack came back: {why:?}"));
+    report.unsettled = vec![crate::model::Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "it did not answer".to_owned(),
+        remedy: crate::error::Remedy::new("Try it again").with_detail("lemonfiber seed"),
+    }];
+
+    let tunnel = BootTunnel::NotChecked;
+    verified(&ctx, BootOutcome::Passed, Some(&report), tunnel, None).await;
+
+    let kept = read(&ctx).await.unwrap_or_default().verified;
+    assert_eq!(
+        kept.map(|one| one.unsettled).as_ref(),
+        Some(&report.unsettled)
+    );
+    assert!(kept_apart(report).unsettled.is_empty());
 }

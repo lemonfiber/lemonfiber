@@ -14,6 +14,7 @@ use super::Ctx;
 use crate::app::keeping_out;
 use crate::app::targets::{spoken, Spoken};
 use crate::pass::{File, PATH, PORT, SERVICE};
+use crate::ports::filesystem::Readable;
 use crate::ports::service::{Declared, Declaring, Guarded, Guarding};
 use crate::project::entry::service_config_dir;
 use crate::seed::{State, Wiring};
@@ -235,10 +236,14 @@ fn live(ctx: &Ctx, project: &Path, declared: &Declared) -> State {
             ours: Some(wanted),
         };
     }
-    match crate::config::store::write(&at, &wanted) {
+    let written = ctx
+        .seams
+        .confined
+        .replaced(&at, project, wanted.as_bytes(), Readable::Private);
+    match written {
         Ok(()) => State::Wired,
-        Err(failure) => State::Failed {
-            detail: failure.to_string(),
+        Err(fault) => State::Failed {
+            detail: fault.message,
         },
     }
 }

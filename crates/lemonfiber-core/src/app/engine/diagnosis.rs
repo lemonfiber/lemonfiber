@@ -108,6 +108,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(left_over),
         Box::new(listening),
         Box::new(undelivered),
+        Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),
     ]
     .into_iter()
     .chain(
@@ -381,7 +382,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
             .unwrap_or_default(),
     );
     let telling = deferring::telling(ctx, manifest);
-    let owned = deferring::owned(ctx, manifest);
     let plex_link = deferring::plex_link(ctx, manifest);
     let moves = crate::doctor::moving::MovesCheck::new(Arc::new(
         crate::app::plugins::moving_in::Offering::of(ctx, manifest),
@@ -427,12 +427,14 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(crate::app::scheduled::checked(ctx)),
         Box::new(crate::doctor::waking::WakingCheck::new(ctx.clone())),
         Box::new(crate::doctor::waking::ReturnCheck::new(ctx.clone())),
-        Box::new(owned),
+        Box::new(deferring::owned(ctx, manifest)),
         Box::new(deferring::gated(ctx, manifest)),
+        Box::new(deferring::way_in(ctx, manifest)),
         Box::new(deferring::declined(ctx, manifest)),
         Box::new(deferring::guarded_keys(ctx, manifest)),
         Box::new(deferring::astray(ctx, manifest)),
         Box::new(plex_link),
+        Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));

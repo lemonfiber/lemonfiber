@@ -25,11 +25,12 @@ pub(crate) use removing::backups;
 
 use crate::error::{Problem, Remedy, State};
 use crate::uninstall::{
-    against, naming, reclaimable, Manifest, Removal, Tier, Uninstall, ANOTHER_READING, BESIDE,
-    NEEDS_AGREEING,
+    against, naming, reclaimable, Backups, Manifest, Removal, Tier, Uninstall, ANOTHER_READING,
+    BESIDE, NEEDS_AGREEING,
 };
 
 use crate::app::command::Removing;
+use crate::app::hosting::jobs::Job;
 use crate::app::Ctx;
 
 /// What a removal would come to, or what it came to.
@@ -55,10 +56,13 @@ pub(crate) async fn uninstall(ctx: &Ctx, asked: Removing) -> Result<Uninstall, B
         return Ok(answered(manifest, Removal::Confirmed));
     }
 
-    let removal = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
+    let removed = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
     ctx.unset();
-    let removal = removal?;
-    Ok(answered(manifest, removal))
+    let (removal, still_going) = removed?;
+    Ok(Uninstall {
+        still_going,
+        ..answered(manifest, removal)
+    })
 }
 
 /// The manifest and what became of it, as one answer.
@@ -66,6 +70,7 @@ fn answered(manifest: Manifest, removal: Removal) -> Uninstall {
     Uninstall {
         manifest,
         removal,
+        still_going: Vec::new(),
         rehearsed: false,
     }
 }
@@ -114,7 +119,11 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
         .then(|| BACKUP.to_owned()),
         backups: gathered
             .backups
-            .filter(|_| matches!(tier, Tier::Configuration | Tier::Media)),
+            .filter(|_| matches!(tier, Tier::Configuration | Tier::Media))
+            .map(|left| Backups {
+                alone: left.alone && !gathered.jobs.iter().any(Job::ours),
+                ..left
+            }),
         items,
         foreign,
         volume: gathered.volume,

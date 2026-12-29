@@ -130,6 +130,46 @@ async fn an_install_whose_fenced_service_cannot_be_fenced_is_refused_before_it_s
 }
 
 #[tokio::test]
+async fn an_install_on_an_engine_mapping_its_containers_users_is_refused_naming_that_and_the_cure()
+{
+    let name = "fenced-mapped";
+    let program = Proving::commanded(
+        vec![(
+            crate::app::project::FENCE_PROBED,
+            Proving::exited(0, crate::fence::HOLDS),
+        )],
+        Err(crate::ports::program::Unran::Refused {
+            reason: "cannot share the host's network namespace when user namespaces are enabled"
+                .to_owned(),
+        }),
+    );
+    let ctx = machine(name, &program);
+
+    let refused = installing(&ctx, &source(name, &fenced())).await.err();
+
+    let refused = refused.as_ref();
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::stack::SERVICE_UNFENCED)
+    );
+    assert!(
+        refused
+            .and_then(|problem| problem.detail.as_deref())
+            .is_some_and(|said| said.contains("(userns-remap)")),
+        "{refused:?}"
+    );
+    let remedies = refused.map(|problem| {
+        problem
+            .remedies
+            .iter()
+            .map(|remedy| remedy.action.as_str())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(remedies, Some(vec![crate::fence::asking::UNMAPPED]));
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
+#[tokio::test]
 async fn an_install_on_an_engine_whose_containers_cannot_hold_the_rules_is_refused_naming_why() {
     let name = "fenced-unheld";
     let program = Proving::exiting(

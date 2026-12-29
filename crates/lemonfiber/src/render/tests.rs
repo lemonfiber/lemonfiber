@@ -134,6 +134,7 @@ fn every_outcome() -> Vec<Outcome> {
         unvetted: None,
         waiting: Vec::new(),
         guards: Vec::new(),
+        unsettled: Vec::new(),
     }));
     every
 }
@@ -322,6 +323,7 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::Trace(a_trace()),
         Outcome::Household(HouseholdReport {
             rehearsed: false,
+            signs_in_itself: None,
             members: Vec::new(),
             available: true,
             findings: Vec::new(),
@@ -452,14 +454,8 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Seed(seed_report(Vec::new())),
         Outcome::Hosting(lemonfiber_core::model::HostingReport::default()),
         Outcome::Reset(ResetReport {
-            rehearsed: false,
-            reverted: Vec::new(),
-            reverted_connections: Vec::new(),
-            not_put_back: Vec::new(),
-            unstopped: Vec::new(),
             offer: "00000000-00000000".to_owned(),
-            confirmed: false,
-            guards: Vec::new(),
+            ..ResetReport::default()
         }),
         Outcome::Word(a_term()),
         Outcome::Glossary(Vocabulary {
@@ -607,6 +603,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 by_hand: "rm -rf '/srv/media/media/tv'".to_owned(),
             }],
         },
+        still_going: Vec::new(),
     }
 }
 

@@ -335,6 +335,10 @@ async fn carried_out(
             ..would_reverse(undos)
         });
     }
+    if running::starts(&undos) {
+        let starting = crate::stack::compose::Action::Start(Vec::new());
+        super::engine::grounded::grounded(ctx, &starting).await?;
+    }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
     let stopping = &reading.stopping;
     if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {

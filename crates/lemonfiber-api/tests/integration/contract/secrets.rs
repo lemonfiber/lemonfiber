@@ -78,16 +78,6 @@ fn every_property_holding_a_secret_is_marked_as_one() {
 }
 
 #[test]
-fn the_address_an_invitation_is_declined_at_is_marked_as_going_away() {
-    let files = super::fresh();
-    let decline = held(&files, "defs/Invitation.json", "/properties/decline");
-    let link = held(&files, "defs/Invitation.json", "/properties/link");
-
-    assert_eq!(decline.get("deprecated"), Some(&Value::Bool(true)));
-    assert_eq!(link.get("deprecated"), None);
-}
-
-#[test]
 fn a_property_holding_no_secret_is_not_marked() {
     let files = super::fresh();
     let session = held(&files, "bodies/session.json", "/properties/name");

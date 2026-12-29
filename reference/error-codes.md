@@ -303,6 +303,7 @@ that it is a fault of the stack.
 | `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and lemonfiber takes back only the ones it wrote down — so an offer that could not be written down is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-10` | `UNGUARDED` | error | 1 | 500 | 0.17.0 | Said where the account could not be made one its person can claim: switched on, and bounded against guessing at its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-11` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.17.0 | Said where the name given is the account that administers the media server. This is the account lemonfiber signs in as, and offering it would put a household member's limits on it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-12` | `SIGNS_IN_ITSELF` | error | 1 | 409 | 0.20.0 | Said where the media server the household watches from holds none of the accounts lemonfiber makes. An invitation there would be an account in another media server, and the address of one the household does not reach. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
@@ -310,6 +311,7 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-3` | `JOB_STAYS` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a job would not come off this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 
@@ -334,6 +336,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `LIBRARY-1` | `UNSEASONED` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a series' episodes and answers no seasons for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIBRARY-2` | `SHUT_OUT` | error | 1 | 500 | 0.20.0 | Raised where the household's requests do not reach the media server at the address they ask at, through the stream guard in front of it or at its own port. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `LIFE` — starting and stopping
 
@@ -360,6 +363,7 @@ that it is a fault of the stack.
 | `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-21` | `UNCLAIMABLE` | error | 1 | 500 | 0.20.0 | Raised when the file that says a run is working on the stack can be neither made nor taken away. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-22` | `RUN_STILL_GOING` | warning | 1 | 409 | 0.20.0 | Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 
@@ -757,6 +761,7 @@ that it is a fault of the stack.
 | `STORAGE-7` | `SPLIT_MOUNTS` | warning | 1 | 500 | 0.15.0 | Raised where a service would see more than one mount beneath the data location, so anything imported between them is copied rather than linked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STORAGE-8` | `COPYING_SINCE_DEGRADED` | warning | 1 | 500 | 0.18.0 | Raised where a location that stopped hardlinking leaves the stack copying in a mode it was not set up for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STORAGE-9` | `ROOT_REFUSED` | error | 1 | 409 | 0.18.0 | Raised where `DATA_ROOT` names an NFS export lemonfiber cannot write into the mount options, so no project is written from it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STORAGE-10` | `FILES_OUT_OF_REACH` | error | 1 | 500 | 0.20.0 | Raised where a service runs as another user than the one owning its files, or lemonfiber as another than the services it keeps files for. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `TELLING` — what the household is told about
 

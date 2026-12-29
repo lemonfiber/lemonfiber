@@ -15,6 +15,7 @@ mod aggregators;
 mod announcing;
 mod applications;
 mod applying;
+mod arrivals;
 mod asking;
 mod carrying;
 mod catalogue;
@@ -76,6 +77,7 @@ pub use announcing::{
 };
 pub use applications::{AppSync, Application, ApplicationKind, RegisteredApplication};
 pub use applying::{may_restart, on_restart, Applied, Handed, Restart};
+pub use arrivals::{Arrivals, LeftOff};
 pub use asking::{Approving, Asking, Headroom, Holding, Left, Quota};
 pub use carrying::{Carried, Carrying, Record};
 pub use catalogue::{AddPlan, Added, Catalogue, CatalogueEntry};
@@ -132,7 +134,7 @@ pub use metering::{Metering, Moved};
 pub use minor::{since, since_in, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
-    Reach, TAG_PREFIX,
+    Reach, Settling, ToldMonitor, TAG_PREFIX,
 };
 pub use notices::Noticing;
 pub use ownership::{Claim, Owner, Ownership, Unheld};

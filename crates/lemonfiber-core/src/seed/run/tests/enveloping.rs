@@ -546,11 +546,8 @@ async fn live_stream_paths_that_cannot_be_written_fail_saying_where() {
     let (ctx, project) = machine("envelope-unwritable", http, false);
     passing(&project);
     let _ = std::fs::create_dir_all(project.join(CONFIGURATION_TREE));
-    assert!(std::fs::write(
-        project.join(CONFIGURATION_TREE).join(SERVICE),
-        "a file where a directory goes"
-    )
-    .is_ok());
+    let theirs = project.join(CONFIGURATION_TREE).join(SERVICE);
+    assert!(std::fs::write(&theirs, "a file where a directory goes").is_ok());
 
     let wirings = seed_envelope(
         &ctx,
@@ -562,7 +559,7 @@ async fn live_stream_paths_that_cannot_be_written_fail_saying_where() {
 
     assert!(
         matches!(state(&wirings, LIVE), Some(State::Failed { detail })
-            if detail.contains(File::Paths.name())),
+            if detail.contains(&theirs.display().to_string())),
         "{wirings:?}"
     );
 }
