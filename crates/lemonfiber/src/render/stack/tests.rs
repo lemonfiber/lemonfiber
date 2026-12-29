@@ -686,6 +686,19 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
 mod watching;
 
 #[test]
+fn a_start_that_leaves_forms_out_says_what_lemonfiber_goes_by() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    report.narrowed = Some("lemonfiber now goes by library alone".to_owned());
+
+    let text = lifecycle(&report).text();
+
+    assert!(
+        text.contains("lemonfiber now goes by library alone"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
     assert!(!lifecycle(&report).text().contains("outside their fence"));

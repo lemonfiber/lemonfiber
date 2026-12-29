@@ -278,15 +278,12 @@ async fn readied(
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced,
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed,
         waiting,
         rendering: beside.rendering,
-        unrendered: if starts(action) {
-            super::project::unrendered(&project)
-        } else {
-            Vec::new()
-        },
+        unrendered: unrendered(action, &project),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     };
@@ -327,6 +324,16 @@ async fn binding(
         super::project::swept(ctx, topology).await,
         super::project::copies(ctx, manifest).await,
     )
+}
+
+/// Each service `action` leaves out of `project` because its picture could not be drawn, where
+/// it starts anything.
+fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
+    if starts(action) {
+        super::project::unrendered(project)
+    } else {
+        Vec::new()
+    }
 }
 
 /// What a lifecycle command settled before anything runs.
@@ -472,6 +479,7 @@ async fn worked(
     // What the operator has just asked for, written down before anything is waited
     // on. A start whose services never settle has still started them, and a boot
     // that forgot which form that was would bring back the wrong one.
+    report.narrowed = super::autostart::narrowed(ctx, action, forms, &report);
     super::autostart::noted(ctx, action, forms, &report);
     super::scheduled::started(ctx, action, &report);
 

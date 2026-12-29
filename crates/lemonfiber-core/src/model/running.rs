@@ -201,6 +201,11 @@ pub struct LifecycleReport {
     /// words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unfenced: Vec<String>,
+    /// What a start that names fewer forms than the one before it stops lemonfiber looking
+    /// after, in words, with the start that keeps it. Absent where it leaves nothing out, and
+    /// for every other action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narrowed: Option<String>,
     /// Each running service the project places behind a fence that this act left running
     /// outside it, since it does not reach the service or holds it back. Empty for every
     /// action but a start and a restart, and on a rehearsal.

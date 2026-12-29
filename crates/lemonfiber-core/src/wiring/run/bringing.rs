@@ -32,6 +32,16 @@ enum By {
 }
 
 impl Bringing {
+    /// When lemonfiber installs it.
+    pub(super) fn when(&self) -> &'static str {
+        match self.by {
+            By::Starting { .. } => {
+                "lemonfiber installs it when you first start a form that holds it"
+            }
+            By::Asking(_) => "it is installed only when you ask for it",
+        }
+    }
+
     /// What installs it, for the choice to be made again.
     pub(super) fn remedy(&self) -> Remedy {
         let name = &self.name;

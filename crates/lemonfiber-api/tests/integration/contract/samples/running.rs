@@ -73,6 +73,7 @@ fn starting() -> Vec<Outcome> {
             still_going: vec![a_run_going()],
             fencing: None,
             unfenced: Vec::new(),
+            narrowed: None,
             outside_fence: Vec::new(),
             unegressed: Vec::new(),
             waiting: Vec::new(),

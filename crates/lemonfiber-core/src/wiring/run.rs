@@ -9,6 +9,7 @@
 //! filled has been told about a thing they can no longer choose.
 
 mod bringing;
+mod unasked;
 mod unserved;
 
 use crate::error::{Problem, Remedy};
@@ -18,8 +19,8 @@ use super::Refused;
 use crate::app::plugins::guarding::{rehearsed, taken};
 use crate::app::Ctx;
 use crate::error::codes::wire::{
-    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NOTHING_ASKS, NO_SUCH_FILLER,
-    UNREASONABLE, VPN_DECLINED, WIRING_MOVED,
+    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NO_SUCH_FILLER, UNREASONABLE,
+    VPN_DECLINED, WIRING_MOVED,
 };
 use crate::error::Diagnose;
 use crate::model::{SubstitutionReport, WiringReport};
@@ -386,13 +387,7 @@ fn problem(
                 .with_detail("lemonfiber plugin capabilities"),
         )
         .or_try(listing),
-        Refused::NothingAsks(capability) => Problem::new(
-            NOTHING_ASKS,
-            format!("nothing in this stack asks for {capability}"),
-            "Nothing was changed. Choosing who fills a capability nothing asks for \
-             would record a setting no wiring reads.",
-            listing,
-        ),
+        Refused::NothingAsks(capability) => unasked::problem(ctx, manifest, installed, capability),
         Refused::AlreadyFills {
             service,
             capability,

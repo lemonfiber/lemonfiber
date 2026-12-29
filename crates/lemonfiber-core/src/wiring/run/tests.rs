@@ -1,6 +1,6 @@
-use super::{listing, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE, NOTHING_ASKS};
+use super::{listing, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE};
 use crate::app::{Filling, Linking, Outcome};
-use crate::error::codes::wire::ALREADY_FILLS;
+use crate::error::codes::wire::{ALREADY_FILLS, NOTHING_ASKS};
 use crate::wiring::{Reaches, FILLS_KEY};
 
 /// A scratch layout with somewhere to keep a setting and somewhere to keep a
