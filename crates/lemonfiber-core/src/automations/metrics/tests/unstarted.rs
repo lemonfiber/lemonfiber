@@ -16,7 +16,7 @@ const UNPACKERR: &str = "unpackerr";
 /// A machine with every bundled part installed that last started `form`.
 fn started(name: &str, form: &str) -> Ctx {
     let dir = crate::app::fixtures::scratch(name);
-    let _ = std::fs::remove_dir_all(dir.to_path_buf());
+    let _ = std::fs::remove_dir_all(&dir);
     let settings = Settings {
         env_file: Some(dir.join(".env")),
         protocols: Protocols::both(),

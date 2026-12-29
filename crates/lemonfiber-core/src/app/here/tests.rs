@@ -22,7 +22,7 @@ fn machine_with(
     protocols: Protocols,
 ) -> Ctx {
     let dir = crate::app::fixtures::scratch(name);
-    let _ = std::fs::remove_dir_all(dir.to_path_buf());
+    let _ = std::fs::remove_dir_all(&dir);
     let settings = Settings {
         env_file: Some(dir.join(".env")),
         protocols,
