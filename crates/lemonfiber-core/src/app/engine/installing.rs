@@ -391,6 +391,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         unrendered: Vec::new(),
         forwarded: None,
         first: crate::model::FirstStart::default(),
+        after_restore: None,
     }
 }
 

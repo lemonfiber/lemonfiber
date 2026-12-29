@@ -282,6 +282,9 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
         lines.extend(show(&report.services));
     }
     lines.extend(super::first::first(&report.first));
+    lines.extend(super::after_restore::after_restore(
+        report.after_restore.as_ref(),
+    ));
     let said = [&report.secured, &report.forwarding, &report.watched];
     for said in said.into_iter().flatten() {
         lines.spaced(said.clone());
@@ -347,6 +350,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(super::marked::marked(&report.marked));
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));
+    lines.extend(super::after_restore::owed(&report.owed));
     lines
 }
 

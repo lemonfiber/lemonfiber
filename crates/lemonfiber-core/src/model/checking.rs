@@ -206,6 +206,10 @@ pub struct StatusReport {
     /// Apart from the services, which are kept running: one of these has a container
     /// only while a run of it is going, and its health is the exit of its last run.
     pub scheduled: Vec<crate::model::ScheduledService>,
+    /// What the last restore still owes each service: its connections with the others made
+    /// again, and the credentials the backup held for it checked. The next start of it does both.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owed: Vec<crate::model::OwedAfterRestore>,
     /// How long each way of acting on these services takes them away for.
     ///
     /// Here so that a surface can say it before it asks the operator to confirm,

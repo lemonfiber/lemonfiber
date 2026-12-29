@@ -115,6 +115,7 @@ fn running() -> Vec<Outcome> {
             guards: Vec::new(),
             forwarded: None,
             first: lemonfiber_core::model::FirstStart::default(),
+            after_restore: None,
         }),
         Outcome::Config(the_configuration()),
         Outcome::Status(StatusReport {
@@ -124,6 +125,7 @@ fn running() -> Vec<Outcome> {
             condition: lemonfiber_core::docker::Condition::Inactive,
             undeclared: Vec::new(),
             services: Vec::new(),
+            owed: Vec::new(),
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),

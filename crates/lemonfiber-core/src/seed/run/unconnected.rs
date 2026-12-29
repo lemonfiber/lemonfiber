@@ -17,7 +17,7 @@ struct Record {
 }
 
 /// Wire the stack as [`super::seed`] does, and keep how many connections are left to be made
-/// for a later start to say.
+/// for a later start to say. What the last restore owes is settled by it for what ran.
 ///
 /// # Errors
 ///
@@ -25,6 +25,7 @@ struct Record {
 pub(crate) async fn seeded(ctx: &Ctx, adopt: bool) -> Result<Report, Box<Problem>> {
     let report = Box::pin(super::seed(ctx, adopt)).await?;
     kept(ctx, &report);
+    crate::app::restore::owing::wired(ctx, &report).await;
     Ok(report)
 }
 

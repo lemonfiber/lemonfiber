@@ -436,6 +436,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             undeclared: Vec::new(),
             services: Vec::new(),
             scheduled: Vec::new(),
+            owed: Vec::new(),
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),

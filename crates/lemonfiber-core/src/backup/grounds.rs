@@ -39,6 +39,7 @@ impl Grounds {
                 paths.backups(),
                 paths.copying(),
                 paths.restoring(),
+                paths.restored(),
                 paths.config_dir().join(LOCKFILE),
             ],
             project: paths.stack(),
@@ -145,7 +146,7 @@ impl Grounds {
     }
 
     /// Every service with a directory of its own here, by name.
-    pub(super) fn standing(&self) -> BTreeSet<String> {
+    pub(crate) fn standing(&self) -> BTreeSet<String> {
         [self.services(), self.mounts()]
             .iter()
             .flat_map(|within| Self::directories(within))

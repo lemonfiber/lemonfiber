@@ -304,6 +304,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         guards: Vec::new(),
         forwarded: None,
         first: lemonfiber_core::model::FirstStart::default(),
+        after_restore: None,
     }
 }
 

@@ -52,6 +52,7 @@ pub(crate) mod proxying;
 pub(crate) mod reaching;
 pub mod releases;
 pub(crate) mod requested;
+pub(crate) mod restored;
 pub mod scheduled;
 pub mod seasons;
 pub(crate) mod set_aside;

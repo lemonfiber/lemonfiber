@@ -306,6 +306,7 @@ async fn readied(
         },
         forwarded: None,
         first: crate::model::FirstStart::default(),
+        after_restore: None,
     };
     Ok(Readied {
         manifest,
@@ -401,6 +402,7 @@ async fn worked(
     if ctx.dry_run {
         if starts(action) {
             report.fencing = unheld::rehearsed(ctx, forms, action);
+            report.after_restore = crate::app::restore::owing::rehearsed(ctx);
         }
         if starts(action) || matches!(action, Action::Restart(_)) {
             report.first = first::rehearsed(ctx, &addressed).await;

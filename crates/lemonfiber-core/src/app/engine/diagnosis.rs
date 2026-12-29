@@ -66,7 +66,7 @@ pub async fn diagnose(
 /// each service behind a fence runs behind it, which an install that starts one service
 /// leaves as it found it, whether one inside another's network still has it, what is left of
 /// services the stack no longer has, whether the services that reach the core do, whether
-/// alerts wait to be sent, and what a restore moved out of the way.
+/// alerts wait to be sent, what a restore moved out of the way, and what it still owes.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -109,6 +109,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(left_behind),
         Box::new(left_over),
         Box::new(crate::doctor::set_aside::SetAsideCheck::new(ctx.clone())),
+        Box::new(crate::doctor::restored::RestoredCheck::new(ctx.clone())),
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),

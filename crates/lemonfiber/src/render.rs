@@ -12,6 +12,7 @@
 pub(crate) mod fixtures;
 
 mod admitting;
+mod after_restore;
 mod alerts;
 mod archive;
 mod bandwidth;

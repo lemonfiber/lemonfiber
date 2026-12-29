@@ -68,6 +68,13 @@ impl Paths {
         self.data.join("restoring.json")
     }
 
+    /// What the last restore still owes the services it put back. Outside every tree a capture
+    /// takes and a restore replaces.
+    #[must_use]
+    pub fn restored(&self) -> PathBuf {
+        self.data.join("restored.json")
+    }
+
     /// Where the version of a plugin its last update replaced is kept, with its data, one
     /// directory for each plugin. Outside every tree a capture takes and a restore replaces.
     #[must_use]

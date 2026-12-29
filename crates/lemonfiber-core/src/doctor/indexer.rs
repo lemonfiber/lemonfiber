@@ -91,11 +91,14 @@ async fn ran(check: &IndexerCheck) -> Vec<Finding> {
     };
     vec![Finding::in_category(
         Category::Credentials,
-        "credentials.indexer",
+        CHECK,
         "Indexer credential",
         verdict,
     )]
 }
+
+/// The name this check and anything answering it share.
+pub(crate) const CHECK: &str = "credentials.indexer";
 
 /// The indexer answered and refused the key: the key is wrong for it, which no
 /// restart fixes — it has to be corrected.

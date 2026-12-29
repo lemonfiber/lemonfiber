@@ -501,10 +501,8 @@ pub(super) fn copied_name(copied: &Copied) -> String {
 fn next_steps() -> Lines {
     let mut lines = Lines::default();
     lines.put(
-        "Now bring the stack up and reconcile its wiring:  lemonfiber up <form> && lemonfiber seed",
-    );
-    lines.put(
-        "Then check the restored credentials still work:  lemonfiber doctor --only credentials",
+        "Now start the stack:  lemonfiber up <form>. The first start connects the services to each \
+         other again and checks that the restored credentials still work.",
     );
     lines
 }

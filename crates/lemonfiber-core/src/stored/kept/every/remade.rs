@@ -52,6 +52,15 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::restoring,
     },
     Entry {
+        accessor: "restored",
+        what: "what the last restore still owes the services",
+        why: "Each service a restore put back whose connections with the others are still to be \
+              made again, or whose credentials are still to be checked, by its name alone. The \
+              next start of it does both. Removing it leaves that undone, with nothing to say so.",
+        secret: false,
+        at: Paths::restored,
+    },
+    Entry {
         accessor: "earlier",
         what: "the version of each plugin its last update replaced",
         why: "What undoing that update puts back: its record, what it shipped, and a copy of the \

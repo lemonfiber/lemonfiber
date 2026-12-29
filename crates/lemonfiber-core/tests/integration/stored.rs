@@ -28,7 +28,7 @@ use lemonfiber_fixtures::support::Reporting;
 ///
 /// Every method refuses rather than answering plausibly: a test that reached one of
 /// these has found something, and a helpful empty answer would hide it.
-struct Unasked;
+pub(crate) struct Unasked;
 
 #[async_trait::async_trait]
 impl Archive for Unasked {

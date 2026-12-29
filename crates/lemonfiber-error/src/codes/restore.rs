@@ -168,4 +168,16 @@ codes! {
         remedy: "Update what brings that service first, as the message says, then restore.",
         household: fault,
     }
+    /// Raised while a restore still owes a service its connections with the others, or a try of
+    /// the credentials it put back.
+    NOT_RECONCILED = "RESTORE-17" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A restore put services back that were not connected to each other again yet, or \
+            whose credentials nobody has tried since. The first start of each does both. The \
+            message names every service it is still owed.",
+        remedy: "Start what it names with lemonfiber up.",
+        household: fault,
+    }
 }

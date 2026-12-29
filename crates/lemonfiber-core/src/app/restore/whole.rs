@@ -26,6 +26,7 @@ use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 
 use super::copy::emptied;
+use super::owing;
 use super::refusals::{astray, not_switched, unmended, unrestored};
 use super::refused::Refused;
 use super::RESTORE;
@@ -177,7 +178,7 @@ impl Record {
 }
 
 /// What a restore still owes once it has landed: each of `devices` it revoked journaled and
-/// told of, and, where it `is_whole`, the backups it was made from counted again, and what an update that was cut off kept moved away.
+/// told of, what the first start after it settles written down, and, where it `is_whole`, the backups it was made from counted again, and what an update that was cut off kept moved away.
 ///
 /// # Errors
 ///
@@ -189,12 +190,14 @@ pub(super) async fn followed(
     devices: &[device_keys::Record],
 ) -> Result<Vec<SetAside>, Box<Problem>> {
     let revoked = device_keys::run::restored(ctx, devices).await;
+    let owed = owing::incurred(ctx, &archives.paths);
     let mut set_aside = Vec::new();
     if is_whole {
         spared::settled(&archives.paths.backups());
         set_aside = overtaken(ctx)?;
     }
     revoked?;
+    owed?;
     Ok(set_aside)
 }
 
