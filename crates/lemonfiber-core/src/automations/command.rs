@@ -45,7 +45,8 @@ pub enum CrossSeedAction {
     Show,
     /// Start a pass, answering at once; on a rehearsal, a pass that adds nothing.
     Search,
-    /// Prove the wiring: the tool's credentials and a matched item searched again.
+    /// Prove the wiring: the tool's credentials, an item the client holds searched for, and a
+    /// file linked from where it is.
     Prove,
 }
 
@@ -66,7 +67,7 @@ pub enum AnnounceAction {
         /// The one filter to hold it against, or every filter where absent.
         filter: Option<String>,
     },
-    /// Prove the wiring: the destinations' credentials and the most recent real line a
-    /// filter matched, replayed.
+    /// Prove the wiring: the destinations' credentials, and a known announce line of each
+    /// tracker caught by a filter of the test's own.
     Prove,
 }

@@ -62,7 +62,7 @@ async fn a_service_stops_before_its_old_key_is_written_back_and_starts_after() {
 #[tokio::test(start_paused = true)]
 async fn a_replacement_whose_start_made_directories_too_is_the_run_its_stamp_names() {
     let (ctx, before) = beside("seeded-undone-upkeep", Lifecycle::Running).await;
-    let (ctx, before, _, run) = replacing_once(ctx, before).await;
+    let (ctx, before, _, run) = Box::pin(replacing_once(ctx, before)).await;
     assert!(
         journalled(&ctx)
             .iter()

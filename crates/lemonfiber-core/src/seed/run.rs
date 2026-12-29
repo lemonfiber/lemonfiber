@@ -92,7 +92,9 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
+pub(crate) use following::{
+    aloud, left, moved_aloud, rehanded, reinstalled, rerouted, reshown, rewatched,
+};
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
@@ -116,7 +118,8 @@ pub(crate) use withholding::{
 /// Wire the stack, and try each connection the pass found not answering again after the
 /// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
 /// reached answers within it. Once the passes are done, each claim recipe whose part
-/// answers `Ours` and that has not held since its plugin was installed or updated runs. The
+/// answers `Ours` and that has not held since its plugin was installed or updated runs, and
+/// cross-seeding and announce-driven grabbing are tested. The
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
@@ -126,6 +129,7 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
     report.wirings.extend(listening::left(ctx, served).await);
+    Box::pin(crate::automations::tested(ctx, false)).await;
     Ok(report)
 }
 

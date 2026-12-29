@@ -3,8 +3,9 @@
 
 requirement = [
   { id = "H1-R5", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/placing.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_is_refused_where_the_links_and_the_data_are_on_two_filesystems", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_on_one_filesystem_starts_a_pass"] },
-  { id = "H1-R7", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/proving.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_link_that_is_its_source_proves_the_wiring_and_reads_seeding", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_link_that_is_another_file_leaves_the_wiring_unproven"] },
+  { id = "H1-R7", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/proving.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests/testing.rs::an_item_the_client_holds_matched_and_linked_proves_the_wiring", "crates/lemonfiber-core/src/automations/crossseeding/tests/testing.rs::a_file_that_does_not_link_into_the_link_directory_leaves_the_wiring_unproven"] },
   { id = "H1-R8", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_tool_never_proved_reads_unproven_however_well_its_pass_went"] },
+  { id = "H1-R12", state = "done", evidence = ["crates/lemonfiber-core/src/seed/run/automating.rs", "crates/lemonfiber-core/src/seed/run/tests/automating.rs::an_indexer_left_out_is_not_handed_over_and_a_name_none_carries_is_said"] },
   { id = "H1-R13", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_refused_client_halts_searches_until_a_proof_sees_it_taken"] },
   { id = "H1-R14", state = "done", evidence = ["crates/lemonfiber/src/cli/under.rs", "crates/lemonfiber-api/src/actions/named/automating.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_on_one_filesystem_starts_a_pass"] },
 ]

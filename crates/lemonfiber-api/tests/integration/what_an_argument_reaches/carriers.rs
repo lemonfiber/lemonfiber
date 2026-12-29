@@ -10,6 +10,7 @@ use lemonfiber_core::app::plugins::Asked as Installing;
 use lemonfiber_core::app::restore::{Consent as RestoreConsent, Kept};
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Answer, Asking, Chosen, Decision, Filling, Keeping, Linking};
+use lemonfiber_core::app::{Automating, PlaybackStatsAction};
 use lemonfiber_core::app::{Command, MigrateAction, QualityAction, Setting, Waiting};
 use lemonfiber_core::app::{Diagnosing, Gathering, Restoring, Teardown, Tracing};
 use lemonfiber_core::app::{Inviting, LettingGo, Reissuing};
@@ -153,6 +154,9 @@ fn carries_agreement(command: &Command) -> bool {
         }) | Command::Quality(QualityAction::Set { confirm: true, .. })
             | Command::QualityUpgrade { confirm: true }
             | Command::Forget { confirm: true }
+            | Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Forget {
+                confirm: true,
+            }))
             | Command::Invite(Inviting { confirm: true, .. })
             | Command::Reissue(Reissuing { confirm: true, .. })
             | Command::Migrate(MigrateAction::Act {

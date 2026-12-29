@@ -1,8 +1,8 @@
 //! The acts on the automations a stack runs beside its services: a cross-seed pass and its
 //! proof, an announce watcher's filters read again, a line replayed and its proof, a
-//! backfill of playback statistics asked, their proof and the viewing history deleted, a library cleanup plan drawn,
-//! applied and proved, the metrics dashboards written again and the pipeline proved, and a
-//! member's own viewing history hidden or shown again.
+//! backfill of playback statistics asked, their proof and the viewing history deleted, a
+//! library cleanup plan drawn, applied and proved, the metrics dashboards written again and
+//! the pipeline proved, and a member's own viewing history hidden or shown again.
 
 use lemonfiber_core::app::{
     AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,

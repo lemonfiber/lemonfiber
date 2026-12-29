@@ -756,6 +756,21 @@ async fn a_moved_setting_names_the_default_it_falls_back_to() {
 }
 
 #[tokio::test]
+async fn the_indexers_kept_out_of_cross_seeding_are_recorded_where_nothing_cross_seeds() {
+    let machine = machine("cross-seed-excluded", running(&[]));
+    let named = crate::settings::own::CROSS_SEED_EXCLUDED;
+
+    let left_out = agreed(&machine.ctx, named, Some("A Source")).await;
+
+    assert!(left_out.is_ok(), "{left_out:?}");
+    assert_eq!(recorded(&machine, named).as_deref(), Some("A Source"));
+    assert_eq!(
+        crate::settings::cross_seed_excluded(&machine.ctx),
+        ["A Source"]
+    );
+}
+
+#[tokio::test]
 async fn turning_members_history_off_is_recorded() {
     let machine = machine("member-history", running(&[]));
     let off = agreed(

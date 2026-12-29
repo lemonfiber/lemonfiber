@@ -8,7 +8,8 @@
     {"asked":{},"case":"pass-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"pass","since":0},
     {"asked":{},"case":"matches-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"matches","since":0},
     {"asked":{},"case":"credentials-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"credentials","since":0},
-    {"asked":{},"case":"proved-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"proved","since":0},
+    {"asked":{"turn":0},"case":"test_match-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"test_match","since":1},
+    {"asked":{"file":{"path":"/data/no-such-file.txt"}},"case":"test_file-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"test_file","since":1},
     {"asked":{"given":{"credential":{"user-pass":{"password":"{minted}","username":"conformance"}},"dry_run":true,"host":"conformance-torrent","port":8080,"protocol":"qbittorrent"}},"case":"use_client-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"use_client","since":0},
     {"asked":{"given":{"dry_run":true,"indexers":[{"api_key":"{minted}","name":"conformance","url":"http://conformance-indexer:9696/1/api"}]}},"case":"use_indexers-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"use_indexers","since":0}
   ]

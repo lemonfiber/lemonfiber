@@ -221,12 +221,21 @@ async fn written(
 }
 
 /// Bring what is made from a setting `changing` moves in step with it: the dashboard's panels
-/// with the search, the proxy's routes with the domain, and the outside watcher's monitors
+/// with the search, the indexers a cross-seed tool is handed with those left out, the proxy's
+/// routes with the domain, and the outside watcher's monitors
 /// with the domain and the household's host. Answers each that did not come through.
 async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>) -> Vec<Unsettled> {
     let mut unsettled = Vec::new();
     if changing.contains_key(super::own::DASHBOARD_SEARCH) {
         unsettled.extend(crate::seed::run::reshown(ctx).await);
+    }
+    if changing.contains_key(super::own::CROSS_SEED_EXCLUDED) {
+        unsettled.extend(
+            Box::pin(crate::seed::run::rehanded(ctx))
+                .await
+                .into_iter()
+                .flatten(),
+        );
     }
     let domain = changing.contains_key(super::own::DOMAIN);
     if domain {

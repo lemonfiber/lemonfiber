@@ -249,8 +249,8 @@
         1
       ],
       "openapi": "torrent.crossseed/v1/openapi.json",
-      "operations": 8,
-      "sha256": "ed015f3e7be789e8970106d71e4a64f2f3b2972ce23ed9445dd9321c56cbabeb"
+      "operations": 9,
+      "sha256": "2250878c5e60d23c08f94f787ea21d9805b00584874fccedbbb3f00f59f8eec9"
     },
     {
       "capability": "release.announce",
@@ -262,7 +262,7 @@
       ],
       "openapi": "release.announce/v1/openapi.json",
       "operations": 9,
-      "sha256": "23d2390c83936fd409827c1fa8a0d2a3ccc9d0d3fdfb59cd098862ed4319ef88"
+      "sha256": "19cea77a66c8e2a3b0bbafbcf35b054fee57b1c5721759a61ac9c6b5ca1e85dd"
     },
     {
       "capability": "music.curate",

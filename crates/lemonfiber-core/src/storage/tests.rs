@@ -40,8 +40,8 @@ async fn a_link_planted_where_a_probe_might_go_is_never_followed() {
 #[test]
 fn every_probe_takes_names_of_its_own() {
     let dir = std::path::Path::new("/data");
-    let (first, first_link) = super::names(dir);
-    let (second, _) = super::names(dir);
+    let (first, first_link) = super::names(dir, dir);
+    let (second, _) = super::names(dir, dir);
 
     assert_ne!(first, second);
     assert_eq!(

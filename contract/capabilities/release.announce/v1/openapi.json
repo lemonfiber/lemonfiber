@@ -107,14 +107,14 @@
     "/lemonfiber/release.announce/v1/held": {
       "$ref": "operations/held.json"
     },
-    "/lemonfiber/release.announce/v1/last_matched": {
-      "$ref": "operations/last_matched.json"
-    },
     "/lemonfiber/release.announce/v1/reload": {
       "$ref": "operations/reload.json"
     },
     "/lemonfiber/release.announce/v1/replay": {
       "$ref": "operations/replay.json"
+    },
+    "/lemonfiber/release.announce/v1/test_line": {
+      "$ref": "operations/test_line.json"
     },
     "/lemonfiber/release.announce/v1/unparsed": {
       "$ref": "operations/unparsed.json"

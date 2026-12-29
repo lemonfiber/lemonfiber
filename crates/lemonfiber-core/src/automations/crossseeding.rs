@@ -28,7 +28,10 @@ mod tests;
 const AUTOMATION: &str = "cross-seeding";
 
 /// What cross-seeding's proof runs against.
-const AGAINST: &str = "a matched item searched again";
+const AGAINST: &str = "an item the torrent client holds, searched for";
+
+/// What it runs against where the torrent client holds nothing.
+const AGAINST_OWN_FILE: &str = "lemonfiber's own test file, no indexer searched";
 
 /// What is kept of cross-seeding.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +44,70 @@ struct Kept {
     /// proof has run with it taken since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     halted: Option<String>,
+    /// Whether the last proof ran against lemonfiber's own file.
+    #[serde(default)]
+    own_file: bool,
+    /// The proof's searches of the indexers.
+    #[serde(default)]
+    tries: Tries,
+}
+
+/// How long after a proof that searched the indexers and did not hold the next may search
+/// them by itself, in seconds: this long after the first, twice as long after each more.
+const FIRST_WAIT: u64 = 60 * 60;
+
+/// The longest it waits, in seconds.
+const LONGEST_WAIT: u64 = 24 * 60 * 60;
+
+/// How much sooner than its wait is over a proof may run, in seconds, so that a wake on the
+/// hour is not put off to the next by how long the last proof took to start.
+const EARLY: u64 = 5 * 60;
+
+/// The proof's searches of the indexers, by which the next waits.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tries {
+    /// How many there were, by which the tool picks another item for each.
+    searched: u32,
+    /// How many did not hold, one after another, since one held or the operator asked.
+    missed: u32,
+    /// When the last of them began, in whole Unix seconds.
+    last: u64,
+    /// Why it did not hold, in the operator's words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    why: Option<String>,
+}
+
+impl Tries {
+    /// How long after the last of them the next waits, in seconds.
+    fn wait(&self) -> u64 {
+        self.missed.checked_sub(1).map_or(0, |before| {
+            FIRST_WAIT
+                .saturating_mul(2_u64.saturating_pow(before))
+                .min(LONGEST_WAIT)
+        })
+    }
+
+    /// When the wait is over, in whole Unix seconds.
+    fn until(&self) -> u64 {
+        self.last.saturating_add(self.wait())
+    }
+
+    /// Whether the indexers are not searched yet at `now`, where no operator asks for it.
+    fn waiting(&self, now: u64) -> bool {
+        now.saturating_add(EARLY) < self.until()
+    }
+}
+
+/// Who a proof runs for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum For {
+    /// The operator, who asked for it.
+    Operator,
+    /// The end of a wiring pass.
+    Wiring,
+    /// An hourly wake, which searches no indexer while the last search is waited on.
+    Wake,
 }
 
 /// What the tool answered of its last pass and its credentials.
@@ -73,11 +140,25 @@ pub(crate) async fn answered(ctx: &Ctx, action: CrossSeedAction) -> Result<Outco
         (CrossSeedAction::Show | CrossSeedAction::Prove, _) => None,
     };
     if action == CrossSeedAction::Prove && !ctx.dry_run {
-        proving::prove(ctx, filler, tool.as_ref()).await;
+        proving::prove(ctx, filler, tool.as_ref(), For::Operator).await;
     }
     Ok(Outcome::CrossSeed(
         report(ctx, filler, tool.as_ref(), searched).await,
     ))
+}
+
+/// Run the proof where this stack cross-seeds, only where the last one did not hold if
+/// `failing`, as each hourly wake does.
+pub(super) async fn tested(ctx: &Ctx, fillers: &crate::wiring::Fillers, failing: bool) {
+    let Some((filler, _)) = fillers.filling(crossseed::CAPABILITY) else {
+        return;
+    };
+    if failing && proof(ctx).state == ProofState::Working {
+        return;
+    }
+    let asker = if failing { For::Wake } else { For::Wiring };
+    let tool = asked(ctx, filler).await;
+    proving::prove(ctx, filler, tool.as_ref(), asker).await;
 }
 
 /// The tool as the core asks it: over `torrent.crossseed`, and nothing where it cannot be
@@ -142,7 +223,12 @@ async fn report(
 /// The proof kept of cross-seeding.
 pub(super) fn proof(ctx: &Ctx) -> Proof {
     let kept: Kept = kept::beside(ctx, crate::config::paths::CROSS_SEED);
-    kept::proof(kept.proved.as_ref(), AGAINST)
+    let against = if kept.own_file {
+        AGAINST_OWN_FILE
+    } else {
+        AGAINST
+    };
+    kept::proof(kept.proved.as_ref(), against)
 }
 
 /// The tool's last pass, what it decided, and its credentials.

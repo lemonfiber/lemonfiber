@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
+  "type": "object",
+  "properties": {
+    "plays": {
+      "description": "How many plays kept per member went, or would go.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "state": {
+      "description": "Whether it was deleted.",
+      "$ref": "Forgetting.json"
+    }
+  },
+  "required": [
+    "state",
+    "plays"
+  ]
+}
