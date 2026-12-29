@@ -1,0 +1,72 @@
+name: probe-names-red
+on:
+  push:
+    branches: [probe/names-red]
+permissions:
+  contents: read
+concurrency:
+  group: probe-names-red
+  cancel-in-progress: true
+jobs:
+  red:
+    name: each cure taken away by itself
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Each cure taken away by itself
+        run: |
+          cat > "$RUNNER_TEMP/red.py" <<'PY'
+          import pathlib, subprocess, sys
+          C = pathlib.Path("crates/lemonfiber-core/src")
+          W, K, S = "bundle/names/words.rs", "bundle/run/knowing.rs", "walkthrough/run/showing.rs"
+          CURES = [
+           ("colours part words", W, "let instruction = after.strip_prefix('[').map(|told| 1 + instructed(told));", "let instruction: Option<usize> = after.strip_prefix('[').map(|told| 0 * instructed(told));", ["what_stands_against_a_colour_is_found"]),
+           ("escapes of a quoted text", W, "'\\\\' if reading != Reading::Literal => quoted(rest),", "'\\\\' if reading != Reading::Literal => quoted(rest).filter(|_| false),", ["what_stands_against_an_escape_of_a_quoted_text_is_found", "a_letter_written_as_its_number_is_that_letter"]),
+           ("whose home a path is in", "bundle/names/shown.rs", "Kind::Member => at_home(before),", "Kind::Member => at_home(before) && false,", ["whose_home_it_is_is_replaced_in_a_path_even_where_it_is_an_ordinary_word"]),
+           ("a bundle knows the names", "bundle/run.rs", "marks.knowing(known.names())", "marks.knowing(knowing::Known::default().names())", ["a_bundle_holds_no_name_lemonfiber_knows"]),
+           ("an export knows the names", "app/exporting.rs", "marks.knowing(known.names())", "marks.knowing(crate::bundle::run::knowing::Known::default().names())", ["an_export_holds_no_name_lemonfiber_knows"]),
+           ("the lines of the settings file", "bundle/allowed.rs", "return super::prose::prose(line, marks, terms);", "return line.to_owned();", ["a_bundle_holds_no_name_lemonfiber_knows"]),
+           ("the values of the settings file", "bundle/allowed.rs", "let named = |line: &str| marks.without_names(line, terms.filenames);", "let named = |line: &str| line.to_owned();", ["a_bundle_holds_no_name_lemonfiber_knows"]),
+           ("the home of the files", K, "known.values.extend(at_home(ctx, paths.as_ref()));", "drop(at_home(ctx, paths.as_ref()));", ["whose_home_the_files_are_in_is_replaced_in_every_path"]),
+           ("the healing record", K, "healed.map(healing).map_err(|why| why.summary)", "healed.map(|kept| drop(healing(kept))).map(|()| Vec::new()).map_err(|why| why.summary)", ["every_name_a_record_or_the_media_server_holds_is_replaced_by_its_kind"]),
+           ("the watcher's record", K, "watched.map(watching).map_err(|why| why.summary)", "watched.map(|kept| drop(watching(kept))).map(|()| Vec::new()).map_err(|why| why.summary)", ["every_name_a_record_or_the_media_server_holds_is_replaced_by_its_kind"]),
+           ("records without a place", K, "known.take(&every, Err(NOWHERE.to_owned()));", "drop((every, NOWHERE));", ["a_household_whose_records_have_no_place_is_said_to_be_unread"]),
+           ("why a record was not read", K, '"{why}, so not all {}', '"{}not all {}', ["a_record_that_cannot_be_read_is_said_with_its_place_and_why"]),
+           ("damaged settings", K, "crate::settings::Stores::read(ctx).map_err(|why| why.to_string())?;", "let _ = crate::settings::Stores::read(ctx);", ["damaged_settings_are_said_to_leave_addresses_in"]),
+           ("a media server that refuses", K, "Some(identity.household().await)", "identity.household().await.ok().map(Ok::<_, crate::ports::service::Failure>)", ["a_media_server_that_refuses_is_said_to_have_refused"]),
+           ("a machine without a name", K, "known.unread.insert(UNNAMED.to_owned());", "let _ = UNNAMED;", ["a_machine_that_does_not_say_its_name_is_said_to"]),
+           ("the deadline inside an answer", S, "tokio::time::timeout_at(until, holds(server, kinds, term)).await;", "{ let _ = until; Ok::<_, ()>(holds(server, kinds, term).await) };", ["an_answer_that_takes_too_long_ends_the_wait_where_it_was_to_end"]),
+           ("a server that did not answer", S, "Err(_) => held = None,", "Err(_) => held = held.filter(|_| true),", ["a_server_that_never_shows_it_is_waited_for_two_minutes_and_said_so_once"]),
+           ("how long was waited", "walkthrough/diagnosis.rs", "if waited.as_secs() == 0 {", "if waited.as_secs() < u64::MAX {", ["a_stop_after_a_wait_says_how_long_it_was_and_a_moment_is_no_wait"]),
+          ]
+          def ran(names):
+              argv = ["cargo", "test", "-p", "lemonfiber-core", "--lib", "--locked", "--", *names]
+              got = subprocess.run(argv, capture_output=True, text=True, env={**__import__("os").environ, "RUSTFLAGS": "-A warnings"})
+              return got.returncode, got.stdout + got.stderr
+          every = sorted({name for cure in CURES for name in cure[4]})
+          code, said = ran(every)
+          print("WITH EVERY CURE:", "green" if code == 0 else "RED", flush=True)
+          if code: print(said[-6000:]); sys.exit(1)
+          bad = 0
+          for what, file, cure, without, names in CURES:
+              at = C / file; kept = at.read_text()
+              if kept.count(cure) != 1: print("NOT FOUND ONCE", what, kept.count(cure)); bad += 1; continue
+              swapped = kept.replace(cure, without)
+              if '"{}not all {}' in without: swapped = swapped.replace('kinds.join(" and ")', 'why.get(..0).unwrap_or_default(), kinds.join(" and ")', 1)
+              at.write_text(swapped); code, said = ran(names); at.write_text(kept)
+              built = "test result:" in said
+              red = [name for name in names if f"{name} ... FAILED" in said]
+              good = built and len(red) == len(names); bad += not good
+              print(("red  " if good else "NOT RED") , what, "|", ", ".join(red) or ("did not build" if not built else "every test passed"), flush=True)
+              if not good: print(said[-3500:])
+          sys.exit(bad and 1)
+          PY
+          python3 "$RUNNER_TEMP/red.py"
