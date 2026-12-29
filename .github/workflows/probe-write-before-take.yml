@@ -1,0 +1,54 @@
+name: probe-write-before-take
+on:
+  push:
+    branches: [probe/write-before-take]
+permissions:
+  contents: read
+concurrency:
+  group: probe-write-before-take
+  cancel-in-progress: true
+jobs:
+  ordering:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AT: crates/lemonfiber-core/src/household/run/holding.rs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - run: cargo fmt --all --check
+      - name: As it is, every test passes
+        run: cargo nextest run -p lemonfiber-core --no-fail-fast -E 'test(household::run) | test(what_a_full_disk_stops) | test(asking::run)'
+      - name: Written down after the taking, some test fails
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import os
+          at = os.environ["AT"]
+          said = open(at).read()
+          first = said.index("    if let Some(unkept) = kept(ctx, &was, &held, NOT_WRITTEN_DOWN) {")
+          last = said.index("    let mut taken = held.clone();")
+          said = said[:first] + "    let _ = NOT_WRITTEN_DOWN;\n" + said[last:]
+          assert said.count("kept(ctx, &held, &taken, NOT_FORGOTTEN)") == 1
+          said = said.replace("kept(ctx, &held, &taken, NOT_FORGOTTEN)", "kept(ctx, &was, &taken, NOT_FORGOTTEN)")
+          open(at, "w").write(said)
+          PY
+          git diff
+          cargo test -p lemonfiber-core --no-run
+          ! cargo nextest run -p lemonfiber-core --no-fail-fast -E 'test(household::run) | test(what_a_full_disk_stops) | test(asking::run)'
+      - name: Only what is known to have come off written down, some test fails
+        if: success()
+        run: |
+          sed -i 's/    let mut taken = held.clone();/    let mut taken = was.clone();/' "$AT"
+          git diff
+          cargo test -p lemonfiber-core --no-run
+          ! cargo nextest run -p lemonfiber-core --no-fail-fast -E 'test(household::run) | test(what_a_full_disk_stops) | test(asking::run)'
