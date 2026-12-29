@@ -79,6 +79,7 @@ fn a_file_another_name_leads_to_is_not_handed_over() {
 
     let named_twice = owned_by(&file, (0, 0));
     assert!(named_twice.is_some_and(|found| !handable(&found)));
+    assert!(matches!(handing(&file, &root), Ok(None)));
 }
 
 #[test]
