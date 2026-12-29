@@ -60,6 +60,7 @@ fn unreachable_names_the_url_and_the_reason() {
         reason: "connection refused".to_owned(),
         attempts: 1,
         connected: false,
+        timed_out: false,
     };
     let rendered = failure.to_string();
     assert!(rendered.contains("sonarr"));

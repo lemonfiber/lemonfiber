@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An action this machine is not set up for.",
+  "type": "object",
+  "properties": {
+    "action": {
+      "description": "Which it is.",
+      "$ref": "Unserved.json"
+    },
+    "said": {
+      "description": "Why, as the operator is told it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "said"
+  ]
+}

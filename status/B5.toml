@@ -2,7 +2,8 @@
 # status_check.py and the release gate.
 
 requirement = [
-  { id = "B5-R1", state = "done", evidence = ["crates/lemonfiber-core/src/asking/reasons.rs", "crates/lemonfiber-core/src/outbound.rs", "crates/lemonfiber-ports/src/service/addressing.rs", "crates/lemonfiber-contract/src/capabilities/request.rs", "crates/lemonfiber-core/src/telling.rs", "crates/lemonfiber-core/src/asking/run/passing_on.rs"] },
+  # B5-R1: a new request and an answered invitation reach nobody, as nothing raises `request` or `member`.
+  { id = "B5-R1", state = "partial", evidence = ["crates/lemonfiber-core/src/asking/reasons.rs", "crates/lemonfiber-core/src/outbound.rs", "crates/lemonfiber-ports/src/service/addressing.rs", "crates/lemonfiber-contract/src/capabilities/request.rs", "crates/lemonfiber-core/src/telling.rs", "crates/lemonfiber-core/src/asking/run/passing_on.rs"] },
   { id = "B5-R2", state = "done", evidence = ["crates/lemonfiber-core/src/condition.rs", "crates/lemonfiber-core/src/alert.rs", "crates/lemonfiber-core/src/notify/run.rs"] },
   { id = "B5-R3", state = "done", evidence = ["crates/lemonfiber-core/src/condition.rs", "crates/lemonfiber-core/src/alert.rs", "crates/lemonfiber-core/src/notify/run.rs"] },
   { id = "B5-R4", state = "done", evidence = ["crates/lemonfiber-core/src/dashboard/run.rs", "crates/lemonfiber-core/src/app/screen.rs", "crates/lemonfiber-core/src/app/outbox.rs"] },

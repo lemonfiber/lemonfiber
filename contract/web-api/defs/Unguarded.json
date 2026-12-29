@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service a watch does not guard that still mounts the data location that was lost, so\nwhat it writes there lands where the drive was.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "description": "The command that stops it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "command"
+  ]
+}

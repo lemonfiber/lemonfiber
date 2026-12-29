@@ -339,7 +339,7 @@ pub fn candidates<'a>(
 
 /// The library the stack's guard stands in front of, where that library is published to the
 /// household itself, with the guard: what a media server that signs its own household in is.
-fn open_library<'f>(
+pub(crate) fn open_library<'f>(
     services: &[Service],
     installed: &[Installed],
     fillers: &'f crate::wiring::Fillers,

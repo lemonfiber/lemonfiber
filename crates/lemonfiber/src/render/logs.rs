@@ -19,14 +19,19 @@ pub(super) fn read(lines: u64) -> Lines {
     said
 }
 
-/// Where what the log viewer showed was written, or would have been.
+/// Where what the log viewer showed was written, or would have been, and what it can hold,
+/// on one line, as the viewer shows it among the lines it reads.
 pub(crate) fn exported(report: &Exported) -> Lines {
     let mut said = Lines::default();
-    if report.rehearsed {
-        said.put(format!("would be written to {}", report.path));
+    let written = if report.rehearsed {
+        "would be written"
     } else {
-        said.put(format!("written to {}", report.path));
-    }
+        "written"
+    };
+    said.put(format!(
+        "{written} to {}. {}",
+        report.path, report.unreplaced
+    ));
     said
 }
 

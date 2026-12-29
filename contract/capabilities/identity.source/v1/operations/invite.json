@@ -12,6 +12,14 @@
               "name": {
                 "description": "The port's `name`.",
                 "type": "string"
+              },
+              "password": {
+                "description": "The port's `password`.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-lemonfiber-since": 3
               }
             },
             "required": [
@@ -126,9 +134,26 @@
                   "default": null,
                   "description": "When the server last saw them.\n\n`None` before anybody has signed in, so an absence here is a fact about the\naccount rather than a gap in what was read.\n\nAbsent on every unclaimed invitation and on nothing else, so it is what a\nhousehold read shows as never having arrived."
                 },
+                "last_signed_in": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Instant"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When somebody last signed in to it, where the media server says.",
+                  "x-lemonfiber-since": 3
+                },
                 "name": {
                   "description": "What they are called.",
                   "type": "string"
+                },
+                "tells_password": {
+                  "description": "Whether the media server says whether this account has a password: where it does not,\n[`Self::claimed`] says nothing of it.",
+                  "type": "boolean",
+                  "x-lemonfiber-since": 3
                 }
               },
               "required": [
