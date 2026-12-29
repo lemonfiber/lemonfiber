@@ -138,3 +138,18 @@ fn what_a_map_holds_is_held_to_the_minor_too() {
     );
     assert_eq!(ahead(&asked, &root, 2), None);
 }
+
+#[test]
+fn text_is_ahead_only_where_every_form_of_it_was_added_later() {
+    let root = json!({
+        "$defs": { "Id": { ANY_OF: [{ "type": "string", SINCE: 3 }, { "type": "integer" }] } },
+        PROPERTIES: {
+            "maybe": { ANY_OF: [{ REFERENCE: "#/$defs/Id" }, { "type": "null" }] },
+            "either": { ANY_OF: [{ "type": "string", SINCE: 3 }, { "type": "string" }] },
+        },
+    });
+    assert!(ahead(&json!({ "maybe": "7" }), &root, 2).is_some());
+    assert_eq!(ahead(&json!({ "maybe": "7" }), &root, 3), None);
+    assert_eq!(ahead(&json!({ "maybe": 7 }), &root, 0), None);
+    assert_eq!(ahead(&json!({ "either": "7" }), &root, 0), None);
+}

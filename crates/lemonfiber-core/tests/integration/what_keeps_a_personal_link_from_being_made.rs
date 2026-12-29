@@ -1,0 +1,167 @@
+//! What keeps an account from being offered with a personal link, each with nothing left behind
+//! that somebody could get in with and a refusal that says what to do.
+
+use lemonfiber_core::app::Command;
+use lemonfiber_core::error::Problem;
+use lemonfiber_core::model::Invitation;
+use lemonfiber_core::ports::docker::Lifecycle;
+use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts};
+use lemonfiber_fixtures::http::Answer;
+use lemonfiber_fixtures::ports::{stamp, HOUR};
+use lemonfiber_testing::guards::DECLINE;
+use lemonfiber_testing::media;
+use lemonfiber_testing::requests::REQUESTS;
+
+use crate::common::losing::Home;
+
+/// The code `refused` was refused with.
+fn code(refused: Result<Invitation, Box<Problem>>) -> String {
+    let problem = refused.err();
+    problem.map_or_else(String::new, |problem| problem.code.as_str().to_owned())
+}
+
+/// How often the media server was asked `operation` in `home`.
+fn times(home: &Home, operation: &str) -> usize {
+    media::asked(&home.http.requests(), operation).len()
+}
+
+/// A plugin whose contract is from before personal links makes and resets nothing.
+#[tokio::test]
+async fn a_plugin_from_before_personal_links_makes_and_resets_nothing() {
+    for (tag, plugin, spoken) in [
+        ("before-page", DECLINE, "invite.decline@1"),
+        ("before-password", media::MOVED, "identity.source@1"),
+    ] {
+        let nobody = Home::of(tag, Lifecycle::Running, Vec::new(), &[]).speaking(plugin, spoken);
+        assert_eq!(code(nobody.invite().await), "INVITE-14", "{tag}");
+        assert_eq!(times(&nobody, "invite"), 0, "{tag}");
+
+        let tag = format!("{tag}-reset");
+        let ana = Home::new(&tag, Lifecycle::Running, Vec::new()).speaking(plugin, spoken);
+        assert_eq!(code(ana.reset(false, false).await), "INVITE-14", "{tag}");
+        assert_eq!(times(&ana, "reset"), 0, "{tag}");
+    }
+}
+
+/// Without randomness there is no password nobody could guess, so nobody is offered anything.
+#[tokio::test]
+async fn a_machine_without_randomness_offers_nothing() {
+    let nobody = Home::of("undrawn", Lifecycle::Running, Vec::new(), &[]).without_randomness();
+    assert_eq!(code(nobody.invite().await), "INVITE-12");
+    assert_eq!(times(&nobody, "invite"), 0);
+
+    let ana = Home::new("undrawn-reset", Lifecycle::Running, Vec::new()).without_randomness();
+    assert_eq!(code(ana.reset(false, false).await), "INVITE-12");
+    assert_eq!(times(&ana, "reset"), 0);
+}
+
+/// A new account whose link the page would not open is taken back.
+#[tokio::test]
+async fn a_new_account_the_page_does_not_take_is_taken_back() {
+    let refusing = vec![(
+        media::declining("apply_invitations"),
+        vec![media::refusing()],
+    )];
+    let home = Home::of("untaken-new", Lifecycle::Running, refusing, &[]);
+
+    assert_eq!(code(home.invite().await), "INVITE-15");
+
+    assert_eq!((times(&home, "invite"), times(&home, "withdraw")), (1, 1));
+}
+
+/// A reset whose link the page would not open says that it did not go through.
+#[tokio::test]
+async fn a_reset_the_page_does_not_take_afterwards_is_said() {
+    let refusing = vec![(
+        media::declining("apply_invitations"),
+        vec![media::taken(), media::refusing()],
+    )];
+    let home = Home::new("untaken-reset", Lifecycle::Running, refusing);
+
+    assert_eq!(code(home.reset(false, false).await), "INVITE-15");
+
+    assert_eq!(times(&home, "reset"), 1);
+}
+
+/// Where it cannot be told whether somebody took up what they were offered, it is not offered
+/// again.
+#[tokio::test]
+async fn an_offer_nobody_can_say_was_taken_up_is_not_made_again() {
+    let once = vec![(
+        media::identity("household"),
+        vec![
+            media::answered(&[media::member("9", "ana", true)]),
+            Answer::Silent,
+        ],
+    )];
+    let home = Home::new("untold", Lifecycle::Running, once);
+    home.offering();
+
+    assert_eq!(code(home.invite().await), "INVITE-17");
+
+    assert_eq!((times(&home, "invite"), times(&home, "reset")), (0, 0));
+}
+
+/// A hold on the account after wrong passwords is lifted before its password is replaced.
+#[tokio::test]
+async fn a_reset_lifts_the_hold_on_the_account() {
+    let held = LockedOuts {
+        locks: vec![LockedOut {
+            account: "9".to_owned(),
+            name: Some("ana".to_owned()),
+            administrator: false,
+            at: 1,
+            until: 2,
+            standing: LockStanding::Held,
+            aside: Some(HoldAside {
+                provider: "a-provider-set-aside".to_owned(),
+                allowed: 5,
+            }),
+            refused_since: None,
+        }],
+        ..LockedOuts::default()
+    };
+    let locks = vec![(media::declining("locks"), vec![media::answered(&held)])];
+    let home = Home::new("held", Lifecycle::Running, locks);
+
+    assert!(home.reset(false, false).await.is_ok());
+
+    assert_eq!(home.asked("unhold"), ["9"]);
+    assert_eq!(home.asked("reset"), ["9"]);
+}
+
+/// An account that was being made when a run was cut off is found by the next reading of the
+/// household and put on record as an offer.
+#[tokio::test]
+async fn an_account_whose_making_was_cut_off_is_put_on_record() {
+    let home = Home::new("cut-off-making", Lifecycle::Running, Vec::new());
+    let began = format!("{}Z", stamp(-HOUR));
+    let held = serde_json::json!({ "format": 2, "offers": {}, "making": { "ana": began } });
+    home.offers(&held.to_string());
+
+    assert!(home.run(Command::Household { member: None }).await.is_ok());
+
+    assert!(home.offered());
+}
+
+/// A request service that cannot end sessions is said to keep a lost device signed in, before it
+/// is agreed to and after, and is not stopped for it.
+#[tokio::test]
+async fn a_request_service_that_cannot_end_sessions_is_said_to_keep_the_device() {
+    for confirm in [false, true] {
+        let tag = format!("lost-unending-{confirm}");
+        let home = Home::new(&tag, Lifecycle::Running, Vec::new())
+            .speaking(REQUESTS, "request.intake@1.3");
+
+        let said = home.reset(true, confirm).await;
+
+        let places = said.map(|said| said.entry.signed_out).unwrap_or_default();
+        assert!(
+            places
+                .iter()
+                .any(|one| one.said.contains("cannot be told to sign anybody out")),
+            "{places:?}"
+        );
+        assert!(!home.ended());
+    }
+}

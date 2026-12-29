@@ -6,7 +6,7 @@ use std::time::Duration;
 use lemonfiber_core::app::admitting::{
     Answer as Answered, Arrived, Asked, Calling, Carried, Opened,
 };
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Reissuing};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::keys::run::Asked as Minting;
@@ -17,10 +17,11 @@ use lemonfiber_core::ports::process::Output;
 use lemonfiber_core::ports::service::{Member, Signed};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{stamp, HOUR};
+use lemonfiber_fixtures::ports::{stamp, Chance, HOUR};
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{Recording, Reporting};
 use lemonfiber_sidecar::TokenHash;
+use lemonfiber_testing::adapted::Adapted;
 use lemonfiber_testing::requests::{self, REQUESTS};
 use lemonfiber_testing::{media, Holds as _};
 
@@ -99,6 +100,51 @@ impl Home {
             http,
             runner,
         }
+    }
+
+    /// The same house, `plugin`'s adapter declaring `spoken` in place of what it declares for
+    /// that contract.
+    pub fn speaking(self, plugin: Adapted, spoken: &str) -> Self {
+        let Some(mut installed) = plugin.installed() else {
+            unreachable!("the bundle pins {}", plugin.plugin)
+        };
+        let capability = |contract: &str| contract.split('@').next().map(str::to_owned);
+        for placed in &mut installed.services {
+            for one in &mut placed.speaks {
+                if capability(one) == capability(spoken) {
+                    spoken.clone_into(one);
+                }
+            }
+        }
+        plugin.moved_in_as(&self.ctx, installed);
+        self
+    }
+
+    /// The same house on a machine that gives no randomness.
+    pub fn without_randomness(mut self) -> Self {
+        self.ctx = self.ctx.with_random(Arc::new(Chance::exactly(None)));
+        self
+    }
+
+    /// Invite ana.
+    pub async fn invite(&self) -> Result<Invitation, Box<Problem>> {
+        let inviting = Inviting {
+            name: "ana".to_owned(),
+            allowance: Allowance::default(),
+            confirm: true,
+            with_code: false,
+        };
+        let invited = self.run(Command::Invite(inviting)).await;
+        invited.map(|outcome| match outcome {
+            Outcome::Invitation(invitation) => invitation,
+            other => unreachable!("an invitation answers with one, not {other:?}"),
+        })
+    }
+
+    /// Put `held` in the record of offers, as it is.
+    pub fn offers(&self, held: &str) {
+        let written = std::fs::write(self.env.with_file_name("invitations.json"), held);
+        assert!(written.is_ok(), "{written:?}");
     }
 
     /// Reset ana, with a device of hers `lost` and agreed to where `confirm`.
