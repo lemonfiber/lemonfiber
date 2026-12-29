@@ -170,7 +170,7 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
-    let overwrites = crate::app::plugins::writing::networked(
+    let overwrites = crate::app::plugins::writing::answered(
         ctx, &manifest, &installed, &chosen, resolved, overwrites,
     )
     .await?;

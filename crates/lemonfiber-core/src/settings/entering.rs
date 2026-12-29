@@ -112,7 +112,7 @@ pub(super) async fn entered(
             (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     } else {
         let overwrites =
-            writing::networked(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
+            writing::answered(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
         let (unrestarted, first) = restarting::first_started(ctx, &addressed).await;

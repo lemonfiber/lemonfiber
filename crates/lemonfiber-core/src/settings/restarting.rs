@@ -284,12 +284,17 @@ async fn claimed(
 }
 
 /// `kept` started on the project as it is written, the engine recreating each whose
-/// entry moved; why not, where it could not be.
+/// entry moved, once it has answered what a service inside another's network needs; why not,
+/// where it could not be.
 async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
+    let unasked = crate::app::project::guards_unasked(ctx).await;
     let action = Action::Start(kept);
     let invocation = crate::app::engine::invocation_proving(ctx, &action)
         .await
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| match unasked {
+            Some(why) => format!("{}: {why}", problem.summary),
+            None => problem.summary,
+        })?;
     crate::app::engine::before(ctx, &action, &invocation.addressed)
         .map_err(|refused| refused.summary)?;
     invocation

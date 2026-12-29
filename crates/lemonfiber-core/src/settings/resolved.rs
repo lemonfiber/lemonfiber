@@ -97,10 +97,15 @@ impl Resolved {
         }
     }
 
-    /// The same, with each network of the project as the engine last answered it.
-    pub(crate) fn networked(self, ctx: &Ctx) -> Self {
+    /// The same, with each network of the project, and what each service inside another's
+    /// network and each guard needs, as the engine last answered it.
+    pub(crate) fn answered(self, ctx: &Ctx) -> Self {
         Self {
             networks: crate::app::project::networks_answered(ctx),
+            starts: crate::app::project::starts_answered(ctx),
+            lying: crate::app::project::lying_answered(ctx),
+            program: crate::app::project::program_shown(ctx),
+            lifts: crate::app::project::lifts_answered(ctx),
             ..self
         }
     }

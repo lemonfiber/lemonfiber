@@ -6,6 +6,7 @@
 use lemonfiber_manifest::{Manifest, Service};
 
 use super::super::Ctx;
+use crate::fence::Program;
 use crate::listener::{Drawing, Served};
 use crate::plugin::Installed;
 use crate::project::Guarded;
@@ -67,3 +68,50 @@ pub(crate) async fn asked(
         listening: None,
     }
 }
+
+/// Ask the engine what each service `guarded` holds inside another's network and each guard's
+/// own network need of it, and keep each answer where the project reads it, where one is not
+/// kept yet: what a change that places a service there owes before the project is written.
+/// Nothing where every answer is kept.
+///
+/// # Errors
+///
+/// Why one is not, once asked.
+pub(crate) async fn guards_asked(ctx: &Ctx, guarded: &Guarded) -> Option<Result<(), String>> {
+    if guards_answered(ctx, guarded) {
+        return None;
+    }
+    let image = lemonfiber_bundled::FENCE;
+    let inside = Box::pin(super::programmed::readied(ctx, &guarded.inside, image)).await;
+    let lasting = Box::pin(super::lasting::readied(ctx, &guarded.lasting)).await;
+    Some(inside.or(lasting).map_or(Ok(()), Err))
+}
+
+/// Whether the engine's answer is kept for everything `guarded` needs one for.
+fn guards_answered(ctx: &Ctx, guarded: &Guarded) -> bool {
+    let starts = super::programmed::starts(ctx);
+    let lying = super::programmed::lying(ctx);
+    let lifts = super::lasting::answered(ctx);
+    let placed = guarded.inside.is_empty() || super::programmed::shown(ctx) == Program::Held;
+    placed
+        && guarded.inside.iter().all(|(image, paths)| {
+            starts.contains_key(image)
+                && lying.get(image).is_some_and(|looked| looked.answers(paths))
+        })
+        && guarded
+            .lasting
+            .iter()
+            .all(|image| lifts.contains_key(image))
+}
+
+/// [`guards_asked`] of the project written now from the stack and what is installed here; why
+/// an answer is not kept, where one was asked for and is not.
+pub(crate) async fn guards_unasked(ctx: &Ctx) -> Option<String> {
+    let manifest = ctx.stack.manifest().ok()?;
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let guarded = super::guarded(ctx, &manifest, register.installed());
+    guards_asked(ctx, &guarded).await.and_then(Result::err)
+}
+
+#[cfg(test)]
+mod tests;

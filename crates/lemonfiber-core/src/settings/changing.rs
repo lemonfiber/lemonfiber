@@ -124,7 +124,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         return Ok(only_read(ctx, &manifest, installed, change).await);
     }
     let overwrites =
-        writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
+        writing::answered(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     let unsettled = written(ctx, &mut change, &changing, &overwrites).await?;
     let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
     Ok(SettingsReport {

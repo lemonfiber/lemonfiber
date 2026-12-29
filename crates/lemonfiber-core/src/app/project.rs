@@ -62,7 +62,9 @@ pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use giving::{given, operated};
-pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
+pub(crate) use host::{
+    asked as host_asked, guards_asked, guards_unasked, listening as listener_readied, Asked,
+};
 pub(crate) use lasting::{
     alone as guards_alone, answered as lifts_answered, here as guards_here, stood as guards_stood,
 };

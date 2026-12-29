@@ -306,16 +306,17 @@ pub(crate) fn regenerated(
     }])
 }
 
-/// `overwrites`, what [`regenerated`] answers for `chosen` and `resolved`, over every network
-/// the project declares: where the engine has answered for the project's networks and not
-/// for one it now declares, they are made first, so a fence joining it is handed its subnet
-/// in what is journalled and written, and the start that follows writes the same project.
-/// `overwrites` as they are where the engine makes none.
+/// `overwrites`, what [`regenerated`] answers for `chosen` and `resolved`, over everything the
+/// engine answers the project they come to: what a service they place inside another's network
+/// and that network's guard need is asked first where it is not kept, and each network the
+/// project now declares is made where the engine has answered for its others, so what is
+/// journalled and written is what the start that follows writes. `overwrites` as they are
+/// where the engine is asked for nothing.
 ///
 /// # Errors
 ///
 /// As [`regenerated`].
-pub(crate) async fn networked(
+pub(crate) async fn answered(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     register: &crate::plugin::Register,
@@ -323,29 +324,37 @@ pub(crate) async fn networked(
     resolved: crate::settings::Resolved,
     overwrites: Vec<Overwrite>,
 ) -> Result<Vec<Overwrite>, Box<Problem>> {
-    let answered = super::super::project::networks_answered(ctx);
-    if overwrites.is_empty() || answered.is_empty() {
+    if overwrites.is_empty() {
         return Ok(overwrites);
     }
-    let topology = crate::project::topology(
-        manifest,
-        register.installed(),
-        chosen,
-        super::super::project::pinned(ctx).is_some(),
-        &|name| resolved.setting(name),
-    );
+    let pass = super::super::project::pinned(ctx).is_some();
+    let setting = |name: &str| resolved.setting(name);
+    let installed = register.installed();
+    let guarded = crate::project::guarded(manifest, installed, chosen, pass, &setting);
+    let asked = super::super::project::guards_asked(ctx, &guarded)
+        .await
+        .is_some();
+    let topology = crate::project::topology(manifest, installed, chosen, pass, &setting);
+    let made = networked(ctx, &topology).await;
+    if !asked && !made {
+        return Ok(overwrites);
+    }
+    regenerated(ctx, manifest, register, chosen, &resolved.answered(ctx))
+}
+
+/// Whether a network of `topology` was made, where the engine has answered for the project's
+/// networks and not for one of them.
+async fn networked(ctx: &Ctx, topology: &crate::topology::Topology) -> bool {
+    let answered = super::super::project::networks_answered(ctx);
     let known = topology
         .networks
         .keys()
         .all(|network| answered.contains_key(network));
-    if known
-        || super::super::project::networks_ensured(ctx, &topology)
+    !answered.is_empty()
+        && !known
+        && super::super::project::networks_ensured(ctx, topology)
             .await
-            .is_err()
-    {
-        return Ok(overwrites);
-    }
-    regenerated(ctx, manifest, register, chosen, &resolved.networked(ctx))
+            .is_ok()
 }
 
 /// Refuse where any file to be written over no longer holds what was read from it.

@@ -209,6 +209,34 @@ async fn a_choice_moving_a_fenced_service_writes_the_project_the_next_start_writ
     assert_eq!(before, after);
 }
 
+/// Two guards claim the client until one is chosen, so nothing about it was asked of the
+/// engine before: the choice asks, and writes the client waiting inside the guard's network.
+#[tokio::test]
+async fn a_choice_of_a_guard_asks_the_engine_what_the_client_it_takes_in_needs() {
+    use crate::test_support::egress;
+    let ctx = egress::sheltering(
+        "guard-chosen",
+        lemonfiber_fixtures::support::Reporting::absent(),
+    )
+    .with_images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()));
+    let project = recorded_as_installed(&ctx, egress::guard());
+    assert!(crate::app::project::starts_answered(&ctx).is_empty());
+
+    let chosen = agreed(&ctx, fill("network.egress-guard", egress::GUARD))
+        .await
+        .ok();
+
+    assert_eq!(chosen.map(|report| report.applied), Some(true));
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the embedded stack reads");
+    };
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let next = crate::app::project::current(&ctx, &manifest, register.installed());
+    assert!(next.unfenced.is_empty(), "{:?}", next.unfenced);
+    assert_eq!(read(&project), next.text);
+    assert!(next.text.contains(crate::fence::WAITING), "{}", next.text);
+}
+
 /// The door asks whichever media server is chosen on one fixed subnet, so a choice of
 /// another takes the network of the one before away before it makes its own.
 #[tokio::test]
