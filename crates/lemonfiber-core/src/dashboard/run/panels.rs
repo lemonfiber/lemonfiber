@@ -429,15 +429,17 @@ pub(super) async fn observe(
         .map_err(|err| err.problem().summary)?;
     let halted = crate::app::engine::halted::load(ctx);
     let beside = crate::app::plugins::read_beside(ctx, manifest);
+    let mut services = survey_beside(
+        manifest,
+        &beside,
+        &profiles,
+        &containers,
+        &halted,
+        ctx.settings.supported(),
+    );
+    crate::app::targets::connected::shown(ctx, manifest, &mut services).await;
     Ok((
-        survey_beside(
-            manifest,
-            &beside,
-            &profiles,
-            &containers,
-            &halted,
-            ctx.settings.supported(),
-        ),
+        services,
         crate::docker::undeclared_beside(manifest, &beside.services, &containers, &halted),
     ))
 }

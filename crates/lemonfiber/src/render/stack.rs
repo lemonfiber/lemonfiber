@@ -418,6 +418,14 @@ pub(super) fn describe(condition: Condition) -> &'static str {
 /// doing beside the name — and two spellings of `crash-looping` is two accounts of
 /// the same container.
 pub(crate) fn doing(service: &Service) -> String {
+    if let Some(own) = &service.own {
+        let answers = if own.answers {
+            "answers"
+        } else {
+            "does not answer"
+        };
+        return format!("yours, {answers}");
+    }
     match service.state {
         // The code is the whole reason this is not simply "stopped", so it
         // is shown rather than left for the operator to go and find.
@@ -480,6 +488,9 @@ pub(super) fn show(services: &[Service]) -> Lines {
 
 /// What a service is for, as the tail of the line naming it.
 fn what_for(service: &Service) -> String {
+    if let Some(own) = &service.own {
+        return format!(" — your own media server {} at {}", own.name, own.address);
+    }
     if service.describes.trim().is_empty() {
         return String::new();
     }

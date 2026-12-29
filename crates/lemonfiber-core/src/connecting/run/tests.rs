@@ -510,3 +510,32 @@ fn guessing_is_said_in_words_that_ask_for_a_long_password() {
         assert!(guessing_said(guessing).contains("long passwords"));
     }
 }
+
+/// The service the server stands in the place of says whose it is, where, and whether it
+/// answers, and no other does.
+#[tokio::test(start_paused = true)]
+async fn the_status_says_of_the_one_service_that_it_is_the_operators_own() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("shown", &http, &crate::test_support::egress::ran());
+    let own = |report: crate::model::StatusReport| -> Vec<crate::docker::OwnServer> {
+        report
+            .services
+            .into_iter()
+            .filter_map(|service| service.own)
+            .collect()
+    };
+    let before = crate::app::engine::status(&ctx, &[]).await.map(own);
+    assert_eq!(before, Ok(Vec::new()));
+
+    assert!(agreed(&ctx).await.is_ok());
+
+    let after = crate::app::engine::status(&ctx, &[]).await.map(own);
+    assert_eq!(
+        after,
+        Ok(vec![crate::docker::OwnServer {
+            name: "Living room".to_owned(),
+            address: LAN.to_owned(),
+            answers: false,
+        }])
+    );
+}

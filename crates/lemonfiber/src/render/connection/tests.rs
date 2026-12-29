@@ -35,7 +35,7 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
 }
 
 fn said(report: &ConnectionReport) -> String {
-    connection(report).to_string()
+    connection(report).text()
 }
 
 #[test]

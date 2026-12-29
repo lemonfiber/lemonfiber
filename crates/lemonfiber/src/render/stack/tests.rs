@@ -698,3 +698,25 @@ fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
         "{text}"
     );
 }
+
+#[test]
+fn a_server_the_operator_runs_is_shown_as_theirs_with_where_it_is_and_whether_it_answers() {
+    let own = |answers| Service {
+        own: Some(lemonfiber_core::docker::OwnServer {
+            name: "Living room".to_owned(),
+            address: "http://192.168.1.20:8096".to_owned(),
+            answers,
+        }),
+        ..service("media", State::Running, None)
+    };
+
+    let text = show(&[own(true)]).text();
+    assert!(text.contains("yours, answers"), "{text}");
+    assert!(
+        text.contains("your own media server Living room at http://192.168.1.20:8096"),
+        "{text}"
+    );
+    let text = show(&[own(false)]).text();
+    assert!(text.contains("yours, does not answer"), "{text}");
+    assert!(!text.contains("running"), "{text}");
+}

@@ -173,6 +173,33 @@ pub(crate) fn standing_in(ctx: &Ctx, fillers: Fillers) -> Fillers {
     }
 }
 
+/// Say of the service among `services` whose place the connected server takes that it stands
+/// for that server, where it is and whether it answers.
+pub(crate) async fn shown(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    services: &mut [crate::docker::Service],
+) {
+    let Ok(Some(connected)) = recorded(ctx) else {
+        return;
+    };
+    let Some(service) = services
+        .iter_mut()
+        .find(|service| service.id == connected.service)
+    else {
+        return;
+    };
+    let answers = match super::hosted(ctx, manifest) {
+        Some(server) => server.ready(ctx).await,
+        None => false,
+    };
+    service.own = Some(crate::docker::OwnServer {
+        name: connected.server.name,
+        address: connected.household.unwrap_or(connected.address),
+        answers,
+    });
+}
+
 /// The record of the connection, where there is one.
 ///
 /// # Errors

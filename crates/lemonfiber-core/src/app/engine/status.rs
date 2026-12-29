@@ -53,7 +53,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     let marked = crate::plugin::marks(&installed);
     // A service an active form's closure left out, and that is not there, is reported
     // among what was filtered. Listing it again as absent would say it failed to start.
-    let services: Vec<_> = everything
+    let mut services: Vec<_> = everything
         .into_iter()
         .filter(|service| profiles.contains(&service.profile))
         .filter(|service| !beside.replaced.contains(&service.id))
@@ -63,6 +63,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
                     || waiting.iter().any(|held| held.service == service.id))
         })
         .collect();
+    crate::app::targets::connected::shown(ctx, &manifest, &mut services).await;
     let scheduled = crate::app::scheduled::standing(ctx, &installed, &containers).await;
     let condition = with_runs(
         if forms.is_empty() {
