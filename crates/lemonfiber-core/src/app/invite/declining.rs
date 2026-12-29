@@ -314,6 +314,21 @@ pub(super) fn before_links(name: &str) -> Problem {
     )
 }
 
+/// Said where the service that answers invitations could not be told that `name` is offered
+/// their account again, before anything was done.
+pub(super) fn not_reached(name: &str) -> Problem {
+    Problem::new(
+        codes::invite::NOT_HANDED_OVER,
+        format!(
+            "the service that answers invitations did not take what it was handed, so {name} was \
+             not given a new way in"
+        ),
+        "Nothing was changed: the password they had still works",
+        Remedy::new("See whether the decline service is running, then run this again")
+            .with_detail("lemonfiber status"),
+    )
+}
+
 /// Said where the service that answers invitations did not take the one for `name`.
 pub(super) fn not_handed_over(name: &str) -> Problem {
     Problem::new(

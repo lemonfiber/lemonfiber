@@ -18,6 +18,10 @@ use crate::ports::service::{Allowed, Declining, LockStanding, Member};
 /// `member`'s account, holding what was `drawn` for it in place of any password it had, and
 /// allowed what is `allowed` where anything was chosen. The secret that opens it comes back.
 ///
+/// The service that answers invitations first forgets any offer it holds on the account, so what
+/// it still had to do about that one never falls on the password given here. Where it does not
+/// answer nothing is changed.
+///
 /// Every session of theirs at the media server ends with it, and so does every one here, which
 /// asks the media server with it.
 ///
@@ -34,9 +38,17 @@ pub(super) async fn renewed(
     (page, drawn): (&Page, &Drawn),
 ) -> Result<Secret, Box<Problem>> {
     let now = ctx.stamp();
-    crate::accesses::noted(ctx, member, &mut |access| access.reset = Some(now))?;
+    let mut reset_before = None;
+    crate::accesses::noted(ctx, member, &mut |access| {
+        reset_before = access.reset.replace(now);
+    })?;
     let began = offering::begun(ctx, held, member)
         .ok_or_else(|| Box::new(super::refusals::would_not_renew(&member.name)))?;
+    if handed_over(ctx, server, page, member).await.is_none() {
+        offering::as_it_was(ctx, member, held.offers.get(&member.id));
+        let _ = crate::accesses::noted(ctx, member, &mut |access| access.reset = reset_before);
+        return Err(Box::new(super::declining::not_reached(&member.name)));
+    }
     lifted(server, Some(page.service()), member).await;
     server
         .reset(&member.id, drawn.password(), false)
