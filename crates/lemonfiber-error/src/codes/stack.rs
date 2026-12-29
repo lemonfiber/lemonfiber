@@ -335,7 +335,7 @@ codes! {
     }
     /// Raised where a start or a restart names a service that stays stopped until whoever left
     /// the household is kept out of the accounts a restore brought back.
-    SERVICE_SHUT = "STACK-27" {
+    SERVICE_SHUT = "STACK-32" {
         severity: Error,
         status: 409,
         since: "0.20.0",
