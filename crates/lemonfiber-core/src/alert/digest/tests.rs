@@ -1,7 +1,7 @@
 use super::{Digest, Moment, Reach, Wants, FLAPPING};
 use crate::alert::Appetite;
 use crate::condition::{Condition, Fault};
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 
 /// A condition that has come back `times` times and is wrong now.
@@ -284,12 +284,12 @@ fn an_alert_carries_what_to_do_about_it() {
     // What happened without what to do is a notification, which is a different
     // and worse thing.
     let condition = stopped("service.sonarr", Severity::Error);
-    let remedies: Vec<Vec<String>> = Digest::of([&condition], &untold)
+    let remedies: Vec<Vec<Remedy>> = Digest::of([&condition], &untold)
         .alerts
         .iter()
         .map(|alert| alert.remedies.clone())
         .collect();
-    assert_eq!(remedies, vec![vec!["start it again".to_owned()]]);
+    assert_eq!(remedies, vec![vec![Remedy::new("start it again")]]);
 }
 
 // ── Not ours to say, and not while stopped ────────────────────

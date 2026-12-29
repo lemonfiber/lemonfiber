@@ -152,11 +152,14 @@ async fn a_call_answers_within_its_own_deadline_and_is_late_after_it() {
     ) {
         (Some(patient), Some(hasty), Ok(web)) => Some((
             web.send(&patient).await.ok().map(|read| read.status),
-            web.send(&hasty).await.err().map(|late| late.connected),
+            web.send(&hasty)
+                .await
+                .err()
+                .map(|late| (late.connected, late.timed_out)),
         )),
         _ => None,
     };
-    assert_eq!(read, Some((Some(200), Some(true))));
+    assert_eq!(read, Some((Some(200), Some((true, true)))));
 }
 
 #[tokio::test]
@@ -173,10 +176,10 @@ async fn nothing_listening_within_a_deadline_never_connected() {
             })
             .await
             .err()
-            .map(|failure| failure.connected),
+            .map(|failure| (failure.connected, failure.timed_out)),
         _ => None,
     };
-    assert_eq!(reached, Some(false));
+    assert_eq!(reached, Some((false, false)));
 }
 
 const BODY: &str = r#"{"Name":"admin"}"#;

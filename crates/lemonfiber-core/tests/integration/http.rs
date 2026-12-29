@@ -321,8 +321,10 @@ async fn a_service_that_is_not_listening_is_unreachable() {
     };
     let outcome = Web::new().send(&request).await;
     assert_eq!(
-        outcome.err().map(|failure| failure.connected),
-        Some(false),
+        outcome
+            .err()
+            .map(|failure| (failure.connected, failure.timed_out)),
+        Some((false, false)),
         "nothing answered, so it is unreachable, and no connection was ever made"
     );
 }
@@ -412,8 +414,10 @@ async fn a_body_that_does_not_arrive_is_unreachable() {
     let outcome = Web::new().send(&request).await;
     server.stop().await;
     assert_eq!(
-        outcome.err().map(|failure| failure.connected),
-        Some(true),
+        outcome
+            .err()
+            .map(|failure| (failure.connected, failure.timed_out)),
+        Some((true, false)),
         "a body that never arrives is unreachable, from a service that took the connection"
     );
 }
@@ -432,7 +436,12 @@ async fn an_answer_past_the_deadline_is_unreachable_from_a_service_that_took_the
     let outcome = Web::new().send(&request).await;
     let waited = started.elapsed();
     server.stop().await;
-    assert_eq!(outcome.err().map(|failure| failure.connected), Some(true));
+    assert_eq!(
+        outcome
+            .err()
+            .map(|failure| (failure.connected, failure.timed_out)),
+        Some((true, true))
+    );
     assert!(waited >= DEADLINE, "{waited:?}");
     assert!(waited < DEADLINE * 5, "{waited:?}");
 }
@@ -459,7 +468,12 @@ async fn a_connection_not_made_within_the_deadline_is_reported_as_never_made() {
         ..asking("http://192.0.2.1")
     };
     let outcome = Web::new().send(&request).await;
-    assert_eq!(outcome.err().map(|failure| failure.connected), Some(false));
+    assert_eq!(
+        outcome
+            .err()
+            .map(|failure| (failure.connected, failure.timed_out)),
+        Some((false, true))
+    );
 }
 
 /// The whole reason this adapter does not use the default cookie store.

@@ -16,6 +16,7 @@ pub mod door;
 mod flagging;
 pub mod grants;
 pub mod guarded;
+mod lacking;
 mod refusing;
 mod signing;
 mod tuned;
@@ -35,6 +36,7 @@ use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_M
 
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
+pub(crate) use lacking::{lacking, Lacking};
 use refusing::{failed, nobody, not_an_item, refused, unanswered};
 use signing::{signed_in, signed_in_as};
 

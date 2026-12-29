@@ -235,6 +235,7 @@ fn unanswered(request: &Request, connected: bool, why: reqwest::Error) -> Unreac
     Unreachable {
         url: withheld(&request.url, query),
         connected,
+        timed_out: why.is_timeout(),
         reason: withheld(&why.without_url().to_string(), query),
         attempts: 1,
     }

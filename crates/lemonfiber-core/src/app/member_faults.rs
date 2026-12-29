@@ -3,7 +3,7 @@
 //! cleared by their next call of it that succeeds.
 
 use crate::condition::Fault;
-use crate::error::{Code, Severity};
+use crate::error::{Code, Remedy, Severity};
 
 use super::Ctx;
 
@@ -15,7 +15,10 @@ const MEANING: &str = "a household member was told it is not working right now a
                        have been told, and it goes on failing for them until it is fixed";
 
 /// What the operator does about it.
-const REMEDY: &str = "Run lemonfiber doctor to see what is failing";
+const REMEDY: &str = "See what is failing";
+
+/// The command that says so.
+const DIAGNOSED: &str = "lemonfiber doctor";
 
 /// The check a member's calls of `operation` are observed under.
 #[must_use]
@@ -46,7 +49,7 @@ impl MemberCall<'_> {
                 Severity::Warning,
                 &format!("A household member's {operation} failed with {code}"),
                 MEANING,
-                REMEDY,
+                Remedy::new(REMEDY).with_detail(DIAGNOSED),
             )
         });
         let mut conditions = super::conditions::load(ctx);
