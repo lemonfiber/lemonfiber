@@ -106,6 +106,7 @@ async fn endpoints(daemon: &Daemon, container: &str) -> Result<Vec<Endpoint>, Fa
         .into_iter()
         .map(|(network, settings)| Endpoint {
             network,
+            id: settings.network_id.unwrap_or_default(),
             address: settings
                 .ipam_config
                 .and_then(|ipam| ipam.ipv4_address)

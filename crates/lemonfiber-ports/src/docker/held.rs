@@ -127,6 +127,9 @@ pub struct Joining<'a> {
 pub struct Endpoint {
     /// The engine's name for the network.
     pub network: String,
+    /// The engine's id for the network it was put on, which another of the same name has not;
+    /// empty where the engine says none.
+    pub id: String,
     /// Its fixed address there.
     pub address: Option<String>,
     /// The names it answers to there, apart from its own name.
