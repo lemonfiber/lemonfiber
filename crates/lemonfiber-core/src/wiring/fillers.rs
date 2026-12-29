@@ -215,6 +215,8 @@ pub struct Fillers {
     /// Every service left to the operator, by id, with each adapter that writes one: named
     /// as ever, and reached by nothing asked of these fillers.
     unmanaged: BTreeSet<String>,
+    /// The request service's ask no media server it signs the household in through fills.
+    pub(super) unsigned: Option<super::Unfilled>,
 }
 
 impl Fillers {
@@ -278,6 +280,7 @@ impl Fillers {
             .collect();
         services.retain(|one| !(one.origin == Origin::Bundled && stood_in.contains(&one.id)));
         let settled = settle_trusting(manifest, installed, chosen, trusted);
+        let unsigned = super::signing_in::parted(installed, &settled, None);
         let named = settled
             .iter()
             .filter_map(|wired| match &wired.reaches {
@@ -329,6 +332,7 @@ impl Fillers {
                 .into_iter()
                 .collect(),
             unmanaged: BTreeSet::new(),
+            unsigned,
         }
     }
 
