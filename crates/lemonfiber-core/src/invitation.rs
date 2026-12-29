@@ -45,6 +45,16 @@ pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 /// What this program offered, by the account it offered it on.
 pub(crate) type Offers = BTreeMap<String, Offer>;
 
+/// Every offer on record, none where there is no record.
+///
+/// # Errors
+///
+/// Where the record is there and cannot be read: what it holds is then not known, and nobody
+/// is taken back or called open on it.
+pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::error::Problem>> {
+    crate::app::record::read(crate::app::targets::beside_env(ctx, RECORD).as_deref())
+}
+
 /// One offer, as this program recorded making it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Offer {

@@ -12,11 +12,13 @@
 
 mod allowance;
 pub(crate) mod as_owner;
+mod claims;
 mod defaults;
 mod grouping;
 mod handing_over;
 mod holding;
 mod kept;
+mod locks;
 mod naming;
 mod notices;
 mod standing;
@@ -113,6 +115,9 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     };
     let mut invitations =
         standing::invitations(ctx, server.as_ref(), &seen, &mut about_invitations).await;
+    let mut entries =
+        claims::gathered(ctx, server.as_ref(), &accounts, &mut about_invitations).await;
+    locks::gathered(ctx, &accounts, &mut entries, &mut about_invitations).await;
     if member.is_none() {
         noted.append(&mut about_invitations);
     }
@@ -194,6 +199,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
             no_room,
             hosted: crate::app::hosting::keeping(ctx, Hostable::Expiring).await,
             invitations: &invitations,
+            entries: &entries,
         },
         member,
     );
@@ -386,7 +392,7 @@ fn assemble(
             name: account.name,
             requests: theirs.requests,
             to_hand_over: Vec::new(),
-            entry: crate::model::MemberEntry::default(),
+            entry: naming.entries.get(&account.id).cloned().unwrap_or_default(),
         };
         // Composed from the finished member rather than from the parts, so the message
         // and the line above it cannot report different figures for one person.
