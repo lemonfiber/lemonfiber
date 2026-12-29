@@ -1,6 +1,6 @@
 //! Where a mount may come from and where it may land.
 
-use super::{Mount, DATA};
+use super::{Mount, DATA, WAITING_IN};
 
 /// What is wrong with `path` as a target inside a container, if anything.
 pub(super) fn target(path: &str, takes_data: bool) -> Option<&'static str> {
@@ -9,6 +9,9 @@ pub(super) fn target(path: &str, takes_data: bool) -> Option<&'static str> {
             "is not one plain absolute path: not the root, with no \"..\", in letters, digits \
              and \"._/-\" alone",
         );
+    }
+    if path == WAITING_IN || lies_inside(path, WAITING_IN) {
+        return Some("is where lemonfiber mounts its own program");
     }
     let in_data = path == DATA || path.starts_with(&format!("{DATA}/"));
     (takes_data && in_data).then_some("is inside the data mount")

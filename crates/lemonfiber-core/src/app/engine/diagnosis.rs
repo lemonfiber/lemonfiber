@@ -62,7 +62,8 @@ pub async fn diagnose(
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
 /// fence's rules, and every run proof an installed plugin declares; beside them, whether
 /// each service behind a fence runs behind it, which an install that starts one service
-/// leaves as it found it, whether one inside another's network still has it, what is left of
+/// leaves as it found it, whether one inside another's network still has it
+/// or waits for it, and whether each VPN guard's is closed from its first moment, what is left of
 /// services the stack no longer has, whether the services that reach the core do, and whether
 /// alerts wait to be sent.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
@@ -88,6 +89,9 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     );
     let left_behind =
         crate::doctor::left_behind::LeftBehindCheck::new(ctx.clone(), lemonfiber_bundled::FENCE);
+    let guarded = |asked| {
+        crate::doctor::guarded::GuardedCheck::new(ctx.clone(), stack.manifest.clone(), asked)
+    };
     let left_over = crate::doctor::left_over::LeftOverCheck::new(
         ctx.clone(),
         crate::app::project::placed_on(ctx, &stack.manifest, &stack.installed),
@@ -105,6 +109,8 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(fence) as Box<dyn Check>,
         Box::new(unfenced),
         Box::new(left_behind),
+        Box::new(guarded(crate::doctor::guarded::Asked::Awaited)),
+        Box::new(guarded(crate::doctor::guarded::Asked::Closed)),
         Box::new(left_over),
         Box::new(listening),
         Box::new(undelivered),

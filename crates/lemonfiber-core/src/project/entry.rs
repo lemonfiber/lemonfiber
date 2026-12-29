@@ -21,6 +21,7 @@ mod awaiting;
 mod checking;
 mod joined;
 mod keeping;
+mod lasting;
 mod mounting;
 mod publishing;
 mod running_as;
@@ -172,9 +173,12 @@ pub struct Unit<'a> {
     /// What it waits for before its own program starts, where it runs inside another's
     /// network.
     pub awaits: Option<Awaits>,
+    /// Where its image reads its last firewall rules, where it is a guard that names it.
+    pub last_rules: Option<&'a str>,
 }
 
 pub use awaiting::Awaits;
+pub(super) use lasting::lifts;
 
 /// How a service declaring egress reaches outside the machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -203,6 +207,8 @@ pub struct Values<'a> {
     /// The user and group owning the stack directory, root's handed to the fallback user,
     /// where that owner can be read.
     pub owner: Option<(u32, u32)>,
+    /// What the engine was shown to take for each guard's image, by the image.
+    pub lifts: &'a BTreeMap<String, crate::fence::lasting::Lifts>,
 }
 
 /// One service's entry, and the whole of what one can carry.
@@ -266,6 +272,10 @@ pub struct Entry {
     labels: BTreeMap<String, String>,
     /// What it may not gain once started.
     security_opt: [&'static str; 1],
+    /// The kernel settings its network starts with, where it is a guard whose network is
+    /// closed from its first moment.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    sysctls: BTreeMap<&'static str, &'static str>,
     /// The capabilities it starts without.
     cap_drop: [&'static str; 1],
     /// The capabilities it is given back, and those its shape adds.
@@ -397,7 +407,10 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         } else {
             Vec::new()
         },
-        volumes: mounting::volumes(unit, values),
+        volumes: mounting::volumes(unit, values)
+            .into_iter()
+            .chain(lasting::mounted(unit, placed, values.lifts))
+            .collect(),
         tmpfs: tmpfs(unit.tmpfs, unit.library.mounted())
             .map(|path| format!("{}:{SCRATCH}", literal(path)))
             .collect(),
@@ -406,6 +419,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         depends_on,
         labels: BTreeMap::new(),
         security_opt: SECURITY,
+        sysctls: lifts(unit, placed, values.lifts).sysctls(),
         cap_drop: DROPPED,
         cap_add: if confined {
             unit.granted.to_vec()

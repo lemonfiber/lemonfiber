@@ -750,6 +750,7 @@ mod held_back;
 mod inside;
 mod inward;
 mod joined;
+mod lasting;
 mod narrowed;
 mod opened_to_none;
 mod owing;

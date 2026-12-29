@@ -2,6 +2,8 @@
 //! is written from, so what the engine is asked before a start and what the start writes
 //! are one answer.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_manifest::Manifest;
 
 use crate::plugin::Installed;
@@ -16,6 +18,8 @@ pub struct Guarded {
     /// The image of each service written inside another's network, whose program waits until
     /// that network is closed.
     pub inside: Vec<String>,
+    /// The image of each VPN guard that reads its last rules from a file.
+    pub lasting: Vec<String>,
     /// Each service declaring egress.
     pub egressed: Vec<String>,
 }
@@ -33,24 +37,31 @@ pub fn guarded(
 ) -> Guarded {
     let inputs = super::inputs::read(manifest, installed, chosen, pass, setting);
     let topology = inputs.topology();
-    let stacked = super::written(manifest, installed)
-        .map(|service| (service.id.as_str(), service.reference()));
+    let stacked = super::written(manifest, installed).map(|service| {
+        let reads = service.last_rules.is_some();
+        (service.id.as_str(), service.reference(), reads)
+    });
     let placed = installed
         .iter()
         .flat_map(|one| &one.services)
         .map(|placed| {
             let image = crate::plugin::program::pinned(placed);
-            (placed.service.as_str(), image)
+            let reads = placed.fields.last_rules.is_some();
+            (placed.service.as_str(), image, reads)
         });
-    let mut inside: Vec<String> = stacked
-        .chain(placed)
-        .filter(|(id, _)| matches!(topology.placed.get(*id), Some(Placed::Inside(_))))
-        .map(|(_, image)| image)
-        .collect();
-    inside.sort();
-    inside.dedup();
+    let mut inside = BTreeSet::new();
+    let mut lasting = BTreeSet::new();
+    for (id, image, reads) in stacked.chain(placed) {
+        if matches!(topology.placed.get(id), Some(Placed::Inside(_))) {
+            inside.insert(image.clone());
+        }
+        if reads {
+            lasting.insert(image);
+        }
+    }
     Guarded {
-        inside,
+        inside: inside.into_iter().collect(),
+        lasting: lasting.into_iter().collect(),
         fenced: inputs
             .fenced
             .iter()

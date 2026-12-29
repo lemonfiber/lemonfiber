@@ -32,6 +32,7 @@ impl Service {
             network: self.network.as_ref(),
             egress: self.egress.as_ref(),
             shape: self.shape,
+            last_rules: self.last_rules.as_deref(),
             certificate: self.certificate.as_ref(),
             hostname: self.container_hostname.as_deref(),
             provides: &self.provides,

@@ -187,6 +187,11 @@ pub struct LifecycleReport {
     /// action but a start and a restart, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outside_fence: Vec<String>,
+    /// Each VPN guard whose network is closed only once it has closed it itself, so that the
+    /// services inside are held back until then by the program they wait behind alone, in
+    /// words naming it and why. Empty for every action but a start.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guarded_alone: Vec<String>,
     /// Each service declaring egress a start holds back because no egress can be written
     /// for it, in words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

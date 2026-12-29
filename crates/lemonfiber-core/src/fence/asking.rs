@@ -288,6 +288,7 @@ pub(crate) async fn ran(
         security_opt: SECURITY.map(str::to_owned).to_vec(),
         cap_drop: DROPPED.map(str::to_owned).to_vec(),
         cap_add: granted.iter().map(|one| (*one).to_owned()).collect(),
+        sysctls: std::collections::BTreeMap::new(),
         pids_limit: i64::from(PROCESSES),
         read_only: true,
         memory: Some(memory),

@@ -33,6 +33,7 @@ const CONTAINER_FIELDS: [&str; 18] = [
     "mem_limit_mib",
     "network",
     "shape",
+    "last_rules",
     "certificate",
     "container_hostname",
 ];

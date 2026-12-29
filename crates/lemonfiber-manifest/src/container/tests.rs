@@ -46,6 +46,7 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         user_mode: None,
         posture: Posture::Standard,
         mem_limit_mib: None,
+        last_rules: None,
         network: None,
         egress: None,
         shape: None,
@@ -73,6 +74,7 @@ pub(super) fn wrong(container: &Container<'_>) -> Vec<String> {
 mod egress;
 mod fronted;
 mod inward;
+mod lasting;
 mod metered;
 mod mounts;
 mod started;

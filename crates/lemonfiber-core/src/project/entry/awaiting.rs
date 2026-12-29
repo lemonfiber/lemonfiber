@@ -8,12 +8,15 @@ use super::{literal, Unit};
 pub struct Awaits {
     /// The port the service holding that network answers on there, where it answers on one.
     pub port: Option<u16>,
+    /// Whether that service ends by refusing the engine's own resolver.
+    pub lasting: bool,
     /// How its own image starts.
     pub start: crate::ports::docker::Start,
 }
 
 /// What `unit` starts with where it waits for its network: the waiting program, the port it
-/// asks first, and its image's own entrypoint.
+/// asks first, whether the engine's own resolver is to be refused, and its image's own
+/// entrypoint.
 pub(super) fn entrypoint(unit: &Unit<'_>) -> Vec<String> {
     let Some(awaits) = &unit.awaits else {
         return Vec::new();
@@ -26,6 +29,12 @@ pub(super) fn entrypoint(unit: &Unit<'_>) -> Vec<String> {
         crate::fence::WAITING.to_owned(),
         crate::fence::WAIT.to_owned(),
         port,
+        if awaits.lasting {
+            crate::fence::LASTING
+        } else {
+            crate::fence::UNLASTING
+        }
+        .to_owned(),
     ]
     .into_iter()
     .chain(awaits.start.entrypoint.iter().map(|word| literal(word)))

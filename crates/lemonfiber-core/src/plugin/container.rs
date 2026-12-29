@@ -119,6 +119,7 @@ pub(crate) fn unit<'a>(
         schedule: fields.schedule.as_ref(),
         carried: None,
         awaits: None,
+        last_rules: fields.last_rules.as_deref(),
     }
 }
 

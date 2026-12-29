@@ -182,6 +182,7 @@ fn read(network: bollard::models::Network) -> Option<Network> {
             masquerade: options.get(MASQUERADE).map(String::as_str) != Some(NO_MASQUERADE),
         },
         gateway: pool.gateway,
+        six: network.enable_ipv6.unwrap_or_default(),
     })
 }
 

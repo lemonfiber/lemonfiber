@@ -363,6 +363,7 @@ impl Service {
             egress: self.egress.as_ref(),
             shape: self.shape,
             hostname: self.container_hostname.as_deref(),
+            last_rules: self.last_rules.as_deref(),
             certificate: self.certificate.as_ref(),
             provides: &self.provides,
             reached: Reached {

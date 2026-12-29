@@ -4,6 +4,7 @@
 //! merged over it and nothing else.
 
 mod alongside;
+pub(crate) mod awaiting;
 pub(crate) mod behind;
 mod coming;
 mod converging;
@@ -11,6 +12,7 @@ mod copying;
 mod fencing;
 mod handing;
 mod host;
+mod lasting;
 mod linking;
 mod mounting;
 mod moving;
@@ -58,6 +60,9 @@ pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
+pub(crate) use lasting::{
+    alone as guards_alone, answered as lifts_answered, here as guards_here, stood as guards_stood,
+};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};
 pub(crate) use networking::{
@@ -327,6 +332,7 @@ pub(crate) fn overlaid(ctx: &Ctx) -> Result<(), Box<Problem>> {
 ///
 /// Where there is no project directory, or the project cannot be written.
 pub(crate) fn kept(ctx: &Ctx, text: &str) -> Result<(), Failure> {
+    lasting::laid(ctx, text)?;
     kept_as(ctx, FILE, text)?;
     profiled::kept(ctx, text)
 }
@@ -399,6 +405,9 @@ pub(crate) fn materialised_with(
     started: Option<&BTreeSet<String>>,
 ) -> Result<Option<StackEdit>, Failure> {
     readable(text)?;
+    if pass != Pass::Preview {
+        lasting::laid(ctx, text)?;
+    }
     let edit = materialised_as(ctx, FILE, text, pass)?;
     if pass != Pass::Preview {
         started.map_or_else(

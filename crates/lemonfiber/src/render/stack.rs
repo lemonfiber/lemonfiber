@@ -265,6 +265,9 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     for unrendered in &report.unrendered {
         lines.put(unrendered.clone());
     }
+    for alone in &report.guarded_alone {
+        lines.put(alone.clone());
+    }
     if !report.outside_fence.is_empty() {
         lines.put(format!(
             "running outside their fence, as they did before it: {}. `lemonfiber up` puts each \
@@ -441,6 +444,7 @@ const fn worded(state: State) -> &'static str {
         State::Healthy => "healthy",
         State::Unhealthy => "unhealthy",
         State::CrashLooping => "crash-looping",
+        State::AwaitingGuard => "waits for its guard",
         State::HostManaged => "host-managed",
         State::Failed => "failed",
     }

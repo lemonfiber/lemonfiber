@@ -538,6 +538,7 @@ pub(crate) fn a_project(text: &str) -> crate::project::Project {
         text: text.to_owned(),
         topology: crate::topology::Topology::default(),
         fences: std::collections::BTreeMap::new(),
+        guards: Vec::new(),
         unfenced: Vec::new(),
         unegressed: Vec::new(),
         unrendered: Vec::new(),

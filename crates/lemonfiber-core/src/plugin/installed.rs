@@ -194,6 +194,7 @@ impl Placed {
                 mem_limit_mib: service.mem_limit_mib,
                 network: service.network.clone(),
                 egress: service.egress.clone(),
+                last_rules: service.last_rules.clone(),
                 certificate: service.certificate.clone(),
                 container_hostname: service.container_hostname.clone(),
                 args: service.args.clone().unwrap_or_default(),

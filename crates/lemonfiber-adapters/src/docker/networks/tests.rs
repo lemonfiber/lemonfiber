@@ -107,8 +107,19 @@ fn a_listed_network_reads_back_as_the_shape_it_was_created_with() {
             id: "abc123".to_owned(),
             shape: shape(true, false),
             gateway: Some("10.80.0.9".to_owned()),
+            six: false,
         })
     );
+}
+
+#[test]
+fn a_network_giving_out_ipv6_addresses_is_read_as_one() {
+    let labels = [(NETWORK_LABEL, "media")];
+    let six = bollard::models::Network {
+        enable_ipv6: Some(true),
+        ..listed(&labels, &[])
+    };
+    assert_eq!(read(six).map(|network| network.six), Some(true));
 }
 
 #[test]

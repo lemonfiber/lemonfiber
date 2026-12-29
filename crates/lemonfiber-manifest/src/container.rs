@@ -13,6 +13,7 @@ pub mod choices;
 mod described;
 pub mod earlier;
 pub mod egressed;
+mod lasting;
 mod metered;
 mod mounted;
 mod named;
@@ -54,6 +55,9 @@ pub const CONFIGURATION: &str = "/config";
 
 /// Where the single data mount lands inside every container that takes data.
 pub const DATA: &str = "/data";
+
+/// Where lemonfiber mounts the program a service inside another's network waits behind.
+pub const WAITING_IN: &str = "/lemonfiber";
 
 /// The host's render devices, which the `render` shape adds where the host has them.
 pub const RENDER_DEVICE: &str = "/dev/dri";
@@ -289,6 +293,8 @@ pub struct Container<'a> {
     pub egress: Option<&'a egressed::Egress>,
     /// Its privileged shape.
     pub shape: Option<Shape>,
+    /// Where its image reads its last firewall commands, where it declares it.
+    pub last_rules: Option<&'a str>,
     /// The certificate lemonfiber makes for it, where it declares one.
     pub certificate: Option<&'a Certificate>,
     /// The name its container knows itself by, where it declares one.
@@ -331,6 +337,7 @@ impl Container<'_> {
         self.published(&mut found);
         self.placed(&mut found);
         self.mounted(&mut found);
+        self.lasting(&mut found);
         self.environed(&mut found);
         self.held(&mut found);
         self.routed(&mut found);

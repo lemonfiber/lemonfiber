@@ -63,6 +63,7 @@ fn bundled(id: &str, provides: &[&str]) -> lemonfiber_manifest::Service {
         host_managed: false,
         memory_mib: None,
         mem_limit_mib: None,
+        last_rules: None,
         publish: Vec::new(),
         takes_data: false,
         data_ro: false,

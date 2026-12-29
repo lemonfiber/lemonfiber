@@ -337,4 +337,44 @@ codes! {
             in.",
         household: fault,
     }
+    /// Raised where a VPN guard was started and its last rules were not shown to stand.
+    GUARD_UNCLOSED = "STACK-29" {
+        severity: Error,
+        status: 502,
+        since: "0.20.0",
+        meaning: "The VPN guard runs, and the last firewall rules lemonfiber hands it in a \
+            file were not shown to be in force. Until they are, its network stays closed, or a \
+            program inside it could look names up outside the tunnel. So nothing inside it is \
+            started, and nothing leaked.",
+        remedy: "Read what the guard said with lemonfiber logs, which often names a rule it \
+            could not run, then start again.",
+        household: fault,
+    }
+    /// Raised where services inside another's network are not started, or did not come back.
+    GUARD_AWAITED = "STACK-30" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Each of these services runs in the network of another, such as the one that \
+            holds the VPN. Those that wait are held back until that network is closed to \
+            everything but what may leave it. Those that are down stopped while it was \
+            restarting, and the container engine did not bring them back. Nothing leaks.",
+        remedy: "Look whether the service whose network they run in is up, then run lemonfiber \
+            up, which starts each of them.",
+        household: fault,
+    }
+    /// Raised where a VPN guard's network is not closed from its first moment.
+    GUARD_ALONE = "STACK-31" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The network of this VPN guard is not closed from its first moment, but once \
+            the guard has closed it itself. Each service inside it is held back until then, so \
+            nothing goes past the tunnel. What is missing is the second lock, which holds even \
+            where the first would fail.",
+        remedy: "Nothing has to be done. An engine or a kernel that takes the second lock, or a \
+            guard whose plugin names where it reads its last rules, adds it at the next \
+            lemonfiber up.",
+        household: fault,
+    }
 }

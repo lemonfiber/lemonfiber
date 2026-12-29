@@ -60,7 +60,7 @@ async fn settle(
             .list(&ctx.settings.project)
             .await
             .map_err(|err| Box::new(err.problem()))?;
-        let services = unheld(
+        let surveyed = unheld(
             survey_beside(
                 manifest,
                 &beside,
@@ -71,6 +71,7 @@ async fn settle(
             ),
             held,
         );
+        let services = crate::app::project::awaiting::marked(ctx, surveyed).await;
 
         let waiting: Vec<String> = unsettled(&services)
             .into_iter()
@@ -295,10 +296,17 @@ pub(crate) async fn settled_into(
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let (first, halted) = super::first::halting(ctx, before, addressed).await;
     let waited = (addressed, report.waiting.as_slice(), &halted);
-    let settled = match settle(ctx, manifest, &profiles, waited).await {
+    let settled = settle(ctx, manifest, &profiles, waited).await;
+    if let Err(unclosed) =
+        crate::app::project::guards_stood(ctx, manifest, addressed, ctx.patience).await
+    {
+        return Err(super::first::carried(unclosed, &first));
+    }
+    let settled = match settled {
         Ok(settled) => settled,
         Err(problem) => return Err(super::first::carried(problem, &first)),
     };
+    report.guarded_alone = crate::app::project::guards_alone(ctx, manifest).await;
     super::recreated::answered(ctx, manifest, before, &halted).await;
     crate::app::project::programs_unused(ctx).await;
     report.first = first;
@@ -332,14 +340,21 @@ pub(crate) async fn settled_into(
 ///
 /// An engine that will not answer leaves both empty: the start's own failure is
 /// already the report, and there is nothing read to put beside it.
+///
+/// # Errors
+///
+/// Where a VPN guard the start `addressed` runs and did not run its last rules, which is then
+/// why what is inside it did not start.
 pub(crate) async fn fell_short_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
-) {
+    addressed: &[String],
+) -> Result<(), Box<Problem>> {
     let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
-        return;
+        return Ok(());
     };
+    crate::app::project::guards_stood(ctx, manifest, addressed, std::time::Duration::ZERO).await?;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let read = unheld(
         survey_beside(
@@ -352,6 +367,9 @@ pub(crate) async fn fell_short_into(
         ),
         &report.waiting,
     );
+    let read = crate::app::project::awaiting::marked(ctx, read).await;
+    report.guarded_alone = crate::app::project::guards_alone(ctx, manifest).await;
     report.condition = Some(condition(&read));
     report.services = read;
+    Ok(())
 }

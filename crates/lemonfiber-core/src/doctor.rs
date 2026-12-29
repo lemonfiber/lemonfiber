@@ -34,6 +34,7 @@ pub(crate) mod fencing;
 #[cfg(test)]
 mod fixtures;
 pub mod gating;
+pub(crate) mod guarded;
 pub mod guides;
 pub mod headroom;
 pub mod indexer;

@@ -36,6 +36,8 @@ pub const UNVERIFIED: &str = "vpn.egress.unverified";
 pub(crate) const STOPPED: &str = "service.stopped";
 /// A service is exiting and restarting repeatedly.
 pub(crate) const CRASH_LOOPING: &str = "service.crash-looping";
+/// A service is not started, since the one whose network it runs in has not closed it.
+pub(crate) const AWAITING_GUARD: &str = "service.awaiting-guard";
 /// A service is running and its own probe says it is not working.
 pub const UNHEALTHY: &str = "service.unhealthy";
 
@@ -159,6 +161,7 @@ fn service_fault(service: &Service, services: &[Service]) -> Option<Fault> {
 const fn kind_of(service: &Service) -> &'static str {
     match service.state {
         State::CrashLooping => CRASH_LOOPING,
+        State::AwaitingGuard => AWAITING_GUARD,
         State::Unhealthy => UNHEALTHY,
         _ => STOPPED,
     }
@@ -187,6 +190,9 @@ fn summary_of(service: &Service) -> String {
     let name = &service.name;
     match service.state {
         State::CrashLooping => format!("{name} keeps restarting"),
+        State::AwaitingGuard => {
+            format!("{name} waits for its guard to close the network, and is not started yet")
+        }
         State::Unhealthy => format!("{name} is running but its own check is failing"),
         _ => match service.exit {
             Some(0) => format!("{name} stopped without an error"),
@@ -224,6 +230,9 @@ fn remedy_of(service: &Service) -> String {
     match service.state {
         State::CrashLooping => {
             format!("{name} is restarting itself and failing; its configuration is the usual cause")
+        }
+        State::AwaitingGuard => {
+            format!("look why the service whose network {name} runs in is not up; {name} follows")
         }
         State::Unhealthy => format!("give {name} a moment, then restart it if it does not settle"),
         _ => format!("start {name} again"),

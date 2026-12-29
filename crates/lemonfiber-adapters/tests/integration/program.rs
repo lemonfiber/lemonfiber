@@ -19,6 +19,7 @@ fn run(within: Duration) -> Run {
         security_opt: vec!["no-new-privileges:true".to_owned()],
         cap_drop: vec!["ALL".to_owned()],
         cap_add: Vec::new(),
+        sysctls: std::collections::BTreeMap::new(),
         pids_limit: 1024,
         read_only: true,
         memory: None,

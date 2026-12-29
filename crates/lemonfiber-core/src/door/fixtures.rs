@@ -28,6 +28,7 @@ pub(crate) fn service(id: &str, bind: Option<Bind>) -> Service {
         host_managed: false,
         memory_mib: None,
         mem_limit_mib: None,
+        last_rules: None,
         publish: Vec::new(),
         takes_data: false,
         data_ro: false,

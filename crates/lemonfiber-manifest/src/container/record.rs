@@ -69,6 +69,10 @@ pub struct Fields {
     /// it, where it declares them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub egress: Option<super::egressed::Egress>,
+    /// Where its image reads the firewall commands it runs after its own rules, where it is
+    /// an egress guard that names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_rules: Option<String>,
     /// The certificate lemonfiber makes for it, where it declares one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificate: Option<Certificate>,

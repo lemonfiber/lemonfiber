@@ -482,7 +482,7 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
                 Some("the container engine stopped answering".to_owned()),
             );
         };
-        let seen = survey_beside(
+        let surveyed = survey_beside(
             manifest,
             &beside,
             &profiles,
@@ -490,6 +490,7 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
             &engine::halted::load(ctx),
             ctx.settings.supported(),
         );
+        let seen = crate::app::project::awaiting::marked(ctx, surveyed).await;
         let state = seen
             .iter()
             .find(|one| one.id == service)

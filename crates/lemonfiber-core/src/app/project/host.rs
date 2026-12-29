@@ -61,7 +61,8 @@ pub(crate) async fn asked(
     Asked {
         fencing: Box::pin(super::fencing::readied(ctx, guarded, image))
             .await
-            .or(Box::pin(super::programmed::readied(ctx, &guarded.inside, image)).await),
+            .or(Box::pin(super::programmed::readied(ctx, &guarded.inside, image)).await)
+            .or(Box::pin(super::lasting::readied(ctx, &guarded.lasting)).await),
         rendering: Box::pin(super::rendering::readied(ctx, stack, installed, image)).await,
         listening: None,
     }

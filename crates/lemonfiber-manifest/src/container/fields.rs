@@ -72,6 +72,10 @@ macro_rules! container_fields {
             /// The one privileged shape lemonfiber writes for it, from a closed set.
             #[serde(default)]
             pub shape: ::std::option::Option<$crate::container::Shape>,
+            /// Where inside an egress guard's container its image reads the firewall commands
+            /// it runs after its own rules: a file lemonfiber alone writes.
+            #[serde(default)]
+            pub last_rules: ::std::option::Option<::std::string::String>,
             /// The certificate lemonfiber makes for it before it first starts.
             #[serde(default)]
             pub certificate: ::std::option::Option<$crate::container::Certificate>,

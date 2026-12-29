@@ -7,6 +7,7 @@
 //! fence's rules joins no network and is given `NET_ADMIN` back, and the one that reads
 //! the engine host's own addresses joins the host's network and holds no capability.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -36,6 +37,8 @@ pub struct Run {
     pub cap_drop: Vec<String>,
     /// The kernel capabilities it is given back.
     pub cap_add: Vec<String>,
+    /// The kernel settings its network starts with, by name.
+    pub sysctls: BTreeMap<String, String>,
     /// How many processes it may hold.
     pub pids_limit: i64,
     /// Whether its root filesystem is read-only.

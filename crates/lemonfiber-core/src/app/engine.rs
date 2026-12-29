@@ -51,7 +51,7 @@ mod remote;
 mod settling;
 mod status;
 mod stopping;
-pub(crate) use settling::{fell_short_into, settled_into, standing};
+pub(crate) use settling::{fell_short_into, lately, settled_into, standing};
 pub(crate) mod registry;
 mod streaming;
 mod switch;
@@ -292,6 +292,7 @@ async fn readied(
         fencing: beside.fencing,
         unfenced,
         outside_fence: Vec::new(),
+        guarded_alone: Vec::new(),
         unegressed,
         waiting,
         rendering: beside.rendering,
@@ -465,7 +466,7 @@ async fn worked(
         if output.succeeded() {
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
-            fell_short_into(ctx, &manifest, &mut report).await;
+            fell_short_into(ctx, &manifest, &mut report, &addressed).await?;
             report.first = first::started(ctx, &held, &addressed).await;
         }
     }

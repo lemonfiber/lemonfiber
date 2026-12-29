@@ -43,6 +43,7 @@ fn run(image: &str) -> Run {
         security_opt: Vec::new(),
         cap_drop: Vec::new(),
         cap_add: Vec::new(),
+        sysctls: std::collections::BTreeMap::new(),
         pids_limit: 1,
         read_only: true,
         memory: None,

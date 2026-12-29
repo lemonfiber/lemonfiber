@@ -20,6 +20,7 @@ fn run() -> Run {
         security_opt: vec!["no-new-privileges:true".to_owned()],
         cap_drop: vec!["ALL".to_owned()],
         cap_add: Vec::new(),
+        sysctls: std::collections::BTreeMap::new(),
         pids_limit: 1024,
         read_only: true,
         memory: Some(256 * 1024 * 1024),
@@ -160,6 +161,7 @@ fn a_proofs_container_has_no_network_no_shell_and_only_what_the_run_settled() {
         Some(vec!["no-new-privileges:true".to_owned()])
     );
     assert_eq!(host.pids_limit, Some(1024));
+    assert_eq!(host.sysctls, Some(HashMap::new()));
     assert_eq!(host.readonly_rootfs, Some(true));
     assert_eq!(host.memory, Some(256 * 1024 * 1024));
     assert_eq!(host.privileged, Some(false));
@@ -176,6 +178,17 @@ fn a_proofs_container_has_no_network_no_shell_and_only_what_the_run_settled() {
     assert_eq!(mount.source.as_deref(), Some("/tmp/copy"));
     assert_eq!(mount.target.as_deref(), Some("/config"));
     assert_eq!(mount.bind_options, None);
+}
+
+#[test]
+fn a_run_starts_its_network_with_the_kernel_settings_it_is_given() {
+    let setting = ("net.ipv4.ip_default_ttl".to_owned(), "1".to_owned());
+    let asked = body(&Run {
+        sysctls: std::iter::once(setting.clone()).collect(),
+        ..run()
+    });
+    let host = asked.host_config.unwrap_or_default();
+    assert_eq!(host.sysctls, Some(std::iter::once(setting).collect()));
 }
 
 #[test]

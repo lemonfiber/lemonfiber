@@ -237,6 +237,7 @@ impl Written {
             schedule: None,
             carried: None,
             awaits: None,
+            last_rules: None,
         }
     }
 }

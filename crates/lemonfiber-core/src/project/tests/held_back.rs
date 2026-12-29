@@ -105,7 +105,7 @@ fn a_program_inside_another_services_network_waits_ahead_of_its_images_own_start
 
         assert_eq!(why(&project), None, "{entrypoint:?}");
         let port = guards_port();
-        let ahead = ["/lemonfiber/fence", "wait", port.as_str()];
+        let ahead = ["/lemonfiber/fence", "wait", port.as_str(), "-"];
         let expected: Vec<&str> = ahead.into_iter().chain(after).collect();
         assert_eq!(sequence(&written, "entrypoint"), expected);
         assert_eq!(sequence(&written, "command"), handed, "{entrypoint:?}");

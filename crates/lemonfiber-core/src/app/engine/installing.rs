@@ -377,6 +377,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),
+        guarded_alone: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),
         rendering: None,

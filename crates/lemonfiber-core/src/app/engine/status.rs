@@ -42,7 +42,11 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     // about every service they hold rather than about the ones asked after.
     let halted = super::halted::load(ctx);
     let beside = crate::app::plugins::profiled(ctx);
-    let everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    let everything = crate::app::project::awaiting::marked(
+        ctx,
+        survey_beside(&manifest, &beside, &whole, &containers, &halted, supported),
+    )
+    .await;
     let brought = brought(&manifest, supported, &everything);
     let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
     let filtered = left_out(&manifest, &brought);

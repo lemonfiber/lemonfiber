@@ -118,6 +118,8 @@ pub struct Network {
     pub shape: Shape,
     /// The address the engine routes it through, where it names one.
     pub gateway: Option<String>,
+    /// Whether it gives its containers IPv6 addresses too.
+    pub six: bool,
 }
 
 /// What a network is created as: its name, the project and the name the project declares

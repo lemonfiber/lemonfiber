@@ -14,6 +14,7 @@ use lemonfiber_manifest::container::Network;
 use crate::topology::Topology;
 
 pub(crate) mod asking;
+pub mod lasting;
 
 /// Every refusal a start answers with for a fenced service: one it names that no fence can
 /// be written for, and any it would install or leave out on an engine not shown to hold a
@@ -143,13 +144,27 @@ pub const WAIT: &str = "wait";
 /// What the waiting program is given as the port of a guard that answers on none.
 pub const PORTLESS: &str = "-";
 
+/// What the waiting program is given after the port of a guard that ends by refusing the
+/// engine's own resolver, which it then waits for as well.
+pub const LASTING: &str = "no-resolver";
+
+/// What it is given in its place for any other.
+pub const UNLASTING: &str = "-";
+
+/// The argument the fence image answers under whether the network it runs in refuses the
+/// engine's own resolver.
+pub const RESOLVER: &str = "resolver";
+
+/// What the last line a waiting program wrote starts with while its service is not started.
+pub const NOT_STARTED: &str = "fence: not started";
+
 /// The argument the fence image answers under whether the volume mounted at [`WAITING_IN`]
 /// holds its very program.
 pub const PROGRAM: &str = "program";
 
 /// Where the volume holding the waiting program is mounted in each service it stands ahead
 /// of, and what it fills from in the fence image.
-pub const WAITING_IN: &str = "/lemonfiber";
+pub const WAITING_IN: &str = lemonfiber_manifest::container::WAITING_IN;
 
 /// The waiting program there.
 pub const WAITING: &str = "/lemonfiber/fence";

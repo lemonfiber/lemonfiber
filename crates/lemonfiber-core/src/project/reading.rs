@@ -5,6 +5,7 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 
 use crate::config::storage::Export;
+use crate::fence::lasting::Lifts;
 use crate::model::MovedReport;
 use crate::platform::Environment;
 use crate::ports::docker::Start;
@@ -49,6 +50,9 @@ pub struct Reading<'a> {
     /// Whether the volume holding the program that waits ahead of such a service was last
     /// shown to hold it whole.
     pub program: bool,
+    /// What the engine was last shown to take of a network closed from its first moment, for
+    /// each guard's image.
+    pub lifts: &'a BTreeMap<String, Lifts>,
     /// Where every service and network is placed once each part being installed is, where
     /// any is: what each fence is handed from its first start.
     pub coming: Option<&'a crate::topology::Topology>,
@@ -63,6 +67,9 @@ pub struct Reading<'a> {
 
 /// No network answered by the engine.
 static NO_NETWORKS: BTreeMap<String, crate::fence::Answered> = BTreeMap::new();
+
+/// Nothing shown of any guard's image.
+static NO_LIFTS: BTreeMap<String, Lifts> = BTreeMap::new();
 
 impl Reading<'_> {
     /// Nothing recorded, no secrets file, no render devices, the library on this machine,
@@ -86,6 +93,7 @@ impl Reading<'_> {
             nftables: false,
             starts: None,
             program: false,
+            lifts: &NO_LIFTS,
             coming: None,
             owner: None,
             machine: None,

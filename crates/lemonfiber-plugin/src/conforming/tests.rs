@@ -462,6 +462,7 @@ fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
         "id",
         "image",
         "joins",
+        "last_rules",
         "listens",
         "media_types",
         "mem_limit_mib",

@@ -60,5 +60,6 @@ pub(super) fn pass_unit<'a>(
         schedule: None,
         carried: None,
         awaits: None,
+        last_rules: None,
     })
 }

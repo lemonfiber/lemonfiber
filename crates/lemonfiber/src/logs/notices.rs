@@ -41,6 +41,7 @@ const fn becoming(state: State) -> &'static str {
     match state {
         State::Failed => "failed",
         State::CrashLooping => "keeps restarting",
+        State::AwaitingGuard => "waits for its guard, and is not started yet",
         State::Unhealthy => "is unhealthy",
         State::Absent => "is gone",
         State::Stopped => "has stopped",

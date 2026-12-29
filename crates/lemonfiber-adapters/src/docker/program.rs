@@ -102,6 +102,7 @@ pub(super) fn body(run: &Run) -> ContainerCreateBody {
             security_opt: Some(run.security_opt.clone()),
             cap_drop: Some(run.cap_drop.clone()),
             cap_add: Some(run.cap_add.clone()),
+            sysctls: Some(run.sysctls.clone().into_iter().collect()),
             pids_limit: Some(run.pids_limit),
             readonly_rootfs: Some(run.read_only),
             memory: run.memory,

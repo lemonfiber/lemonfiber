@@ -97,7 +97,7 @@ struct Read<'a> {
 /// Not compared, so an update of any of them carries the record: its image's digest, tag
 /// and base, how it is reached, published and listens, what it provides, speaks, asks and
 /// is named, the `upstream.json` it is written (compared on its claimers), its health
-/// check, posture, memory, network, egress, certificate, host name, schedule, metrics,
+/// check, posture, memory, network, egress, last rules, certificate, host name, schedule, metrics,
 /// the paths it rebuilds, where it says its accounts are kept, where its page's pictures
 /// are served from and its privileged shape. A shared configuration directory and a
 /// rehearsal sibling are an adapter's, and are compared on the part's claimers.
@@ -153,6 +153,7 @@ fn read(placed: &Placed) -> Read<'_> {
         mem_limit_mib: _,
         network: _,
         egress: _,
+        last_rules: _,
         certificate: _,
         container_hostname: _,
         args,

@@ -188,6 +188,7 @@ pub(crate) fn settled(
         security_opt,
         cap_drop,
         cap_add,
+        sysctls: std::collections::BTreeMap::new(),
         pids_limit,
         read_only,
         memory,

@@ -236,6 +236,7 @@ async fn moving(
         fencing: beside.fencing,
         unfenced: super::fenced::held_back(&Action::Up, &project)?,
         outside_fence: Vec::new(),
+        guarded_alone: Vec::new(),
         unegressed: super::egressed::held_back(&Action::Up, &project)?,
         waiting: super::holding::wanting(ctx, &manifest),
         rendering: beside.rendering,

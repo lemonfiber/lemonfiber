@@ -123,20 +123,23 @@ impl<'a> Fencing<'a> {
 
     /// `unit`, its program held back until the network `topology` places it inside is closed,
     /// where it is placed inside one and the engine said how its image starts; `guards`
-    /// answers the port the service holding that network listens on, and a fence none.
+    /// answers the port the service holding that network listens on and whether it ends by
+    /// refusing the engine's own resolver, and for a fence none and that it does not.
     pub(super) fn awaited<'u>(
         &self,
         mut unit: Unit<'u>,
         topology: &Topology,
         reading: &Reading<'_>,
-        guards: &dyn Fn(&str) -> Option<u16>,
+        guards: &dyn Fn(&str) -> (Option<u16>, bool),
     ) -> Unit<'u> {
         if let Placed::Inside(host) = self.placed(unit.id, topology) {
+            let (port, lasting) = guards(&host);
             unit.awaits = reading
                 .starts
                 .and_then(|starts| starts.get(&unit.image))
                 .map(|start| Awaits {
-                    port: guards(&host),
+                    port,
+                    lasting,
                     start: start.clone(),
                 });
         }
@@ -225,6 +228,7 @@ impl Fence {
             schedule: None,
             carried: None,
             awaits: None,
+            last_rules: None,
         }
     }
 }

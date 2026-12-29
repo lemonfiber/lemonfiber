@@ -12,6 +12,7 @@ pub mod entry;
 mod fencing;
 mod fronting;
 mod guarded;
+mod guards;
 mod held;
 mod hosted;
 mod housed;
@@ -41,6 +42,7 @@ use crate::wiring::Chosen;
 use document::{Document, Services};
 use entry::{configuration, entry, literal, Unit, Values};
 pub use guarded::{guarded, Guarded};
+pub use guards::Guard;
 use housed::Housed;
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
@@ -102,6 +104,8 @@ pub struct Project {
     /// Each service declaring egress no egress can be written for, held back under
     /// [`UNEGRESSED`], and why.
     pub unegressed: Vec<(String, Unegressed)>,
+    /// Each VPN guard the project writes, and how its network is held closed.
+    pub guards: Vec<Guard>,
     /// Each service taking `render` written without the host's render devices, because the
     /// engine's host answered no group owning them.
     pub unrendered: Vec<String>,
@@ -158,9 +162,11 @@ pub fn generated(
         nfs: reading.nfs,
         operator: reading.operator,
         owner: reading.owner,
+        lifts: reading.lifts,
     };
     let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting);
-    let guards = |id: &str| listening(manifest, installed, id);
+    let lasting = guards::lasting(&written);
+    let guards = |id: &str| (listening(manifest, installed, id), lasting.contains(id));
     let mut units: Vec<Unit<'_>> = written
         .into_iter()
         .map(|unit| match &proxying {
@@ -214,6 +220,7 @@ pub fn generated(
         routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting)),
         topology,
         fences: fencing.written(),
+        guards: guards::guards(&units, &topology, reading),
         unfenced: fencing.unfenced(&replaced),
         unegressed: egressing.unegressed(),
         unrendered,
@@ -465,6 +472,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         schedule: service.schedule.as_ref(),
         carried: None,
         awaits: None,
+        last_rules: service.last_rules.as_deref(),
     }
 }
 

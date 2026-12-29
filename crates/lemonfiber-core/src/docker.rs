@@ -39,6 +39,9 @@ pub enum State {
     Failed,
     /// Exiting and restarting repeatedly.
     CrashLooping,
+    /// Not started yet: it runs in the network of another, and waits until that one has
+    /// closed it to all but what it lets out.
+    AwaitingGuard,
     /// Running, and its own probe says it is not working.
     Unhealthy,
     /// No container exists.
@@ -66,13 +69,19 @@ impl State {
     /// into crash-looping, and waiting longer will not improve it.
     #[must_use]
     pub const fn settled(self) -> bool {
-        !matches!(self, Self::Starting | Self::Absent | Self::Stopped)
+        !matches!(
+            self,
+            Self::Starting | Self::Absent | Self::Stopped | Self::AwaitingGuard
+        )
     }
 
     /// Whether this state is one an operator needs to do something about.
     #[must_use]
     pub(crate) const fn wants_attention(self) -> bool {
-        matches!(self, Self::Failed | Self::CrashLooping | Self::Unhealthy)
+        matches!(
+            self,
+            Self::Failed | Self::CrashLooping | Self::Unhealthy | Self::AwaitingGuard
+        )
     }
 
     /// Whether lemonfiber has anything here to stop.
