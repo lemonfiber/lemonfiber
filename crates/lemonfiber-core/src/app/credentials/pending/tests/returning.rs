@@ -5,7 +5,8 @@ use lemonfiber_fixtures::heard::Heard;
 
 use super::super::returned;
 use super::*;
-use crate::app::targets::{last_refused, refused_now, replaced_secret};
+use crate::app::credentials::reinstating::{reinstated, Reinstated};
+use crate::app::targets::{forget_replaced, last_refused, refused_now, replaced_secret};
 use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::{Check, Verdict};
 use crate::repair::Attempt;
@@ -384,16 +385,48 @@ async fn a_server_that_takes_neither_or_does_not_say_is_left_as_it_is() {
     }
 }
 
-/// Where the password held replaced none, nobody is asked.
+/// **Where no earlier password is kept, the one held is asked about alone**: taken, the
+/// adapter is handed it, and refused, nothing is changed.
 #[tokio::test]
-async fn without_an_earlier_password_nobody_is_asked() {
-    let (ctx, server, _, asked) = left_part_way("returned-none", Some("held"), Vec::new());
-    forgotten(&ctx, &server.setting);
+async fn without_an_earlier_password_the_one_held_is_asked_about_alone() {
+    for (name, signs_in, asks) in [
+        ("returned-alone", vec![signed()], 2),
+        ("returned-alone-refused", vec![refuses()], 1),
+    ] {
+        let machine = Machine::answering(
+            name,
+            Answers {
+                signs_in,
+                ..Answers::default()
+            },
+        );
+        let dropped = forget_replaced(&machine.ctx, &machine.server.setting);
+        assert!(dropped.is_ok(), "{name}: {dropped:?}");
 
-    let came = returned(&ctx, &server).await;
+        let came = returned(&machine.ctx, &machine.server).await;
 
-    assert!(came.is_err_and(|why| why.contains("nothing was changed")));
-    assert!(asked.requests().is_empty(), "{:?}", asked.requests());
+        let is_taken = asks == 2;
+        assert_eq!(came.is_ok(), is_taken, "{name}: {came:?}");
+        assert_eq!(machine.handed().is_some(), is_taken, "{name}");
+        assert_eq!(machine.asked_for("whoever"), asks, "{name}");
+        assert_eq!(machine.asked_for("replace_admin_password"), 0, "{name}");
+        assert_eq!(machine.kept(), None, "{name}");
+    }
+}
+
+/// **Setting it again leaves the earlier password kept**, for whoever asks to decide on: the
+/// same older data may be brought back again.
+#[tokio::test]
+async fn setting_it_again_leaves_the_earlier_one_for_the_caller_to_drop() {
+    let machine = Machine::answering("returned-kept", Answers::default());
+    let Some(client) = machine.server.identifying(&machine.ctx).await else {
+        unreachable!("the adapter answers");
+    };
+
+    let came = reinstated(&machine.ctx, &machine.server, client.as_ref()).await;
+
+    assert_eq!(came, Ok(Reinstated::Set { still_open: None }));
+    assert_eq!(machine.kept().as_deref(), Some(EARLIER));
 }
 
 /// **The doctor offers that where the server refuses the password held, saying who is signed

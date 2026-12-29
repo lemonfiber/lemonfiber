@@ -14,7 +14,8 @@
 
 use super::reinstating::{reinstated, Reinstated};
 use crate::app::targets::{
-    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
+    forget_replaced, forget_secret, hosted, record_secret, recorded_secret, refused_now,
+    refused_since, MediaServer,
 };
 use crate::app::Ctx;
 use crate::config;
@@ -152,7 +153,7 @@ pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
 const LOCKED: std::time::Duration = std::time::Duration::from_secs(65);
 
 /// Set the administrator's password in force on `server` again, where `server` takes the
-/// one before it, which opens nothing there afterwards.
+/// one before it, which opens nothing there afterwards and leaves the secret store.
 ///
 /// It is asked once, and once more after [`LOCKED`] where it did not say, since a server
 /// that locked the account over wrong passwords says nothing of the right one until then.
@@ -175,6 +176,14 @@ pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), Stri
             .await;
         tokio::time::sleep(LOCKED).await;
         came = tried(ctx, server).await?;
+    }
+    if matches!(came, Reinstated::Set { .. }) {
+        forget_replaced(ctx, &server.setting).map_err(|failure| {
+            format!(
+                "{name} takes the password lemonfiber holds again and refuses the one before \
+                 it, which could not be taken out of the secret store: {failure}"
+            )
+        })?;
     }
     match came {
         Reinstated::Set { still_open: None } => Ok(()),
