@@ -62,6 +62,7 @@ mod stored;
 mod stores;
 mod trace;
 mod uninstall;
+mod unowned;
 pub(crate) mod update;
 mod upkeep;
 mod viewing;

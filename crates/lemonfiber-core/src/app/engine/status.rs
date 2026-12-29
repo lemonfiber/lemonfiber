@@ -63,6 +63,18 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
                     || waiting.iter().any(|held| held.service == service.id))
         })
         .collect();
+    let running: std::collections::BTreeSet<String> = services
+        .iter()
+        .filter(|service| !matches!(service.state, State::Absent | State::Stopped))
+        .map(|service| service.id.clone())
+        .collect();
+    let unowned = crate::seed::run::owning::unowned(
+        ctx,
+        (&manifest, &installed),
+        Some(&running),
+        crate::seed::run::owning::Asking::Every,
+    )
+    .await;
     let scheduled = crate::app::scheduled::standing(ctx, &installed, &containers).await;
     let condition = with_runs(
         if forms.is_empty() {
@@ -78,6 +90,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         active_forms,
         filtered,
         waiting,
+        unowned,
         marked,
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)

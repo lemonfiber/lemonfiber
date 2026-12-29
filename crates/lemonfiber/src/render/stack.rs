@@ -346,6 +346,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(show(&report.services));
     lines.extend(filtered(&report.filtered));
     lines.extend(super::waiting::waiting(&report.waiting));
+    lines.extend(super::unowned::unowned(&report.unowned));
     lines.extend(super::marked::marked(&report.marked));
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));

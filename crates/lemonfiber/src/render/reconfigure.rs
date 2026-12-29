@@ -21,6 +21,7 @@ pub(super) fn found(findings: &Findings) -> Lines {
     lines.extend(library(findings));
     lines.extend(active(findings));
     lines.extend(edited(findings));
+    lines.extend(super::unowned::unowned(&findings.unowned));
     lines.extend(opened(findings));
     lines.extend(closed(findings));
     lines

@@ -73,7 +73,10 @@ pub(super) fn front_door(
     )
     .numbered(crate::app::targets::ordinals(ctx));
     Panel::Ready(crate::door::run::assembled(
-        &crate::door::candidates(&manifest.services, register.installed(), &fillers),
+        &crate::door::closing(
+            crate::door::candidates(&manifest.services, register.installed(), &fillers),
+            &crate::seed::run::owning::unopened_now(ctx),
+        ),
         crate::door::run::Running {
             surveyed: running,
             undeclared,

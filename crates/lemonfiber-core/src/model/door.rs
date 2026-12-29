@@ -33,6 +33,11 @@ pub enum Standing {
     /// needs to know which of the two they are looking at before they start
     /// blaming their own device.
     Stranded,
+    /// There is a door, and it stays closed to the household until lemonfiber holds it.
+    ///
+    /// Whoever signed in to it first would become its owner, so no way there is handed out
+    /// before a seed has made it the household's.
+    Unopened,
     /// Nothing at all is published to the household: an operator-only configuration.
     #[serde(rename = "none")]
     Absent,

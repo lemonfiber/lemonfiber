@@ -54,6 +54,27 @@ pub(crate) fn samples() -> Vec<Outcome> {
     every
 }
 
+/// A stack at rest, one service of it on a schedule and one not open to the household yet.
+fn a_stack_standing() -> StatusReport {
+    StatusReport {
+        forms: Vec::new(),
+        active_forms: Vec::new(),
+        filtered: Vec::new(),
+        condition: lemonfiber_core::docker::Condition::Inactive,
+        undeclared: Vec::new(),
+        services: Vec::new(),
+        disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+        unowned: vec![lemonfiber_core::model::Unowned::of(
+            "seerr",
+            "Seerr",
+            lemonfiber_core::model::Ownerless::Closed,
+        )],
+        waiting: Vec::new(),
+        marked: Vec::new(),
+        scheduled: vec![a_scheduled_service()],
+    }
+}
+
 /// What running the stack answers with.
 fn running() -> Vec<Outcome> {
     vec![
@@ -117,18 +138,7 @@ fn running() -> Vec<Outcome> {
             first: lemonfiber_core::model::FirstStart::default(),
         }),
         Outcome::Config(the_configuration()),
-        Outcome::Status(StatusReport {
-            forms: Vec::new(),
-            active_forms: Vec::new(),
-            filtered: Vec::new(),
-            condition: lemonfiber_core::docker::Condition::Inactive,
-            undeclared: Vec::new(),
-            services: Vec::new(),
-            disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
-            waiting: Vec::new(),
-            marked: Vec::new(),
-            scheduled: vec![a_scheduled_service()],
-        }),
+        Outcome::Status(a_stack_standing()),
         Outcome::Ran(RunReport {
             service: "configarr".to_owned(),
             rehearsed: false,

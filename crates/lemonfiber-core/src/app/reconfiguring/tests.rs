@@ -265,3 +265,20 @@ fn a_record_that_will_not_parse_is_read_as_none_and_left_where_it_is() {
         "not json at all"
     );
 }
+
+#[test]
+fn a_service_nobody_owns_is_left_to_the_operator_only_once_they_agree() {
+    let found = Findings {
+        unowned: vec![crate::model::Unowned::of(
+            "seerr",
+            "Seerr",
+            crate::model::Ownerless::Nobodys,
+        )],
+        ..Findings::default()
+    };
+    let said = refusal(&found, None, false).unwrap_or_default();
+    assert!(said.contains("Nobody owns Seerr yet"), "{said}");
+    assert!(said.contains("--confirm"), "{said}");
+    assert_eq!(refusal(&found, None, true), None);
+    assert!(found.any());
+}

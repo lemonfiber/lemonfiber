@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use lemonfiber_manifest::{Manifest, Service};
 use lemonfiber_ports::service::{Entry, PageWidget, Panels};
 
@@ -48,7 +50,15 @@ fn listed_with(
     let fillers = manifest
         .map(|manifest| Fillers::of(&manifest, installed, &Chosen::default(), None))
         .unwrap_or_default();
-    panels(services, installed, &fillers, &place(), SEARCH, held)
+    panels(
+        services,
+        installed,
+        &fillers,
+        &place(),
+        SEARCH,
+        held,
+        &BTreeSet::new(),
+    )
 }
 
 /// Every entry, by its name.
@@ -442,6 +452,7 @@ fn a_proxied_service_links_through_the_proxy_or_to_this_machine() {
                 at,
                 SEARCH,
                 None,
+                &BTreeSet::new(),
             ),
             "Push",
         )
@@ -489,7 +500,15 @@ fn a_service_declaring_egress_links_through_the_proxy_alone() {
     };
     let link = |at: &Place<'_>, name: &str| {
         entry(
-            &panels(&stack, &installed, &Fillers::default(), at, SEARCH, None),
+            &panels(
+                &stack,
+                &installed,
+                &Fillers::default(),
+                at,
+                SEARCH,
+                None,
+                &BTreeSet::new(),
+            ),
             name,
         )
         .map(|one| one.link.clone())
@@ -565,4 +584,32 @@ fn each_default_group_is_one_the_shipped_dashboard_keeps_that_tier_in() {
             .unwrap_or_default();
         assert!(after.contains(link), "{group} holds no {link} entry");
     }
+}
+
+#[test]
+fn a_service_the_household_cannot_reach_yet_has_no_entry_and_every_other_keeps_its_own() {
+    let services = carried();
+    let shown = |unopened: &BTreeSet<String>| {
+        panels(
+            &services,
+            &[],
+            &Fillers::default(),
+            &place(),
+            SEARCH,
+            None,
+            unopened,
+        )
+    };
+    let every = shown(&BTreeSet::new());
+    let Some(one) = services
+        .iter()
+        .find(|one| entries(&every).iter().any(|entry| entry.name == one.name))
+    else {
+        unreachable!("the stack shows a service")
+    };
+
+    let fewer = shown(&BTreeSet::from([one.id.clone()]));
+
+    assert!(entries(&fewer).iter().all(|entry| entry.name != one.name));
+    assert_eq!(entries(&fewer).len() + 1, entries(&every).len());
 }

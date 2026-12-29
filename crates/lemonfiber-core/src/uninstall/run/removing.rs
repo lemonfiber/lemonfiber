@@ -119,6 +119,9 @@ async fn removed(
             went.not_backed_up = !copied.inspect_err(|_| halted(ctx))?;
             if tier == Tier::Configuration {
                 unhosted(ctx, &mut went).await;
+                if let Ok(Some(held)) = crate::seed::run::owning::unrestoring(ctx, None) {
+                    let _ = held.done();
+                }
             }
             drop(rested);
             paths(ctx, claim, manifest, alone, &mut went).await;

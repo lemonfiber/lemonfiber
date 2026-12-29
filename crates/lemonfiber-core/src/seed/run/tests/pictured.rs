@@ -1,6 +1,8 @@
 //! The pictures a dashboard's page shows, given to it by a seed pass, and the entries of its
 //! panel list naming them.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_fixtures::support::{refused, spoke, Recording};
 
 use super::super::showing::seed_page;
@@ -37,12 +39,18 @@ fn machine(name: &str, running: &str, runner: &Arc<Recording>) -> Ctx {
 /// What giving [`page`] its pictures on `ctx` comes to.
 async fn given(ctx: &Ctx) -> Vec<State> {
     let installed = [page()];
-    seed_page(ctx, &[], &installed, &fillers(ctx, &installed))
-        .await
-        .into_iter()
-        .filter(|wiring| wiring.connection == "The dashboard's pictures")
-        .map(|wiring| wiring.state)
-        .collect()
+    seed_page(
+        ctx,
+        &[],
+        &installed,
+        &fillers(ctx, &installed),
+        &BTreeSet::new(),
+    )
+    .await
+    .into_iter()
+    .filter(|wiring| wiring.connection == "The dashboard's pictures")
+    .map(|wiring| wiring.state)
+    .collect()
 }
 
 #[tokio::test(start_paused = true)]
@@ -144,7 +152,7 @@ async fn an_entry_names_a_picture_the_dashboard_was_given() {
         &crate::test_support::first_party(PAGE),
     );
 
-    let wirings = seed_page(&ctx, &[], &installed, &fillers).await;
+    let wirings = seed_page(&ctx, &[], &installed, &fillers, &BTreeSet::new()).await;
 
     assert_eq!(wirings.len(), 2, "{wirings:?}");
     let sent = applied(&http);
@@ -167,7 +175,7 @@ async fn where_what_is_installed_cannot_be_read_neither_is_given_and_both_say_so
     let register = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     assert!(std::fs::write(register.unwrap_or_default(), "{").is_ok());
 
-    let wirings = seed_page(&ctx, &[], &installed, &fillers).await;
+    let wirings = seed_page(&ctx, &[], &installed, &fillers, &BTreeSet::new()).await;
 
     assert_eq!(wirings.len(), 2, "{wirings:?}");
     assert!(
@@ -218,7 +226,7 @@ async fn a_dashboard_installed_before_pictures_keeps_running_and_shows_the_icons
     let started =
         crate::app::project::picturing::renewed(&ctx, (&installed, None), &[], &[], |gone| gone)
             .await;
-    let wirings = seed_page(&ctx, &[], &installed, &fillers).await;
+    let wirings = seed_page(&ctx, &[], &installed, &fillers, &BTreeSet::new()).await;
 
     assert!(started.is_ok());
     assert!(

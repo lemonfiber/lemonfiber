@@ -123,6 +123,7 @@ fn a_status_report_names_the_running_forms_and_what_they_left_out() {
         services: vec![service("sonarr", State::Healthy, None)],
         scheduled: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+        unowned: Vec::new(),
         waiting: Vec::new(),
         marked: Vec::new(),
     };

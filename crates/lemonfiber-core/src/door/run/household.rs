@@ -30,10 +30,20 @@ const NOT_ANSWERING: &str =
 const NOT_SET_UP: &str =
     "Ask whoever runs the house to set up the place to start. It has no address yet.";
 
+/// What is said of a place that is not ready for the household yet.
+const NOT_READY: &str = "It isn't ready yet. Try again a little later.";
+
+/// What is said where the place to start is not ready for the household yet.
+const NOT_READY_TO_START: &str = "Try again a little later. The place to start isn't ready yet.";
+
 /// `report` as a household member is told it.
 pub(super) fn told(report: FrontDoorReport) -> FrontDoorReport {
     let door = report.facing.and_then(Facing::called);
-    let (address, unaddressed) = handed(report.address, report.reaches);
+    let (address, unaddressed) = handed(
+        report.address,
+        report.reaches,
+        report.unaddressed.as_deref(),
+    );
     FrontDoorReport {
         standing: report.standing,
         chosen: None,
@@ -53,7 +63,11 @@ pub(super) fn told(report: FrontDoorReport) -> FrontDoorReport {
             .filter_map(|beside| {
                 let called = beside.facing.called()?;
                 let because = beside.facing.household()?;
-                let (address, unaddressed) = handed(beside.address, beside.reaches);
+                let (address, unaddressed) = handed(
+                    beside.address,
+                    beside.reaches,
+                    beside.unaddressed.as_deref(),
+                );
                 Some(Beside {
                     service: called.to_owned(),
                     facing: beside.facing,
@@ -67,11 +81,17 @@ pub(super) fn told(report: FrontDoorReport) -> FrontDoorReport {
     }
 }
 
-/// The address a member is handed, and why there is none where there is not.
-fn handed(address: Option<Address>, reaches: Reaches) -> (Option<Address>, Option<String>) {
+/// The address a member is handed, and why there is none where there is not, the operator
+/// being told `why` there is none.
+fn handed(
+    address: Option<Address>,
+    reaches: Reaches,
+    why: Option<&str>,
+) -> (Option<Address>, Option<String>) {
     match (address, reaches) {
         (Some(_), Reaches::NotHere) => (None, Some(AWAY.to_owned())),
         (Some(address), _) => (Some(address), None),
+        (None, _) if why == Some(super::UNOPENED) => (None, Some(NOT_READY.to_owned())),
         (None, _) => (None, Some(NO_ADDRESS.to_owned())),
     }
 }
@@ -86,6 +106,7 @@ const fn meaning(standing: Standing, door: bool) -> &'static str {
         Standing::Established => ASK_FIRST,
         Standing::LibraryOnly => WATCH_FIRST,
         Standing::Unreachable => NOT_ANSWERING,
+        Standing::Unopened => NOT_READY_TO_START,
         Standing::Stranded => NOT_SET_UP,
         Standing::Absent => NOWHERE,
     }

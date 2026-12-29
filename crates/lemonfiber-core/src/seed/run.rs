@@ -304,7 +304,9 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(
         fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
     );
-    wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
+    let unopened = owning::unopened(&fillers, (&manifest.services, &installed), &baseline);
+    wirings
+        .extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers, &unopened).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
     wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);

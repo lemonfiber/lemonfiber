@@ -142,4 +142,31 @@ codes! {
             The message names the opt-out and what the outside service answered.",
         household: fault,
     }
+    /// Raised where a service that belongs to whoever comes to it first stays closed to the
+    /// household because lemonfiber does not hold it yet.
+    NOT_OPENED = "CONFIG-13" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Whoever signs in to this service first becomes its owner, and lemonfiber does \
+            not hold it yet. It runs, and it is published to nobody at home until lemonfiber \
+            does. Nothing else is held up by it.",
+        remedy: "Run lemonfiber seed, which makes lemonfiber hold it and then opens it. Where \
+            the seed says that something is in the way, do that first and run it again.",
+        household: fault,
+    }
+    /// Raised where the household reaches a service nobody owns, or whose owner lemonfiber
+    /// cannot vouch for.
+    OWNERLESS = "CONFIG-14" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The household reaches a service that belongs to whoever signs in to it first, \
+            and lemonfiber does not hold it for certain: nobody owns it, it does not take the \
+            key lemonfiber holds for it, it does not say who owns it, or you keep it unmanaged. \
+            Whoever owns it can change everything in it. Nothing has been changed.",
+        remedy: "Where you keep the service unmanaged, sign in to it now, so that it is yours. \
+            Otherwise run lemonfiber seed and do what it says of the service the message names.",
+        household: fault,
+    }
 }

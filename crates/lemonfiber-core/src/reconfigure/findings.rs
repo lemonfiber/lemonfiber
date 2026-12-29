@@ -95,6 +95,10 @@ pub struct Findings {
     pub edited: Option<Edited>,
     /// What is still coming down, where a reduction would interrupt it.
     pub active: Vec<Active>,
+    /// Each service this change leaves to the operator to look after while nobody is known
+    /// to own it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unowned: Vec<crate::model::Unowned>,
 }
 
 impl Findings {
@@ -110,5 +114,6 @@ impl Findings {
             || !self.library.is_empty()
             || self.edited.is_some()
             || !self.active.is_empty()
+            || !self.unowned.is_empty()
     }
 }

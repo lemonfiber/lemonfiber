@@ -125,6 +125,7 @@ fn logged() -> [Outcome; 2] {
             undeclared: Vec::new(),
             services: Vec::new(),
             disturbs: Disturbances::all(lemonfiber_core::app::PATIENCE),
+            unowned: Vec::new(),
             waiting: Vec::new(),
             marked: Vec::new(),
             scheduled: vec![ScheduledService {
@@ -238,6 +239,7 @@ fn marked() -> [Outcome; 2] {
             undeclared: Vec::new(),
             services: Vec::new(),
             disturbs: Disturbances::all(lemonfiber_core::app::PATIENCE),
+            unowned: Vec::new(),
             waiting: Vec::new(),
             marked: marks,
             scheduled: Vec::new(),

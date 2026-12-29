@@ -331,6 +331,23 @@ pub(super) fn owned(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Defe
     })
 }
 
+/// Each service that belongs to whoever comes to it first and that lemonfiber does not hold,
+/// built when it runs, so each is asked who owns it then.
+pub(super) fn unowned(ctx: &Ctx) -> Deferred {
+    let ctx = ctx.clone();
+    Deferred::new(Category::Config, CHECK_BUDGET, move || {
+        let ctx = ctx.clone();
+        async move {
+            let unowned = crate::seed::run::owning::unowned_here(
+                &ctx,
+                crate::seed::run::owning::Asking::BesideTheClaimed,
+            )
+            .await;
+            Box::new(crate::doctor::unowned::UnownedCheck::new(unowned)) as Box<dyn Check>
+        }
+    })
+}
+
 /// Whether every series the media server holds opens onto its seasons, built when it runs.
 pub(super) fn seasons(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
     let (ctx, manifest) = (ctx.clone(), manifest.clone());

@@ -61,6 +61,7 @@ pub(crate) const fn standing(standing: Standing) -> &'static str {
         Standing::Established => "the front door",
         Standing::LibraryOnly => "the front door, and there is nothing here to ask for",
         Standing::Unreachable => "the front door, and it is not answering",
+        Standing::Unopened => "the front door, and it is not ready for the household yet",
         Standing::Stranded => "the front door, and there is no address to arrive at",
         Standing::Absent => "There is no front door.",
     }

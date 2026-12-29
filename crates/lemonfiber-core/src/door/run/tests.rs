@@ -717,6 +717,7 @@ fn a_door_with_no_address_says_why() {
 #[test]
 fn a_service_beside_the_door_says_why_it_has_no_address() {
     let candidate = |reached| crate::door::Candidate {
+        closed: false,
         id: "library",
         name: "Library",
         facing: Some(Facing::Watching),
@@ -771,3 +772,4 @@ async fn a_household_member_is_told_the_door_in_their_words() {
 }
 
 mod plugins;
+mod unopened;

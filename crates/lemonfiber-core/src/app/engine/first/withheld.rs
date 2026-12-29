@@ -123,6 +123,7 @@ pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstSt
             .into_iter()
             .map(|one| wiring(held, one))
             .collect(),
+        unowned: first.unowned,
         unclaimed: first
             .unclaimed
             .into_iter()

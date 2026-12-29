@@ -56,6 +56,11 @@ pub(crate) async fn assessed(
         ..Findings::default()
     };
     capability::opening(ctx, &mut findings, key, value).await;
+    if key == crate::config::UNMANAGED_KEY {
+        findings.unowned =
+            crate::seed::run::owning::left_to_the_operator(ctx, crate::unmanaged::parse(value))
+                .await;
+    }
     let unread = if key == DATA_ROOT_KEY {
         let found = library::moving(ctx, std::path::Path::new(value)).await;
         findings.library = found.paths;
@@ -91,6 +96,17 @@ fn refusal(findings: &Findings, unread: Option<String>, settled: bool) -> Option
             "{active} download{} still coming down, so nothing was written. Re-run with --wait \
              to let them finish first, or with --confirm to stop them where they are.",
             s(active)
+        ));
+    }
+    if !findings.unowned.is_empty() {
+        let said: Vec<String> = findings
+            .unowned
+            .iter()
+            .map(|one| format!("{}. {}", one.why, one.remedy.action))
+            .collect();
+        return Some(format!(
+            "{}. Nothing was written. Re-run with --confirm to keep it unmanaged all the same.",
+            said.join(". ")
         ));
     }
     findings.edited.as_ref().map(|_| {

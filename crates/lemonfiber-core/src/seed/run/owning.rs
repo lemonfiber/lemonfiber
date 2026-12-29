@@ -20,6 +20,7 @@ mod recording;
 mod resetting;
 mod restarts;
 mod restoring;
+mod standing;
 mod starting;
 mod unsure;
 
@@ -52,6 +53,7 @@ pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};
 #[cfg(test)]
+pub(crate) use standing::{left_to_the_operator, unowned, unowned_here, Asking};
 pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
 pub(super) use unsure::said_unchecked;

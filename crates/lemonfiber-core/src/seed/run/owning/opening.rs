@@ -28,6 +28,17 @@ pub(crate) fn unopened(
     baseline: &Baseline,
 ) -> BTreeSet<String> {
     let reached = household(services, installed);
+    first_come(fillers)
+        .filter(|(part, _)| reached.contains(part.id.as_str()))
+        .filter(|(part, speaker)| !ours(baseline, &part.id, speaker.installed_at))
+        .map(|(part, _)| part.id.clone())
+        .chain(kept_off(fillers, installed, baseline))
+        .collect()
+}
+
+/// Each part among `fillers` that belongs to whoever comes to it first, with the service
+/// speaking for it.
+pub(super) fn first_come(fillers: &Fillers) -> impl Iterator<Item = (&Filler, &Filler)> {
     fillers
         .services()
         .filter(|speaker| {
@@ -36,11 +47,6 @@ pub(crate) fn unopened(
                 .any(|(capability, major)| speaker.contracted(capability, *major))
         })
         .map(|speaker| (fillers.fronted_by(speaker).unwrap_or(speaker), speaker))
-        .filter(|(part, _)| reached.contains(part.id.as_str()))
-        .filter(|(part, speaker)| !ours(baseline, &part.id, speaker.installed_at))
-        .map(|(part, _)| part.id.clone())
-        .chain(kept_off(fillers, installed, baseline))
-        .collect()
 }
 
 /// [`unopened`] for `manifest`'s services and `installed` as the baseline stands, but each the
@@ -156,10 +162,21 @@ pub(crate) async fn followed(ctx: &Ctx, before: &BTreeSet<String>) -> Vec<Wiring
         Box::pin(crate::settings::restarting::brought_up(ctx, &named, &[])).await
     };
     let routed = Box::pin(super::super::fronting::refront(ctx)).await;
-    let state = match (brought, routed) {
-        (Err(why), _) => State::Failed { detail: why.said() },
-        (Ok(()), Some(State::Failed { detail })) => State::Failed { detail },
-        (Ok(()), _) => State::Wired,
+    let shown = Box::pin(super::super::showing::reshow(ctx)).await;
+    let state = match (brought, routed, shown) {
+        (Err(why), ..) => State::Failed { detail: why.said() },
+        (
+            Ok(()),
+            Some(
+                unrouted @ (State::Failed { .. }
+                | State::Skipped { .. }
+                | State::Refused { .. }
+                | State::Unmatched { .. }),
+            ),
+            _,
+        ) => unrouted,
+        (Ok(()), _, Some(State::Failed { detail })) => State::Failed { detail },
+        (Ok(()), ..) => State::Wired,
     };
     let fillers = crate::seed::run::managed(ctx).map(|(_, _, fillers)| fillers);
     turned
@@ -184,7 +201,10 @@ fn turning(name: &str, closed: bool) -> String {
 }
 
 /// Each service the household reaches, by a port of its own or by a name.
-fn household<'a>(services: &'a [Service], installed: &'a [Installed]) -> BTreeSet<&'a str> {
+pub(super) fn household<'a>(
+    services: &'a [Service],
+    installed: &'a [Installed],
+) -> BTreeSet<&'a str> {
     services
         .iter()
         .filter(|service| service.bind == Some(Bind::Lan))

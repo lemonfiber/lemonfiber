@@ -257,6 +257,20 @@ pub struct Candidate<'a> {
     pub facing: Option<Facing>,
     /// How the household reaches it.
     pub reached: Reached<'a>,
+    /// Whether it is closed to the household until lemonfiber holds it.
+    pub closed: bool,
+}
+
+/// `candidates`, each of `unopened` closed to the household.
+#[must_use]
+pub fn closing<'a>(
+    mut candidates: Vec<Candidate<'a>>,
+    unopened: &std::collections::BTreeSet<String>,
+) -> Vec<Candidate<'a>> {
+    for candidate in &mut candidates {
+        candidate.closed = unopened.contains(candidate.id);
+    }
+    candidates
 }
 
 /// Every service the household might be sent to: the stack's, in the order it declares
@@ -300,6 +314,7 @@ pub fn candidates<'a>(
                 (Some(_), None) => Reached::Port(None),
                 (None, _) => Reached::Port(service.port),
             },
+            closed: false,
         });
     let plugins = installed.iter().flat_map(move |plugin| {
         plugin.services.iter().map(move |placed| Candidate {
@@ -332,6 +347,7 @@ pub fn candidates<'a>(
                 }
                 (_, None) => Reached::Port(None),
             },
+            closed: false,
         })
     });
     bundled.chain(plugins).collect()

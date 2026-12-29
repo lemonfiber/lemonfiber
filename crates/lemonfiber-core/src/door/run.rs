@@ -78,7 +78,10 @@ pub(crate) async fn front_door(
     )
     .numbered(crate::app::targets::ordinals(ctx));
     let report = assembled(
-        &crate::door::candidates(&manifest.services, register.installed(), &fillers),
+        &crate::door::closing(
+            crate::door::candidates(&manifest.services, register.installed(), &fillers),
+            &crate::seed::run::owning::unopened_now(ctx),
+        ),
         Running {
             surveyed: &surveyed,
             undeclared: &undeclared,
@@ -134,7 +137,11 @@ pub(crate) fn assembled(
 
     let answering = arrives(door, candidates, running);
     let reached = reached(door, place);
-    let standing = standing(faces, answering, reached.is_some());
+    let standing = if door.closed {
+        Standing::Unopened
+    } else {
+        standing(faces, answering, reached.is_some())
+    };
     FrontDoorReport {
         standing,
         service: Some(door.name.to_owned()),
@@ -142,9 +149,13 @@ pub(crate) fn assembled(
         meaning: meaning(standing, door.name, unaddressed(door), &chosen),
         chosen: Some(chosen),
         reaches: reaches(from, reached.as_ref()),
-        unaddressed: reached
-            .is_none()
-            .then(|| unaddressed(door).trim().to_owned()),
+        unaddressed: if door.closed {
+            Some(UNOPENED.to_owned())
+        } else {
+            reached
+                .is_none()
+                .then(|| unaddressed(door).trim().to_owned())
+        },
         address: reached,
         beside: beside(candidates, Some(door.id), place, from),
     }
@@ -173,7 +184,12 @@ fn arrives(door: &Candidate<'_>, candidates: &[Candidate<'_>], running: Running<
 /// stack's proxy, the one way the household reaches it, for a service it fronts: at its
 /// label in front of the configured domain, or at this machine on the port the proxy
 /// publishes for it where no domain is configured, and nothing where it publishes none.
+///
+/// Nothing for one closed to the household.
 pub(crate) fn reached(candidate: &Candidate<'_>, place: &Place<'_>) -> Option<Address> {
+    if candidate.closed {
+        return None;
+    }
     match candidate.reached {
         Reached::Port(port) => address(place.named, place.recorded, place.environment, port?),
         Reached::Proxied { label, port } => crate::door::through_proxy(label, port, place),
@@ -301,6 +317,10 @@ fn said(standing: Standing, name: &str, unaddressed: &str) -> String {
             "{name} is the front door and it is not answering, so there is nowhere to send \
              anybody yet. Nothing else here is a stand-in for it."
         ),
+        Standing::Unopened => format!(
+            "{name} is the front door and it is not ready yet: lemonfiber keeps it closed to \
+             the household until it holds it. lemonfiber seed opens it."
+        ),
         Standing::Stranded => format!("{name} is the front door and it is answering.{unaddressed}"),
         Standing::Absent => NOWHERE.to_owned(),
     }
@@ -345,6 +365,9 @@ fn unreached(candidate: &Candidate<'_>, facing: Facing) -> &'static str {
     if !facing.handed_over() {
         return NOT_HANDED_OVER;
     }
+    if candidate.closed {
+        return UNOPENED;
+    }
     match candidate.reached {
         Reached::Port(None) => NO_PORT,
         Reached::Port(Some(_)) | Reached::Proxied { port: Some(_), .. } => UNADDRESSED.trim_start(),
@@ -354,6 +377,10 @@ fn unreached(candidate: &Candidate<'_>, facing: Facing) -> &'static str {
 
 /// What is said of a service nobody in the house is handed the way to.
 const NOT_HANDED_OVER: &str = "It is not handed to the household, so no address is given for it.";
+
+/// What is said of a service closed to the household until lemonfiber holds it.
+pub(crate) const UNOPENED: &str = "It isn't ready yet: lemonfiber keeps it closed to the \
+                                   household until it holds it. lemonfiber seed opens it.";
 
 /// What is said of a service the stack publishes no port for.
 const NO_PORT: &str = "The stack publishes no port for it, so there is no address a browser \

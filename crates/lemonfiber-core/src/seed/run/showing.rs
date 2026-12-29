@@ -29,9 +29,10 @@ pub(super) async fn seed_page(
     services: &[lemonfiber_manifest::Service],
     installed: &[Installed],
     fillers: &Fillers,
+    unopened: &BTreeSet<String>,
 ) -> Vec<Wiring> {
     let given = picturing::given(ctx, installed, None, &|_| true);
-    let panels = seed_dashboard(ctx, services, installed, fillers).await;
+    let panels = seed_dashboard(ctx, services, installed, fillers, unopened).await;
     let mut wirings: Vec<Wiring> = panels.into_iter().collect();
     match given {
         Ok(pages) => {
@@ -116,12 +117,13 @@ fn held(
 }
 
 /// Hold the dashboard to the panel list for the stack's `services` and those of the
-/// `installed` plugins.
+/// `installed` plugins, but each of `unopened`, which the household cannot reach yet.
 pub(super) async fn seed_dashboard(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
     installed: &[Installed],
     fillers: &Fillers,
+    unopened: &BTreeSet<String>,
 ) -> Option<Wiring> {
     let dashboard = showing::asked(ctx, fillers).await?;
     let search = match crate::settings::dashboard_search(ctx) {
@@ -145,6 +147,7 @@ pub(super) async fn seed_dashboard(
         among
             .as_ref()
             .map(|among| among as showing::panels::Held<'_>),
+        unopened,
     );
     let shown = match dashboard.panels().await {
         Ok(shown) => shown,
@@ -173,7 +176,8 @@ pub(super) async fn seed_dashboard(
 /// record of what is installed cannot be read, or no dashboard is there to apply.
 pub(crate) async fn reshow(ctx: &Ctx) -> Option<State> {
     let (services, installed, fillers) = super::managed(ctx)?;
-    seed_dashboard(ctx, &services, &installed, &fillers)
+    let unopened = super::owning::unopened_now(ctx);
+    seed_dashboard(ctx, &services, &installed, &fillers, &unopened)
         .await
         .map(|wiring| wiring.state)
 }

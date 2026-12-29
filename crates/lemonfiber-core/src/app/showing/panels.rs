@@ -147,7 +147,8 @@ pub(crate) type Held<'h> = &'h dyn Fn(&str) -> bool;
 
 /// The panel list for the stack's `services` and every `installed` plugin's, linked from
 /// `place`, with the search box sending to `search` and each entry's icon among the pictures
-/// `held`, where the dashboard was given any.
+/// `held`, where the dashboard was given any, but no entry for one of `unopened`, which the
+/// household cannot reach yet.
 ///
 /// The stack's services first, in the order it declares them, then each plugin's; a stack
 /// service an installed plugin's service has taken the place of is the plugin's. Groups
@@ -159,6 +160,7 @@ pub(crate) fn panels(
     place: &Place<'_>,
     search: &str,
     held: Option<Held<'_>>,
+    unopened: &BTreeSet<String>,
 ) -> Panels {
     let listings = listings(services, installed);
     let guarded = guarded(fillers, &listings);
@@ -170,6 +172,9 @@ pub(crate) fn panels(
             continue;
         }
         let reached = listing.linked(guarded);
+        if unopened.contains(reached.id) {
+            continue;
+        }
         let Some(link) = link(place, reached, proxy) else {
             continue;
         };

@@ -1,0 +1,195 @@
+//! Who owns each part the household reaches that belongs to whoever comes to it first, as
+//! the record and the part itself say.
+
+use std::collections::BTreeSet;
+use std::time::Duration;
+
+use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_manifest::Manifest;
+
+use super::opening::{first_come, household, unopened};
+use super::{ours, Ctx};
+use crate::model::{Ownerless, Unowned};
+use crate::plugin::Installed;
+use crate::ports::service::{Failure, Owner, Ownership};
+use crate::wiring::Filler;
+
+/// How long a part has to say who owns it before it is taken as silent.
+const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
+
+/// What a part answers of who owns it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Said {
+    /// Whether it has an owner, where it says so.
+    owned: Option<bool>,
+    /// Whether it takes what lemonfiber holds for it, where it answers that.
+    ours: Option<bool>,
+}
+
+impl Said {
+    /// A part that answers nothing.
+    const NOTHING: Self = Self {
+        owned: None,
+        ours: None,
+    };
+}
+
+/// Which parts are asked who owns them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Asking {
+    /// Every one.
+    Every,
+    /// Each but one claimed over `owner.claim`, which is named only while it is closed.
+    BesideTheClaimed,
+}
+
+/// Each part of `manifest`'s and `installed`'s that the household reaches, that belongs to
+/// whoever comes to it first and that lemonfiber does not hold for certain, as `asking` asks
+/// them: those `running` alone, where what runs is given.
+pub(crate) async fn unowned(
+    ctx: &Ctx,
+    (manifest, installed): (&Manifest, &[Installed]),
+    running: Option<&BTreeSet<String>>,
+    asking: Asking,
+) -> Vec<Unowned> {
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let (baseline, _) = super::super::load_baseline(ctx).starting();
+    let theirs = super::super::unmanaged(ctx, manifest, installed);
+    let closed = unopened(&fillers, (&manifest.services, installed), &baseline);
+    let reached = household(&manifest.services, installed);
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let asked = first_come(&fillers)
+        .filter(|(part, _)| reached.contains(part.id.as_str()))
+        .filter(|(part, _)| running.is_none_or(|running| running.contains(&part.id)))
+        .filter(|(part, _)| seen.insert(&part.id))
+        .map(|(part, speaker)| {
+            let unmanaged = theirs.contains(&part.id);
+            let recorded = ours(&baseline, &part.id, speaker.installed_at);
+            let shut = closed.contains(&part.id) && !unmanaged;
+            async move {
+                let standing = if shut {
+                    Some(Ownerless::Closed)
+                } else if asking == Asking::BesideTheClaimed && claimed(speaker) {
+                    None
+                } else {
+                    standing(said_in_time(ctx, speaker).await, (unmanaged, recorded))
+                };
+                standing.map(|standing| Unowned::of(&part.id, &part.name, standing))
+            }
+        })
+        .collect::<Vec<_>>();
+    futures_util::future::join_all(asked)
+        .await
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// [`unowned`] for the stack as it stands now: none where what is here or what runs cannot
+/// be read.
+pub(crate) async fn unowned_here(ctx: &Ctx, asking: Asking) -> Vec<Unowned> {
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        return Vec::new();
+    };
+    let Ok(register) = crate::app::plugins::read(ctx) else {
+        return Vec::new();
+    };
+    let running = crate::app::engine::Containers::read(ctx).await.living();
+    unowned(
+        ctx,
+        (&manifest, register.installed()),
+        Some(&running),
+        asking,
+    )
+    .await
+}
+
+/// Each part that would be left to the operator once `declared` is unmanaged, that is not
+/// theirs yet and that nobody is known to own.
+pub(crate) async fn left_to_the_operator(
+    ctx: &Ctx,
+    declared: Vec<(String, String)>,
+) -> Vec<Unowned> {
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        return Vec::new();
+    };
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let already = super::super::unmanaged(ctx, &manifest, register.installed());
+    let mut after = ctx.clone();
+    after.settings.unmanaged = declared;
+    unowned(
+        &after,
+        (&manifest, register.installed()),
+        None,
+        Asking::Every,
+    )
+    .await
+    .into_iter()
+    .filter(|one| matches!(one.standing, Ownerless::Nobodys | Ownerless::Unguarded))
+    .filter(|one| !already.contains(&one.service))
+    .collect()
+}
+
+/// Whether `speaker` claims the part it stands in front of.
+fn claimed(speaker: &Filler) -> bool {
+    speaker.contracted(claim::CAPABILITY, claim::MAJOR)
+}
+
+/// How a part open to the household stands, having `said` who owns it: nothing where
+/// lemonfiber holds it, or where it is `unmanaged` and somebody owns it, by its own word or
+/// as `recorded` when lemonfiber came to hold it.
+const fn standing(said: Said, (unmanaged, recorded): (bool, bool)) -> Option<Ownerless> {
+    match (said.owned, said.ours, unmanaged) {
+        (Some(false), _, true) => Some(Ownerless::Nobodys),
+        (Some(false), _, false) => Some(Ownerless::Lost),
+        (_, Some(true), _) | (Some(true), _, true) => None,
+        (None, _, true) if recorded => None,
+        (None, _, true) => Some(Ownerless::Unguarded),
+        (_, Some(false), false) => Some(Ownerless::Refused),
+        (_, None, false) => Some(Ownerless::Silent),
+    }
+}
+
+/// What the part behind `speaker` says within the time it has.
+async fn said_in_time(ctx: &Ctx, speaker: &Filler) -> Said {
+    tokio::time::timeout(ANSWERED_WITHIN, said(ctx, speaker))
+        .await
+        .unwrap_or(Said::NOTHING)
+}
+
+/// What the part behind `speaker` says of who owns it.
+async fn said(ctx: &Ctx, speaker: &Filler) -> Said {
+    if claimed(speaker) {
+        let Some(asked) = super::asked(ctx, speaker).await else {
+            return Said::NOTHING;
+        };
+        return match asked.owner().await {
+            Ok(Owner::Ours) => Said {
+                owned: Some(true),
+                ours: Some(true),
+            },
+            Ok(Owner::Theirs) => Said {
+                owned: Some(true),
+                ours: Some(false),
+            },
+            Ok(Owner::Open) => Said {
+                owned: Some(false),
+                ours: None,
+            },
+            Ok(Owner::Settling) | Err(_) => Said::NOTHING,
+        };
+    }
+    let Some(requests) = crate::app::targets::requests_as_owner(ctx, speaker).await else {
+        return Said::NOTHING;
+    };
+    let owned = requests.owned().await.ok();
+    let ours = match owned {
+        Some(false) => None,
+        _ => match requests.answers().await {
+            Ok(()) => Some(true),
+            Err(Failure::Unauthorised { .. }) => Some(false),
+            Err(_) => None,
+        },
+    };
+    Said { owned, ours }
+}

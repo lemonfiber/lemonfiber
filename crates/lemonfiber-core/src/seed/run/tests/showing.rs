@@ -1,6 +1,8 @@
 //! The dashboard, applied the panel list over `dashboard.show` for every service on the
 //! machine.
 
+use std::collections::BTreeSet;
+
 use super::super::showing::{reshow, seed_dashboard};
 use super::*;
 
@@ -43,6 +45,7 @@ async fn seeded(ctx: &Ctx, project: &std::path::Path) -> Option<State> {
         &undashboarded(),
         &[],
         &beside(project, true, &SHOWER_TRUSTED),
+        &BTreeSet::new(),
     )
     .await
     .map(|wiring| wiring.state)
@@ -122,9 +125,11 @@ async fn a_stack_running_no_dashboard_is_not_asked() {
     let ctx = contracted_ctx(&project, SHOWER, true, http.clone());
     let fillers = fillers_at(undashboarded(), &project);
 
-    assert!(seed_dashboard(&ctx, &undashboarded(), &[], &fillers)
-        .await
-        .is_none());
+    assert!(
+        seed_dashboard(&ctx, &undashboarded(), &[], &fillers, &BTreeSet::new())
+            .await
+            .is_none()
+    );
     assert!(http.requests().is_empty());
 }
 
@@ -214,7 +219,7 @@ async fn a_first_party_dashboard_speaking_the_contract_is_applied_the_panel_list
     let ctx = contracted_ctx(&project, SHOWER, true, http.clone());
     let fillers = beside(&project, true, &SHOWER_TRUSTED);
 
-    let state = seed_dashboard(&ctx, &undashboarded(), &[], &fillers)
+    let state = seed_dashboard(&ctx, &undashboarded(), &[], &fillers, &BTreeSet::new())
         .await
         .map(|wiring| wiring.state);
 
@@ -233,6 +238,7 @@ async fn a_dashboard_that_cannot_be_asked_is_reported_or_passed_over() {
         &undashboarded(),
         &[],
         &beside(&project, true, &SHOWER_TRUSTED),
+        &BTreeSet::new(),
     )
     .await
     .map(|wiring| wiring.state);
@@ -247,7 +253,7 @@ async fn a_dashboard_that_cannot_be_asked_is_reported_or_passed_over() {
         let ctx = contracted_ctx(&project, SHOWER, keyed, http.clone());
         let fillers = beside(&project, speaking, &SHOWER_TRUSTED);
         assert!(
-            seed_dashboard(&ctx, &undashboarded(), &[], &fillers)
+            seed_dashboard(&ctx, &undashboarded(), &[], &fillers, &BTreeSet::new())
                 .await
                 .is_none(),
             "{named}"
@@ -266,7 +272,7 @@ async fn a_dashboard_that_will_not_take_the_panel_list_fails_saying_so() {
     let ctx = contracted_ctx(&project, SHOWER, true, http);
     let fillers = beside(&project, true, &SHOWER_TRUSTED);
 
-    let state = seed_dashboard(&ctx, &undashboarded(), &[], &fillers)
+    let state = seed_dashboard(&ctx, &undashboarded(), &[], &fillers, &BTreeSet::new())
         .await
         .map(|wiring| wiring.state);
 

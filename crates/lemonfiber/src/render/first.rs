@@ -12,6 +12,7 @@ use super::Lines;
 pub(super) fn first(first: &FirstStart) -> Lines {
     let mut lines = claims(&first.claimed);
     lines.extend(opened(&first.opened));
+    lines.extend(super::unowned::unowned(&first.unowned));
     lines.extend(unclaimed(&first.unclaimed, &first.unstopped));
     lines.extend(unchecked(&first.unchecked));
     let unproved: Vec<Unstopped> = first
