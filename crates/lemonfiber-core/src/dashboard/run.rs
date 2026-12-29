@@ -148,7 +148,7 @@ pub async fn waves(
     let mut household = pin!(maybe_done(when(
         due.is(Paced::Household),
         HOUSEHOLD_WITHIN,
-        Box::pin(waiting_on(ctx))
+        waiting_on(ctx)
     )));
     let mut named = pin!(maybe_done(when(
         due.is(Paced::Door),
@@ -208,13 +208,14 @@ pub async fn waves(
         .await
         .is_err()
     {
-        let so_far = assembled(ctx, previous, manifest, Wave::First, answers!(peek)).await;
+        let answers = answers!(peek);
+        let so_far = Box::pin(assembled(ctx, previous, manifest, Wave::First, answers)).await;
         first(so_far.snapshot);
         every!();
     }
 
     let answers = answers!(taken);
-    let found = assembled(ctx, previous, manifest, Wave::Second, answers).await;
+    let found = Box::pin(assembled(ctx, previous, manifest, Wave::Second, answers)).await;
     Gathered {
         snapshot: found.snapshot,
         readings,

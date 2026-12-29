@@ -67,6 +67,17 @@
           "type": "null"
         }
       ]
+    },
+    "signs_in_itself": {
+      "description": "Where people make their account, while the media server chosen signs them in itself\nand nobody can be invited: on the operator's reading of the whole household alone.",
+      "anyOf": [
+        {
+          "$ref": "SignsInItself.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
