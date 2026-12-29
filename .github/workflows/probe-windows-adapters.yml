@@ -1,0 +1,59 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022]
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: Which sh PowerShell finds
+        run: |
+          where.exe sh
+          (Get-Command sh).Source
+          Get-ChildItem (Get-Command sh).Source | Select-Object FullName, Length
+      - name: Which sh bash finds
+        shell: bash
+        run: where.exe sh; ls -la "$(cygpath -u 'C:\Program Files\Git\bin\sh.exe')" "$(cygpath -u 'C:\Program Files\Git\usr\bin\sh.exe')"
+      - name: Tests, as CI runs them
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports -p lemonfiber-adapters --no-fail-fast --locked
+      - name: The process tests, from bash
+        if: "!cancelled()"
+        shell: bash
+        run: cargo test -p lemonfiber-adapters --lib --locked process::
+      - name: The marker is written where nobody stops the shell
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          f=crates/lemonfiber-adapters/src/process/tests.rs
+          sed -i 's/from_millis(100),/from_millis(4000),/; s/^    drop(stream);/    std::mem::forget(stream);/' "$f"
+          git diff --stat
+          if cargo test -p lemonfiber-adapters --lib --locked a_stream_whose_reader_goes; then echo "the stream test cannot fail"; exit 1; fi
+          sed -i 's/assert!(given_up.is_err());/assert!(given_up.is_ok());/' "$f"
+          if cargo test -p lemonfiber-adapters --lib --locked a_run_given_up_on; then echo "the run test cannot fail"; exit 1; fi
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy -p lemonfiber-platform -p lemonfiber-ports -p lemonfiber-adapters --all-targets --locked -- -D warnings
