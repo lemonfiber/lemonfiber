@@ -114,6 +114,10 @@ fn every_way_out_names_the_command_that_takes_it() {
             "lemonfiber plugin install door",
         ),
         (
+            Lacking::Route(Unrouted::Contested("one and two each guard".to_owned())),
+            "lemonfiber wiring fill",
+        ),
+        (
             Lacking::Route(Unrouted::Domain),
             "lemonfiber settings set domain=<domain>",
         ),
@@ -124,4 +128,52 @@ fn every_way_out_names_the_command_that_takes_it() {
         assert!(!remedy.action.is_empty(), "{lacks:?}");
         assert_eq!(remedy.detail.as_deref(), Some(command), "{lacks:?}");
     }
+}
+
+/// The state is said wherever the operator looks for as long as it lasts, and is gone once
+/// one of the two is chosen.
+#[tokio::test]
+async fn two_guards_and_none_chosen_are_named_by_the_status_until_one_is_chosen() {
+    let ctx = household(
+        "two-guards",
+        Some("home.lan"),
+        true,
+        passing(Lifecycle::Running),
+    );
+    let mut register = crate::app::plugins::read(&ctx).unwrap_or_default();
+    assert!(register
+        .record(crate::test_support::a_stream_guard(1))
+        .is_ok());
+    let kept = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::write(
+        kept.with_file_name(crate::config::paths::PLUGINS),
+        register.to_json().unwrap_or_default()
+    )
+    .is_ok());
+
+    let undecided = crate::app::engine::status(&ctx, &[])
+        .await
+        .ok()
+        .and_then(|report| report.undecided);
+    assert!(
+        undecided.as_ref().is_some_and(|said| {
+            said.contains("door and stream-guard") && said.contains("`lemonfiber wiring fill`")
+        }),
+        "{undecided:?}"
+    );
+    assert_eq!(
+        lacking(&ctx).await,
+        undecided.map(|said| Lacking::Route(Unrouted::Contested(said)))
+    );
+
+    assert!(
+        crate::config::store::set(&kept, crate::wiring::FILLS_KEY, "stream.guard=door").is_ok()
+    );
+    let settled = crate::app::engine::status(&ctx, &[]).await;
+    assert!(
+        settled
+            .as_ref()
+            .is_ok_and(|report| report.undecided.is_none()),
+        "{settled:?}"
+    );
 }

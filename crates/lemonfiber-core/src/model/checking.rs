@@ -197,6 +197,10 @@ pub struct StatusReport {
     /// Beside the services, as what waits is, because a service stopped again may have no
     /// container to be listed by.
     pub marked: Vec<crate::plugin::Mark>,
+    /// Why no guard of the media server's streams is told of a change, where several could
+    /// be and none is chosen, naming each and how to choose; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undecided: Option<String>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

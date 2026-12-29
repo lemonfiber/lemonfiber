@@ -493,7 +493,7 @@ async fn the_guarded_keys_check_asks_the_installed_guard_and_the_media_server() 
     let contested = guarded_findings("deferring-guarded-two", 1, (false, true), &["one"]).await;
     assert!(
         matches!(contested.as_slice(), [one] if matches!(&one.verdict,
-            Verdict::Unverified { reason } if reason.contains("door and stream-guard")
+            Verdict::Unverified { reason, .. } if reason.contains("door and stream-guard")
                 && reason.contains("lemonfiber wiring fill"))),
         "{contested:?}"
     );

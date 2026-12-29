@@ -83,6 +83,8 @@ async fn ran(guard: &Result<Option<Guard>, String>) -> Vec<Verdict> {
         Err(why) => {
             return vec![Verdict::Unverified {
                 reason: why.clone(),
+                remedy: Remedy::new("Choose which one guards the media server's streams")
+                    .with_detail("lemonfiber wiring fill"),
             }]
         }
     };

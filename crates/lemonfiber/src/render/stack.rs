@@ -347,6 +347,9 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(filtered(&report.filtered));
     lines.extend(super::waiting::waiting(&report.waiting));
     lines.extend(super::marked::marked(&report.marked));
+    if let Some(why) = &report.undecided {
+        lines.put(format!("needs a choice: {}", plain(why)));
+    }
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));
     lines

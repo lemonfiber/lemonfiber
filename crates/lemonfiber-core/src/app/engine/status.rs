@@ -81,6 +81,9 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         filtered,
         waiting,
         marked,
+        undecided: crate::app::keeping_out::undecided(&crate::app::targets::fillers_here(
+            ctx, &manifest,
+        )),
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)
             .into_iter()

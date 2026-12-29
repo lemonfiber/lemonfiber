@@ -57,7 +57,7 @@ impl PlayingCheck {
 
     /// What it comes to.
     fn verdict(&self) -> Verdict {
-        let Some(lacking) = self.lacking else {
+        let Some(lacking) = &self.lacking else {
             return Verdict::Pass { note: None };
         };
         match self.household {
@@ -80,7 +80,7 @@ impl PlayingCheck {
 }
 
 /// The warning, naming the way out and how it is set aside.
-fn unplayable(lacking: Lacking) -> Problem {
+fn unplayable(lacking: &Lacking) -> Problem {
     Problem::new(
         lacking.code(),
         "Members of your household cannot play anything in a browser",

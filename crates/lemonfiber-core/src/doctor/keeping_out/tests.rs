@@ -192,7 +192,8 @@ async fn several_guards_and_none_chosen_is_unverified_saying_how_to_choose() {
     let found = GuardedKeysCheck::new(Err(why.clone())).run().await;
     assert!(
         matches!(found.as_slice(), [one] if matches!(&one.verdict,
-            Verdict::Unverified { reason } if *reason == why)),
+            Verdict::Unverified { reason, remedy } if *reason == why
+                && remedy.detail.as_deref() == Some("lemonfiber wiring fill"))),
         "{found:?}"
     );
 }
