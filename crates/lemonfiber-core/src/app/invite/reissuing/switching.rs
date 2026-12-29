@@ -105,9 +105,9 @@ impl Shutting<'_> {
             return why.or_try(
                 Remedy::new(format!(
                     "For the lost device, run this now: it signs {} out of lemonfiber, \
-                     revokes every key made for them and signs everybody out of the request \
-                     service, so the whole household signs in there again, and says how to end \
-                     the rest",
+                     revokes every key made for them and asks the request service to sign \
+                     everybody out, so where it does the whole household signs in there again, \
+                     and says how to end the rest",
                     self.name
                 ))
                 .with_detail(again(self.name)),

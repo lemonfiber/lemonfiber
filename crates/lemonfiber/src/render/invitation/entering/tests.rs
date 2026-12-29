@@ -58,7 +58,9 @@ fn a_lost_device_is_told_the_command_that_ends_it() {
     for how in [SignedOutHow::StillSignedIn, SignedOutHow::NotKnown] {
         assert!(said(how, false).contains("lemonfiber reissue ana --lost"));
     }
-    assert!(said(SignedOutHow::SignedOut, true).contains("reissue ana --lost --confirm"));
+    for how in [SignedOutHow::SignedOut, SignedOutHow::NotKnown] {
+        assert!(said(how, true).contains("To go ahead: lemonfiber reissue ana --lost --confirm"));
+    }
     assert!(!said(SignedOutHow::SignedOut, false).contains("--lost"));
     assert_eq!(shown(|lines| signed_out(lines, "ana", (&[], false))), "");
 }
