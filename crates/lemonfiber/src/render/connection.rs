@@ -22,7 +22,7 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     lines.put(headed(report.standing, server));
     lines.extend(shown(server));
     if let Some(leaving) = &report.leaving {
-        lines.extend(left(leaving));
+        lines.extend(left(leaving, report.agreement.is_some()));
         lines.extend(next(report));
         return lines;
     }
@@ -102,10 +102,10 @@ fn made(making: &ConnectionMaking) -> String {
     }
 }
 
-/// What leaving it takes out, and what is there still.
-fn left(leaving: &ConnectionLeaving) -> Lines {
+/// What leaving it takes out where that is `offered`, and what is there still.
+fn left(leaving: &ConnectionLeaving, offered: bool) -> Lines {
     let mut lines = Lines::default();
-    if leaving.left.is_empty() {
+    if offered {
         lines.put(if leaving.forgets {
             "It does not answer, so all of this stays there:"
         } else {

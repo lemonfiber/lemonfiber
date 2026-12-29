@@ -61,7 +61,7 @@ pub enum MediaServerCommand {
         /// Remove this person's account there too. May be given more than once.
         #[arg(long, value_name = "NAME")]
         remove: Vec<String>,
-        /// Leave a server that does not answer, with everything lemonfiber made there.
+        /// End the connection though the server does not answer or something stays there.
         #[arg(long)]
         forget: bool,
         /// The offer being answered, as the run that made it printed it.

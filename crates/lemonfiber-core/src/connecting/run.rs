@@ -26,7 +26,7 @@ use crate::error::{Diagnose, Problem};
 use crate::line::asking::is_sha256;
 use crate::line::Line;
 use crate::model::{ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding};
-use crate::ports::service::Guessing;
+use crate::ports::service::{Connecting as _, Guessing};
 use lemonfiber_manifest::container::Own;
 
 /// What the name of lemonfiber's own account there starts with, its mark after it.

@@ -34,6 +34,13 @@ fn serving(who: Answer, refusing: &[&'static str]) -> Arc<Fake> {
             media::serve("filed_as"),
             answered(&[OUR_KEY.to_owned(), THEIR_KEY.to_owned()]),
         ),
+        (
+            media::identity("household"),
+            answered(&[
+                media::member("7", "ana", false),
+                media::member("8", "bo", false),
+            ]),
+        ),
         act(media::serve("revoke")),
         act(media::identity("withdraw")),
         act(at("leave")),
@@ -232,4 +239,73 @@ async fn a_server_that_does_not_answer_is_left_only_where_it_is_to_be_forgotten(
         assert!(acted(&http).is_empty(), "{tag}: nothing is sent to it");
         assert!(!kept(&ctx), "{tag}");
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn somebody_already_removed_there_is_no_obstacle() {
+    let http = serving(who(ID, true), &[media::identity("withdraw")]);
+    let ctx = connected("gone", &http);
+    let changed = crate::app::record::changed::<Option<Connected>>(&ctx, CONNECTED, &mut |kept| {
+        if let Some(connected) = kept {
+            connected.people.push(Account {
+                name: "carol".to_owned(),
+                id: "9".to_owned(),
+            });
+        }
+    });
+    assert!(changed.is_ok());
+
+    let report = agreed(&ctx, &["carol"], false).await;
+
+    assert_eq!(
+        report.map(|one| one.standing),
+        Some(ConnectionStanding::None)
+    );
+    assert_eq!(
+        acted(&http),
+        [
+            format!(r#"revoke {{"key":"{OUR_KEY}"}}"#),
+            r#"leave {"id":"ours"}"#.to_owned(),
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_was_begun_and_never_read_back_is_named_from_the_offer_on() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = connected("begun", &http);
+    let changed = crate::app::record::changed::<Option<Connected>>(&ctx, CONNECTED, &mut |kept| {
+        if let Some(connected) = kept {
+            connected.minting = vec!["lost-a1b2c3".to_owned()];
+            connected.inviting = vec!["dee".to_owned()];
+        }
+    });
+    assert!(changed.is_ok());
+    let named = |report: Option<ConnectionReport>| -> Vec<String> {
+        report
+            .and_then(|one| one.leaving)
+            .map(|one| one.left.into_iter().map(|one| one.what).collect())
+            .unwrap_or_default()
+    };
+
+    let offered = told(&ctx, &leaving(&[], false, None)).await.ok();
+    assert_eq!(named(offered), ["lost-a1b2c3", "dee"]);
+    let report = agreed(&ctx, &[], false).await;
+    assert_eq!(named(report), ["lost-a1b2c3", "dee"]);
+    assert!(!kept(&ctx));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_leave_that_cannot_be_finished_ends_where_it_is_to_be_forgotten() {
+    let http = serving(who(ID, true), &[media::serve("revoke"), at("leave")]);
+    let ctx = connected("stuck", &http);
+    assert!(agreed(&ctx, &[], false).await.is_some());
+    assert!(kept(&ctx));
+
+    let report = agreed(&ctx, &[], true).await;
+
+    let left = report.and_then(|one| one.leaving).map(|one| one.left.len());
+    assert_eq!(left, Some(1));
+    assert!(asked(&http, "leave").is_empty(), "its account goes last");
+    assert!(!kept(&ctx));
 }
