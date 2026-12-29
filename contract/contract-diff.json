@@ -229,6 +229,7 @@
       "StackUpdateReport",
       "StatusReport",
       "Stored",
+      "Substitution",
       "SubstitutionReport",
       "SupervisionReport",
       "TraceReport",
