@@ -34,6 +34,9 @@ pub struct Reading<'a> {
     pub fence: Option<&'a str>,
     /// The image an egress runs, pinned by its digest, where this build's bundle pins one.
     pub egress: Option<&'a str>,
+    /// The service a line stands in the place of, and that line, where lemonfiber does not
+    /// run the media server.
+    pub line: Option<(&'a str, &'a crate::line::Line)>,
     /// The addresses of the engine's host, as the engine last answered them.
     pub host: &'a [IpAddr],
     /// Each network of the project, by declared name, as the engine last answered it.
@@ -73,6 +76,7 @@ impl Reading<'_> {
             held: &|_| false,
             fence: None,
             egress: None,
+            line: None,
             host: &[],
             networks: &NO_NETWORKS,
             nftables: false,

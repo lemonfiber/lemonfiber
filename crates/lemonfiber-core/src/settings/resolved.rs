@@ -27,6 +27,7 @@ pub(crate) struct Resolved {
     entering: Option<String>,
     machine: Option<String>,
     environment: crate::platform::Environment,
+    connected: Option<crate::app::targets::connected::Connected>,
 }
 
 impl Resolved {
@@ -64,6 +65,7 @@ impl Resolved {
             entering: None,
             machine: crate::app::project::machine_name(ctx),
             environment: ctx.environment,
+            connected: crate::app::targets::connected::recorded(ctx).ok().flatten(),
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
             fillers: manifest.map(|manifest| {
@@ -201,6 +203,10 @@ impl Resolved {
             pass: self.pass.as_deref(),
             fence: lemonfiber_bundled::FENCE,
             egress: lemonfiber_bundled::EGRESS,
+            line: self
+                .connected
+                .as_ref()
+                .map(|connected| (connected.service.as_str(), &connected.line)),
             host: &self.host,
             networks: &self.networks,
             nftables: self.nftables,

@@ -94,6 +94,8 @@ pub(crate) struct Connected {
     pub(crate) service: String,
     /// What the name of everything lemonfiber makes there ends in, this stack's alone.
     pub(crate) mark: String,
+    /// The line that stands in its place in the stack.
+    pub(crate) line: crate::line::Line,
     /// Each key lemonfiber made there and has not revoked.
     #[serde(default)]
     pub(crate) keys: Vec<keys::Made>,
@@ -118,14 +120,15 @@ pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Pe
 }
 
 /// The record of the connection is there and cannot be read.
-struct Unread;
+#[derive(Debug)]
+pub(crate) struct Unread;
 
 /// The record of the connection, where there is one.
 ///
 /// # Errors
 ///
 /// Where it is there and cannot be read.
-fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Unread> {
+pub(crate) fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Unread> {
     let at = super::beside_env(ctx, paths::CONNECTED);
     record::read(at.as_deref()).map_err(|_| Unread)
 }
