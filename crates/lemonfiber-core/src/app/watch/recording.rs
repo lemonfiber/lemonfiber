@@ -1,5 +1,7 @@
 //! What a watch stopped, written down where that can still be.
 
+use std::future::Future;
+
 use tokio::runtime::Handle;
 
 use crate::config::paths::JOURNAL;
@@ -9,39 +11,61 @@ use crate::stack::compose::Action;
 use super::super::Ctx;
 use super::asking::PATIENCE;
 
-/// What the history calls a stop a watch made.
-const OPERATION: &str = "watch";
+/// What the history calls what a watch did.
+pub(super) const WATCH: &str = "watch";
 
-/// Write down that a watch stopped `services`: as stops lemonfiber made itself, and in the
+/// Write down that `by` stopped `services`: as stops lemonfiber made itself, and in the
 /// journal.
 ///
 /// Best effort, and waited for only so long: the drive that was lost may hold the records too.
 /// Nothing is written where the settings file they lie beside is not there.
-pub(super) async fn recorded(ctx: &Ctx, services: &[String]) {
-    let (ctx, services) = (ctx.clone(), services.to_vec());
-    let at = Handle::current();
-    let writing = tokio::task::spawn_blocking(move || at.block_on(written(&ctx, &services)));
-    let _ = tokio::time::timeout(PATIENCE, writing).await;
+pub(super) async fn recorded(ctx: &Ctx, by: &'static str, services: &[String]) {
+    let (halted, named) = (ctx.clone(), services.to_vec());
+    in_time(ctx, async move {
+        let action = Action::Stop(named.clone());
+        super::super::engine::halted::after(&halted, &action, &named).await;
+    })
+    .await;
+    noted(ctx, by, services, |service| Kind::Ran {
+        service: service.to_owned(),
+        running: false,
+    })
+    .await;
 }
 
-async fn written(ctx: &Ctx, services: &[String]) {
-    let env = ctx.settings.env_file.as_deref();
-    let Some(env) = env.filter(|env| env.is_file()) else {
-        return;
-    };
-    let action = Action::Stop(services.to_vec());
-    super::super::engine::halted::after(ctx, &action, services).await;
+/// Write down in the journal what `by` did to `services`, each as `kind` has it, as
+/// [`recorded`] does.
+pub(super) async fn noted(
+    ctx: &Ctx,
+    by: &'static str,
+    services: &[String],
+    kind: impl Fn(&str) -> Kind,
+) {
     let changes: Vec<Change> = services
         .iter()
         .map(|service| Change {
             at: ctx.stamp(),
-            operation: OPERATION.to_owned(),
+            operation: by.to_owned(),
             target: service.clone(),
-            kind: Kind::Ran {
-                service: service.clone(),
-                running: false,
-            },
+            kind: kind(service),
         })
         .collect();
-    let _ = crate::app::recover::journalled(&env.with_file_name(JOURNAL), &changes);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    in_time(ctx, async move {
+        let _ = crate::app::recover::journalled(&env.with_file_name(JOURNAL), &changes);
+    })
+    .await;
+}
+
+/// Do `writing` beside the settings file, for only so long, and not at all where that file is
+/// not there.
+async fn in_time(ctx: &Ctx, writing: impl Future<Output = ()> + Send + 'static) {
+    let env = ctx.settings.env_file.clone();
+    let at = Handle::current();
+    let writing = tokio::task::spawn_blocking(move || {
+        if env.is_some_and(|env| env.is_file()) {
+            at.block_on(writing);
+        }
+    });
+    let _ = tokio::time::timeout(PATIENCE, writing).await;
 }

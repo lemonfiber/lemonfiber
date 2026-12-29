@@ -45,9 +45,14 @@ fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
             service: "prowlarr".to_owned(),
             command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
         }],
+        starts_again: Some("lemonfiber up media".to_owned()),
         ..a_watch()
     };
     let text = watch(&part).text();
+    assert!(
+        text.contains("once the drive is back, this starts it: lemonfiber up media"),
+        "{text}"
+    );
     assert!(text.contains("no longer running: sonarr, radarr"), "{text}");
     assert!(
         text.contains("still running: jellyfin: it had not stopped after 60 seconds"),

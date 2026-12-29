@@ -32,7 +32,7 @@ use std::time::Duration;
 
 use crate::error::{Problem, Remedy, State};
 use crate::plugin::Installed;
-use crate::ports::filesystem::Presence;
+use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
 use super::super::Ctx;
@@ -48,14 +48,14 @@ pub(crate) mod mounted;
 /// Sixty of them at the interval below is two minutes — long enough for a drive that
 /// spins up at login or a share still negotiating, and short enough that a start
 /// against a location nobody is going to plug in reports rather than hangs.
-const LOOKS: u32 = 60;
+pub(crate) const LOOKS: u32 = 60;
 
 /// How long it leaves between two looks.
 ///
 /// The interval the running guard uses, for the reason that one does: the check is a
 /// stat, and taking it in a tight loop would spin a core to catch an event that
 /// arrives in seconds at worst.
-const AGAIN: Duration = Duration::from_secs(2);
+pub(crate) const AGAIN: Duration = Duration::from_secs(2);
 
 /// Refuse to start over a data location that is not present, waiting first.
 ///
@@ -96,12 +96,7 @@ async fn waited(
     let Err(mut why) = present(ctx, root).await else {
         return Ok(());
     };
-    ctx.narrator
-        .say(&format!(
-            "waiting for the data location {} to appear",
-            root.display()
-        ))
-        .await;
+    ctx.narrator.say(&waiting_for(root)).await;
     for _ in 0..looks {
         tokio::time::sleep(again).await;
         match present(ctx, root).await {
@@ -216,15 +211,40 @@ pub(crate) fn mounting(ctx: &Ctx, services: &[String]) -> Vec<String> {
     services.iter().filter(mounts).cloned().collect()
 }
 
+/// What is said while a location that is not there is looked for again.
+pub(crate) fn waiting_for(root: &Path) -> String {
+    format!("waiting for the data location {} to appear", root.display())
+}
+
+/// Where a data location stands at one look.
+pub(crate) enum Standing {
+    /// There, on this volume.
+    On(u64),
+    /// This machine does not say.
+    Unsaid,
+    /// Not there, or left behind by the mount it was on, and why it counts as neither.
+    Away(Box<Problem>),
+}
+
+/// Where the location `root` stands now, as `volume` finds it.
+pub(crate) async fn standing(ctx: &Ctx, volume: &dyn Volume, root: &Path) -> Standing {
+    let found = volume.presence(root).await;
+    if matches!(found, Presence::Gone) {
+        return Standing::Away(Box::new(never_appeared(root)));
+    }
+    match (mounted::strayed(ctx, root).await, found) {
+        (Some(strayed), _) => Standing::Away(Box::new(left_behind(root, &strayed))),
+        (None, Presence::On(volume)) => Standing::On(volume),
+        (None, _) => Standing::Unsaid,
+    }
+}
+
 /// Whether the location is there now, or at least readable enough not to be an absence, and
 /// not left behind by the mount it was on.
 async fn present(ctx: &Ctx, root: &Path) -> Result<(), Box<Problem>> {
-    if matches!(ctx.seams.volume.presence(root).await, Presence::Gone) {
-        return Err(Box::new(never_appeared(root)));
-    }
-    match mounted::strayed(ctx, root).await {
-        Some(strayed) => Err(Box::new(left_behind(root, &strayed))),
-        None => Ok(()),
+    match standing(ctx, ctx.seams.volume.as_ref(), root).await {
+        Standing::Away(why) => Err(why),
+        Standing::On(_) | Standing::Unsaid => Ok(()),
     }
 }
 

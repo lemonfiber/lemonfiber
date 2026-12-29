@@ -63,7 +63,7 @@ async fn a_watch_with_no_data_location_says_there_is_nothing_to_watch() {
     assert_eq!(refused.map(|problem| problem.code), Some(NOTHING_TO_WATCH));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_location_already_gone_when_the_watch_begins_will_not_start() {
     let ctx = watching(Ok(spoke("")), Some("/data"));
     let refused = watch(&ctx, Drive::playing(vec![Presence::Gone]))

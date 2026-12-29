@@ -187,6 +187,8 @@ fn listening(ctx: Ctx) -> (Ctx, Arc<Heard>) {
     (ctx, heard)
 }
 
+mod brought_back;
+
 #[tokio::test]
 async fn a_machine_nobody_asked_to_start_on_boot_starts_nothing_and_says_so() {
     let ctx = ctx_at("not-asked", plugged_in(1_000), awake());

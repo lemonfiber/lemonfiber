@@ -37,6 +37,9 @@ pub(in crate::render) fn watch(report: &SupervisionReport) -> Lines {
             one.command.join(" ")
         ));
     }
+    if let Some(again) = &report.starts_again {
+        lines.put(format!("once the drive is back, this starts it: {again}"));
+    }
     lines
 }
 

@@ -9,6 +9,10 @@
 //! This is the run that answers all of it, and the sentence that reaches the
 //! operator afterwards.
 //!
+//! **What the engine brought back is put right first.** It starts its containers before anything
+//! of lemonfiber's runs, so before anything else the data location is looked for, and what ran
+//! while it was not there is restarted where it turns up and stopped where it stays away.
+//!
 //! **It is a start with four questions in front of it and two behind it.** In front:
 //! has this machine actually restarted since the stack was last brought back, was
 //! autostart asked for, was the stack stopped on purpose, and is this a laptop on its
@@ -28,12 +32,14 @@ use std::time::Duration;
 
 use crate::condition::Fault;
 use crate::doctor::{Category, Narrowing, Verdict};
-use crate::error::{Problem, Remedy, Severity};
+use crate::error::{Problem, Remedy, Severity, State};
 use crate::model::{BootOutcome, BootTunnel, LifecycleReport};
 use crate::ports::machine::Power;
 use crate::stack::closure::Plan;
 use crate::stack::compose::Action;
 
+use super::engine::grounded::Standing;
+use super::watch::over::{self, Halt, Over, Turned};
 use super::Ctx;
 
 /// The check a boot that did not bring the stack back is filed under.
@@ -135,6 +141,13 @@ async fn waited(
     tries: u32,
     between: Duration,
 ) -> Result<LifecycleReport, Box<Problem>> {
+    if let Some(missing) = over_a_missing_drive(ctx, (looks, again)).await {
+        raised(ctx, &missing.summary, WROTE_ELSEWHERE);
+        kept::acted(ctx).await;
+        let said = Some(missing.summary.as_str());
+        kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
+        return Err(missing);
+    }
     if already(ctx).await {
         return Ok(nothing_started(ALREADY_DONE));
     }
@@ -185,6 +198,70 @@ async fn waited(
         }
     }
 }
+
+/// Put right what the engine brought back before the data drive was there: restart it where
+/// the drive turned up behind it, and stop it where the drive stays away, answering then what
+/// is missing and what was stopped. Nothing where nothing had to be stopped.
+async fn over_a_missing_drive(ctx: &Ctx, looks: (u32, Duration)) -> Option<Box<Problem>> {
+    let root = ctx.settings.data_root.as_deref().filter(|_| !ctx.dry_run)?;
+    let volume = ctx.seams.volume.as_ref();
+    let forms = super::autostart::load(ctx).forms().to_vec();
+    let turned = match over::looked(ctx, volume, root).await? {
+        Standing::Unsaid => return None,
+        Standing::On(_) => None,
+        Standing::Away(_) => Some(over::awaited(ctx, volume, root, looks).await),
+    };
+    let (tries, again) = looks;
+    if matches!(turned, Some(Turned::Away(_))) && !reachable(ctx, tries, again).await {
+        return None;
+    }
+    let ran = Over::forms(ctx, root, &forms, BOOT).await;
+    match turned {
+        None => ran.restart_blind().await,
+        Some(Turned::Up(_)) => ran.restart().await,
+        Some(Turned::Quiet) => {}
+        Some(Turned::Away(why)) => {
+            let halt = ran.stop(again).await;
+            return (!halt.found_nothing()).then(|| Box::new(missing(&why, &halt, &forms)));
+        }
+    }
+    None
+}
+
+/// The problem of a data drive that stayed away after a restart while services ran over where
+/// it was.
+fn missing(why: &Problem, halt: &Halt, forms: &[String]) -> Problem {
+    let mut said = vec![format!("The data drive is missing: {}", why.summary)];
+    if !halt.services.is_empty() {
+        said.push(format!("Stopped: {}", halt.services.join(", ")));
+    }
+    for one in &halt.unstopped {
+        said.push(format!(
+            "{} could not be stopped: {}",
+            one.service, one.because
+        ));
+    }
+    for one in &halt.outside {
+        said.push(format!(
+            "{} still runs over it; {} stops it",
+            one.service,
+            one.command.join(" ")
+        ));
+    }
+    Problem::new(
+        why.code,
+        said.join(". "),
+        WROTE_ELSEWHERE,
+        Remedy::new("Connect the data drive, then start the stack")
+            .with_detail(over::starts_again(forms)),
+    )
+    .in_state(State::Guided)
+}
+
+/// What services that ran over a missing data drive cost.
+const WROTE_ELSEWHERE: &str =
+    "Docker had started them before lemonfiber could look, so they wrote to this machine's own \
+     disk in place of the drive. What they wrote there was left as it is";
 
 /// What to say where the engine never turned up.
 pub(crate) const ENGINE_NEVER_CAME: &str =
@@ -253,6 +330,11 @@ async fn on_battery(ctx: &Ctx) -> bool {
 /// Asked through the ordinary listing rather than through a probe of its own: what
 /// this needs to know is whether the thing every later step talks to is talking, and
 /// a second way of asking would be a second answer to disagree with.
+pub(super) async fn engine_in_time(ctx: &Ctx) -> bool {
+    reachable(ctx, LOOKS, AGAIN).await
+}
+
+/// [`engine_in_time`], with its waiting spelled out.
 async fn reachable(ctx: &Ctx, looks: u32, again: Duration) -> bool {
     if ctx.seams.engine.list(&ctx.settings.project).await.is_ok() {
         return true;

@@ -26,6 +26,9 @@ const PROJECT: Duration = Duration::from_secs(120);
 /// How long one container is given to stop, and the engine to say what runs.
 const CONTAINER: Duration = Duration::from_secs(60);
 
+/// What stops a container.
+const STOP: &str = "stop";
+
 /// Where Docker Desktop puts this machine's own paths.
 const DESKTOP: &str = "/host_mnt";
 
@@ -124,10 +127,10 @@ impl<'a> Held<'a> {
     /// running, each container is stopped by its own id, which reads and writes no file.
     pub(super) async fn stop(&mut self, lost: &Path) -> Halt {
         let readable = self.read().await;
-        let before = self.running().await;
+        let before = running(self.ctx()).await;
         let down = readable && self.brought_down().await;
         let after = if down {
-            self.running().await
+            running(self.ctx()).await
         } else {
             before.clone()
         };
@@ -138,7 +141,7 @@ impl<'a> Held<'a> {
         let listed = before.is_some();
         let (ran, _) = self.guarded(before.unwrap_or_default());
         let services = named(&ran, &unstopped);
-        recording::recorded(ctx, &services).await;
+        recording::recorded(ctx, recording::WATCH, &services).await;
         Halt {
             stopped: unstopped.is_empty() && (down || listed),
             services,
@@ -172,31 +175,43 @@ impl<'a> Held<'a> {
         )
     }
 
-    /// Each running container of the project, or nothing where the engine does not say.
-    async fn running(&self) -> Option<Vec<Container>> {
-        let ctx = self.ctx();
-        let project = &ctx.settings.project;
-        let listing = ctx.seams.engine.list(project);
-        let listed = tokio::time::timeout(CONTAINER, listing).await.ok()?.ok()?;
-        let ours = |one: &Container| one.project == *project && runs(one);
-        Some(listed.into_iter().filter(ours).collect())
+    /// What the forms come to, where it was read.
+    pub(super) fn services(&self) -> Option<Vec<String>> {
+        self.last.services.clone()
     }
 }
 
+/// Each running container of the project, or nothing where the engine does not say.
+pub(super) async fn running(ctx: &Ctx) -> Option<Vec<Container>> {
+    let project = &ctx.settings.project;
+    let listing = ctx.seams.engine.list(project);
+    let listed = tokio::time::timeout(CONTAINER, listing).await.ok()?.ok()?;
+    let ours = |one: &Container| one.project == *project && runs(one);
+    Some(listed.into_iter().filter(ours).collect())
+}
+
 /// What a stop came to.
-pub(super) struct Halt {
+#[derive(Default)]
+pub(in crate::app) struct Halt {
     /// Whether the engine said what runs, and none of it was left running.
     pub(super) stopped: bool,
     /// Each service that ran and was stopped.
-    pub(super) services: Vec<String>,
+    pub(in crate::app) services: Vec<String>,
     /// Each service that was left running, with why.
-    pub(super) unstopped: Vec<Unstopped>,
+    pub(in crate::app) unstopped: Vec<Unstopped>,
     /// Each service outside the forms that still mounts what was lost.
-    pub(super) outside: Vec<Unguarded>,
+    pub(in crate::app) outside: Vec<Unguarded>,
+}
+
+impl Halt {
+    /// Whether nothing was found running over what was lost.
+    pub(in crate::app) fn found_nothing(&self) -> bool {
+        self.services.is_empty() && self.unstopped.is_empty() && self.outside.is_empty()
+    }
 }
 
 /// The services of `containers`, without each that is among `unstopped`.
-fn named(containers: &[Container], unstopped: &[Unstopped]) -> Vec<String> {
+pub(super) fn named(containers: &[Container], unstopped: &[Unstopped]) -> Vec<String> {
     let services: BTreeSet<&String> = containers.iter().map(|one| &one.service).collect();
     services
         .into_iter()
@@ -206,15 +221,25 @@ fn named(containers: &[Container], unstopped: &[Unstopped]) -> Vec<String> {
 }
 
 /// What stops `container` alone.
-fn stopping(ctx: &Ctx, container: &Container) -> Vec<String> {
+pub(super) fn stopping(ctx: &Ctx, container: &Container) -> Vec<String> {
+    telling(ctx, STOP, container)
+}
+
+/// What has `docker` do `what` to `container` alone.
+fn telling(ctx: &Ctx, what: &str, container: &Container) -> Vec<String> {
     let mut argv = ctx.settings.docker.command();
-    argv.extend(["stop".to_owned(), container.id.clone()]);
+    argv.extend([what.to_owned(), container.id.clone()]);
     argv
 }
 
 /// Stop `container` by its id, waiting only so long for it.
-async fn stopped(ctx: &Ctx, container: &Container) -> Result<(), Unstopped> {
-    let argv = stopping(ctx, container);
+pub(super) async fn stopped(ctx: &Ctx, container: &Container) -> Result<(), Unstopped> {
+    ran(ctx, STOP, container).await
+}
+
+/// Do `what` to `container` by its id, waiting only so long for it to stop.
+pub(super) async fn ran(ctx: &Ctx, what: &str, container: &Container) -> Result<(), Unstopped> {
+    let argv = telling(ctx, what, container);
     let because = match tokio::time::timeout(CONTAINER, ctx.seams.runner.run(&argv)).await {
         Ok(Ok(output)) if output.succeeded() => return Ok(()),
         Ok(Ok(output)) => output.stderr.trim().to_owned(),
@@ -254,7 +279,7 @@ async fn over(ctx: Arc<Ctx>, told: &[String]) -> Reading {
 }
 
 /// The services a stop of `forms` reaches, where that can be told.
-async fn reached(ctx: &Ctx, forms: &[String]) -> Option<Vec<String>> {
+pub(super) async fn reached(ctx: &Ctx, forms: &[String]) -> Option<Vec<String>> {
     let rehearsed = ctx.clone().rehearsing();
     invocation(&rehearsed, forms, &Action::Stop(Vec::new()))
         .await
@@ -269,7 +294,7 @@ const fn runs(container: &Container) -> bool {
     )
 }
 
-fn lies_on(container: &Container, root: &Path) -> bool {
+pub(super) fn lies_on(container: &Container, root: &Path) -> bool {
     container.mounts.iter().any(|mount| {
         let source = &mount.source;
         let here = source.strip_prefix(DESKTOP);

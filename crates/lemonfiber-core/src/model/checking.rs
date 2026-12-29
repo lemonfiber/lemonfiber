@@ -37,6 +37,9 @@ pub struct SupervisionReport {
     pub unstopped: Vec<super::Unstopped>,
     /// Each service outside the forms that still mounts the lost data location, left running.
     pub outside: Vec<Unguarded>,
+    /// The command that starts the forms again once the drive is back; none on a rehearsal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_again: Option<String>,
     /// The watch this run would have kept, where it only said what it would do.
     ///
     /// A guard has no ending of its own, so a rehearsal of it cannot be the command with
