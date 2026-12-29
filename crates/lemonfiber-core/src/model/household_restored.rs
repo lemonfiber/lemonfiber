@@ -175,6 +175,10 @@ pub struct HouseholdForetold {
     /// Why the media server is not asked, where it is not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// What may keep the media server stopped afterwards, where its data comes back without the
+    /// passwords of that day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub administrator: Option<String>,
 }
 
 /// What tells a restore who left the household.

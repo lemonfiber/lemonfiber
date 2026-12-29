@@ -28,6 +28,7 @@ use crate::ports::service::Member;
 use super::copy::Copy;
 use super::RESTORE;
 
+mod administrator;
 mod choosing;
 mod foretelling;
 mod last;
@@ -523,7 +524,9 @@ fn forgotten(ctx: &Ctx) {
 async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, Unkept> {
     let manifest = manifest(ctx).map_err(|why| why.summary)?;
     let (files, stack) = (files(ctx, would, &manifest).await?, stack(ctx)?);
-    let (server, all) = alone::reached(ctx, (would, &stack, &[]), &files, &manifest).await?;
+    alone::raised(ctx, (would, &stack, &[]), &files).await?;
+    administrator::righted(ctx, &manifest).await?;
+    let (server, all) = alone::answered(ctx, &manifest).await?;
     let accounts = (would, server.as_ref(), all.as_slice());
     alone::kept_out(ctx, accounts, (staying, true), &RESTORED).await
 }

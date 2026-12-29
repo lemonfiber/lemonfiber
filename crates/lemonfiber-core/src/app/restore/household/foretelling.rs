@@ -49,8 +49,16 @@ pub(in crate::app::restore) fn foretold(
         kept_out,
         noted: noted.since(made).map(|one| one.name.clone()).collect(),
         why,
+        administrator: matches!(scope, Scope::Service { .. }).then(|| ADMINISTRATOR.to_owned()),
     })
 }
+
+/// Said of a restore of the media server alone, whose data takes the password lemonfiber's own
+/// account had then.
+const ADMINISTRATOR: &str = "The password of lemonfiber's own account on the media server stays \
+                             the one of today. Where it was replaced more than once since the \
+                             backup, lemonfiber cannot sign in to what comes back, and the media \
+                             server stays stopped";
 
 /// Said where no media server is installed that could say who is in the household.
 pub(super) const NOBODY_TO_ASK: &str =

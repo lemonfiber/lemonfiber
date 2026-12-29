@@ -32,6 +32,9 @@ pub(super) fn foretold(household: Option<&HouseholdForetold>) -> Lines {
     if let Some(why) = &household.why {
         lines.put(format!("That is because {}.", plain(why)));
     }
+    if let Some(administrator) = &household.administrator {
+        lines.put(format!("{}.", plain(administrator)));
+    }
     if !household.noted.is_empty() {
         lines.put(format!(
             "Removed since the backup, and removed again: {}.",

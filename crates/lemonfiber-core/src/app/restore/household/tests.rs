@@ -19,7 +19,7 @@ use crate::instant::Instant;
 use crate::model::{
     Choice, Choosing, HouseholdChoice, HouseholdRestored, HouseholdToldBy, KeptOut, KeptOutHow,
 };
-use crate::ports::service::{Member, Opening};
+use crate::ports::service::{Member, Opening, Signed};
 use crate::test_support::media;
 
 /// Everybody `then`, when the backup was made, and `now`: Ada administers the media server
@@ -55,6 +55,16 @@ fn answered(members: &[Member]) -> Answer {
     answer
 }
 
+/// The media server signing lemonfiber's own account in, whatever password it is asked with.
+fn signing_in() -> (&'static str, Vec<Answer>) {
+    let signed = Signed {
+        id: "own".to_owned(),
+        token: "token".to_owned(),
+    };
+    let signed = media::answered(&Some(signed));
+    (media::identity("whoever"), vec![signed])
+}
+
 /// The minor of `identity.source` that offers trying an account without a password.
 const TRIED_FROM: u32 = 2;
 
@@ -76,6 +86,7 @@ impl Machine {
         let mut routes = media::household(&[], &bea(), &[]);
         routes.retain(|(path, _)| *path != media::identity("household"));
         routes.push((media::identity("household"), told));
+        routes.push(signing_in());
         let tried = media::identity("opens_without_password");
         routes.push((tried, vec![media::answered(&Opening::Asks)]));
         if refuses {
@@ -361,6 +372,7 @@ async fn a_media_server_somebody_could_not_be_kept_out_of_stays_stopped_until_th
     let mut routes = media::household(&house.then, &bea(), &[]);
     routes.retain(|(path, _)| *path != media::identity("household"));
     routes.push((media::identity("household"), vec![answered(&house.then)]));
+    routes.push(signing_in());
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Asks)]));
     again.http = Fake::by_path_in_turn(routes);
@@ -436,6 +448,7 @@ async fn an_account_without_a_password_is_not_let_back_in() {
     let mut routes = media::household(&[], &bea(), &[]);
     routes.retain(|(path, _)| *path != media::identity("household"));
     routes.push((media::identity("household"), told));
+    routes.push(signing_in());
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Opens)]));
     routes.insert(0, ("/suspend", vec![Answer::reply(500, "{}")]));

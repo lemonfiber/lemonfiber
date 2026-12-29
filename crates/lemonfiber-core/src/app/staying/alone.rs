@@ -170,9 +170,34 @@ pub(crate) async fn reached(
     files: &[String],
     manifest: &Manifest,
 ) -> Result<(Arc<dyn source::Fills>, Vec<Member>), String> {
-    let up = started(ctx, (would, stack, held), files).await;
-    unlaid(stack);
-    up?;
+    raised(ctx, (would, stack, held), files).await?;
+    answered(ctx, manifest).await
+}
+
+/// Start `would` from `files`, and leave none of them behind.
+///
+/// # Errors
+///
+/// Why it could not be started there.
+pub(crate) async fn raised(
+    ctx: &Ctx,
+    on: (&Installed, &Path, &[String]),
+    files: &[String],
+) -> Result<(), String> {
+    let up = started(ctx, on, files).await;
+    unlaid(on.1);
+    up
+}
+
+/// The service that holds the accounts with who it holds, once it answers.
+///
+/// # Errors
+///
+/// That it did not answer.
+pub(crate) async fn answered(
+    ctx: &Ctx,
+    manifest: &Manifest,
+) -> Result<(Arc<dyn source::Fills>, Vec<Member>), String> {
     answering(ctx, manifest)
         .await
         .ok_or_else(|| "the service that holds the accounts did not answer".to_owned())

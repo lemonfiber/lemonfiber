@@ -27,6 +27,7 @@ pub(super) fn foretold() -> HouseholdForetold {
         kept_out: HouseholdToldBy::Asked,
         noted: vec!["Bea".to_owned()],
         why: None,
+        administrator: None,
     }
 }
 
