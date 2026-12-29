@@ -258,12 +258,15 @@ fn record_path(ctx: &Ctx) -> Option<PathBuf> {
         .map(super::bounded::record_beside)
 }
 
-/// Refuse where `DATA_ROOT` names a data root no project may be written from.
+/// Refuse where no project may be written: where `DATA_ROOT` names a data root none may be
+/// written from, and where the record of a connected media server cannot be read, since the
+/// project would then run lemonfiber's own in its place.
 ///
 /// # Errors
 ///
-/// Naming the value and why, where it is refused.
+/// Naming the value or the record, and why.
 pub(crate) fn rooted(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    super::targets::connected::recorded(ctx)?;
     refused_root(ctx).map_or(Ok(()), |refused| Err(Box::new(refused)))
 }
 

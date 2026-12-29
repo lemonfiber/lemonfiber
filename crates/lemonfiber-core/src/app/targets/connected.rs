@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::{record, Ctx};
 use crate::config::paths;
+use crate::error::Problem;
 
 mod keys;
 
@@ -110,24 +111,20 @@ pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Pe
             let connected = connected.filter(|connected| connected.service == service)?;
             Some(keys::Keys::of(ctx, connected.mark))
         }
-        Err(Unread) if media => None,
-        Err(Unread) => return None,
+        Err(_) if media => None,
+        Err(_) => return None,
     };
     Some(Arc::new(Held { keys }))
 }
-
-/// The record of the connection is there and cannot be read.
-#[derive(Debug)]
-pub(crate) struct Unread;
 
 /// The record of the connection, where there is one.
 ///
 /// # Errors
 ///
-/// Where it is there and cannot be read.
-pub(crate) fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Unread> {
+/// Where it is there and cannot be read, naming it.
+pub(crate) fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Box<Problem>> {
     let at = super::beside_env(ctx, paths::CONNECTED);
-    record::read(at.as_deref()).map_err(|_| Unread)
+    record::read(at.as_deref())
 }
 
 /// Holds each call to the lists.
