@@ -29,6 +29,9 @@ enum About {
     Unmounted,
     /// The stack served encrypted on the network, with the certificate a phone pins.
     Served,
+    /// The household, with nothing waited for: its clock stands still, so a wait by that clock
+    /// never ends.
+    Unwaited,
     /// The household, the action sent by a member signed in on a session of their own.
     Member,
     /// The stack, its engine writing a line of a pull for every command.
@@ -176,7 +179,7 @@ fn household() -> Vec<(&'static str, About, Value)> {
 /// Each action about operating the stack: notifying, support, hosting, repairs, plugins
 /// and settings.
 fn operating() -> Vec<(&'static str, About, Value)> {
-    use About::{Archived, Household, Scheduled, Stack, Unmounted};
+    use About::{Archived, Household, Scheduled, Stack, Unmounted, Unwaited};
     vec![
         ("notify-choose", Stack, json!({ "backends": ["home-ntfy"] })),
         (
@@ -199,7 +202,7 @@ fn operating() -> Vec<(&'static str, About, Value)> {
         ),
         ("hosting-remove", Stack, json!({ "kept": "watch" })),
         ("run", Scheduled, json!({ "service": SCHEDULED })),
-        ("walkthrough", Household, json!({ "item": "Sintel" })),
+        ("walkthrough", Unwaited, json!({ "item": "Sintel" })),
         ("diagnose", Stack, json!({ "disruptive": true })),
         ("repair", Stack, json!({})),
         ("undo", Stack, json!({})),
@@ -322,6 +325,7 @@ async fn taken(
     let world = match about {
         About::Stack => world,
         About::Household => world.housing(house()),
+        About::Unwaited => world.housing(house()).unwaited(),
         About::Member => world.housing(house()).passing(),
         About::Stopped | About::Archived => world.stopped(),
         About::Unmounted => world.unmounting(),

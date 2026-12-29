@@ -304,8 +304,8 @@ fn put_alone(here: &OwnedFd, name: &OsStr, contents: &[u8], mode: u32) -> std::i
     if !holds_nothing(here)? {
         return Ok(false);
     }
-    let made = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let file = File::from(openat(here, name, made, permitted(mode))?);
+    let new = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let file = File::from(openat(here, name, new, permitted(mode))?);
     let put = belonging(&file, here)
         .map_err(std::io::Error::from)
         .and_then(|()| (&file).write_all(contents));

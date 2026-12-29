@@ -1,7 +1,8 @@
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use super::{kept_whole, moving, Refusal};
+use super::{kept_whole, moving, put_in_empty, Refusal};
+use crate::fs::SHARED_FILE;
 use crate::scratch::Scratch;
 
 /// A project directory whose configuration tree holds a service's state, and a
@@ -112,4 +113,12 @@ fn a_file_that_could_not_be_written_whole_is_taken_away_again() {
 
     assert!(put.is_err_and(|error| error.to_string().contains("full")));
     assert!(!root.join("half").exists());
+}
+
+#[test]
+fn nothing_is_put_at_a_path_that_names_no_file() {
+    let (_dir, root, _elsewhere) = project();
+    let put = put_in_empty(Path::new("/"), &root, b"a line", SHARED_FILE);
+    assert!(put
+        .is_err_and(|why| matches!(why, Refusal::Said(said) if said.contains("it names no file"))));
 }
