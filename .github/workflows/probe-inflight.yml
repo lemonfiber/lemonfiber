@@ -27,13 +27,19 @@ jobs:
         run: cargo test -p lemonfiber-core --lib --locked inflight
       - name: Clippy
         if: ${{ !cancelled() }}
-        run: cargo clippy -p lemonfiber-core --all-targets --locked -- -D warnings
+        run: cargo clippy -p lemonfiber-core -p lemonfiber-testing -p lemonfiber-api --all-targets --locked -- -D warnings
+      - name: The whole call, with the cure
+        if: ${{ !cancelled() }}
+        run: cargo test -p lemonfiber-api -p lemonfiber-testing --locked
       - name: Without the cure
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          git show "HEAD^2~1:crates/lemonfiber-core/src/app/engine/inflight.rs" > crates/lemonfiber-core/src/app/engine/inflight.rs || git show "HEAD^~1:crates/lemonfiber-core/src/app/engine/inflight.rs" > crates/lemonfiber-core/src/app/engine/inflight.rs
+          git show "HEAD~2:crates/lemonfiber-core/src/app/engine/inflight.rs" > crates/lemonfiber-core/src/app/engine/inflight.rs
           if cargo test -p lemonfiber-core --lib --locked inflight > out.txt 2>&1; then cat out.txt; echo "nothing failed without the cure"; exit 1; fi
           grep -E "^test .*(FAILED|ok)$|test result|^error" out.txt
           grep -q "a_plugin_whose_forms_are_gone_still_names_what_it_is_carrying ... FAILED" out.txt
           [ "$(grep -cE '^test .*FAILED$' out.txt)" = 1 ]
+          if cargo test -p lemonfiber-api --locked own_service > api.txt 2>&1; then cat api.txt; echo "the whole call did not fail without the cure"; exit 1; fi
+          grep -E "FAILED|long-gone|^error" api.txt
+          grep -q "is_answered_by_its_id ... FAILED" api.txt
