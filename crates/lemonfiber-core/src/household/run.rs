@@ -23,6 +23,7 @@ mod naming;
 mod notices;
 mod standing;
 
+pub(crate) use claims::entry as way_in;
 pub(crate) use holding::once_linked;
 
 use std::collections::BTreeMap;
@@ -64,6 +65,13 @@ pub(crate) async fn household(
     match member {
         None => everybody(ctx, None).await,
         Some(Whom::Named(member)) => everybody(ctx, Some(member)).await,
+        Some(Whom::Themselves(member)) => {
+            let mut report = everybody(ctx, Some(member)).await?;
+            for member in &mut report.members {
+                member.entry = crate::model::MemberEntry::default();
+            }
+            Ok(report)
+        }
         Some(Whom::Defaults) => defaults::as_the_defaults(ctx).await,
     }
 }
@@ -93,7 +101,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         )));
     };
 
-    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
+    let offers = crate::invitation::on_record(ctx);
     let Ok(accounts) = server.household().await else {
         return Ok(unavailable(Obstacle::new(
             SERVER_SILENT,
@@ -109,14 +117,17 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // What is said about invitations names other people's accounts, so it is said only
     // to whoever reads the whole household.
     let mut about_invitations = Vec::new();
-    let seen = crate::invitation::Seen {
-        household: &accounts,
-        offers: &offers,
-    };
-    let mut invitations =
-        standing::invitations(ctx, server.as_ref(), &seen, &mut about_invitations).await;
-    let mut entries =
-        claims::gathered(ctx, server.as_ref(), &accounts, &mut about_invitations).await;
+    let claims::Gathered {
+        accounts,
+        mut invitations,
+        mut entries,
+    } = claims::gathered(
+        ctx,
+        server.as_ref(),
+        (accounts, offers),
+        &mut about_invitations,
+    )
+    .await;
     locks::gathered(ctx, &accounts, &mut entries, &mut about_invitations).await;
     if member.is_none() {
         noted.append(&mut about_invitations);

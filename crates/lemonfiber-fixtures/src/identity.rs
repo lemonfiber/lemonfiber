@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    Endpoint, Failure, FulfilmentTarget, HouseholdRequest, IdentitySource, MediaServer,
+    Arrivals, Endpoint, Failure, FulfilmentTarget, HouseholdRequest, IdentitySource, MediaServer,
     MediaServerLink, RegisteredTarget, Requesting, Requests, TargetFiling, Telling,
 };
 
@@ -155,6 +155,10 @@ impl Requests for RequestSetup {
         establish(self, _source)
     }
 
+    async fn owner_due(&self, source: &IdentitySource) -> Result<bool, Failure> {
+        Ok(source.credential.is_none())
+    }
+
     async fn initialized(&self) -> Result<bool, Failure> {
         initialized(self)
     }
@@ -201,8 +205,20 @@ impl Requests for RequestSetup {
         Ok(())
     }
 
+    async fn owned(&self) -> Result<bool, Failure> {
+        Ok(true)
+    }
+
     async fn end_sessions(&self) -> Result<(), Failure> {
         Ok(())
+    }
+
+    async fn follow_arrivals(
+        &self,
+        _ours: &[RegisteredTarget],
+        _heard: &[String],
+    ) -> Result<Arrivals, Failure> {
+        Ok(Arrivals::default())
     }
 
     async fn minted_as(&self) -> Result<String, Failure> {

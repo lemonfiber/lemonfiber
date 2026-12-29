@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{close_taken_up, Seen, RECORD};
+use super::{close_taken_up, RECORD};
+use crate::accesses::judging::{Judged, Stand};
+use crate::accesses::{on_record as accesses, Chosen, OnRecord, Way};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::invitation::{Offer, Offers};
@@ -25,8 +27,10 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
     Offer {
         offered: ctx.hours_ago(1),
         lapses: ctx.hours_ago(-47),
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
+        unfinished: false,
     }
 }
 
@@ -40,7 +44,8 @@ fn offered_to(ctx: &Ctx, each: &[&str]) -> Offers {
 /// The accounts on record now.
 fn on_record(ctx: &Ctx) -> Vec<String> {
     crate::app::record::beside::<Offers>(ctx, RECORD)
-        .into_keys()
+        .keys()
+        .cloned()
         .collect()
 }
 
@@ -64,17 +69,63 @@ fn an_offer_recorded_between_the_reading_and_the_closing_stays() {
     let ctx = keeping_in(&scratch);
     let before = offered_to(&ctx, &["1", "2", "3", "6"]);
     crate::app::record::keep_beside(&ctx, RECORD, &offered_to(&ctx, &["1", "2", "3", "5", "6"]));
-    let household = [account("1", true), account("2", false)];
+    let chosen = Chosen {
+        at: ctx.stamp(),
+        by: Way::MediaServer,
+        finished: true,
+    };
+    let judged = Judged {
+        accounts: vec![account("1", true), account("2", false)],
+        stands: [
+            ("1".to_owned(), Stand::Theirs(Some(chosen))),
+            ("2".to_owned(), Stand::Out),
+        ]
+        .into(),
+        passwordless: std::collections::BTreeSet::new(),
+        held: OnRecord::Missing,
+        heard: true,
+    };
     let removed = BTreeMap::from([("6".to_owned(), "somebody-6".to_owned())]);
 
-    close_taken_up(
-        &ctx,
-        &Seen {
-            household: &household,
-            offers: &before,
-        },
-        &removed,
-    );
+    close_taken_up(&ctx, &judged, &before, &removed);
 
     assert_eq!(on_record(&ctx), ["2", "5", "6"]);
+    let written = accesses(&ctx).of("1").and_then(|access| access.chosen);
+    assert_eq!(
+        written,
+        Some(chosen),
+        "when it was chosen outlives the offer"
+    );
+}
+
+/// Where when somebody chose their password cannot be written down, the offer that dates it
+/// stays, so it can still be told later.
+#[test]
+fn an_offer_whose_claim_cannot_be_written_down_stays() {
+    let scratch = Scratch::named("closing-unwritten");
+    let ctx = keeping_in(&scratch);
+    let before = offered_to(&ctx, &["1"]);
+    crate::app::record::keep_beside(&ctx, RECORD, &before);
+    let kept = scratch.join(crate::config::paths::ACCESSES);
+    assert!(std::fs::write(&kept, "not a record").is_ok());
+    let chosen = Chosen {
+        at: ctx.stamp(),
+        by: Way::MediaServer,
+        finished: true,
+    };
+    let judged = Judged {
+        accounts: vec![account("1", true)],
+        stands: [("1".to_owned(), Stand::Theirs(Some(chosen)))].into(),
+        passwordless: std::collections::BTreeSet::new(),
+        held: OnRecord::Missing,
+        heard: true,
+    };
+
+    close_taken_up(&ctx, &judged, &before, &BTreeMap::new());
+
+    assert_eq!(on_record(&ctx), ["1"]);
+    assert_eq!(
+        std::fs::read_to_string(kept).unwrap_or_default(),
+        "not a record"
+    );
 }

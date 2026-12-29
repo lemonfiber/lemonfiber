@@ -59,7 +59,10 @@ fn offered_in_january(env: &std::path::Path) {
     let at = Instant::from_seconds(1_767_517_200);
     let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
     let record = serde_json::json!({"9": offer, "7": offer});
-    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        media::on_offer(&record),
+    );
 }
 
 /// A media server holding both expired invitations, answering the readying with `ready`.
@@ -86,9 +89,9 @@ fn answering() -> Arc<Fake> {
 fn context(env: &std::path::Path, http: Arc<Fake>, rehearsing: bool) -> Ctx {
     // Stopped, because everything here turns on a window. Against the real clock the
     // dates above would drift out of the arrangement they were chosen for.
-    let ctx = media::keyed_in(
+    let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -154,6 +157,7 @@ async fn offering_beside(
             name: name.to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )

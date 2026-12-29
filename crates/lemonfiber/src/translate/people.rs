@@ -2,8 +2,8 @@
 //! is read, and what they may ask for.
 
 use lemonfiber_core::app::{
-    Allowance, Answer, Arranged, Chosen, Command, Decision, Inviting, Live, PlayFrom, Shelf,
-    Viewing, Whom, Wishing,
+    Allowance, Answer, Arranged, Chosen, Command, Decision, Inviting, Live, PlayFrom, Reissuing,
+    Shelf, Viewing, Whom, Wishing,
 };
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::collected::{Medium, Unit};
@@ -13,8 +13,8 @@ use lemonfiber_core::ports::service::{HowFar, Quota, Unrated, Wish};
 use crate::exit::USAGE;
 use crate::say::complain;
 use lemonfiber::cli::{
-    Collected, HouseholdCommand, RawAllowance, RawPlay, RawShelf, RawTune, RawUnrated, RawWhom,
-    Watching, Wished, Within,
+    Collected, HouseholdCommand, RawAllowance, RawCode, RawPlay, RawReissue, RawShelf, RawTune,
+    RawUnrated, RawWhom, Watching, Wished, Within,
 };
 
 /// The command line spells what somebody may watch as three flags and the core carries
@@ -27,10 +27,11 @@ use lemonfiber::cli::{
 /// unrated content through — it is saying nothing about it, which leaves the answer to
 /// whatever a restriction carries by default. A `false` written for a word nobody typed
 /// would be this surface deciding on the household's behalf.
-pub(crate) fn invitation(name: String, allowance: RawAllowance) -> Command {
+pub(crate) fn invitation(name: String, allowance: RawAllowance, code: RawCode) -> Command {
     Command::Invite(Inviting {
         name,
         confirm: true,
+        with_code: code.code,
         allowance: Allowance {
             libraries: allowance.libraries,
             age_limit: allowance.age_limit,
@@ -39,6 +40,16 @@ pub(crate) fn invitation(name: String, allowance: RawAllowance) -> Command {
                 RawUnrated::Allow => Unrated::LetThrough,
             }),
         },
+    })
+}
+
+/// Whose way in is given anew, asked here where another administrator's password is shown.
+pub(crate) fn reissued(name: String, asked: RawReissue) -> Command {
+    Command::Reissue(Reissuing {
+        with_code: asked.code.code,
+        lost: asked.lost,
+        confirm: asked.confirm,
+        ..Reissuing::at_the_terminal(name)
     })
 }
 

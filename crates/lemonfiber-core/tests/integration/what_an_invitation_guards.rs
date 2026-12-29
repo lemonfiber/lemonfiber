@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::instant::Instant;
@@ -87,7 +87,7 @@ struct Answers {
     taking_back: Answer,
     /// Narrowing `ed`, whose offer still stands.
     narrowing: Answer,
-    /// When the media server says each invitation was made.
+    /// Whose password the media server says was changed, and when.
     recorded: Answer,
 }
 
@@ -98,7 +98,7 @@ impl Answers {
             readying: media::taken(),
             taking_back: media::taken(),
             narrowing: media::taken(),
-            recorded: media::answered(&recorded()),
+            recorded: media::changed(&recorded()),
         }
     }
 }
@@ -109,7 +109,7 @@ fn a_server(answers: Answers) -> Arc<Fake> {
     let mut dee = media::member("4", "dee", false);
     dee.last_seen = None;
     let mut routes = vec![
-        (media::identity("when_invited"), vec![answers.recorded]),
+        (media::identity("passwords_changed"), vec![answers.recorded]),
         (media::identity("claimable"), vec![answers.readying]),
         (
             media::identity("withdraw"),
@@ -126,9 +126,9 @@ fn a_server(answers: Answers) -> Arc<Fake> {
 /// A context over the shipped stack, on the test clock, with the media server moved into
 /// its plugin and up.
 fn context(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
-    media::keyed_in(
+    media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -180,7 +180,7 @@ impl Ran {
 
     /// Whether a password was taken off anybody.
     fn reset_anybody(&self) -> bool {
-        !media::asked(&self.sent, "unclaim").is_empty()
+        !media::asked(&self.sent, "reset").is_empty()
     }
 }
 
@@ -213,6 +213,7 @@ fn inviting(name: &str, allowance: Allowance) -> Command {
         name: name.to_owned(),
         allowance,
         confirm: true,
+        with_code: false,
     })
 }
 
@@ -224,7 +225,7 @@ fn our_offers(directory: &std::path::Path) {
     let record = serde_json::json!({
         "7": offer(january), "5": offer(january), "11": offer(yesterday)
     });
-    let _ = std::fs::write(directory.join("invitations.json"), record.to_string());
+    let _ = std::fs::write(directory.join("invitations.json"), media::on_offer(&record));
 }
 
 /// A record of offers this program cannot read, and so will not write over.
@@ -445,9 +446,7 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
 async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
     let ran = running(
         "reset-unrecorded",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers::accepted()),
         unreadable_record,
     )
@@ -462,9 +461,7 @@ async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
 async fn a_reset_the_server_will_not_switch_on_says_so() {
     let ran = running(
         "reset-unready",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers {
             readying: media::refusing(),
             ..Answers::accepted()
@@ -482,9 +479,7 @@ async fn a_reset_the_server_will_not_switch_on_says_so() {
 async fn a_reset_switches_the_account_back_on() {
     let ran = running(
         "reset",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers::accepted()),
         our_offers,
     )
@@ -494,7 +489,7 @@ async fn a_reset_switches_the_account_back_on() {
         .sent
         .iter()
         .filter_map(|request| {
-            ["unclaim", "claimable"]
+            ["reset", "claimable"]
                 .into_iter()
                 .find(|operation| request.url.ends_with(media::identity(operation)))
                 .zip(
@@ -508,7 +503,7 @@ async fn a_reset_switches_the_account_back_on() {
         .collect();
     assert_eq!(
         written,
-        [("unclaim", "12".to_owned()), ("claimable", "12".to_owned())],
+        [("reset", "12".to_owned()), ("claimable", "12".to_owned())],
         "the account was not switched back on after its password came off"
     );
     assert!(ran.kept.contains(r#""12""#), "{}", ran.kept);
@@ -557,7 +552,8 @@ async fn each_account_says_where_it_stands() {
     );
 }
 
-/// Where the record of offers cannot be read, nothing is called run out, and it says why.
+/// Where the media server does not say whose password was changed, nothing is called run out,
+/// and it says why.
 #[tokio::test]
 async fn an_unread_record_calls_nothing_run_out() {
     let (stood, findings) = standings(
@@ -578,7 +574,7 @@ async fn an_unread_record_calls_nothing_run_out() {
     assert!(
         findings
             .iter()
-            .any(|finding| finding.contains("could not be read, so none of them")),
+            .any(|finding| finding.contains("could not be told, so it is not shown as run out")),
         "{findings:?}"
     );
 }
@@ -659,8 +655,8 @@ fn offered_to_fay_and_owner(directory: &std::path::Path) {
     let _ = std::fs::write(
         directory.join("invitations.json"),
         format!(
-            r#"{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
-            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}"#,
+            r#"{{"format":2,"offers":{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
+            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}}}"#,
             stamp(-DAY + 10 * HOUR)
         ),
     );

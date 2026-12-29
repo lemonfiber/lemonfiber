@@ -256,6 +256,8 @@ outcomes! {
     Clients(crate::clients::Guidance) => CLIENTS,
     /// An account offered to somebody in the house.
     Invitation(crate::model::Invitation) => INVITATION [rehearsed],
+    /// Another administrator of the media server given a new password, shown this once.
+    AdministratorReset(crate::model::AdministratorReset) => ADMINISTRATOR_RESET [rehearsed],
     /// Where handing somebody's device the way onto the stack stands.
     Handoff(crate::model::Handoff) => HANDOFF [rehearsed],
     /// What a phone is handed to pair with this stack.

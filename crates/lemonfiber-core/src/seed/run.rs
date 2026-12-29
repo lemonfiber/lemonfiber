@@ -69,7 +69,7 @@ pub(crate) mod tokens;
 use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
-mod restarting;
+pub(crate) mod restarting;
 mod routing_out;
 mod securing;
 mod solvers;

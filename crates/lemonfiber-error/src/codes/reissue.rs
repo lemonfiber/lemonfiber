@@ -5,8 +5,7 @@ codes! {
         status: 500,
         since: "0.11.0",
         meaning: "The media server would not say who holds an account, so nothing was reset. \
-            Making an account claimable again starts by finding it, and that read did not \
-            answer.",
+            A reset starts by finding the account, and that read did not answer.",
         remedy: "Check the media server is running, then run this again.",
         household: fault,
     }
@@ -20,26 +19,48 @@ codes! {
         remedy: "Run lemonfiber household to see who is here.",
         household: fault,
     }
-    /// Said where the account named administers the server.
+    /// Said where the account named is the one lemonfiber signs in as.
     RUNS_THE_SERVER = "REISSUE-3" {
         severity: Error,
         status: 500,
         since: "0.11.0",
-        meaning: "The account named administers the media server, so its password is not one to \
-            reset. This is the account lemonfiber signs in as, and taking its password away \
-            would leave nothing to sign in with.",
-        remedy: "Reset a household member instead. To change the administrator's own password, \
-            do it in the media server's settings.",
+        meaning: "The account named is the one lemonfiber signs in to the media server as. \
+            Nothing was reset: a password lemonfiber does not hold would leave it nothing to \
+            sign in with.",
+        remedy: "See with lemonfiber credentials which one is its password, and replace that one \
+            with --rotate.",
         household: fault,
     }
-    /// Said where the media server refused to make the account claimable again.
+    /// Said where the media server would not finish a reset.
     WOULD_NOT_REISSUE = "REISSUE-4" {
         severity: Error,
         status: 500,
         since: "0.11.0",
-        meaning: "The media server would not reset that password, so nothing changed. Their \
-            existing password still works and the account is untouched.",
-        remedy: "Check the media server is running, then run this again.",
+        meaning: "The media server did not finish resetting that password. The one they had may \
+            have stopped working, and nobody was told another one.",
+        remedy: "Check the media server is running, then run this again, which finishes it.",
+        household: fault,
+    }
+    /// Said where another administrator's reset was asked for anywhere but at the command line.
+    AT_THE_TERMINAL = "REISSUE-5" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The account named administers the media server, so its person gets no link: \
+            whoever held it would become an administrator. Nothing was reset. A new password is \
+            shown once on the command line instead, where nothing keeps it.",
+        remedy: "Run lemonfiber reissue and their name on the machine lemonfiber runs on.",
+        household: fault,
+    }
+    /// Said where the media server would not finish the reset of another administrator.
+    WOULD_NOT_RESET = "REISSUE-6" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The media server did not finish resetting another administrator of it. They \
+            may be no administrator until it is finished, and nobody was told a new password.",
+        remedy: "Check the media server is running, then run lemonfiber reissue and their name \
+            again, which finishes it and gives them that right back.",
         household: fault,
     }
 }

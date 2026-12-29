@@ -151,4 +151,71 @@ codes! {
         remedy: "Invite the person under a name of their own.",
         household: fault,
     }
+    /// Said where this machine gives no randomness to draw a password from.
+    UNDRAWN = "INVITE-12" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "This machine gave no random password to offer an account with. An invited \
+            account holds a password nobody is told until somebody chooses their own, and one \
+            that is not random could be guessed.",
+        remedy: "Run this again.",
+        household: fault,
+    }
+    /// Said where nothing in the stack serves the page an invitation is answered on.
+    UNANSWERABLE = "INVITE-13" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Nothing in the stack serves the page somebody chooses their password on, so \
+            whoever was invited could not get in. Nothing was made or reset.",
+        remedy: "Install the decline service with lemonfiber plugin install decline, or see with \
+            lemonfiber status whether it is running. Then run this again.",
+        household: fault,
+    }
+    /// Said where a plugin the invitation needs speaks a contract from before personal links.
+    BEFORE_LINKS = "INVITE-14" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A plugin an invitation needs is from before personal links, so nobody can be \
+            invited or reset with it. Nothing was made or reset.",
+        remedy: "Update the plugin with lemonfiber plugin update, naming it, then run this again.",
+        household: fault,
+    }
+    /// Said where the page's unencrypted address only sends a browser on to one no phone trusts.
+    SENT_ON = "INVITE-16" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The unencrypted address of the page somebody chooses their password on only \
+            sends a browser on to another, whose certificate phones do not trust, so the link \
+            would open for nobody. Nothing was made or reset.",
+        remedy: "Give the proxy a certificate from a public authority for the household's \
+            domain, or let it serve that address without sending browsers on. Then run this \
+            again.",
+        household: fault,
+    }
+    /// Said where it cannot be told whether somebody took up the invitation they have.
+    NOT_TOLD = "INVITE-17" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Whether somebody already took up their invitation could not be told, so they \
+            were not invited again: that would give the account a new password and sign out \
+            whoever is using it. Nothing was changed.",
+        remedy: "Check the media server and the decline service are running, then run this \
+            again, or give them a new way in with lemonfiber reissue and their name.",
+        household: fault,
+    }
+    /// Said where the service that answers invitations did not take this one.
+    NOT_HANDED_OVER = "INVITE-15" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The service that answers invitations did not take this one, so its link would \
+            open nothing.",
+        remedy: "Check the decline service is running with lemonfiber status, then run this again.",
+        household: fault,
+    }
 }

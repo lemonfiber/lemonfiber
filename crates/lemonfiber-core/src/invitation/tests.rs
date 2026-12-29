@@ -1,6 +1,8 @@
 use super::{closed, lapsed_unseen, offered, run_out, Offer, Offered, Offers, Seen};
+use crate::accesses::judging::{Judged, Stand};
+use crate::accesses::{Access as Kept, Accesses, Chosen, OnRecord, Way};
 use crate::instant::Instant;
-use crate::ports::service::{Access, Invited, Member};
+use crate::ports::service::{Access, Member};
 
 /// The instant ISO-8601 text in UTC names, as the server writes one.
 fn on(stamp: &str) -> Instant {
@@ -18,19 +20,14 @@ fn member(id: &str, name: &str, claimed: bool) -> Member {
     }
 }
 
-fn invited(id: &str, at: Option<Instant>) -> Invited {
-    Invited {
-        member: id.to_owned(),
-        at,
-    }
-}
-
 fn offer(offered: &str) -> Offer {
     Offer {
         offered: on(offered),
         lapses: Instant::EPOCH,
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
+        unfinished: false,
     }
 }
 
@@ -38,71 +35,107 @@ fn names(spent: &[Offered]) -> Vec<&str> {
     spent.iter().map(|o| o.member.name.as_str()).collect()
 }
 
+/// `each` account judged to stand as it says, with nothing on record.
+fn judged(each: Vec<(Member, Stand)>) -> Judged {
+    let stands = each.iter().map(|(one, stand)| (one.id.clone(), *stand));
+    Judged {
+        stands: stands.collect(),
+        accounts: each.into_iter().map(|(one, _)| one).collect(),
+        passwordless: std::collections::BTreeSet::new(),
+        held: OnRecord::Missing,
+        heard: true,
+    }
+}
+
+/// Every account of a household offered in August, but `9`, which nobody was.
+fn everybody_offered(judged: &Judged) -> Offers {
+    let ids = judged.accounts.iter().map(|one| one.id.clone());
+    ids.filter(|id| id != "9")
+        .map(|id| (id, offer("2026-08-01T09:00:00Z")))
+        .collect()
+}
+
+/// Only an offer known not to be taken up runs out. One that was, one somebody got in to with a
+/// code, one of which it is not known and an account nobody was offered are each left alone.
 #[test]
-fn only_the_accounts_somebody_could_still_claim_are_judged() {
+fn only_an_offer_known_not_to_be_taken_up_runs_out() {
     let switched_off = Member {
         access: Access {
             disabled: true,
             ..Access::default()
         },
-        ..member("4", "di", false)
+        ..member("5", "di", false)
     };
     let runs_the_server = Member {
         access: Access {
             administrator: true,
             ..Access::default()
         },
-        ..member("5", "admin", false)
+        ..member("6", "admin", false)
     };
-    let household = vec![
-        member("1", "ana", false),
-        member("2", "bo", true),
-        member("3", "cy", false),
-        switched_off,
-        runs_the_server,
-    ];
-    let offers: Offers = [("1".to_owned(), offer("2026-08-29T09:00:00Z"))]
-        .into_iter()
-        .collect();
+    let household = judged(vec![
+        (member("1", "ana", false), Stand::Out),
+        (member("2", "bo", false), Stand::Theirs(None)),
+        (member("3", "cy", false), Stand::Unsure),
+        (member("4", "ed", false), Stand::Code),
+        (switched_off, Stand::Out),
+        (runs_the_server, Stand::Out),
+        (member("9", "fay", false), Stand::Open),
+    ]);
 
-    let waiting = offered(household, &[], &offers);
-
-    assert_eq!(
-        names(&waiting),
-        ["ana", "cy"],
-        "an account nobody can claim was read as an invitation"
-    );
-    assert_eq!(
-        waiting.iter().map(|one| one.at).collect::<Vec<_>>(),
-        [Some(on("2026-08-29T09:00:00Z")), None],
-        "an account this program never offered was given a date"
-    );
-}
-
-/// An account this program never offered does not run out, however old it is, whether
-/// anybody has signed in to it, and whatever the media server remembers of it.
-#[test]
-fn an_account_this_program_never_offered_does_not_run_out() {
-    let signed_in = Member {
-        last_seen: Some(Instant::from_seconds(1_772_359_200)),
-        ..member("3", "cy", false)
-    };
-    let household = vec![
-        member("1", "ana", false),
-        member("2", "bo", false),
-        signed_in,
-    ];
-    let records = [
-        invited("1", Some(on("2026-01-04T09:00:00Z"))),
-        invited("2", None),
-        invited("3", Some(on("2026-01-04T09:00:00Z"))),
-    ];
-
-    let waiting = offered(household, &records, &Offers::new());
+    let waiting = offered(&household, &everybody_offered(&household));
     let spent = run_out(&waiting, on("2026-08-27T09:00:00Z"));
 
-    assert_eq!(names(&waiting), ["ana", "bo", "cy"]);
-    assert_eq!(spent.every().count(), 0, "{spent:?}");
+    assert_eq!(names(&waiting), ["ana", "fay"]);
+    let dated: Vec<_> = waiting.iter().map(|one| one.at).collect();
+    assert_eq!(dated, [Some(on("2026-08-01T09:00:00Z")), None]);
+    assert_eq!(names(&spent.withdrawn), ["ana"]);
+    assert!(spent.suspended.is_empty());
+}
+
+/// Anything that says somebody was ever in an account keeps it, each on its own.
+#[test]
+fn an_account_anything_says_somebody_was_in_is_never_removed() {
+    let then = Some(Instant::from_seconds(1_772_359_200));
+    let seen = Member {
+        last_seen: then,
+        ..member("1", "ana", false)
+    };
+    let signed_in = Member {
+        last_signed_in: then,
+        ..member("2", "bo", false)
+    };
+    let accounts = vec![
+        (seen, Stand::Out),
+        (signed_in, Stand::Out),
+        (member("3", "cy", false), Stand::Out),
+        (member("4", "ed", false), Stand::Out),
+        (member("5", "fay", false), Stand::Out),
+    ];
+    let mut household = judged(accounts);
+    let chosen = Chosen {
+        at: on("2026-01-04T09:00:00Z"),
+        by: Way::Page,
+        finished: false,
+    };
+    let claimed = Kept {
+        chosen: Some(chosen),
+        ..Kept::default()
+    };
+    let coded = Kept {
+        code_used: then,
+        ..Kept::default()
+    };
+    household.held = OnRecord::Read(Accesses {
+        claims_read: None,
+        accounts: [("3".to_owned(), claimed), ("4".to_owned(), coded)].into(),
+    });
+
+    let waiting = offered(&household, &everybody_offered(&household));
+    let spent = run_out(&waiting, on("2026-08-27T09:00:00Z"));
+
+    assert_eq!(names(&spent.suspended), ["ana", "bo", "cy", "ed"]);
+    assert_eq!(names(&spent.withdrawn), ["fay"]);
 }
 
 #[test]
@@ -111,10 +144,12 @@ fn an_invitation_older_than_the_window_has_run_out() {
         Offered {
             member: member("1", "ana", false),
             at: Some(on("2026-08-01T09:00:00.0000000Z")),
+            been_in: false,
         },
         Offered {
             member: member("2", "bo", false),
             at: Some(on("2026-08-29T09:00:00.0000000Z")),
+            been_in: false,
         },
     ];
 
@@ -126,73 +161,6 @@ fn an_invitation_older_than_the_window_has_run_out() {
         "the wrong invitations were called finished"
     );
     assert_eq!(spent.every().count(), 1);
-}
-
-/// An account somebody has been in is switched off when its window closes, not removed.
-///
-/// A reset returns a member's account to having no password; removing it when nobody
-/// claims it again in time would take what they watched with it.
-#[test]
-fn a_reset_that_runs_out_is_switched_off_rather_than_removed() {
-    let been_in = Member {
-        last_seen: Some(Instant::from_seconds(1_772_359_200)),
-        ..member("1", "ana", false)
-    };
-    let waiting = vec![
-        Offered {
-            member: been_in,
-            at: Some(on("2026-08-01T09:00:00Z")),
-        },
-        Offered {
-            member: member("2", "bo", false),
-            at: Some(on("2026-08-01T09:00:00Z")),
-        },
-    ];
-
-    let spent = run_out(&waiting, on("2026-08-27T09:00:00Z"));
-
-    assert_eq!(names(&spent.suspended), ["ana"]);
-    assert_eq!(names(&spent.withdrawn), ["bo"]);
-    assert_eq!(
-        spent
-            .every()
-            .map(|o| o.member.name.as_str())
-            .collect::<Vec<_>>(),
-        ["bo", "ana"]
-    );
-}
-
-/// An account whose password moved after it was offered is somebody's now: a member who
-/// claimed it and took the password off again is not an invitation that ran out.
-#[test]
-fn an_account_whose_password_moved_since_the_offer_does_not_run_out() {
-    let household = vec![
-        member("1", "ana", false),
-        member("2", "bo", false),
-        member("3", "cy", false),
-    ];
-    let offers: Offers = ["1", "2", "3"]
-        .into_iter()
-        .map(|id| (id.to_owned(), offer("2026-08-01T09:00:00Z")))
-        .collect();
-    let records = [
-        invited("1", Some(on("2026-08-01T21:00:00Z"))),
-        invited("2", Some(on("2026-08-01T09:00:02Z"))),
-        invited("3", Some(on("2026-01-04T09:00:00Z"))),
-    ];
-
-    let waiting = offered(household, &records, &offers);
-    let spent = run_out(&waiting, on("2026-08-27T09:00:00Z"));
-
-    assert_eq!(
-        waiting
-            .iter()
-            .map(|one| one.at.is_some())
-            .collect::<Vec<_>>(),
-        [false, true, true],
-        "only a password moved well after the offer ends it"
-    );
-    assert_eq!(names(&spent.withdrawn), ["bo", "cy"]);
 }
 
 /// An offer made at `offered` that runs out at `lapses`.
@@ -212,7 +180,7 @@ fn left(offers: &Offers, before: &Offers, household: &[Member]) -> Vec<String> {
         offers: before,
     };
     closed(&mut held, &seen, on("2026-08-30T10:00:00Z"));
-    held.into_keys().collect()
+    held.keys().cloned().collect()
 }
 
 /// Offers of `each`, made and lapsing when it says.

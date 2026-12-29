@@ -52,6 +52,27 @@ pub(crate) fn nowhere_to_send() -> crate::error::Problem {
     )
 }
 
+/// Said where it cannot be told whether somebody took up the invitation they have.
+///
+/// Offering it again would give the account a new password and put them out of it, so that is
+/// left to the operator to ask for by its own name.
+pub(crate) fn not_told(name: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::NOT_TOLD,
+        format!("whether {name} already took up their invitation could not be told"),
+        "Nothing was changed. Offering it again would give the account a new password and sign \
+         out whoever is using it",
+        crate::error::Remedy::new(
+            "Check the media server and the decline service are running, then run this again",
+        )
+        .with_detail("lemonfiber status"),
+    )
+    .or_try(
+        crate::error::Remedy::new("Or give them a new way in all the same")
+            .with_detail(format!("lemonfiber reissue {name}")),
+    )
+}
+
 /// Said where an invitation offered again could not be dated again, so its window is not
 /// real.
 ///

@@ -120,9 +120,9 @@ pub use command::{
     AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision,
     Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering, Halting,
     Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled,
-    QualityAction, Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Selecting,
-    Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom,
-    Wishing, HOSTABLE,
+    QualityAction, Queueing, ReadingLogs, Reclaiming, Reissuing, Removing, Restarting, Restoring,
+    Selecting, Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown, Tracing,
+    Viewing, Whom, Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
@@ -263,10 +263,10 @@ fn outbound(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
 
 /// A diagnosis, and the warning it was told to consider answered.
 ///
-/// Named apart for the reason [`lifecycle`] is: the run happens first and what it found
-/// is then read against what was accepted, which is two steps rather than a
-/// pass-along.
+/// Named apart for the reason [`lifecycle`] is: the run happens first and what it found is
+/// then read against what was accepted, which is two steps rather than a pass-along.
 async fn diagnosed(ctx: &Ctx, asked: &Diagnosing) -> Result<Outcome, Box<Problem>> {
+    crate::accesses::trying::asked_for(ctx, asked).await;
     let report = engine::diagnose(ctx, &asked.narrowing, asked.disruptive).await?;
     let mut report = accepted::acknowledge(ctx, asked.accept.as_deref(), report)?;
     // Dated after an acceptance is applied, so a warning the operator has just
@@ -476,7 +476,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Glossary => worded(None),
         Command::Clients => Ok(guided(ctx)),
         Command::Invite(inviting) => household_commands::invited(ctx, inviting).await,
-        Command::Reissue { name } => invite::reissue(ctx, name).await.map(Outcome::Invitation),
+        Command::Reissue(reissuing) => invite::reissue(ctx, reissuing).await,
         Command::Handoff { name } => handoff::handoff(ctx, name).await.map(Outcome::Handoff),
         Command::Remove { name, agreement } => removed(ctx, name, agreement).await,
         Command::Catalogue => engine::catalogue(ctx).map(Outcome::Catalogue),

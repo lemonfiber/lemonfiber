@@ -187,7 +187,7 @@ pub const fn callable_by_a_key(command: &Command) -> bool {
 #[must_use]
 pub(crate) fn their_household(id: &str) -> Command {
     Command::Household {
-        member: Some(Whom::Named(id.to_owned())),
+        member: Some(Whom::Themselves(id.to_owned())),
     }
 }
 

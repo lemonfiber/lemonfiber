@@ -71,6 +71,7 @@ fn declared() -> Declared {
             parameters: Vec::new(),
             headers: Vec::new(),
             fields: Vec::new(),
+            known_at: Some("/session".to_owned()),
         },
         locations: Locations {
             stream: "{base}/items/{item}/bytes".to_owned(),

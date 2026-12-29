@@ -1,29 +1,19 @@
-//! The operator never sets or sends anybody else's password, held to the traffic.
+//! The operator never learns anybody else's password, held to the traffic.
 //!
-//! An invitation is an account with **no password on it**. That emptiness is the
-//! whole mechanism: the person invited sets the first one themselves, at the media
-//! server, and it is never anywhere the operator could read it. So there is no
-//! moment where somebody chooses a password for somebody else, and none where one
-//! travels in a message that has to be passed on.
-//!
-//! That is true today by there being nothing to make it false. What makes it
-//! structural is that there is nowhere to put one: the account is asked for by name
-//! and nothing else, and what comes back to be passed on has no field it could be
-//! carried in.
+//! An invited account holds **a random password nobody is told**, and its person chooses
+//! their own behind a link. The random one is sent to the media server once, in the call
+//! that makes the account or resets it, and it is in nothing the operator is handed: not
+//! in the message to pass on, and not under any name in it. The one exception is a
+//! one-time code, which the operator has to ask for.
 //!
 //! **Not even this program's own password travels.** The media server's plugin holds
 //! the administrator's credential and is asked with a key of its own, and the request
 //! service is asked with its own key, so the credential lemonfiber minted and recorded
-//! for the media server's administrator is in nothing either command sends. The claim
-//! is checked against that recorded credential, over traffic that is shown to have
-//! made the account calls, so it cannot pass on an exchange that never ran.
+//! for the media server's administrator is in nothing either command sends.
 //!
-//! **A reset is held to the same claim, because it is the same claim.** Putting an
-//! account back to having no password is the one way somebody who lost theirs gets in
-//! again without the operator choosing one for them, so it is the invitation mechanism
-//! reused rather than a second path with a second promise. Every assertion here runs
-//! over both commands for that reason: a password could only reappear by one of them
-//! gaining somewhere to put it, and a guard that watched one would not see it.
+//! **A reset is held to the same claim, because it is the same claim.** Every assertion
+//! here runs over both commands for that reason: a guard that watched one would not see
+//! the other gain somewhere to put a password.
 //!
 //! Driven through `dispatch` rather than asserted about the source, because a sweep
 //! for the words the code uses would pass a password sent under a different spelling
@@ -32,7 +22,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Certificate, Member};
@@ -83,9 +73,9 @@ fn a_server_holding_nobody() -> Arc<Fake> {
 /// A context over the shipped stack, with the media server moved into its plugin and up,
 /// and a password recorded.
 fn context(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
-    media::keyed_in(
+    media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .clock(Arc::new(lemonfiber_adapters::System))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
@@ -112,13 +102,12 @@ fn both_ways_an_account_becomes_claimable() -> Vec<(Command, Arc<Fake>)> {
                 name: "ana".to_owned(),
                 allowance: Allowance::default(),
                 confirm: true,
+                with_code: false,
             }),
             a_server_holding_nobody(),
         ),
         (
-            Command::Reissue {
-                name: "ana".to_owned(),
-            },
+            Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
             a_server_holding_a_claimed_account(),
         ),
     ]
@@ -154,6 +143,7 @@ async fn offering(scratch: &str) -> (Vec<Request>, Option<Outcome>) {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         a_server_holding_nobody(),
     )
@@ -176,34 +166,56 @@ async fn allowing(scratch: &str) -> (Vec<Request>, Option<Outcome>) {
                 unrated: None,
             },
             confirm: true,
+            with_code: false,
         }),
         a_server_holding_nobody(),
     )
     .await
 }
 
-/// The account is asked for by name, and there is nothing else in the request.
-///
-/// A password added here would be the operator choosing one for somebody else — the
-/// exact thing the requirement forbids — so the body is asserted whole rather than
-/// searched for what it should not contain. An added field fails this either way.
-#[tokio::test]
-async fn the_account_is_asked_for_by_name_and_nothing_else() {
-    let (sent, _) = offering("by-name").await;
-
-    assert_eq!(
-        media::asked(&sent, "invite"),
-        [serde_json::json!({ "name": "ana" })],
-        "an empty list means no account was asked for and nothing here was read; \
-         anything beside the name means the operator sent something about how \
-         somebody else signs in"
+/// The random password in the one call of `operation`, whose body holds it beside `named` and
+/// nothing else.
+fn sent_once(sent: &[Request], operation: &str, named: serde_json::Value) -> String {
+    let asked = media::asked(sent, operation);
+    let password = asked
+        .first()
+        .and_then(|body| body.get("password"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let mut whole = named;
+    if let Some(fields) = whole.as_object_mut() {
+        fields.insert("password".to_owned(), password.clone().into());
+    }
+    assert_eq!(asked, [whole], "{operation} was asked for something else");
+    assert!(
+        password.len() == 64 && password.bytes().all(|digit| digit.is_ascii_hexdigit()),
+        "{operation} was sent no random password"
     );
+    password
 }
 
-/// No password leaves at all, not even this program's own — whichever command was asked
-/// for.
+/// Everything the operator is handed by `made`, as a surface reads it.
+fn handed(made: Option<Outcome>) -> String {
+    made.and_then(|outcome| outcome.envelope().to_json())
+        .unwrap_or_default()
+}
+
+/// The account is made with a random password, and the operator is not told it.
 #[tokio::test]
-async fn no_password_travels_not_even_this_program_s_own() {
+async fn an_account_is_made_with_a_password_the_operator_is_not_told() {
+    let (sent, made) = offering("by-name").await;
+
+    let password = sent_once(&sent, "invite", serde_json::json!({ "name": "ana" }));
+
+    let handed = handed(made);
+    assert!(handed.contains(r#""kind":"invitation""#));
+    assert!(!handed.contains(&password), "the operator was told it");
+}
+
+/// This program's own password never travels, whichever command was asked for.
+#[tokio::test]
+async fn this_program_s_own_password_never_travels() {
     let both = both_ways_an_account_becomes_claimable();
     assert_eq!(
         both.len(),
@@ -228,7 +240,7 @@ async fn no_password_travels_not_even_this_program_s_own() {
 /// which is the failure this exists to catch, arriving by the back door.
 fn no_password_left(which: &str, sent: &[Request]) {
     assert!(
-        ["invite", "unclaim"]
+        ["invite", "reset"]
             .iter()
             .any(|operation| !media::asked(sent, operation).is_empty()),
         "{which} asked the media server for no account, so this proves nothing about \
@@ -303,31 +315,22 @@ async fn what_is_passed_on_carries_no_password() {
     );
 }
 
-/// A reset asks for one, and there is nothing else in the request.
-///
-/// The mirror of the account-creation body above, and the reason the promise holds for
-/// somebody who lost their password rather than only for somebody new. The body is
-/// asserted **whole**: a password added here would be the operator choosing the next
-/// one, and a search for what should not be present would pass anything spelled
-/// differently.
+/// A reset sets another random password, and the operator is not told that one either.
 #[tokio::test]
-async fn a_reset_asks_for_one_and_sends_nothing_else() {
-    let (sent, _) = driving(
+async fn a_reset_sets_a_password_the_operator_is_not_told() {
+    let (sent, made) = driving(
         "reset-body",
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         a_server_holding_a_claimed_account(),
     )
     .await;
 
-    assert_eq!(
-        media::asked(&sent, "unclaim"),
-        [serde_json::json!({ "id": "9" })],
-        "an empty list means no reset was asked for and nothing here was read; anything \
-         beside the account means the operator sent something about how somebody else \
-         signs in"
-    );
+    let named = serde_json::json!({ "id": "9", "owed": false });
+    let password = sent_once(&sent, "reset", named);
+
+    let handed = handed(made);
+    assert!(handed.contains(r#""kind":"invitation""#));
+    assert!(!handed.contains(&password), "the operator was told it");
 }
 
 /// What a reset hands back is an invitation, carrying no password either.
@@ -340,9 +343,7 @@ async fn a_reset_asks_for_one_and_sends_nothing_else() {
 async fn what_a_reset_passes_on_is_an_invitation_with_no_password_in_it() {
     let (_, made) = driving(
         "reset-passed-on",
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         a_server_holding_a_claimed_account(),
     )
     .await;

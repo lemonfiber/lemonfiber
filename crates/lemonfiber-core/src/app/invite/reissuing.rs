@@ -1,112 +1,187 @@
-//! Making an account claimable again, once somebody has lost the way into it.
+//! Giving somebody who has an account a new way in to it.
 //!
-//! Apart from the offer itself because it answers a different question. [`super`] decides
-//! who has an account; this decides that somebody who has one may set its password again —
-//! and it reaches for the same message, because after a reset the thing to send *is* an
-//! invitation.
-//!
-//! **The operator cannot learn what is chosen next.** The call carries a flag rather than
-//! a value, so there is nowhere to put a password even in error, and the account goes back
-//! to having none at all until whoever holds it sets one at the media server.
+//! The account holds a random password nobody is told from the moment this is asked, so every
+//! earlier one is worthless and every session it had is over; what comes back is the
+//! invitation to send, with a new personal link. Another administrator of the media server is
+//! the exception: nobody becomes an administrator by holding a link, so theirs is shown to the
+//! operator once, on the command line.
 
-use crate::app::Ctx;
+use lemonfiber_contract::capabilities::identity::source;
+
+use super::{declining, handing, reaching, renewing, Reaching};
+use crate::accesses::OnRecord;
+use crate::app::{Ctx, Outcome, Reissuing};
+use crate::error::Problem;
 use crate::invitation::HOURS_TO_CLAIM;
-use crate::model::{Invitation, InvitationStanding, Linked};
+use crate::model::{
+    Invitation, InvitationEntry, InvitationStanding, Linked, ResetSignedOut, SignedOutHow,
+    SignedOutOf,
+};
+use crate::ports::service::Member;
 
-use super::standing::Held;
-use super::{reaching, Reaching};
+mod administering;
+mod losing;
+mod refusals;
 
-/// Make somebody's account claimable again, and hand back the invitation to send them.
+pub(super) use refusals::would_not_reissue;
+use refusals::{at_the_terminal, itself, nobody_here, unreadable};
+
+/// Give somebody a new way in to the account they have, and hand back what to send them.
 ///
-/// **A reset here is not a password chosen for somebody.** The account goes back to
-/// having none at all — the state an invitation leaves it in — so whoever holds it sets
-/// the next first password themselves, at the media server, where the operator cannot
-/// read it. The call that does it carries a flag and not a password, so there is nowhere
-/// to put one even in error.
-///
-/// What comes back is an [`Invitation`] rather than a report of its own, because after
-/// this the thing to send *is* an invitation: the same address, the same code, the same
-/// line about setting a password. A second shape here would be a second account of one
-/// message, and the two would drift.
+/// Asked for a lost device, everybody is signed out of the request service too: it can end no
+/// one person's sessions, so that is said first and done only once it is agreed to.
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`](crate::error::Problem) where the record of offers cannot be read,
-/// where the stack has no media server, where it will not answer, where nobody is named, where nobody by that name is here,
-/// where the account named administers the server, or where the reset could not be
-/// dated or the account switched back on.
-pub(crate) async fn reissue(
-    ctx: &Ctx,
-    name: String,
-) -> Result<Invitation, Box<crate::error::Problem>> {
-    let name = name.trim().to_owned();
+/// Returns a [`Problem`] where what is kept of offers and accounts cannot be read or written,
+/// where the stack has no media server or it will not answer, where nobody is named or nobody
+/// by that name is here, where the account is the one lemonfiber signs in as, where another
+/// administrator's is asked for anywhere but at the command line, where nothing serves the page
+/// a new password is chosen on, and where the media server would not take the reset. Each but
+/// the last comes before anything is changed.
+pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<Problem>> {
+    let name = asked.name.trim().to_owned();
     let Reaching {
         server,
         reachable,
         manifest,
     } = reaching(ctx, &name).await?;
     let server = server.as_ref();
-
-    let offers = crate::invitation::on_record(ctx)?;
-    let Ok(household) = server.household().await else {
+    if crate::app::members::is_lemonfibers_own(&name) {
+        return Err(Box::new(itself(&name)));
+    }
+    let held = super::standing::held(ctx, server).await?;
+    let Some(household) = &held.household else {
         return Err(Box::new(unreadable()));
     };
-    let asked = name.to_lowercase();
-    let Some(member) = household
+    let wanted = name.to_lowercase();
+    let member = household
         .iter()
-        .find(|member| member.name.to_lowercase() == asked)
+        .find(|member| member.name.to_lowercase() == wanted)
         .cloned()
-    else {
-        return Err(Box::new(nobody_here(&name)));
+        .ok_or_else(|| Box::new(nobody_here(&name)))?;
+    let owed = match crate::accesses::on_record(ctx) {
+        OnRecord::Unreadable(problem) => return Err(problem),
+        held => held.of(&member.id).and_then(|access| access.owed),
     };
-    // Refused for the same reason a removal refuses it: this is the account the program
-    // signs in as, and taking its password away would leave nothing to sign in with.
-    if member.access.administrator {
-        return Err(Box::new(runs_the_server(&member.name)));
+    let rehearsed = ctx.dry_run || (asked.lost && !asked.confirm);
+    if member.access.administrator || owed.is_some() {
+        if !asked.at_the_terminal {
+            return Err(Box::new(at_the_terminal(&member.name)));
+        }
+        super::speaks_passwords(ctx, &manifest)?;
+        let reset = administering::Reset {
+            server,
+            manifest: &manifest,
+            member,
+            owed,
+            lost: asked.lost,
+        };
+        return reset
+            .run(ctx, rehearsed)
+            .await
+            .map(Outcome::AdministratorReset);
     }
 
-    if ctx.dry_run {
-        return Ok(renewed(member.name, reachable, true));
+    let page = super::served(ctx, &manifest).await?;
+    if rehearsed {
+        let entry = InvitationEntry {
+            with_code: asked.with_code,
+            signed_out: would_sign_out(ctx, &manifest, asked.lost),
+            ..InvitationEntry::default()
+        };
+        return Ok(Outcome::Invitation(renewed(
+            member.name,
+            reachable,
+            (true, entry),
+        )));
     }
-    // Dated before the password comes off, so an account is never left claimable with
-    // nothing to say when its window closes — which no sweep would ever take back.
-    let held = Held {
-        offers,
-        household: Some(household),
-        spent: crate::invitation::Spent::default(),
-        standing: std::collections::BTreeSet::new(),
+    let drawn = handing::drawn(ctx, asked.with_code)?;
+    let opening = (&page, &drawn);
+    crate::screening::leaving(ctx, &manifest, &member.id).await;
+    let secret = renewing::renewed(ctx, server, &held, &member, None, opening).await?;
+    crate::screening::grants::forgotten(ctx, &member.id);
+    let joining = super::joining::carrying(ctx, &member, Some(&secret)).await;
+    let entry = InvitationEntry {
+        signed_out: signed_out(ctx, &manifest, asked.lost).await,
+        ..super::entered(opening, &secret)
     };
-    if !super::offering::recorded_now(ctx, &held, &member) {
-        return Err(Box::new(super::offering::unrecorded(&member.name)));
-    }
-    if server.unclaim(&member.id).await.is_err() {
-        return Err(Box::new(would_not_reissue(&member.name)));
-    }
-    // Switched back on after the password comes off, and never before: an account locked
-    // by wrong guesses, or switched off when its last window closed, is one its person
-    // cannot sign in to until this is written — and switched on first, it would open to
-    // the old password for as long as the reset took.
-    super::offering::guarded(server, &member, None, false).await?;
-    // A new decline address with the new offer: the old token went with the old record,
-    // so a refusal of it no longer reads as this account's standing.
-    let decline = super::declining::issued(ctx, &manifest, server, &member).await;
-    let joining = super::joining::joining(ctx, &member, InvitationStanding::Reset).await;
-    Ok(Invitation {
-        decline,
+    Ok(Outcome::Invitation(Invitation {
         join: joining.join,
         unjoinable: joining.unjoinable,
-        ..renewed(member.name, reachable, false)
-    })
+        ..renewed(member.name, reachable, (false, entry))
+    }))
 }
-/// The invitation a reissue account is sent with.
+
+/// Where a reset that went through signed its person out, everybody of the request service too
+/// where a device is `lost`.
+async fn signed_out(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    lost: bool,
+) -> Vec<ResetSignedOut> {
+    let mut places = here(ctx, manifest);
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let Some(filler) = crate::app::targets::request_service(&fillers) else {
+        return places;
+    };
+    places.push(if lost {
+        losing::ended(ctx, &fillers, filler).await
+    } else {
+        losing::left(fillers.fronted_by(filler).unwrap_or(filler))
+    });
+    places
+}
+
+/// What [`signed_out`] would answer, before anything is done.
+fn would_sign_out(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    lost: bool,
+) -> Vec<ResetSignedOut> {
+    let mut places = here(ctx, manifest);
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    if let Some(filler) = crate::app::targets::request_service(&fillers) {
+        let served = fillers.fronted_by(filler).unwrap_or(filler);
+        places.push(if lost {
+            losing::would_end(filler, served)
+        } else {
+            losing::left(served)
+        });
+    }
+    places
+}
+
+/// The two places a reset always signs its person out of: the media server, and lemonfiber,
+/// which asks the media server on their own session.
+fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<ResetSignedOut> {
+    let server = crate::app::targets::server_named(ctx, manifest)
+        .unwrap_or_else(|| "the media server".to_owned());
+    vec![
+        ResetSignedOut {
+            place: SignedOutOf::MediaServer,
+            how: SignedOutHow::SignedOut,
+            said: format!("Every device of theirs is signed out of {server}."),
+        },
+        ResetSignedOut {
+            place: SignedOutOf::Lemonfiber,
+            how: SignedOutHow::SignedOut,
+            said: "Every device of theirs is signed out of lemonfiber.".to_owned(),
+        },
+    ]
+}
+
+/// The invitation a reset account is sent with, `rehearsed` or not.
 ///
 /// `Reset` rather than `Made`, because what the person needs to hear is different: nobody
 /// is being invited, and the news is that the password they had has stopped working. The
-/// window is the offer's, and it is real — at the end of it the sweep switches this account
-/// off, keeping it for another reissue, rather than removing what somebody has watched on.
-/// That is why the message says what happens at the end of it rather than leaving the
-/// word "lapses" to carry it.
-fn renewed(name: String, reachable: crate::door::Address, rehearsed: bool) -> Invitation {
+/// window is the offer's: at the end of it the account is switched off, and kept for another
+/// reset rather than removed.
+fn renewed(
+    name: String,
+    reachable: crate::door::Address,
+    (rehearsed, entry): (bool, InvitationEntry),
+) -> Invitation {
     Invitation {
         name,
         address: reachable.url,
@@ -120,54 +195,10 @@ fn renewed(name: String, reachable: crate::door::Address, rehearsed: bool) -> In
         rehearsed,
         standing: InvitationStanding::Reset,
         // Whoever it is was already known to the request service, or was never known to
-        // it; taking a password away changes neither.
+        // it; a new password changes neither.
         linked: Linked::NotTried,
-        // A reset takes a password off an account whose access somebody already chose,
-        // and it changes none of it. Saying what that access is would be reporting a
-        // setting this run did not make, on a message about a password.
+        // A reset changes none of the access somebody already chose for the account.
         applied: None,
-        entry: crate::model::InvitationEntry::default(),
+        entry,
     }
-}
-/// Said where the media server will not say who holds an account.
-fn unreadable() -> crate::error::Problem {
-    crate::error::Problem::new(
-        crate::error::codes::reissue::UNREADABLE,
-        "the media server would not say who holds an account, so nothing was reset",
-        "Making an account claimable again starts by finding it, and that read did not \
-         answer",
-        crate::error::Remedy::new("Check the media server is running, then run this again"),
-    )
-}
-/// Said where nobody by that name is in the household.
-fn nobody_here(name: &str) -> crate::error::Problem {
-    crate::error::Problem::new(
-        crate::error::codes::reissue::NOBODY_HERE,
-        format!("nobody called {name} is in this household"),
-        "Nothing was reset. The name has to match an account the media server holds, \
-         though not its capitalisation",
-        crate::error::Remedy::new("Run lemonfiber household to see who is here"),
-    )
-}
-/// Said where the account named administers the server.
-fn runs_the_server(name: &str) -> crate::error::Problem {
-    crate::error::Problem::new(
-        crate::error::codes::reissue::RUNS_THE_SERVER,
-        format!("{name} administers the media server, so its password is not one to reset"),
-        "This is the account lemonfiber signs in as, and taking its password away would \
-         leave nothing to sign in with",
-        crate::error::Remedy::new(
-            "Reset a household member instead; to change the administrator's own \
-             password, do it in the media server's settings",
-        ),
-    )
-}
-/// Said where the media server refused to make the account claimable again.
-fn would_not_reissue(name: &str) -> crate::error::Problem {
-    crate::error::Problem::new(
-        crate::error::codes::reissue::WOULD_NOT_REISSUE,
-        format!("the media server would not reset {name}'s password, so nothing changed"),
-        "Their existing password still works and the account is untouched",
-        crate::error::Remedy::new("Check the media server is running, then run this again"),
-    )
 }

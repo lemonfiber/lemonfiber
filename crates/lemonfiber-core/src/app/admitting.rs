@@ -6,6 +6,7 @@
 mod answer;
 mod attempts;
 mod caller;
+mod claiming;
 mod coded;
 mod household;
 mod keyring;

@@ -15,6 +15,9 @@ use crate::error::Problem;
 use crate::instant::Instant;
 use crate::ports::service::{ClaimedAt, Member, PasswordsChanged};
 
+pub(crate) mod judging;
+pub(crate) mod trying;
+
 /// Every account something is recorded of.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,13 +86,16 @@ impl From<ClaimedAt> for Way {
 }
 
 /// One try of the doctor's to sign in to an account without a password.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tried {
     /// When.
     pub at: Instant,
     /// What it came to.
     pub answered: Answered,
+    /// Why it told nothing, where it did not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub because: Option<String>,
     /// The last sign-in the media server named before the try, which leaves one of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_in_before: Option<Instant>,
@@ -124,6 +130,17 @@ pub enum OnRecord {
     Unreadable(Box<Problem>),
     /// What it holds.
     Read(Accesses),
+}
+
+impl OnRecord {
+    /// What is recorded of the account the media server files as `id`, where that can be read.
+    #[must_use]
+    pub fn of(&self, id: &str) -> Option<&Access> {
+        match self {
+            Self::Read(held) => held.accounts.get(id),
+            Self::Missing | Self::Unreadable(_) => None,
+        }
+    }
 }
 
 /// The record's file, or that there is none.
@@ -167,6 +184,24 @@ pub fn noted(
     })
 }
 
+/// Put this machine's record from its configuration directory `config` in place of the one a
+/// backup staged at `staged` holds, before anything of the backup is put back. Where this
+/// machine has none, the backup's stays.
+///
+/// What was chosen, reset and tried since the backup was made is only on this machine, and the
+/// record is kept as it is, also where it does not read as one.
+///
+/// # Errors
+///
+/// Where this machine's is there and cannot be read, or the staged one cannot be replaced.
+pub fn kept_over(config: &std::path::Path, staged: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::read(config.join(RECORD)) {
+        Ok(ours) => lemonfiber_platform::fs::write_owner_only(&staged.join(RECORD), &ours),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// Whether somebody took up what an account was offered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TakenUp {
@@ -182,15 +217,45 @@ pub enum TakenUp {
 /// from whose password the media server says was changed since, where it could be asked.
 ///
 /// Never from [`Member::claimed`]: a media server that keeps a password on every account
-/// answers that for everybody.
+/// answers that for everybody. `offered` is no earlier than the password the offer itself gave
+/// the account, so any change after it is somebody's own. That nobody took it up is said only
+/// where the media server's record reaches back to the offer and names no change since.
 #[must_use]
-pub const fn taken_up(
-    _member: &Member,
-    _offered: Instant,
-    _held: &OnRecord,
-    _changed: Option<&PasswordsChanged>,
+pub fn taken_up(
+    member: &Member,
+    offered: Instant,
+    held: &OnRecord,
+    changed: Option<&PasswordsChanged>,
 ) -> TakenUp {
-    TakenUp::NotKnown
+    let chosen = held.of(&member.id).and_then(|access| access.chosen);
+    let chosen = chosen.filter(|chosen| chosen.at >= offered);
+    if let Some(chosen) = chosen.filter(|chosen| chosen.finished) {
+        return TakenUp::Yes(chosen);
+    }
+    let theirs: Vec<Option<Instant>> = changed
+        .into_iter()
+        .flat_map(|record| &record.changed)
+        .filter(|one| one.member == member.id)
+        .map(|one| one.at)
+        .collect();
+    let latest = theirs.iter().flatten().max().copied();
+    if let Some(at) = latest.filter(|at| *at > offered) {
+        let by = chosen.map_or(Way::MediaServer, |begun| begun.by);
+        return TakenUp::Yes(Chosen {
+            at,
+            by,
+            finished: true,
+        });
+    }
+    if let Some(begun) = chosen {
+        return TakenUp::Yes(begun);
+    }
+    let whole = changed.is_some_and(|record| record.reaches_back) && !theirs.contains(&None);
+    if whole && !matches!(held, OnRecord::Unreadable(_)) {
+        TakenUp::No
+    } else {
+        TakenUp::NotKnown
+    }
 }
 
 #[cfg(test)]

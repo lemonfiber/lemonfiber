@@ -30,6 +30,13 @@ jobs:
       - name: Check
         if: always()
         run: cargo check --all-targets --workspace --keep-going
+      - name: The crates an adapter pins, without what only tests pull in
+        if: always()
+        run: |
+          for one in ports contract adapter-kit fixtures plugin pinned; do
+            cargo check --lib -p "lemonfiber-$one" || red=1
+          done
+          exit "${red:-0}"
       - name: Clippy
         if: always()
         run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
@@ -65,6 +72,11 @@ jobs:
       - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
         with:
           tool: cargo-llvm-cov,cargo-nextest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: contract
+      - name: The contract files as the build makes them
+        run: if [ -s contract.patch ]; then git apply contract.patch; fi; rm -f contract.patch
       - name: Room
         run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
       - name: Tests

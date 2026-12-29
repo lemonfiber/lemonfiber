@@ -1,21 +1,20 @@
-//! The decline address an invitation carries, and the invitations the decline service
-//! acts on.
+//! The page an invitation is answered on, and the invitations the service behind it acts on.
 //!
-//! Where the stack runs the decline service, every offer gets a token of its own. The
-//! token goes out once, in the decline address, and this program keeps only its hash:
-//! in the offer record, and in the invitations it hands the service over
-//! `invite.decline`. Offering the same person again mints a new token, so an older
-//! address stops declining anything.
+//! The service is handed each invitation as the hash of its secret, with the password its
+//! account holds sealed under that secret. The secret itself goes out once, in the links, and
+//! is kept nowhere: offering the same person again mints another, so an older link opens
+//! nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::invite::decline;
-use lemonfiber_sidecar::TokenHash;
 
 use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
-use crate::invitation::{Offers, RECORD};
+use crate::error::{codes, Problem, Remedy};
+use crate::invitation::{on_record, Offers};
+use crate::ports::http::{Method, Request};
 use crate::ports::service::{
     Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
 };
@@ -24,9 +23,11 @@ use crate::wiring::Fillers;
 /// The decline service's id in the stack manifest.
 pub(crate) const SERVICE: &str = "decline";
 
-/// How many random bytes back an offer's decline or claim token: 128 bits, held only as
-/// a hash.
-const TOKEN_BYTES: usize = 16;
+/// The minor of `invite.decline` an invitation carries its sealed password from.
+const LINKS_FROM: u32 = 1;
+
+/// How long the page's own address may take to answer over HTTPS.
+const ANSWERS_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The decline service, where the stack runs one.
 pub(crate) fn service(
@@ -35,41 +36,30 @@ pub(crate) fn service(
     services.iter().find(|service| service.id == SERVICE)
 }
 
-/// A new token for one offer, or none where the randomness could not be had.
-pub(super) fn minted(ctx: &Ctx) -> Option<String> {
-    ctx.seams
-        .random
-        .bytes(TOKEN_BYTES)
-        .map(|bytes| crate::secret::render(&bytes))
-}
-
-/// The invitations the decline service may act on, from the offers still out.
+/// The invitations the service acts on, from the offers still out.
 ///
-/// An offer is in them where it carries a token and its account is still an unclaimed
-/// member of the household: a claimed account is no invitation, and one that is gone
-/// has nothing to decline.
+/// An offer is in them once its account holds the password it was offered with, for as long as
+/// `household` holds that account. Whether somebody took it up is the service's own record to
+/// tell, and never read from the account: a media server may call every one claimed.
 pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations {
     Invitations {
-        // The pinned media server says whether an account has a password.
-        claimed: Claimed::HasPassword,
+        claimed: Claimed::OwnWrites,
         invitations: offers
             .iter()
             .filter_map(|(id, offer)| {
-                let member = household
-                    .iter()
-                    .find(|member| &member.id == id && !member.claimed)?;
+                let member = household.iter().find(|member| &member.id == id)?;
                 Some(Declinable {
-                    token: offer.decline.as_ref()?.as_str().to_owned(),
+                    token: offer.claim.as_ref()?.as_str().to_owned(),
                     account: id.clone(),
                     name: member.name.clone(),
                     issued: offer.offered.seconds(),
                     lapses: offer.lapses.seconds(),
-                    sealed: None,
-                    code: false,
+                    sealed: Some(offer.sealed.clone()?),
+                    code: offer.code,
                 })
             })
             .collect(),
-        least: None,
+        least: u32::try_from(crate::admission::LEAST).ok(),
     }
 }
 
@@ -120,7 +110,7 @@ pub(crate) async fn here(ctx: &Ctx) -> Option<Arc<dyn Declining>> {
 /// Whether `offer`'s token is the one `hash` names.
 fn tokened(offer: &crate::invitation::Offer, hash: &str) -> bool {
     offer
-        .decline
+        .claim
         .as_ref()
         .is_some_and(|token| token.as_str() == hash)
 }
@@ -162,84 +152,209 @@ fn removed(offers: &Offers, lapses: &[Lapsed]) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Put `token`'s hash on `member`'s offer, which must already be recorded.
-fn with_token(offers: &mut Offers, member: &str, token: &str) -> Option<()> {
-    offers.get_mut(member)?.decline = Some(TokenHash::of(token));
-    Some(())
+/// Where an invitation is answered: the service behind the page, and the page's address.
+pub(super) struct Page {
+    /// The service that answers it.
+    declining: Arc<dyn Declining>,
+    /// The page's address, [`TOKEN`] where an invitation's secret goes.
+    address: String,
+    /// Whether what is typed on it is encrypted on its way.
+    pub(super) encrypted: bool,
 }
 
-/// The decline address for `token`: the household's address for the service's port, and
-/// the page the service says it declines an invitation on.
-pub(super) async fn address(
+impl Page {
+    /// The personal link `secret` opens.
+    pub(super) fn link(&self, secret: &str) -> String {
+        self.address.replace(TOKEN, secret)
+    }
+
+    /// The service that answers it.
+    pub(super) fn service(&self) -> &dyn Declining {
+        self.declining.as_ref()
+    }
+}
+
+/// Where a page's path holds an invitation's secret.
+const TOKEN: &str = "{token}";
+
+/// Where an invitation is answered, read before anything is made or reset.
+///
+/// Under the household's own name where that name answers over HTTPS with a certificate every
+/// phone trusts, and otherwise at the address this machine hands the household for the
+/// service's port.
+///
+/// # Errors
+///
+/// Where nothing serves such a page, where what does cannot be asked or speaks a contract from
+/// before it, where it has no address the household could arrive at, and where that address
+/// only sends a browser on to another.
+pub(super) async fn page(
     ctx: &Ctx,
-    service: &lemonfiber_manifest::Service,
-    declining: &dyn Declining,
-    token: &str,
-) -> Option<String> {
-    let page = declining.page().await.ok()?;
-    let page = page.strip_prefix('/').filter(|page| page.contains(TOKEN))?;
-    let reachable = super::household_address(ctx, service.port?).await?;
-    Some(format!(
-        "{}/{}",
-        reachable.url.trim_end_matches('/'),
-        page.replace(TOKEN, token)
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<Page, Box<Problem>> {
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let unserved = || Box::new(unanswerable());
+    let (filler, _) = fillers.filling(decline::CAPABILITY).ok_or_else(unserved)?;
+    let minor = filler.declares(decline::CAPABILITY, decline::MAJOR);
+    if minor.is_some_and(|minor| minor < LINKS_FROM) {
+        return Err(Box::new(before_links(&filler.name)));
+    }
+    let declining = asked(ctx, &fillers).await.ok_or_else(unserved)?;
+    let path = declining.page().await.map_err(|_| unserved())?;
+    if !path.starts_with('/') || !path.contains(TOKEN) {
+        return Err(unserved());
+    }
+    if let Some(named) = under_the_households_name(ctx, &filler.id).await {
+        return Ok(Page {
+            declining,
+            address: format!("{named}{path}"),
+            encrypted: true,
+        });
+    }
+    let port = filler.published.ok_or_else(unserved)?;
+    let reachable = super::household_address(ctx, port)
+        .await
+        .ok_or_else(|| Box::new(super::refusals::nowhere_to_send()))?;
+    let base = reachable.url.trim_end_matches('/');
+    if asked_for_health(ctx, base).await.is_some_and(sends_on) {
+        return Err(Box::new(sent_on(base)));
+    }
+    Ok(Page {
+        declining,
+        address: format!("{base}{path}"),
+        encrypted: false,
+    })
+}
+
+/// The address of `service` under the household's own domain, where it answers there over HTTPS
+/// with a certificate every phone trusts.
+///
+/// The transport asked judges a certificate by the public roots built into lemonfiber and the
+/// name asked for, never by what this machine was told to trust: a root the operator added here
+/// is on none of the household's phones, which would show a warning instead of the page.
+async fn under_the_households_name(ctx: &Ctx, service: &str) -> Option<String> {
+    let register = crate::app::plugins::read(ctx).ok()?;
+    let label = register
+        .installed()
+        .iter()
+        .flat_map(|plugin| &plugin.services)
+        .find(|placed| placed.service == service)?
+        .reached
+        .as_ref()?
+        .hostname()?;
+    let domain = crate::settings::household_domain(ctx);
+    let named = crate::door::proxied(label, Some(&domain))?.url;
+    let status = asked_for_health(ctx, &named).await?;
+    (200..300).contains(&status).then_some(named)
+}
+
+/// What the service at `base` answers its health check with, where it answers at all.
+async fn asked_for_health(ctx: &Ctx, base: &str) -> Option<u16> {
+    let request = Request {
+        method: Method::Get,
+        url: format!("{base}/health"),
+        headers: Vec::new(),
+        body: None,
+        pinned: None,
+        deadline: Some(ANSWERS_WITHIN),
+    };
+    let answered = ctx.seams.http.send(&request).await.ok()?;
+    Some(answered.status)
+}
+
+/// Whether `status` sends a browser on to another address.
+fn sends_on(status: u16) -> bool {
+    (300..400).contains(&status)
+}
+
+/// Said where the page's unencrypted address only sends a browser on to one no phone trusts.
+fn sent_on(address: &str) -> Problem {
+    Problem::new(
+        codes::invite::SENT_ON,
+        format!(
+            "the page somebody chooses their password on would open for nobody: {address} only \
+             sends a browser on to another address, whose certificate phones do not trust"
+        ),
+        "Nothing was made or reset. A phone that trusts no certificate there shows a warning \
+         that covers the page",
+        Remedy::new(
+            "Give the proxy a certificate from a public authority for the household's domain, or \
+             let it serve this address without sending browsers on. Then run this again",
+        ),
+    )
+}
+
+/// Said where nothing serves the page an invitation is answered on.
+fn unanswerable() -> Problem {
+    Problem::new(
+        codes::invite::UNANSWERABLE,
+        "nothing in this stack serves the page somebody chooses their password on, so nothing \
+         was made or reset",
+        "Whoever is invited opens a page of the stack's own to choose their password or decline, \
+         and without it they could not get in",
+        Remedy::new("Install the decline service, then run this again")
+            .with_detail("lemonfiber plugin install decline"),
+    )
+    .or_try(Remedy::new(
+        "Where it is installed, see whether it is running with lemonfiber status",
     ))
 }
 
-/// Where a decline page's path holds the token.
-const TOKEN: &str = "{token}";
+/// Said where the plugin of the service `name` is from before personal links.
+pub(super) fn before_links(name: &str) -> Problem {
+    Problem::new(
+        codes::invite::BEFORE_LINKS,
+        format!(
+            "{name}'s plugin is from before personal links, so nothing was made or reset with it"
+        ),
+        "An invited account starts with a password nobody is told, and this version of the \
+         plugin cannot give or carry one",
+        Remedy::new(format!("Update {name}'s plugin, then run this again"))
+            .with_detail("lemonfiber plugin update <plugin>"),
+    )
+}
 
-/// Give the offer just recorded for `member` a decline token, and say where it declines.
-///
-/// Nothing where the stack runs no decline service, where the person is already in the
-/// household, or where any step could not be taken: the token is recorded on the offer
-/// first, then the table is handed over, then the address is made, and an invitation goes
-/// out without a decline address rather than with one that declines nothing.
-pub(super) async fn issued(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    server: &dyn Household,
-    member: &Member,
-) -> Option<String> {
-    let service = service(&manifest.services)?;
-    let declining = asked(ctx, &crate::app::targets::fillers_here(ctx, manifest)).await?;
-    let token = minted(ctx)?;
-    let mut tokened = None;
-    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
-        tokened = with_token(offers, &member.id, &token);
-    })
-    .ok()?;
-    tokened?;
-    handed_over(ctx, server, declining.as_ref(), member).await?;
-    address(ctx, service, declining.as_ref(), &token).await
+/// Said where the service that answers invitations did not take the one for `name`.
+pub(super) fn not_handed_over(name: &str) -> Problem {
+    Problem::new(
+        codes::invite::NOT_HANDED_OVER,
+        format!(
+            "the service that answers invitations did not take {name}'s, so its link would open \
+             nothing"
+        ),
+        "Nobody can sign in to the account until it is offered again: it holds a password nobody \
+         was told",
+        Remedy::new("See whether the decline service is running, then run this again")
+            .with_detail("lemonfiber status"),
+    )
 }
 
 /// How many times the invitations are handed over while the record keeps changing.
 const HANDED_OVER_AT_MOST: usize = 3;
 
-/// Hand the decline service every invitation on record, `member`'s included, or nothing
-/// where the household cannot be read: the service acts on what it is handed alone, so a
-/// table made without the household would have it forget every other invitation.
+/// Hand the service behind `page` every invitation on record, `member`'s included, or nothing
+/// where the household or the record cannot be read: the service acts on what it is handed
+/// alone, so a table made without either would have it forget every other invitation.
 ///
 /// Handed over again where the record changed meanwhile, so of two offers made at once the
 /// table handed over last names both.
-async fn handed_over(
+pub(super) async fn handed_over(
     ctx: &Ctx,
     server: &dyn Household,
-    declining: &dyn Declining,
+    page: &Page,
     member: &Member,
 ) -> Option<()> {
     for _ in 0..HANDED_OVER_AT_MOST {
-        let offers: Offers = crate::app::record::beside(ctx, RECORD);
+        let offers = on_record(ctx).ok()?;
         let mut household = server.household().await.ok()?;
         if !household.iter().any(|held| held.id == member.id) {
             household.push(member.clone());
         }
-        declining
+        page.declining
             .apply_invitations(&invitations(&offers, &household))
             .await
             .ok()?;
-        if crate::app::record::beside::<Offers>(ctx, RECORD) == offers {
+        if on_record(ctx).ok()? == offers {
             break;
         }
     }

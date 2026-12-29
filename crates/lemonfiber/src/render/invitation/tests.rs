@@ -2,7 +2,9 @@ use super::invitation;
 use crate::render::fixtures::drawn_under;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::asking::Policy;
-use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked, StuckReport};
+use lemonfiber_core::model::{
+    Applied, Invitation, InvitationEntry, InvitationStanding, Linked, StuckReport,
+};
 use lemonfiber_core::ports::service::Unrated;
 
 fn offered(withdrawn: Vec<String>) -> Invitation {
@@ -19,7 +21,7 @@ fn offered(withdrawn: Vec<String>) -> Invitation {
         rehearsed: false,
         standing: InvitationStanding::Made,
         linked: Linked::Made,
-        entry: lemonfiber_core::model::InvitationEntry::default(),
+        entry: InvitationEntry::default(),
         applied: None,
     }
 }
@@ -73,7 +75,7 @@ fn reset() -> Invitation {
 /// Both halves matter and neither is obvious from the other. The first is what the
 /// operator is about to be asked — why the old password does not open it. The second
 /// is the consequence they have to be able to pass on: this window ends in the
-/// account being **switched off** until the operator reissues it, and unlike an
+/// account being **switched off** until the operator does it again, and unlike an
 /// invitation nobody took up, that account is one somebody has watched on. "Lapses" is
 /// not a strong enough word for that, so this view does not use it here.
 #[test]
@@ -85,11 +87,11 @@ fn a_reset_says_what_stopped_working_and_what_leaving_it_costs() {
         "a reset did not say the thing the person will ask about: {said}"
     );
     assert!(
-        said.contains("48 hours") && said.contains("switched off until you reissue it"),
+        said.contains("48 hours") && said.contains("switched off until you do this again"),
         "a reset did not say the window or what happens at the end of it: {said}"
     );
     assert!(
-        said.contains("set a password"),
+        said.contains("the password they choose"),
         "a reset left out how to claim the account again: {said}"
     );
     assert!(
@@ -98,16 +100,19 @@ fn a_reset_says_what_stopped_working_and_what_leaving_it_costs() {
     );
 }
 
-/// An invitation still standing is that message again, not a refusal.
+/// An invitation still standing is a message to send again, not a refusal.
 ///
 /// Offering somebody twice is a thing operators do — the first message went
-/// unanswered, or they forgot — and what they want is the thing to send, which is
-/// exactly what was true the first time.
+/// unanswered, or they forgot — and what they want is the thing to send. Its link is a new
+/// one, so they are told that the one they sent first opens nothing.
 #[test]
 fn an_invitation_still_standing_is_handed_over_again() {
     let said = invitation(&waiting()).text();
 
-    assert!(said.contains("still stands"), "{said}");
+    assert!(
+        said.contains("already invited") && said.contains("an older one opens nothing"),
+        "{said}"
+    );
     assert!(said.contains("http://192.168.1.20:8096"), "{said}");
     assert!(
         said.contains('\u{2588}'),
@@ -123,19 +128,24 @@ fn somebody_already_in_the_house_is_asked_to_claim_nothing() {
 
     assert!(said.contains("already in the house"), "{said}");
     assert!(
-        !said.contains("set a password"),
+        !said.contains("password they choose"),
         "somebody already in was told to claim an account: {said}"
     );
     assert!(said.contains("To sign in from a browser, this:"), "{said}");
 }
 
-/// The join link is said after the address, and each address is offered as a code of
-/// its own, labelled, the join link's first.
+/// The personal link comes first, and each address is offered as a code of its own, labelled,
+/// in the order they are said.
 #[test]
-fn each_address_is_offered_as_a_labelled_code_the_join_link_first() {
+fn each_address_is_offered_as_a_labelled_code_the_personal_link_first() {
     let report = Invitation {
         join: Some("lemonfiber://join?address=x&name=ana&claim=c".to_owned()),
-        decline: Some("http://192.168.1.20:5056/decline/7f3c".to_owned()),
+        entry: InvitationEntry {
+            link: Some("http://192.168.1.20:5056/invitation/7f3c".to_owned()),
+            code: Some("bcdfghjkmn".to_owned()),
+            with_code: true,
+            ..InvitationEntry::default()
+        },
         ..offered(Vec::new())
     };
     let said = invitation(&report).text();
@@ -146,9 +156,9 @@ fn each_address_is_offered_as_a_labelled_code_the_join_link_first() {
         "{said}"
     );
     let order = [
+        at("To choose a password or decline, point their phone's camera at this:"),
         at("To open it in the app, point their phone's camera at this:"),
         at("To sign in from a browser, this:"),
-        at("To decline it, this:"),
     ];
     assert!(order.iter().all(Option::is_some), "{said}");
     assert!(order.is_sorted(), "{said}");
@@ -159,8 +169,8 @@ fn each_address_is_offered_as_a_labelled_code_the_join_link_first() {
         ),
         ("To sign in from a browser, this:", report.address.as_str()),
         (
-            "To decline it, this:",
-            "http://192.168.1.20:5056/decline/7f3c",
+            "To choose a password or decline, point their phone's camera at this:",
+            "http://192.168.1.20:5056/invitation/7f3c",
         ),
     ] {
         assert!(drawn_under(&said, label, text), "{label} {text} in {said}");
@@ -452,23 +462,17 @@ fn nothing_is_said_about_withdrawals_where_there_were_none() {
     );
 }
 
+/// A rehearsal mints no link, and says that one comes with the real run.
 #[test]
-fn a_decline_address_is_said_beside_the_address_to_send() {
-    let declinable = Invitation {
-        decline: Some("http://192.168.1.20:5056/decline/9f2c".to_owned()),
-        ..offered(Vec::new())
+fn a_rehearsal_says_the_link_comes_with_the_real_run() {
+    let said = invitation(&rehearsed(Vec::new())).text();
+    assert!(said.contains(super::NO_LINK_YET), "{said}");
+
+    let already = Invitation {
+        rehearsed: true,
+        ..joined()
     };
-
-    let said = invitation(&declinable).text();
-
-    assert!(said.contains("  If they would rather not, they can decline it here:\n  http://192.168.1.20:5056/decline/9f2c"));
-}
-
-#[test]
-fn without_a_decline_service_nothing_is_said_about_declining() {
-    let said = invitation(&offered(Vec::new())).text();
-
-    assert!(!said.contains("decline"));
+    assert!(!invitation(&already).text().contains(super::NO_LINK_YET));
 }
 
 /// What a narrowed member is offered, as a rehearsal hands it back.

@@ -1,17 +1,15 @@
 //! The join link an invitation carries, and the claim token it holds.
 //!
 //! The link is what the companion opens: the address, certificate and identifier pairing
-//! material names, the name to sign in as, when it lapses, and a claim token. The token
-//! goes out once, in the link, and this program keeps only its hash on the offer.
-
-use lemonfiber_sidecar::TokenHash;
+//! material names, the name to sign in as, when it lapses, and the invitation's secret, which
+//! is the one its personal link carries too. The secret goes out once, in the links, and this
+//! program keeps only its hash on the offer.
 
 use crate::app::Ctx;
 use crate::companion::Material;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::invitation::{Offers, HOURS_TO_CLAIM, RECORD};
-use crate::model::InvitationStanding;
+use crate::invitation::HOURS_TO_CLAIM;
 use crate::ports::service::Member;
 
 /// Where the companion opens an invitation.
@@ -26,50 +24,30 @@ pub(super) struct Joining {
     pub(super) unjoinable: Option<String>,
 }
 
-/// The join link for `member`, offered with `standing`, or why there is none.
+/// The secret of one invitation, and until when it opens anything.
+pub(super) struct Secret {
+    /// The secret itself, to go out in the invitation's links and nowhere else.
+    pub(super) value: String,
+    /// When the offer it is for lapses.
+    pub(super) until: Instant,
+}
+
+/// The join link for `member`, or why there is none.
 ///
-/// A claim token is minted and its hash recorded on the offer for every standing but
-/// `joined`, which has nothing to claim and is handed a link that only adds the house.
-pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStanding) -> Joining {
-    let material = match crate::companion::paired(ctx).await {
-        Ok(pairing) => pairing.material,
-        Err(problem) => return unjoinable(&problem),
+/// It carries the `secret` of their invitation. Somebody already in the household has none to
+/// claim with, and is handed a link that only adds the house.
+pub(super) async fn carrying(ctx: &Ctx, member: &Member, secret: Option<&Secret>) -> Joining {
+    let (expires, claim) = match secret {
+        None => (ctx.hours_ago(-HOURS_TO_CLAIM), None),
+        Some(secret) => (secret.until, Some(secret.value.as_str())),
     };
-    let ready = if standing == InvitationStanding::Joined {
-        Some((ctx.hours_ago(-HOURS_TO_CLAIM), None))
-    } else {
-        claimed(ctx, &member.id)
-    };
-    let Some((expires, claim)) = ready else {
-        return Joining {
-            join: None,
-            unjoinable: Some(UNREADIED.to_owned()),
-        };
-    };
-    Joining {
-        join: Some(written(&material, expires, &member.name, claim.as_deref())),
-        unjoinable: None,
+    match crate::companion::paired(ctx).await {
+        Ok(pairing) => Joining {
+            join: Some(written(&pairing.material, expires, &member.name, claim)),
+            unjoinable: None,
+        },
+        Err(problem) => unjoinable(&problem),
     }
-}
-
-/// Mint a claim token for the offer recorded on `member`, record its hash, and say when
-/// the offer lapses; nothing where any step could not be taken.
-fn claimed(ctx: &Ctx, member: &str) -> Option<(Instant, Option<String>)> {
-    let token = super::declining::minted(ctx)?;
-    let mut lapses = None;
-    crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
-        lapses = with_claim(offers, member, &token);
-    })
-    .ok()?;
-    lapses.map(|lapses| (lapses, Some(token)))
-}
-
-/// Put `token`'s hash on `member`'s offer, which must already be recorded, and say when that
-/// offer lapses.
-fn with_claim(offers: &mut Offers, member: &str, token: &str) -> Option<Instant> {
-    let offer = offers.get_mut(member)?;
-    offer.claim = Some(TokenHash::of(token));
-    Some(offer.lapses)
 }
 
 /// The link itself: [`JOIN`] and its parameters, in a fixed order, each percent-encoded.
@@ -97,10 +75,6 @@ fn unjoinable(problem: &Problem) -> Joining {
         )),
     }
 }
-
-/// Said where the claim token could not be minted or recorded.
-const UNREADIED: &str = "The app cannot be handed this invitation, because its claim could \
-                         not be written down. It can still be claimed at the sign-in address.";
 
 #[cfg(test)]
 mod tests;

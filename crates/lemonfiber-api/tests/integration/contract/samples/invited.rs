@@ -49,3 +49,16 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
         }),
     }
 }
+
+/// Another administrator given a new password, shown this once.
+pub(super) fn an_administrator_reset() -> lemonfiber_core::model::AdministratorReset {
+    lemonfiber_core::model::AdministratorReset {
+        name: "sam".to_owned(),
+        password: Some(lemonfiber_core::model::OncePassword::shown(
+            "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        )),
+        restored: false,
+        signed_out: an_invitation().entry.signed_out,
+        rehearsed: false,
+    }
+}

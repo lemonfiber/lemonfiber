@@ -1,0 +1,73 @@
+//! Giving an account that is already here a new password nobody is told.
+//!
+//! Every road that does it comes through here: an invitation offered again and a reset. What
+//! is about to happen is written down before the account is touched, so a run cut off half-way
+//! never leaves an account nobody can account for.
+
+use lemonfiber_contract::capabilities::identity::source;
+
+use super::declining::{handed_over, not_handed_over, Page};
+use super::handing::{self, Drawn};
+use super::joining::Secret;
+use super::offering;
+use super::standing::Held;
+use crate::app::Ctx;
+use crate::error::Problem;
+use crate::ports::service::{Allowed, Declining, LockStanding, Member};
+
+/// `member`'s account, holding what was `drawn` for it in place of any password it had, and
+/// allowed what is `allowed` where anything was chosen. The secret that opens it comes back.
+///
+/// Every session of theirs at the media server ends with it, and so does every one here, which
+/// asks the media server with it.
+///
+/// # Errors
+///
+/// Where it cannot be written down, and then nothing changed; where the media server will not
+/// take the password; and where the service that answers invitations did not take this one.
+pub(super) async fn renewed(
+    ctx: &Ctx,
+    server: &dyn source::Fills,
+    held: &Held,
+    member: &Member,
+    allowed: Option<&Allowed>,
+    (page, drawn): (&Page, &Drawn),
+) -> Result<Secret, Box<Problem>> {
+    let now = ctx.stamp();
+    crate::accesses::noted(ctx, member, &mut |access| access.reset = Some(now))?;
+    let began = offering::begun(ctx, held, member)
+        .ok_or_else(|| Box::new(super::refusals::would_not_renew(&member.name)))?;
+    lifted(server, Some(page.service()), member).await;
+    server
+        .reset(&member.id, drawn.password(), false)
+        .await
+        .map_err(|_| Box::new(super::reissuing::would_not_reissue(&member.name)))?;
+    offering::guarded(server, member, allowed, false).await?;
+    let secret = handing::finished(ctx, server, member, began, drawn).await?;
+    handed_over(ctx, server, page, member)
+        .await
+        .ok_or_else(|| Box::new(not_handed_over(&member.name)))?;
+    Ok(secret)
+}
+
+/// Lift the hold the `declining` service has on `member`, where it has one, so the password
+/// is given to the account as it is without it. A hold that cannot be read or lifted is left
+/// for the reset to meet.
+pub(super) async fn lifted(
+    server: &dyn source::Fills,
+    declining: Option<&dyn Declining>,
+    member: &Member,
+) {
+    let locks = match declining {
+        Some(declining) => declining.locks().await.map(|held| held.locks),
+        None => return,
+    };
+    let aside = locks.unwrap_or_default().into_iter().find_map(|lock| {
+        (lock.account == member.id && lock.standing == LockStanding::Held)
+            .then_some(lock.aside)
+            .flatten()
+    });
+    if let Some(aside) = aside {
+        let _ = server.unhold(&member.id, &aside).await;
+    }
+}

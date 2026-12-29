@@ -49,7 +49,7 @@ use render::walkthrough::{Narrating as WalkNarrating, Quiet};
 use setup::{greeting, setting_up};
 use translate::{
     bundling, configuration, diagnosing, hosting, household, invitation, letting, quality,
-    removing, restarting, traced, wiring,
+    reissued, removing, restarting, traced, wiring,
 };
 
 /// Logs as a screen, or logs as a stream.
@@ -342,8 +342,12 @@ async fn main() -> ExitCode {
         Request::Credentials(asked) => translate::credentials(asked),
         Request::Stored => Command::Stored,
         Request::Clients => Command::Clients,
-        Request::Invite { name, allowance } => invitation(name, allowance),
-        Request::Reissue { name } => Command::Reissue { name },
+        Request::Invite {
+            name,
+            allowance,
+            code,
+        } => invitation(name, allowance, code),
+        Request::Reissue { name, asked } => reissued(name, asked),
         Request::Remove { name, offer } => taking_out(name, offer),
         Request::Forget { confirm } => Command::Forget { confirm },
         Request::Uninstall(asked) => removing(asked),

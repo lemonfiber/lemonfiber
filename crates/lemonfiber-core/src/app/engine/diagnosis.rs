@@ -434,6 +434,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(plex_link),
         Box::new(moves),
     ];
+    checks.extend(who_gets_in(ctx, manifest));
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlay));
@@ -443,6 +444,17 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// Who gets in to an account of the household: which are locked, and which open without a
+/// password.
+fn who_gets_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> [Box<dyn Check>; 2] {
+    [
+        Box::new(deferring::locked_out(ctx, manifest)),
+        Box::new(crate::doctor::open_accounts::OpenAccountsCheck::new(
+            ctx.clone(),
+        )),
+    ]
 }
 
 /// What waits on the operator: each secret a service is held back for, and each credential

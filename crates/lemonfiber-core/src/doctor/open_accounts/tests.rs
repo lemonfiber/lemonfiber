@@ -1,0 +1,150 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::scratch::Scratch;
+
+use super::{OpenAccountsCheck, CHECK};
+use crate::accesses::{Accesses, Answered, Tried};
+use crate::app::Ctx;
+use crate::config::paths::{ACCESSES, INVITATIONS};
+use crate::doctor::{Check as _, Finding, Verdict};
+use crate::ports::service::Member;
+use crate::test_support::{a_context, media};
+
+/// A machine whose media server holds `accounts`, or does not answer.
+fn machine(tag: &str, accounts: Option<&[Member]>) -> Ctx {
+    let scratch = Scratch::named(&format!("open-accounts-{tag}"));
+    let _ = std::fs::create_dir_all(&scratch);
+    let household = accounts.map_or_else(media::refusing, |accounts| media::answered(&accounts));
+    let http = Fake::by_path_in_turn(vec![
+        (media::identity("household"), vec![household]),
+        (
+            media::identity("passwords_changed"),
+            vec![media::changed(&[])],
+        ),
+    ]);
+    let env = scratch.join(".env");
+    let mut ctx = a_context()
+        .holding(scratch)
+        .engine(Arc::new(media::running()))
+        .build()
+        .with_http(http);
+    ctx.settings.env_file = Some(env);
+    media::moved_in(&ctx);
+    ctx
+}
+
+/// Account `id`, of which the media server says it has a password where `says`, or does not say.
+fn account(id: &str, says: Option<bool>) -> Member {
+    let mut member = media::member(id, &format!("somebody-{id}"), says.unwrap_or(true));
+    member.tells_password = says.is_some();
+    member
+}
+
+async fn found(ctx: &Ctx) -> Vec<Finding> {
+    OpenAccountsCheck::new(ctx.clone()).run().await
+}
+
+/// Each finding's name, and what the operator reads and is told to run.
+fn said(found: &[Finding]) -> Vec<(String, String)> {
+    let words = |finding: &Finding| match &finding.verdict {
+        Verdict::Warn(problem) | Verdict::Fail(problem) => format!("warn {problem:?}"),
+        Verdict::Unverified { reason, remedy } => format!("unknown {reason} {remedy:?}"),
+        Verdict::Pass { .. } => "pass".to_owned(),
+        Verdict::Skipped { .. } => "skipped".to_owned(),
+    };
+    found
+        .iter()
+        .map(|finding| (finding.check.clone(), words(finding)))
+        .collect()
+}
+
+/// An account that opens to anybody is named with what closes it: a reissue, or a password at
+/// the media server for the one that administers it.
+#[tokio::test]
+async fn an_account_that_opens_to_anybody_is_named_with_what_closes_it() {
+    let mut owner = account("2", Some(false));
+    owner.access.administrator = true;
+    let mut off = account("3", Some(false));
+    off.access.disabled = true;
+    let ctx = machine("open", Some(&[account("1", Some(false)), owner, off]));
+
+    let said = said(&found(&ctx).await);
+
+    let names: Vec<&str> = said.iter().map(|(check, _)| check.as_str()).collect();
+    assert_eq!(
+        names,
+        ["services.open-accounts.1", "services.open-accounts.2"]
+    );
+    let [(_, member), (_, owner)] = said.as_slice() else {
+        unreachable!("two accounts open to anybody")
+    };
+    assert!(member.contains("OPEN-1") && member.contains("lemonfiber reissue somebody-1"));
+    assert!(owner.contains("OPEN-1") && owner.contains("at the media server"));
+    assert!(!owner.contains("lemonfiber reissue"), "{owner}");
+}
+
+/// An account of which it is not known is said as that, never as closed, and one tried and
+/// found to ask for a password is.
+#[tokio::test]
+async fn an_account_of_which_it_is_not_known_is_never_called_closed() {
+    let ctx = machine(
+        "unsure",
+        Some(&[account("1", None), account("2", Some(true))]),
+    );
+
+    let before = said(&found(&ctx).await);
+    assert!(
+        matches!(before.as_slice(), [(check, words)] if check == CHECK
+            && words.starts_with("unknown") && words.contains("somebody-1")
+            && !words.contains("somebody-2")),
+        "{before:?}"
+    );
+
+    let mut held = Accesses::default();
+    held.accounts.entry("1".to_owned()).or_default().tried = Some(Tried {
+        at: ctx.stamp(),
+        answered: Answered::Asks,
+        because: None,
+        signed_in_before: None,
+        active_before: None,
+        left: None,
+    });
+    crate::app::record::keep_beside(&ctx, ACCESSES, &held);
+
+    let after = said(&found(&ctx).await);
+    assert_eq!(after, [(CHECK.to_owned(), "pass".to_owned())]);
+}
+
+/// A media server that does not answer, or a record that cannot be read, leaves it not known.
+#[tokio::test]
+async fn what_cannot_be_read_leaves_it_not_known() {
+    let silent = said(&found(&machine("silent", None)).await);
+    assert!(silent.iter().all(|(_, words)| words.starts_with("unknown")));
+    assert_eq!(silent.len(), 1);
+
+    for name in [ACCESSES, INVITATIONS] {
+        let ctx = machine(&format!("unread-{name}"), Some(&[account("1", Some(true))]));
+        let at = ctx
+            .settings
+            .env_file
+            .as_ref()
+            .map(|env| env.with_file_name(name));
+        assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+
+        let said = said(&found(&ctx).await);
+
+        assert!(
+            matches!(said.as_slice(), [(check, words)] if check == CHECK
+                && words.starts_with("unknown")),
+            "{name}: {said:?}"
+        );
+    }
+}
+
+/// A stack without a media server has nobody to say it of.
+#[tokio::test]
+async fn a_stack_without_a_media_server_has_nobody_to_say_it_of() {
+    let said = said(&found(&a_context().build()).await);
+    assert_eq!(said, [(CHECK.to_owned(), "skipped".to_owned())]);
+}
