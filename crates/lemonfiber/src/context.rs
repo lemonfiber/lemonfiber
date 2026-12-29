@@ -17,7 +17,7 @@ use std::sync::Arc;
 use clap::Parser as _;
 use lemonfiber_adapters::{Launchd, Systemd, TaskScheduler, Unhosted};
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_core::app::{answering, Ctx};
+use lemonfiber_core::app::{answering, Ctx, STARTS_WITHIN};
 use lemonfiber_core::archive::Archiving;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Settings, Surroundings};
@@ -33,23 +33,36 @@ use lemonfiber::cli::{Cli, Request};
 
 use crate::engine::Narrating;
 use crate::exit::complain;
+use crate::say::complain;
 
 /// The context what was typed is carried out in, once the settings answer. A command that goes
-/// on for as long as it is left waits for them; any other ends saying that they do not.
+/// on for as long as it is left waits for them; any other gives up and says that they do not.
 ///
 /// # Errors
 ///
 /// The code the run ends with, where they do not answer and it is not to wait.
 pub(crate) async fn begun(cli: &mut Cli) -> Result<Ctx, ExitCode> {
     let (stack_dir, dry_run, force) = (cli.stack_dir.take(), cli.dry_run, cli.force);
-    let waits = !dry_run && cli.command.as_ref().is_some_and(Request::goes_on);
+    let goes_on = !dry_run && cli.command.as_ref().is_some_and(Request::goes_on);
     let at = Handle::current();
     let reading = move || at.block_on(context(stack_dir, dry_run, force));
     let env = here().map(|paths| paths.env_file());
-    let waiting = waits.then_some(&Narrating as &dyn Narrator);
-    answering(env.as_deref(), waiting, reading)
+    let narrator: &dyn Narrator = if goes_on { &Narrating } else { &Beside };
+    let within = (!goes_on).then_some(STARTS_WITHIN);
+    answering(env.as_deref(), narrator, within, reading)
         .await
         .map_err(|problem| complain(&problem))
+}
+
+/// Says a wait beside the answer rather than in it: on standard error, so whatever reads the
+/// answer reads nothing else.
+struct Beside;
+
+#[async_trait::async_trait]
+impl Narrator for Beside {
+    async fn say(&self, said: &str) {
+        complain!("{said}");
+    }
 }
 
 /// Everything a command needs that the command itself does not carry.

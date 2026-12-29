@@ -85,6 +85,15 @@ fn silenced(root: &Path, settings: &Path) -> PathBuf {
     pipe
 }
 
+/// Have `settings` hold `answer` from now on, and answer so whatever asked them at `pipe`.
+fn answering(settings: &Path, pipe: &Path, answer: &[u8]) {
+    let written = settings.with_extension("answering");
+    assert!(std::fs::write(&written, answer).is_ok());
+    assert!(std::fs::rename(&written, settings).is_ok());
+    let asked = std::fs::OpenOptions::new().write(true).open(pipe);
+    assert!(asked.is_ok_and(|mut asked| asked.write_all(answer).is_ok()));
+}
+
 /// What `from` holds up to its first line's end.
 fn first_line(from: impl std::io::Read) -> String {
     let mut line = String::new();
@@ -173,6 +182,37 @@ fn settings_silent_from_the_start_end_a_command_that_says_so() {
     assert!(said.contains("guards nothing yet"), "{said}");
 }
 
+/// Settings on a drive that takes twelve seconds to turn are waited for: the command says that it
+/// waits, beside its answer, and then answers as ever.
+#[test]
+fn settings_that_answer_late_cost_a_command_nothing_but_the_wait() {
+    let mut answers = Vec::new();
+    for late in [false, true] {
+        let root = Scratch::new("ends-late");
+        let Some(settings) = settled(&root) else {
+            unreachable!("a machine is set up");
+        };
+        let answer = std::fs::read(&settings).unwrap_or_default();
+        let pipe = late.then(|| silenced(&root, &settings));
+        let Some(version) = running(&root, &["version"]) else {
+            unreachable!("a command runs");
+        };
+        if let Some(pipe) = pipe {
+            std::thread::sleep(Duration::from_secs(12));
+            answering(&settings, &pipe, &answer);
+        }
+        let Ok(ended) = version.wait_with_output() else {
+            unreachable!("a command ends");
+        };
+        let beside = String::from_utf8_lossy(&ended.stderr).into_owned();
+        assert_eq!(beside.contains("waiting"), late, "{beside}");
+        assert!(!beside.contains("could not be read"), "{beside}");
+        answers.push((ended.status.code(), ended.stdout));
+    }
+    assert!(answers.iter().all(|(code, _)| *code == Some(0)));
+    assert_eq!(answers.first(), answers.last());
+}
+
 /// A guard that starts over settings that do not answer says so, and begins once they do.
 #[test]
 fn a_guard_over_settings_silent_from_the_start_says_so_and_begins_later() {
@@ -188,11 +228,7 @@ fn a_guard_over_settings_silent_from_the_start_says_so_and_begins_later() {
 
     let said = guard.stdout.take().map(first_line).unwrap_or_default();
     let early = beneath(&root.join("config"), "guard.json");
-    let answering = settings.with_extension("answering");
-    assert!(std::fs::write(&answering, &answer).is_ok());
-    assert!(std::fs::rename(&answering, &settings).is_ok());
-    let asked = std::fs::OpenOptions::new().write(true).open(&pipe);
-    assert!(asked.is_ok_and(|mut asked| asked.write_all(&answer).is_ok()));
+    answering(&settings, &pipe, &answer);
     let begun = within(|| beneath(&root.join("config"), "guard.json").is_some());
     let going_on = matches!(guard.try_wait(), Ok(None));
     let _ = guard.kill();

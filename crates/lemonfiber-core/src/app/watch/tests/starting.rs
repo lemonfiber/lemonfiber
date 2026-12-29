@@ -32,6 +32,35 @@ fn answering(env: &Path, pipe: &Path) {
     assert!(asked.is_ok_and(|mut asked| asked.write_all(MINE.as_bytes()).is_ok()));
 }
 
+/// What was slept through as a guard started leaves nothing behind: nothing is stopped, and the
+/// wakes it keeps say that the last one was completed.
+#[tokio::test]
+async fn a_drive_that_wakes_late_leaves_no_error_and_stops_nothing() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let mut ctx = watching(Ok(spoke("")), Some("/data"));
+    ctx.seams.runner = runner.clone();
+    ctx.seams.clock = Arc::new(Ticking::by(Duration::from_secs(61)));
+    let (held, mut ctx) = rereading(ctx, "watch-woken-late", |env| {
+        silent(env, &env.with_extension("pipe"));
+    });
+    let env = Paths::rooted(&held.join("config"), &held.join("data")).env_file();
+    ctx.settings.env_file = Some(env.clone());
+    let waking = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(12));
+        answering(&env, &env.with_extension("pipe"));
+    });
+
+    let drive = Drive::settling(vec![Presence::On(9)]);
+    let forms = ["library".to_owned()];
+    let guarding = supervise(&ctx, &drive, &forms, Duration::from_millis(100));
+    let ended = tokio::time::timeout(Duration::from_secs(20), guarding).await;
+
+    assert!(ended.is_err(), "the guard goes on");
+    assert!(waking.join().is_ok());
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    assert_eq!(crate::test_support::woke(&ctx, "guard"), (true, None));
+}
+
 /// Settings that do not answer as a guard starts are no loss: it stops nothing while the drive
 /// is there, and learns what is its own once they answer.
 #[tokio::test]

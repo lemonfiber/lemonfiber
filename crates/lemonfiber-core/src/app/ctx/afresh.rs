@@ -26,8 +26,19 @@ use crate::ports::Narrator;
 
 use super::{live, Ctx};
 
-/// How long settings are waited for before a run says that they do not answer.
-const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
+/// How long settings are waited for before a run says that it waits.
+const SAID_AFTER: Duration = Duration::from_secs(5);
+
+/// How long a run that does not go on waits for them in all as it starts: a drive that was asleep
+/// takes ten seconds and more to turn.
+pub const STARTS_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long a command waits for them in all once its run has started, which is less than the ten
+/// seconds a page of the web surface waits for its answer.
+const BEGINS_WITHIN: Duration = Duration::from_secs(8);
+
+/// What a run says once it has waited [`SAID_AFTER`] for its settings.
+const WAITING: &str = "The settings do not answer yet; waiting";
 
 /// What settings that do not answer mean for what this machine keeps running.
 const MEANWHILE: &str = "nothing answered in time. Whatever lemonfiber starts on this machine \
@@ -35,26 +46,30 @@ const MEANWHILE: &str = "nothing answered in time. Whatever lemonfiber starts on
      guards nothing yet";
 
 /// What `reading` the settings kept at `env` comes to, apart from the run that asks, which a
-/// drive that never answers then holds up no longer than a few seconds. A run that goes on for
-/// as long as it is left says so to `waiting`, and begins once they answer.
+/// drive that never answers would hold up for ever. A wait is said to `narrator`. It ends after
+/// `within`, and where there is no such limit only once they answer.
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`] where they do not answer in time and nothing waits on.
+/// Returns a [`Problem`] where they do not answer in time.
 pub async fn answering<T: Send + 'static>(
     env: Option<&Path>,
-    waiting: Option<&dyn Narrator>,
+    narrator: &dyn Narrator,
+    within: Option<Duration>,
     reading: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, Box<Problem>> {
     let mut reading = tokio::task::spawn_blocking(reading);
-    let in_time = tokio::time::timeout(ANSWERED_WITHIN, &mut reading).await;
-    let read = match (in_time, waiting) {
-        (Ok(read), _) => read.ok(),
-        (Err(_), None) => None,
-        (Err(_), Some(waiting)) => {
-            waiting.say(&said_of(&unanswered(env))).await;
-            reading.await.ok()
-        }
+    let soon = tokio::time::timeout(SAID_AFTER, &mut reading).await;
+    let read = if let Ok(read) = soon {
+        read.ok()
+    } else if let Some(within) = within {
+        narrator.say(WAITING).await;
+        let left = within.saturating_sub(SAID_AFTER);
+        let later = tokio::time::timeout(left, reading).await;
+        later.ok().and_then(Result::ok)
+    } else {
+        narrator.say(&said_of(&unanswered(env))).await;
+        reading.await.ok()
     };
     read.ok_or_else(|| unanswered(env))
 }
@@ -182,10 +197,11 @@ impl Ctx {
     pub(crate) async fn standing_for(&self, command: &Command) -> Result<Arc<Self>, Box<Problem>> {
         let filing = !unsettled(command);
         let (ctx, at) = (self.clone(), Handle::current());
-        let waits = command.goes_on() && !self.dry_run;
-        let waiting = waits.then_some(self.narrator.as_ref());
+        let ends = !command.goes_on() || self.dry_run;
+        let within = ends.then_some(BEGINS_WITHIN);
+        let env = self.settings.env_file.as_deref();
         let reading = move || at.block_on(ctx.as_it_stands(filing));
-        answering(self.settings.env_file.as_deref(), waiting, reading).await?
+        answering(env, self.narrator.as_ref(), within, reading).await?
     }
 
     /// Take the settings this run removed for settings nobody made.

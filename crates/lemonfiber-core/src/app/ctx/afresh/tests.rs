@@ -291,3 +291,32 @@ async fn settings_this_run_removed_leave_a_machine_nobody_set_up() {
     assert!(ctx.as_it_stands(false).await.is_ok());
     assert_eq!(root(&ctx).await, None);
 }
+
+/// Settings that never answer are given up in time, with what does not happen meanwhile; ones
+/// that answer late are waited for without a word of an error, and either wait is said once.
+#[tokio::test]
+async fn settings_are_waited_for_in_words_and_given_up_in_time() {
+    use std::time::Duration;
+
+    let env = Path::new("/kept/.env");
+    let within = Some(Duration::from_secs(6));
+    let slowly = |seconds| move || std::thread::sleep(Duration::from_millis(seconds));
+
+    let heard = Heard::default();
+    let late = super::answering(Some(env), &heard, within, slowly(5_300)).await;
+    assert!(late.is_ok());
+    assert_eq!(heard.said(), [super::WAITING]);
+
+    let heard = Heard::default();
+    let never = super::answering(Some(env), &heard, within, slowly(7_000)).await;
+    let refused = never.err().map(|problem| (problem.code, problem.detail));
+    let detail = Some(super::MEANWHILE.to_owned());
+    assert_eq!(refused, Some((CONFIG_UNREADABLE, detail)));
+    assert_eq!(heard.said(), [super::WAITING]);
+
+    let heard = Heard::default();
+    let begun = super::answering(Some(env), &heard, None, slowly(7_000)).await;
+    assert!(begun.is_ok());
+    let said = heard.said();
+    assert!(matches!(said.as_slice(), [one] if one.contains("begins once they do")));
+}
