@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use lemonfiber_core::config::{Protocols, Settings};
+use lemonfiber_core::platform::Environment;
 
 use super::{concluded, document, SetupOutcome};
 
@@ -13,7 +14,7 @@ use lemonfiber_fixtures::support::{spoke, Keyed, Question, Reporting};
 
 use super::{
     already_set_up, bare_run, confirm_setup, default_data_location, greeting, setting_up, Bare,
-    Ctx, Environment, PathBuf, Paths, SetupFlags, Surface,
+    Ctx, PathBuf, Paths, SetupFlags, Surface,
 };
 
 /// A surface that answers from a script and says whether anyone is there.

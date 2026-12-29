@@ -12,7 +12,7 @@ use lemonfiber_core::wizard::{Answer, House, Indexer, Library, Plan, Provider};
 use lemonfiber_core::zone::Zone;
 
 use super::{reviewed, Terminal};
-use crate::prompt::fixtures::{answered, answered_watching, wizard, Script};
+use crate::prompt::fixtures::{answered, answered_watching, wizard};
 use crate::prompt::{CredentialChoice, Prompt, ProviderEntry};
 
 /// Worth reading the first time and noise every time after — the rule the
