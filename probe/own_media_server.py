@@ -199,7 +199,7 @@ _, seconds, _ = signed("second", "x" * 40, "second-device")
 call("/Auth/Keys?app=made-by-second", "POST", token=seconds, device="second-device")
 theirs = {k["AppName"]: k["AccessToken"] for k in call("/Auth/Keys", token=ours, device="lemonfiber")[1]["Items"]}["made-by-second"]
 seen("switched off while an administrator", policy(owner, second["Id"], IsDisabled=True))
-seen("made an ordinary account and switched off", policy(owner, second["Id"], IsAdministrator=False, IsDisabled=True))
+seen("made an ordinary account, then switched off", (policy(owner, second["Id"], IsAdministrator=False), policy(owner, second["Id"], IsDisabled=True)))
 seen("its session, and a key it made, once it is switched off", (call("/Users", token=seconds, device="second-device")[0], call("/Users", token=theirs, device="k")[0]))
 seen("removed by the owner", call(f"/Users/{second['Id']}", "DELETE", token=owner)[0])
 seen("a key it made, once it is removed", call("/Users", token=theirs, device="k")[0])
@@ -237,6 +237,12 @@ for _ in range(90):
     time.sleep(1)
 inside = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "theirs")[1]
 want = hashlib.sha256(ssl.PEM_cert_to_DER_cert(open("/tmp/c.pem").read())).hexdigest()
+for _ in range(60):
+    try:
+        ssl.get_server_certificate((inside, 8920))
+        break
+    except OSError:
+        time.sleep(1)
 try:
     got = hashlib.sha256(ssl.PEM_cert_to_DER_cert(ssl.get_server_certificate((inside, 8920)))).hexdigest()
 except OSError as why:
