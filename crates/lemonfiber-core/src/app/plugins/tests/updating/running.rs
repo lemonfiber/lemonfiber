@@ -55,8 +55,33 @@ async fn the_door_opening_again_does_not_bring_the_newer_version_back_on() {
     let seen = named.lock().map(|all| all.clone()).unwrap_or_default();
     assert_eq!(seen, vec![false; 3], "{:?}", runner.seen());
     assert!(!document(&ctx).contains(REPINNED));
-    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let version = register.holds("komga").map(|one| one.version.as_str());
+    assert_eq!(version, Some("1.2.0"));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+}
+
+/// A project that names the newer version's image by the time the earlier one is started is
+/// noticed, whatever the engine says of what runs.
+#[tokio::test]
+async fn an_undo_whose_project_names_the_newer_version_again_is_turned_back() {
+    let mut ctx = moved("running-rewritten").await;
+    let project = project_of(&ctx);
+    let runner = Recording::answering(Ok(spoke(""))).on("up", move || {
+        let text = std::fs::read_to_string(&project).unwrap_or_default();
+        let _ = std::fs::write(&project, text.replace(PINNED, REPINNED));
+    });
+    ctx.seams.runner = Arc::new(runner);
+
+    let refused = undo(&ctx, last(&ctx)).await.err();
+
+    let said = format!("{refused:?}");
+    assert!(
+        said.contains("komga does not run on the image komga 1.2.0 has"),
+        "{said}"
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+    assert_eq!(held(&ctx).as_deref(), Some(NEWER));
 }
 
 /// An undo after which another image runs than the earlier version has says so and brings the

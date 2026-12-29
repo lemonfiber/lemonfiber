@@ -101,7 +101,7 @@ pub(in crate::app::plugins) async fn as_it_lies(
     match ctx.seams.runner.run(&command).await {
         Ok(output) if output.succeeded() => Ok(()),
         Ok(refused) => Err(format!(
-            "the container engine did not {} {}: {}",
+            "docker compose {} failed for {}: {}",
             action.name(),
             services.join(", "),
             refused.stderr.trim()

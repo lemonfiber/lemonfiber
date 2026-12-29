@@ -1,6 +1,8 @@
 //! Whether what runs of a plugin is the version that is to be on, told by the image alone,
 //! since two versions may go by one number.
 
+use std::collections::BTreeSet;
+
 use crate::app::Ctx;
 use crate::error::Remedy;
 use crate::model::Unsettled;
@@ -28,12 +30,11 @@ pub(in crate::app::plugins::updating) async fn told(ctx: &Ctx, would: &Installed
             .is_some_and(|image| image != pinned(placed))
     };
     let services = |placed: &Placed| placed.service.clone();
-    let mut other: Vec<String> = would.services.iter().filter(given).map(services).collect();
     let all: Vec<String> = would.services.iter().map(services).collect();
     let runs = crate::app::project::images_of(ctx, &all).await;
-    if other.is_empty() {
-        other = runs.other;
-    }
+    let not_given = would.services.iter().filter(given).map(services);
+    let other: BTreeSet<String> = not_given.chain(runs.other).collect();
+    let other: Vec<String> = other.into_iter().collect();
     Told {
         untold: (!runs.untold.is_empty()).then(|| unchecked(ctx, would, &runs.untold)),
         other: (!other.is_empty()).then(|| {
