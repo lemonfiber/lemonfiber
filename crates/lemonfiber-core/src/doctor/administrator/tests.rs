@@ -24,7 +24,11 @@ impl Machine {
     fn answering(tag: &str, answers: Vec<Answer>) -> Self {
         let env = crate::test_support::env_without_password(tag);
         let project = env.parent().unwrap_or(Path::new(".")).join("stack");
-        let http = Fake::by_path_in_turn(vec![(media::identity("household"), answers)]);
+        let signed = Answer::reply(200, r#"{"id":"admin","token":"granted"}"#);
+        let http = Fake::by_path_in_turn(vec![
+            (media::identity("household"), answers),
+            (media::identity("whoever"), vec![signed]),
+        ]);
         let ctx = crate::test_support::contracted_context(
             &project,
             crate::test_support::MEDIA_ADAPTER,

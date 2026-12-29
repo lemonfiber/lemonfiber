@@ -12,9 +12,9 @@
 //! which one the service takes is then a question for the service: [`settled`] asks it
 //! at the start of the next command, before anything signs in with either.
 
+use super::reinstating::{reinstated, Reinstated};
 use crate::app::targets::{
-    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since,
-    replaced_secret, MediaServer,
+    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
 };
 use crate::app::Ctx;
 use crate::config;
@@ -151,41 +151,54 @@ pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
 /// before it is asked once more.
 const LOCKED: std::time::Duration = std::time::Duration::from_secs(65);
 
-/// Put the administrator's password in force before this one back, where `server` takes it.
+/// Set the administrator's password in force on `server` again, where `server` takes the
+/// one before it, which opens nothing there afterwards.
 ///
 /// It is asked once, and once more after [`LOCKED`] where it did not say, since a server
 /// that locked the account over wrong passwords says nothing of the right one until then.
 ///
 /// # Errors
 ///
-/// What it came to instead: nothing changed where the server does not take it or does not
-/// say, and which part stopped where it takes it and it could not be put back.
+/// What it came to instead: nothing changed where the server takes neither or does not
+/// say, which part stopped where it takes one of them, and what is still signed in where
+/// the server was not seen to end it.
 pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), String> {
     let name = server.name();
-    let earlier = replaced_secret(ctx, &server.setting)
-        .ok_or_else(|| format!("no earlier password for {name} is kept, so nothing was changed"))?;
-    let mut said = taken(ctx, server, &earlier).await;
-    if said.is_none() {
+    let mut came = tried(ctx, server).await?;
+    if came == Reinstated::Unsaid {
         ctx.narrator
             .say(&format!(
-                "{name} did not say whether it takes the earlier password. It may have locked \
-                 the account for a while over wrong ones, so lemonfiber asks once more in {} \
-                 seconds.",
+                "{name} did not say which password it takes. It may have locked the account \
+                 for a while over wrong ones, so lemonfiber asks once more in {} seconds.",
                 LOCKED.as_secs()
             ))
             .await;
         tokio::time::sleep(LOCKED).await;
-        said = taken(ctx, server, &earlier).await;
+        came = tried(ctx, server).await?;
     }
-    match said {
-        Some(true) => promoted(ctx, &server.setting, &earlier, super::OPERATION)
-            .and_then(|()| server.hand_upstream(ctx, &earlier)),
-        Some(false) => Err(format!(
-            "{name} does not take the earlier password either, so nothing was changed"
+    match came {
+        Reinstated::Set { still_open: None } => Ok(()),
+        Reinstated::Set {
+            still_open: Some(open),
+        } => Err(format!(
+            "{name} takes the password lemonfiber holds again and refuses the one before it. \
+             {open}"
         )),
-        None => Err(format!(
-            "{name} did not say whether it takes the earlier password, so nothing was changed"
+        Reinstated::Neither => Err(format!(
+            "{name} takes neither the password lemonfiber holds nor the one before it, so \
+             nothing was changed"
         )),
+        Reinstated::Unsaid => Err(format!(
+            "{name} did not say which password it takes, so nothing was changed"
+        )),
+    }
+}
+
+/// What setting the password in force on `server` came to, asked once.
+async fn tried(ctx: &Ctx, server: &MediaServer) -> Result<Reinstated, String> {
+    match Box::pin(server.identifying(ctx)).await {
+        Some(client) => reinstated(ctx, server, client.as_ref()).await,
+        None => Ok(Reinstated::Unsaid),
     }
 }
 
