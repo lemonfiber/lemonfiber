@@ -11,6 +11,7 @@
 #![cfg(unix)]
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{UnixListener, UnixStream};
@@ -248,11 +249,18 @@ impl Drop for Engine {
 /// The version route is always present, because the adapter settles the API
 /// version before it asks anything else and every test would otherwise have
 /// to declare that route itself.
+///
+/// Each engine has a socket no other in the process has, whatever `name` it is given.
 pub fn engine(name: &str, routes: Vec<(&'static str, Reply)>) -> Engine {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
     // Not the platform's temporary directory: a Unix socket path is capped
     // near a hundred characters, and macOS puts per-user temporaries deep
     // enough to exceed it.
-    let socket = PathBuf::from(format!("/tmp/lf-{}-{name}.sock", std::process::id()));
+    let socket = PathBuf::from(format!(
+        "/tmp/lf-{}-{}-{name}.sock",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     let _ = std::fs::remove_file(&socket);
 
     let version = format!(r#"{{"ApiVersion":"{CLAIMED_VERSION}","Version":"29.4.0"}}"#);

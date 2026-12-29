@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime};
 
-use super::{process, sweep, Scratch, PREFIX, STALE};
+use super::{own, process, sweep, Scratch, PREFIX, STALE};
 
 #[test]
 fn a_scratch_directory_exists_while_held_and_is_gone_once_dropped() {
@@ -15,11 +15,29 @@ fn a_scratch_directory_exists_while_held_and_is_gone_once_dropped() {
 }
 
 #[test]
-fn one_file_asking_for_one_name_twice_is_given_one_directory() {
+fn one_test_asking_for_one_name_twice_is_given_one_directory() {
     let first = Scratch::new("shared");
     let second = Scratch::unmade("shared");
 
     assert_eq!(first.path(), second.path());
+}
+
+/// Two tests are two threads of the harness's, whatever each calls its directory.
+#[test]
+fn two_tests_asking_for_one_name_are_given_two_directories_and_neither_empties_the_others() {
+    let scratch = Scratch::new("shared-by-two");
+    assert!(std::fs::write(scratch.join("kept"), "x").is_ok());
+
+    let other = std::thread::spawn(|| {
+        let scratch = Scratch::new("shared-by-two");
+        (scratch.to_path_buf(), scratch.with_file_name("beside"))
+    })
+    .join();
+
+    assert!(other.is_ok_and(|(other, beside)| {
+        other != scratch.path() && beside != scratch.with_file_name("beside")
+    }));
+    assert!(scratch.join("kept").is_file());
 }
 
 #[test]
@@ -59,10 +77,11 @@ fn a_leaked_path_is_the_scratch_s_own_and_goes_with_it() {
 }
 
 #[test]
-fn every_scratch_directory_sits_in_its_process_s_own() {
+fn every_scratch_directory_sits_in_its_test_s_own_inside_its_process_s() {
     let scratch = Scratch::new("placed");
 
-    assert_eq!(scratch.parent(), Some(process().as_path()));
+    assert_eq!(scratch.parent(), Some(own().as_path()));
+    assert_eq!(own().parent(), Some(process().as_path()));
     assert!(process()
         .file_name()
         .is_some_and(|name| name.to_string_lossy() == format!("{PREFIX}{}", std::process::id())));
