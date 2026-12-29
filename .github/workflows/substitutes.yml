@@ -13,8 +13,11 @@ name: substitutes
 # challenged site only where the variable SUBSTITUTES_CHALLENGE_SITE names it, and says
 # so where it does not.
 #
-# Beside the arms, one job sets a stack up with the last released lemonfiber and starts it
-# with this build, as an operator who takes the update does.
+# Beside the arms, one job proves `lemonfiber update stack` live: whether each plugin that is
+# behind is brought to this build's copy, with a backup first, no service lost and nothing
+# left stopped. A plugin is behind only where an earlier release installed it, so the job sets
+# a stack up with the last released lemonfiber and updates it with this build. How a stack
+# stands otherwise is the arms' to prove.
 on:
   pull_request:
   merge_group:
@@ -220,8 +223,8 @@ jobs:
             echo "${ENDGROUP}"
           done
 
-  upgrade:
-    name: upgrade-from-the-last-release
+  update-stack:
+    name: update-stack-from-the-last-release
     needs: scope
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -231,9 +234,9 @@ jobs:
       RELEASED: v0.19.2
       BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
     steps:
-      - name: Why the upgrade does not run
+      - name: Why the update does not run
         if: env.RUNS != 'true'
-        run: echo "::notice title=The upgrade is skipped::Nothing it reads changed in this pull request."
+        run: echo "::notice title=The update is skipped::Nothing it reads changed in this pull request."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUNS == 'true'
         with:
@@ -258,10 +261,10 @@ jobs:
         if: env.RUNS == 'true'
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.RUNS == 'true'
-      - name: The upgrade
+      - name: The update
         if: env.RUNS == 'true'
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
-      - name: What every container said, where the upgrade failed, anything token-like withheld
+      - name: What every container said, where the update failed, anything token-like withheld
         if: failure()
         env:
           WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
