@@ -49,8 +49,8 @@ impl Connecting for Upstream {
             id: "0a1b".to_owned(),
         })
     }
-    async fn sees(&self, folder: &str, mark: &str) -> Result<FolderSeen, Failure> {
-        self.tell(format!("sees {folder} {mark}"));
+    async fn sees(&self, folder: &str, entry: &str) -> Result<FolderSeen, Failure> {
+        self.tell(format!("sees {folder} {entry}"));
         Ok(FolderSeen {
             seen: true,
             read_by: vec!["Films".to_owned()],

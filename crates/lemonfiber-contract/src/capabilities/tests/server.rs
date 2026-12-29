@@ -25,7 +25,7 @@ async fn script<C: Connecting>(server: &C) -> Vec<String> {
         format!("{:?}", server.ask_in().await),
         format!("{:?}", server.let_in(&LetInBy::Code {}, &ours()).await),
         format!("{:?}", server.let_in(&signing_in, &ours()).await),
-        format!("{:?}", server.sees("/films", ".a-mark").await),
+        format!("{:?}", server.sees("/films", "a-film.mkv").await),
         format!("{:?}", server.leave("0a1b").await),
     ]
 }

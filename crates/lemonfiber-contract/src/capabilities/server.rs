@@ -19,7 +19,7 @@ const OURS: &str = "conformance-lemonfiber";
 const RELEASE: &str = "0.0";
 
 /// An entry no folder of the conformance upstream holds.
-const MARK: &str = ".conformance-unheld";
+const ENTRY: &str = ".conformance-unheld";
 
 crate::contract! {
     /// `server.connect`: a server lemonfiber does not run, connected and left.
@@ -45,9 +45,9 @@ crate::contract! {
                 },
             };
             /// Whether a folder of the stack is seen there, and by which libraries.
-            fn sees(str folder: &str, str mark: &str) -> FolderSeen where asks = Asked {
+            fn sees(str folder: &str, str entry: &str) -> FolderSeen where asks = Asked {
                 folder: crate::capabilities::FOLDER.to_owned(),
-                mark: MARK.to_owned(),
+                entry: ENTRY.to_owned(),
             };
             /// Remove lemonfiber's own account, signed in as it.
             fn leave(str id: &str) -> () where asks = Asked {
