@@ -4,7 +4,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::Contracted;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{SeasonsCheck, CHECK};
+use super::{SeasonsCheck, CHECK, REWRITTEN};
 use crate::doctor::{Category, Check, Finding, Mend, Verdict};
 use crate::error::codes::library::UNSEASONED;
 use crate::patience::REFRESH;
@@ -222,12 +222,10 @@ async fn each_unseasoned_series_is_offered_a_refresh_of_its_own_that_cannot_be_u
         )
     );
     assert!(!first.reversible);
-    let costs = "The media server may write a small file next to your videos (season.nfo) \
-                 again. A season title you changed by hand in that file is lost.";
     assert!(
         repairs
             .iter()
-            .all(|repair| repair.effects.iter().any(|effect| effect == costs)),
+            .all(|repair| repair.effects.iter().any(|effect| effect == REWRITTEN)),
         "{repairs:?}"
     );
     assert_eq!(check.writes_to(&first), vec![SERVICE.to_owned()]);
