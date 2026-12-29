@@ -183,7 +183,6 @@ pub(crate) fn settled(
         pids_limit,
         read_only,
         memory,
-        sysctls: Vec::new(),
         devices: _,
     } = contained(placed, operator);
     Run {
@@ -197,6 +196,7 @@ pub(crate) fn settled(
         pids_limit,
         read_only,
         memory,
+        sysctls: Vec::new(),
         bound: configured.map(|source| Bound {
             source: source.to_path_buf(),
             target: configuration(&placed.config_path).to_owned(),
