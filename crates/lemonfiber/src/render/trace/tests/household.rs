@@ -5,7 +5,6 @@ use super::*;
 #[test]
 fn the_household_view_names_each_member_and_links_what_it_can_trace() {
     let report = HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Alex".to_owned(),
             to_hand_over: Vec::new(),
@@ -78,9 +77,7 @@ fn the_household_view_names_each_member_and_links_what_it_can_trace() {
             "a library could not be read",
         )],
         noted: vec!["the media server holds no account under sam".to_owned()],
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
     let text = household(&report).text();
     // The name carries what they may watch and when they were last seen, because
@@ -155,7 +152,6 @@ fn a_household(
     allows: Option<&str>,
 ) -> HouseholdReport {
     HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Alex".to_owned(),
             to_hand_over: Vec::new(),
@@ -223,12 +219,9 @@ fn a_household(
             standing: lemonfiber_core::model::MemberStanding::Active,
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
         policy,
         allows: allows.map(str::to_owned),
-    }
+    }..HouseholdReport::default()
 }
 
 /// A request nobody has ruled on carries how long it has waited and about what
@@ -272,7 +265,6 @@ fn what_a_member_may_ask_for_reads_beside_what_they_may_watch() {
 #[test]
 fn the_answer_for_whoever_asked_is_drawn_under_their_own_list() {
     let report = HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
             to_hand_over: vec![
@@ -282,11 +274,7 @@ fn the_answer_for_whoever_asked_is_drawn_under_their_own_list() {
             ..HouseholdMember::default()
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
 
     let text = household(&report).text();
@@ -318,14 +306,9 @@ fn a_whole_household_is_handed_nothing_to_pass_on() {
         ..HouseholdMember::default()
     };
     let report = |members: Vec<HouseholdMember>| HouseholdReport {
-        rehearsed: false,
         members,
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
 
     let house = household(&report(vec![
@@ -347,7 +330,6 @@ fn a_whole_household_is_handed_nothing_to_pass_on() {
 #[test]
 fn an_invitation_nobody_took_up_says_so_rather_than_never_signed_in() {
     let report = HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
             access: MemberAccess {
@@ -360,11 +342,7 @@ fn an_invitation_nobody_took_up_says_so_rather_than_never_signed_in() {
             ..HouseholdMember::default()
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
 
     let text = household(&report).text();
@@ -403,7 +381,6 @@ fn a_limit_reads_in_the_words_it_was_chosen_in() {
 
     for step in offered {
         let report = HouseholdReport {
-            rehearsed: false,
             members: vec![HouseholdMember {
                 name: "Ana".to_owned(),
                 access: MemberAccess {
@@ -414,11 +391,7 @@ fn a_limit_reads_in_the_words_it_was_chosen_in() {
                 ..HouseholdMember::default()
             }],
             available: true,
-            findings: Vec::new(),
-            noted: Vec::new(),
-            filtering: None,
-            policy: None,
-            allows: None,
+            ..HouseholdReport::default()
         };
 
         let text = household(&report).text();
@@ -438,7 +411,6 @@ fn a_limit_reads_in_the_words_it_was_chosen_in() {
 #[test]
 fn a_limit_that_is_no_step_offered_still_says_what_it_is() {
     let report = HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
             access: MemberAccess {
@@ -449,11 +421,7 @@ fn a_limit_that_is_no_step_offered_still_says_what_it_is() {
             ..HouseholdMember::default()
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
 
     let said = household(&report).text();
@@ -468,7 +436,6 @@ fn a_limit_that_is_no_step_offered_still_says_what_it_is() {
 #[test]
 fn the_account_that_runs_the_server_says_so() {
     let report = HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "owner".to_owned(),
             access: MemberAccess {
@@ -483,11 +450,7 @@ fn the_account_that_runs_the_server_says_so() {
             ..HouseholdMember::default()
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
 
     // Bound once rather than called again in the message: an argument only
@@ -507,7 +470,6 @@ fn the_account_that_runs_the_server_says_so() {
 #[test]
 fn an_account_switched_off_says_so_and_does_not_invent_a_last_visit() {
     let report = HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Sam".to_owned(),
             access: MemberAccess {
@@ -521,11 +483,7 @@ fn an_account_switched_off_says_so_and_does_not_invent_a_last_visit() {
             ..HouseholdMember::default()
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
 
     let text = household(&report).text();
@@ -545,14 +503,8 @@ fn an_account_switched_off_says_so_and_does_not_invent_a_last_visit() {
 #[test]
 fn an_empty_household_says_whether_it_was_read() {
     let asked_nothing = HouseholdReport {
-        rehearsed: false,
-        members: Vec::new(),
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
     // Empty means the media server holds nobody, not that nobody has asked for
     // anything — the list is of members now, so those are different sentences.
@@ -561,17 +513,11 @@ fn an_empty_household_says_whether_it_was_read() {
         .contains("The media server holds no accounts yet."));
     // Unread is not the same as empty: no such claim is made.
     let unread = HouseholdReport {
-        rehearsed: false,
-        members: Vec::new(),
-        available: false,
         findings: vec![lemonfiber_error::household::Obstacle::new(
             lemonfiber_error::codes::play::SERVER_SILENT,
             "could not be read",
         )],
-        noted: Vec::new(),
-        filtering: None,
-        policy: None,
-        allows: None,
+        ..HouseholdReport::default()
     };
     let text = household(&unread).text();
     assert!(!text.contains("Nobody has asked"));
@@ -586,7 +532,6 @@ fn held(
     restriction: Restriction,
 ) -> HouseholdReport {
     HouseholdReport {
-        rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
             claimed: true,
@@ -601,12 +546,8 @@ fn held(
             ..HouseholdMember::default()
         }],
         available: true,
-        findings: Vec::new(),
-        noted: Vec::new(),
         filtering: Some("a content filter, not a security boundary".to_owned()),
-        policy: None,
-        allows: None,
-    }
+    }..HouseholdReport::default()
 }
 
 /// A limit reads with the certificates this household's own server names beside it.

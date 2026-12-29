@@ -155,6 +155,17 @@ fn walked(report: &lemonfiber_core::model::WalkthroughReport) -> ExitCode {
     }
 }
 
+/// What taking somebody out, choosing who comes back with a restore, or handing a device its
+/// address comes to: a choice that is only said waits on its answer.
+fn housed(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::Removal(report) => removing(report),
+        Outcome::Handoff(report) => handed_off(report.state),
+        Outcome::HouseholdChoice(report) if !report.done => ExitCode::from(VALIDATION),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
 fn handed_off(state: HandoffState) -> ExitCode {
     match state {
         HandoffState::Failed => ExitCode::from(FAILURE),
@@ -266,8 +277,13 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // does. Unconfirmed is waiting on the operator's say-so, so a script reading
         // success would carry on as though the person were gone; a removal that reached
         // only the media server left an account behind that the next run has to take.
-        Outcome::Removal(report) => removing(report),
-        Outcome::HouseholdChoice(report) if !report.done => ExitCode::from(VALIDATION),
+        //
+        // A hand-off that could not go ahead failed, and one for somebody with no account
+        // named somebody the media server does not hold, which is the operator's to put
+        // right. Waiting on the person's device is not a failure: it is where every
+        // hand-off stands between the code and the sign-in, and a script polling for the
+        // sign-in reads the state rather than the code.
+        Outcome::Removal(_) | Outcome::HouseholdChoice(_) | Outcome::Handoff(_) => housed(outcome),
         // Listing the credentials is a question, and asking one is never a failure —
         // including when the answer is that several have gone stale, which is an
         // advisory rather than a fault. What is a failure is a replacement that was
@@ -307,12 +323,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // downloading is working, and reporting that as a failure would contradict
         // the sentence that just told the operator nothing was cancelled; and one
         // that found the content already here answered the question it was asked.
-        // A hand-off that could not go ahead failed, and one for somebody with no account
-        // named somebody the media server does not hold, which is the operator's to put
-        // right. Waiting on the person's device is not a failure: it is where every
-        // hand-off stands between the code and the sign-in, and a script polling for the
-        // sign-in reads the state rather than the code.
-        Outcome::Handoff(report) => handed_off(report.state),
         Outcome::Walkthrough(report) => walked(report),
         // A trace, a stuck-item listing, the household's requests or where the
         // household begins is a query — it answers where things are; asking is never a

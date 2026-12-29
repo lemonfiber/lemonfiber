@@ -8,12 +8,22 @@
 //! the unconfirmed run is worth having: what it says is not an estimate of what would
 //! happen, it is the same reading the confirmed run acts on.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
 
 use super::Lines;
 
+/// Somebody taken out of the household, or chosen for before a restore lets anybody in.
+pub(super) fn going(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Removal(report) => removal(report),
+        Outcome::HouseholdChoice(report) => super::household_restored::chosen(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What an operator is told when removing somebody, or asking what it would cost.
-pub(super) fn removal(report: &HouseholdRemoval) -> Lines {
+fn removal(report: &HouseholdRemoval) -> Lines {
     let mut lines = Lines::default();
     lines.put(if report.confirmed {
         format!("{} is no longer in this household.", report.name)

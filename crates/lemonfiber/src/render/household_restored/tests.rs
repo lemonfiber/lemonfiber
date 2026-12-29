@@ -1,11 +1,12 @@
 use lemonfiber_core::app::putting_back::Noted;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     Choice, ComesBack, HouseholdAfterRestore, HouseholdChoice, HouseholdForetold,
     HouseholdRestored, HouseholdShut, HouseholdToldBy, KeptOut, KeptOutHow, StuckIn,
 };
 
-use super::{chosen, foretold, restored, standing};
+use super::{foretold, restored, standing};
 
 /// `lines` as one line of single spaces.
 fn said(lines: &crate::render::Lines) -> String {
@@ -156,16 +157,18 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
             may_keep_out: true,
         }];
         let is_all = choice == Choice::Agree;
-        said(&chosen(&HouseholdChoice {
-            rehearsed: false,
-            name: (!is_all).then(|| "Bea".to_owned()),
-            names: if is_all { all } else { Vec::new() },
-            choice,
-            done,
-            said: "It follows".to_owned(),
-            offer: "00000000".to_owned(),
-            next: "lemonfiber up".to_owned(),
-        }))
+        said(&crate::render::shaped(&Outcome::HouseholdChoice(
+            HouseholdChoice {
+                rehearsed: false,
+                name: (!is_all).then(|| "Bea".to_owned()),
+                names: if is_all { all } else { Vec::new() },
+                choice,
+                done,
+                said: "It follows".to_owned(),
+                offer: "00000000".to_owned(),
+                next: "lemonfiber up".to_owned(),
+            },
+        )))
     };
     let asked = made(Choice::KeepOut, false);
     assert!(asked.starts_with("It follows. Nothing has been changed."));

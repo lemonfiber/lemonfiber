@@ -516,6 +516,7 @@
       "history": "examples/kinds/history.json",
       "hosting": "examples/kinds/hosting.json",
       "household": "examples/kinds/household.json",
+      "household-choice": "examples/kinds/household-choice.json",
       "import": "examples/kinds/import.json",
       "in-flight": "examples/kinds/in-flight.json",
       "invitation": "examples/kinds/invitation.json",

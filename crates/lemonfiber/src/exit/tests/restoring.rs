@@ -84,7 +84,7 @@ fn a_media_server_that_stays_stopped_is_a_failure() {
             household: Some(household),
             ..AfterRestore::default()
         });
-        shown(settled(&Outcome::Lifecycle(report)))
+        shown(settled(&Outcome::from(report)))
     };
     assert_eq!(started(HouseholdRestored::default()), success());
     assert_eq!(started(shut), shown(std::process::ExitCode::from(FAILURE)));

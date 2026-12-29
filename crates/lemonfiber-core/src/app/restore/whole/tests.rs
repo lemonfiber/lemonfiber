@@ -86,6 +86,7 @@ impl Machine {
                 devices: vec![a_device_key()],
                 ..Revoked::default()
             },
+            household: None,
         };
         assert!(record.written(&self.paths.restoring()).is_ok());
     }

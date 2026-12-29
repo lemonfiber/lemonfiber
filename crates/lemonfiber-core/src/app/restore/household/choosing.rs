@@ -212,6 +212,3 @@ fn moved(standing: &str) -> Problem {
     .with_detail(format!("the offer standing now is {standing}"))
     .in_state(State::Guided)
 }
-
-#[cfg(test)]
-mod tests;

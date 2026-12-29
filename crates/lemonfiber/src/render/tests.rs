@@ -331,6 +331,7 @@ fn the_first_of_them() -> Vec<Outcome> {
             filtering: None,
             policy: None,
             allows: None,
+            restored: None,
         }),
         Outcome::Held(HeldReport {
             rehearsed: false,

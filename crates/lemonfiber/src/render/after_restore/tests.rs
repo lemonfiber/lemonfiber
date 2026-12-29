@@ -45,6 +45,7 @@ fn what_a_start_did_after_a_restore_and_what_is_left_are_said() {
             wiring: true,
             credentials: true,
         }],
+        household: None,
     }))
     .text();
 
