@@ -27,6 +27,7 @@ fn member(id: &str) -> Member {
         claimed: true,
         tells_password: false,
         last_signed_in: None,
+        locks: None,
         access: Allowed::default(),
         last_seen: None,
     }

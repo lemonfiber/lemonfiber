@@ -254,6 +254,7 @@ fn account(name: &str, claimed: bool) -> Member {
         claimed,
         tells_password: true,
         last_signed_in: None,
+        locks: None,
         access: Access {
             every_library: true,
             ..Access::default()

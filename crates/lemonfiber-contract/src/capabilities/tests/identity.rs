@@ -63,6 +63,7 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.opens_without_password("b8e4").await),
         format!("{:?}", source.opens_without_password("off").await),
         format!("{:?}", source.opens_without_password("directory").await),
+        format!("{:?}", source.lock_after("a7f3", 5).await),
     ]
 }
 
@@ -83,7 +84,8 @@ async fn an_identity_source_answers_and_is_told_through_its_contract_as_it_is_in
             "withdraw",
             "allow",
             "claimable",
-            "suspend"
+            "suspend",
+            "lock"
         ]
     );
 }
