@@ -37,10 +37,10 @@ jobs:
           name: generated
           path: generated.patch
           retention-days: 5
-  core:
-    name: clippy and the touched tests
+  lints:
+    name: formatting and clippy
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,17 +50,38 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo fmt --check
-      - if: "!cancelled()"
-        run: |
+      - run: |
           cargo run --quiet --locked --example extension_points -p lemonfiber-core > contract/extension-points.json.next
           mv contract/extension-points.json.next contract/extension-points.json
-      - run: cargo clippy --locked --all-targets -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+      - run: cargo fmt --check
       - if: "!cancelled()"
-        run: cargo test --locked -p lemonfiber-contract --lib
-      - if: "!cancelled()"
-        run: cargo test --locked -p lemonfiber --lib --bins
-      - if: "!cancelled()"
-        run: cargo test --locked -p lemonfiber --test architecture
-      - if: "!cancelled()"
-        run: cargo test --locked -p lemonfiber-core --lib
+        run: cargo clippy --locked --all-targets -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-api -p lemonfiber -- -D warnings
+  tests:
+    name: tests, ${{ matrix.part.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: the command line, the contract and the architecture
+            run: 'cargo test --locked --no-fail-fast -p lemonfiber-contract -p lemonfiber-manifest -p lemonfiber --lib --bins --test architecture'
+          - name: the core, what it does
+            run: 'cargo test --locked -p lemonfiber-core --lib -- app::'
+          - name: the core, all else
+            run: 'cargo test --locked -p lemonfiber-core --lib -- --skip app::'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: |
+          cargo run --quiet --locked --example extension_points -p lemonfiber-core > contract/extension-points.json.next
+          mv contract/extension-points.json.next contract/extension-points.json
+      - env:
+          RUN: ${{ matrix.part.run }}
+        run: eval "$RUN"
