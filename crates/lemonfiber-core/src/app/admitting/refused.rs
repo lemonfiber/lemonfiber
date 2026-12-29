@@ -172,7 +172,7 @@ pub fn no_session() -> Box<Problem> {
 pub fn claimed_already() -> Box<Problem> {
     Box::new(Problem::new(
         CLAIMED_ALREADY,
-        "This invitation has already been used.",
+        "This invitation was used already.",
         "Somebody chose a password with it, and that password opens the account.",
         Remedy::new(
             "Sign in with that password if it was you, and tell whoever invited you if it was not",
@@ -185,7 +185,7 @@ pub fn claimed_already() -> Box<Problem> {
 pub fn choose_first() -> Box<Problem> {
     Box::new(Problem::new(
         CHOOSE_FIRST,
-        "Choose a password of your own first.",
+        "This code doesn't work here. Choose a password of your own first.",
         "That was a one-time code, which opens the media server once and never lemonfiber. No \
          session was begun.",
         Remedy::new(

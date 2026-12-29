@@ -285,9 +285,9 @@ codes! {
         remedy: "Sign in with the password that was chosen, or have whoever looks after the \
             machine run lemonfiber reissue <name> if somebody else chose it.",
         household: {
-            said: "This invitation has already been used.",
-            remedy: "Sign in with the password you chose. If that was not you, tell whoever \
-                invited you.",
+            said: "This invitation was used already.",
+            remedy: "If that was you, sign in with the password you chose. If it wasn't you, \
+                tell whoever sent it.",
         },
     }
     /// Raised when somebody signs in with a one-time code.
@@ -300,8 +300,9 @@ codes! {
             own first.",
         remedy: "Open the personal link from the invitation and choose a password there.",
         household: {
-            said: "Choose a password of your own first.",
-            remedy: "Open the link from your invitation to choose one, then sign in with it.",
+            said: "This code doesn't work here.",
+            remedy: "Open the link in your invitation and choose a password. Then sign in here \
+                with that.",
         },
     }
     /// Raised when the service that sets an invited person's password did not answer.
@@ -315,9 +316,9 @@ codes! {
         remedy: "Try again in a few minutes. Where the invitation then reads as used, sign in with \
             the password that was chosen.",
         household: {
-            said: "Your password could not be set right now.",
-            remedy: "Try again in a few minutes. If it then says the invitation was used, sign in \
-                with the password you chose.",
+            said: "Your house could not finish setting your password just now.",
+            remedy: "Try again in a moment. If your invitation then reads as used, sign in with \
+                the password you chose.",
         },
     }
 }
