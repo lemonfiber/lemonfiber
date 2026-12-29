@@ -1,0 +1,49 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        fresh: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: The adapters as they were
+        run: |
+          git checkout -q 1ec58846537207922cd94ee14e79bd4c036ce5d1 -- crates/lemonfiber-adapters crates/lemonfiber-platform
+          cargo test -p lemonfiber-adapters --lib --locked --no-run
+      - name: The whole library, from the first run on
+        env:
+          RUSTC_BOOTSTRAP: 1
+        run: |
+          for _ in 1 2 3 4; do cargo test -p lemonfiber-adapters --lib --locked -- -Z unstable-options --report-time 2>&1 | grep -E "^test process.*(FAILED|runs_on)|left:|right:|test result" || true; done
+      - name: Without the tests of the shell transport
+        env:
+          RUSTC_BOOTSTRAP: 1
+        run: |
+          for _ in 1 2; do cargo test -p lemonfiber-adapters --lib --locked -- -Z unstable-options --report-time --skip docker::ssh 2>&1 | grep -E "^test process.*(FAILED|runs_on)|left:|right:|test result" || true; done
