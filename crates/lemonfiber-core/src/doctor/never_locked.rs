@@ -237,7 +237,7 @@ fn locks_nobody(named: &str) -> Problem {
         ),
         "Whoever can reach the media server can guess at a password without end",
         Remedy::new(
-            "Update the media server to a later version, which does lock, and give everybody a \
+            "Update the media server to its newest version, which does lock, and give everybody a \
              long password until then",
         ),
     )

@@ -78,7 +78,7 @@ codes! {
         since: "0.20.0",
         meaning: "This version of the media server keeps a number of wrong passwords for each \
             account and never locks one by it, so whoever can reach it can guess without end.",
-        remedy: "Update the media server to a version that locks, and give everybody a long \
+        remedy: "Update the media server to its newest version, and give everybody a long \
             password until then.",
         household: fault,
     }
