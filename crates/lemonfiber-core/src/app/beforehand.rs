@@ -42,7 +42,7 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
 fn is_looking(command: &Command) -> bool {
     match command {
         Command::Uninstall(asked) => !asked.goes_ahead(),
-        Command::Forget { confirm } => !confirm,
+        Command::Forget { confirm, unseen } => !confirm && unseen.is_none(),
         other => other.asked().rehearsal == Rehearsal::Reads,
     }
 }

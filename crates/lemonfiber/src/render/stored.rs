@@ -62,7 +62,13 @@ pub(crate) fn kept(report: &Stored) -> Lines {
         if let Some(unseen) = &report.unseen {
             lines.extend(super::uninstall::maybe_left(unseen));
         }
-        lines.spaced("Nothing was removed. Add --confirm to remove it.");
+        lines.spaced(match &report.agreement {
+            Some(agreement) => format!(
+                "Nothing was removed. Start Docker and add --confirm to remove it. To remove it \
+                 all the same, add --unseen {agreement}: what goes is lost for good."
+            ),
+            None => "Nothing was removed. Add --confirm to remove it.".to_owned(),
+        });
     }
     lines
 }

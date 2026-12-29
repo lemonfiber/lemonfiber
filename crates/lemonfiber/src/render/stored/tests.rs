@@ -232,11 +232,15 @@ fn a_removal_that_cannot_see_the_containers_says_how_they_go() {
                 clean_up: "docker rm -f these".to_owned(),
                 in_place: vec!["/stack/config/sonarr".to_owned()],
             }),
+            agreement: Some("0f0f0f0f".to_owned()),
             ..stored(&a_layout(), removal)
         })
         .text()
     };
 
+    let asked = unseen(Removal::Unconfirmed);
+    assert!(asked.contains("add --unseen 0f0f0f0f"), "{asked}");
+    assert!(asked.contains("lost for good"), "{asked}");
     for removal in [
         Removal::Unconfirmed,
         Removal::Done {

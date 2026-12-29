@@ -73,9 +73,13 @@ async fn taken_off(machine: &Machine) -> Uninstall {
     }
 }
 
-/// What forgetting everything, `confirm`ed or not, comes to.
-async fn forgotten(machine: &Machine, confirm: bool) -> Stored {
-    match dispatch(Command::Forget { confirm }, &machine.ctx).await {
+/// What forgetting everything comes to, listed only or agreed to under the name `unseen`.
+async fn forgotten(machine: &Machine, unseen: Option<String>) -> Stored {
+    let asked = Command::Forget {
+        confirm: false,
+        unseen,
+    };
+    match dispatch(asked, &machine.ctx).await {
         Ok(Outcome::Stored(stored)) => stored,
         other => unreachable!("nothing was forgotten: {other:?}"),
     }
@@ -268,12 +272,14 @@ async fn the_files_go_with_the_first_act_that_finds_no_container_left() {
 async fn forgetting_everything_leaves_the_same_files_and_says_so_before_and_after() {
     let machine = silent("unbacked-forgotten");
 
-    let before = forgotten(&machine, false).await;
+    let before = forgotten(&machine, None).await;
+    assert!(before.agreement.is_some());
+    let agreement = before.agreement.clone();
     assert!(before
         .unseen
         .is_some_and(|unseen| unseen.in_place.is_empty() && !unseen.clean_up.is_empty()));
 
-    let after = forgotten(&machine, true).await;
+    let after = forgotten(&machine, agreement).await;
 
     assert!(matches!(after.removal, Forgotten::Done { ref left, .. } if left.is_empty()));
     assert_eq!(

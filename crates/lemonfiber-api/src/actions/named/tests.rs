@@ -79,6 +79,7 @@ fn everything(confirm: bool) -> Arguments {
         approved: vec!["token@metadata.example.org".to_owned()],
         tier: Some("services".to_owned()),
         without_backup: Some("0f0f0f0f".to_owned()),
+        unseen: Some("0f0f0f0f".to_owned()),
         kept: Some("watch".to_owned()),
         down: Some("37%".to_owned()),
         up: Some("37%".to_owned()),

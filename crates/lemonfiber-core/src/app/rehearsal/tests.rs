@@ -418,7 +418,10 @@ fn always_reported() -> Vec<Command> {
         Command::Handoff {
             name: "ana".to_owned(),
         },
-        Command::Forget { confirm: true },
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
         Command::Space(crate::app::Reclaiming {
             agreement: Some("anything".to_owned()),
             only: Vec::new(),

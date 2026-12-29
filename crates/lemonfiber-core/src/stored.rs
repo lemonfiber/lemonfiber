@@ -134,6 +134,11 @@ pub struct Stored {
     /// What is true of the containers a removal cannot see, where one was asked for and the
     /// container engine did not say whether any is left.
     pub unseen: Option<Unseen>,
+    /// What this listing names itself, where a removal was asked for and the container engine did
+    /// not say whether a service still runs: given back as `unseen`, exactly this goes all the
+    /// same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agreement: Option<String>,
     /// The backups, where they are all that is left of what lemonfiber keeps here.
     pub only_backups: Option<Backups>,
     /// That a removal makes no backup, and how to keep what it takes.
@@ -160,6 +165,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         jobs: None,
         running: None,
         unseen: None,
+        agreement: None,
         only_backups: None,
         backup: unkept(paths),
         beside: beside(),
