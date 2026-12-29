@@ -181,6 +181,7 @@ impl Placed {
                 joins: service.joins.clone(),
                 with: service.with.clone(),
                 accounts_in: service.accounts_in.clone(),
+                accounts_at: service.accounts_at.clone(),
                 pictures: service.pictures.clone(),
                 checked: service
                     .health
