@@ -48,7 +48,7 @@ pub use carrying::LeftBehind;
 pub use chosen::{Chosen, REASON_MOST};
 pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
 pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};
-pub use installing::{asked_by, contested_by};
+pub use installing::{asked_by, contested_by, standing_by, Candidate, StandingBy};
 pub use replacing::replaced;
 pub(crate) use settling::asked_by_the_core;
 pub use settling::{filled, settle, settle_trusting, unfilled};
@@ -200,6 +200,10 @@ pub struct Contest {
     pub capability: String,
     /// Every claimant, named — a plugin's with the plugin beside it.
     pub claimants: Vec<String>,
+    /// The one that fills it until then, where one does.
+    pub now: Option<Candidate>,
+    /// Every service that can be chosen to fill it.
+    pub candidates: Vec<Candidate>,
 }
 
 /// A capability something asks for and nothing fills, and what asked for it.
