@@ -202,7 +202,7 @@ pub(super) async fn kept(
     let into = coming(ctx, &versions.0.plugin).ok_or_else(nowhere)?;
     let made = filled(ctx, versions, stack, (&into, stamp)).await;
     if made.is_err() {
-        let _ = std::fs::remove_dir_all(&into);
+        let _ = tokio::fs::remove_dir_all(&into).await;
     }
     made
 }
@@ -278,10 +278,8 @@ fn copied(from: &Path, into: &Path) -> Result<(), Failure> {
         path: from.to_path_buf(),
         reason: why.to_string(),
     };
-    if !from.exists() {
-        return Ok(());
-    }
-    for entry in std::fs::read_dir(from).map_err(unread)? {
+    let entries = from.exists().then(|| std::fs::read_dir(from));
+    for entry in entries.transpose().map_err(unread)?.into_iter().flatten() {
         let entry = entry.map_err(unread)?;
         let kind = entry.file_type().map_err(unread)?;
         let to = into.join(entry.file_name());
@@ -338,6 +336,7 @@ pub(super) fn held(ctx: &Ctx, aside: &Aside) {
 
 /// Take away every version kept of `plugin`, which is removed.
 pub(super) fn forgotten(ctx: &Ctx, plugin: &str) {
+    unlaid(ctx);
     if let Some(root) = root(ctx) {
         let _ = std::fs::remove_dir_all(root.join(plugin));
         let _ = std::fs::remove_dir_all(root.join(format!("{plugin}{COMING}")));
@@ -361,7 +360,15 @@ pub(super) fn shutting(ctx: &Ctx, aside: &Aside, shut: &[String]) -> Result<(), 
 
 /// Take away what an update of `plugin` kept, the version it was to replace being on.
 pub(super) fn dropped(ctx: &Ctx, plugin: &str) {
+    unlaid(ctx);
     let _ = coming(ctx, plugin).map(std::fs::remove_dir_all);
+}
+
+/// Take away what an undo that was cut off started a service from where only this machine may
+/// reach it.
+fn unlaid(ctx: &Ctx) {
+    let stack = crate::app::project::directory(ctx);
+    let _ = stack.map(|stack| super::updating::unlaid(&stack));
 }
 
 /// Take `aside`'s new version off and put the version kept back on with its data, `names`
@@ -406,6 +413,15 @@ async fn on_again(
         super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
     if restored.placed {
         dropped(ctx, &was.plugin);
+    } else {
+        back.left.push(Left {
+            target: was.plugin.clone(),
+            because: format!(
+                "version {} was not put in place, or another image ran for it than its own, so \
+                 nothing of it runs",
+                was.version
+            ),
+        });
     }
     (back, restored)
 }

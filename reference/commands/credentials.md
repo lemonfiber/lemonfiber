@@ -28,7 +28,7 @@ Options:
           Say what would happen, and change nothing
 
       --rotate <NAME>
-          Replace one credential, proving the replacement against the live service before the existing value stops being the one in force
+          Replace one credential, proving the replacement against the live service before the existing value stops being the one in force. Exits as a failure where a service that uses it was not reached, though the replacement is in force
 
       --confirm
           Yes, print it in the clear — having read what that costs

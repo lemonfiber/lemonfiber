@@ -9,7 +9,8 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::project::Asked;
 use super::super::Ctx;
-use crate::error::Problem;
+use crate::error::{Problem, Remedy};
+use crate::fence::asking::{MAPPED, UNMAPPED};
 use crate::listener::Drawing;
 use crate::plugin::{Installed, Register, Write};
 use crate::settings::Resolved;
@@ -125,7 +126,11 @@ pub(crate) fn fenced(ctx: &Ctx, installed: &Installed, asked: &Asked) -> Result<
                 .flatten()
                 .collect::<Vec<_>>()
                 .join("; ");
-            let refused = refused.with_detail(why);
+            let mapped = why.contains(MAPPED);
+            let mut refused = refused.with_detail(why);
+            if mapped {
+                refused.remedies = vec![Remedy::new(UNMAPPED)];
+            }
             Box::new(if unanswered {
                 ctx.given_up.beneath(refused)
             } else {

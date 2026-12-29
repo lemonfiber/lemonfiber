@@ -96,6 +96,9 @@ pub struct Reversal {
     /// give again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<crate::credential::Granted>,
+    /// Each step that follows putting these changes back and did not come through.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<crate::model::Unsettled>,
 }
 
 /// One change a reversal did not put back, and why it did not.

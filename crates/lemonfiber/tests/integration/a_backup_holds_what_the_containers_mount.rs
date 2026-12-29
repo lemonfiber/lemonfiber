@@ -23,21 +23,21 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
 /// A machine whose stack is stopped, and the directory its project runs from.
-struct Machine {
-    ctx: Ctx,
+pub(super) struct Machine {
+    pub(super) ctx: Ctx,
     project: PathBuf,
-    scratch: Scratch,
+    pub(super) scratch: Scratch,
 }
 
 /// Write `text` at `path`, making each directory above it.
-fn write(path: &Path, text: &str) {
+pub(super) fn write(path: &Path, text: &str) {
     let _ = path.parent().map(std::fs::create_dir_all);
     assert!(std::fs::write(path, text).is_ok(), "{}", path.display());
 }
 
 impl Machine {
     /// Over the stack this build carries, or over one of the operator's own where `own`.
-    fn laid_out(name: &str, own: bool) -> Self {
+    pub(super) fn laid_out(name: &str, own: bool) -> Self {
         Self::over(Scratch::named(name), own, 0)
     }
 
@@ -301,7 +301,7 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
 }
 
 /// The name of everything in `directory`.
-fn beneath(directory: &Path) -> Vec<String> {
+pub(super) fn beneath(directory: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(directory)
         .into_iter()
         .flatten()
@@ -313,7 +313,7 @@ fn beneath(directory: &Path) -> Vec<String> {
 }
 
 /// The removal `tier` names, read and then agreed to over `machine`.
-async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
+pub(super) async fn taken_off(machine: &Machine, tier: Tier) -> Uninstall {
     let read = dispatch(Command::Uninstall(Removing::surveying(tier)), &machine.ctx).await;
     let Ok(Outcome::Uninstall(read)) = read else {
         unreachable!("the removal was not read: {read:?}")

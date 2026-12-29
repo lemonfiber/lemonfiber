@@ -13,14 +13,18 @@ use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
 
+mod taking_up;
+
+use taking_up::{took_up, TookUp};
+
 use super::super::Ctx;
 use super::fetching::Fetched;
 use super::offering::{self, Consent};
 use super::twice::already;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{
-    claimed, kept_at, proving, refused, standing, uninstalled, unreadable_source, unrecordable,
-    verifying, writing,
+    kept_at, proving, refused, standing, uninstalled, unreadable_source, unrecordable, verifying,
+    writing,
 };
 
 /// What the stack's own checks make of `would` once its proofs held: the reading taken
@@ -147,7 +151,7 @@ pub(super) async fn install(
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
     let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
-    let (mut recorded, mut recipes_ran, mut awaits) = (false, Vec::new(), Vec::new());
+    let (mut recorded, mut took) = (false, TookUp::default());
     let mut core = None;
 
     if acting {
@@ -170,7 +174,7 @@ pub(super) async fn install(
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
-        carry_out(ctx, &would.plugin, stamp, &planned)?;
+        carry_out(ctx, &would, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
 
         // Started before it is registered, which is why the invocation carries this
@@ -199,7 +203,7 @@ pub(super) async fn install(
             // The recipes run once the install holds and before it is recorded, so a
             // recipe that does not hold puts back an install nothing has recorded.
             let coming = Following::of(&read.manifest, &would, &stack_manifest, stack, stamp);
-            recipes_ran = followed(ctx, &coming, consent).await?;
+            let ran = followed(ctx, &coming, consent).await?;
             // Answered for here rather than passed on. The record writer is shared and
             // says *your settings could not be saved, your existing settings are
             // untouched* — which after the lines above is false twice over: the file
@@ -215,10 +219,9 @@ pub(super) async fn install(
             }
             recorded = true;
             super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
-            awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
-            recipes_ran
-                .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
-            core = super::granting::reaching::let_in(ctx, &would, &awaits).await;
+            let manifests = (&read.manifest, &stack_manifest);
+            took = took_up(ctx, manifests, &would, (stack, path), ran).await?;
+            core = super::granting::reaching::let_in(ctx, &would, &took.awaits).await;
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }
@@ -249,13 +252,14 @@ pub(super) async fn install(
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),
             reversed: put_back,
-            recipes_ran,
-            awaits,
+            recipes_ran: took.recipes_ran,
+            awaits: took.awaits,
             core,
             ended,
             taking,
         })),
         agreement: Some(offer),
+        unsettled: took.unsettled,
         ..Installs::default()
     })
 }
@@ -304,28 +308,6 @@ fn admitted(
     let pinned = crate::plugin::first_party::EMBEDDED;
     super::pinning::as_trusted(would, pinned)?;
     super::granting::aimed(would, pinned)
-}
-
-/// What a recorded install of `would` takes up once it holds: its runs placed and owed, its
-/// guard journalled, its source kept, its conformance cleared and the seed told; answers the
-/// forms its services wait for.
-///
-/// # Errors
-///
-/// Where the guard it moves cannot be journalled.
-async fn took_up(
-    ctx: &Ctx,
-    stack_manifest: &lemonfiber_manifest::Manifest,
-    would: &Installed,
-    (stack, path): (&Path, &Path),
-) -> Result<Vec<String>, Box<Problem>> {
-    super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
-    super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
-    super::guarding::journalled(ctx, stack_manifest, would)?;
-    super::kept::kept(ctx, would, &crate::plugin::root(path));
-    let _ = super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
-    Ok(proving::waiting(ctx, stack_manifest, would, stack).await)
 }
 
 /// Everything running an install's recipes reads, gathered once.

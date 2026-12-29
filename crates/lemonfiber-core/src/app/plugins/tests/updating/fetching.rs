@@ -75,7 +75,10 @@ async fn an_update_fetches_only_an_image_that_is_not_here_and_before_it_stops_an
     ] {
         let ctx = machine(name).await;
         let here: Vec<String> = digests.iter().map(|one| image(&ctx, one)).collect();
-        let here: Vec<(&str, &str)> = here.iter().map(|one| (one.as_str(), "id")).collect();
+        let here: Vec<(&str, &str)> = here
+            .iter()
+            .map(|one| (one.as_str(), "image-komga"))
+            .collect();
         let mut ctx = ctx.with_images(Pulled::identifying(&here));
         let runner = Arc::new(Recording::answering(Ok(spoke(""))));
         ctx.seams.runner = runner.clone();

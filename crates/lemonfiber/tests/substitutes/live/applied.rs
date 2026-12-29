@@ -14,7 +14,7 @@ use super::{
 /// The domain the household's names are put under, so a name the proxy answers is known
 /// before the stack is started: one a home network resolves, since the proxy publishes its
 /// own ports only under such a domain.
-const DOMAIN: &str = "arm.home.arpa";
+pub(super) const DOMAIN: &str = "arm.home.arpa";
 
 /// The states a connection the core holds is read back in once it holds it.
 const HELD: [&str; 2] = ["wired", "already-wired"];
@@ -28,6 +28,18 @@ pub struct Part {
     connection: Connection,
     /// What it serves out of what the core applied, asked for once the seed holds it.
     serves: Serves,
+    /// Each plugin the bundle offers that is installed beside what runs before it stands in.
+    beside: &'static [&'static str],
+    /// Each service held to answering the series it declares, among every other that declares
+    /// any: before it stands in, and once it does.
+    metered: [&'static [&'static str]; 2],
+}
+
+impl Part {
+    /// Each service its arm holds to answering the series it declares.
+    pub fn metered(&self) -> impl Iterator<Item = &'static str> {
+        self.metered.into_iter().flatten().copied()
+    }
 }
 
 /// How the seed's report names a connection.
@@ -76,11 +88,14 @@ pub const FRONTED: Part = Part {
         path: "/api/v1/status",
         carries: "version",
     },
+    beside: &[],
+    metered: [&["caddy"], &["traefik"]],
 };
 
 /// The dashboard, proved through the page it serves holding the media server's entry, and,
 /// for it and for the one it stands in for, a browser drawing every picture on the page from
-/// the stack alone and finding every service that runs up.
+/// the stack alone and finding every service that runs up, one asking its caller to sign in
+/// among them.
 pub const SHOWN: Part = Part {
     forms: &["full"],
     connection: Connection::Named("The dashboard's panels"),
@@ -88,6 +103,8 @@ pub const SHOWN: Part = Part {
         path: "/conf.yml",
         entry: ("jellyfin", "jellyfin"),
     },
+    beside: &["autobrr"],
+    metered: [&["autobrr", "unpackerr"], &[]],
 };
 
 /// The quality sync, proved through every curator's profiles held to the preset.
@@ -95,6 +112,8 @@ pub const SYNCED: Part = Part {
     forms: &["auto", "library"],
     connection: Connection::EachEnding("'s quality profiles"),
     serves: Serves::Held,
+    beside: &[],
+    metered: [&[], &[]],
 };
 
 /// The subtitle finder, proved through every curator the seed tells it to watch held.
@@ -102,6 +121,8 @@ pub const SUBTITLED: Part = Part {
     forms: &["movies"],
     connection: Connection::EachEnding(" watched for subtitles"),
     serves: Serves::Held,
+    beside: &[],
+    metered: [&[], &[]],
 };
 
 /// The outside watcher, proved through what the core reads it seeing once it holds the
@@ -110,6 +131,8 @@ pub const WATCHED: Part = Part {
     forms: &["library"],
     connection: Connection::Named("The outside watcher's monitors"),
     serves: Serves::Watched,
+    beside: &[],
+    metered: [&[], &["gatus"]],
 };
 
 /// Run `substitution` live as `part` says, through a stack this build sets up beneath
@@ -137,9 +160,22 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         return;
     };
     if let Serves::Shown { entry, .. } = part.serves {
+        super::refusing::installed(&core, root, &substitution.stands_in_for);
         let drawn = drawn(&core, &substitution.stands_in_for, &household, entry.1, &[]);
         assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
     }
+    for plugin in part.beside {
+        super::metered::beside(&core, plugin);
+    }
+    let [before, after] = part.metered;
+    let metered = super::metered::held(&core, before, &[]);
+    assert!(metered.is_ok(), "{metered:?}");
+    let forms = active(&core);
+    assert!(
+        !forms.is_empty(),
+        "no form reads as up over {:?}",
+        part.forms
+    );
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
         assert!(
@@ -148,10 +184,25 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
             substitution.stands_in_for
         );
     }
+    assert_eq!(active(&core), forms, "the forms up are others since");
     held(&core, part.connection);
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
+    let metered = super::metered::held(&core, after, &substitution.passed_over());
+    assert!(metered.is_ok(), "{metered:?}");
     undone(&core);
+}
+
+/// Every form `core` reads as up, and nothing where its status names none.
+fn active(core: &Core) -> Vec<String> {
+    core.run(&["status"], "")
+        .said
+        .pointer("/data/active_forms")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|form| form.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// The setting naming the hosts the dashboard `plugin` answers and what it is given to
@@ -237,22 +288,8 @@ fn served(
             plugin,
             path,
             carries,
-        } => {
-            let label = hostname_of(plugin)
-                .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
-            let port = tls_port(&substitution.plugin)
-                .ok_or_else(|| format!("{} publishes no TLS port", substitution.plugin))?;
-            let name = format!("{label}.{DOMAIN}");
-            let answered = fetched(
-                &format!("https://{name}:{port}{path}"),
-                &[
-                    "--insecure",
-                    "--resolve",
-                    &format!("{name}:{port}:{household}"),
-                ],
-            )?;
-            json_carrying(&answered, carries)
-        }
+        } => routed(&substitution.plugin, (plugin, path), household)
+            .and_then(|answered| json_carrying(&answered, carries)),
         Serves::Shown {
             path,
             entry: (plugin, service),
@@ -274,6 +311,28 @@ fn served(
         Serves::Held => Ok(()),
         Serves::Watched => watched(core, &substitution.plugin),
     }
+}
+
+/// What `path` of the household service of the bundle's `plugin` answers at its household
+/// name, through the TLS port of the bundle's `proxy` at `household`.
+///
+/// # Errors
+///
+/// Where either is not declared, or it is not answered.
+pub(super) fn routed(
+    proxy: &str,
+    (plugin, path): (&str, &str),
+    household: &str,
+) -> Result<String, String> {
+    let label = hostname_of(plugin)
+        .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
+    let port = tls_port(proxy).ok_or_else(|| format!("{proxy} publishes no TLS port"))?;
+    let name = format!("{label}.{DOMAIN}");
+    let resolved = format!("{name}:{port}:{household}");
+    fetched(
+        &format!("https://{name}:{port}{path}"),
+        &["--insecure", "--resolve", &resolved],
+    )
 }
 
 /// The browser the page is loaded in, which the runner's image carries.
@@ -479,7 +538,7 @@ fn fetched(url: &str, args: &[&str]) -> Result<String, String> {
 /// # Errors
 ///
 /// Where it is not JSON, or carries no `key`.
-fn json_carrying(answered: &str, key: &str) -> Result<(), String> {
+pub(super) fn json_carrying(answered: &str, key: &str) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(answered)
         .ok()
         .filter(|said| said.get(key).is_some())

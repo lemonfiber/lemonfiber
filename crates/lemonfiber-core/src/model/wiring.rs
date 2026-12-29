@@ -66,6 +66,11 @@ pub struct SubstitutionReport {
     /// What the service chosen is without until something else is run, and what to run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub noted: Vec<String>,
+    /// Each step after the act that did not come through, with why and what to do about it. The
+    /// act held and is not undone for it. Absent where every such step came through, where the
+    /// act owed none, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<super::Unsettled>,
     /// Each of lemonfiber's own guards this act moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.

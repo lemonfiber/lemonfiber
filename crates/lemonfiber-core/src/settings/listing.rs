@@ -31,6 +31,7 @@ pub(super) fn report(
         entered: None,
         rehearsed: ctx.dry_run,
         guards: Vec::new(),
+        unsettled: Vec::new(),
     }
 }
 

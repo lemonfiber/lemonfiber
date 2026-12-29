@@ -18,6 +18,7 @@ use lemonfiber_contract::capabilities::request::{gate, intake};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
+use crate::ports::filesystem::Readable;
 use crate::ports::service::Protocol;
 use crate::wiring::{Address, Filler, Fillers};
 
@@ -239,7 +240,7 @@ impl MediaServer {
     pub(crate) fn record_password(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
         record_secret(ctx, &self.setting, password, crate::seed::OPERATION)
             .map_err(|failure| failure.to_string())?;
-        self.hand_upstream(password)
+        self.hand_upstream(ctx, password)
     }
 
     /// The administrator's credential written where the server's adapter reads its
@@ -248,7 +249,7 @@ impl MediaServer {
     /// # Errors
     ///
     /// Why the adapter's configuration would not take it, in words.
-    pub(crate) fn hand_upstream(&self, password: &str) -> Result<(), String> {
+    pub(crate) fn hand_upstream(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
         let configuration = self.filler.confined_to.as_deref().ok_or_else(|| {
             format!(
                 "{} has no configuration on this machine to hold its upstream's credential",
@@ -259,8 +260,15 @@ impl MediaServer {
             UPSTREAM_USERNAME: crate::config::MEDIA_SERVER_ADMIN_USER,
             UPSTREAM_PASSWORD: password,
         });
-        crate::config::store::write(&configuration.join(UPSTREAM_FILE), &credential.to_string())
-            .map_err(|failure| failure.to_string())
+        ctx.seams
+            .confined
+            .replaced(
+                &configuration.join(UPSTREAM_FILE),
+                configuration,
+                credential.to_string().as_bytes(),
+                Readable::Private,
+            )
+            .map_err(|fault| fault.message)
     }
 
     /// The server over `identity.source`, as its first run is driven and its household is

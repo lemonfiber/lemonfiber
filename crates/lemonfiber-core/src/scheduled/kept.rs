@@ -117,22 +117,51 @@ pub(crate) fn tail(said: &str) -> Vec<String> {
         .collect()
 }
 
+/// Where the lock of each service whose record lies in `directory` is kept: beside that
+/// directory, which a restore replaces whole.
+pub(crate) fn locks(directory: &Path) -> PathBuf {
+    directory.with_file_name(crate::config::paths::RUN_LOCKS)
+}
+
+/// Where an operation that keeps `service` from running says what it is, for a record in `directory`.
+fn note(directory: &Path, service: &str) -> PathBuf {
+    locks(directory).join(format!("{service}.held"))
+}
+
+/// Say under `directory` that `doing`, which holds the lock of `service`, keeps it from
+/// running, and where that is said.
+pub(crate) fn noted(directory: &Path, service: &str, doing: &str) -> PathBuf {
+    let note = note(directory, service);
+    let _ = std::fs::write(&note, doing);
+    note
+}
+
+/// The operation that keeps `service` from running, where one said so under `directory`.
+pub(crate) fn kept_from(directory: &Path, service: &str) -> Option<String> {
+    std::fs::read_to_string(note(directory, service)).ok()
+}
+
 /// The lock one run of `service` holds under `directory`, or nothing where another
-/// run holds it.
+/// run or an operation holds it. What an operation that ended without taking its word back
+/// said is forgotten with it.
 ///
 /// # Errors
 ///
 /// Where the lock file cannot be opened.
 pub(crate) fn locked(directory: &Path, service: &str) -> std::io::Result<Option<File>> {
-    std::fs::create_dir_all(directory)?;
+    std::fs::create_dir_all(locks(directory))?;
     let file = File::options()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(directory.join(format!("{service}.lock")))?;
+        .open(locks(directory).join(format!("{service}.lock")))?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => Ok(None),
-        locked => locked.map(|()| Some(file)).map_err(std::io::Error::from),
+        locked => {
+            locked.map_err(std::io::Error::from)?;
+            let _ = std::fs::remove_file(note(directory, service));
+            Ok(Some(file))
+        }
     }
 }
 

@@ -86,6 +86,18 @@ pub struct Service {
     pub at: Vec<String>,
 }
 
+/// A job this machine keeps running for lemonfiber.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "StoredJob")]
+pub struct Job {
+    /// The name it is installed under.
+    pub name: String,
+    /// What it does.
+    pub what: String,
+    /// Why a removal leaves it, where it is another installation's.
+    pub kept: Option<String>,
+}
+
 /// Whether anything was removed on this run, and what became of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "state", rename_all = "kebab-case")]
@@ -113,6 +125,9 @@ pub struct Stored {
     pub kept: Vec<Kept>,
     /// Each service whose own files lie in those directories, and so go with them.
     pub services: Vec<Service>,
+    /// Each job this machine keeps running for lemonfiber, which a removal takes off it but
+    /// for another installation's. Nothing where they could not be read.
+    pub jobs: Option<Vec<Job>>,
     /// Each service still running, by its id, which a removal is refused for. Nothing where
     /// the container engine did not say.
     pub running: Option<Vec<String>>,
@@ -139,6 +154,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         roots: kept::roots(paths),
         kept: every().map(|entry| entry.against(paths)).collect(),
         services: Vec::new(),
+        jobs: None,
         running: None,
         only_backups: None,
         backup: unkept(paths),

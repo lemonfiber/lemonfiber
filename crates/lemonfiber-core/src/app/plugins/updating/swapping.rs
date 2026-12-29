@@ -11,6 +11,7 @@ use crate::app::staying::Staying;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
+use crate::model::Unsettled;
 use crate::plugin::{Install, Installed, Register, Update};
 
 use super::super::aside::Returning;
@@ -22,8 +23,9 @@ use super::refused::stuck;
 use super::restored;
 
 mod closed;
+pub(super) mod running;
 use closed::KeptOut;
-pub(in crate::app::plugins) use closed::{opened, staying};
+pub(in crate::app::plugins) use closed::{opened, staying, unlaid};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {
@@ -63,9 +65,15 @@ pub(super) async fn rehearsed(
 
 /// How putting one version on in place of another ended.
 pub(in crate::app::plugins) enum Swapped {
-    /// The new version is on: the record as it stands after, and what is said of whoever is
-    /// kept out of the household again.
-    On(Register, Vec<Noted>),
+    /// The new version is on.
+    On {
+        /// The record as it stands after.
+        after: Register,
+        /// Each step after it that did not come through.
+        unsettled: Vec<Unsettled>,
+        /// What is said of whoever is kept out of the household again.
+        said: Vec<Noted>,
+    },
     /// It did not hold, and the version it was to replace was put back: what leads the
     /// household there and stays stopped, since that version could not be.
     Back(Vec<String>),
@@ -171,7 +179,14 @@ async fn moved(
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, held, was, &coming, account).await {
-            Ok(after) => return Ok(Swapped::On(after, out.said)),
+            Ok((after, mut unsettled)) => {
+                unsettled.extend(out.untold);
+                return Ok(Swapped::On {
+                    after,
+                    unsettled,
+                    said: out.said,
+                });
+            }
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
@@ -317,7 +332,7 @@ async fn on(
                         crate::plugin::first_party::TRUSTED,
                     )
                 })
-                .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
+                .and_then(|()| carry_out(ctx, coming.would, coming.stamp, &planned))
         });
     asked.let_go(ctx);
     if let Err(why) = put {
@@ -366,6 +381,11 @@ async fn on(
     if !held {
         return Came::NotHeld;
     }
+    let runs = running::told(ctx, coming.would).await;
+    if let Some(why) = runs.other {
+        return Came::Stopped(why);
+    }
+    out.untold = runs.untold;
     if coming.returning.is_some() {
         return Came::Held;
     }

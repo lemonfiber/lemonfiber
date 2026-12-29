@@ -200,6 +200,13 @@
       ],
       "format": "int32"
     },
+    "still_going": {
+      "description": "Each run of a service on its schedule that went on after this stopped what it reaches:\nit ends by itself, so it is no failure of the stop, and not everything is stopped\nuntil it does. Empty for an action that stops nothing, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "$ref": "StillGoing.json"
+      }
+    },
     "stopped": {
       "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
       "type": "array",
@@ -265,6 +272,13 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "unsettled": {
+      "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+      "type": "array",
+      "items": {
+        "$ref": "Unsettled.json"
       }
     },
     "unstopped": {

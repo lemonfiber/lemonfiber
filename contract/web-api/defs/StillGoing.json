@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A run of a service on its schedule that went on after a stop, which does not reach it.",
+  "type": "object",
+  "properties": {
+    "service": {
+      "description": "The service it is a run of.",
+      "type": "string"
+    },
+    "stop": {
+      "description": "The command that ends it before it ends by itself.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "stop"
+  ]
+}

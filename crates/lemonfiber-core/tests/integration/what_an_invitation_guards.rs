@@ -611,8 +611,7 @@ fn offered_to_bo_and_cy(directory: &std::path::Path) {
 }
 
 /// An invitation that ran out is neither removed nor switched off where its account
-/// administers the media server now, and the reading says so once for each; an invitation
-/// that still stands is said nothing of.
+/// administers the media server now, and the reading names each who does without a password.
 #[tokio::test]
 async fn an_invitation_that_ran_out_is_left_where_its_account_administers_now() {
     let mut household = household();
@@ -637,10 +636,10 @@ async fn an_invitation_that_ran_out_is_left_where_its_account_administers_now() 
     let left: Vec<&str> = report
         .noted
         .iter()
-        .filter(|finding| finding.contains("administers the media server now"))
-        .filter_map(|finding| finding.split('\'').next())
+        .filter(|finding| finding.contains("administers the media server and has no password"))
+        .filter_map(|finding| finding.split(' ').next())
         .collect();
-    assert_eq!(left, ["bo", "cy"], "{:?}", report.noted);
+    assert_eq!(left, ["bo", "cy", "ed"], "{:?}", report.noted);
 }
 
 /// A rehearsed read takes nothing back.
