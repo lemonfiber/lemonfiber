@@ -217,12 +217,12 @@ pub(crate) const TAKEN: &[Taken] = &[
     Taken {
         name: "with_code",
         takers: TAKES_WITH_CODE,
-        given: |arguments| arguments.with_code,
+        given: |arguments| arguments.with_code.too(),
     },
     Taken {
         name: "lost",
         takers: TAKES_LOST,
-        given: |arguments| arguments.lost,
+        given: |arguments| arguments.lost.is_lost(),
     },
     Taken {
         name: "repoint",

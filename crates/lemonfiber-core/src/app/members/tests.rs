@@ -238,3 +238,30 @@ async fn an_offer_that_was_cut_off_opens_nothing() {
     assert_eq!(stands(&context, "a7f3").await, Stands::OnlyInvited);
     assert_eq!(on_record(&context), offers, "the offer was closed on it");
 }
+
+/// Where a service outside the stack holds the accounts, whether somebody took their invitation
+/// up is what it says of them, and nothing is asked of passwords.
+#[tokio::test]
+async fn an_account_held_elsewhere_stands_as_its_service_says() {
+    for (tag, accepted, lapses, stood) in [
+        ("outside-in", true, 47, Stands::In),
+        ("outside-waiting", false, 47, Stands::OnlyInvited),
+        ("outside-ran-out", false, -1, Stands::RanOut),
+    ] {
+        let (mut context, _) = ctx_with(tag, true);
+        media::held_at(&context, "accounts.example");
+        let transport = Transport::by_path(vec![(
+            media::identity("household"),
+            media::answered(&[media::member("a7f3", "ana", accepted)]),
+        )]);
+        context = context.with_http(transport.clone());
+        let offers = serde_json::json!({"a7f3": {
+            "offered": context.hours_ago(49), "lapses": context.hours_ago(-lapses),
+        }});
+        let at = crate::app::targets::beside_env(&context, crate::invitation::RECORD);
+        assert!(at.is_some_and(|at| std::fs::write(at, media::on_offer(&offers)).is_ok()));
+
+        assert_eq!(stands(&context, "a7f3").await, stood, "{tag}");
+        assert!(!transport.asked_for(media::identity("passwords_changed")));
+    }
+}

@@ -232,4 +232,14 @@ codes! {
             again.",
         household: fault,
     }
+    /// Said where a one-time code was asked for an account a service outside the stack holds.
+    NO_CODE_OUTSIDE = "INVITE-19" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A service outside the stack holds the household's accounts, so there is no \
+            password here that a one-time code could stand in for. Nothing was made.",
+        remedy: "Invite them without a code. They accept with the account they have there.",
+        household: fault,
+    }
 }

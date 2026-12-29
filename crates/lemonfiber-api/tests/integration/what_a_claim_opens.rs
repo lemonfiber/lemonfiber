@@ -52,6 +52,11 @@ fn invited() -> String {
     )
 }
 
+/// The record holding no invitation.
+fn no_offers() -> String {
+    media::on_offer(&serde_json::json!({}))
+}
+
 /// The claim made with [`SECRET`], to its end where `finished`.
 fn made(finished: bool) -> Claims {
     Claims {
@@ -147,8 +152,8 @@ async fn whoever_holds_no_secret_learns_nothing_of_who_is_here() {
     let mut said = Vec::new();
     for (named, offers, claims) in [
         ("claim-guess-open", invited(), Claims::default()),
-        ("claim-guess-used", "{}".to_owned(), made(true)),
-        ("claim-guess-none", "{}".to_owned(), Claims::default()),
+        ("claim-guess-used", no_offers(), made(true)),
+        ("claim-guess-none", no_offers(), Claims::default()),
     ] {
         for name in ["ana", "nobody", ""] {
             let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, claims.clone()));
@@ -187,7 +192,7 @@ async fn an_invitation_already_used_says_so_to_whoever_holds_its_secret() {
     for (named, finished) in [("claim-used", true), ("claim-begun", false)] {
         let decline = Decline::default().claiming(Claiming::NotOpen, made(finished));
         let ctx = with_decline(
-            keeping_offers(named, holding(true), "{}"),
+            keeping_offers(named, holding(true), &no_offers()),
             &Arc::new(decline),
         );
 
@@ -296,7 +301,7 @@ async fn what_cannot_be_asked_is_never_said_to_be_closed() {
         &Arc::new(willing()),
     );
     let unsaid = with_decline(
-        keeping_offers("claim-unsaid", holding(true), "{}"),
+        keeping_offers("claim-unsaid", holding(true), &no_offers()),
         &Arc::new(willing().refusing(&["claims"])),
     );
     for ctx in [without_the_service, unread, no_server, unsaid] {

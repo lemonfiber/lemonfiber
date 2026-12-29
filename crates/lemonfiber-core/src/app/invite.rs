@@ -27,6 +27,7 @@ mod offering;
 mod refusals;
 mod reissuing;
 mod renewing;
+mod sharing;
 pub(crate) mod standing;
 
 pub(crate) use reissuing::reissue;
@@ -45,8 +46,8 @@ use handing::Drawn;
 use joining::Secret;
 use linking::{to_link, told, would_hold, Told};
 use refusals::{
-    no_credential, no_media_server, nobody_named, not_told, nowhere_to_send, runs_the_server,
-    silent,
+    no_code_outside, no_credential, no_media_server, nobody_named, not_told, nowhere_to_send,
+    runs_the_server, silent,
 };
 use standing::{already_here, held, take_back};
 
@@ -103,7 +104,7 @@ pub(crate) async fn offer(
     {
         return Err(Box::new(runs_the_server(&member.name)));
     }
-    let going = going(ctx, &manifest, already).await?;
+    let going = going(ctx, &manifest, already, asked.with_code).await?;
     // The one being offered again is not among the ones taken back. This is the account
     // the offer is *for* — so the sweep goes around it, and everybody else's expired
     // invitation is taken as before.
@@ -137,6 +138,7 @@ pub(crate) async fn offer(
             // A rehearsal mints no secret, so there is nothing yet that would open it.
             entry: InvitationEntry {
                 with_code: asked.with_code,
+                own_account: going.outside().map(str::to_owned),
                 ..InvitationEntry::default()
             },
             // Said in full on a rehearsal, because every part of it is known without
@@ -161,6 +163,11 @@ pub(crate) async fn offer(
         Going::Joined(member) => {
             narrowed(server, &member, allowed.as_ref()).await?;
             (member, None, InvitationEntry::default())
+        }
+        Going::Shared { host, already, .. } => {
+            let whom = (name.as_str(), already);
+            let member = sharing::shared(ctx, server, &held, whom, allowed.as_ref()).await?;
+            (member, None, sharing::entry(host))
         }
         Going::Offered { page, already, .. } => {
             let drawn = handing::drawn(ctx, asked.with_code)?;
@@ -215,6 +222,7 @@ fn entered((page, drawn): (&Page, &Drawn), secret: &Secret) -> InvitationEntry {
         code,
         encrypted: Some(page.encrypted),
         signed_out: Vec::new(),
+        own_account: None,
     }
 }
 
@@ -231,6 +239,16 @@ enum Going {
         /// What was found there.
         standing: InvitationStanding,
     },
+    /// To somebody the media server is shared with, whose account a service outside the stack
+    /// holds.
+    Shared {
+        /// The host of that service.
+        host: String,
+        /// The share there is already, where one is.
+        already: Option<Member>,
+        /// What was found there.
+        standing: InvitationStanding,
+    },
 }
 
 impl Going {
@@ -238,7 +256,7 @@ impl Going {
     const fn member(&self) -> Option<&Member> {
         match self {
             Self::Joined(member) => Some(member),
-            Self::Offered { already, .. } => already.as_ref(),
+            Self::Offered { already, .. } | Self::Shared { already, .. } => already.as_ref(),
         }
     }
 
@@ -246,7 +264,15 @@ impl Going {
     const fn standing(&self) -> InvitationStanding {
         match self {
             Self::Joined(_) => InvitationStanding::Joined,
-            Self::Offered { standing, .. } => *standing,
+            Self::Offered { standing, .. } | Self::Shared { standing, .. } => *standing,
+        }
+    }
+
+    /// The host outside the stack that holds the account of whoever is shared with.
+    fn outside(&self) -> Option<&str> {
+        match self {
+            Self::Shared { host, .. } => Some(host),
+            Self::Joined(_) | Self::Offered { .. } => None,
         }
     }
 }
@@ -295,12 +321,20 @@ fn speaks_passwords(
 /// # Errors
 ///
 /// Where that cannot be told, because offering the account again would put somebody out of it,
-/// and where no page answers an invitation.
+/// where no page answers an invitation, and where a code `with_code` is asked for an account
+/// a service outside the stack holds.
 async fn going(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     already: Option<Member>,
+    with_code: bool,
 ) -> Result<Going, Box<crate::error::Problem>> {
+    if let Some(host) = super::targets::accounts_at(ctx, manifest) {
+        if with_code {
+            return Err(Box::new(no_code_outside(&host)));
+        }
+        return Ok(sharing_with(ctx, host, already).await);
+    }
     let standing = match &already {
         None => InvitationStanding::Made,
         Some(member) => {
@@ -324,6 +358,22 @@ async fn going(
         already,
         standing,
     })
+}
+
+/// Where an offer is going whose person has their account at `host`, `already` shared with or not.
+async fn sharing_with(ctx: &Ctx, host: String, already: Option<Member>) -> Going {
+    let standing = match already {
+        Some(member) if member.claimed => return Going::Joined(member),
+        Some(ref member) if stands(ctx, &member.id).await == Stands::OnlyInvited => {
+            InvitationStanding::Waiting
+        }
+        _ => InvitationStanding::Made,
+    };
+    Going::Shared {
+        host,
+        already,
+        standing,
+    }
 }
 
 /// What has run out, leaving out the account this offer is for.

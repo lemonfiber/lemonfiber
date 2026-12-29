@@ -27,17 +27,58 @@ pub(super) async fn made(
     allowed: Option<&Allowed>,
     (page, drawn): (&Page, &Drawn),
 ) -> Result<(Member, Secret), Box<crate::error::Problem>> {
-    offering::making(ctx, name, true)?;
-    let member = match server.invite(name, Some(drawn.password())).await {
-        Ok(member) => member,
-        Err(failure) => {
-            let refusal = crate::error::Diagnose::problem(&failure);
-            return Err(Box::new(unanswered(ctx, server, name, refusal).await));
-        }
-    };
+    let member = account(ctx, server, name, Some(drawn.password())).await?;
     match readied(ctx, server, held, &member, allowed, (page, drawn)).await {
         Ok(secret) => Ok((member, secret)),
-        Err(refusal) => Err(Box::new(undone(server, &member, *refusal).await)),
+        Err(refusal) => Err(Box::new(
+            undone(server, &member, *refusal, Left::Closed).await,
+        )),
+    }
+}
+
+/// What an account that was made and could not be taken back is to whoever finds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Left {
+    /// One holding a password nobody was told.
+    Closed,
+    /// A share its person can accept with the account they have outside the stack.
+    Shared,
+}
+
+impl Left {
+    /// What it is, said after the account was named.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Closed => "Its password was told to nobody, so nobody gets in with it.",
+            Self::Shared => "Its person can accept it all the same.",
+        }
+    }
+}
+
+/// Make an account called `name`, holding `password` where one is given: written down before the
+/// call that makes it, so one whose answer never comes is found again.
+///
+/// # Errors
+///
+/// Where it cannot be written down, and where the media server did not say that it made it.
+pub(super) async fn account(
+    ctx: &Ctx,
+    server: &dyn source::Fills,
+    name: &str,
+    password: Option<&str>,
+) -> Result<Member, Box<crate::error::Problem>> {
+    offering::making(ctx, name, true)?;
+    let left = if password.is_some() {
+        Left::Closed
+    } else {
+        Left::Shared
+    };
+    match server.invite(name, password).await {
+        Ok(member) => Ok(member),
+        Err(failure) => {
+            let refusal = crate::error::Diagnose::problem(&failure);
+            Err(Box::new(unanswered(ctx, server, name, refusal, left).await))
+        }
     }
 }
 
@@ -70,6 +111,7 @@ async fn unanswered(
     server: &dyn source::Fills,
     name: &str,
     refusal: crate::error::Problem,
+    left: Left,
 ) -> crate::error::Problem {
     let asked = name.to_lowercase();
     let found = server.household().await.map(|household| {
@@ -86,9 +128,9 @@ async fn unanswered(
         return refusal;
     }
     refusal.or_try(crate::error::Remedy::new(format!(
-        "An account called {name} may have been made all the same. Its password was told to \
-         nobody, so nobody gets in with it. Invite {name} again, or remove it in the media \
-         server's own settings"
+        "An account called {name} may have been made all the same. {} Invite {name} again, or \
+         remove it in the media server's own settings",
+        left.said()
     )))
 }
 
@@ -96,17 +138,19 @@ async fn unanswered(
 ///
 /// Where the media server will not take it back either, the refusal says which account
 /// was left and what it is, because that is now the operator's to remove.
-async fn undone(
+pub(super) async fn undone(
     server: &dyn source::Fills,
     member: &Member,
     refusal: crate::error::Problem,
+    left: Left,
 ) -> crate::error::Problem {
     if server.withdraw(&member.id).await.is_ok() {
         return refusal;
     }
     refusal.or_try(crate::error::Remedy::new(format!(
-        "The account {} was made and could not be taken back. Its password was told to nobody, \
-         so nobody gets in with it. Remove it in the media server's own settings",
-        member.name
+        "The account {} was made and could not be taken back. {} Remove it in the media \
+         server's own settings",
+        member.name,
+        left.said()
     )))
 }

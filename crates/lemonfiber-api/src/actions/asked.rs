@@ -13,6 +13,7 @@
 
 mod takers;
 mod unwanted;
+mod words;
 
 pub use takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
@@ -27,6 +28,7 @@ pub use takers::{
     TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
+pub use words::{Coded, Device, Disturbing, Running, Timing};
 
 use std::collections::BTreeMap;
 
@@ -85,10 +87,14 @@ pub struct Arguments {
     pub unrated: Option<String>,
     /// Whether a one-time code is given beside the personal link, for a device nobody can
     /// type a password on.
-    pub with_code: bool,
+    // Read from a bare word, so published as one.
+    #[schemars(with = "bool", extend("default" = false))]
+    pub with_code: Coded,
     /// Whether a device of theirs is lost, so everybody is signed out of the request service
     /// too. Unconfirmed, what that comes to is said and nothing is done.
-    pub lost: bool,
+    // Read from a bare word, so published as one.
+    #[schemars(with = "bool", extend("default" = false))]
+    pub lost: Device,
     /// The configuration key to change.
     pub key: Option<String>,
     /// The secret a value is entered for, as the settings read and a service held back
@@ -330,8 +336,8 @@ impl Arguments {
             libraries: vec!["Films".to_owned()],
             age_limit: Some(12),
             unrated: Some("allow".to_owned()),
-            with_code: true,
-            lost: true,
+            with_code: Coded::Too,
+            lost: Device::Lost,
             key: Some("DATA_ROOT".to_owned()),
             secret: Some("vpn:private-key".to_owned()),
             value: Some(Handed("/srv".to_owned())),
@@ -405,110 +411,5 @@ pub struct Handed(pub String);
 impl std::fmt::Debug for Handed {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(lemonfiber_core::model::WITHHELD)
-    }
-}
-
-/// Whether an action is carried out, or rehearsed.
-///
-/// A reading of the bare word a request carries, for the reason [`Disturbing`] is
-/// one: `--dry-run` on a command line and `dry_run` in a request body are one word
-/// that is there or is not, and which way round it reads is decided here, once.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-pub enum Running {
-    /// Carried out, which is what an action does unless asked otherwise.
-    #[default]
-    ForReal,
-    /// Rehearsed: what it would do is said, and none of it is done.
-    AsARehearsal,
-}
-
-impl From<bool> for Running {
-    fn from(asked: bool) -> Self {
-        if asked {
-            Self::AsARehearsal
-        } else {
-            Self::ForReal
-        }
-    }
-}
-
-impl Running {
-    /// Whether the run this reaches is a rehearsal.
-    #[must_use]
-    pub const fn rehearses(self) -> bool {
-        matches!(self, Self::AsARehearsal)
-    }
-}
-
-/// Whether a run-and-exit service runs when one of its times falls due, or at once.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-pub enum Timing {
-    /// When one of its times falls due or a run is owed.
-    #[default]
-    WhenDue,
-    /// At once, whether or not one of its times fell due.
-    AtOnce,
-}
-
-impl From<bool> for Timing {
-    fn from(asked: bool) -> Self {
-        if asked {
-            Self::AtOnce
-        } else {
-            Self::WhenDue
-        }
-    }
-}
-
-impl Timing {
-    /// Whether the run this reaches is asked for at once.
-    #[must_use]
-    pub const fn at_once(self) -> bool {
-        matches!(self, Self::AtOnce)
-    }
-}
-
-/// Whether a run includes the checks that disturb a running system.
-///
-/// A reading of the bare word a surface carries rather than a fourth flag among three:
-/// `--fix-disruptive` on a command line and a `disruptive` in a request body are one
-/// word, and which way round it reads is decided here, once. A surface that read it the
-/// other way round would drop the default route out from under a stack nobody asked it
-/// to disturb.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-pub enum Disturbing {
-    /// Not said at all, which every action but one that only disturbs reads as left out.
-    #[default]
-    Unsaid,
-    /// Left out, because the request said so.
-    Left,
-    /// Included, because the operator asked for them.
-    Included,
-}
-
-impl From<bool> for Disturbing {
-    fn from(asked: bool) -> Self {
-        if asked {
-            Self::Included
-        } else {
-            Self::Left
-        }
-    }
-}
-
-impl Disturbing {
-    /// Whether the command this reaches is told to include them.
-    #[must_use]
-    pub const fn included(self) -> bool {
-        matches!(self, Self::Included)
-    }
-
-    /// Whether an action that does nothing but disturb may run: asked for, or not said.
-    #[must_use]
-    pub const fn allowed(self) -> bool {
-        matches!(self, Self::Included | Self::Unsaid)
     }
 }

@@ -150,7 +150,7 @@ fn left_open(account: &Member) -> String {
     format!(
         "{name}'s account has no password, and lemonfiber has no invitation out for it, so it \
          leaves the account as it is. Anybody who knows the name can sign in as {name}. Run \
-         `{command}` so that whoever holds the account chooses a password, or \
+         {command} so that whoever holds the account chooses a password, or \
          remove {name} if nobody uses it"
     )
 }

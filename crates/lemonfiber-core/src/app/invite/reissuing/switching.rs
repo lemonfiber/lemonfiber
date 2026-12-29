@@ -8,7 +8,7 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
-use super::refusals::{again, still_on, switched_off, Unswitched};
+use super::refusals::{again, share_stays, still_on, switched_off, Unswitched};
 use super::{named, signed_out};
 use crate::accesses::{on_record, OnRecord};
 use crate::app::invite::offering;
@@ -55,6 +55,9 @@ impl Shutting<'_> {
         let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
             return why;
         };
+        if let Some(host) = crate::app::targets::accounts_at(ctx, &manifest) {
+            return self.held_outside(ctx, &manifest, &host, why).await;
+        }
         let whose = self.whose(ctx).await;
         if matches!(whose, Whose::Nobodys) {
             return why;
@@ -74,15 +77,46 @@ impl Shutting<'_> {
             }
             Whose::Nobodys | Whose::Untold => Err(Unswitched::Untold),
         };
-        let requests = signed_out(ctx, &manifest, true)
-            .await
-            .into_iter()
-            .find(|one| one.place == SignedOutOf::RequestService)
-            .map(|one| one.said);
+        let requests = everybody_out(ctx, &manifest).await;
         match shut {
             Ok(()) => switched_off(self.name, why, requests),
             Err(how) => still_on(self.name, why, (how, requests)),
         }
+    }
+
+    /// End what can be ended for a device whose person has their account at `host`: nothing of
+    /// that account, so the share stays, and that is said with the ways to end it.
+    ///
+    /// `why` alone where nobody by that name is here.
+    async fn held_outside(
+        &self,
+        ctx: &Ctx,
+        manifest: &Manifest,
+        host: &str,
+        why: Problem,
+    ) -> Problem {
+        let household = match self.server {
+            Some(server) => server.household().await.ok(),
+            None => None,
+        };
+        let account = household.as_deref().map(|all| named(all, self.name));
+        if matches!(account, Some(None)) {
+            return why;
+        }
+        if self.rehearsed {
+            return why.or_try(
+                Remedy::new(
+                    "For the lost device, run this now: it signs everybody out of the request \
+                     service, and says how to end the rest",
+                )
+                .with_detail(again(self.name)),
+            );
+        }
+        if let Some(account) = account.flatten() {
+            crate::screening::leaving(ctx, manifest, &account.id).await;
+            crate::screening::grants::forgotten(ctx, &account.id);
+        }
+        share_stays(self.name, host, everybody_out(ctx, manifest).await)
     }
 
     /// Whose device it is: from the media server, or from what is on record of its accounts
@@ -146,6 +180,15 @@ impl Shutting<'_> {
             Unswitched::Tried { devices }
         })
     }
+}
+
+/// Sign everybody out of the request service, where there is one, and what that came to.
+async fn everybody_out(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
+    signed_out(ctx, manifest, true)
+        .await
+        .into_iter()
+        .find(|one| one.place == SignedOutOf::RequestService)
+        .map(|one| one.said)
 }
 
 /// End the sessions of every device the media server names for account `id`; whether it named

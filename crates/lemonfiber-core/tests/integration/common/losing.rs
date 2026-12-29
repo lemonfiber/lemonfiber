@@ -11,6 +11,7 @@ use lemonfiber_core::ports::process::Output;
 use lemonfiber_core::ports::service::Member;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{Recording, Reporting};
 use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::requests::{self, REQUESTS};
@@ -77,7 +78,8 @@ impl Home {
                         ..Settings::default()
                     })
                     .build()
-                    .with_http(http.clone()),
+                    .with_http(http.clone())
+                    .with_program(Proving::fencing()),
             )
             .holding(stack),
         );
@@ -104,6 +106,17 @@ impl Home {
             Outcome::Invitation(invitation) => invitation,
             other => unreachable!("a member's reset answers with an invitation, not {other:?}"),
         })
+    }
+
+    /// The same house, its accounts held at `host`, a service outside the stack.
+    pub fn held_at(self, host: &str) -> Self {
+        media::held_at(&self.ctx, host);
+        self
+    }
+
+    /// What `command` comes to here.
+    pub async fn run(&self, command: Command) -> Result<Outcome, Box<Problem>> {
+        dispatch(command, &self.ctx).await
     }
 
     /// The accounts `operation` was asked about so far.
@@ -138,7 +151,7 @@ impl Home {
         std::fs::read_to_string(self.env.with_file_name("invitations.json"))
             .ok()
             .and_then(|held| serde_json::from_str::<serde_json::Value>(&held).ok())
-            .is_some_and(|held| held["offers"].get("9").is_some())
+            .is_some_and(|held| held.pointer("/offers/9").is_some())
     }
 
     /// Put an offer out for ana's account, made an hour ago.

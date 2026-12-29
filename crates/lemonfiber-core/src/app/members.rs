@@ -100,11 +100,19 @@ async fn taken_up_by_now(ctx: &Ctx, id: &str, offer: &Offer) -> Stands {
     let Some(member) = accounts.iter().find(|account| account.id == id) else {
         return Stands::NotKnown;
     };
+    let lapsed = offer.lapses <= ctx.stamp();
+    if super::targets::accounts_outside(ctx).is_some() {
+        return match (member.claimed, lapsed) {
+            (true, _) => Stands::In,
+            (false, true) => Stands::RanOut,
+            (false, false) => Stands::OnlyInvited,
+        };
+    }
     let changed = server.passwords_changed(offer.offered).await.ok();
     let held = accesses::on_record(ctx);
     judged(
         taken_up(member, offer.offered, &held, changed.as_ref()),
-        offer.lapses <= ctx.stamp(),
+        lapsed,
     )
 }
 

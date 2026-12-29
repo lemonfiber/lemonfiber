@@ -27,7 +27,7 @@ codes! {
         meaning: "The account named is the one lemonfiber signs in to the media server as. \
             Nothing was reset: a password lemonfiber does not hold would leave it nothing to \
             sign in with.",
-        remedy: "See with lemonfiber credentials which one is its password, and replace that one \
+        remedy: "Run lemonfiber credentials to see which one is its password, and replace that one \
             with --rotate.",
         household: fault,
     }
@@ -84,6 +84,29 @@ codes! {
             and where it may still be signed in.",
         remedy: "Check the media server is running, then run lemonfiber reissue with their name, \
             --lost and --confirm again on the machine lemonfiber runs on.",
+        household: fault,
+    }
+    /// Said where a service outside the stack holds the account named, and its password.
+    HELD_OUTSIDE = "REISSUE-9" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A service outside the stack holds that account and its password, so only its \
+            person can change it, there. Nothing was reset.",
+        remedy: "Have them change it at that service, or take them out of the household with \
+            lemonfiber remove and their name.",
+        household: fault,
+    }
+    /// Said where a device is lost whose person signs in with an account held outside the stack.
+    SHARE_STAYS = "REISSUE-10" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A service outside the stack holds the account the lost device is signed in to, \
+            so it can go on watching with it. What is said beside it names where everybody was \
+            signed out.",
+        remedy: "Have them sign the device out at that service, or take them out of the \
+            household with lemonfiber remove and their name, and invite them again.",
         household: fault,
     }
 }

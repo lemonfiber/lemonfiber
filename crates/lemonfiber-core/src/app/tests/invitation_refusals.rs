@@ -170,7 +170,13 @@ async fn a_sweep_that_cannot_run_still_makes_the_invitation() {
     let env = recorded_admin("sweep-silent");
     let mut routes = vec![
         (media::identity("passwords_changed"), vec![Answer::Silent]),
-        (media::identity("household"), vec![Answer::Silent]),
+        (
+            media::identity("household"),
+            vec![
+                Answer::Silent,
+                media::answered(&Vec::<crate::ports::service::Member>::new()),
+            ],
+        ),
     ];
     routes.extend(answering(&[], &[]));
     let ctx = offered_at(&env, Fake::by_path_in_turn(routes));

@@ -12,8 +12,8 @@ use lemonfiber_fixtures::support::Reporting;
 /// one that replaced it and the stamp of the replacement.
 async fn replaced_once(name: &str) -> (Ctx, String, String, Option<Instant>) {
     let (ctx, before) = beside(name, Lifecycle::Running).await;
-    started(&ctx).await;
-    replacing_once(ctx, before).await
+    Box::pin(started(&ctx)).await;
+    Box::pin(replacing_once(ctx, before)).await
 }
 
 /// Start the upstream over the project `ctx` writes, so a later start finds every directory

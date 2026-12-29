@@ -32,6 +32,7 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
             accounts: [("1".to_owned(), access)].into(),
         }),
         heard: true,
+        outside: None,
     };
     let offer = until.map(|until| Offer {
         offered: day(1),

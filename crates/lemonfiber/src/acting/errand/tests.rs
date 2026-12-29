@@ -1,7 +1,9 @@
 use super::{all, every, Accepts, Errand, Given, Going, Needs, Outcome, Stage, KEY, LINES};
 use crate::acting::offer::OFFERED as KEYED;
 use lemonfiber::reaching::{ACTS, ALSO};
-use lemonfiber_api::actions::{KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT};
+use lemonfiber_api::actions::{
+    KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT, TAKES_LOST,
+};
 use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{Command, Gathering, LettingGo, Restoring, Waiting};
 use lemonfiber_core::bundle::Filenames;
@@ -184,6 +186,8 @@ fn every_action_this_screen_offers_is_published_for_the_parity_table() {
 /// An offer a key's action may go without is not one of them. Pausing every download
 /// is undone by resuming, and its offer is there for a caller that asked somebody
 /// first; one pressed on this screen is the operator asking now.
+///
+/// Nor is one that only a reset for a lost device takes: this screen asks for none.
 #[test]
 fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
     let optional = |action: &str| {
@@ -192,7 +196,8 @@ fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
         })
     };
     for errand in every() {
-        let takes = TAKES_AGREEMENT.contains(&errand.action)
+        let lost_alone = TAKES_LOST.contains(&errand.action);
+        let takes = (TAKES_AGREEMENT.contains(&errand.action) && !lost_alone)
             || (TAKES_CONSENT.contains(&errand.action) && !optional(errand.action));
         let says = errand.would(&typed("a-backup.tar.gz")).is_some();
         assert_eq!(says, takes, "{}", errand.name);

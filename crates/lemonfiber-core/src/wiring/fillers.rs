@@ -112,6 +112,9 @@ pub struct Filler {
     /// Where the accounts that decide who holds it are kept, where its plugin's manifest
     /// names other services that keep them and the stack has been written to disk.
     pub accounts: Option<crate::plugin::Accounts>,
+    /// The host outside the stack that holds the accounts it answers for, where its plugin
+    /// names one.
+    pub accounts_at: Option<String>,
     /// The API it answers the stack's other services in, where it names one.
     pub native: Option<String>,
     /// The id of the stack's service it runs in the place of, where it does.

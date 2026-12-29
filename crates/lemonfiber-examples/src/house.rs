@@ -14,7 +14,7 @@ use lemonfiber_fixtures::declaring::enforceable;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::adapted::{answered, taken, Adapted};
 use lemonfiber_testing::curators::{curating, FILM, TELEVISION};
-use lemonfiber_testing::{media, requests, subtitles, torrent};
+use lemonfiber_testing::{guards, media, requests, subtitles, torrent};
 use serde_json::json;
 
 /// A film the household's media server holds, by an id shaped like the server's.
@@ -39,10 +39,11 @@ pub(crate) const MEMBER: &str = "ana";
 /// The id the media server files Ana under.
 const ANA: &str = "a7f3";
 
-/// Every part a household example reaches: the media server, the request service, the
-/// curators and the torrent client.
-pub(crate) const PARTS: [Adapted; 6] = [
+/// Every part a household example reaches: the media server, the service invitations are
+/// answered by, the request service, the curators and the torrent client.
+pub(crate) const PARTS: [Adapted; 7] = [
     media::MOVED,
+    guards::DECLINE,
     requests::REQUESTS,
     TELEVISION,
     FILM,
@@ -120,7 +121,26 @@ fn counted() -> Headroom {
 
 /// The house, answering every call a household example makes.
 pub(crate) fn house() -> Arc<Fake> {
-    Fake::by_call(media_server().into_iter().chain(beside_it()).collect())
+    Fake::by_call(everything().collect())
+}
+
+/// The same house, in which Ana administers the media server.
+pub(crate) fn administered() -> Arc<Fake> {
+    let mut ana = media::member(ANA, MEMBER, true);
+    ana.access.administrator = true;
+    let administering = at(media::identity("household"), answered(&vec![ana]));
+    Fake::by_call(std::iter::once(administering).chain(everything()).collect())
+}
+
+/// Every call any part of the house answers.
+fn everything() -> impl Iterator<Item = Route> {
+    let invitations = media::answering_invitations()
+        .into_iter()
+        .map(|(asked, answers)| (asked, None, answers));
+    media_server()
+        .into_iter()
+        .chain(invitations)
+        .chain(beside_it())
 }
 
 /// What nothing held answers.
@@ -160,7 +180,8 @@ fn media_server() -> Vec<Route> {
         at(media::identity("country"), answered(&Some("GB"))),
         at(media::identity("claimable"), taken()),
         at(media::identity("allow"), taken()),
-        at(media::identity("unclaim"), taken()),
+        at(media::identity("reset"), taken()),
+        at(media::identity("unhold"), taken()),
         at(media::identity("withdraw"), taken()),
         at(media::identity("suspend"), taken()),
         at(media::serve("title"), answered(&Some(held()))),
