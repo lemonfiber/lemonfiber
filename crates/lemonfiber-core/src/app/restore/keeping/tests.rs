@@ -41,8 +41,9 @@ fn beneath(ctx: &Ctx, service: &str) -> Vec<std::path::PathBuf> {
         .as_ref()
         .map(|kept| Grounds::of(ctx, &kept.paths));
     grounds.map_or_else(Vec::new, |grounds| {
-        let items = crate::backup::plan(&grounds, &scope, &[]).items;
-        items.into_iter().map(|item| item.source).collect()
+        let services = crate::backup::plan(&grounds, &scope, &[]).services;
+        let directories = services.into_iter().flat_map(|one| one.directories);
+        directories.map(|item| item.source).collect()
     })
 }
 
