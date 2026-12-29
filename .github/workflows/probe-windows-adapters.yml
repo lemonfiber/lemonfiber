@@ -1,0 +1,65 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        fresh: [1, 2]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: Which sh this is
+        run: which -a sh sleep; sh --version | head -1; git --version; uname -a
+      - name: The head, alone and whole
+        env:
+          RUSTC_BOOTSTRAP: 1
+        run: |
+          cargo test -p lemonfiber-adapters --locked --no-run
+          for _ in 1 2; do cargo test -p lemonfiber-adapters --lib --locked runs_on_is_given_up_on -- -Z unstable-options --report-time 2>&1 | grep -E "^test |left:|right:" || true; done
+          for _ in 1 2 3; do cargo test -p lemonfiber-adapters --lib --locked -- -Z unstable-options --report-time 2>&1 | grep -E "FAILED|runs_on_is|left:|right:|test result" || true; done
+      - name: When a program that closed its output is seen to have ended
+        if: "!cancelled()"
+        run: |
+          cat >> crates/lemonfiber-adapters/src/process/tests.rs <<'P'
+
+          #[tokio::test]
+          async fn probed_closing() {
+              use tokio::io::AsyncReadExt as _;
+              for script in ["exec 1>&-; sleep 12", "exec 1>&-; sleep 12; true", "exec 1>/dev/null; sleep 12", "exec 1>&- 2>&-; sleep 12", "sleep 12 1>&- 2>&-", "exec sleep 12 1>&-"] {
+                  let began = std::time::Instant::now();
+                  let mut child = tokio::process::Command::new("sh").args(["-c", script]).stdin(std::process::Stdio::piped())
+                      .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+                  let mut out = String::new();
+                  let read = child.stdout.take().unwrap().read_to_string(&mut out).await;
+                  println!("PROBED {script:?}: output ended after {:?} with {read:?}", began.elapsed());
+                  let status = tokio::time::timeout(std::time::Duration::from_secs(40), child.wait()).await;
+                  println!("PROBED   and the program after {:?} with {status:?}", began.elapsed());
+              }
+          }
+          P
+          cargo test -p lemonfiber-adapters --lib --locked probed_closing -- --nocapture 2>&1 | grep -E "PROBED|^error|panicked|test result|-->" || true
