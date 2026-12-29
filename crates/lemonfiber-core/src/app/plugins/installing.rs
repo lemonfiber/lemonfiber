@@ -281,7 +281,7 @@ async fn stood(
     would: &Installed,
 ) -> standing::Standing {
     let waiting = standing::waiting(ctx, manifest, held.installed(), would);
-    let stands = standing::standing(ctx, manifest, held, would);
+    let stands = standing::standing(ctx, manifest, (held, held), would);
     standing::Standing {
         restarts: super::interrupting::restarts(ctx, would, None, &waiting).await,
         idle: standing::met(ctx, held.installed(), stands.idle).await,

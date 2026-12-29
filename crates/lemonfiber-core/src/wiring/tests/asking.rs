@@ -207,7 +207,7 @@ fn installing_a_plugin_whose_ask_stands_contested_says_so_and_lists_its_asks_alo
     let adding = plugin_asking("subs", "subfinder", "media.serve", false);
     let contests = manifest
         .as_ref()
-        .map(|manifest| contested_by(manifest, &already, &adding, &Chosen::default()));
+        .map(|manifest| contested_by(manifest, (&already, &already), &adding, &Chosen::default()));
     assert!(matches!(
         contests.as_deref(),
         Some([one]) if one.by == "subfinder" && one.claimants.len() == 3

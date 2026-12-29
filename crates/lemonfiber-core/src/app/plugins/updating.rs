@@ -72,7 +72,7 @@ pub(crate) async fn update(
         .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
     let mut without = held.clone();
     without.forget(&was.plugin);
-    let mut wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);
+    let mut wiring = super::standing::standing(ctx, &stack_manifest, (&held, &without), &would);
     let served = crate::seed::run::served(ctx).await;
     unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
     let trusted = crate::plugin::first_party::TRUSTED;

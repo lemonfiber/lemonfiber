@@ -1,6 +1,6 @@
 //! What installing a plugin would change in the wiring, stated before it happens.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
@@ -72,29 +72,32 @@ pub fn asked_by(
 /// until somebody chooses, and an operator finding that out from a service that stopped
 /// reaching its library would have been told nothing by a rehearsal that said
 /// everything else.
+///
+/// `standing` is every plugin as it stands now and `beside` those `adding` joins: an update
+/// joins all but the version it replaces.
 #[must_use]
 pub fn contested_by(
     manifest: &Manifest,
-    installed: &[Installed],
+    (standing, beside): (&[Installed], &[Installed]),
     adding: &Installed,
     chosen: &Chosen,
 ) -> Vec<Contest> {
-    let before = settle(manifest, installed, chosen);
-    let already = contests(&before, (manifest, installed), &BTreeMap::new());
-    let mut after = installed.to_vec();
+    let already = contests(&settle(manifest, beside, chosen), (manifest, beside));
+    let before = filled(&settle(manifest, standing, chosen), standing);
+    let mut after = beside.to_vec();
     after.push(adding.clone());
-    contests(
-        &settle(manifest, &after, chosen),
-        (manifest, &after),
-        &filled(&before, installed),
-    )
-    .into_iter()
-    .filter(|one| {
-        !already
-            .iter()
-            .any(|was| was.by == one.by && was.capability == one.capability)
-    })
-    .collect()
+    contests(&settle(manifest, &after, chosen), (manifest, &after))
+        .into_iter()
+        .filter(|one| {
+            !already
+                .iter()
+                .any(|was| was.by == one.by && was.capability == one.capability)
+        })
+        .map(|one| Contest {
+            now: only(&before, &one.capability).map(|now| candidate(manifest, standing, now)),
+            ..one
+        })
+        .collect()
 }
 
 /// Every capability a service of `adding` provides that something asks one filler of and
@@ -140,13 +143,8 @@ pub fn standing_by(
         .collect()
 }
 
-/// Every link that stands contested among `installed`, as the contest it is, with what
-/// filled it as `before` stood.
-fn contests(
-    wired: &[Wired],
-    (manifest, installed): (&Manifest, &[Installed]),
-    before: &BTreeMap<String, Vec<String>>,
-) -> Vec<Contest> {
+/// Every link that stands contested among `installed`, as the contest it is.
+fn contests(wired: &[Wired], (manifest, installed): (&Manifest, &[Installed])) -> Vec<Contest> {
     wired
         .iter()
         .filter_map(|one| match &one.reaches {
@@ -159,7 +157,7 @@ fn contests(
                 by: one.by.clone(),
                 capability: capability.clone(),
                 claimants: claimants.clone(),
-                now: only(before, capability).map(|one| candidate(manifest, installed, one)),
+                now: None,
                 candidates: origins
                     .keys()
                     .map(|one| candidate(manifest, installed, one))

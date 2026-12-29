@@ -64,7 +64,7 @@ fn a_plugin_installed_beside_the_stacks_choice_stands_by_and_contests_nothing() 
         )])
     );
     assert_eq!(
-        manifest.map(|manifest| contested_by(&manifest, &[], &adding, &Chosen::default())),
+        manifest.map(|manifest| contested_by(&manifest, (&[], &[]), &adding, &Chosen::default())),
         Some(Vec::new())
     );
 }
