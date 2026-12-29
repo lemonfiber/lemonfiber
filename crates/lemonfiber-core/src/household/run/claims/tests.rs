@@ -36,8 +36,9 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
     let offer = until.map(|until| Offer {
         offered: day(1),
         lapses: day(until),
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
         unfinished: false,
     });
     entry(&ana, &judged, offer.as_ref(), day(5))

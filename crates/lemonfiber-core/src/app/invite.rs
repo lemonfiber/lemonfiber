@@ -178,7 +178,7 @@ pub(crate) async fn offer(
             (member, Some(secret), entry)
         }
     };
-    let joining = joining::carrying(ctx, &member, standing, secret.as_ref()).await;
+    let joining = joining::carrying(ctx, &member, secret.as_ref()).await;
 
     // The account being narrowed is named only where something was written on it: an
     // offer that says nothing about access must not quietly take a permission off

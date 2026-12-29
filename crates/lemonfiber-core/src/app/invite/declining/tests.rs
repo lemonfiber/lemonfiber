@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use lemonfiber_sidecar::TokenHash;
 
-use super::{invitations, with_token};
+use super::{invitations, Page};
 use crate::invitation::{Offer, Offers};
 use crate::ports::service::Member;
 use crate::test_support::guards::{Decline, Serving, DECLINE};
@@ -19,18 +19,31 @@ fn member(id: &str, name: &str, claimed: bool) -> Member {
     }
 }
 
-fn offer(decline: Option<&str>) -> Offer {
+/// A password sealed once, whatever it is.
+fn sealed() -> String {
+    let bound = lemonfiber_ports::sealing::Bound {
+        account: "9",
+        issued: 1,
+    };
+    lemonfiber_ports::sealing::seal("0f", bound, [7; 12], "interim").unwrap_or_default()
+}
+
+/// An offer its `secret` opens, or one that nothing opens yet.
+fn offer(secret: Option<&str>) -> Offer {
     Offer {
         offered: crate::instant::Instant::from_seconds(1_791_021_600),
         lapses: crate::instant::Instant::from_seconds(1_791_194_400),
-        decline: decline.map(TokenHash::of),
-        claim: None,
-        unfinished: false,
+        claim: secret.map(TokenHash::of),
+        sealed: secret.map(|_| sealed()),
+        code: false,
+        unfinished: secret.is_none(),
     }
 }
 
+/// Every offer an account of the household holds the password of is handed over, whatever the
+/// media server says of a claim: whether somebody took it up is the service's own to tell.
 #[test]
-fn the_invitations_hold_each_unclaimed_offer_that_carries_a_token() {
+fn the_invitations_hold_each_finished_offer_of_the_household() {
     let offers: Offers = [
         ("9".to_owned(), offer(Some("ana-token"))),
         ("10".to_owned(), offer(None)),
@@ -47,31 +60,20 @@ fn the_invitations_hold_each_unclaimed_offer_that_carries_a_token() {
 
     let held = invitations(&offers, &household);
 
-    assert_eq!(held.invitations.len(), 1);
-    let ana = held
+    let handed: Vec<_> = held
         .invitations
         .iter()
-        .find(|one| one.token == TokenHash::of("ana-token").as_str());
-    assert_eq!(
-        ana.map(|one| (one.account.as_str(), one.name.as_str())),
-        Some(("9", "ana"))
-    );
-    assert_eq!(
-        ana.map(|one| (one.issued, one.lapses)),
-        Some((1_791_021_600, 1_791_194_400))
-    );
-}
-
-#[test]
-fn a_token_is_recorded_as_its_hash_on_an_offer_already_recorded() {
-    let mut offers: Offers = [("9".to_owned(), offer(None))].into_iter().collect();
-
-    assert!(with_token(&mut offers, "9", "ana-token").is_some());
-    assert_eq!(
-        offers.get("9").and_then(|one| one.decline.clone()),
-        Some(TokenHash::of("ana-token"))
-    );
-    assert!(with_token(&mut offers, "10", "ana-token").is_none());
+        .map(|one| (one.account.as_str(), one.name.as_str()))
+        .collect();
+    assert_eq!(handed, [("11", "bo"), ("9", "ana")]);
+    assert_eq!(held.least, Some(12));
+    let ana = held.invitations.iter().find(|one| one.account == "9");
+    assert!(ana.is_some_and(|one| {
+        one.token == TokenHash::of("ana-token").as_str()
+            && one.sealed.is_some()
+            && !one.code
+            && (one.issued, one.lapses) == (1_791_021_600, 1_791_194_400)
+    }));
 }
 
 #[test]
@@ -350,20 +352,27 @@ async fn handed_over(tag: &str, household: lemonfiber_fixtures::http::Answer) ->
     let ana: Offers = [("9".to_owned(), offer(Some("ana-token")))]
         .into_iter()
         .collect();
-    crate::app::record::keep_beside(&ctx, super::RECORD, &ana);
+    crate::app::record::keep_beside(&ctx, crate::invitation::RECORD, &ana);
     let Some(server) = crate::app::members::household(&ctx).await else {
         unreachable!("a stack whose media server moved in has a household")
     };
     let both: Offers = ana
-        .into_iter()
+        .iter()
+        .map(|(id, offer)| (id.clone(), offer.clone()))
         .chain([("11".to_owned(), offer(Some("bo-token")))])
         .collect();
-    let record = scratch.join(super::RECORD);
-    let service = Decline::default()
-        .meanwhile(move || assert!(crate::app::record::keep(Some(&record), &both).is_ok()));
+    let record = scratch.join(crate::invitation::RECORD);
+    let service = Arc::new(
+        Decline::default()
+            .meanwhile(move || assert!(crate::app::record::keep(Some(&record), &both).is_ok())),
+    );
+    let page = Page {
+        declining: service.clone(),
+        address: String::new(),
+        encrypted: false,
+    };
 
-    let handed =
-        super::handed_over(&ctx, server.as_ref(), &service, &member("9", "ana", false)).await;
+    let handed = super::handed_over(&ctx, server.as_ref(), &page, &member("9", "ana", false)).await;
 
     let table = service.invitations();
     assert_eq!(handed.is_some(), table.is_some());

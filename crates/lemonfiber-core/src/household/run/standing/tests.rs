@@ -27,8 +27,9 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
     Offer {
         offered: ctx.hours_ago(1),
         lapses: ctx.hours_ago(-47),
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
         unfinished: false,
     }
 }
@@ -43,7 +44,8 @@ fn offered_to(ctx: &Ctx, each: &[&str]) -> Offers {
 /// The accounts on record now.
 fn on_record(ctx: &Ctx) -> Vec<String> {
     crate::app::record::beside::<Offers>(ctx, RECORD)
-        .into_keys()
+        .keys()
+        .cloned()
         .collect()
 }
 

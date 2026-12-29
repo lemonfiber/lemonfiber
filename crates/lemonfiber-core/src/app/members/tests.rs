@@ -88,8 +88,9 @@ fn offered(tag: &str, lapses_in: i64) -> Ctx {
         crate::invitation::Offer {
             offered: context.hours_ago(48 - lapses_in),
             lapses: context.hours_ago(-lapses_in),
-            decline: None,
             claim: None,
+            sealed: None,
+            code: false,
             unfinished: false,
         },
     )]

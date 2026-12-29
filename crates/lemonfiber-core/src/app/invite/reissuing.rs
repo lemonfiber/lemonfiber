@@ -101,8 +101,7 @@ pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<
     crate::screening::leaving(ctx, &manifest, &member.id).await;
     let secret = renewing::renewed(ctx, server, &held, &member, None, opening).await?;
     crate::screening::grants::forgotten(ctx, &member.id);
-    let joining =
-        super::joining::carrying(ctx, &member, InvitationStanding::Reset, Some(&secret)).await;
+    let joining = super::joining::carrying(ctx, &member, Some(&secret)).await;
     let entry = InvitationEntry {
         signed_out: signed_out(ctx, &manifest, asked.lost).await,
         ..super::entered(opening, &secret)

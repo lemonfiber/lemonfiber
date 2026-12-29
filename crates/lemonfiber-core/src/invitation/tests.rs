@@ -24,8 +24,9 @@ fn offer(offered: &str) -> Offer {
     Offer {
         offered: on(offered),
         lapses: Instant::EPOCH,
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
         unfinished: false,
     }
 }
@@ -179,7 +180,7 @@ fn left(offers: &Offers, before: &Offers, household: &[Member]) -> Vec<String> {
         offers: before,
     };
     closed(&mut held, &seen, on("2026-08-30T10:00:00Z"));
-    held.into_keys().collect()
+    held.keys().cloned().collect()
 }
 
 /// Offers of `each`, made and lapsing when it says.
