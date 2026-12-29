@@ -1,0 +1,62 @@
+name: probe-compose-stopped
+on:
+  push:
+    branches: [probe/compose-stopped]
+permissions:
+  contents: read
+concurrency:
+  group: probe-compose-stopped
+  cancel-in-progress: true
+jobs:
+  stopped:
+    name: ${{ matrix.image }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, ubuntu-latest]
+    steps:
+      - name: Whether the program behind docker compose ends with it
+        shell: python
+        run: |
+          import os, pathlib, platform, subprocess, tempfile, time
+          windows = platform.system() == "Windows"
+          image = "mcr.microsoft.com/windows/nanoserver:ltsc2022" if windows else "docker.io/library/busybox:1.37"
+          command = '["cmd", "/c", "ping -t 127.0.0.1"]' if windows else '["sleep", "600"]'
+          probe = '["CMD", "cmd", "/c", "exit 1"]' if windows else '["CMD", "false"]'
+          home = pathlib.Path(tempfile.mkdtemp())
+          (home / "compose.yml").write_text(f"""
+          services:
+            first:
+              image: {image}
+              command: {command}
+              healthcheck: {{test: {probe}, interval: 5s, retries: 60}}
+            second:
+              image: {image}
+              command: {command}
+              depends_on: {{first: {{condition: service_healthy}}}}
+          """.replace("\n          ", "\n"))
+          def said(*argv):
+              ran = subprocess.run(argv, capture_output=True, text=True, cwd=home)
+              return (ran.stdout + ran.stderr).strip()
+          def compose():
+              if windows:
+                  listed = said("powershell", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -like '*compose*' } | ForEach-Object { \"$($_.ProcessId) parent $($_.ParentProcessId) $($_.Name)\" }")
+              else:
+                  listed = "\n".join(line for line in said("ps", "-eo", "pid,ppid,args").splitlines() if "docker-compose" in line and "ps -eo" not in line)
+              return listed.splitlines()
+          print(said("docker", "version", "--format", "client {{.Client.Version}} server {{.Server.Version}} {{.Server.Os}}"), "|", said("docker", "compose", "version"), flush=True)
+          print(said("docker", "pull", "-q", image), flush=True)
+          for argv in (["up", "-d"], ["events"]):
+              for how in ("killed alone",):
+                  ran = subprocess.Popen(["docker", "compose", "-p", "probed", *argv], cwd=home, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                  time.sleep(15)
+                  print("##", argv, "docker is", ran.pid, "still runs:", ran.poll() is None, "| behind it:", compose(), flush=True)
+                  ran.kill()
+                  for waited in (1, 5, 15):
+                      time.sleep(waited)
+                      print("   after", waited, "s more, docker ended:", ran.poll() is not None, "| behind it:", compose(), flush=True)
+              if argv[0] == "up":
+                  print("   containers:", said("docker", "ps", "-a", "--format", "{{.Names}} {{.Status}}"), flush=True)
+          print(said("docker", "compose", "-p", "probed", "down", "-t", "1"))
