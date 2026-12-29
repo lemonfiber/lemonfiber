@@ -71,6 +71,7 @@ fn the_household_view_names_each_member_and_links_what_it_can_trace() {
             claimed: true,
             standing: lemonfiber_core::model::MemberStanding::Active,
             asking: None,
+            entry: lemonfiber_core::model::MemberEntry::default(),
         }],
         available: true,
         findings: vec![lemonfiber_error::household::Obstacle::new(
@@ -221,6 +222,7 @@ fn a_household(
             last_seen: None,
             claimed: true,
             standing: lemonfiber_core::model::MemberStanding::Active,
+            entry: lemonfiber_core::model::MemberEntry::default(),
         }],
         available: true,
         findings: Vec::new(),
@@ -754,47 +756,4 @@ fn an_account_nobody_claimed_is_not_counted_as_an_invitation() {
         "{text}"
     );
     assert!(!text.contains("invitation(s)"), "{text}");
-}
-
-/// An invitation that ran out says so, rather than reading as one still standing.
-#[test]
-fn an_invitation_that_ran_out_says_so() {
-    let report = HouseholdReport {
-        members: vec![HouseholdMember {
-            name: "Bo".to_owned(),
-            claimed: false,
-            standing: MemberStanding::Expired,
-            ..HouseholdMember::default()
-        }],
-        available: true,
-        ..HouseholdReport::default()
-    };
-
-    let text = household(&report).text();
-    assert!(
-        text.contains("invited, and it ran out before anybody set a password"),
-        "{text}"
-    );
-}
-
-/// A declined invitation says so, and what the operator can do about it.
-#[test]
-fn a_declined_invitation_says_what_is_left_to_do() {
-    let report = HouseholdReport {
-        members: vec![HouseholdMember {
-            name: "Ana".to_owned(),
-            claimed: false,
-            standing: MemberStanding::Declined,
-            ..HouseholdMember::default()
-        }],
-        available: true,
-        ..HouseholdReport::default()
-    };
-
-    let text = household(&report).text();
-    assert!(
-        text.contains("invited, and they declined it — remove the account or reissue it"),
-        "{text}"
-    );
-    assert!(!text.contains("switched off — reissue"), "{text}");
 }

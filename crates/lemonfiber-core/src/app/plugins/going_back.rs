@@ -129,7 +129,12 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         "putting {} back from {from} to {to} stops {} while it comes on. {}",
         change.target,
         super::offering::stopping(&judged.now).join(", "),
-        update.said().join(". ")
+        update
+            .said()
+            .into_iter()
+            .chain(judged.leaves.iter().map(|one| one.because.clone()))
+            .collect::<Vec<_>>()
+            .join(". ")
     );
     let swapping = Swapping {
         held: &judged.held,
@@ -156,8 +161,9 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
             undone.unsettled = unsettled;
             Ok(undone)
         }
-        Swapped::Back(shut) => {
-            let refused = Box::new(refused::unheld(change, &judged.account, &shut));
+        Swapped::Back(out) => {
+            let ended = (out.shut.as_slice(), out.is_lasting);
+            let refused = Box::new(refused::unheld(change, &judged.account, ended));
             Err(super::granting::keys::unkeyed(ctx, &judged.now, refused))
         }
     }
@@ -175,7 +181,7 @@ fn still_closed(plugin: &str, closed: Option<String>) -> Option<Noted> {
 /// what becomes of its versions and its data.
 fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal {
     let (now, would) = (&judged.now, &judged.would);
-    let mut noted = Vec::new();
+    let mut noted = judged.leaves.clone();
     if !judged.aside.state.is_empty() {
         noted.push(Noted {
             target: would.plugin.clone(),

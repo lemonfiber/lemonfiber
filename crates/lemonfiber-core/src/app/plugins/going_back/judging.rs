@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use lemonfiber_manifest::Manifest;
 
 use super::super::aside::{self, Aside, Returning};
-use super::refused::{cannot, from_source, withdrawn_since};
+use super::refused::{cannot, from_source, replaced_since, withdrawn_since};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{elsewhere, held_elsewhere};
 use crate::app::Ctx;
@@ -36,6 +36,8 @@ pub(super) struct Judged {
     pub(super) account: Update,
     /// What is said of who is signed in where, once its data is back.
     pub(super) said: Vec<Noted>,
+    /// What is said of each capability nothing fills once the earlier version is on.
+    pub(super) leaves: Vec<Noted>,
 }
 
 /// Judge undoing the update `change` says.
@@ -63,15 +65,13 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
             "Start the container engine, then ask again",
         )
     })?;
+    crate::settings::Stores::read(ctx).map_err(|why| {
+        let unread = format!("{} still runs {}, and {why}", now.plugin, now.version);
+        cannot(&change.target, &unread, READABLE)
+    })?;
     if let Some(name) = aside::only_held_in_data(ctx, &returning) {
-        return Err(cannot(
-            &change.target,
-            &format!(
-                "{name} was replaced after the update, and only the data that would go back \
-                 holds the older one, so nothing could sign in with the one held now"
-            ),
-            "Undo that replacement first, then undo the update",
-        ));
+        let returnable = aside::one_change_away(ctx, &returning, &name);
+        return Err(replaced_since(&change.target, &name, returnable));
     }
     let mut without = held.clone();
     without.forget(&now.plugin);
@@ -90,6 +90,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     account.install.waiting =
         super::super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     let said = signed_in(ctx, &returning);
+    let leaves = leaving(&now, &would, (without.installed(), &stack_manifest));
     Ok(Judged {
         held,
         now,
@@ -101,7 +102,30 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         stack_manifest,
         account,
         said,
+        leaves,
     })
+}
+
+/// What is said of each capability `now` fills that nothing would once `would` is on instead,
+/// beside what else is installed and the stack's own services.
+fn leaving(
+    now: &Installed,
+    would: &Installed,
+    (beside, stack): (&[Installed], &Manifest),
+) -> Vec<Noted> {
+    super::super::removing::unfilled(now, beside, &stack.services)
+        .into_iter()
+        .map(|one| one.capability)
+        .filter(|capability| !would.provides.contains(capability))
+        .map(|capability| Noted {
+            because: format!(
+                "nothing fills {capability} once {} is on {}, so whatever asks for it goes \
+                 without until something fills it again",
+                would.plugin, would.version
+            ),
+            target: capability,
+        })
+        .collect()
 }
 
 /// What is said of each sign-in outside the stack that goes back with the data `returning`
@@ -122,6 +146,9 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
         });
     accounts.into_iter().chain(captured).collect()
 }
+
+/// What to do where the secrets cannot be read.
+const READABLE: &str = "Make that file readable again, then undo the update";
 
 /// What to do where setup never ran.
 const SETUP: &str = "Run lemonfiber setup first";

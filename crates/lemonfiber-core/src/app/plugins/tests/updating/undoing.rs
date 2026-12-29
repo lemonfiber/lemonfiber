@@ -30,7 +30,7 @@ pub(super) const RUNS: &str = "image-komga";
 const DOOR: &str = "door";
 
 /// What an operator reads of a refusal.
-fn why(refused: Option<Box<Problem>>) -> String {
+pub(super) fn why(refused: Option<Box<Problem>>) -> String {
     refused
         .map(|one| format!("{} {} {:?}", one.code, one.meaning, one.detail))
         .unwrap_or_default()
@@ -656,7 +656,7 @@ async fn a_member_removed_since_is_noted_with_the_data_that_would_bring_them_bac
 }
 
 /// What describes the version `ctx` keeps, with `change` made to it.
-fn describing(ctx: &Ctx, change: impl FnOnce(&mut serde_json::Value)) {
+pub(super) fn describing(ctx: &Ctx, change: impl FnOnce(&mut serde_json::Value)) {
     let about = root(ctx).join("komga/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let mut aside = serde_json::from_str(&text).unwrap_or_default();

@@ -39,7 +39,13 @@ pub(in crate::app::plugins) async fn restored(
     });
     let startable = networked && super::super::planned::fenced(ctx, was, &asked).is_ok();
     asked.let_go(ctx);
+    let handed = || {
+        manifest
+            .as_ref()
+            .is_some_and(|manifest| crate::app::targets::handed_again(ctx, manifest, was).is_ok())
+    };
     let placed = super::super::writing::unlinked(ctx, was, stack).is_ok()
+        && handed()
         && super::super::planned::writes(ctx, was, stack, None)
             .and_then(|planned| carry_out(ctx, was, stamp, &planned))
             .is_ok();

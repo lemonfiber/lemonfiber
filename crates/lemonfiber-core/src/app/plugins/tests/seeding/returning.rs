@@ -99,7 +99,41 @@ async fn a_key_only_the_old_data_holds_refuses_the_undo_naming_it() {
 
     let refused = undo(&ctx, at).await.err();
 
-    assert!(refused.is_some_and(|one| one.meaning.contains("komga:upstream-key")));
+    assert!(
+        refused.is_some_and(|one| one.meaning.contains("komga:upstream-key")
+            && one
+                .remedies
+                .iter()
+                .any(|way| way.action.contains("Undo that replacement first")))
+    );
+}
+
+/// Where the key was replaced twice since, only the newest replacement can be undone, so the
+/// refusal says the update cannot be undone any more.
+#[tokio::test(start_paused = true)]
+async fn a_key_replaced_twice_since_says_the_update_cannot_be_undone_any_more() {
+    let (mut ctx, before, at) = updated("returning-twice").await;
+    let mut keys = vec![Some(before)];
+    for seconds in [60, 120] {
+        ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(seconds);
+        let _ = rotating(&ctx).await;
+        assert!(!keys.contains(&minted(&ctx)));
+        keys.push(minted(&ctx));
+    }
+    let ctx = answering_as_before(ctx);
+    let shipped = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.earlier().join("komga/shipped/config/komga"));
+    assert!(shipped.is_some_and(|at| std::fs::remove_dir_all(at).is_ok()));
+
+    let refused = undo(&ctx, at).await.err();
+
+    assert!(
+        refused.as_ref().is_some_and(|one| one
+            .meaning
+            .contains("this update cannot be undone any more")
+            && one.meaning.contains("Nothing was changed")),
+        "{refused:?}"
+    );
 }
 
 /// A starting file the data brings back too large to read, or whose line is gone, stops the

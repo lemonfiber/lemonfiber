@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How somebody gets in to their account.",
+  "oneOf": [
+    {
+      "description": "Nobody got in yet.",
+      "type": "string",
+      "const": "invited"
+    },
+    {
+      "description": "With a password of their own.",
+      "type": "string",
+      "const": "password"
+    },
+    {
+      "description": "With a one-time code, no password being chosen.",
+      "type": "string",
+      "const": "code"
+    },
+    {
+      "description": "With the name alone: the account opens without a password.",
+      "type": "string",
+      "const": "open"
+    },
+    {
+      "description": "It could not be told.",
+      "type": "string",
+      "const": "not-known"
+    }
+  ]
+}

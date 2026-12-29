@@ -12,7 +12,7 @@ use regex_syntax::hir::Look;
 use super::joined::joined;
 use super::{
     Addressee, Answers, BytePath, Declared, Held, LivePath, Locations, Presentation, Question,
-    Statuses, Token, BASE, ITEM, MAY, PLAY, TOKEN,
+    Statuses, Token, TokenField, BASE, ITEM, MAY, PLAY, TOKEN,
 };
 use crate::http::Method;
 
@@ -114,6 +114,12 @@ pub enum Undeclarable {
     /// The question's path is not a plain path on the one it is sent to.
     #[error("the question's path {path} is not a plain path naming the item as a segment")]
     Unsent {
+        /// The path.
+        path: String,
+    },
+    /// The path a token is known at is not a plain path on the upstream.
+    #[error("{path}, where the upstream is asked whether it knows a token, is not a plain path")]
+    Unknowable {
         /// The path.
         path: String,
     },
@@ -390,15 +396,7 @@ fn asked(question: &Question) -> Result<(), Undeclarable> {
     for segment in rest.split('/') {
         if segment == ITEM {
             named = true;
-            continue;
-        }
-        let plain_segment = !segment.is_empty()
-            && segment != "."
-            && segment != ".."
-            && segment.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~')
-            });
-        if !plain_segment {
+        } else if !plain_segment(segment) {
             return Err(unsent());
         }
     }
@@ -409,6 +407,43 @@ fn asked(question: &Question) -> Result<(), Undeclarable> {
     }
     joined(PROBE_BASE, &question.path.replace(ITEM, PROBE_ITEM)).ok_or_else(unsent)?;
     answered(&question.answers)
+}
+
+/// Whether `segment` is one plain segment of a path.
+fn plain_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment != "."
+        && segment != ".."
+        && segment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~'))
+}
+
+/// Whether the path a token is known at is a plain path on the upstream.
+fn known(path: &str) -> Result<(), Undeclarable> {
+    let plain = path
+        .strip_prefix('/')
+        .is_some_and(|rest| rest.split('/').all(plain_segment));
+    if plain && joined(PROBE_BASE, path).is_some() {
+        Ok(())
+    } else {
+        Err(Undeclarable::Unknowable {
+            path: path.to_owned(),
+        })
+    }
+}
+
+/// Whether a header a token is read from as one field of a list, its schemes and that field
+/// are each a plain name, with a scheme at least.
+fn listed(field: &TokenField) -> Result<(), Undeclarable> {
+    header_name(&field.header)?;
+    if field.schemes.is_empty() {
+        return plain("");
+    }
+    for scheme in &field.schemes {
+        plain(scheme)?;
+    }
+    plain(&field.field)
 }
 
 /// Whether every answer is a status and none means two things.
@@ -447,6 +482,12 @@ fn token(token: &Token) -> Result<(), Undeclarable> {
     }
     for header in &token.headers {
         header_name(header)?;
+    }
+    for field in &token.fields {
+        listed(field)?;
+    }
+    if let Some(path) = &token.known_at {
+        known(path)?;
     }
     match &token.presented {
         Presentation::AsIs => Ok(()),
