@@ -208,6 +208,7 @@ pub const TAKES_CONSENT: &[&str] = &[
     "stop-seeding",
     "uninstall",
     "wiring-fill",
+    "media-server-connect",
     "plugin-install",
     "plugin-update",
     "plugin-remove",
@@ -398,6 +399,7 @@ pub const TAKES_NAME: &[&str] = &[
     "ask",
     "push-woken",
     "subtitle-flag",
+    "media-server-let-in",
 ];
 
 /// The action whose command carries what the household may ask for.
@@ -411,6 +413,13 @@ pub const TAKES_NAME: &[&str] = &[
 /// "five" is not a limit and "a week" is not a limit, and the command line refuses
 /// either without the other before this is reached.
 pub const TAKES_POLICY: &[&str] = &["household-allow"];
+
+/// The action whose command carries where a media server the operator runs is, and which
+/// certificate of it they agreed to.
+pub const TAKES_ADDRESS: &[&str] = &["media-server-connect"];
+
+/// The action whose command signs in once at a media server the operator runs.
+pub const TAKES_SERVER_PASSWORD: &[&str] = &["media-server-let-in"];
 
 /// The actions whose command carries the request being ruled on.
 ///

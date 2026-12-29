@@ -1,0 +1,7 @@
+{
+  "SEED-6": {
+    "name": "SERVICE_LEFT_TO_OPERATOR",
+    "status": 409,
+    "description": "Raised when lemonfiber leaves something to whoever runs the server."
+  }
+}

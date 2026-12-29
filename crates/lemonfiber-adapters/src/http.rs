@@ -140,6 +140,35 @@ impl Http for Web {
         let client = self.client_for(request)?;
         sent(&client, request, None, most.min(self.limit)).await
     }
+
+    async fn fetch_apart(
+        &self,
+        request: &Request,
+        held: Option<&str>,
+        most: usize,
+    ) -> Result<Fetched, Unreachable> {
+        let client = apart(request, held)?;
+        sent(&client, request, None, most.min(self.limit)).await
+    }
+}
+
+/// A client no other request shares, which holds no cookie, and accepts the one certificate
+/// `held` is the SHA-256 of, where it is given.
+fn apart(request: &Request, held: Option<&str>) -> Result<reqwest::Client, Unreachable> {
+    match held {
+        Some(pin) => lemonfiber_pinned::client(&[pin.to_owned()], Some(REQUEST_TIMEOUT)),
+        None => builder(
+            &Arc::new(PerOrigin::default()),
+            request.connect_within(CONNECT_TIMEOUT),
+        )
+        .and_then(|built| built.build().ok()),
+    }
+    .ok_or_else(|| {
+        Unreachable::once(
+            &without_credentials(&request.url),
+            "no connection of its own could be set up for it, so nothing was asked",
+        )
+    })
 }
 
 /// The answer as text, or the failure to reach it where it was larger than the limit.

@@ -10,7 +10,9 @@
 
 use std::sync::Arc;
 
-use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD, UPSTREAM_USERNAME};
+use lemonfiber_contract::adapter::{
+    UPSTREAM_FILE, UPSTREAM_PASSWORD, UPSTREAM_SERVER, UPSTREAM_USERNAME,
+};
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
@@ -136,7 +138,10 @@ impl MediaServer {
             asked_by: None,
             granting: None,
             port: served.published?,
-            setting: fillers.setting(served, crate::config::ADMIN_PASSWORD_SUFFIX)?,
+            setting: match served.operated {
+                Some(_) => crate::config::CONNECTED_SERVER_PASSWORD_KEY.to_owned(),
+                None => fillers.setting(served, crate::config::ADMIN_PASSWORD_SUFFIX)?,
+            },
             pairing: upstream_pairing(fillers, filler),
             gate_asks: gate_asks(fillers),
             served: served.clone(),
@@ -164,6 +169,17 @@ impl MediaServer {
     #[must_use]
     pub(crate) fn id(&self) -> &str {
         &self.served.id
+    }
+
+    /// The name of the account lemonfiber administers the server as: the one it made there
+    /// where the operator runs the server, and the one it sets the server up with otherwise.
+    #[must_use]
+    pub(crate) fn administrator(&self) -> &str {
+        self.served
+            .operated
+            .as_ref()
+            .and_then(|operated| operated.account.as_deref())
+            .unwrap_or(crate::config::MEDIA_SERVER_ADMIN_USER)
     }
 
     /// What the server is called in front of an operator.
@@ -256,10 +272,13 @@ impl MediaServer {
                 self.name()
             )
         })?;
-        let credential = serde_json::json!({
-            UPSTREAM_USERNAME: crate::config::MEDIA_SERVER_ADMIN_USER,
+        let mut credential = serde_json::json!({
+            UPSTREAM_USERNAME: self.administrator(),
             UPSTREAM_PASSWORD: password,
         });
+        if let Some(operated) = &self.served.operated {
+            credential[UPSTREAM_SERVER] = operated.server.clone().into();
+        }
         ctx.seams
             .confined
             .replaced(

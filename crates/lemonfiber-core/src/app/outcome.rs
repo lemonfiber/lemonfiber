@@ -260,6 +260,8 @@ outcomes! {
     Glossary(Vocabulary) => GLOSSARY,
     /// Which app to use on which device.
     Clients(crate::clients::Guidance) => CLIENTS,
+    /// How the operator's own media server stands, or what connecting it would make there.
+    Connection(crate::model::ConnectionReport) => CONNECTION [rehearsed],
     /// An account offered to somebody in the house.
     Invitation(crate::model::Invitation) => INVITATION [rehearsed],
     /// Where handing somebody's device the way onto the stack stands.

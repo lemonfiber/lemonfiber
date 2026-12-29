@@ -55,6 +55,8 @@ use settling::{
 
 mod viewing;
 
+mod owning;
+
 /// One form named, which is what most of the rest are asked with.
 pub(super) fn naming(form: &str) -> Arguments {
     Arguments {
@@ -268,6 +270,7 @@ fn carries_offer(command: &Command) -> bool {
             agreement.as_deref() == Some(OFFER)
         }
         Command::Settings(settling) => settling::agreed(settling),
+        Command::Wiring(Linking::Own(_)) => owning::agrees(command, OFFER),
         // And a plugin's install, update, removal, proof and run, the same way: the offer is the
         // only yes, so dropped none could act, and kept silently one would act on terms
         // nobody read.
@@ -651,7 +654,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 77] = [
+pub(super) const SWEEPS: [Sweep; 81] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -695,6 +698,22 @@ pub(super) const SWEEPS: [Sweep; 77] = [
     ("request", give_request, carries_request),
     ("reason", give_reason, carries_reason),
     ("capability", give_capability, carries_capability),
+    ("address", owning::give_address, owning::carries_address),
+    (
+        "household_address",
+        owning::give_household_address,
+        owning::carries_household_address,
+    ),
+    (
+        "certificate",
+        owning::give_certificate,
+        owning::carries_certificate,
+    ),
+    (
+        "server_password",
+        owning::give_server_password,
+        owning::carries_server_password,
+    ),
     ("plugin", give_plugin, carries_plugin),
     ("credential", give_credential, carries_credential),
     ("recipe", give_recipe, carries_recipe),

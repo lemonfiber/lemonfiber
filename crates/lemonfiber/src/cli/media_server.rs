@@ -1,0 +1,38 @@
+//! What the command line takes about a media server the operator runs themselves.
+
+use clap::Subcommand;
+
+/// Connecting a media server you run yourself.
+#[derive(Debug, Subcommand)]
+pub enum MediaServerCommand {
+    /// Connect a media server you run yourself.
+    ///
+    /// Named on its own it reads your server and says what lemonfiber would make there,
+    /// changes nothing, and prints a name for that offer; answering with that name is the
+    /// yes. Your server is never started, stopped, updated or set up by lemonfiber.
+    Connect {
+        /// Its address, as other devices at home open it, such as `http://192.168.1.20:8096`.
+        address: String,
+        /// The address the household opens, where that is another.
+        #[arg(long, value_name = "ADDRESS")]
+        household: Option<String>,
+        /// The SHA-256 of its certificate, where no public authority vouches for it and you
+        /// compared it with the one your server shows.
+        #[arg(long, value_name = "SHA256")]
+        certificate: Option<String>,
+        /// The offer being answered, as the run that made it printed it.
+        #[arg(long, value_name = "NAME")]
+        offer: Option<String>,
+    },
+    /// Go on once you approved the code at your server, or sign in there once.
+    ///
+    /// With `--name` your password is asked for, used for that one sign-in and kept
+    /// nowhere.
+    LetIn {
+        /// Sign in once as this administrator of your server, in place of the code.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Leave a server that has not let lemonfiber in, and go back to the one it runs.
+    Disconnect,
+}

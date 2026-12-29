@@ -429,14 +429,14 @@ pub async fn wire_media_server_admin(
 }
 
 /// The second half: the request service signed in through the media server at
-/// `server_url`, spoken to in `protocol`, as the administrator with `password`, which on
+/// `server_url`, spoken to in `protocol`, as `administrator` with `password`, which on
 /// a fresh request service also creates its owner, and its setup finished with what
 /// `handing` makes. An already-initialised one is never re-pointed, since that would
 /// cost the household its existing sign-ins.
 pub async fn wire_request_identity(
     requests: &dyn Requests,
     protocol: Protocol,
-    password: &str,
+    (administrator, password): (&str, &str),
     server_url: &str,
     handing: &dyn Handing,
     rehearsing: bool,
@@ -445,7 +445,7 @@ pub async fn wire_request_identity(
         at: server_url.to_owned(),
         protocol,
         credential: Some(Credential::UserPass {
-            username: ADMIN.to_owned(),
+            username: administrator.to_owned(),
             password: password.to_owned(),
         }),
         members_sign_in: true,

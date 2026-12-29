@@ -38,8 +38,6 @@ pub struct Answering {
     pub supported: bool,
     /// Whether its own first setup is done, without which it has no owner to let anybody in.
     pub set_up: bool,
-    /// What that release is known to do with wrong passwords.
-    pub guessing: Guessing,
 }
 
 /// How its owner lets lemonfiber in.
@@ -129,6 +127,14 @@ pub trait Connecting: Send + Sync {
     ///
     /// Returns [`Failure`] when it is unreachable or refuses.
     async fn who(&self) -> Result<Answering, Failure>;
+
+    /// What the release `version` of such a server is known to do with wrong passwords. No
+    /// server is asked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the filler refuses.
+    async fn guessing(&self, version: &str) -> Result<Guessing, Failure>;
 
     /// Ask it for a code its owner can approve, answering the code, or nothing where it
     /// lets nobody in by one. The code last asked for is the one [`LetInBy::Code`] means.

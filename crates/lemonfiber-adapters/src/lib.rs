@@ -30,6 +30,7 @@ pub mod docker;
 pub mod filesystem;
 pub mod hosting;
 pub mod http;
+mod interfaces;
 pub mod nntp;
 pub mod occupancy;
 pub mod process;
@@ -112,6 +113,7 @@ pub fn live_reaching(target: &lemonfiber_ports::docker::Target) -> Seams {
         random: Arc::new(Os),
         nntp: Arc::new(Dialer::new()),
         resolver: Arc::new(Lookup),
+        interfaces: Arc::new(interfaces::Own),
         program: Arc::new(Daemon::reaching(target.clone())),
         serving: Arc::new(Daemon::reaching(target.clone())),
     }

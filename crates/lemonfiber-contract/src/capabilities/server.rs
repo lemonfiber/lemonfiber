@@ -5,12 +5,17 @@
 //! speaks it. Which server answers, being let in by its owner, whether it sees the stack's
 //! folder, and leaving it.
 
-use lemonfiber_ports::service::{Answering, Connecting, FolderSeen, LetIn, LetInBy, OwnAccount};
+use lemonfiber_ports::service::{
+    Answering, Connecting, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount,
+};
 
 use crate::conformance::Placeholder;
 
 /// The name the conformance cases make an account of lemonfiber's own under.
 const OURS: &str = "conformance-lemonfiber";
+
+/// The release the conformance case asks about.
+const RELEASE: &str = "0.0";
 
 /// An entry no folder of the conformance upstream holds.
 const MARK: &str = ".conformance-unheld";
@@ -21,6 +26,10 @@ crate::contract! {
         impl Connecting {
             /// Which server answers, read without signing in.
             fn who() -> Answering where asks = Asked {};
+            /// What one release is known to do with wrong passwords, asking no server.
+            fn guessing(str version: &str) -> Guessing where asks = Asked {
+                version: RELEASE.to_owned(),
+            };
             /// Ask for a code its owner can approve, or nothing where it lets nobody in by one.
             fn ask_in() -> Option<String> where asks = Asked {};
             /// Make lemonfiber's own account as whoever let it in, and end the session that opened.

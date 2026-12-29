@@ -343,7 +343,7 @@ async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publish
 /// The record of a connection in the place of `service`.
 fn connected_to(service: &str) -> String {
     format!(
-        r#"{{"service":"{service}","mark":"a1b2c3","line":{{"address":"http://host.docker.internal:8096","port":8096,"tls_port":8920}}}}"#
+        r#"{{"service":"{service}","mark":"a1b2c3","server":{{"id":"4815162342","name":"Living room","version":"12.4"}},"address":"http://192.168.1.20:8096","line":{{"address":"http://host.docker.internal:8096","port":8096,"tls_port":8920}}}}"#
     )
 }
 

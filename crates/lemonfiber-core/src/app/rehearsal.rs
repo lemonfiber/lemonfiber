@@ -35,8 +35,7 @@ use crate::error::Problem;
 use crate::model::kind::{self, Kind};
 
 use super::command::{
-    Asking, Diagnosing, Gathering, Keeping, Linking, MigrateAction, Queueing, Settling, Teardown,
-    Tracing,
+    Asking, Diagnosing, Gathering, Keeping, MigrateAction, Queueing, Settling, Teardown, Tracing,
 };
 use super::disturbance::Situation;
 use super::engine::Waiting;
@@ -308,7 +307,6 @@ const fn described(command: &Command) -> Asked {
         Command::Glossary => reads("glossary"),
         Command::Clients => reads("clients"),
         Command::Catalogue => reads("catalogue"),
-        Command::Wiring(Linking::Read) => reads("wiring"),
         Command::Settings(settling) => settled(settling),
         Command::Outbound => reads("outbound"),
         Command::Provenance => reads("provenance"),
@@ -364,7 +362,7 @@ const fn described(command: &Command) -> Asked {
         Command::Plugins(_) | Command::PluginCatalogue => plugin(command),
         Command::Authoring(asked) => authored(asked),
         Command::Password => cannot("ui --set-password", A_PASSWORD_IS_TYPED),
-        Command::Wiring(Linking::Fill(_)) => reports("wiring fill", &[kind::SUBSTITUTION]),
+        Command::Wiring(linking) => linking::linked(linking),
         Command::Quality(_) | Command::QualityMusic { .. } | Command::Subtitles(_) => held(command),
         Command::Alerts(_) => reports("alerts", &[kind::ALERTS]),
         Command::Household { .. } => reports("household", HOUSEHOLD),
@@ -468,6 +466,7 @@ mod automating;
 mod choosing;
 mod kept;
 mod keyed;
+mod linking;
 mod refusing;
 mod surfacing;
 mod viewing;

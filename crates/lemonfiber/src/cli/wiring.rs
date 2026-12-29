@@ -7,6 +7,32 @@
 
 use clap::Subcommand;
 
+use super::MediaServerCommand;
+
+/// What the stack's services reach, and a media server the operator runs in the place of the
+/// one here.
+#[derive(Debug, Subcommand)]
+pub enum Wired {
+    /// Say what this stack wires to what, and how each link was settled.
+    ///
+    /// A link asks for a capability — an identity source, a torrent client — and
+    /// whatever provides it is what the link reaches, so putting something else in
+    /// its place is one setting rather than a hunt for everything that named it. One
+    /// kept to a named service is shown as one, with its reason, and where two claim
+    /// the same thing `fill` is how you choose. Non-zero where nothing provides it.
+    Wiring {
+        /// The one verb: choose which service fills a capability.
+        #[command(subcommand)]
+        fill: Option<WiringCommand>,
+    },
+    /// Show how a media server you run yourself stands, or connect one.
+    MediaServer {
+        /// What to do; without it, how it stands.
+        #[command(subcommand)]
+        action: Option<MediaServerCommand>,
+    },
+}
+
 /// Changing which service fills a capability.
 #[derive(Debug, Subcommand)]
 pub enum WiringCommand {

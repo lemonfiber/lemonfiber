@@ -242,7 +242,30 @@ pub trait Http: Send + Sync {
             bytes: Some(response.body.into_bytes()).filter(|bytes| bytes.len() <= most),
         })
     }
+
+    /// Send a request as [`Self::fetch`] does, carrying no session any other request set and
+    /// leaving none behind, and, where `held` is a certificate's SHA-256, only over TLS to
+    /// a server presenting that certificate.
+    ///
+    /// This default sends nothing, so a transport that cannot keep to both is never taken
+    /// for one that did.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unreachable`] when nothing answered, and where the server presents another
+    /// certificate.
+    async fn fetch_apart(
+        &self,
+        request: &Request,
+        _held: Option<&str>,
+        _most: usize,
+    ) -> Result<Fetched, Unreachable> {
+        Err(Unreachable::once(&request.url, NOT_APART))
+    }
 }
+
+/// What a transport says that cannot send a request apart from every other.
+const NOT_APART: &str = "it could not be asked apart from every other request, so it was not asked";
 
 /// Where a transport that has carried nothing yet comes from.
 ///
@@ -280,6 +303,15 @@ impl Http for std::sync::Arc<dyn Http> {
 
     async fn fetch(&self, request: &Request, most: usize) -> Result<Fetched, Unreachable> {
         (**self).fetch(request, most).await
+    }
+
+    async fn fetch_apart(
+        &self,
+        request: &Request,
+        held: Option<&str>,
+        most: usize,
+    ) -> Result<Fetched, Unreachable> {
+        (**self).fetch_apart(request, held, most).await
     }
 }
 

@@ -57,6 +57,7 @@ const STACK: &[&str] = &[
     "/api/plugins",
     "/api/plugins/catalogue",
     "/api/wiring",
+    "/api/media-server",
     "/api/settings",
     "/api/settled",
     "/api/trace?term=Sintel",

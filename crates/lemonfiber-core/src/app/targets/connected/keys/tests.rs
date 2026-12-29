@@ -24,6 +24,14 @@ fn connection(holding: bool) -> Connected {
     Connected {
         service: SERVER.to_owned(),
         mark: "a1b2c3".to_owned(),
+        server: super::super::Server {
+            id: "4815162342".to_owned(),
+            name: "Living room".to_owned(),
+            version: "12.4".to_owned(),
+        },
+        address: "http://192.168.1.20:8096".to_owned(),
+        household: None,
+        account: None,
         line: crate::line::Line {
             address: "http://host.docker.internal:8096".to_owned(),
             certificate_sha256: None,

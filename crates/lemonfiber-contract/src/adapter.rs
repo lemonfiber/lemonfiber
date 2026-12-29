@@ -32,6 +32,11 @@ pub const UPSTREAM_USERNAME: &str = "username";
 /// The part of an upstream's credential holding that account's password.
 pub const UPSTREAM_PASSWORD: &str = "password";
 
+/// The part of an upstream's credential holding the id the server it is for tells itself
+/// apart by, where lemonfiber does not run that server: an adapter handed one signs in to no
+/// server that answers with another.
+pub const UPSTREAM_SERVER: &str = "server";
+
 /// The longest key taken. Every service makes one well under a hundred characters long;
 /// this is room to spare and still a bound.
 pub const KEY_LIMIT: usize = 256;

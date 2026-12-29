@@ -67,6 +67,24 @@ fn a_run_reading_where_the_host_is_reached_is_given_its_name_and_no_network() {
 }
 
 #[test]
+fn a_run_asking_a_server_outside_the_stack_is_on_the_engines_own_network_and_knows_the_host() {
+    let outward = Run {
+        network: Joined::Outward("host.docker.internal".to_owned()),
+        ..run()
+    };
+    let asked = body(&outward);
+    assert_eq!(asked.network_disabled, Some(false));
+    let config = asked.host_config.unwrap_or_default();
+    assert_eq!(config.network_mode.as_deref(), Some("bridge"));
+    assert_eq!(
+        config.extra_hosts,
+        Some(vec!["host.docker.internal:host-gateway".to_owned()])
+    );
+    assert_eq!(config.cap_drop, Some(vec!["ALL".to_owned()]));
+    assert_eq!(config.readonly_rootfs, Some(true));
+}
+
+#[test]
 fn a_run_asking_a_service_inside_its_network_joins_that_containers_namespace_alone() {
     let inside = Run {
         network: Joined::Namespace("0f1e2d".to_owned()),

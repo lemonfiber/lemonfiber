@@ -57,6 +57,7 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         health: None,
         schedule: None,
         metrics: None,
+        own: None,
         grants: &[],
         depends_on: &[],
     }
@@ -75,6 +76,7 @@ mod fronted;
 mod inward;
 mod metered;
 mod mounts;
+mod operated;
 mod started;
 mod timed;
 

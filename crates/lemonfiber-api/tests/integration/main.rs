@@ -49,6 +49,7 @@ mod what_an_argument_reaches;
 mod what_an_export_selects;
 mod what_an_invitation_means;
 mod what_became_of_a_job;
+mod what_connecting_a_media_server_means;
 mod what_forgetting_a_job_means;
 mod what_guessing_costs;
 mod what_releasing_a_job_means;

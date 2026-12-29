@@ -1,10 +1,11 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_contract::capabilities::server::connect;
 use lemonfiber_contract::client::Call;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{permit, Act, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
+use super::{permit, Act, COMING_AND_GOING, NOT_RUN, ON_KEYS, READING, THEIR_OWN, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
 use crate::test_support::a_context;
@@ -13,6 +14,8 @@ const SERVER: &str = "media-upstream";
 
 /// The record of a connection in the place of [`SERVER`].
 const RECORD: &str = r#"{"service":"media-upstream","mark":"a1b2c3",
+    "server":{"id":"4815162342","name":"Living room","version":"12.4"},
+    "address":"http://192.168.1.20:8096",
     "line":{"address":"http://host.docker.internal:8096","port":8096,"tls_port":8920}}"#;
 
 /// What a sign-in carrying a password posts.
@@ -24,6 +27,7 @@ fn declared() -> Vec<Act> {
         source::capability(),
         serve::capability(),
         claim::capability(),
+        connect::capability(),
     ]
     .into_iter()
     .flat_map(|contract| {
@@ -41,6 +45,7 @@ fn listed() -> Vec<Act> {
         .into_iter()
         .chain(THEIR_OWN)
         .chain(ON_KEYS)
+        .chain(COMING_AND_GOING)
         .collect()
 }
 

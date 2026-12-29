@@ -215,6 +215,13 @@ fn operating() -> Vec<(&'static str, About, Value)> {
             json!({ "capability": "indexer.search", "service": "nzbhydra2" }),
         ),
         (
+            "media-server-connect",
+            Stack,
+            json!({ "address": "http://192.168.1.20:8096" }),
+        ),
+        ("media-server-let-in", Stack, json!({})),
+        ("media-server-disconnect", Stack, json!({})),
+        (
             "plugin-install",
             Stack,
             json!({ "source": "./plugins/komga" }),

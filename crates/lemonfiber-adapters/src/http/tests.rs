@@ -1,11 +1,12 @@
 use std::sync::Arc;
+use std::time::Duration;
 
-use lemonfiber_ports::http::Sessions;
+use lemonfiber_ports::http::{Fetched, Http, Method, Request, Sessions, Unreachable};
 use reqwest::cookie::CookieStore;
 use reqwest::header::HeaderValue;
 use reqwest::Url;
 
-use super::{Fresh, PerOrigin};
+use super::{Fresh, PerOrigin, Web};
 
 #[test]
 fn each_session_opens_a_client_of_its_own() {
@@ -39,4 +40,71 @@ fn the_cookies_held_never_reach_what_is_debugged() {
     }
     let said = format!("{jar:?}");
     assert!(said.starts_with("PerOrigin") && !said.contains("secret"));
+}
+
+fn asking(url: String) -> Request {
+    Request {
+        method: Method::Get,
+        url,
+        headers: Vec::new(),
+        body: None,
+        pinned: None,
+        deadline: Some(Duration::from_secs(10)),
+    }
+}
+
+/// Answers with the cookies it was sent, and sets one.
+fn cookies_back() -> axum::Router {
+    axum::Router::new().fallback(|headers: axum::http::HeaderMap| async move {
+        let sent = headers
+            .get("cookie")
+            .and_then(|sent| sent.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        ([("set-cookie", "SID=signed-in; Path=/")], sent)
+    })
+}
+
+#[tokio::test]
+async fn a_request_sent_apart_carries_no_session_and_leaves_none() {
+    let Ok(listener) = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await else {
+        return;
+    };
+    let Ok(at) = listener.local_addr() else {
+        return;
+    };
+    tokio::spawn(async move { axum::serve(listener, cookies_back()).await });
+    let web = Web::new();
+    let request = asking(format!("http://{at}/"));
+    let said = |fetched: Result<Fetched, Unreachable>| fetched.ok().and_then(|one| one.bytes);
+
+    assert_eq!(
+        said(web.fetch_apart(&request, None, 64).await),
+        Some(Vec::new())
+    );
+    assert_eq!(said(web.fetch(&request, 64).await), Some(Vec::new()));
+    assert_eq!(
+        said(web.fetch(&request, 64).await),
+        Some(b"SID=signed-in".to_vec())
+    );
+    assert_eq!(
+        said(web.fetch_apart(&request, None, 64).await),
+        Some(Vec::new())
+    );
+}
+
+#[tokio::test]
+async fn a_request_held_to_a_certificate_is_answered_by_that_one_alone() {
+    let Some(served) = lemonfiber_pinned::fake::tls(cookies_back()) else {
+        return;
+    };
+    let web = Web::new();
+    let request = asking(served.base.as_url().to_string());
+
+    let held = web.fetch_apart(&request, Some(&served.pin), 64).await;
+    assert_eq!(held.map(|fetched| fetched.status), Ok(200));
+    for other in [Some("0".repeat(64)), None] {
+        let refused = web.fetch_apart(&request, other.as_deref(), 64).await;
+        assert!(refused.is_err(), "{other:?}: {refused:?}");
+    }
 }

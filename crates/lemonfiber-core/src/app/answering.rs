@@ -105,6 +105,7 @@ const fn read(command: &Command) -> &'static [Kind] {
         Command::InFlight { .. } => &[kind::IN_FLIGHT],
         Command::Served(_) | Command::Serving => &[kind::SERVED],
         Command::Wiring(Linking::Read) => &[kind::WIRING],
+        Command::Wiring(Linking::Own(_)) => &[kind::CONNECTION],
         Command::Settings(Settling::Read) => &[kind::SETTINGS],
         Command::Surface(asked) => surfaced(asked),
         Command::Playing { .. } => &[kind::PLAYING],

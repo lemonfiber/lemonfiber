@@ -54,8 +54,8 @@ pub use naming::{A_SHELF, MOST_AT_ONCE};
 
 use lemonfiber_core::app::plugins::Asked as Installing;
 use lemonfiber_core::app::{
-    AlertAction, Asking, BandwidthAsked, Command, Keeping, Linking, MigrateAction, Queueing,
-    Settling, SubtitlesAction,
+    AlertAction, Asking, BandwidthAsked, Command, Keeping, Linking, MigrateAction, Owning,
+    Queueing, Settling, SubtitlesAction,
 };
 use lemonfiber_core::doctor::{Category, Narrowing};
 use lemonfiber_core::notify::configuring::Asked as Notifying;
@@ -256,6 +256,8 @@ pub const PLUGIN_CATALOGUE: &str = "/api/plugins/catalogue";
 /// The reading half again. Choosing which service fills a capability is a setting
 /// changed and journalled, so it is asked for at the door changes are asked for.
 pub const WIRING: &str = "/api/wiring";
+/// How a media server the operator runs themselves stands.
+pub const MEDIA_SERVER: &str = "/api/media-server";
 
 /// Every setting and secret the services read, and no secret's value.
 ///
@@ -354,6 +356,7 @@ pub const OFFERED: &[&str] = &[
     PLUGINS,
     PLUGIN_CATALOGUE,
     WIRING,
+    MEDIA_SERVER,
     SETTINGS,
 ];
 
@@ -486,6 +489,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         PLUGINS => Ok(Command::Plugins(Installing::Installed)),
         PLUGIN_CATALOGUE => Ok(Command::PluginCatalogue),
         WIRING => Ok(Command::Wiring(Linking::Read)),
+        MEDIA_SERVER => Ok(Command::Wiring(Linking::Own(Owning::Read))),
         SETTINGS => Ok(Command::Settings(Settling::Read)),
         _ => Err(Refusal::NoSuchRead),
     }

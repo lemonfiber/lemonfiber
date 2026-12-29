@@ -137,6 +137,19 @@ async fn a_fetch_is_handed_to_what_it_wraps() {
     assert_eq!(asked(&fake), 1);
 }
 
+#[tokio::test]
+async fn a_request_sent_apart_is_handed_to_what_it_wraps_once() {
+    let (transport, fake) = failing(0);
+    let fetched = transport
+        .fetch_apart(&request(Method::Get), Some("a-pin"), 64)
+        .await;
+    assert_eq!(
+        fetched.map(|fetched| fetched.bytes),
+        Ok(Some(b"answered".to_vec()))
+    );
+    assert_eq!(fake.held_to(), [Some("a-pin".to_owned())]);
+}
+
 /// Octets are handed to what is wrapped once, as a create is: a message sent twice would
 /// wake a phone twice.
 #[tokio::test]

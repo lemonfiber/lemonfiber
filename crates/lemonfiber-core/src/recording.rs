@@ -168,6 +168,22 @@ impl<H: Http + Send + Sync> Http for Recording<H> {
         .await;
         answer
     }
+
+    async fn fetch_apart(
+        &self,
+        request: &Request,
+        held: Option<&str>,
+        most: usize,
+    ) -> Result<Fetched, Unreachable> {
+        let answer = self.inner.fetch_apart(request, held, most).await;
+        noted(
+            self,
+            request,
+            answer.as_ref().ok().map(|answered| answered.status),
+        )
+        .await;
+        answer
+    }
 }
 
 /// Note a request in the ledger, where it left this machine.

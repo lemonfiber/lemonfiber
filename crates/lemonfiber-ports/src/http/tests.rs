@@ -190,3 +190,13 @@ fn connecting_ends_before_the_deadline_does() {
         std::time::Duration::ZERO
     );
 }
+
+#[tokio::test]
+async fn a_transport_that_cannot_ask_apart_asks_nothing() {
+    let shared: std::sync::Arc<dyn Http> = std::sync::Arc::new(Answering);
+    let refused = shared.fetch_apart(&get(), None, 4).await;
+    assert!(
+        matches!(&refused, Err(why) if !why.connected && why.reason.contains("not asked")),
+        "{refused:?}"
+    );
+}

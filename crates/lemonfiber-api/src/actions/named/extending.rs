@@ -16,13 +16,13 @@
 //! its own beside the offer.
 
 use lemonfiber_core::app::plugins::{Asked, Consent, Inputs};
-use lemonfiber_core::app::{Asking, Command, Filling, Linking};
+use lemonfiber_core::app::{Asking, Command, Connecting, Filling, Linking, Owning, SigningIn};
 use lemonfiber_core::plugin::Source;
 
 use super::{filled, Arguments, Handed, Refused};
 
 /// Every act on what extends the stack.
-const ABOUT: [&str; 9] = [
+const ABOUT: [&str; 12] = [
     "plugin-install",
     "plugin-update",
     "plugin-remove",
@@ -32,11 +32,38 @@ const ABOUT: [&str; 9] = [
     "credentials-grant",
     "internal-certificate-replace",
     "wiring-fill",
+    "media-server-connect",
+    "media-server-let-in",
+    "media-server-disconnect",
 ];
 
 /// Whether this action is about a plugin or what fills a capability.
 pub(super) fn about_extending(action: &str) -> bool {
     ABOUT.contains(&action)
+}
+
+/// What the action asks of a media server the operator runs themselves.
+fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
+    let needs = |argument: &str| Refused::Missing {
+        action: action.to_owned(),
+        argument: argument.to_owned(),
+    };
+    let asked = match action {
+        "media-server-connect" => Owning::Connect(Connecting {
+            address: filled(given.address).ok_or_else(|| needs("address"))?,
+            household: filled(given.household_address),
+            certificate: filled(given.certificate),
+            agreement: filled(given.offer),
+        }),
+        "media-server-let-in" => Owning::LetIn(match (filled(given.name), given.server_password) {
+            (None, None) => None,
+            (Some(name), Some(Handed(password))) => Some(SigningIn { name, password }),
+            (Some(_), None) => return Err(needs("server_password")),
+            (None, Some(_)) => return Err(needs("name")),
+        }),
+        _ => Owning::Disconnect,
+    };
+    Ok(Command::Wiring(Linking::Own(asked)))
 }
 
 /// What the action asks the core for, or why it asks nothing.
@@ -46,6 +73,9 @@ pub(super) fn about_extending(action: &str) -> bool {
 /// Where the plugin, the source, the capability or the service the action needs was
 /// not named.
 pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refused> {
+    if action.starts_with("media-server-") {
+        return owning(action, given);
+    }
     let Arguments {
         plugin,
         recipe,

@@ -303,6 +303,29 @@ async fn a_fetch_that_went_somewhere_is_written_down_there() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A request sent apart from every other is written down all the same.
+#[tokio::test]
+async fn a_request_sent_apart_is_written_down_there() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::named("fetched-apart");
+    let _ = std::fs::remove_dir_all(&dir);
+    let at = dir.join("outbound.log");
+    let transport = Recording::around(
+        Fake::always(Answer::Reply(200, "picture".to_owned())) as Arc<dyn Http>,
+        Some(at.clone()),
+        Stopped::at(1),
+    );
+
+    let fetched = transport.fetch_apart(&asking(), None, 64).await;
+    assert_eq!(
+        fetched.map(|fetched| fetched.bytes),
+        Ok(Some(b"picture".to_vec()))
+    );
+    let written = std::fs::read_to_string(&at).unwrap_or_default();
+    assert!(written.starts_with("1 Get ") && written.trim_end().ends_with(" 200"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Octets that went somewhere are written down as a send is, and what came back.
 #[tokio::test]
 async fn octets_that_went_somewhere_are_written_down_there() {

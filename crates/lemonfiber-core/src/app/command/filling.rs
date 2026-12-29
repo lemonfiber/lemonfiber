@@ -12,6 +12,51 @@ pub enum Linking {
     Read,
     /// Choose which service fills a capability.
     Fill(Filling),
+    /// Read or change which media server of the operator's own stands in the place of the
+    /// one here.
+    Own(Owning),
+}
+
+/// What is asked about a media server the operator runs themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Owning {
+    /// How it stands.
+    Read,
+    /// Prove one, and connect it once the operator agreed.
+    Connect(Connecting),
+    /// Ask whether its owner approved the code, or sign in once in its place.
+    LetIn(Option<SigningIn>),
+    /// Leave one that has not let lemonfiber in yet.
+    Disconnect,
+}
+
+/// The server to connect.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Connecting {
+    /// Its address, as the operator gave it.
+    pub address: String,
+    /// The address the household opens, where it is another.
+    pub household: Option<String>,
+    /// The SHA-256 of its certificate the operator agreed to, where they did.
+    pub certificate: Option<String>,
+    /// The offer being answered, as the reading that named it did; without one, what would
+    /// be made there is said and nothing is made.
+    pub agreement: Option<String>,
+}
+
+/// One sign-in at the server by its owner, of which nothing is kept.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SigningIn {
+    /// The name of their account.
+    pub name: String,
+    /// Its password.
+    pub password: String,
+}
+
+impl std::fmt::Debug for SigningIn {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SigningIn").finish_non_exhaustive()
+    }
 }
 
 /// One capability, and the service chosen to fill it.

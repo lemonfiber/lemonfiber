@@ -28,7 +28,7 @@ pub(crate) const ASKING: &str = "ask";
 
 /// The engine `ctx` runs the fence image on, fetching it first where it may reach a
 /// registry.
-pub(super) fn engine(ctx: &Ctx) -> Engine<'_> {
+pub(crate) fn engine(ctx: &Ctx) -> Engine<'_> {
     Engine {
         program: ctx.seams.program.as_ref(),
         fetching: ctx.fetching(),

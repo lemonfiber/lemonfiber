@@ -307,3 +307,21 @@ fn stood(fake: &Networked, container: &str) -> Result<Vec<Endpoint>, Failure> {
         .map(|(_, endpoint)| endpoint.clone())
         .collect())
 }
+
+/// This machine's network interfaces, holding the addresses a test gives them.
+pub struct Interfaced(Vec<std::net::IpAddr>);
+
+impl Interfaced {
+    /// Interfaces holding `addresses`.
+    #[must_use]
+    pub fn holding(addresses: &[std::net::IpAddr]) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self(addresses.to_vec()))
+    }
+}
+
+#[async_trait::async_trait]
+impl lemonfiber_ports::network::Interfaces for Interfaced {
+    async fn held(&self) -> Vec<std::net::IpAddr> {
+        self.0.clone()
+    }
+}

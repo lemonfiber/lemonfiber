@@ -14,6 +14,7 @@
 //! traffic goes to. The port is the one it says it listens on inside the network, never
 //! the one it publishes on the host and never one this build's source names.
 
+pub use operated::Operated;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -116,6 +117,10 @@ pub struct Filler {
     pub native: Option<String>,
     /// The id of the stack's service it runs in the place of, where it does.
     pub replaces: Option<String>,
+    /// What it takes of the operator's own in its place, where its manifest says it does.
+    pub own: Option<lemonfiber_manifest::container::Own>,
+    /// The operator's own server lemonfiber is connected to in its place, where it is.
+    pub operated: Option<Operated>,
     /// The capability whose filler's network it runs inside, where it takes `network.via`.
     pub via: Option<String>,
     /// Whether it runs inside the fence that refuses every private address.
@@ -539,6 +544,7 @@ impl Fillers {
 
 mod made;
 mod naming;
+mod operated;
 
 #[cfg(test)]
 mod tests;

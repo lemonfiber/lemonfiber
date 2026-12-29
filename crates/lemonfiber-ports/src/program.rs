@@ -64,6 +64,10 @@ pub enum Joined {
     /// None at all, its hosts file giving this name the address a container reaches the
     /// engine's host at, for the run that reads that address.
     HostNamed(String),
+    /// The engine's own network with a way off this machine, its hosts file giving this name
+    /// the address a container reaches the engine's host at, for the run that asks a server
+    /// outside the stack.
+    Outward(String),
     /// The network namespace of the running container with this id, for the run that asks
     /// a service publishing no port from inside the namespace it listens in.
     Namespace(String),

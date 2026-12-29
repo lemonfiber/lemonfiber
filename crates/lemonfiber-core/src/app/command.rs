@@ -51,7 +51,7 @@ pub use self::{
     settling::Entered, settling::Settling, teardown::Teardown, tracing::Tracing,
     uninstall::Removing, wishing::Wishing,
 };
-pub use filling::{Filling, Linking};
+pub use filling::{Connecting, Filling, Linking, Owning, SigningIn};
 pub use hosting::{Hostable, Keeping, HOSTABLE};
 pub use household::{Answer, Arranged, Chosen, Decision, Shelf, Whom};
 pub use polling::Polled;

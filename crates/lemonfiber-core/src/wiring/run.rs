@@ -39,6 +39,9 @@ pub(crate) async fn wiring(
         crate::app::Linking::Fill(filling) => substituting(ctx, filling)
             .await
             .map(crate::app::Outcome::Substitution),
+        crate::app::Linking::Own(owning) => crate::connecting::run::owning(ctx, owning)
+            .await
+            .map(crate::app::Outcome::Connection),
     }
 }
 

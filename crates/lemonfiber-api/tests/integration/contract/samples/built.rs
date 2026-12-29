@@ -756,3 +756,36 @@ pub(super) fn a_stack() -> lemonfiber_core::model::StackReport {
         }],
     }
 }
+
+/// A server offered with everything a connection's report can hold.
+pub(super) fn a_connection() -> lemonfiber_core::model::ConnectionReport {
+    use lemonfiber_core::model::{
+        ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding,
+    };
+    ConnectionReport {
+        rehearsed: false,
+        standing: ConnectionStanding::Offered,
+        server: Some(ConnectedServer {
+            name: "Living room".to_owned(),
+            version: "10.11.11".to_owned(),
+            address: "https://192.168.1.20:8920".to_owned(),
+            household: Some("https://films.example.org".to_owned()),
+            certificate: Some("00112233".to_owned()),
+            on_this_machine: false,
+        }),
+        makes: vec![
+            ConnectionMaking::Account {
+                name: "lemonfiber-a1b2c3".to_owned(),
+            },
+            ConnectionMaking::Keys {
+                ending: "a1b2c3".to_owned(),
+            },
+            ConnectionMaking::People,
+            ConnectionMaking::Library,
+        ],
+        guessing: Some(lemonfiber_core::ports::service::Guessing::LocksNone),
+        code: Some("482913".to_owned()),
+        agreement: Some("a1b2c3-0123456789abcdef0123456789abcdef".to_owned()),
+        unwired: 1,
+    }
+}

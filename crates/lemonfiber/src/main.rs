@@ -51,7 +51,7 @@ use render::walkthrough::{Narrating as WalkNarrating, Quiet};
 use setup::{greeting, setting_up};
 use translate::{
     bundling, configuration, diagnosing, hosting, household, invitation, letting, quality,
-    removing, restarting, traced, wiring,
+    removing, restarting, traced,
 };
 
 /// Logs as a screen, or logs as a stream.
@@ -337,7 +337,7 @@ async fn main() -> ExitCode {
         Request::News => Command::News,
         Request::Companion(asked) => translate::paired(&asked),
         Request::Catalogue => Command::Catalogue,
-        Request::Wiring { fill } => wiring(fill),
+        Request::Wired(asked) => translate::wired(asked, &keyboard::entered),
         Request::Settings { change } => translate::settings(change, &keyboard::entered),
         Request::Outbound => Command::Outbound,
         Request::Provenance => Command::Provenance,

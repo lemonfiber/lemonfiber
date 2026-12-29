@@ -453,6 +453,7 @@
     "REMOVE": "refusals/REMOVE.json",
     "REPAIR": "refusals/REPAIR.json",
     "RESTORE": "refusals/RESTORE.json",
+    "SEED": "refusals/SEED.json",
     "SERVE": "refusals/SERVE.json",
     "SETTING": "refusals/SETTING.json",
     "SETUP": "refusals/SETUP.json",

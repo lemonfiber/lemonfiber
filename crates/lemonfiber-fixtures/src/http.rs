@@ -203,6 +203,7 @@ pub struct Fake {
     octets_only: bool,
     seen: Mutex<Vec<Request>>,
     octets: Mutex<Vec<(Request, Vec<u8>)>>,
+    held: Mutex<Vec<Option<String>>>,
 }
 
 /// What a fake taking only octets says to a request carrying none.
@@ -393,6 +394,15 @@ impl Fake {
             .is_ok_and(|seen| seen.iter().any(|request| request.url.contains(fragment)))
     }
 
+    /// The certificate each request sent apart from every other was held to, in order, or
+    /// nothing for one held to none.
+    pub fn held_to(&self) -> Vec<Option<String>> {
+        self.held
+            .lock()
+            .map(|held| held.clone())
+            .unwrap_or_default()
+    }
+
     /// Every request sent with octets, each beside the octets it carried, in order.
     pub fn octets(&self) -> Vec<(Request, Vec<u8>)> {
         self.octets
@@ -411,6 +421,7 @@ impl Fake {
             octets_only: false,
             seen: Mutex::new(Vec::new()),
             octets: Mutex::new(Vec::new()),
+            held: Mutex::new(Vec::new()),
         }
     }
 
@@ -449,6 +460,16 @@ impl Http for Fake {
     }
 
     async fn fetch(&self, request: &Request, most: usize) -> Result<Fetched, Unreachable> {
+        fetch(self, request, most).await
+    }
+
+    async fn fetch_apart(
+        &self,
+        request: &Request,
+        held: Option<&str>,
+        most: usize,
+    ) -> Result<Fetched, Unreachable> {
+        crate::noted(&self.held, held.map(str::to_owned));
         fetch(self, request, most).await
     }
 }

@@ -164,7 +164,7 @@ pub(super) async fn seed_request_identity(
             crate::seed::wire_request_identity(
                 client.as_ref(),
                 pairing.protocol.clone(),
-                &password,
+                (server.administrator(), &password),
                 &server_url,
                 handing.as_ref(),
                 ctx.dry_run,
