@@ -27,6 +27,7 @@ use crate::app::reconfiguring::SETTINGS;
 use crate::app::setup::Guard;
 use crate::autostart::Returning;
 use crate::baseline::Baseline;
+use crate::config::env::EnvFile;
 use crate::config::paths::{Paths, SECRETS};
 use crate::config::store::{self, is_secret};
 use crate::error::codes::setup::{DIR_NOT_MADE, NOT_REVIEWED};
@@ -134,6 +135,20 @@ impl Fault {
     }
 }
 
+/// The user and group the services that take the library run as over the stack at `stack`,
+/// as the environment file `file` names them once `plan` is written into it.
+fn services_ids(file: &EnvFile, plan: &Plan, stack: &Path) -> (u32, u32) {
+    let mut file = file.clone();
+    for (key, value) in plan.written() {
+        file.set(key, value);
+    }
+    let ids = crate::project::entry::operated_ids(
+        &|key: &str| file.get(key).map(str::to_owned),
+        crate::plugin::adapting::running_as(stack),
+    );
+    (ids.uid, ids.gid)
+}
+
 /// Perform the writes of an apply, stopping at the first that fails.
 ///
 /// Ordered for recovery: the applying marker is persisted first, each change is
@@ -163,6 +178,7 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
     // left untouched and unrecorded, so unwinding never removes it. The chosen
     // location is iterated rather than matched, so a reviewed wizard that always
     // has one needs no unreachable "no location" branch.
+    let mut made_here = Vec::new();
     for root in data_root(wizard).into_iter().filter(|root| !root.exists()) {
         // Making the leaf makes every missing ancestor with it, so each one is
         // recorded — parent before child, to be unwound child-first — and none
@@ -174,9 +190,10 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
         }
         kept_journal(&journal, &log).map_err(Fault::Store)?;
         std::fs::create_dir_all(&root).map_err(|err| Fault::DirNotMade {
-            path: root,
+            path: root.clone(),
             reason: err.to_string(),
         })?;
+        made_here.push(root);
     }
 
     // The stack is written where Compose reads it, through the same file-by-file
@@ -206,6 +223,13 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
         &crate::unmanaged::parse(before.get(crate::config::UNMANAGED_KEY).unwrap_or_default()),
     )
     .map_err(Fault::Stack)?;
+
+    let services = services_ids(&before, &plan, &paths.stack());
+    for root in &made_here {
+        if let Some(within) = root.parent() {
+            let _ = applying.confined.handed(root, within, services);
+        }
+    }
 
     // `changes` is one entry per setting written in the same order, so each pairs with
     // the key and value it was built from; they are two views of the same list, walked

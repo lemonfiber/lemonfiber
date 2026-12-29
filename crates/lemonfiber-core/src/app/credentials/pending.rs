@@ -140,7 +140,7 @@ pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
     match taken(ctx, server, &replacement).await {
         Some(true) => {
             let _ = promoted(ctx, &server.setting, &replacement, super::OPERATION)
-                .and_then(|()| server.hand_upstream(&replacement));
+                .and_then(|()| server.hand_upstream(ctx, &replacement));
         }
         Some(false) => refused_now(ctx, &replacing),
         None => {}
@@ -179,7 +179,7 @@ pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), Stri
     }
     match said {
         Some(true) => promoted(ctx, &server.setting, &earlier, super::OPERATION)
-            .and_then(|()| server.hand_upstream(&earlier)),
+            .and_then(|()| server.hand_upstream(ctx, &earlier)),
         Some(false) => Err(format!(
             "{name} does not take the earlier password either, so nothing was changed"
         )),

@@ -24,6 +24,11 @@ pub struct SettingsReport {
     /// over the project this run would start, and held to nothing lemonfiber vets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
+    /// Each step after the act that did not come through, with why and what to do about it. The
+    /// act held and is not undone for it. Absent where every such step came through, where the
+    /// act owed none, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<super::Unsettled>,
     /// Each of lemonfiber's own guards this act moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.
@@ -90,7 +95,8 @@ pub struct SecretEntered {
     /// next start of a form holding it starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deferred: Vec<String>,
-    /// Why the services it restarts or starts were not, where they were not.
+    /// Why the services it restarts or starts were not, or could not be on a reading that
+    /// writes nothing, where that is so.
     pub unrestarted: Option<String>,
     /// Each claim the first start of a service it starts asked, as a seed reports one: a
     /// part somebody else holds reads as refused and was left running. On a rehearsal, each
@@ -203,7 +209,8 @@ pub struct SettingChange {
     pub applied: bool,
     /// What this reading names itself, part by part.
     pub agreement: String,
-    /// Why the services it restarts were not restarted, where they were not.
+    /// Why the services it restarts were not restarted, or could not be on a reading that
+    /// writes nothing, where that is so.
     pub unrestarted: Option<String>,
     /// The services held back once the change is made, each with what it waits for.
     pub waiting: Vec<Waiting>,

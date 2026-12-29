@@ -129,7 +129,7 @@ pub use metering::{Metering, Moved};
 pub use minor::{since, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
-    Reach, TAG_PREFIX,
+    Reach, Settling, ToldMonitor, TAG_PREFIX,
 };
 pub use notices::Noticing;
 pub use ownership::{Claim, Owner, Ownership, Unheld};

@@ -47,7 +47,7 @@ pub(crate) async fn replace_admin_password(
             &replacement,
             crate::app::credentials::OPERATION,
         )
-        .and_then(|()| server.hand_upstream(&replacement))
+        .and_then(|()| server.hand_upstream(ctx, &replacement))
         .map(|()| Replaced::Done)
         .map_err(Replacing::Unkept),
         Err(Failure::Unauthorised { .. }) => {

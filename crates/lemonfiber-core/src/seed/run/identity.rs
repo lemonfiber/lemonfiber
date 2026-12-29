@@ -122,7 +122,7 @@ fn handed(
             .map_err(|detail| crate::seed::State::Failed { detail })?;
     }
     server
-        .hand_upstream(&password)
+        .hand_upstream(ctx, &password)
         .map(|()| password)
         .map_err(|why| crate::seed::State::Failed {
             detail: format!(

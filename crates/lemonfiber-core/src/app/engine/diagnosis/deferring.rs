@@ -316,7 +316,7 @@ pub(super) fn stored(
                     ctx.settings.data_root.clone(),
                     ctx.settings.storage_state.clone(),
                     ctx.environment,
-                    ctx.settings.service_user,
+                    crate::app::project::operated(&ctx),
                     Some(committed),
                     crate::app::project::crowded(&ctx),
                 )

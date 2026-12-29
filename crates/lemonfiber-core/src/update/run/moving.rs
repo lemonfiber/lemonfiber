@@ -35,6 +35,10 @@ pub struct Moved {
     /// Why it was not taken, where it was not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// Each step after it that did not come through, carried to the act that took it, whose
+    /// answer says what is left of them once it ends.
+    #[serde(skip)]
+    pub unsettled: Vec<crate::model::Unsettled>,
 }
 
 /// One move on offer, with the name its install's reading goes by or why it could not be
@@ -276,14 +280,15 @@ pub(crate) async fn taken(ctx: &Ctx, read: &[Read], approved: &[String]) -> Vec<
                 },
             ))
             .await
-            .and_then(|installs| held(&installs)),
+            .and_then(|installs| held(&installs).map(|()| installs.unsettled)),
         };
         moved.push(Moved {
             plugin: one.offered.plugin.clone(),
             service: one.offered.service.clone(),
             from: one.offered.from.clone(),
             taken: outcome.is_ok(),
-            why: outcome.err(),
+            why: outcome.as_ref().err().cloned(),
+            unsettled: outcome.unwrap_or_default(),
         });
     }
     moved

@@ -339,6 +339,7 @@ async fn a_contracted_server_unanswered_over_its_contracts_is_asked_nothing() {
 #[test]
 fn a_contracted_servers_password_is_handed_to_its_adapter() {
     let env = crate::test_support::env_without_password("hand-upstream");
+    let ctx = crate::test_support::a_context().build();
     let scratch = env.parent().unwrap_or(std::path::Path::new(".")).to_owned();
     let password = crate::test_support::a_password();
     let place = |server: Option<MediaServer>, dir: &str| {
@@ -372,13 +373,13 @@ fn a_contracted_servers_password_is_handed_to_its_adapter() {
 
     let handed = contracted
         .as_ref()
-        .map(|server| server.hand_upstream(&password));
+        .map(|server| server.hand_upstream(&ctx, &password));
     let nowhere = unplaced
         .as_ref()
-        .map(|server| server.hand_upstream(&password));
+        .map(|server| server.hand_upstream(&ctx, &password));
     let unwritten = blocked
         .as_ref()
-        .map(|server| server.hand_upstream(&password));
+        .map(|server| server.hand_upstream(&ctx, &password));
     let upstream = scratch
         .join("contracted")
         .join(lemonfiber_contract::adapter::UPSTREAM_FILE);

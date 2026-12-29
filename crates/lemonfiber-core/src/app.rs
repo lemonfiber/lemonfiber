@@ -538,7 +538,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Setup(action) => setup::setup(ctx, action).await.map(Outcome::Wizard),
         // Unconfirmed it says what moving onto this build's pins would change, and
         // touches nothing; confirmed it takes those steps behind a backup.
-        Command::Update(asked) => update::update(ctx, asked).await.map(Outcome::Update),
+        Command::Update(asked) => update::update(ctx, asked).await.map(Outcome::from),
         Command::Backup { service } => backup::backup(ctx, service).await.map(Outcome::Backup),
         Command::Support(asked) => bundled(ctx, asked).await,
         Command::Archives => archives::archives(ctx).await.map(Outcome::Archives),
