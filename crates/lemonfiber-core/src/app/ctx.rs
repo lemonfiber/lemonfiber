@@ -37,6 +37,15 @@ mod machine;
 mod moment;
 pub(crate) use moment::instant;
 
+/// Who asked for what a run starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Behind {
+    /// Somebody did, now.
+    Somebody,
+    /// Nobody did, as when the machine comes back after a restart.
+    Nobody,
+}
+
 /// Everything a command needs that is not part of the command itself.
 ///
 /// Cloned where one request asks for a rehearsal of what another surface runs for
@@ -51,8 +60,8 @@ pub struct Ctx {
     pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Whether a plugin's install or update here is one part of a larger act.
     pub parted: bool,
-    /// Whether nobody asked for what this run starts, as when the machine comes back.
-    pub unattended: bool,
+    /// Who asked for what this run starts.
+    pub behind: Behind,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -220,7 +229,7 @@ impl Ctx {
             force: false,
             coming: Arc::default(),
             parted: false,
-            unattended: false,
+            behind: Behind::Somebody,
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),
@@ -510,7 +519,7 @@ impl Ctx {
     /// The same context, for a start nobody asked for.
     #[must_use]
     pub(crate) fn by_itself(mut self) -> Self {
-        self.unattended = true;
+        self.behind = Behind::Nobody;
         self
     }
 
