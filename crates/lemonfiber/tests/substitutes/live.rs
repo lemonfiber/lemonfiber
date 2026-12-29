@@ -590,12 +590,16 @@ fn grabbed(core: &Core, site: &Site, asked: &Asked) {
     );
 }
 
-/// The newest change the run made, undone.
+/// The newest change the run made, undone, after which each service still here keeps the
+/// number its credentials are named by.
 ///
 /// # Panics
 ///
-/// Where there is nothing to undo, or undoing it fails.
+/// Where there is nothing to undo, undoing it fails, or a service has another number
+/// since.
 fn undone(core: &Core) {
+    let numbered = core.ordinals();
+    assert!(!numbered.is_empty(), "no service has a number");
     let history = core.run(&["history"], "");
     step(&history, "history");
     let stamp = history
@@ -605,6 +609,17 @@ fn undone(core: &Core) {
     assert!(stamp.is_some(), "nothing to undo:\n{}", history.printed);
     if let Some(stamp) = stamp {
         step(&core.agreed(&["undo", &stamp.to_string()]), "undo");
+    }
+    step(&core.run(&["history"], ""), "history");
+    let since = core.ordinals();
+    assert!(!since.is_empty(), "no service has a number since the undo");
+    for (service, number) in &since {
+        if let Some(before) = numbered.get(service) {
+            assert_eq!(
+                number, before,
+                "{service} has another number since the undo"
+            );
+        }
     }
 }
 

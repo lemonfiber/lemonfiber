@@ -48,7 +48,6 @@ mod minted;
 mod outside;
 pub(crate) mod owning;
 pub(crate) mod provider;
-mod published;
 mod quality;
 mod recounting;
 mod rendering;
@@ -283,7 +282,6 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // before the gate taken back.
     wirings.extend(seed_requests(ctx, &manifest.services, &fillers, &mut baseline).await);
 
-    published::retire_keys(ctx, &fillers).await;
     wirings.extend(crossing::unhanded(ctx, &manifest, &installed, &fillers));
 
     // The subtitle finder, told which curators to watch. Until it is, it has nothing

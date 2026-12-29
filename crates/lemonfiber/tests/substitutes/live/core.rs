@@ -39,6 +39,9 @@ const TAKING: &str = "taking";
 /// The key an install's reading lists each credential it would grant the plugin under.
 const GRANTING: &str = "granting";
 
+/// The setting the number of each service is recorded under.
+const ORDINALS: &str = "LEMONFIBER_CREDENTIAL_ORDINALS";
+
 /// Where `plugin installed` lists every answer kept as given outside a contract.
 const KEPT_OUTSIDE: &str = "/data/nonconforming";
 
@@ -297,6 +300,20 @@ impl Core {
     #[must_use]
     pub fn paths(&self) -> lemonfiber_core::config::paths::Paths {
         lemonfiber_core::config::paths::Paths::rooted(&self.config, &self.data)
+    }
+
+    /// The number recorded for each service and the capability it is numbered in, and
+    /// nothing where none is recorded.
+    #[must_use]
+    pub fn ordinals(&self) -> std::collections::BTreeMap<String, String> {
+        std::fs::read_to_string(self.paths().env_file())
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| line.strip_prefix(ORDINALS)?.strip_prefix('='))
+            .flat_map(|recorded| recorded.trim_matches(['"', '\'']).split(','))
+            .filter_map(|pair| pair.split_once('='))
+            .map(|(service, number)| (service.to_owned(), number.to_owned()))
+            .collect()
     }
 
     /// Run `args`, and where it names an offer, run it again answering that offer.
