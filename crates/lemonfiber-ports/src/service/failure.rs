@@ -18,7 +18,7 @@ pub const ASK_FOR_REPAIRS: &str = "lemonfiber doctor --fix";
 
 use super::{Diagnose, Problem, Remedy, State};
 use lemonfiber_error::codes::seed::{
-    SERVICE_DISALLOWED, SERVICE_REFUSED, SERVICE_UNAUTHORISED, SERVICE_UNAVAILABLE,
+    SERVICE_BEHIND, SERVICE_DISALLOWED, SERVICE_REFUSED, SERVICE_UNAUTHORISED, SERVICE_UNAVAILABLE,
     SERVICE_UNSUPPORTED,
 };
 use thiserror::Error;
@@ -55,6 +55,10 @@ pub enum Failure {
         service: String,
         /// Which version is missing, in lemonfiber's words.
         detail: String,
+        /// The plugin whose update may bring it, where what was asked was added after the
+        /// installed one was built or after the minor it declares; none where the service is
+        /// not known to do it in any release.
+        behind: Option<String>,
     },
     /// The service refused what was asked because the operation never does what was
     /// asked, as a challenge solver refuses a page inside the household. Nothing failed on
@@ -66,6 +70,19 @@ pub enum Failure {
         /// Why, in the service's words.
         detail: String,
     },
+}
+
+/// What is said of the installed `plugin` where it was made before what is asked of it.
+#[must_use]
+pub fn not_yet(plugin: &str) -> String {
+    format!("the installed {plugin} does not do this yet")
+}
+
+/// What brings the installed `plugin` to what is asked of it.
+#[must_use]
+pub fn updating(plugin: &str) -> Remedy {
+    Remedy::new(format!("Update {plugin}, then try again"))
+        .with_detail(format!("lemonfiber plugin update {plugin}"))
 }
 
 impl Diagnose for Failure {
@@ -91,7 +108,22 @@ impl Diagnose for Failure {
                 "This is not a failure lemonfiber recognises, so it will not guess at what would fix it.",
             )
             .with_detail(detail.clone()),
-            Self::Unsupported { service, detail } => Problem::new(
+            Self::Unsupported {
+                detail,
+                behind: Some(plugin),
+                ..
+            } => Problem::new(
+                SERVICE_BEHIND,
+                format!("{}, so nothing was changed", not_yet(plugin)),
+                "The plugin was installed before it could do what was asked.",
+                updating(plugin),
+            )
+            .with_detail(detail.clone()),
+            Self::Unsupported {
+                service,
+                detail,
+                behind: None,
+            } => Problem::new(
                 SERVICE_UNSUPPORTED,
                 format!("{service} does not offer this"),
                 "The service answered that it does not offer what was asked: it speaks a release lemonfiber does not, or cannot do this at all. Nothing was changed for it.",

@@ -6,8 +6,9 @@ use lemonfiber_ports::service::{ActedOn, Applied, Claimed, Declining as _, Failu
 use serde_json::Value;
 
 use crate::capabilities::invite::decline;
+use crate::wire::{Kind, Refusal};
 
-use super::{Bounds, Contracted, Witness, DEADLINE, LARGEST};
+use super::{Bounds, Call, Contracted, Witness, DEADLINE, LARGEST};
 
 /// Records what it was told.
 #[derive(Default)]
@@ -36,14 +37,22 @@ fn adapter(answer: Answer) -> (Arc<Fake>, Contracted, Arc<Told>) {
     (fake, client, told)
 }
 
+/// `operation` of `capability`'s first major, held to `bounds`, as nothing describes it.
+const fn asking<'c>(capability: &'c str, operation: &'c str, bounds: Bounds) -> Call<'c> {
+    Call {
+        capability,
+        major: 1,
+        operation,
+        since: 0,
+        bounds,
+        described: &Value::Null,
+    }
+}
+
 async fn asked<R: serde::de::DeserializeOwned>(client: &Contracted) -> Result<R, Failure> {
     client
         .call(
-            "download.torrent",
-            1,
-            "moved",
-            Bounds::STANDARD,
-            &Value::Null,
+            &asking("download.torrent", "moved", Bounds::STANDARD),
             &"2026-10",
         )
         .await
@@ -196,11 +205,7 @@ async fn a_request_that_cannot_be_written_is_refused_and_never_sent() {
     assert!(matches!(
         client
             .call::<_, u32>(
-                "download.torrent",
-                1,
-                "moved",
-                Bounds::STANDARD,
-                &Value::Null,
+                &asking("download.torrent", "moved", Bounds::STANDARD),
                 &unwritable
             )
             .await,
@@ -234,14 +239,14 @@ async fn an_answer_is_read_up_to_the_bound_its_operation_declares() {
     let (_, client, told) = adapter(Answer::reply(200, format!("\"{}\"", "a".repeat(LARGEST))));
     let read: Result<String, Failure> = client
         .call(
-            "media.serve",
-            1,
-            "picture",
-            Bounds {
-                largest: LARGEST * 2,
-                deadline: DEADLINE,
-            },
-            &Value::Null,
+            &asking(
+                "media.serve",
+                "picture",
+                Bounds {
+                    largest: LARGEST * 2,
+                    deadline: DEADLINE,
+                },
+            ),
             &(),
         )
         .await;
@@ -402,11 +407,11 @@ async fn an_operation_declaring_a_longer_deadline_is_awaited_that_long() {
 
     let answered: Result<serde_json::Value, Failure> = client
         .call(
-            "indexer.proxy",
-            1,
-            "solve",
-            declared.unwrap_or(Bounds::STANDARD),
-            &Value::Null,
+            &asking(
+                "indexer.proxy",
+                "solve",
+                declared.unwrap_or(Bounds::STANDARD),
+            ),
             &(),
         )
         .await;
@@ -460,8 +465,9 @@ async fn a_field_added_after_the_declared_minor_is_never_sent_and_is_not_the_ada
         assert!(
             matches!(
                 &answered,
-                Err(Failure::Refused { service, detail })
+                Err(Failure::Unsupported { service, detail, behind: Some(plugin) })
                     if service == "plex-adapter"
+                        && plugin == "plex-adapter"
                         && detail.contains("invite.decline@1 at minor 0")
                         && detail.contains("server came at minor 1")
             ),
@@ -521,4 +527,75 @@ async fn a_field_an_adapter_has_to_be_told_is_never_left_out() {
         ),
         "{refused:?}"
     );
+}
+
+/// What the claims of a decline service declaring `spoken`, brought by the plugin `decline`,
+/// came to where it answered `answer`.
+async fn claims(spoken: &str, answer: Arc<Fake>) -> Option<Failure> {
+    let client = Contracted::new(answer, "http://adapter:8080/", "decline-service", "k3y")
+        .declaring(&[spoken.to_owned()])
+        .brought_by(Some("decline"));
+    decline::Adapter(client).claims().await.err()
+}
+
+/// An adapter refusing the operation as `kind`.
+fn refusing(kind: Kind) -> Arc<Fake> {
+    let refusal = Refusal::new(kind, "it has no claims");
+    let written = serde_json::to_string(&refusal).unwrap_or_default();
+    Fake::always(Answer::served(
+        kind.status(),
+        "application/problem+json",
+        written,
+    ))
+}
+
+#[tokio::test]
+async fn an_operation_a_plugin_does_not_know_yet_names_the_plugin_to_update() {
+    let behind = claims("invite.decline@1", refusing(Kind::NotKnown)).await;
+    assert!(
+        matches!(
+            &behind,
+            Some(Failure::Unsupported { service, detail, behind: Some(plugin) })
+                if service == "decline-service"
+                    && plugin == "decline"
+                    && detail.contains("invite.decline@1 at minor 0")
+                    && detail.contains("claims came at minor 1")
+                    && detail.contains("it has no claims")
+        ),
+        "{behind:?}"
+    );
+}
+
+/// An operation a plugin knows and does not offer is no reason to update it, also where it
+/// was added after the minor the plugin declares.
+#[tokio::test]
+async fn an_operation_a_plugin_does_not_offer_names_no_plugin_to_update() {
+    for spoken in ["invite.decline@1", "invite.decline@1.1"] {
+        let refused = claims(spoken, refusing(Kind::Unsupported)).await;
+        assert!(
+            matches!(refused, Some(Failure::Unsupported { behind: None, .. })),
+            "{spoken}: {refused:?}"
+        );
+    }
+}
+
+/// An answer that never came, came broken or said something else says nothing about the
+/// plugin's age, and nothing is said about whether anything was changed.
+#[tokio::test(start_paused = true)]
+async fn a_plugin_is_not_behind_where_it_did_not_say_so() {
+    for answer in [
+        Fake::late(),
+        Fake::silent(),
+        Fake::always(Answer::reply(500, "no")),
+        Fake::always(Answer::reply(200, "not what was asked")),
+    ] {
+        let failure = claims("invite.decline@1", answer).await;
+        assert!(
+            matches!(
+                failure,
+                Some(Failure::Refused { .. } | Failure::Unavailable { .. })
+            ),
+            "{failure:?}"
+        );
+    }
 }

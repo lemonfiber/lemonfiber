@@ -539,3 +539,40 @@ async fn a_source_whose_accounts_are_held_elsewhere_offers_no_password() {
         assert_eq!(asked == Some(&Verdict::Passed), !refused, "{asked:?}");
     }
 }
+
+/// A plugin may answer that it does not know an operation added after the minor it declares,
+/// and never one that minor holds; that it does not offer one, it may answer of any.
+#[tokio::test]
+async fn an_adapter_knows_every_operation_of_the_minor_it_declares() {
+    let contract = "identity.source@1";
+    let root = source("not-known", &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
+    let case = "opens_without_password-answers";
+    let at = root.join(recording_of(contract, case));
+    let path = "/lemonfiber/identity.source/v1/opens_without_password";
+    let published = vec![lemonfiber_contract::capabilities::identity::source::capability()];
+    let refusing = |kind: &str| {
+        format!(
+            r#"{{"status": 500, "headers": {{"content-type": "application/problem+json"}}, "json": {{"type": "{kind}", "detail": "no"}}}}"#
+        )
+    };
+
+    for (spoken, kind, passes) in [
+        ("identity.source@1.1", "not-known", true),
+        ("identity.source@1.2", "not-known", false),
+        ("identity.source@1.2", "unsupported", true),
+    ] {
+        assert!(std::fs::write(&at, recording(PINNED, path, &refusing(kind))).is_ok());
+        let speakers = vec![Speaker {
+            speaks: vec![spoken.to_owned()],
+            ..speaker(Some(PINNED)).remove(0)
+        }];
+        let judged = judged(&root, &speakers, &published).await;
+        let asked = of(&judged, case);
+        assert_eq!(
+            asked == Some(&Verdict::Passed),
+            passes,
+            "{spoken} {kind}: {asked:?}"
+        );
+    }
+}

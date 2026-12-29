@@ -367,6 +367,7 @@ fn a_client_that_would_not_answer_says_so_in_its_own_words() {
         said(&Failure::Unsupported {
             service: "sabnzbd".to_owned(),
             detail: "too old for this".to_owned(),
+            behind: None,
         }),
         "too old for this"
     );

@@ -128,6 +128,7 @@ impl Recognising {
             Err(Failure::Unsupported {
                 service: SERVICE.to_owned(),
                 detail: "this household's members sign in by a password".to_owned(),
+                behind: None,
             })
         }
     }

@@ -274,11 +274,14 @@ fn read_as<'c, R: serde::de::DeserializeOwned + Send + 'static>(
     Box::pin(async move {
         client
             .call::<(), R>(
-                capability,
-                major,
-                name,
-                bounds,
-                &serde_json::Value::Null,
+                &client::Call {
+                    capability,
+                    major,
+                    operation: name,
+                    since: 0,
+                    bounds,
+                    described: &serde_json::Value::Null,
+                },
                 &(),
             )
             .await

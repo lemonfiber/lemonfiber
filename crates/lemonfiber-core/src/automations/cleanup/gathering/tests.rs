@@ -118,6 +118,7 @@ fn a_curator_without_files_or_refusing_the_key_answers_short_and_one_silent_is_u
             &Failure::Unsupported {
                 service: service(),
                 detail: "minor 9".to_owned(),
+                behind: None,
             }
         ),
         Gap {
