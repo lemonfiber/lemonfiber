@@ -51,7 +51,7 @@
     },
     {
       "path": "media.serve/v1/operations/series_held.json",
-      "sha256": "c1fd9640d735e8cb427a7642f79307955ce1ad4e53ae0ce9088803bf3382a87c"
+      "sha256": "b1b6a2dac1439779ecf5dbd68c7a8753b21cd43d79b608bea6c674b4a7caeda8"
     },
     {
       "path": "media.serve/v1/operations/refresh.json",

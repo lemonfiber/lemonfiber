@@ -141,9 +141,10 @@ crate::contract! {
             fn rescan() -> () where asks = Asked {};
         }
         impl Upkeep {
-            /// Every series it holds, with how many seasons and episodes each is filed with.
+            /// Every series it holds, with how many seasons it answers for each and how many
+            /// episodes of the series it holds, whether or not filed under it.
             fn series_held(value most: u32) -> Vec<SeriesHeld> where largest = SERIES_ANSWER, asks = Asked { most: MOST };
-            /// Read one item, and everything filed under it, afresh.
+            /// Look at the files of one item again.
             fn refresh(str id: &str) -> () where asks = Asked { id: NOWHERE.to_owned() };
         }
         impl AppKeys {
