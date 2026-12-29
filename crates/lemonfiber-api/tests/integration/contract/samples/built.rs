@@ -81,6 +81,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         ],
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        barring: lemonfiber_core::update::run::Barring::default(),
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"

@@ -96,6 +96,7 @@ fn kept(ctx: &Ctx, gone: &[&str]) -> Option<Aside> {
         claimed: Vec::new(),
         credentials: BTreeMap::new(),
         state: BTreeMap::new(),
+        started: BTreeMap::new(),
         withdrawn: gone.iter().map(|id| (*id).to_owned()).collect(),
         shut: Vec::new(),
     })

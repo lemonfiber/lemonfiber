@@ -122,6 +122,13 @@ pub(crate) async fn read_after(
     acting.await
 }
 
+/// The plugin `plugin` as this build pins it and an install would record it, where it pins
+/// one.
+pub(crate) fn as_this_build_pins(plugin: &str) -> Option<crate::plugin::Installed> {
+    let manifest = lemonfiber_plugin::Manifest::from_toml(pinned(plugin)?.copy).ok()?;
+    Some(crate::plugin::Installed::of(&manifest))
+}
+
 /// The plugin of this id the bundle installs or offers, where it pins one.
 pub(super) fn pinned(id: &str) -> Option<&'static Pinned> {
     installed_among(PINNED, id)

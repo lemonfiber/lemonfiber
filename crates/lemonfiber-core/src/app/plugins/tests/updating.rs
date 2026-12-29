@@ -767,6 +767,7 @@ async fn an_update_over_a_linked_directory_starts_neither_version() {
 }
 
 mod cut_off;
+mod dated;
 mod fetching;
 mod keeping;
 mod owing;

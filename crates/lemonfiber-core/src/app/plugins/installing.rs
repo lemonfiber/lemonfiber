@@ -132,6 +132,7 @@ pub(super) async fn install(
     // rehearsal to state and nothing for an install to do.
     let stack = &super::super::project::directory(ctx)
         .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
+    super::super::dating::taken(ctx, &would, None, stack).await?;
     let served = crate::seed::run::served(ctx).await;
     super::occupied::unoccupied(ctx, &would, held.installed(), &served)?;
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;

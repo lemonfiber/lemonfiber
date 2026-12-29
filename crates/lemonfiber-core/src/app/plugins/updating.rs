@@ -72,6 +72,7 @@ pub(crate) async fn update(
     let was = installed_as(&held, &would.plugin)?;
     let stack = &super::super::project::directory(ctx)
         .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
+    super::super::dating::taken(ctx, &would, Some(&was), stack).await?;
     let mut without = held.clone();
     without.forget(&was.plugin);
     let mut wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);

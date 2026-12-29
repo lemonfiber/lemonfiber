@@ -17,11 +17,13 @@
 //! the teardown that first had to ask about them, the disk with the reckoning, the
 //! capture with the archive. Nothing here is a second implementation of any of them.
 
+mod barring;
 pub(crate) mod moving;
 mod offering;
 mod resting;
 mod staging;
 mod stopping;
+pub use barring::Barring;
 pub use moving::Moved;
 pub(crate) use staging::OPERATION;
 
@@ -184,6 +186,9 @@ pub struct Report {
     /// Said in a field of its own so that a rehearsal is never told from the real run by
     /// its wording alone.
     pub rehearsed: bool,
+    /// What stands in the way of the whole update, where anything does: it then takes nothing.
+    #[serde(flatten)]
+    pub barring: Barring,
     /// The offer this answers: every step, from the release each service stands on to
     /// the one it would move to, and each service the update stops, named so that an update
     /// carrying it back takes those steps and stops those services or is refused.
@@ -246,6 +251,7 @@ impl Report {
     fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
         Self {
             rehearsed: false,
+            barring: Barring::default(),
             state: update::state(&changes, &[]),
             changes,
             in_flight,
@@ -300,6 +306,10 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     let changes = update::changes(&moving, &images, &ctx.settings.project);
     let changes = moving::apart(ctx, changes);
     let moving_in = moving::read(ctx, &manifest, asked.service.as_deref()).await;
+    let barring = barring::barring(ctx, &moving_in).await;
+    if !barring.in_the_way.is_empty() {
+        return Ok(barring::barred(changes, barring, &moving_in, &asked));
+    }
     let stops = staging::stops(ctx, &manifest, &changes, moving::would_update(&moving_in));
     let interrupts = stopping::now(ctx, stops, &moving_in).await;
     let offer = offering::offered(&changes, &moving::words(&moving_in), &interrupts);

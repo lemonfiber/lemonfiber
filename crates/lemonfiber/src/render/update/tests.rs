@@ -44,6 +44,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         moves: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        barring: lemonfiber_core::update::run::Barring::default(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }

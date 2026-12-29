@@ -145,6 +145,7 @@ pub(super) async fn apply(
         moved: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        barring: crate::update::run::Barring::default(),
         pulled_into: Some(pulled_into),
         first,
     })

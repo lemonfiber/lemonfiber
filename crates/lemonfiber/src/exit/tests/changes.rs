@@ -226,6 +226,7 @@ fn moved(
             moves: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            barring: lemonfiber_core::update::run::Barring::default(),
             pulled_into: None,
             first,
         },

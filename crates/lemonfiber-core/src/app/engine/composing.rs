@@ -215,11 +215,15 @@ pub(super) async fn compose(
     };
     let acting = reached_by(action, &plan, &project);
     let command = build(&acting, &ctx.settings, &stack, action, ctx.environment);
+    let addressed = touched(action, &acting, &project);
+    if super::starts(action) {
+        crate::app::dating::noting::starting(ctx, &installed, &addressed);
+    }
     Ok(Composed {
         manifest,
         plan,
         command,
-        addressed: touched(action, &acting, &project),
+        addressed,
         action: action.clone(),
         stack,
         stack_edits: edits,

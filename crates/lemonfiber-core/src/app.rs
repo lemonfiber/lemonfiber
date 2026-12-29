@@ -54,6 +54,7 @@ pub(crate) mod configuring;
 pub(crate) mod credentials;
 pub(crate) mod ctx;
 pub mod dashboarding;
+pub(crate) mod dating;
 pub mod disturbance;
 pub(crate) mod engine;
 pub(crate) mod expiring;

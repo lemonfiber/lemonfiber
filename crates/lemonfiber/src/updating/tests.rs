@@ -77,6 +77,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         moves,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        barring: lemonfiber_core::update::run::Barring::default(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     }

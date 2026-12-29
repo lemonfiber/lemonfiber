@@ -39,6 +39,9 @@ fn read(report: &Report, telling: bool) -> Lines {
 
 /// What an update would change, or what one did, without what did not follow it.
 fn said(report: &Report, telling: bool) -> Lines {
+    if !report.barring.in_the_way.is_empty() {
+        return super::barring::barring(&report.barring);
+    }
     let mut lines = Lines::default();
     let services = report.services();
     let current = services == State::Current;

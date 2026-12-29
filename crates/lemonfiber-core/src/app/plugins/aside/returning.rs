@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::container::Value;
 
+use crate::app::dating::noting;
 use crate::app::{record, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -153,6 +154,7 @@ pub(in crate::app::plugins) async fn given_back(
         super::state::back(ctx, stack, (service, held), &copy)
             .await
             .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
+        noting::returned(ctx, service, returning.aside.started.get(service));
     }
     reseeded(ctx, returning, stack)
 }

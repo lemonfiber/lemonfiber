@@ -44,6 +44,7 @@ pub(crate) async fn up_from(
     if files.is_none() {
         services = crate::app::project::with_running_insiders(ctx, &services).await;
     }
+    crate::app::dating::noting::starting(ctx, std::slice::from_ref(installed), &services);
     let start = Action::Start(services.clone());
     if let Err(refused) = readied(
         ctx,

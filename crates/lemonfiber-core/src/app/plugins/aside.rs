@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
+use crate::app::dating::noting;
 use crate::app::putting_back::{Left, Reversal};
 use crate::app::{record, Ctx};
 use crate::config::store::{self, Failure};
@@ -86,6 +87,10 @@ pub(crate) struct Aside {
     /// Each service what it keeps was copied of, with each of its trees that held a file;
     /// one not named held none, or was not there.
     pub(crate) state: BTreeMap<String, Vec<String>>,
+    /// The version each of those services was last started at on what it kept, where that was
+    /// written down.
+    #[serde(default)]
+    pub(crate) started: BTreeMap<String, Option<String>>,
 }
 
 /// Say on the disk that an update of `plugin` begins, before anything of it stops, so the
@@ -220,6 +225,11 @@ async fn filled(
         let held = state::out(ctx, stack, placed, (&copy, stamp)).await?;
         state.insert(placed.service.clone(), held);
     }
+    let mut noted = noting::noted(ctx);
+    let started = state
+        .keys()
+        .map(|service| (service.clone(), noted.remove(service)))
+        .collect();
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
     copied(&shipped, &into.join(SHIPPED))?;
     withdrawing::begun(into)?;
@@ -230,6 +240,7 @@ async fn filled(
         claimed: crate::seed::run::owning::claimed_under(ctx, was),
         credentials: credentials(ctx, was)?,
         state,
+        started,
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };
@@ -462,11 +473,12 @@ async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
     let mut missing = Vec::new();
     for (service, held) in &aside.state {
         let copy = copy_of(&kept, service);
-        if let Err(why) = state::back(ctx, stack, (service, held), &copy).await {
-            missing.push(Left {
+        match state::back(ctx, stack, (service, held), &copy).await {
+            Ok(()) => noting::returned(ctx, service, aside.started.get(service)),
+            Err(why) => missing.push(Left {
                 target: service.clone(),
                 because: format!("its data from before the update could not be put back: {why}"),
-            });
+            }),
         }
     }
     let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();

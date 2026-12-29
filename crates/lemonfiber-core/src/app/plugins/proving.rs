@@ -91,6 +91,7 @@ pub(crate) async fn started(
         return Ok(());
     }
     let services = crate::app::project::with_running_insiders(ctx, &services).await;
+    crate::app::dating::noting::starting(ctx, std::slice::from_ref(installed), &services);
     let start = Action::Start(services.clone());
     let command = invocation(ctx, &addressed, stack, &start);
     let answered = match readied(
