@@ -96,6 +96,11 @@ pub struct Tried {
     /// The last activity the media server named before the try.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_before: Option<Instant>,
+    /// When the media server says the account was last used, read right after the try: a later
+    /// moment is somebody's use of it. Absent where the try was cut off before that reading, so
+    /// who used the account last is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<Instant>,
 }
 
 /// What a try to sign in without a password came to.
