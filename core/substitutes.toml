@@ -1,0 +1,357 @@
+# The substitute each capability `F14-R14` names, and each further one `F14-R31` and
+# `F14-R32` ask for that an arm proves, is proved by, end to end against its pinned
+# upstream, standing in for the bundle's choice of that capability, for one media type
+# where it files media: installed, its first run, conformance, substitution, the
+# capability's features and undo. The substitutes job reads this file, one job for each arm.
+#
+# One [[substitute]] table per arm:
+#
+#   arm            the name of the arm, which its job and its line in the report carry.
+#   capability     the capability the arm proves.
+#   plugin         the substitute's `[plugin].id`.
+#   origin         the substitute's repository, as an https URL.
+#   revision       the full 40-hex commit it is proved at, on the origin's default
+#                  branch. The train moves it on its rolling pin pull request.
+#   stands_in_for  the plugin the bundle fills the capability with, which it replaces, or,
+#                  for a capability only the core asks, one the bundle offers, installed
+#                  before the substitute.
+#   media_type     the media type the arm exercises the capability for, where the
+#                  capability files media. A challenge solver, a proxy, a dashboard, a
+#                  quality sync, an outside watcher and a subtitle finder file none and
+#                  name none.
+#   claimed        `false` where the substitute's upstream is claimed against an account
+#                  outside the house and is installed unclaimed, so its arm proves install,
+#                  the reading that names it `Open`, and a seed with no code given stopping
+#                  it again.
+#   settings       the settings the substitute is installed with, each one a service of
+#                  its plugin takes, as a value the setting takes. None where it names
+#                  none.
+#   with           the arm of a download client standing in that this arm puts in place
+#                  beside its own substitute, for a capability of its own. None where it
+#                  puts its substitute in place alone.
+#   imports        `true` where the arm carries its grab on to the release downloaded and
+#                  imported: the Usenet client is pointed at a news server the run holds
+#                  the release's files on, and the files are read in the curator's
+#                  library. `false` where none is named, the grab proving the arm.
+#   minted         the secrets of the substitute's plugin it waits for that the job mints
+#                  and enters as the operator enters a secret only they hold, each by its
+#                  id among the plugin's secrets. None where it names none.
+#
+# A substitute the bundle offers is pinned at the revision the bundle offers it at. One
+# standing in for a curator is run live as a curator arm is, put in the curator's place
+# once the stack is first seeded. Medusa looks a series it does not hold up on TVmaze,
+# which takes no key, so its arm turns that lookup on and reaches api.tvmaze.com: where
+# TVmaze does not answer, the household's request is refused and the arm fails.
+#
+# A challenge solver standing in is run live: the stack's indexer told the solver by its
+# seed alone and testing it, and the solver's adapter asked for a page out on the internet,
+# which it fetches, and for one inside the stack, which it refuses before the solver is
+# handed it. Where the job's variable SUBSTITUTES_CHALLENGE_SITE names the challenged
+# site (crates/lemonfiber/tests/substitutes/challenge), the indexer is also given that
+# site under the solver's tag and must find the release it holds, which the site answers
+# only to a request carrying the cookie it hands a browser that ran its challenge.
+#
+# A download client standing in is run live as a curator arm is, put in the place of the
+# client the bundle fills the capability with once the stack is first seeded: the indexer
+# site serves the release as an NZB or a torrent, the curator grabs it through the client,
+# and the core then pauses and resumes every client, the one standing in read back stopped
+# and then fetching, every other being a service of the part it replaced.
+#
+# An identity source standing in is run live as a curator arm is, put in the place of the
+# one the bundle fills the capability with once the stack is first seeded: the household
+# member is invited into it, given a policy there, and asks as that member.
+#
+# A media server standing in is run live on a stack that fetches nothing, put in the place of
+# the bundle's media server once the stack is first seeded: a title generated into the library
+# the seed furnished it for its media type is held once the walkthrough has it look again, and
+# where it holds the household's members too it is chosen for that as well and a member invited
+# into it holds the title. A media server whose media type no household request is run for
+# is started with the library form alone.
+#
+# An arm putting a download client in place beside its curator (`F14-R33`) runs as a curator
+# arm does with both substitutes put in place once the stack is first seeded: the curator
+# standing in grabs the release through the client standing in, which the core then pauses
+# and resumes, reading it back stopped and then fetching.
+#
+# A part a household's request passes through standing in, the request service or a book or
+# music curator, is run live as a curator arm is, chosen for every capability the plugin it
+# stands in for fills once the stack is first seeded: the household member's request is
+# carried through it to a grab, and undone. One the bundle neither ships nor offers is
+# installed from the job's checkout of it.
+#
+# A proxy, a dashboard, a quality sync, an outside watcher or a subtitle finder standing
+# in is run live on a stack started with the forms its part runs in, put in the place of
+# the bundle's, or of the watcher the bundle offers, installed first, once the stack is
+# first seeded: every service of the part it replaced is read back stopped, a seed run
+# again reads back the table the core applies to it (the proxy's routes, the dashboard's
+# panels, each curator's quality profiles, the watcher's monitors, each curator the
+# subtitle finder watches) as held, the request service's status is asked for through the
+# proxy's TLS port at its household name, the dashboard's page is read for the media
+# server's entry and, as the page of the dashboard it stands in for is before it, loaded in
+# a browser that draws every picture on it and asks no other host for anything, and the core
+# reads the watcher answering, filled by the substitute,
+# holding monitors and leaving nothing it should cover uncovered.
+#
+# An egress guard standing in is run live as a download client standing in is, through the
+# torrent client behind it. A WireGuard peer is started on the job's machine first, minting
+# the key it knows the guard by. Once the stack is first seeded the VPN is turned on and the
+# guard put in the place of the bundle's, which a stack set up declining the VPN never
+# installed and is not installed first, given its address in the tunnel, the peer's key,
+# the peer's address and port and the resolver it asks, and the minted key entered. Once the
+# grab reaches the client, the core reads the guard's tunnel up, the client runs in the
+# guard's network namespace, what it sends to the machine's own address arrives through the
+# tunnel from the guard's address in it, and with the peer taken down it reaches nothing.
+#
+# An indexer source standing in is run live as a curator arm is, put in the place of the
+# source the bundle ships once the stack is first seeded, and given the indexer site as its
+# operator gives it one, the stack's indexer given nothing: the core's
+# wiring pass hands the source to the indexer under the core's tag, the household member's
+# request reaches a grab through it, and the run undone takes it back out of the indexer.
+#
+# Every substitute put in place is asked again, through `plugin prove`, whether its
+# adapters speak what they declare, before its arm goes on.
+#
+# One [[curator]] table per curator the bundle pins that is run live through its own
+# media's household request: set up and started by this build, wired by its seed alone,
+# asked for one title by a household member, proved to grab it where the indexer site the
+# operator gave the stack serves the release and the core's trace of the title reaches a
+# grab, and undone.
+#
+#   arm            the name of the arm, which its job and its line in the report carry.
+#   plugin         the curator's `[plugin].id`.
+#   origin         the curator's repository, as an https URL.
+#   revision       the full 40-hex commit the bundle pins it at, which is the tree this
+#                  build carries and the only one it installs the curator from.
+#   media_type     the media type its household asks for.
+
+schema = 1
+
+[[substitute]]
+arm           = "indexer-search"
+capability    = "indexer.search"
+plugin        = "nzbhydra2"
+origin        = "https://github.com/lemonfiber-plugins/nzbhydra2"
+revision      = "071bae2b9d2bd9180d6673e66298184a94b1fb0b"
+stands_in_for = "prowlarr"
+media_type    = "tv"
+claimed       = true
+
+[[substitute]]
+arm           = "indexer-source"
+capability    = "indexer.source"
+plugin        = "jackett"
+origin        = "https://github.com/lemonfiber-plugins/jackett"
+revision      = "7d429ab0853fce641dd7938843fd2f2ba5b7a9a0"
+stands_in_for = "trackarr"
+media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "media-serve-music"
+capability    = "media.serve"
+plugin        = "navidrome"
+origin        = "https://github.com/lemonfiber-plugins/navidrome"
+revision      = "9c197b82a2c3c7b2c7b03aa03146bcfafc1bb959"
+stands_in_for = "jellyfin"
+media_type    = "music"
+claimed       = true
+
+[[substitute]]
+arm           = "media-serve-audiobooks"
+capability    = "media.serve"
+plugin        = "audiobookshelf"
+origin        = "https://github.com/lemonfiber-plugins/audiobookshelf"
+revision      = "6502da6a691fad1578299531cd3b93ac7349da1d"
+stands_in_for = "jellyfin"
+media_type    = "audiobooks"
+claimed       = true
+
+[[substitute]]
+arm           = "media-serve-plex-unclaimed"
+capability    = "media.serve"
+plugin        = "plex"
+origin        = "https://github.com/lemonfiber-plugins/plex"
+revision      = "3b0ebd0c40844a91004a2d5e5dd5097e06e67e77"
+stands_in_for = "jellyfin"
+media_type    = "movies"
+claimed       = false
+
+[[substitute]]
+arm           = "media-serve-emby"
+capability    = "media.serve"
+plugin        = "emby"
+origin        = "https://github.com/lemonfiber-plugins/emby"
+revision      = "4202545c53cf0027c07db8427bd0b363b54ae8f2"
+stands_in_for = "jellyfin"
+media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "identity-source-emby"
+capability    = "identity.source"
+plugin        = "emby"
+origin        = "https://github.com/lemonfiber-plugins/emby"
+revision      = "4202545c53cf0027c07db8427bd0b363b54ae8f2"
+stands_in_for = "jellyfin"
+media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "library-curate-medusa"
+capability    = "library.curate"
+plugin        = "medusa"
+origin        = "https://github.com/lemonfiber-plugins/medusa"
+revision      = "2fc72a97f3fe53a29ccb1af3b93ca6daa21711df"
+stands_in_for = "sonarr"
+media_type    = "tv"
+claimed       = true
+settings      = { "medusa:thetvdb-lookup" = "tvmaze" }
+
+[[substitute]]
+arm           = "library-curate-medusa-with-nzbget"
+capability    = "library.curate"
+plugin        = "medusa"
+origin        = "https://github.com/lemonfiber-plugins/medusa"
+revision      = "2fc72a97f3fe53a29ccb1af3b93ca6daa21711df"
+stands_in_for = "sonarr"
+media_type    = "tv"
+claimed       = true
+settings      = { "medusa:thetvdb-lookup" = "tvmaze" }
+with          = "download-usenet"
+
+[[substitute]]
+arm           = "indexer-proxy"
+capability    = "indexer.proxy"
+plugin        = "byparr"
+origin        = "https://github.com/lemonfiber-plugins/byparr"
+revision      = "20abe2d22f34c2faf01144e4fbc77e41265b0b32"
+stands_in_for = "flaresolverr"
+claimed       = true
+
+[[substitute]]
+arm           = "download-usenet"
+capability    = "download.usenet"
+plugin        = "nzbget"
+origin        = "https://github.com/lemonfiber-plugins/nzbget"
+revision      = "b58e53bd37dd542a24ee363f260e0fb44c26161f"
+stands_in_for = "sabnzbd"
+media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "download-torrent"
+capability    = "download.torrent"
+plugin        = "transmission"
+origin        = "https://github.com/lemonfiber-plugins/transmission"
+revision      = "9c50238b317d801b8b3e8c5e94be1a35e5c33245"
+stands_in_for = "qbittorrent"
+media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "network-egress-guard"
+capability    = "network.egress-guard"
+plugin        = "wireguard"
+origin        = "https://github.com/lemonfiber-plugins/wireguard"
+revision      = "3ed7a2d94c0d596727d952126abe6946c0f26219"
+stands_in_for = "gluetun"
+media_type    = "movies"
+claimed       = true
+minted        = ["private-key"]
+
+[[substitute]]
+arm           = "proxy-front"
+capability    = "proxy.front"
+plugin        = "traefik"
+origin        = "https://github.com/lemonfiber-plugins/traefik"
+revision      = "73758dd4266e38d5e18cc51411166d071165210e"
+stands_in_for = "caddy"
+claimed       = true
+
+[[substitute]]
+arm           = "dashboard-show"
+capability    = "dashboard.show"
+plugin        = "dashy"
+origin        = "https://github.com/lemonfiber-plugins/dashy"
+revision      = "ac6c55b91d82ec2b5a8a903d8403aaace4b6930d"
+stands_in_for = "homepage"
+claimed       = true
+
+[[substitute]]
+arm           = "quality-sync"
+capability    = "quality.sync"
+plugin        = "configarr"
+origin        = "https://github.com/lemonfiber-plugins/configarr"
+revision      = "6d86548cc2a04d53152d61d0a4577cdf7b18beff"
+stands_in_for = "recyclarr"
+claimed       = true
+
+[[substitute]]
+arm           = "status-watch"
+capability    = "status.watch"
+plugin        = "gatus"
+origin        = "https://github.com/lemonfiber-plugins/gatus"
+revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
+stands_in_for = "uptime-kuma"
+claimed       = true
+
+[[substitute]]
+arm           = "request-intake"
+capability    = "request.intake"
+plugin        = "ombi"
+origin        = "https://github.com/lemonfiber-plugins/ombi"
+revision      = "c3a1500c67d0ef23df49c3c94ad4a79677294384"
+stands_in_for = "seerr"
+media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "subtitles-fetch"
+capability    = "subtitles.fetch"
+plugin        = "sublarr"
+origin        = "https://github.com/lemonfiber-plugins/sublarr"
+revision      = "444641c37826630ff3a4dd7ff67a01750be4053a"
+stands_in_for = "bazarr"
+claimed       = true
+
+[[substitute]]
+arm           = "books-curate"
+capability    = "books.curate"
+plugin        = "lazylibrarian"
+origin        = "https://github.com/lemonfiber-plugins/lazylibrarian"
+revision      = "71e75185c2e920e65613a0fcc943b5b2566aa333"
+stands_in_for = "bindery"
+media_type    = "books"
+claimed       = true
+
+[[substitute]]
+arm           = "music-curate"
+capability    = "music.curate"
+plugin        = "droppedneedle"
+origin        = "https://github.com/lemonfiber-plugins/droppedneedle"
+revision      = "817370d67791b8ccf56d5a9460f415c8624dba17"
+stands_in_for = "lidarr"
+media_type    = "music"
+claimed       = true
+imports       = true
+
+[[curator]]
+arm        = "curator-radarr"
+plugin     = "radarr"
+origin     = "https://github.com/lemonfiber-plugins/radarr"
+revision   = "257fff2bbdc21dcc09df289743f0f120c7690e86"
+media_type = "movies"
+
+[[curator]]
+arm        = "curator-lidarr"
+plugin     = "lidarr"
+origin     = "https://github.com/lemonfiber-plugins/lidarr"
+revision   = "5e667b01142d78398f6b0a982dffd6cb70962e2f"
+media_type = "music"
+
+[[curator]]
+arm        = "curator-bindery"
+plugin     = "bindery"
+origin     = "https://github.com/lemonfiber-plugins/bindery"
+revision   = "1dd8beede2387ce244a22356c41fa7d2e8dbeb55"
+media_type = "books"

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/front-door",
+    "body": false,
+    "kinds": [
+      "front-door"
+    ]
+  }
+]

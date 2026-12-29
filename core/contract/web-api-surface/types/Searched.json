@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "state": {
+      "type": [
+        "const:\"busy\"",
+        "const:\"started\"",
+        "const:\"unanswered\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"busy\"",
+    "\"started\"",
+    "\"unanswered\""
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "capability": "dashboard.show",
+  "files": [
+    {
+      "path": "dashboard.show/v1/openapi.json",
+      "sha256": "8cc3482b8f661133439111eefe1c48fab5bad44ed88c5a0c93cabffb9f623574"
+    },
+    {
+      "path": "dashboard.show/v1/operations/apply.json",
+      "sha256": "37376c209f56a712262db5b46a3fd5b1e1779ea086caa3510733b7318713f8e3"
+    },
+    {
+      "path": "dashboard.show/v1/operations/panels.json",
+      "sha256": "47473f0a87e8904b522877f5218d3b05a03489aa2cd07b1011a1bfbf90150e50"
+    },
+    {
+      "path": "dashboard.show/v1/holds.json",
+      "sha256": "8b1d8f8552207c3ab2c845eecb28996b6c0a1fb95d628b422bfd7a61bd2a2f15"
+    },
+    {
+      "path": "dashboard.show/v1/conformance.json",
+      "sha256": "a6f4e1a0b24f09f02f820722b92a36f8346131a0e7994bc1e51823ea6387643d"
+    }
+  ],
+  "major": 1
+}

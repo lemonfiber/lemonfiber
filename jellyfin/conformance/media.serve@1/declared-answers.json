@@ -1,0 +1,79 @@
+{
+  "recorded_from": "docker.io/jellyfin/jellyfin@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+  "note": "What a guard in front of Jellyfin enforces and where it serves each item, answered without asking Jellyfin.",
+  "request": {"method": "POST", "path": "/lemonfiber/media.serve/v1/declared", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "json": {
+      "bytes": [
+        {
+          "exempt": [],
+          "item": "(?i)^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$",
+          "naming": [
+            {"held": "refused", "parameter": "itemId"},
+            {"held": "refused", "parameter": "LiveStreamId"},
+            {
+              "held": {
+                "asked": {"shape": "^[0-9a-f]{32}$"}
+              },
+              "parameter": "MediaSourceId"
+            }
+          ],
+          "pattern": "(?i)^(?:/emby|/mediabrowser)?/Videos/(?P<item>[^/]+)/Trickplay(?:/|$)"
+        },
+        {
+          "exempt": ["(?i)^(?:/emby|/mediabrowser)?/Videos/(?:ActiveEncodings|MergeVersions)$"],
+          "item": "(?i)^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$",
+          "naming": [
+            {"held": "refused", "parameter": "itemId"},
+            {"held": "refused", "parameter": "LiveStreamId"}
+          ],
+          "pattern": "(?i)^(?:/emby|/mediabrowser)?/(?:Videos|Audio|LiveTv/LiveStreamFiles|LiveTv/LiveRecordings)/(?P<item>[^/]+)(?:/|$)"
+        },
+        {
+          "exempt": [],
+          "item": "(?i)^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$",
+          "naming": [
+            {"held": "refused", "parameter": "itemId"},
+            {"held": "refused", "parameter": "LiveStreamId"}
+          ],
+          "pattern": "(?i)^(?:/emby|/mediabrowser)?/Items/(?P<item>[^/]+)/(?:Images|Download|File)(?:/|$)"
+        }
+      ],
+      "live": [
+        {"pattern": "(?i)^(?:/emby|/mediabrowser)?/LiveTv/LiveStreamFiles/(?P<stream>[^/]+)/stream\\.", "stream": "^[0-9a-f]{32}$"},
+        {"parameter": "LiveStreamId", "pattern": "(?i)^(?:/emby|/mediabrowser)?/Videos/[^/]+/(?:(?:master|live)\\.m3u8|hls/[0-9a-f]{32}/[0-9a-f]{32}[0-9]+\\.(?:ts|mp4))$", "stream": "^[0-9a-f]{32}_[0-9a-f]{32}_(?:[0-9a-z]{1,32}_[0-9a-f]{32}_)?[0-9a-f]{32}$"}
+      ],
+      "locations": {"backdrop": "{base}/Items/{item}/Images/Backdrop", "playlist": "{base}/Videos/{item}/master.m3u8?MediaSourceId={item}&VideoCodec=h264&AudioCodec=aac&TranscodingMaxAudioChannels=2&SegmentContainer=mp4", "poster": "{base}/Items/{item}/Images/Primary", "stream": "{base}/Videos/{item}/master.m3u8?MediaSourceId={item}&VideoCodec=h264,hevc&AudioCodec=aac,mp3,ac3,eac3&SegmentContainer=mp4"},
+      "ports": {"encrypted": 8920, "internal_tls": 8920, "upstream": 8096},
+      "question": {
+        "answers": {
+          "may": [
+            {"from": 200, "to": 299}
+          ],
+          "may_not": [
+            {"from": 404, "to": 404}
+          ],
+          "no_session": [
+            {"from": 401, "to": 401}
+          ],
+          "not_from_there": [
+            {"from": 403, "to": 403}
+          ]
+        },
+        "method": "get",
+        "path": "/Items/{item}",
+        "to": "upstream"
+      },
+      "refused": ["(?i)^(?:/emby|/mediabrowser)?/(?:Artists|Genres|MusicGenres|Persons|Studios)/[^/]+/Images(?:/|$)", "(?i)^(?:/emby|/mediabrowser)?/Branding/Splashscreen/?$", "(?i)^(?:/emby|/mediabrowser)?/Startup(?:/|$)"],
+      "token": {
+        "parameters": ["ApiKey", "api_key"],
+        "presented": {
+          "header": {"name": "Authorization", "value": "MediaBrowser Token=\"{token}\""}
+        },
+        "shape": "^[0-9a-f]{32}$"
+      }
+    }
+  }
+}

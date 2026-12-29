@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "data": {
+    "approved": true,
+    "rehearsed": false
+  },
+  "kind": "approval"
+}

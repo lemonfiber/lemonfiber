@@ -1,0 +1,109 @@
+[advisories]
+version = 2
+yanked = "deny"
+
+[bans]
+# A second copy of a crate is refused. Each entry below is one the workspace cannot
+# remove itself: the older copy belongs to a dependency, and the reason names which.
+multiple-versions = "deny"
+skip = [
+  { crate = "base64@0.22", reason = "bollard is on the 0.22 line" },
+  { crate = "darling@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
+  { crate = "darling_core@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
+  { crate = "darling_macro@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
+  { crate = "getrandom@0.2", reason = "ring is on the 0.2 line" },
+  { crate = "getrandom@0.3", reason = "ahash, under boon, the validator the contract's examples are held to in tests, is on the 0.3 line" },
+  { crate = "hashbrown@0.16", reason = "kasuari, under ratatui, is on the 0.16 line" },
+  { crate = "r-efi@5", reason = "getrandom 0.3, under boon, is on the 5 line" },
+  { crate = "syn@2", reason = "several proc-macro crates are on the 2.x line" },
+  { crate = "unicode-width@0.1", reason = "lrpar, under promql-parser, is on the 0.1 line" },
+  { crate = "windows-link@0.2", reason = "windows-sys 0.61, windows-core, parking_lot_core and jni are on the 0.2 line" },
+  { crate = "windows-sys@0.52", reason = "ring is on the 0.52 line" },
+  { crate = "windows-sys@0.59", reason = "rtoolbox, under rpassword, is on the 0.59 line" },
+]
+# Two families are refused as dependencies rather than merely avoided as a habit,
+# and both are stems: a family is published under one prefix, and banning the one
+# somebody reaches for first would leave the rest.
+#
+# The first exists to report somewhere. The second can load a unit of code or
+# evaluate a program handed to it at runtime, which is how a plugin would stop
+# being data — the property everything about extensions rests on.
+#
+# This list is the only copy. The guards in `crates/lemonfiber/tests/architecture/refused.rs` read
+# it, group it by `reason`, and sweep the resolved graph for each stem by prefix
+# where cargo-deny matches one name at a time.
+deny = [
+  { crate = "amplitude", reason = "reports on the person running it" },
+  { crate = "aptabase", reason = "reports on the person running it" },
+  { crate = "bugsnag", reason = "reports on the person running it" },
+  { crate = "countly", reason = "reports on the person running it" },
+  { crate = "datadog", reason = "reports on the person running it" },
+  { crate = "google-analytics", reason = "reports on the person running it" },
+  { crate = "libhoney", reason = "reports on the person running it" },
+  { crate = "mixpanel", reason = "reports on the person running it" },
+  { crate = "opentelemetry", reason = "reports on the person running it" },
+  { crate = "posthog", reason = "reports on the person running it" },
+  { crate = "rollbar", reason = "reports on the person running it" },
+  { crate = "segment", reason = "reports on the person running it" },
+  { crate = "sentry", reason = "reports on the person running it" },
+  { crate = "snowplow", reason = "reports on the person running it" },
+  { crate = "abi_stable", reason = "runs code it was handed" },
+  { crate = "dlopen", reason = "runs code it was handed" },
+  { crate = "libloading", reason = "runs code it was handed" },
+  { crate = "sharedlib", reason = "runs code it was handed" },
+  { crate = "boa_engine", reason = "runs code it was handed" },
+  { crate = "deno_core", reason = "runs code it was handed" },
+  { crate = "dyon", reason = "runs code it was handed" },
+  { crate = "extism", reason = "runs code it was handed" },
+  { crate = "gluon", reason = "runs code it was handed" },
+  { crate = "hlua", reason = "runs code it was handed" },
+  { crate = "koto", reason = "runs code it was handed" },
+  { crate = "lua", reason = "runs code it was handed" },
+  { crate = "mlua", reason = "runs code it was handed" },
+  { crate = "quickjs", reason = "runs code it was handed" },
+  { crate = "rhai", reason = "runs code it was handed" },
+  { crate = "rlua", reason = "runs code it was handed" },
+  { crate = "rquickjs", reason = "runs code it was handed" },
+  { crate = "rustpython", reason = "runs code it was handed" },
+  { crate = "starlark", reason = "runs code it was handed" },
+  { crate = "v8", reason = "runs code it was handed" },
+  { crate = "wasm3", reason = "runs code it was handed" },
+  { crate = "wasmedge", reason = "runs code it was handed" },
+  { crate = "wasmer", reason = "runs code it was handed" },
+  { crate = "wasmi", reason = "runs code it was handed" },
+  { crate = "wasmtime", reason = "runs code it was handed" },
+]
+
+[licenses]
+version = 2
+# Permissive licences we accept for dependencies. Our own crate is Hippocratic
+# (license-file), which does not constrain what deps may use.
+# CDLA-Permissive-2.0 covers webpki-roots — Mozilla's CA root bundle that rustls
+# trusts by default. It is a permissive data licence for the certificate set, not
+# code we link, and carries no copyleft or attribution burden.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+# The fuzz harness is its own workspace (`fuzz/`), checked against this file by
+# the `deny` job. libfuzzer-sys carries LLVM's libFuzzer under NCSA, a permissive
+# licence; it is allowed for that crate alone, which links into the fuzz targets
+# and into nothing that ships.
+exceptions = [
+  { crate = "libfuzzer-sys", allow = ["NCSA"] },
+]
+# Our own workspace crates are Hippocratic (license-file); cargo-deny's
+# licence gate is for third-party deps, not first-party code.
+private = { ignore = true }
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/lemonfiber/sdk-rust"]

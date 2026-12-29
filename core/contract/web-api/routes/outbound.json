@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/outbound",
+    "body": false,
+    "kinds": [
+      "outbound"
+    ]
+  }
+]

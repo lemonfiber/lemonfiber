@@ -1,0 +1,38 @@
+{
+  "capability": "books.curate",
+  "files": [
+    {
+      "path": "books.curate/v1/openapi.json",
+      "sha256": "79a5032cfb4865b0688790576fff2ea846e112370c01b558804f5f8a01e12217"
+    },
+    {
+      "path": "books.curate/v1/operations/lookup.json",
+      "sha256": "b3df26e97dd6165ca5a18a8dbc2ed53586f1f60e7b031c10ad45f57c890d3aaa"
+    },
+    {
+      "path": "books.curate/v1/operations/candidate.json",
+      "sha256": "16178d62ac8cd59b02a2a3b3a2a741511cddee37901e020fcb3dfffb1b0adc39"
+    },
+    {
+      "path": "books.curate/v1/operations/request.json",
+      "sha256": "89456c281a761fa1e514fc48af866572f36525407495061c42431b300144bef2"
+    },
+    {
+      "path": "books.curate/v1/operations/profiles.json",
+      "sha256": "45090b07f0efe218028379d5f4806e52a5131e3e28794e3b5ee05bed4730beb7"
+    },
+    {
+      "path": "books.curate/v1/operations/remove.json",
+      "sha256": "5690952c252f073c11cea558755643ae1ea1aa35822082e74cc7c1e79228d489"
+    },
+    {
+      "path": "books.curate/v1/holds.json",
+      "sha256": "36f310576558040ad3065f2d6e65a2f835c285d02c39153a7e3b35c63fb866db"
+    },
+    {
+      "path": "books.curate/v1/conformance.json",
+      "sha256": "829e72285a5195e1751869e6bc079041a8e7506d5d020128451c86523fc29b6a"
+    }
+  ],
+  "major": 1
+}

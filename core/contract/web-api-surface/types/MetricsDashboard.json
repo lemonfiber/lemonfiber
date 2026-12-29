@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "panels": {
+      "type": [
+        "array[ref:MetricsPanel]"
+      ],
+      "required": true
+    },
+    "range": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "step": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

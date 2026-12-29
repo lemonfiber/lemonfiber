@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "fingerprint": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "host": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "registered": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

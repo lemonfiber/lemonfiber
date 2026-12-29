@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One match held.",
+  "type": "object",
+  "properties": {
+    "because": {
+      "description": "Why it is held.",
+      "$ref": "HeldBecause.json"
+    },
+    "filter": {
+      "description": "The filter that matched it.",
+      "type": "string"
+    },
+    "release": {
+      "description": "The release.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "filter",
+    "release",
+    "because"
+  ]
+}

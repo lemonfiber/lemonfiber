@@ -1,0 +1,66 @@
+{
+  "capability": "download.usenet",
+  "files": [
+    {
+      "path": "download.usenet/v1/openapi.json",
+      "sha256": "6fcc7da42fa5f10b0096fa2c4d94739d3f5a191979965a554fa47c7e3afdb588"
+    },
+    {
+      "path": "download.usenet/v1/operations/transfers.json",
+      "sha256": "a9e26f1830ec6d8e1a2afed48d75208a4c6e83bf2a5b1012038b5f67049b5167"
+    },
+    {
+      "path": "download.usenet/v1/operations/pulling.json",
+      "sha256": "b8c7bf3044120d60fbf037377882a27509c140a0e3c4d9ba0684b2ee8ac8f959"
+    },
+    {
+      "path": "download.usenet/v1/operations/stop.json",
+      "sha256": "0caab643ebd09de9cf7549490cbe1ad2adcd69b3105c39764990604878268bcf"
+    },
+    {
+      "path": "download.usenet/v1/operations/resume.json",
+      "sha256": "c42b498f3144440775a162130e365a79613220e375de7e0065843db0eb68f3a3"
+    },
+    {
+      "path": "download.usenet/v1/operations/throttled.json",
+      "sha256": "6eaff95c3c8e55bed4b612393c055bb898f224877d93a41bc0eb45243823adc5"
+    },
+    {
+      "path": "download.usenet/v1/operations/restrain.json",
+      "sha256": "92ab710786c09086ede7209e9f0bfbf14965ffe4d168dc764c57e6a8f445848c"
+    },
+    {
+      "path": "download.usenet/v1/operations/moving.json",
+      "sha256": "3e23eea44093015f9633050a6ebf77dcb348f12c3659d290e75ea672f04c597c"
+    },
+    {
+      "path": "download.usenet/v1/operations/moved.json",
+      "sha256": "1dbccbb2dd1d59e6ff9b47a63568dd5632e15b4c2e8a17c820b5f2aef4c48fb2"
+    },
+    {
+      "path": "download.usenet/v1/operations/filed.json",
+      "sha256": "bd96b5b485e3ac2b9318e52d51fabb52cc4f0ea8ee4bbfb97bc96ee6fa7a22ae"
+    },
+    {
+      "path": "download.usenet/v1/operations/file_under.json",
+      "sha256": "dbbdcb84de267d7425e9c28e7fdc5c2a277142e4bb8c03af5f20c8479ab27dc0"
+    },
+    {
+      "path": "download.usenet/v1/operations/accounts.json",
+      "sha256": "4aed3580b2954b288f5b3c635eda6585917b5e065af46c9380e407724b74d31b"
+    },
+    {
+      "path": "download.usenet/v1/operations/set_provider.json",
+      "sha256": "a149f49b14d469d05bde03a9feac55554cbc487b0e3f562605f46bacd4c57489"
+    },
+    {
+      "path": "download.usenet/v1/holds.json",
+      "sha256": "6fb352a9ef684716be39480f8604c302cafe9d5fdeb8b60d67dafefee8f75047"
+    },
+    {
+      "path": "download.usenet/v1/conformance.json",
+      "sha256": "0f7b41c020067965aa9524e098d0671563703617b0d8c0a0e509b5b8a21a97d6"
+    }
+  ],
+  "major": 1
+}

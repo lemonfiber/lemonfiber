@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "dry_run": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "ended": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "indexers": {
+      "type": [
+        "array[ref:CrossSeedIndexer]"
+      ],
+      "required": true
+    },
+    "started": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

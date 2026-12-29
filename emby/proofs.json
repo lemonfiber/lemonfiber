@@ -1,0 +1,24 @@
+{
+  "lemonfiber": "e0aa8f189afa2364a10b9d17ada3425b57330748",
+  "against": "recordings",
+  "proofs": [
+    {
+      "id": "emby.identifies",
+      "kind": "proof",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "id": "emby.guarded",
+      "kind": "proof",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "id": "emby.catalogue-guarded",
+      "kind": "proof",
+      "outcome": "passed",
+      "detail": ""
+    }
+  ]
+}

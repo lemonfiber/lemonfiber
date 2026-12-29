@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How far through a play got.",
+  "oneOf": [
+    {
+      "description": "Watched to the end, or near enough.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "finished"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "Part of the way.",
+      "type": "object",
+      "properties": {
+        "percent": {
+          "description": "How far, in whole percent.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "state": {
+          "type": "string",
+          "const": "partly"
+        }
+      },
+      "required": [
+        "state",
+        "percent"
+      ]
+    },
+    {
+      "description": "The device reported no position, so how far is not known.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unknown"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "member_minted": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "minted": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "proved_by": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "purpose": {
+      "type": [
+        "ref:KeyPurpose"
+      ],
+      "required": true
+    },
+    "revoked": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "scope": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:KeyState"
+      ],
+      "required": true
+    },
+    "used": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

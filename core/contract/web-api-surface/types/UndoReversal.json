@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
+    "given": {
+      "type": [
+        "array[ref:CredentialGranted]"
+      ],
+      "required": false
+    },
+    "left": {
+      "type": [
+        "array[ref:UndoLeft]"
+      ],
+      "required": true
+    },
+    "noted": {
+      "type": [
+        "array[ref:UndoNoted]"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "reversed": {
+      "type": [
+        "array[ref:Undo]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "capability": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "each": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "files": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "media_types": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "native": {
+      "type": [
+        "anyOf(null,ref:Apis)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

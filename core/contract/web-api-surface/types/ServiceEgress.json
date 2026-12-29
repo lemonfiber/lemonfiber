@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "hosts": {
+      "type": [
+        "array[ref:ServiceEgressHost]"
+      ],
+      "required": true
+    },
+    "opens": {
+      "type": [
+        "array[ref:ServiceEgressOpens]"
+      ],
+      "required": false
+    },
+    "read_at": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

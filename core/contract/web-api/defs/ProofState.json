@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a proof came to.",
+  "oneOf": [
+    {
+      "description": "It held against real data.",
+      "type": "string",
+      "const": "working"
+    },
+    {
+      "description": "It has not held, or has not run.",
+      "type": "string",
+      "const": "unproven"
+    },
+    {
+      "description": "It could not be told.",
+      "type": "string",
+      "const": "unknown"
+    }
+  ]
+}

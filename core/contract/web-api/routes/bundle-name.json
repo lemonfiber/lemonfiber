@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/bundle/{name}",
+    "body": false,
+    "kinds": []
+  }
+]

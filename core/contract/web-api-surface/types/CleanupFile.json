@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "ref:CuratorId"
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "size": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/automations",
+    "body": false,
+    "kinds": [
+      "automations"
+    ]
+  }
+]

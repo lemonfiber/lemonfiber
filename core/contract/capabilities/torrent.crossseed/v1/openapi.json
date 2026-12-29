@@ -1,0 +1,118 @@
+{
+  "components": {
+    "responses": {
+      "Refused": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Refusal"
+            }
+          }
+        },
+        "description": "A refusal the contract declares."
+      }
+    },
+    "schemas": {
+      "Refusal": {
+        "$defs": {
+          "Kind": {
+            "description": "Why an adapter refused a call, as the contract declares it.",
+            "oneOf": [
+              {
+                "const": "unavailable",
+                "description": "The upstream did not answer.",
+                "type": "string"
+              },
+              {
+                "const": "unauthorised",
+                "description": "The upstream refused the credential the adapter holds for it.",
+                "type": "string"
+              },
+              {
+                "const": "refused",
+                "description": "The upstream answered in a way the adapter did not expect.",
+                "type": "string"
+              },
+              {
+                "const": "unsupported",
+                "description": "The upstream speaks a release the adapter does not support, cannot perform the\noperation at all, or the adapter does not know the operation of a major it speaks;\nthe operation is then not offered.",
+                "type": "string"
+              },
+              {
+                "const": "unknown-operation",
+                "description": "The capability or major is not one this adapter speaks.",
+                "type": "string"
+              },
+              {
+                "const": "not-asked",
+                "description": "What was asked did not read as the operation's request.",
+                "type": "string"
+              },
+              {
+                "const": "disallowed",
+                "description": "What was asked read as the operation's request, and is one the operation never\ndoes, as a challenge solver refuses a page inside the household.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "A refusal, as a problem document.",
+        "properties": {
+          "detail": {
+            "description": "What the adapter said, for a person reading a log. Never decided on.",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/Kind",
+            "description": "Which refusal it is."
+          }
+        },
+        "required": [
+          "type",
+          "detail"
+        ],
+        "title": "Refusal",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "key": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "torrent.crossseed contract",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/lemonfiber/torrent.crossseed/v1/credentials": {
+      "$ref": "operations/credentials.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/matches": {
+      "$ref": "operations/matches.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/pass": {
+      "$ref": "operations/pass.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/paths": {
+      "$ref": "operations/paths.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/proved": {
+      "$ref": "operations/proved.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/search": {
+      "$ref": "operations/search.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/use_client": {
+      "$ref": "operations/use_client.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/use_indexers": {
+      "$ref": "operations/use_indexers.json"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "placeholders": {
+      "type": [
+        "array[ref:PluginPlaceholder]"
+      ],
+      "required": true
+    },
+    "puts": {
+      "type": [
+        "ref:PluginPuts"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

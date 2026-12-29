@@ -1,0 +1,257 @@
+{
+  "fields": {
+    "action": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
+    "command": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "compose_said": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "condition": {
+      "type": [
+        "anyOf(null,ref:Condition)"
+      ],
+      "required": false
+    },
+    "fencing": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "forwarded": {
+      "type": [
+        "anyOf(null,ref:Forwarded)"
+      ],
+      "required": false
+    },
+    "forwarding": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "guards": {
+      "type": [
+        "array[ref:StackMoveTaken]"
+      ],
+      "required": false
+    },
+    "held": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "installing": {
+      "type": [
+        "array[ref:UpInstallOffered]"
+      ],
+      "required": false
+    },
+    "left_over": {
+      "type": [
+        "array[ref:LeftOver]"
+      ],
+      "required": false
+    },
+    "moves": {
+      "type": [
+        "array[ref:MoveOffered]"
+      ],
+      "required": false
+    },
+    "networks_created": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "networks_recreated": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "outside_fence": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "passing": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "plan": {
+      "type": [
+        "ref:Plan"
+      ],
+      "required": true
+    },
+    "port_conflicts": {
+      "type": [
+        "array[ref:ConflictReport]"
+      ],
+      "required": false
+    },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "rendering": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "secured": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "services": {
+      "type": [
+        "array[ref:Service]"
+      ],
+      "required": true
+    },
+    "stack_edits": {
+      "type": [
+        "array[ref:StackEdit]"
+      ],
+      "required": true
+    },
+    "status": {
+      "type": [
+        "integer|null/int32"
+      ],
+      "required": false
+    },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "swept": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "switched": {
+      "type": [
+        "anyOf(null,ref:Switched)"
+      ],
+      "required": false
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
+    "unclaimed": {
+      "type": [
+        "array[ref:Unclaimed]"
+      ],
+      "required": false
+    },
+    "unegressed": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "unfenced": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "unrendered": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
+    },
+    "unvetted": {
+      "type": [
+        "anyOf(null,ref:Unvetted)"
+      ],
+      "required": false
+    },
+    "unwatched": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "waiting": {
+      "type": [
+        "array[ref:Waiting]"
+      ],
+      "required": false
+    },
+    "watched": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

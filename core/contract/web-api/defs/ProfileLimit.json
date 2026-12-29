@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Which of a quality profile's two limits a change is to.",
+  "oneOf": [
+    {
+      "description": "The least total a release must score to be taken.",
+      "type": "string",
+      "const": "minimum"
+    },
+    {
+      "description": "The total past which nothing is upgraded.",
+      "type": "string",
+      "const": "cutoff"
+    }
+  ]
+}

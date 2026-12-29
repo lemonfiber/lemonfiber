@@ -1,0 +1,19 @@
+{
+  "capability": "indexer.search",
+  "major": 1,
+  "cases": [
+    {"asked":{},"case":"refuses-without-the-key","expect":{"status":[401]},"keyed":false,"live":true,"operation":"register_application","since":0},
+    {"asked":{"application":{"api_key":"{minted}","base_url":"http://conformance-curator:58989","indexer_url":"http://conformance-indexer","kind":"tv","name":"conformance"}},"case":"register_application-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"register_application","since":0},
+    {"asked":{},"case":"applications-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"applications","since":0},
+    {"asked":{"held":{"base_url":"{indexer.search@1/applications-answers#/0/base_url}","id":"{indexer.search@1/applications-answers#/0/id}"}},"case":"test_application-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"test_application","since":0},
+    {"asked":{"held":{"base_url":"{indexer.search@1/applications-answers#/0/base_url}","id":"{indexer.search@1/applications-answers#/0/id}"},"key":"{minted}"},"case":"rekey_application-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"rekey_application","since":0},
+    {"asked":{"now":{"nanos_since_epoch":0,"secs_since_epoch":1767225600}},"case":"indexers-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"indexers","since":0},
+    {"asked":{},"case":"aggregators-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"aggregators","since":0},
+    {"asked":{"aggregator":{"key":"{minted}","name":"conformance","url":"http://conformance-aggregator"}},"case":"add_aggregator-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_aggregator","since":0},
+    {"asked":{},"case":"proxies-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"proxies","since":1},
+    {"asked":{"solver":{"name":"conformance","protocol":"flaresolverr","tag":"lemonfiber-solver","url":"http://conformance-solver:58191"}},"case":"add_proxy-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_proxy","since":1},
+    {"asked":{},"case":"feeds-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"feeds","since":2},
+    {"asked":{"indexer":{"api_key":"{minted}","categories":[2000],"dry_run":true,"name":"conformance","protocol":"usenet","tag":"lemonfiber-source","url":"http://conformance-source:3000/api/torznab"}},"case":"add_indexer-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_indexer","since":3},
+    {"asked":{"removal":{"dry_run":true,"name":"conformance","tag":"lemonfiber-source"}},"case":"remove_indexer-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"remove_indexer","since":5}
+  ]
+}

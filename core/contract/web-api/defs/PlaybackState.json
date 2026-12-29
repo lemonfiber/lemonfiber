@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where playback statistics stand.",
+  "oneOf": [
+    {
+      "description": "No media server answers what is played on it.",
+      "type": "string",
+      "const": "unconfigured"
+    },
+    {
+      "description": "The proof has not held.",
+      "type": "string",
+      "const": "verifying"
+    },
+    {
+      "description": "Sessions are recorded and read back.",
+      "type": "string",
+      "const": "ingesting"
+    },
+    {
+      "description": "The backfill has reached the newest play the server reports.",
+      "type": "string",
+      "const": "backfilled"
+    },
+    {
+      "description": "The server keeps no playback reporting, so only what was heard is held.",
+      "type": "string",
+      "const": "forward-only"
+    },
+    {
+      "description": "The media server does not answer; the figures are the last known.",
+      "type": "string",
+      "const": "degraded"
+    }
+  ]
+}

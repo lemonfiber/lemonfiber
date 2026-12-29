@@ -1,0 +1,11 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/session/code",
+    "body": true,
+    "kinds": [
+      "admission",
+      "sign-in-code"
+    ]
+  }
+]

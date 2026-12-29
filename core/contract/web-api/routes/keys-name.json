@@ -1,0 +1,10 @@
+[
+  {
+    "method": "DELETE",
+    "path": "/api/keys/{name}",
+    "body": true,
+    "kinds": [
+      "keys"
+    ]
+  }
+]

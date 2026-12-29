@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
+  "type": "object",
+  "properties": {
+    "asks": {
+      "description": "The plugin's service whose ask a connection carries the credential for, or which\nfills the capability an operator's credential is handed for; absent on a grant a\nsecret asks.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "at": {
+      "description": "When the operator approved it, as the record stamps every change.\nAbsent on an offer's account of a grant, which nobody has approved yet.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "credential": {
+      "description": "The setting the credential is held under, as the credentials read names it.",
+      "type": "string"
+    },
+    "for": {
+      "description": "The capability of the plugin's own it was granted to fill, or on a grant an ask\ncarries, the capability the plugin's service asks for.",
+      "type": "string"
+    },
+    "of": {
+      "description": "The service whose credential it is; absent on the operator's own.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "owner": {
+      "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written.",
+      "$ref": "GrantOwner.json",
+      "default": "service"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "credential",
+    "for"
+  ]
+}

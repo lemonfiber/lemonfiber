@@ -1,0 +1,27 @@
+{
+  "fields": {
+    "filters": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"loaded\"",
+        "const:\"unanswered\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"loaded\"",
+    "\"unanswered\""
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "capability": "archive.extract",
+  "files": [
+    {
+      "path": "archive.extract/v1/openapi.json",
+      "sha256": "c73ce9ed5f0f385c9cee93e5efda06de173fb2688f6862ccfc9ed794e5a1a018"
+    },
+    {
+      "path": "archive.extract/v1/operations/watch.json",
+      "sha256": "ed1fb4268723db27d34b0b562b487a809a0f9692c2e3cc71cb9bf4aeb8609647"
+    },
+    {
+      "path": "archive.extract/v1/operations/working.json",
+      "sha256": "8f153af1387db1a1b9326f30b9c1b20dfd8bba996808038bdb71cd9cd1f57615"
+    },
+    {
+      "path": "archive.extract/v1/holds.json",
+      "sha256": "9e82e97235fdaf18e3f93ac82ea098d5813a3ee510c5805fb87ea65c497f17b7"
+    },
+    {
+      "path": "archive.extract/v1/conformance.json",
+      "sha256": "726adbb0ac7848bf7b4cfec955c12c487c22ce407a42e251d307762b8fd0bc21"
+    }
+  ],
+  "major": 1
+}

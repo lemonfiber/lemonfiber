@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the operator will be told about, and what changing it came to.",
+  "type": "object",
+  "properties": {
+    "changed": {
+      "description": "Whether this call changed the answer.",
+      "type": "boolean"
+    },
+    "exceptions": {
+      "description": "Events set apart from the preset, quietest name first.",
+      "type": "array",
+      "items": {
+        "$ref": "ExceptionReport.json"
+      }
+    },
+    "kinds": {
+      "description": "The notification kinds this stack raises as it is configured, so a client offers a\nswitch for each of those and for nothing else.",
+      "type": "array",
+      "items": {
+        "$ref": "NotificationKind.json"
+      }
+    },
+    "means": {
+      "description": "What that preset means, in the operator's terms.",
+      "type": "string"
+    },
+    "preset": {
+      "description": "The preset in force for events with no exception of their own.",
+      "type": "string"
+    },
+    "rehearsed": {
+      "description": "Whether it only reported what it would have written.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "preset",
+    "means",
+    "exceptions",
+    "kinds",
+    "changed",
+    "rehearsed"
+  ]
+}

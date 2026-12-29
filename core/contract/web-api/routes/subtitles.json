@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/subtitles",
+    "body": false,
+    "kinds": [
+      "subtitles"
+    ]
+  }
+]

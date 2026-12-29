@@ -1,0 +1,344 @@
+//! Stand-in adapters the app layer's own tests are written against.
+//!
+//! One fake per port, shared by every module that drives it. Two fakes for one port drift
+//! apart — they answer the same call differently, and a test then proves something about
+//! its own stand-in rather than about the code under it.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use lemonfiber_fixtures::ports::STAMPED;
+
+use crate::archive::{Archive, Archiving, Fault, Found, Reader, Space};
+use crate::backup::{self, Existing, Grounds, Item, Manifest, Scope, SCHEMA};
+use crate::config::paths::Paths;
+use crate::instant::Instant;
+use crate::test_support::a_context;
+
+/// More room than any writer asks to keep free, so a test that is not about room does not
+/// have to know what the writer it drives keeps in reserve.
+const ROOMY: u64 = 512 * 1024 * 1024;
+
+/// The layout every test about an archive is written against.
+///
+/// One layout rather than one per module: what a capture writes and what a restore
+/// puts back are the same directories, and two spellings of them would let a test
+/// pass while proving something about a tree the other half never touches.
+pub(crate) fn paths() -> Paths {
+    Paths::rooted(Path::new("/cfg"), Path::new("/data"))
+}
+
+/// An archive that answers each operation from what the test scripted, and records what it
+/// was asked to write, remove and unpack.
+///
+/// Both halves of the port, because a run holds one adapter that does both: a capture
+/// writes archives and a restore reads them, and a fake per half would be two stand-ins
+/// that could answer the same question differently.
+pub(crate) struct FakeArchive {
+    pub(crate) space: Result<Space, Fault>,
+    /// Each source that is not there.
+    pub(crate) absent: Vec<PathBuf>,
+    /// Each source that is there and holds no file to copy.
+    pub(crate) empty: Vec<PathBuf>,
+    /// What reading the sources fails with, where it does.
+    pub(crate) unread: Option<Fault>,
+    pub(crate) write: Result<(), Fault>,
+    pub(crate) existing: Result<Vec<Existing>, Fault>,
+    pub(crate) remove: Result<(), Fault>,
+    pub(crate) manifest: Result<Manifest, Fault>,
+    pub(crate) extract: Result<(), Fault>,
+    pub(crate) written: Mutex<Vec<PathBuf>>,
+    pub(crate) removed: Mutex<Vec<String>>,
+    pub(crate) extracted: Mutex<Vec<PathBuf>>,
+    pub(crate) aimed: Mutex<Vec<Vec<String>>>,
+    /// A file made unreadable as a baseline once the archive is staged, before what runs
+    /// then.
+    pub(crate) spoiling: Option<PathBuf>,
+    /// What a commit fails with once the archive is staged and what runs before it has
+    /// run, before anything is moved.
+    pub(crate) commit: Result<(), Fault>,
+    /// A file made a directory once what runs before the commit has run, so nothing can
+    /// be written there.
+    pub(crate) blocking: Option<PathBuf>,
+}
+
+impl FakeArchive {
+    /// An archive with ample room where every operation succeeds and no older backups
+    /// exist to prune, holding a whole-stack manifest this build can restore.
+    pub(crate) fn roomy() -> Self {
+        Self {
+            space: Ok(Space {
+                needed: 10,
+                available: ROOMY,
+            }),
+            absent: Vec::new(),
+            empty: Vec::new(),
+            unread: None,
+            write: Ok(()),
+            existing: Ok(Vec::new()),
+            remove: Ok(()),
+            manifest: Ok(manifest_of(CURRENT, SCHEMA)),
+            extract: Ok(()),
+            written: Mutex::new(Vec::new()),
+            removed: Mutex::new(Vec::new()),
+            extracted: Mutex::new(Vec::new()),
+            aimed: Mutex::new(Vec::new()),
+            spoiling: None,
+            commit: Ok(()),
+            blocking: None,
+        }
+    }
+
+    /// The same archive, holding a whole-stack manifest written by `version` in
+    /// format `schema` — the two things a restore decides on before it overwrites.
+    pub(crate) fn holding(version: &str, schema: u32) -> Self {
+        Self {
+            manifest: Ok(manifest_of(version, schema)),
+            ..Self::roomy()
+        }
+    }
+
+    /// The same archive, holding a manifest of the one service `name`'s configuration.
+    pub(crate) fn of_service(name: &str) -> Self {
+        let scope = Scope::Service {
+            name: name.to_owned(),
+        };
+        let plan = backup::plan(&Grounds::carried(&paths()), &scope, &[]);
+        Self {
+            manifest: Ok(Manifest::describe(&plan, CURRENT, STAMPED, "/srv/media")),
+            ..Self::roomy()
+        }
+    }
+
+    /// The same archive, keeping the backups named, each with the instant it was taken.
+    pub(crate) fn keeping_backups(kept: &[(&str, Instant)]) -> Self {
+        Self {
+            existing: Ok(kept
+                .iter()
+                .map(|(name, taken)| Existing {
+                    name: (*name).to_owned(),
+                    created_at: *taken,
+                })
+                .collect()),
+            ..Self::roomy()
+        }
+    }
+
+    /// The same archive, whose directory will not be read at all.
+    pub(crate) fn unlistable() -> Self {
+        Self {
+            existing: Err(Fault::new("permission denied")),
+            ..Self::roomy()
+        }
+    }
+
+    /// What it was asked to unpack, in the order it was asked.
+    pub(crate) fn extractions(&self) -> Vec<PathBuf> {
+        self.extracted.lock().map(|e| e.clone()).unwrap_or_default()
+    }
+
+    /// The paths inside the archive each unpacking was told its entries must lie under.
+    pub(crate) fn aims(&self) -> Vec<Vec<String>> {
+        self.aimed.lock().map(|a| a.clone()).unwrap_or_default()
+    }
+
+    /// Where it was asked to write, in the order it was asked.
+    pub(crate) fn writes(&self) -> Vec<PathBuf> {
+        self.written.lock().map(|w| w.clone()).unwrap_or_default()
+    }
+
+    /// What it was asked to prune.
+    pub(crate) fn removes(&self) -> Vec<String> {
+        self.removed.lock().map(|r| r.clone()).unwrap_or_default()
+    }
+
+    /// Both writers record the same way and answer the same script: what a test asks of
+    /// this fake is where it was told to write, never which of the two ports asked.
+    fn record(&self, dest: &Path) -> Result<(), Fault> {
+        if let Ok(mut written) = self.written.lock() {
+            written.push(dest.to_path_buf());
+        }
+        self.write.clone()
+    }
+}
+
+/// The version a test restores against unless it is about a version gap.
+pub(crate) const CURRENT: &str = "0.3.0";
+
+/// A whole-stack manifest taken against `/srv/media`, as an archive carries one.
+fn manifest_of(version: &str, schema: u32) -> Manifest {
+    let plan = backup::plan(&Grounds::carried(&paths()), &Scope::WholeStack, &[]);
+    let mut manifest = Manifest::describe(&plan, version, STAMPED, "/srv/media");
+    manifest.schema = schema;
+    manifest
+}
+
+#[async_trait]
+impl Archive for FakeArchive {
+    async fn space(&self, _dir: &Path, _items: &[Item]) -> Result<Space, Fault> {
+        self.space.clone()
+    }
+    async fn found(&self, items: &[Item]) -> Result<Vec<Found>, Fault> {
+        let look = |item: &Item| {
+            if self.absent.contains(&item.source) {
+                Found::Absent
+            } else if self.empty.contains(&item.source) {
+                Found::Empty
+            } else {
+                Found::Held
+            }
+        };
+        self.unread
+            .clone()
+            .map_or_else(|| Ok(items.iter().map(look).collect()), Err)
+    }
+    async fn write(
+        &self,
+        dest: &Path,
+        _manifest: &Manifest,
+        _items: &[Item],
+        _meter: std::sync::Arc<dyn crate::copying::Meter>,
+    ) -> Result<(), Fault> {
+        self.record(dest)
+    }
+    async fn write_files(&self, dest: &Path, _files: &[(String, String)]) -> Result<(), Fault> {
+        self.record(dest)
+    }
+    async fn existing(&self, _dir: &Path) -> Result<Vec<Existing>, Fault> {
+        self.existing.clone()
+    }
+    async fn remove(&self, _dir: &Path, name: &str) -> Result<(), Fault> {
+        remove(self, _dir, name)
+    }
+}
+
+#[async_trait]
+impl Reader for FakeArchive {
+    async fn read_manifest(&self, _src: &Path) -> Result<Manifest, Fault> {
+        self.manifest.clone()
+    }
+    async fn extract(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        _meter: std::sync::Arc<dyn crate::copying::Meter>,
+    ) -> Result<(), Fault> {
+        unpacked(self, src, targets, Box::new(|| Ok(())))
+    }
+
+    async fn extract_when(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        _meter: std::sync::Arc<dyn crate::copying::Meter>,
+        ready: crate::archive::Ready,
+    ) -> Result<(), Fault> {
+        unpacked(self, src, targets, ready)
+    }
+}
+
+/// What `archive` comes to unpacking `src` into `targets`, running `ready` once it has
+/// staged: a fault it raises before anything is moved comes before `ready`, and one it
+/// raises committing, after.
+fn unpacked(
+    archive: &FakeArchive,
+    src: &Path,
+    targets: &[(String, PathBuf)],
+    ready: crate::archive::Ready,
+) -> Result<(), Fault> {
+    if archive
+        .extract
+        .as_ref()
+        .is_err_and(|fault| !fault.committed)
+    {
+        return archive.extract.clone();
+    }
+    if let Some(spoiled) = &archive.spoiling {
+        let _ = std::fs::write(spoiled, "not a baseline");
+    }
+    ready()?;
+    if let Some(blocked) = &archive.blocking {
+        let _ = std::fs::remove_file(blocked);
+        let _ = std::fs::create_dir_all(blocked);
+    }
+    archive.commit.clone()?;
+    extract(archive, src, targets)
+}
+
+/// A context that keeps its archives in the shared layout, through `vault`.
+///
+/// The pair a capture and a restore both need, handed over the way a surface hands
+/// it over — so what a test drives is the run holding an adapter, not a function
+/// taking one.
+pub(crate) fn keeping(ctx: crate::app::Ctx, vault: &Arc<FakeArchive>) -> crate::app::Ctx {
+    ctx.with_archives(archiving(vault))
+}
+
+/// A scratch directory unique to one test, emptied first.
+///
+/// Unique per test and per process because these records land beside the environment file,
+/// and two tests sharing one directory would each be reading what the other wrote.
+pub(crate) fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
+    lemonfiber_fixtures::scratch::Scratch::named(name)
+}
+
+/// A context whose environment file is in that scratch directory, so every record a test
+/// drives lands somewhere of its own.
+///
+/// Shared rather than copied into each module that needs one: three copies of a context
+/// builder are three places for a test to be set up subtly differently from the code it is
+/// meant to be proving.
+pub(crate) fn ctx_at(name: &str) -> crate::app::Ctx {
+    let dir_scratch = scratch(name);
+    let dir = dir_scratch.to_path_buf();
+    let _ = std::fs::remove_dir_all(&dir);
+    let settings = crate::config::Settings {
+        env_file: Some(dir.join(".env")),
+        ..crate::config::Settings::default()
+    };
+    a_context()
+        .holding(dir_scratch)
+        .runner(std::sync::Arc::new(crate::test_support::Scripted(Ok(
+            crate::test_support::spoke(""),
+        ))))
+        .settings(settings)
+        .build()
+}
+
+fn remove(archive: &FakeArchive, _dir: &Path, name: &str) -> Result<(), Fault> {
+    if let Ok(mut removed) = archive.removed.lock() {
+        removed.push(name.to_owned());
+    }
+    archive.remove.clone()
+}
+
+fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> Result<(), Fault> {
+    let _ = archive
+        .extracted
+        .lock()
+        .map(|mut extracted| extracted.push(src.to_path_buf()));
+    let _ = archive
+        .aimed
+        .lock()
+        .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
+    archive.extract.clone()
+}
+
+/// The archives this fixture keeps: its paths, held by `vault`.
+pub(crate) fn archiving(vault: &Arc<FakeArchive>) -> Archiving {
+    Archiving {
+        paths: paths(),
+        vault: Arc::clone(vault) as Arc<dyn crate::archive::Vault>,
+    }
+}
+
+/// A copy started on still clocks, keeping no reading.
+pub(crate) fn unkept() -> crate::copying::Starting {
+    crate::copying::Starting::on(
+        lemonfiber_fixtures::ports::Stopped::at(STAMPED.seconds()),
+        lemonfiber_fixtures::ports::Waited::started(),
+        None,
+        None,
+    )
+}

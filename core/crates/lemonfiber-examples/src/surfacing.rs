@@ -1,0 +1,60 @@
+//! What a surface asks of the core on its own behalf: an event a service posted, the
+//! lapsed streams closed, and the log viewer's export, rehearsed so the example writes
+//! nothing.
+
+use lemonfiber_core::app::{dispatch, Command, Exporting, Surfacing};
+use lemonfiber_core::config::paths::NOTIFY_EVENTS;
+use lemonfiber_core::notify::events::{Event, Happened, Telling};
+use lemonfiber_core::ports::digest::sha256;
+
+use crate::world::World;
+use crate::Seen;
+
+/// The service the event comes from.
+const SERVICE: &str = "sonarr";
+
+/// The key that service was handed, as the example presents it.
+const PRESENTED: &str = "example-events-key";
+
+/// The two commands, each answered as the surface reads it.
+fn every_command() -> [Command; 2] {
+    [
+        Command::Surface(Surfacing::Told(Telling {
+            presented: PRESENTED.to_owned(),
+            event: Event {
+                event: Happened::Imported,
+                reference: Some("42".to_owned()),
+                name: "Arrival".to_owned(),
+                reason: None,
+                cleared: false,
+            },
+            from: None,
+        })),
+        Command::Surface(Surfacing::Untune),
+    ]
+}
+
+/// Each answer, kept.
+pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
+    let world = World::named("surfacing");
+    let keys = serde_json::json!({
+        "schema": 1,
+        "written_by": "0.0.0",
+        "keys": { SERVICE: sha256(PRESENTED) },
+    });
+    tokio::fs::write(world.root().join(NOTIFY_EVENTS), keys.to_string())
+        .await
+        .ok()?;
+    for command in every_command() {
+        let answered = dispatch(command, &world.ctx).await;
+        seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
+    }
+    let export = Command::Surface(Surfacing::Export(Exporting::Shown {
+        text: "sonarr | Grabbed an episode".to_owned(),
+        written: 1,
+    }));
+    let rehearsing = world.ctx.clone().rehearsing();
+    let exported = dispatch(export, &rehearsing).await;
+    seen.dispatched(&world, exported.map(|outcome| outcome.envelope().to_json()));
+    Some(())
+}

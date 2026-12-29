@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "client": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "device": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "last_seen": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

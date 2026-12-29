@@ -1,0 +1,65 @@
+{
+  "fields": {
+    "changes": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "choices": {
+      "type": [
+        "array[ref:PresetChoice]"
+      ],
+      "required": true
+    },
+    "customised": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "disposition": {
+      "type": [
+        "ref:Disposition"
+      ],
+      "required": true
+    },
+    "explained": {
+      "type": [
+        "anyOf(null,ref:ScoreExplained)"
+      ],
+      "required": false
+    },
+    "music": {
+      "type": [
+        "anyOf(null,ref:MusicChoice)"
+      ],
+      "required": false
+    },
+    "offered": {
+      "type": [
+        "ref:QualityOffered"
+      ],
+      "required": true
+    },
+    "overwritten": {
+      "type": [
+        "anyOf(null,ref:StackEdit)"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "sync": {
+      "type": [
+        "array[ref:QualitySync]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

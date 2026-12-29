@@ -1,0 +1,15 @@
+{
+  "fields": {},
+  "variants": [
+    "\"answered\"",
+    "\"declined\"",
+    "\"not-reached\"",
+    "\"oversized\"",
+    "\"refused\"",
+    "\"skipped\"",
+    "\"uncaptured\"",
+    "\"unexpected\"",
+    "\"unreachable\"",
+    "\"withheld\""
+  ]
+}

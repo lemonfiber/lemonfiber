@@ -1,0 +1,32 @@
+# What this repository implements, one row per requirement (OPS-R74).
+#
+# `done` means the requirement is met in full by what is here, `partial` that this
+# repository holds its part and the rest lives elsewhere, `open` that nothing here
+# meets it yet. The release gate and the no-stubs gate read this file; a pull
+# request that changes whether a requirement is met changes its row.
+#
+# Writing the adapter's key and its upstream's credential, running it as the operator,
+# and embedding this plugin in the default bundle are the core's.
+
+requirement = [
+  { id = "ARCH-R206", state = "done", evidence = ["src/jellyfin/declared.rs", "tests/integration/jellyfin/declaring.rs::the_declaration_is_one_a_guard_can_enforce", "conformance/media.serve@1/declared-answers.json"] },
+  { id = "ARCH-R417", state = "partial", evidence = ["src/jellyfin/declared.rs", "tests/integration/jellyfin/tuning.rs::both_paths_tuning_answers_are_covered_by_a_declared_live_path", "conformance/media.serve@1/declared-answers.json"] },
+  { id = "ARCH-R419", state = "partial", evidence = ["src/jellyfin/declared.rs", "conformance/media.serve@1/declared-answers.json"] },
+  { id = "ARCH-R421", state = "partial", evidence = ["src/jellyfin/tuning.rs", "tests/integration/jellyfin/tuning.rs::untuning_closes_the_live_stream_by_its_id", "tests/integration/jellyfin/tuning.rs::each_channel_is_answered_with_the_programme_on_it_now_and_its_certificate", "conformance/media.serve@1/channels-answers.json", "conformance/media.serve@1/tune-answers.json", "conformance/media.serve@1/untune-answers.json", "src/jellyfin/cors.rs", "tests/integration/jellyfin/cors.rs::exactly_the_origins_given_are_written_and_read_back", "conformance/media.serve@1/allow_origins-answers.json"] },
+  { id = "ARCH-R436", state = "partial", evidence = ["src/jellyfin/tuning.rs", "tests/integration/jellyfin/tuning.rs::each_channel_s_guide_holds_its_dated_programmes_in_the_order_they_air", "tests/integration/jellyfin/tuning.rs::the_guide_is_read_across_the_hours_asked_from_now_once_whole_and_once_as_the_member_may_watch_it", "tests/integration/jellyfin/tuning.rs::a_channel_whose_programme_on_now_the_member_s_policy_keeps_from_them_is_left_out_of_the_guide_channels_and_tune", "tests/integration/jellyfin/tuning.rs::with_nothing_known_on_now_a_member_held_to_a_policy_is_answered_no_channel_and_one_held_to_none_the_channel", "tests/integration/jellyfin/tuning.rs::on_a_channel_whose_programme_on_now_the_member_may_watch_a_later_programme_carrying_a_blocked_tag_is_left_out", "tests/integration/jellyfin/tuning.rs::an_account_live_tv_is_off_for_is_answered_no_guide", "conformance/media.serve@1/guide-answers.json"] },
+  { id = "D11-R11", state = "partial", evidence = ["src/jellyfin/tuning.rs", "tests/integration/jellyfin/tuning.rs::an_account_live_tv_is_off_for_is_answered_no_channel_and_tuned_to_nothing"] },
+  # ARCH-R499, D11-R21, D11-R22: Jellyfin's half, approving the code over Quick Connect for one account and answering whether it was, is here; asking it for the member, limiting and journaling it are the core's.
+  { id = "ARCH-R499", state = "done", evidence = ["src/jellyfin/screening.rs::async fn approved", "src/adapter.rs::MEDIA_SERVE_MINOR", "plugin.toml::media.serve@1.9", "tests/integration/jellyfin/screening.rs::a_code_jellyfin_holds_is_authorised_for_the_members_account_alone", "tests/integration/jellyfin/screening.rs::a_code_jellyfin_does_not_hold_or_let_lapse_is_answered_not_approved", "tests/integration/jellyfin/screening.rs::quick_connect_switched_off_is_answered_unsupported", "conformance/media.serve@1/approve_code-answers.json"] },
+  { id = "D11-R21", state = "done", evidence = ["src/jellyfin/screening.rs::async fn approved", "tests/integration/jellyfin/screening.rs::a_code_jellyfin_holds_is_authorised_for_the_members_account_alone", "tests/integration/jellyfin/screening.rs::quick_connect_switched_off_is_answered_unsupported"] },
+  { id = "D11-R22", state = "done", evidence = ["src/jellyfin/screening.rs::response.status == ABSENT", "tests/integration/jellyfin/screening.rs::a_server_error_is_a_failure_whether_the_code_was_authorised_already_or_jellyfin_is_broken", "tests/integration/jellyfin/screening.rs::a_code_jellyfin_does_not_hold_or_let_lapse_is_answered_not_approved", "tests/integration/jellyfin/screening.rs::a_code_shaped_like_none_a_device_shows_is_answered_not_approved_unasked", "src/shape.rs::pub fn a_code"] },
+  { id = "ARCH-R411", state = "partial", evidence = ["src/jellyfin/recounting.rs", "src/adapter.rs", "tests/integration/jellyfin/recounting.rs::with_the_webhook_plugin_running_its_one_destination_points_at_the_adapter_alone", "tests/integration/jellyfin/recounting.rs::without_the_webhook_plugin_running_jellyfin_cannot_push_and_nothing_is_changed", "conformance/media.serve@1/events-answers.json"] },
+  { id = "ARCH-R412", state = "partial", evidence = ["src/jellyfin/recounting.rs", "tests/integration/jellyfin/recounting.rs::what_followed_the_cursor_comes_oldest_first_each_with_where_it_stands", "tests/integration/jellyfin/recounting.rs::a_cursor_jellyfin_no_longer_holds_or_cannot_be_read_is_not_held"] },
+  { id = "ARCH-R1029", state = "done", evidence = ["src/jellyfin/setup.rs", "tests/integration/jellyfin/setting_up.rs::a_start_up_page_that_answers_for_jellyfin_is_unavailable", "tests/integration/jellyfin/setting_up.rs::a_jellyfin_still_starting_is_unavailable", "conformance/identity.source@1/startup_completed-answers.json"] },
+  { id = "F14-R6", state = "partial", evidence = ["src/adapter.rs", "src/adapter/tests.rs::it_speaks_both_contracts_and_names_the_release_its_recordings_were_taken_from"] },
+  { id = "F14-R15", state = "partial", evidence = ["Cargo.toml", "Dockerfile", ".github/workflows/release.yml"] },
+  { id = "F14-R27", state = "partial", evidence = ["Dockerfile", ".github/workflows/adapter.yml"] },
+  { id = "F14-R28", state = "partial", evidence = ["src/main.rs"] },
+  { id = "ARCH-R30", state = "done", evidence = ["plugin.toml::shape       = \"render\""] },
+  { id = "ARCH-R988", state = "done", evidence = ["tests/conformance.rs::every_case_the_manifest_declares_passes_the_judge_the_core_reads_recordings_with", "tests/conformance.rs::the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it"] },
+  { id = "ARCH-R1052", state = "done", evidence = ["src/jellyfin/furnishing.rs", "tests/integration/jellyfin/furnishing.rs::a_library_is_added_for_a_folder_no_library_reads_and_one_that_does_is_left_alone"] },
+]

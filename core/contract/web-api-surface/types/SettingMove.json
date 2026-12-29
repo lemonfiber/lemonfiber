@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "consequence": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "default": {
+      "type": [
+        "ref:SettingDefault"
+      ],
+      "required": true
+    },
+    "setting": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "value": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "was": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

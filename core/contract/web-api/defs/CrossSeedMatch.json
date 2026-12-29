@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One match a pass decided.",
+  "type": "object",
+  "properties": {
+    "decision": {
+      "description": "What was decided.",
+      "$ref": "MatchDecision.json"
+    },
+    "tracker": {
+      "description": "The tracker the match is on.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "tracker",
+    "decision"
+  ]
+}

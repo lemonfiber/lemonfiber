@@ -1,0 +1,129 @@
+//! What every service is doing, and what the stack amounts to.
+
+use super::super::Ctx;
+use crate::docker::{
+    condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, State,
+};
+use crate::error::{Diagnose, Problem};
+use crate::model::StatusReport;
+use crate::stack::closure::resolve;
+use crate::stack::standing::{brought, left_out};
+
+/// What every service in the named forms is doing.
+///
+/// Naming no form reports the whole stack, because "what is running" is a
+/// question about the machine rather than about a form — and an operator asking
+/// it has usually forgotten which form they started.
+pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, Box<Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(err.problem()))?;
+
+    let supported = ctx.settings.supported();
+    let whole: Vec<String> = manifest.profile_ids();
+    let profiles: Vec<String> = if forms.is_empty() {
+        whole.clone()
+    } else {
+        resolve(&manifest, forms, supported)
+            .map_err(|err| Box::new(err.problem()))?
+            .profiles
+            .into_iter()
+            .collect()
+    };
+
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|err| Box::new(err.problem()))?;
+    // Surveyed whole and narrowed after, because which forms are up is a question
+    // about every service they hold rather than about the ones asked after.
+    let halted = super::halted::load(ctx);
+    let beside = crate::app::plugins::profiled(ctx);
+    let everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    let brought = brought(&manifest, supported, &everything);
+    let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
+    let filtered = left_out(&manifest, &brought);
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
+    let marked = crate::plugin::marks(&installed);
+    let replaced = crate::wiring::replaced(
+        &manifest,
+        &installed,
+        &crate::app::targets::chosen_fillers(ctx),
+    );
+    // A service an active form's closure left out, and that is not there, is reported
+    // among what was filtered. Listing it again as absent would say it failed to start.
+    let services: Vec<_> = everything
+        .into_iter()
+        .filter(|service| profiles.contains(&service.profile))
+        .filter(|service| !replaced.contains(&service.id))
+        .filter(|service| {
+            service.state != State::Absent
+                || !(filtered.iter().any(|out| out.id == service.id)
+                    || waiting.iter().any(|held| held.service == service.id))
+        })
+        .collect();
+    let scheduled = crate::app::scheduled::standing(ctx, &installed, &containers).await;
+    let condition = with_runs(
+        if forms.is_empty() {
+            condition_of_the_stack(&services, &active_forms)
+        } else {
+            condition(&services)
+        },
+        &scheduled,
+    );
+
+    Ok(StatusReport {
+        forms: forms.to_vec(),
+        active_forms,
+        filtered,
+        waiting,
+        marked,
+        condition,
+        undeclared: undeclared_beside(&manifest, &beside, &containers, &halted)
+            .into_iter()
+            .filter(|stranger| !scheduled.iter().any(|one| one.id == stranger.id))
+            .collect(),
+        services,
+        scheduled,
+        disturbs: crate::model::Disturbances::all(ctx.patience),
+    })
+}
+
+/// The forms whose every service the engine reports up, or none where it cannot be asked.
+pub(crate) async fn active(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<String> {
+    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
+        return Vec::new();
+    };
+    let supported = ctx.settings.supported();
+    let surveyed = survey_beside(
+        manifest,
+        &crate::app::plugins::profiled(ctx),
+        &manifest.profile_ids::<Vec<String>>(),
+        &containers,
+        &super::halted::load(ctx),
+        supported,
+    );
+    brought(manifest, supported, &surveyed)
+        .into_iter()
+        .map(|(form, _)| form)
+        .collect()
+}
+
+/// `read`, degraded where it reads running and a run-and-exit service's last run failed.
+fn with_runs(read: Condition, scheduled: &[crate::model::ScheduledService]) -> Condition {
+    match read {
+        Condition::Active | Condition::Partial if scheduled.iter().any(|one| !one.healthy()) => {
+            Condition::Degraded
+        }
+        read => read,
+    }
+}
+
+#[cfg(test)]
+mod tests;

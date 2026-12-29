@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What is asked, and where.\n\nA method, a path and one media type, and on a plugin's own proof the headers it names\nfrom [`NAMED_HEADERS`]. A service that answers XML unless a caller asks for JSON cannot\nsatisfy a capability whose probe requires a JSON assertion, so `accept` asks for one\nrepresentation: Plex answers `text/xml` at every path unless the request carries\n`Accept: application/json`.\n\n**The headers a proof may send are a closed list, and the difference is the point.**\nA probe declares who it is asked as, and `none` on every `guarded` probe means what it\nsays because nothing can be presented. A service may name its credential header\nwhatever it likes, so no list of refused names could ever be closed; a list of allowed\nnames is, each a header the core has read as carrying no credential. A claim probe and\na contributed check carry none, and a value shaped like a secret is refused.",
+  "type": "object",
+  "properties": {
+    "accept": {
+      "description": "The one representation the answer is asked for, as a media type.\n\nAbsent where the service needs no asking, which is most of them.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "headers": {
+      "description": "Each header a proof sends, by its name, to its value: a name from the closed list\nthe core holds, `Target-URL` alone, and a value shaped like no secret. A proof\nalone may carry any.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "method": {
+      "description": "The HTTP method.",
+      "type": "string"
+    },
+    "path": {
+      "description": "The path on the service being asked.",
+      "type": "string"
+    },
+    "varies": {
+      "description": "Each place in the answer whose value the service makes afresh on every run, a JSON\nPointer into its JSON, to the RE2 shape the whole value there is held to wherever a\nrecording is taken again. Never sent.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "method",
+    "path"
+  ]
+}

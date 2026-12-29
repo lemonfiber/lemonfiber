@@ -1,0 +1,212 @@
+//! What to send somebody, and the one thing they should know before they accept.
+//!
+//! The shape is the answer first: who it is for, then the single address to pass
+//! on. An operator reading only the first two lines has everything they need to
+//! send the message.
+//!
+//! The codes beneath it are the join link, the same address and the decline address
+//! again, each for a camera. Somebody being invited is usually holding the phone they
+//! will watch on, and typing an address and then a password on a phone keyboard is
+//! exactly the friction that makes people give up before they start.
+
+use lemonfiber_core::app::Outcome;
+use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked};
+
+use super::{qr, Lines};
+
+// Where a device handed that address stands: the same address and the same code,
+// asked about again once somebody has it.
+mod handoff;
+
+use handoff::handoff;
+
+/// The invitation offered, or where a device handed its address stands.
+pub(super) fn offered(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Invitation(report) => invitation(report),
+        Outcome::Handoff(report) => handoff(report),
+        _ => Lines::default(),
+    }
+}
+
+/// What an operator is told after offering somebody an account.
+fn invitation(report: &Invitation) -> Lines {
+    let mut lines = Lines::default();
+    if report.rehearsed {
+        // First, because everything under it reads as an account that exists.
+        lines.put("Nothing was made. This is what the invitation would say:".to_owned());
+    }
+    lines.put(match report.standing {
+        InvitationStanding::Made => format!(
+            "{} can sign in — unclaimed until they set a password, and it lapses in {} hours",
+            report.name, report.hours
+        ),
+        InvitationStanding::Waiting => format!(
+            "{} was already invited and it still stands, so here is that message again",
+            report.name
+        ),
+        InvitationStanding::Joined => format!("{} is already in the house", report.name),
+        // Said as what stopped working and what is at stake, because both are things
+        // the operator is about to be asked. The window is the same one an offer has,
+        // counted from the reset — and what happens at the end of it is to an account
+        // somebody has watched on, so this is the one place the consequence is spelled
+        // out rather than left to the word "lapses".
+        InvitationStanding::Reset => format!(
+            "{}'s old password no longer works — they set a new one next time they sign \
+             in, within {} hours or the account is switched off until you reissue it",
+            report.name, report.hours
+        ),
+    });
+    lines.put(format!("  {}", report.address));
+    lines.put(HOME_ONLY.to_owned());
+    if let Some(caution) = &report.caution {
+        lines.put(format!("  {caution}"));
+    }
+    if let Some(join) = &report.join {
+        lines.put("  With the app, they open this instead:".to_owned());
+        lines.put(format!("  {join}"));
+    }
+    if let Some(unjoinable) = &report.unjoinable {
+        lines.put(format!("  {unjoinable}"));
+    }
+    if let Some(decline) = &report.decline {
+        lines.put("  If they would rather not, they can decline it here:".to_owned());
+        lines.put(format!("  {decline}"));
+    }
+    if let Some(applied) = &report.applied {
+        granted(&mut lines, applied);
+    }
+
+    if let Some(join) = &report.join {
+        qr::labelled(
+            &mut lines,
+            "To open it in the app, point their phone's camera at this:",
+            join,
+        );
+    }
+    qr::labelled(
+        &mut lines,
+        "To sign in from a browser, this:",
+        &report.address,
+    );
+    if let Some(decline) = &report.decline {
+        qr::labelled(&mut lines, "To decline it, this:", decline);
+    }
+
+    if report.standing == InvitationStanding::Joined {
+        return footer(lines, report);
+    }
+
+    lines.spaced(format!(
+        "Tell them to sign in as `{}`. They will be asked to set a password.",
+        report.name
+    ));
+
+    // Said here because here is where somebody is being asked to join. Telling them
+    // afterwards is telling them once they have already put their watching on a
+    // machine somebody else administers.
+    lines.put(WATCHED.to_owned());
+
+    footer(lines, report)
+}
+
+/// What is left to say once the invitation itself has been said.
+///
+/// Both paths through this view end here — the one for somebody already in the house
+/// as much as the one for a new account — so anything owed at the end is owed on
+/// both, and there is one place it can be forgotten from rather than two.
+fn footer(mut lines: Lines, report: &Invitation) -> Lines {
+    // Said only where it is not the ordinary case. A member the request service
+    // already knows about needs no line about it; one it does not is the partial
+    // state, and the operator's next question is whether they must do anything.
+    if report.linked == Linked::NotYet {
+        lines.spaced(NOT_ASKING_YET.to_owned());
+    }
+    withdrawals(lines, report)
+}
+
+/// What the invitation lets them watch and ask for, where it set anything.
+fn granted(lines: &mut Lines, applied: &Applied) {
+    let mut watching = vec![if applied.libraries.is_empty() {
+        "every library".to_owned()
+    } else {
+        applied.libraries.join(", ")
+    }];
+    watching.extend(applied.limit.clone());
+    watching.push(super::trace::unrated(applied.unrated).to_owned());
+    lines.spaced(format!("They may watch: {}", watching.join("; ")));
+    match (applied.asking, applied.requesting) {
+        (Some(policy), _) => lines.put(format!("What they ask for: {}", policy.means())),
+        (None, Linked::NotYet) => lines.put(NOT_HELD.to_owned()),
+        (None, Linked::Made | Linked::NotTried) => {}
+    }
+    lines.put(format!("  {}", applied.filtering));
+}
+
+/// Said where the request service could not be told to hold what a narrowed member
+/// asks for.
+const NOT_HELD: &str = "What they ask for: the request service could not be told to \
+    hold it for you, so it may arrive without anybody saying yes first.";
+
+/// What the sweep took back on the way past, where it took anything.
+fn withdrawals(mut lines: Lines, report: &Invitation) -> Lines {
+    let said = [
+        (
+            &report.withdrawn,
+            "Nobody claimed these in time, so they would be withdrawn:",
+            "Nobody claimed these in time, so they have been withdrawn:",
+        ),
+        (
+            &report.suspended,
+            "Nobody claimed these again in time, so they would be switched off and kept \
+             for you to reissue:",
+            "Nobody claimed these again in time, so they have been switched off and kept \
+             for you to reissue:",
+        ),
+    ];
+    for (names, would, did) in said {
+        if names.is_empty() {
+            continue;
+        }
+        lines.spaced(if report.rehearsed { would } else { did });
+        for name in names {
+            lines.put(format!("  {name}"));
+        }
+    }
+    lines
+}
+
+/// Said where the account was made and the request service has not taken them up: it could
+/// not be reached, or it was asked and did not make their account.
+///
+/// **The invitation is not held back for this.** The account somebody watches with is
+/// on the media server and stands from the moment it is made — nothing has to be
+/// running for them to claim it. Being able to *ask* for something is a second account
+/// on a second service, and that one being down is worth a sentence rather than a
+/// refusal.
+///
+/// It says there is nothing to undo, because the obvious fear on reading this is that
+/// half a thing was made and somebody must go and tidy it up.
+const NOT_ASKING_YET: &str = "The request service has not taken them up, so they can \
+    watch but cannot ask for anything yet. Nothing is half-made and nothing needs \
+    undoing — invite them again and it is asked once more.";
+
+/// Where the address works, said beside the address rather than under it.
+///
+/// The stack is published to the home network and nowhere else. An address that
+/// opens nothing from a phone on mobile data is not broken — it is being asked
+/// from the wrong place, and somebody who was not told that reads a working
+/// invitation as a dead link and gives up without saying so.
+const HOME_ONLY: &str = "  It opens on the home network only, not from outside the house.";
+
+/// What the household is owed before they accept.
+///
+/// The operator of this stack can see what everybody watches — the media server
+/// keeps that and shows it to whoever administers it. Said plainly and without
+/// softening: somebody deciding whether to accept an account is entitled to know
+/// what accepting it means, and a sentence they have to go looking for is one they
+/// will not find.
+const WATCHED: &str = "  Tell them too: whoever runs this server can see what they watch and when.";
+
+#[cfg(test)]
+mod tests;

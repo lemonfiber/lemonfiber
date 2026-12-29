@@ -1,0 +1,24 @@
+{
+  "lemonfiber": "e0aa8f189afa2364a10b9d17ada3425b57330748",
+  "against": "recordings",
+  "proofs": [
+    {
+      "id": "jellyfin.identifies",
+      "kind": "proof",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "id": "jellyfin.guarded",
+      "kind": "proof",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "id": "jellyfin.catalogue-guarded",
+      "kind": "proof",
+      "outcome": "passed",
+      "detail": ""
+    }
+  ]
+}

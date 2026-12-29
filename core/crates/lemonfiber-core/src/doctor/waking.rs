@@ -1,0 +1,283 @@
+//! Whether each command this machine keeps running still does its work, and whether the
+//! stack came back after the last restart.
+//!
+//! One finding for each command that is installed, and none for one that is not: nobody
+//! asked for that one. Not running is said before late, so a command is warned about once.
+
+use async_trait::async_trait;
+
+use super::{Category, Check, Finding, Reported, Verdict};
+use crate::app::command::{Hostable, HOSTABLE};
+use crate::app::hosting::judging::{judged, Judged};
+use crate::app::hosting::{meant_to_end, settled};
+use crate::app::{boot, Ctx};
+use crate::error::codes::host::{BOOT_NOT_BACK, JOB_NOT_RUNNING, JOB_NOT_WAKING};
+use crate::error::{Problem, Remedy};
+use crate::model::{BootOutcome, BootReport, HostedWakes, Hosting, WakesState};
+use crate::ports::docker::Lifecycle;
+
+/// What the id of each job's finding begins with, before the job's own name.
+pub(super) const HOSTED: &str = "hosting";
+
+/// The heading an operator reads a job's finding under.
+const TITLE: &str = "What this machine keeps running does its work";
+
+/// The heading an operator reads the stack's return under.
+const RETURNED: &str = "The stack came back after the last restart";
+
+/// Asks the machine about each command it keeps running.
+pub(crate) struct WakingCheck {
+    /// The machine asked.
+    ctx: Ctx,
+}
+
+impl WakingCheck {
+    /// A check of the machine `ctx` is.
+    #[must_use]
+    pub(crate) const fn new(ctx: Ctx) -> Self {
+        Self { ctx }
+    }
+}
+
+#[async_trait]
+impl Check for WakingCheck {
+    fn category(&self) -> Category {
+        Category::Services
+    }
+
+    async fn run(&self) -> Vec<Finding> {
+        kept_running(&self.ctx).await
+    }
+
+    fn reports(&self) -> Option<Reported> {
+        Some(bundled(HOSTED))
+    }
+}
+
+/// Asks the machine whether the stack came back after its last restart.
+pub(crate) struct ReturnCheck {
+    /// The machine asked.
+    ctx: Ctx,
+}
+
+impl ReturnCheck {
+    /// A check of the machine `ctx` is.
+    #[must_use]
+    pub(crate) const fn new(ctx: Ctx) -> Self {
+        Self { ctx }
+    }
+}
+
+#[async_trait]
+impl Check for ReturnCheck {
+    fn category(&self) -> Category {
+        Category::Services
+    }
+
+    async fn run(&self) -> Vec<Finding> {
+        brought_back(&self.ctx).await
+    }
+
+    fn reports(&self) -> Option<Reported> {
+        Some(bundled(boot::CHECK))
+    }
+}
+
+/// One finding for each installed command that wakes on a rhythm.
+async fn kept_running(ctx: &Ctx) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for what in HOSTABLE {
+        if let Some(hosting) = installed(ctx, what).await {
+            found.extend(finding(ctx, what, hosting).await);
+        }
+    }
+    found
+}
+
+/// The finding about the stack's return, where the start at boot is installed.
+async fn brought_back(ctx: &Ctx) -> Vec<Finding> {
+    let Some(hosting) = installed(ctx, Hostable::Boot).await else {
+        return Vec::new();
+    };
+    let verdict = if matches!(hosting, Hosting::Orphaned) {
+        Verdict::Warn(not_running(Hostable::Boot))
+    } else {
+        returned(ctx, hosting).await
+    };
+    vec![Finding::in_category(
+        Category::Services,
+        boot::CHECK,
+        RETURNED,
+        verdict,
+    )]
+}
+
+/// What a bundled check about no one service reports against.
+fn bundled(check: &str) -> Reported {
+    Reported {
+        check: check.to_owned(),
+        service: None,
+        origin: crate::origin::Origin::Bundled,
+    }
+}
+
+/// How `what` stands with this machine, where it is installed.
+async fn installed(ctx: &Ctx, what: Hostable) -> Option<Hosting> {
+    let held = ctx.seams.hosting.standing(what.name()).await.ok()?;
+    Some(settled(&held)).filter(|hosting| hosting.installed())
+}
+
+/// What `what`, installed and standing as `hosting`, comes to, where it wakes on a rhythm.
+async fn finding(ctx: &Ctx, what: Hostable, hosting: Hosting) -> Option<Finding> {
+    let judged = judged(ctx, what).await?;
+    let ended = matches!(hosting, Hosting::Stopped | Hosting::Orphaned);
+    let verdict = if ended && meant_to_end(ctx, what) {
+        Verdict::Pass {
+            note: Some("no period is arranged for requests, so the clock has ended".to_owned()),
+        }
+    } else if ended {
+        Verdict::Warn(explained(not_running(what), &judged.wakes))
+    } else {
+        waking(what, &judged)
+    };
+    Some(Finding::in_category(
+        Category::Services,
+        &format!("{HOSTED}.{}", what.name()),
+        TITLE,
+        verdict,
+    ))
+}
+
+/// What a running command's wakes come to.
+fn waking(what: Hostable, judged: &Judged) -> Verdict {
+    let since = since(&judged.wakes);
+    match judged.wakes.state {
+        WakesState::OnTime => Verdict::Pass {
+            note: Some(format!("{} {since}", what.name())),
+        },
+        WakesState::Late => Verdict::Warn(explained(
+            Problem::new(
+                JOB_NOT_WAKING,
+                format!("{} has stopped doing its work: it {since}", what.name()),
+                costs(what),
+                again(what, "Stop it and start it again"),
+            ),
+            &judged.wakes,
+        )),
+        WakesState::Unknown => Verdict::Unverified {
+            reason: format!(
+                "whether {} still does its work is not known: {}",
+                what.name(),
+                judged.unknown.as_deref().unwrap_or_default()
+            ),
+            remedy: again(what, "Stop it and start it again, then check again"),
+        },
+    }
+}
+
+/// What an installed command that is not running comes to.
+fn not_running(what: Hostable) -> Problem {
+    Problem::new(
+        JOB_NOT_RUNNING,
+        format!("{} is installed and is not running", what.name()),
+        costs(what),
+        again(what, "Start it again"),
+    )
+}
+
+/// What nobody gets while `what` does not do its work.
+fn costs(what: Hostable) -> String {
+    format!(
+        "This machine is asked to keep it running because it {}. That is not being done now.",
+        what.guarantees()
+    )
+}
+
+/// The remedy that installs `what` again, which starts it whatever it was doing.
+fn again(what: Hostable, action: &str) -> Remedy {
+    Remedy::new(action).with_detail(format!("lemonfiber hosting install {}", what.name()))
+}
+
+/// When a job last completed a wake, or since when it has not.
+fn since(wakes: &HostedWakes) -> String {
+    match (wakes.last_completed, wakes.started) {
+        (Some(at), _) => format!("last did it at {}", at.said()),
+        (None, Some(at)) => format!("has not done it since it started at {}", at.said()),
+        (None, None) => "has not said that it did it".to_owned(),
+    }
+}
+
+/// `problem`, with why the last wake came to nothing where that is kept.
+fn explained(problem: Problem, wakes: &HostedWakes) -> Problem {
+    match &wakes.missed {
+        Some(missed) => problem.with_detail(missed.why.clone()),
+        None => problem,
+    }
+}
+
+/// What the stack's return after the last restart comes to.
+async fn returned(ctx: &Ctx, hosting: Hosting) -> Verdict {
+    if matches!(hosting, Hosting::Hosted) {
+        return Verdict::Pass {
+            note: Some("the stack is being brought back now".to_owned()),
+        };
+    }
+    match boot::booted(ctx).await {
+        Err(problem) => unknown(&problem.summary),
+        Ok(report) if report.booted_at.is_none() => {
+            unknown("this machine does not say when it last started")
+        }
+        Ok(report) => match failed(&report) {
+            Some(why) if !up(ctx, &report).await => Verdict::Warn(
+                Problem::declared(
+                    BOOT_NOT_BACK,
+                    "The stack did not come back after this machine last restarted",
+                )
+                .with_detail(why)
+                .or_try(Remedy::new("Start it now").with_detail("lemonfiber up")),
+            ),
+            _ => Verdict::Pass { note: None },
+        },
+    }
+}
+
+/// The verdict where what became of the last restart is not known.
+fn unknown(why: &str) -> Verdict {
+    Verdict::Unverified {
+        reason: format!("whether the stack came back after the last restart is not known: {why}"),
+        remedy: Remedy::new("See what is running").with_detail("lemonfiber ps"),
+    }
+}
+
+/// Why the stack did not come back after the last restart, or nothing where it did or was
+/// not to.
+fn failed(report: &BootReport) -> Option<String> {
+    match (&report.verified, &report.declined) {
+        (Some(verified), _) => (verified.outcome != BootOutcome::Passed)
+            .then(|| verified.said.clone().unwrap_or_default()),
+        (None, Some(why)) => (why == boot::ENGINE_NEVER_CAME).then(|| why.clone()),
+        (None, None) => Some("nothing tried to start it".to_owned()),
+    }
+}
+
+/// Whether what had not come back then runs now: each service named then, or any at all
+/// where none was.
+async fn up(ctx: &Ctx, report: &BootReport) -> bool {
+    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
+        return false;
+    };
+    let runs = |service: &str| {
+        containers
+            .iter()
+            .any(|one| one.service == service && one.lifecycle == Lifecycle::Running)
+    };
+    match report.verified.as_ref().map(|verified| &verified.not_back) {
+        Some(missing) if !missing.is_empty() => missing.iter().all(|service| runs(service)),
+        _ => containers
+            .iter()
+            .any(|one| one.lifecycle == Lifecycle::Running),
+    }
+}
+
+#[cfg(test)]
+mod tests;

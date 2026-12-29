@@ -1,0 +1,10 @@
+{
+  "fields": {},
+  "variants": [
+    "\"at-cutoff\"",
+    "\"below-minimum\"",
+    "\"taken\"",
+    "\"unknown\"",
+    "\"unprofiled\""
+  ]
+}

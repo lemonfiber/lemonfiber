@@ -1,0 +1,271 @@
+{
+  "post": {
+    "operationId": "downloading",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "TitleKind": {
+                "description": "What kind of title a curator files, a member asks for and a media server holds: a\nseries, a film, music, books, a comic, an audiobook or a podcast.",
+                "oneOf": [
+                  {
+                    "const": "tv",
+                    "description": "A series.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "movies",
+                    "description": "A film.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "music",
+                    "description": "An album, or a whole artist asked for.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "books",
+                    "description": "A book, or a whole author or series of books asked for.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "comics",
+                    "description": "A comic, or a whole series of comics.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "audiobooks",
+                    "description": "An audiobook.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "podcasts",
+                    "description": "A podcast.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/TitleKind",
+                "description": "The port's `kind`."
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
+                "DownloadState": {
+                  "description": "Where one download stands.",
+                  "oneOf": [
+                    {
+                      "const": "queued",
+                      "description": "Waiting for the client to start it.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "paused",
+                      "description": "Held by the client.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "downloading",
+                      "description": "Coming down now.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "completed",
+                      "description": "Down, and being filed.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "warning",
+                      "description": "Not progressing, as the curator tracks it.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "failed",
+                      "description": "Given up on.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "DownloadedEpisode": {
+                  "additionalProperties": false,
+                  "description": "The episode one download is for.",
+                  "properties": {
+                    "number": {
+                      "description": "Its number in that season.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "season": {
+                      "description": "The season it is in.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "title": {
+                      "description": "What it is called.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "season",
+                    "number",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "Downloading": {
+                  "additionalProperties": false,
+                  "description": "One download a curator is tracking for a title it holds.",
+                  "properties": {
+                    "bytes": {
+                      "description": "Its size, in bytes.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "download_id": {
+                      "description": "The download client's own id for it, where the curator knows one.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "episode": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/DownloadedEpisode"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The episode it is for, where it is for one."
+                    },
+                    "expected": {
+                      "description": "When it is expected to complete, in seconds since the Unix epoch, where the client\nsays.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "left": {
+                      "description": "What is left of it, in bytes.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "queued": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/CuratorId"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The curator's id for its queue entry, the id `unqueue` takes, from minor 3.",
+                      "x-lemonfiber-since": 3
+                    },
+                    "release": {
+                      "description": "The release's name.",
+                      "type": "string"
+                    },
+                    "state": {
+                      "$ref": "#/$defs/DownloadState",
+                      "description": "Where it stands."
+                    },
+                    "title_id": {
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The curator's own id for the title."
+                    }
+                  },
+                  "required": [
+                    "title_id",
+                    "release",
+                    "bytes",
+                    "left",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/Downloading"
+              },
+              "title": "Array_of_Downloading",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether an announce channel is connected.",
+  "oneOf": [
+    {
+      "description": "Connected.",
+      "type": "string",
+      "const": "connected"
+    },
+    {
+      "description": "Not connected.",
+      "type": "string",
+      "const": "disconnected"
+    }
+  ]
+}

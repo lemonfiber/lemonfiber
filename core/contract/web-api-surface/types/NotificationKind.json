@@ -1,0 +1,12 @@
+{
+  "fields": {},
+  "variants": [
+    "\"backup\"",
+    "\"completion\"",
+    "\"member\"",
+    "\"problem\"",
+    "\"ready\"",
+    "\"request\"",
+    "\"update\""
+  ]
+}

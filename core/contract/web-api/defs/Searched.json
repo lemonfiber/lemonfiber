@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What asking a cross-seed pass came to.",
+  "oneOf": [
+    {
+      "description": "A pass started.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "started"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "A pass was already running, so none started.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "busy"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "The tool did not start one.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unanswered"
+        },
+        "why": {
+          "description": "Why, in the tool's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "why"
+      ]
+    }
+  ]
+}

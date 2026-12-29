@@ -1,0 +1,65 @@
+{
+  "fields": {
+    "curator": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "cutoff": {
+      "type": [
+        "integer|null/int32"
+      ],
+      "required": false
+    },
+    "formats": {
+      "type": [
+        "array[ref:FormatContribution]"
+      ],
+      "required": true
+    },
+    "media_type": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "minimum": {
+      "type": [
+        "integer|null/int32"
+      ],
+      "required": false
+    },
+    "profile": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "release": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "standing": {
+      "type": [
+        "ref:ScoreStanding"
+      ],
+      "required": true
+    },
+    "total": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

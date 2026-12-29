@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "fetched": {
+      "type": [
+        "array[ref:ItemFetched]"
+      ],
+      "required": false
+    },
+    "finder": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "languages": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "missing": {
+      "type": [
+        "array[ref:MissingSubtitles]"
+      ],
+      "required": true
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
+    "providers": {
+      "type": [
+        "array[ref:SubtitleProviderRead]"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:SubtitlesState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

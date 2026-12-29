@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "keys": {
+      "type": [
+        "array[ref:ListedDeviceKey]"
+      ],
+      "required": true
+    },
+    "metadata": {
+      "type": [
+        "anyOf(null,ref:DeviceKeyMetadata)"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "revoked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

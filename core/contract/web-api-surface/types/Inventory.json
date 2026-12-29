@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "granted": {
+      "type": [
+        "anyOf(null,ref:CredentialGiven)"
+      ],
+      "required": false
+    },
+    "grants": {
+      "type": [
+        "array[ref:CredentialGranted]"
+      ],
+      "required": true
+    },
+    "held": {
+      "type": [
+        "array[ref:CredentialHeld]"
+      ],
+      "required": true
+    },
+    "protection": {
+      "type": [
+        "ref:Protection"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "revealed": {
+      "type": [
+        "anyOf(null,ref:Revealed)"
+      ],
+      "required": false
+    },
+    "revoked": {
+      "type": [
+        "anyOf(null,ref:CredentialRevoked)"
+      ],
+      "required": false
+    },
+    "rotated": {
+      "type": [
+        "anyOf(null,ref:Rotation)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

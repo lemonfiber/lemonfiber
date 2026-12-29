@@ -1,0 +1,18 @@
+{
+  "Id": "fc5f8ea1254865829ca2c9099ed49126",
+  "Name": "Sintel",
+  "Type": "Movie",
+  "IsFolder": false,
+  "ProductionYear": 2010,
+  "ProviderIds": {
+    "Tmdb": "45745",
+    "Imdb": "tt1727587"
+  },
+  "ImageTags": {
+    "Primary": "6648bf1468314a6518cb19c26cce3404",
+    "Logo": "ed9ed250d432677ac9fdd018624f6c69"
+  },
+  "BackdropImageTags": [
+    "4f6ac96e2c8cb7ca3192e5ae825ec82a"
+  ]
+}

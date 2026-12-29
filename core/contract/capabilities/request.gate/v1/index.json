@@ -1,0 +1,34 @@
+{
+  "capability": "request.gate",
+  "files": [
+    {
+      "path": "request.gate/v1/openapi.json",
+      "sha256": "88ba752fb9d876d10368c4cdc957b119d0b1ce5fb66a515fadd29d1ba71c8fa9"
+    },
+    {
+      "path": "request.gate/v1/operations/admit.json",
+      "sha256": "a41a25cf1facb8b4763ecddb169585de515068b49d456095d11643e6ca2b03be"
+    },
+    {
+      "path": "request.gate/v1/operations/admitted.json",
+      "sha256": "0f5569f3faebfdcdc34c72fe4990443fc8a0386976737066eafe08715c09e2e0"
+    },
+    {
+      "path": "request.gate/v1/operations/admit_tokens.json",
+      "sha256": "95a00a7553e541d5ea852a947e894454042426c341796d76b868984833dc30c3"
+    },
+    {
+      "path": "request.gate/v1/operations/record.json",
+      "sha256": "29f108b9123f91686636b505ae3561dda7823a15c64d6377b673707aa33e92ba"
+    },
+    {
+      "path": "request.gate/v1/holds.json",
+      "sha256": "f8a849bc6a23fc578a0210564cbf787af88423c8ec66420f9815653b9628d881"
+    },
+    {
+      "path": "request.gate/v1/conformance.json",
+      "sha256": "b001a9fb21fb6c501511544c06a1f03e4cadfe25efe3fecabfea97213a139837"
+    }
+  ],
+  "major": 1
+}

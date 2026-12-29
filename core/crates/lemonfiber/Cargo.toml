@@ -1,0 +1,114 @@
+[package]
+name = "lemonfiber"
+version.workspace = true
+license-file = "LICENSE"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Orchestrates a fully open-source, self-hosted media stack"
+homepage = "https://lemonfiber.app"
+
+# The binary is not published to crates.io (`publish = false`), but it IS the
+# artifact every release ships. `dist = true` tells cargo-dist to build and
+# distribute it despite that — without it dist sees no distributable package.
+[package.metadata.dist]
+dist = true
+
+[[bin]]
+name = "lemonfiber"
+path = "src/main.rs"
+
+[build-dependencies]
+# Reading the wire version the embedded app and the contract each declare.
+serde_json = { workspace = true }
+# Walking the embedded app as the frontend walks a directory it serves.
+lemonfiber-platform = { workspace = true }
+
+[dependencies]
+lemonfiber-adapters = { workspace = true }
+# The stack the bundle declares, carried whole.
+lemonfiber-bundled = { workspace = true }
+lemonfiber-core = { workspace = true }
+# The wording the core shares, the codes and plurals its problems are told in, and
+# the ports' own helpers, named where they live rather than through the core.
+lemonfiber-error = { workspace = true }
+lemonfiber-ports = { workspace = true }
+lemonfiber-words = { workspace = true }
+# The endpoints and the app the web surface serves. Only this crate starts a
+# server; the core cannot, and the api crate does not choose an address.
+lemonfiber-api = { workspace = true }
+# Whether what answers at an address presents this machine's own certificate.
+lemonfiber-pinned = { workspace = true }
+# The archive and the directory it is kept in, made private to their owner.
+lemonfiber-platform = { workspace = true }
+axum = { workspace = true }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
+# Each request on a connection carries where it came from and a deadline for its
+# body, set by wrapping the router per connection.
+http-body = { workspace = true }
+tower = { workspace = true, features = ["util"] }
+# Serving the web surface encrypted, when it is asked to be, with the certificate the
+# core keeps. Nothing turns it on by default.
+rustls = { workspace = true }
+tokio-rustls = { workspace = true }
+clap = { workspace = true }
+etcetera = { workspace = true }
+include_dir = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "io-util", "time"] }
+async-trait = { workspace = true }
+rpassword = { workspace = true }
+qrcodegen = { workspace = true }
+flate2 = { workspace = true }
+tar = { workspace = true }
+sysinfo = { workspace = true }
+# Reading and writing the manifest that rides inside a backup archive. The type and
+# its derives live in the core; this only turns it to and from the bytes tar stores.
+serde = { workspace = true }
+serde_json = { workspace = true }
+ratatui = { workspace = true }
+
+[dev-dependencies]
+# Asking a substitute's adapter over its contract as the core asks it.
+lemonfiber-contract = { workspace = true }
+lemonfiber-error = { workspace = true, features = ["testing"] }
+# The fakes the ports are driven through, shared with every other crate's tests
+# rather than written again here.
+lemonfiber-fixtures = { workspace = true }
+lemonfiber-testing = { workspace = true }
+# A fresh nonce for each item pass a test seals.
+ring = { workspace = true }
+# The parts the bundle pins and where their copies are, which the carried tree is
+# held to.
+lemonfiber-bundle = { workspace = true }
+# Reading the embedded stack's own declaration of itself.
+lemonfiber-manifest = { workspace = true }
+# Moving the clock a serving surface looks at the policy on, so a test proves the
+# looking rather than waiting for it. The feature is a test one and is declared here
+# rather than beside the runtime, so nothing shipped can reach it.
+tokio = { workspace = true, features = ["test-util"] }
+# Reading the two declarations the privacy guards check against each other — the
+# resolved dependency graph in `Cargo.lock`, and cargo-deny's ban list. Both are
+# TOML, and a hand-rolled reader for either would be a second opinion about what
+# they say. Already in the tree via the manifest parser.
+toml = { workspace = true }
+# The pins the substitutes job reads, read as the arms they declare.
+serde = { workspace = true }
+# Signing in to a substitute's upstream as the administrator lemonfiber minted for it,
+# where the operator's own tools would give it a site. Already in the tree via the core.
+base64 = { workspace = true }
+# A household member's request in a live arm, sent through the web API as a member's
+# program sends it.
+lemonfiber-sdk = { git = "https://github.com/lemonfiber/sdk-rust", rev = "92bc56f630faf81cfe314882bacbd5e3568fffc3" }
+# Reading the NAS templates, which are Compose files, so what each one runs and mounts
+# is checked as a document rather than matched as text. Already in the tree via the
+# core's reading of the stack.
+serde_norway = { workspace = true }
+# The architecture checks: the syntax tree they read the code as, and the lexer the
+# comment rules read comments with.
+syn = { workspace = true }
+rustc_lexer = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,95 @@
+{
+  "fields": {
+    "agreement": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "applied": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
+    "deferred": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": true
+    },
+    "regenerates": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "settings": {
+      "type": [
+        "array[ref:SettingMove]"
+      ],
+      "required": true
+    },
+    "starts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
+    "unrestarted": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": true
+    },
+    "waiting": {
+      "type": [
+        "array[ref:Waiting]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,520 @@
+//! Wiring the stack's services to each other, idempotently.
+//!
+//! Each connection reads a credential and writes it where another service needs it, and
+//! the accounts a service starts without are made here. The orchestration lives here so
+//! [`crate::app::dispatch`] stays a table of one-line calls rather than carrying the whole
+//! graph.
+
+use std::path::Path;
+
+use crate::app::targets::project_directory;
+use crate::app::Ctx;
+use crate::error::{Diagnose, Problem};
+use crate::listener::Drawing;
+
+mod again;
+mod aggregators;
+mod applications;
+mod automating;
+mod baseline;
+mod clients;
+mod curating;
+mod extraction;
+mod filing;
+// What one service asking for what another fills comes to, by what each speaks.
+mod connecting;
+// The media server's cross-origin allow-list, held to the front door's origin on every
+// pass.
+mod cors;
+mod crossing;
+mod proxies;
+// The household's routes through the proxy.
+mod fronting;
+mod furnishing;
+// The decline service's own media-server key, minted for it alone.
+pub(crate) mod decline;
+pub(crate) mod encrypting;
+mod enveloping;
+mod fulfilment;
+// The request gate's routes, and the key it holds for the media server.
+pub(crate) mod gate;
+// The media server keys minted for the services lemonfiber builds.
+mod keys;
+mod managing;
+mod minted;
+pub(crate) mod owning;
+pub(crate) mod provider;
+mod published;
+mod quality;
+mod recounting;
+mod rendering;
+pub(crate) mod replacing;
+pub(crate) mod request_keys;
+mod showing;
+mod subtitles;
+mod taken_back;
+pub(crate) mod unconnected;
+pub(crate) use unconnected::seeded;
+// The outside watcher's monitors, one under lemonfiber's own tag for each thing it covers.
+mod watching;
+// The request service's connection to the media server, held at the request gate's route
+// to it.
+mod linking;
+mod listening;
+// The request service linked to Plex in the mode PLEX_LINK_MODE names.
+mod handing;
+mod plex_linking;
+// The request gate's tokens, one per route, held raw by the request service alone.
+pub(crate) mod tokens;
+use fulfilment::{fulfilling, seed_fulfilment_targets};
+pub(crate) mod identity;
+mod reset;
+mod restarting;
+mod routing_out;
+mod securing;
+mod solvers;
+pub(crate) mod sourcing;
+mod withholding;
+
+use applications::{seed_applications, skipped};
+use baseline::{escalate_broken_roots, wanted_roots, DATA_ROOT, SCHEMA_VERSION_FIELD};
+use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
+// Reached by reconfiguration as well as by seeding: what the curators that file media
+// are, and the record of what lemonfiber last wrote. One answer to each, rather than a
+// second reader beside this one that could disagree with it.
+pub(crate) use applications::resync_application;
+pub(crate) use baseline::{load_baseline, save_baseline, written_baseline, Loaded};
+use clients::{category_for, held, Held};
+pub(crate) use connecting::carried;
+pub(crate) use curating::curators;
+pub(crate) use enveloping::guarding_installed;
+pub(crate) use filing::completed;
+pub(crate) use fronting::{proxying, refront, republished_since, served};
+use identity::seed_request_identity;
+pub(crate) use managing::{managed_telling, managed_wirings};
+pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
+pub(crate) use rendering::rerender;
+pub(crate) use reset::reset_connections;
+pub(crate) use restarting::answering;
+pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
+pub(crate) use showing::reshow;
+#[cfg(test)]
+pub(crate) use subtitles::television_at;
+pub(crate) use subtitles::{
+    answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
+};
+pub(crate) use watching::{remonitor, remonitored};
+use withholding::{acted_on, ActedOn};
+pub(crate) use withholding::{
+    filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
+    unmanaged_here, watched, Watched,
+};
+
+/// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
+/// installing, updating or removing a plugin owes both.
+pub(crate) async fn reinstalled(ctx: &Ctx) {
+    let _ = refront(ctx).await;
+    let _ = remonitor(ctx).await;
+}
+
+/// Wire the stack, and try each connection the pass found not answering again after the
+/// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
+/// reached answers within it. Once the passes are done, each claim recipe whose part
+/// answers `Ours` and that has not held since its plugin was installed or updated runs. The
+/// listener the stack's services reach the core at is served throughout.
+pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
+    let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
+    let first = Box::pin(pass(ctx, adopt)).await?;
+    let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
+    report
+        .wirings
+        .extend(crate::app::plugins::claimed::seeded(ctx).await);
+    report.wirings.extend(listening::left(ctx, served).await);
+    Ok(report)
+}
+
+/// What every download client is handed: the folder each category completes into, what
+/// unpacks what they complete, and the Usenet login.
+async fn seed_download_clients(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    baseline: &mut crate::baseline::Baseline,
+) -> Vec<crate::seed::Wiring> {
+    let (mut wirings, completed) = filing::seed_completed_folders(ctx, fillers, baseline).await;
+    wirings.extend(extraction::seed_extraction(ctx, fillers, &completed).await);
+    wirings.extend(provider::seed_provider(ctx, fillers, baseline).await);
+    wirings
+}
+
+/// Wire the stack's services to each other, idempotently, and report what was
+/// wired and what a re-run still owes — or, on a run that only says what it would do,
+/// report the same pass with every write left out.
+///
+/// **A rehearsal issues nothing but reads, and that is the rule rather than a summary
+/// of one.** It is stricter than "registers no connection", because several of the
+/// things this pass would call reading are `POST`s: a sign-in opens a session on
+/// somebody else's service, and two of the keys published at the end are read by being
+/// minted. Each is state left behind by a run that promised to leave none, so none of
+/// them is made.
+///
+/// Three things the rule costs, each reported as something this pass could not tell
+/// rather than told wrong:
+///
+/// - what the household is told, and which curators the request service hands a request
+///   to — both read as the owner, and the owner's session is a sign-in;
+/// - whether a drifted download client still reaches anything, which the curator answers
+///   only by being asked to test it. The drift is reported; what is left out is the
+///   claim that it broke something.
+///
+/// And the keys the stack's own services read are named rather than gathered: the media
+/// server mints its key when it is asked for one, and a question that gathered it would
+/// have created the very thing it promised only to describe.
+///
+/// Everything else is the same walk — the same reads, the same three-way comparison,
+/// the same words — with the registering and the minting not done.
+///
+/// The gate is held at each write rather than above the pass, because the pass is where
+/// the report comes from: a rehearsal that stopped at the door would have nothing to
+/// say, and one that surveyed separately would be a second opinion about what
+/// lemonfiber intends — and the one nobody runs is the one that goes wrong.
+///
+/// The graph reads a credential and writes a connection: each curator's root
+/// folders and its download clients, each curator registered into the indexer so
+/// it pushes them indexers, the aggregator a book curator pulls from, the media
+/// server as the request service's identity so the household signs in once, the
+/// curators the request service hands requests to, and those the subtitle finder
+/// watches.
+async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(err.problem()))?;
+
+    // What each of the stack's asks comes to, settled once for the whole pass and after
+    // withholding. The connections below reach *whatever fills* what they ask for, a
+    // plugin's service on the same terms as the stack's, which is what makes standing
+    // in for a bundled service a change to the manifest and the setting rather than a
+    // change here — and a record of what is installed that will not read refuses the
+    // seed rather than letting it wire past a contest nobody could see.
+    let register = crate::app::plugins::read(ctx)?;
+    let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let ActedOn {
+        manifest,
+        installed,
+        fillers,
+        watched,
+        observed: mut wirings,
+    } = acted_on(ctx, manifest, &register, project.as_deref());
+    let held = held(ctx, &fillers);
+
+    // Root folders and download clients for each curator, and the
+    // pairs that come to no connection at all, said rather than left out.
+    wirings.extend(connecting::unmatched(&fillers));
+    // The host data root, read once, so each curator's root folders can be checked
+    // against the filesystem they file into and a folder pointing nowhere raised as a
+    // warning.
+    let data_root = crate::app::targets::data_root(ctx);
+    // The expected-state baseline — what seeding last wrote into each service — is
+    // loaded so this pass records against what earlier ones set, and saved once at
+    // the end. Unlike the per-connection journal, it persists across runs: it is the
+    // only memory of what lemonfiber wrote, which a later run reads to tell an
+    // operator's edit from lemonfiber's own value.
+    // The record may be genuinely absent (a first seed), read, or there but
+    // unreadable — lost. A lost record cannot tell an operator's edit from
+    // lemonfiber's own, so this pass cannot assess drift; rather than guess against an
+    // empty baseline, it says so and offers re-baselining. The deliberate re-baseline
+    // is `adopt`, which takes current state on as the new record, so an adopt pass
+    // proceeds and re-forms it while an ordinary seed leaves the lost record untouched
+    // rather than silently replacing it.
+    let (mut baseline, lost) = load_baseline(ctx).starting();
+    wirings.extend(
+        seed_curators(
+            ctx,
+            (&fillers, &held),
+            data_root.as_deref(),
+            &mut baseline,
+            adopt,
+        )
+        .await,
+    );
+
+    wirings.extend(seed_download_clients(ctx, &fillers, &mut baseline).await);
+
+    // The indexer's app sync: register each curator it asks for back into it, so it
+    // pushes them its indexers. A curator it has no application for is not left out:
+    // it is among the pairs reported above as reached by nothing.
+    wirings.extend(seed_applications(ctx, &fillers).await);
+
+    wirings.extend(aggregators::seed_aggregators(ctx, &fillers).await);
+    wirings.extend(solvers::seed_solvers(ctx, &fillers).await);
+    wirings.extend(sourcing::seed_sources(ctx, &fillers, &mut baseline).await);
+    wirings.extend(automating::seed_automations(ctx, &fillers).await);
+
+    let (claimed, mut shut) = owning::owned(ctx, &fillers, &installed, &mut baseline).await;
+    wirings.extend(claimed);
+    wirings.append(&mut shut.held);
+    let kept_off = owning::kept_off(&fillers, &installed, &baseline);
+
+    // The media server and everything that signs in to it as its administrator.
+    wirings.extend(
+        seed_media_server(
+            ctx,
+            &manifest.services,
+            &fillers,
+            (&mut baseline, &kept_off),
+            data_root.as_deref(),
+        )
+        .await,
+    );
+
+    // What the stream guard enforces and the live-stream paths the pass service confirms,
+    // from the declaration the media server answers once its administrator is set up.
+    wirings.extend(
+        Box::pin(enveloping::seed_envelope(
+            ctx,
+            &fillers,
+            project.as_deref(),
+            &kept_off,
+        ))
+        .await,
+    );
+
+    // The curators the request service hands a request to, and the credentials it held
+    // before the gate taken back.
+    wirings.extend(seed_requests(ctx, &manifest.services, &fillers, &mut baseline).await);
+
+    published::retire_keys(ctx, &fillers).await;
+    wirings.extend(crossing::unhanded(ctx, &manifest, &installed, &fillers));
+
+    // The subtitle finder, told which curators to watch. Until it is, it has nothing
+    // to look at, and a household gets subtitles for nothing — which looks exactly
+    // like releases that happen to have none.
+    wirings.extend(subtitles::seed_subtitles(ctx, &fillers).await);
+    wirings.extend(quality::seed_quality(ctx, &fillers).await);
+    wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
+
+    wirings.extend(
+        fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
+    );
+    wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
+    wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
+    wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
+    let told_at = crate::notify::events::address(ctx);
+    wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
+
+    // Persist what this pass recorded as the baseline a later run compares against —
+    // unless the record was lost and this is not an adopt pass, in which case the
+    // lost record is left as it is rather than silently replaced, and re-baselining is
+    // left to the deliberate `adopt`.
+    //
+    // And unless this run only said what it would do. The baseline is the only memory
+    // of what lemonfiber wrote, so a rehearsal that saved one would have the next real
+    // run compare against a record of connections nobody made — which is the drift
+    // question answered wrong in the one direction that silently overwrites an
+    // operator's own value. The whole pass records into `baseline` in memory either
+    // way, because that is what the comparison is made from; this is the line that
+    // makes the difference between a question and an answer.
+    if (!lost || adopt) && !ctx.dry_run {
+        save_baseline(ctx, &baseline);
+    }
+
+    let assessment = if lost && !adopt {
+        crate::seed::Assessment::Unassessable
+    } else {
+        crate::seed::Assessment::Assessed
+    };
+    Ok(crate::seed::Report {
+        wirings: crate::app::engine::first::withheld::wirings(ctx, wirings),
+        assessment,
+        rehearsed: ctx.dry_run,
+        stopped: shut.stopped,
+        unstopped: shut.left,
+    })
+}
+
+/// The curators the request service hands a request to. Without this the household can
+/// ask and nothing downstream ever hears, and with it the request surface offers only
+/// what the stack can actually deliver.
+///
+/// Which curators' keys the request service holds is noted first, because the move to the
+/// gate is what hides it; once it reaches everything through the gate, those keys and
+/// the media server key it minted itself are taken back.
+async fn seed_requests(
+    ctx: &Ctx,
+    services: &[lemonfiber_manifest::Service],
+    fillers: &crate::wiring::Fillers,
+    baseline: &mut crate::baseline::Baseline,
+) -> Vec<crate::seed::Wiring> {
+    taken_back::note_held(ctx, services, fillers, baseline).await;
+    let mut wirings = seed_fulfilment_targets(ctx, services, fillers).await;
+    wirings.extend(taken_back::seed_taken_back(ctx, services, fillers, baseline).await);
+    wirings
+}
+
+/// Seed the root folders and download clients of every curator among `fillers`, folding
+/// what each recorded into `baseline`.
+///
+/// Each curator's wiring is independent of the others, so they are seeded at once rather
+/// than in series: a pass's time then tracks the slowest curator, not their sum. Each
+/// records what it wrote into its own baseline, read against `baseline` as it was loaded,
+/// and since a field key carries the service, no two curators collide.
+async fn seed_curators(
+    ctx: &Ctx,
+    (fillers, held): (&crate::wiring::Fillers, &Held),
+    data_root: Option<&Path>,
+    baseline: &mut crate::baseline::Baseline,
+    adopt: bool,
+) -> Vec<crate::seed::Wiring> {
+    let curating = curators(fillers);
+    let contested = contested(&curating);
+    let seeding = CuratorSeeding {
+        contested: &contested,
+        fillers,
+        held,
+        data_root,
+        expected: baseline,
+        adopt,
+    };
+    let seeded = futures_util::future::join_all(
+        curating
+            .iter()
+            .map(|curator| seed_curator(ctx, *curator, &seeding)),
+    )
+    .await;
+    let mut wirings = Vec::new();
+    for (curator, seeded) in curating.iter().zip(seeded) {
+        wirings.extend(seeded.wirings);
+        super::folded(baseline, curator.name(), &seeded.records, &seeded.let_go);
+    }
+    wirings
+}
+
+/// The media server's administrator, and everything that signs in with it: who may
+/// read the server from a browser, the decline service's key, the request gate's
+/// routes, and the request service pointed at the server.
+///
+/// The media server is whatever fills the identity source the request service asks
+/// for, the stack's or a plugin's, so a server standing in for the bundled one is set up
+/// on the same terms with an administrator's password of its own.
+async fn seed_media_server(
+    ctx: &Ctx,
+    services: &[lemonfiber_manifest::Service],
+    fillers: &crate::wiring::Fillers,
+    (baseline, kept_off): (
+        &mut crate::baseline::Baseline,
+        &std::collections::BTreeSet<String>,
+    ),
+    data_root: Option<&std::path::Path>,
+) -> Vec<crate::seed::Wiring> {
+    // Boxed, because it is carried across every await of the passes below.
+    let server = crate::app::targets::MediaServer::of(fillers)
+        .filter(|server| !owning::off(fillers, &server.filler, kept_off))
+        .map(Box::new);
+    let server = server.as_deref();
+
+    // The media server as the request service's identity source: one household account,
+    // not two. In two halves, because what the request service is pointed at may need
+    // the first: the server has no key to read, so its administrator's password is
+    // minted and recorded here, and the request gate's key below is minted with it.
+    let mut wirings = Vec::new();
+    let admin = identity::seed_media_server_admin(ctx, server).await;
+
+    wirings.extend(furnishing::seed_furnishing(ctx, fillers, baseline, kept_off, data_root).await);
+
+    // Which origins a browser may read the media server from: the front door's alone.
+    // After the identity's first half, because that is what records the administrator
+    // credential this is written with.
+    wirings.extend(cors::seed_cors(ctx, services, fillers, server).await);
+    wirings.extend(encrypting::seed_internal_tls(ctx, server).await);
+
+    // The decline service's key, minted in the server the decline service names.
+    wirings.extend(decline::seed_decline_key(ctx, services, fillers).await);
+
+    // What the request service trusts for plex.tv in fronted mode, ahead of the gate's
+    // routes, which answer for plex.tv under it.
+    wirings.extend(plex_linking::seed_fronting(ctx, fillers).await);
+
+    // The request gate's routes, with the same session.
+    wirings.extend(Box::pin(gate::seed_gate_routes(ctx, services, fillers, server)).await);
+
+    // A replacement of the media server's internal certificate taken as far as the holders
+    // handed its SHA-256 just above let it go.
+    let stack = replacing::Stack { services, fillers };
+    wirings.extend(Box::pin(replacing::advanced(ctx, stack, server)).await);
+
+    // The second half: the request service pointed at the media server, through the
+    // gate where the stack runs one, whose routes the step above wrote.
+    //
+    // Ahead of everything that talks to the request service, because this is what
+    // gives it an owner. A request service with none refuses the credential, and a
+    // pass that asked it for anything first would report a fresh stack as broken and
+    // then, in the same run, fix what it had just reported.
+    let (identity_wirings, identity_records) =
+        seed_request_identity(ctx, services, fillers, baseline, server, admin).await;
+    baseline.merge(&identity_records);
+    wirings.extend(identity_wirings);
+
+    // Which address the media server believes about the client: the door's alone. Last,
+    // because a change to it is read only when the server starts again, and everything
+    // above talks to the server.
+    let door = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .ok()
+        .and_then(|manifest| crate::app::project::topology(ctx, &manifest).ok())
+        .and_then(|topology| crate::screening::door::upstream(&topology));
+    wirings.extend(proxies::seed_proxies(ctx, door, server).await);
+    wirings
+}
+
+/// Who fills each ask, less every service the operator declared unmanaged, and the
+/// credential each download client answers to.
+async fn reading(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[crate::plugin::Installed],
+    project: Option<&Path>,
+) -> (crate::wiring::Fillers, Held) {
+    let unmanaged = unmanaged(ctx, manifest, installed);
+    let (manifest, installed) = offered(ctx, manifest, installed);
+    let fillers = filled(ctx, &manifest, &installed, project).leaving(unmanaged);
+    let held = held(ctx, &fillers);
+    (fillers, held)
+}
+
+/// Who fills what in the stack, `installed` taken as installed beside every other plugin
+/// the register holds; nothing where the stack cannot be read.
+fn installed_beside(
+    ctx: &Ctx,
+    installed: &crate::plugin::Installed,
+) -> Option<crate::wiring::Fillers> {
+    every_beside(ctx, installed).map(|(fillers, _)| fillers)
+}
+
+/// [`installed_beside`], with every plugin it takes as installed.
+fn every_beside(
+    ctx: &Ctx,
+    installed: &crate::plugin::Installed,
+) -> Option<(crate::wiring::Fillers, Vec<crate::plugin::Installed>)> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let every: Vec<crate::plugin::Installed> = register
+        .installed()
+        .iter()
+        .filter(|one| one.plugin != installed.plugin)
+        .chain(std::iter::once(installed))
+        .cloned()
+        .collect();
+    let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let (manifest, offering) = offered(ctx, &manifest, &every);
+    let fillers = crate::wiring::Fillers::of(
+        &manifest,
+        &offering,
+        &crate::app::targets::chosen_fillers(ctx),
+        project.as_deref(),
+    );
+    Some((fillers, every))
+}
+
+#[cfg(test)]
+mod tests;

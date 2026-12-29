@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "episode": {
+      "type": [
+        "anyOf(null,ref:EpisodeNumbers)"
+      ],
+      "required": false
+    },
+    "id": {
+      "type": [
+        "anyOf(integer/int64,string)"
+      ],
+      "required": true
+    },
+    "which": {
+      "type": [
+        "ref:MediaKind"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

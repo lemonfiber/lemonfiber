@@ -1,0 +1,27 @@
+{
+  "fields": {
+    "found": {
+      "type": [
+        "const:\"measured\"",
+        "const:\"unverified\""
+      ],
+      "required": true
+    },
+    "reason": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "volume": {
+      "type": [
+        "ref:Volume"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"measured\"",
+    "\"unverified\""
+  ]
+}

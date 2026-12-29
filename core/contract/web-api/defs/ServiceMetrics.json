@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The exporter a service is scraped through.",
+  "type": "object",
+  "properties": {
+    "path": {
+      "description": "The path its exporter answers at, from `/`.",
+      "type": "string"
+    },
+    "port": {
+      "description": "The port its exporter answers on inside the stack.",
+      "type": "integer",
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0
+    },
+    "series": {
+      "description": "Each series it is expected to emit.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "port",
+    "path",
+    "series"
+  ]
+}

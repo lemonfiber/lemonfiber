@@ -1,0 +1,65 @@
+{
+  "fields": {
+    "approximate": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "by": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "cover": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "found": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "kind": {
+      "type": [
+        "ref:TitleKind"
+      ],
+      "required": true
+    },
+    "stands": {
+      "type": [
+        "ref:Stands"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "unit": {
+      "type": [
+        "anyOf(null,ref:TitleUnit)"
+      ],
+      "required": false
+    },
+    "year": {
+      "type": [
+        "integer|null/uint16"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

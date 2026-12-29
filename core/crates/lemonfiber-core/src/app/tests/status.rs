@@ -1,0 +1,224 @@
+//! What is running, as a status reports it.
+
+use super::*;
+
+#[tokio::test]
+async fn a_non_status_outcome_has_no_services_to_report() {
+    let ctx = ctx(Ok(spoke("v2.32.1")));
+    assert_eq!(stated(dispatch(Command::Version, &ctx).await), None);
+}
+
+#[tokio::test]
+async fn asking_what_is_running_names_every_service_a_form_declares() {
+    let engine = Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy);
+    let ctx = watching(engine);
+    let command = Command::Status {
+        forms: vec!["library".to_owned()],
+    };
+
+    let seen = stated(dispatch(command, &ctx).await).unwrap_or_default();
+    assert_eq!(seen.len(), LIBRARY.len());
+    assert!(
+        seen.iter()
+            .any(|(id, state)| id == "jellyfin" && *state == ServiceState::Healthy),
+        "{seen:?}"
+    );
+    assert!(
+        seen.iter()
+            .any(|(id, state)| id == "seerr" && *state == ServiceState::Absent),
+        "a service that was never started is absent, not missing: {seen:?}"
+    );
+}
+
+#[tokio::test]
+async fn asking_what_is_running_without_naming_a_form_covers_the_whole_stack() {
+    let ctx = watching(Reporting::holding(&[], Lifecycle::Running, Health::None));
+    let seen = stated(dispatch(Command::Status { forms: Vec::new() }, &ctx).await);
+
+    assert_eq!(
+        seen.map(|services| services.len() > LIBRARY.len()),
+        Some(true),
+        "what is running is a question about the machine, not about a form"
+    );
+}
+
+#[tokio::test]
+async fn asking_what_is_running_reports_an_engine_it_cannot_see() {
+    let ctx = watching(Reporting::absent());
+    let refusal = dispatch(Command::Status { forms: Vec::new() }, &ctx)
+        .await
+        .err()
+        .map(|problem| problem.code);
+    assert_eq!(
+        refusal,
+        Some(crate::error::codes::docker::ENGINE_UNREACHABLE),
+        "an unreachable engine is not a stack with nothing in it"
+    );
+}
+
+#[tokio::test]
+async fn asking_about_a_form_this_stack_does_not_have_is_refused() {
+    let ctx = watching(Reporting::default());
+    let command = Command::Status {
+        forms: vec!["telly".to_owned()],
+    };
+    assert_eq!(
+        dispatch(command, &ctx).await.err().map(|p| p.code),
+        Some(crate::error::codes::form::NO_SUCH_FORM)
+    );
+}
+
+#[tokio::test]
+async fn asking_what_is_running_from_a_stack_that_cannot_be_read_is_refused() {
+    let nowhere = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
+    let ctx = a_context()
+        .engine(Arc::new(Reporting::default()))
+        .over(nowhere)
+        .build();
+    assert_eq!(
+        dispatch(Command::Status { forms: Vec::new() }, &ctx)
+            .await
+            .err()
+            .map(|problem| problem.code),
+        Some(crate::error::codes::stack::STACK_UNREADABLE),
+        "an operator's own --stack-dir mistake reaches them here too"
+    );
+}
+
+#[tokio::test]
+async fn a_status_serialises_under_its_own_kind() {
+    let engine = Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy);
+    let ctx = watching(engine);
+    let command = Command::Status {
+        forms: vec!["library".to_owned()],
+    };
+
+    let rendered = dispatch(command, &ctx)
+        .await
+        .ok()
+        .map(Outcome::envelope)
+        .and_then(|envelope| envelope.to_json().map(|json| (envelope.kind, json)));
+
+    assert_eq!(
+        rendered.map(|(kind, json)| (
+            kind,
+            json.starts_with(r#"{"api_version":1,"kind":"status","data":{"forms":["library"]"#),
+            json.contains(r#""state":"healthy""#)
+        )),
+        Some((crate::model::kind::STATUS, true, true))
+    );
+}
+
+#[tokio::test]
+async fn a_stack_running_the_form_it_was_asked_for_is_active_however_little_of_it_that_is() {
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy);
+    let ctx = watching(engine);
+    let answered = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
+    let Ok(Outcome::Status(report)) = answered else {
+        unreachable!("a status answers with a status");
+    };
+    assert_eq!(report.active_forms, vec!["library".to_owned()]);
+    assert_eq!(
+        report.condition,
+        crate::docker::Condition::Active,
+        "the services no form asked for are not a shortfall"
+    );
+}
+
+#[tokio::test]
+async fn a_service_a_form_filtered_out_is_listed_as_filtered_and_not_as_absent() {
+    let settings = Settings {
+        protocols: crate::config::Protocols {
+            usenet: true,
+            torrent: false,
+        },
+        ..Settings::default()
+    };
+    let ctx = a_context()
+        .engine(Arc::new(Reporting::holding(
+            &["sabnzbd"],
+            Lifecycle::Running,
+            Health::Healthy,
+        )))
+        .settings(settings)
+        .build();
+    let answered = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
+    let Ok(Outcome::Status(report)) = answered else {
+        unreachable!("a status answers with a status");
+    };
+    let filtered: Vec<&str> = report.filtered.iter().map(|out| out.id.as_str()).collect();
+    let listed: Vec<&str> = report
+        .services
+        .iter()
+        .map(|service| service.id.as_str())
+        .collect();
+    assert_eq!(report.active_forms, vec!["dl".to_owned()]);
+    assert_eq!(filtered, vec!["gluetun", "qbittorrent"]);
+    assert!(
+        !listed.contains(&"gluetun") && !listed.contains(&"qbittorrent"),
+        "{listed:?}"
+    );
+    assert!(listed.contains(&"sabnzbd"), "{listed:?}");
+    assert_eq!(report.condition, crate::docker::Condition::Active);
+}
+
+/// The media server moved into its plugin sits in the stack profile its bundle entry names:
+/// its adapter is a service of the form bringing that profile, and not a
+/// container the stack never declared.
+#[tokio::test]
+async fn a_moved_media_servers_adapter_is_a_service_of_its_form_and_not_a_stranger() {
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
+        .alongside(media::running());
+    let mut ctx = watching(engine);
+    let env = crate::test_support::env_without_password("status-moved");
+    ctx.settings.env_file = Some(env.to_path_buf());
+    media::moved_in(&ctx);
+
+    let answered = dispatch(
+        Command::Status {
+            forms: vec!["library".to_owned()],
+        },
+        &ctx,
+    )
+    .await;
+    let Ok(Outcome::Status(report)) = answered else {
+        unreachable!("a status answers with a status");
+    };
+
+    let adapter = report
+        .services
+        .iter()
+        .find(|service| service.id == media::ADAPTER);
+    assert!(
+        adapter.is_some_and(|service| service.state == ServiceState::Healthy
+            && service.forms.contains(&"library".to_owned())),
+        "{:?}",
+        report.services
+    );
+    assert!(report.undeclared.iter().all(|one| one.id != media::ADAPTER));
+}
+
+#[tokio::test]
+async fn a_container_nothing_declares_is_named_a_stranger() {
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy).alongside(
+        Reporting::holding(&["whoever"], Lifecycle::Running, Health::Healthy),
+    );
+    let ctx = watching(engine);
+
+    let answered = dispatch(
+        Command::Status {
+            forms: vec!["library".to_owned()],
+        },
+        &ctx,
+    )
+    .await;
+    let Ok(Outcome::Status(report)) = answered else {
+        unreachable!("a status answers with a status");
+    };
+
+    assert!(
+        report.undeclared.iter().any(|one| one.id == "whoever"),
+        "{:?}",
+        report.undeclared
+    );
+}

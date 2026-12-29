@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One media type an upgrade covers: its chosen quality, that quality's cost, and —\nonce confirmed — what became of asking its service to re-search.\n\nReported per media type rather than as one figure, because each type carries its\nown preset and so its own cost: film at maximum and television at space-saving are\nupgraded to different bars, and a single number would misstate one of them.",
+  "type": "object",
+  "properties": {
+    "media_type": {
+      "description": "The media type: `tv`, `movies` or `music`.",
+      "type": "string"
+    },
+    "outcome": {
+      "description": "What became of the re-search, or `None` where the upgrade was not confirmed\nand only the cost was stated.",
+      "anyOf": [
+        {
+          "$ref": "Triggered.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "preset": {
+      "description": "The preset in force for it, or for music the format.",
+      "type": "string"
+    },
+    "total": {
+      "description": "What upgrading it costs in total: the runtime its curator holds below the cutoff\ntimes the bytes an hour takes at that preset or format.",
+      "$ref": "Total.json"
+    }
+  },
+  "required": [
+    "media_type",
+    "preset",
+    "total"
+  ]
+}

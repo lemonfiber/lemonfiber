@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "difference": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "kind": {
+      "type": [
+        "ref:CrossSeedLink"
+      ],
+      "required": true
+    },
+    "link": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "missing": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "source": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"added\"",
+        "const:\"near-miss\"",
+        "const:\"partial\"",
+        "const:\"refused\"",
+        "const:\"skipped\"",
+        "const:\"would-add\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"added\"",
+    "\"near-miss\"",
+    "\"partial\"",
+    "\"refused\"",
+    "\"skipped\"",
+    "\"would-add\""
+  ]
+}

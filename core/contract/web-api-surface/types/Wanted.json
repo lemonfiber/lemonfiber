@@ -1,0 +1,49 @@
+{
+  "fields": {
+    "choices": {
+      "type": [
+        "array|null[string]"
+      ],
+      "required": false
+    },
+    "description": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "kind": {
+      "type": [
+        "const:\"beside\"",
+        "const:\"secret\"",
+        "const:\"service\"",
+        "const:\"setting\""
+      ],
+      "required": true
+    },
+    "secret": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "setting": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"beside\"",
+    "\"secret\"",
+    "\"service\"",
+    "\"setting\""
+  ]
+}

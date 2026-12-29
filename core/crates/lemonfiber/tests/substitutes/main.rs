@@ -1,0 +1,649 @@
+//! The substitutes each named capability is proved by, as `substitutes.toml` pins them.
+//!
+//! Run as it is, it holds the file to its shape: every arm names one of those capabilities,
+//! a substitute other than the plugin the bundle fills that capability with, or than one
+//! the bundle offers for a capability only the core asks, and a pin a checkout can be made
+//! at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm and
+//! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
+//! what the arm says the substitute is.
+
+mod covered;
+mod live;
+mod shape;
+mod withheld;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The arm the job runs, where it runs one.
+const ARM: &str = "SUBSTITUTE_ARM";
+
+/// Where the job checked the arm's substitute out.
+const TREE: &str = "SUBSTITUTE_TREE";
+
+/// The capabilities a substitute proves.
+const NAMED: [&str; 4] = [SERVES, SEARCHES, CURATES, live::IDENTIFIES];
+
+/// The capability an indexer fills.
+const SEARCHES: &str = lemonfiber_contract::capabilities::indexer::search::CAPABILITY;
+
+/// The further capabilities an arm proves, each as those [`NAMED`] are proved, none of
+/// whose fillers files media, so an arm proving one names no media type.
+const FURTHER: [&str; 6] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES, SUBTITLES];
+
+/// The capability a proxy fills.
+const FRONTS: &str = lemonfiber_contract::capabilities::proxy::front::CAPABILITY;
+
+/// The capability a dashboard fills.
+const SHOWS: &str = lemonfiber_contract::capabilities::dashboard::show::CAPABILITY;
+
+/// The capability a quality sync fills.
+const SYNCS: &str = lemonfiber_contract::capabilities::quality::sync::CAPABILITY;
+
+/// The capability the outside watcher fills.
+const WATCHES: &str = lemonfiber_contract::capabilities::status::watch::CAPABILITY;
+
+/// The capability the subtitle finder fills.
+const SUBTITLES: &str = lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY;
+
+/// The part each capability the core applies a table to is proved through.
+const APPLIED: [(&str, &live::applied::Part); 5] = [
+    (FRONTS, &live::applied::FRONTED),
+    (SHOWS, &live::applied::SHOWN),
+    (SYNCS, &live::applied::SYNCED),
+    (WATCHES, &live::applied::WATCHED),
+    (SUBTITLES, &live::applied::SUBTITLED),
+];
+
+/// The further capabilities an arm proves through its household's request carried to a
+/// grab, each as those [`NAMED`] are proved, its substitute chosen for every capability the
+/// plugin it stands in for fills, so an arm proving one names the media type it is asked for.
+const ASKING: [&str; 3] = [INTAKES, BOOKS, MUSIC];
+
+/// The capability the request service fills.
+const INTAKES: &str = lemonfiber_contract::capabilities::request::intake::CAPABILITY;
+
+/// The capability a book curator fills.
+const BOOKS: &str = lemonfiber_contract::capabilities::books::curate::CAPABILITY;
+
+/// The capability a music curator fills.
+const MUSIC: &str = lemonfiber_contract::capabilities::music::curate::CAPABILITY;
+
+/// The capability an egress guard fills, whose arm runs a household's request for the
+/// media type it names through the torrent client behind the guard.
+const GUARDS: &str = lemonfiber_manifest::container::EGRESS_GUARD;
+
+/// The capability an indexer source fills, whose arm carries its household's request
+/// through the indexer the core hands the source to, so it names the media type asked for.
+const SOURCES: &str = lemonfiber_contract::capabilities::indexer::source::CAPABILITY;
+
+/// The capability a challenge solver fills.
+const SOLVES: &str = lemonfiber_contract::capabilities::indexer::proxy::CAPABILITY;
+
+/// The download capabilities an arm proves, each as those [`NAMED`] are proved, with the
+/// downloads its arm runs with.
+const DOWNLOADS: [(&str, &live::Downloads); 2] = [
+    ("download.usenet", &live::USENET),
+    ("download.torrent", &live::TORRENT),
+];
+
+/// The workflow that runs every arm, from the workspace's root.
+const WORKFLOW: &str = ".github/workflows/substitutes.yml";
+
+/// The capability a media server fills.
+const SERVES: &str = lemonfiber_manifest::container::MEDIA_SERVE;
+
+/// The capability whose substitute may run unclaimed.
+const CLAIMABLE: &str = SERVES;
+
+/// The forms a media server standing in is started with where no household request is run
+/// for its media type: the library alone.
+const SERVING_ALONE: &[&str] = &["library"];
+
+/// The bundle's file, from the workspace's root.
+const BUNDLE: &str = "assets/plugins/bundle/bundle.toml";
+
+/// Where the bundle holds its copy of each plugin it ships or offers, from the workspace's
+/// root, each beneath its id.
+const BUNDLED: &str = "assets/plugins/bundle/plugins";
+
+/// Where every first-party plugin's repository lives, before its id.
+const ORIGINS: &str = "https://github.com/lemonfiber-plugins/";
+
+/// One arm, as the file pins it.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Substitute {
+    arm: String,
+    capability: String,
+    plugin: String,
+    origin: String,
+    revision: String,
+    stands_in_for: String,
+    media_type: Option<String>,
+    claimed: bool,
+    #[serde(default)]
+    settings: BTreeMap<String, String>,
+    with: Option<String>,
+    #[serde(default)]
+    imports: bool,
+    #[serde(default)]
+    minted: Vec<String>,
+}
+
+/// One curator the bundle pins, run live through its own request flow.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Curator {
+    arm: String,
+    plugin: String,
+    origin: String,
+    revision: String,
+    media_type: String,
+}
+
+/// The file.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pinned {
+    schema: u32,
+    substitute: Vec<Substitute>,
+    #[serde(default)]
+    curator: Vec<Curator>,
+}
+
+impl Pinned {
+    /// Every arm's name, a substitute's and a curator's.
+    fn arms(&self) -> Vec<&str> {
+        self.substitute
+            .iter()
+            .map(|one| one.arm.as_str())
+            .chain(self.curator.iter().map(|one| one.arm.as_str()))
+            .collect()
+    }
+}
+
+/// The capability a curator arm proves.
+const CURATES: &str = "library.curate";
+
+impl Substitute {
+    /// It put in place, given the settings the file names for it, from the checkout the
+    /// job made of it where the bundle neither ships nor offers it.
+    fn substitution(&self) -> live::Substitution {
+        let bundled = live::bundled(&self.plugin).join("plugin.toml").is_file();
+        live::Substitution {
+            plugin: self.plugin.clone(),
+            capability: self.capability.clone(),
+            also: Vec::new(),
+            stands_in_for: self.stands_in_for.clone(),
+            settings: self
+                .settings
+                .iter()
+                .map(|(setting, value)| (setting.clone(), value.clone()))
+                .collect(),
+            tree: (!bundled)
+                .then(|| std::env::var_os(TREE).map(PathBuf::from))
+                .flatten(),
+            imports: self.imports,
+            configured: Vec::new(),
+            secrets: Vec::new(),
+            after_what_it_stands_in_for: true,
+        }
+    }
+}
+
+/// Each test that runs an arm, by what the arm stands in for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Runner {
+    /// A curator the bundle pins, through its own media's household request.
+    Curator,
+    /// A curator standing in for the bundle's.
+    Curating,
+    /// A media server standing in, its upstream claimed.
+    Serving,
+    /// A media server standing in whose upstream is claimed against an account outside the
+    /// house, run unclaimed.
+    ServingUnclaimed,
+    /// An identity source standing in.
+    Identifying,
+    /// A challenge solver standing in.
+    Solving,
+    /// A download client standing in.
+    Downloading,
+    /// An indexer standing in.
+    Searching,
+    /// A curator standing in beside a download client standing in.
+    Together,
+    /// A part the core applies a table to standing in.
+    Applied,
+    /// A part a household's request passes through standing in.
+    Asking,
+    /// An egress guard standing in.
+    Guarding,
+    /// An indexer source standing in.
+    Sourcing,
+}
+
+/// Each runner, with the test it is.
+const RUNNERS: [(Runner, &str); 13] = [
+    (
+        Runner::Curator,
+        "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
+    ),
+    (
+        Runner::Curating,
+        "a_curator_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
+    ),
+    (
+        Runner::Serving,
+        "a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furnished_and_undoes_it",
+    ),
+    (
+        Runner::ServingUnclaimed,
+        "a_media_server_claimed_outside_the_house_is_installed_unclaimed_and_read_as_held_by_nobody",
+    ),
+    (
+        Runner::Identifying,
+        "an_identity_source_standing_in_holds_the_member_whose_request_reaches_a_grab_and_undoes_it",
+    ),
+    (
+        Runner::Solving,
+        "a_solver_standing_in_is_told_to_the_indexer_and_fetches_only_pages_outside",
+    ),
+    (
+        Runner::Downloading,
+        "a_download_client_standing_in_takes_a_household_requests_grab_and_is_paused_and_resumed",
+    ),
+    (
+        Runner::Searching,
+        "an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
+    ),
+    (
+        Runner::Together,
+        "a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it",
+    ),
+    (
+        Runner::Applied,
+        "a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it",
+    ),
+    (
+        Runner::Asking,
+        "a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
+    ),
+    (
+        Runner::Guarding,
+        "an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_tunnel_alone",
+    ),
+    (
+        Runner::Sourcing,
+        "an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab",
+    ),
+];
+
+impl Substitute {
+    /// The test that runs it, or nothing where no test does.
+    fn runner(&self) -> Option<Runner> {
+        if self.with.is_some() {
+            return (self.capability == CURATES).then_some(Runner::Together);
+        }
+        match self.capability.as_str() {
+            SERVES if self.claimed => Some(Runner::Serving),
+            SERVES => Some(Runner::ServingUnclaimed),
+            CURATES => Some(Runner::Curating),
+            live::IDENTIFIES => Some(Runner::Identifying),
+            SOLVES => Some(Runner::Solving),
+            SEARCHES => Some(Runner::Searching),
+            GUARDS => Some(Runner::Guarding),
+            other if downloading(other).is_some() => Some(Runner::Downloading),
+            other if applying(other).is_some() => Some(Runner::Applied),
+            other if ASKING.contains(&other) => Some(Runner::Asking),
+            SOURCES => Some(Runner::Sourcing),
+            _ => None,
+        }
+    }
+}
+
+/// The downloads an arm proving `capability` runs with, where it is a download capability.
+fn downloading(capability: &str) -> Option<&'static live::Downloads> {
+    DOWNLOADS
+        .iter()
+        .find(|(one, _)| *one == capability)
+        .map(|(_, downloads)| *downloads)
+}
+
+/// The part an arm proving `capability` is proved through, where the core applies a table
+/// to its filler.
+fn applying(capability: &str) -> Option<&'static live::applied::Part> {
+    APPLIED
+        .iter()
+        .find(|(one, _)| *one == capability)
+        .map(|(_, part)| *part)
+}
+
+/// The arm the job runs and the substitute it pins, where `runner` runs it, or nothing
+/// where the job runs no such arm.
+///
+/// # Panics
+///
+/// Where the file does not read.
+fn ran_by(runner: Runner) -> Option<(String, Substitute)> {
+    let arm = std::env::var(ARM).ok()?;
+    let pinned = read::<Pinned>(&root().join("substitutes.toml"));
+    assert!(pinned.is_ok(), "{pinned:?}");
+    let one = pinned
+        .ok()?
+        .substitute
+        .into_iter()
+        .find(|one| one.arm == arm && one.runner() == Some(runner))?;
+    Some((arm, one))
+}
+
+/// The arm the job runs and the substitute it pins, where `runner` runs it, and the
+/// household request run for its media type, or nothing where the job runs no such arm.
+///
+/// # Panics
+///
+/// Where the file does not read, or no household request is run for the arm's media type.
+fn standing_in(runner: Runner) -> Option<(String, Substitute, &'static live::Asked)> {
+    let (arm, one) = ran_by(runner)?;
+    let asked = live::ASKED
+        .iter()
+        .find(|asked| Some(asked.media) == one.media_type.as_deref());
+    assert!(asked.is_some(), "{one:?}");
+    Some((arm, one, asked?))
+}
+
+/// The workspace's root, where the file is.
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The TOML document at `path`, read as `T`, or why it does not read.
+fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let written =
+        std::fs::read_to_string(path).map_err(|why| format!("{}: {why}", path.display()))?;
+    toml::from_str(&written).map_err(|why| format!("{}: {why}", path.display()))
+}
+
+/// The pins, and the document at `beside`, both read.
+fn read_with(beside: &Path) -> Result<(Pinned, toml::Value), String> {
+    Ok((read(&root().join("substitutes.toml"))?, read(beside)?))
+}
+
+/// The strings the array at `key` of `table` holds.
+fn strings<'a>(table: &'a toml::Value, key: &str) -> Vec<&'a str> {
+    table
+        .get(key)
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_str)
+        .collect()
+}
+
+/// The capabilities the bundle's plugin `id` fills by default.
+fn fills<'a>(bundle: &'a toml::Value, id: &str) -> Vec<&'a str> {
+    bundle
+        .get("plugin")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|plugin| plugin.get("id").and_then(toml::Value::as_str) == Some(id))
+        .flat_map(|plugin| strings(plugin, "fills"))
+        .collect()
+}
+
+/// The revision the bundle pins its plugin `id` at.
+fn bundled_at<'a>(bundle: &'a toml::Value, id: &str) -> Option<&'a str> {
+    pinned_in(bundle, "plugin", id)
+}
+
+/// The revision the bundle's `table` pins the plugin `id` at.
+fn pinned_in<'a>(bundle: &'a toml::Value, table: &str, id: &str) -> Option<&'a str> {
+    bundle
+        .get(table)
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|plugin| plugin.get("id").and_then(toml::Value::as_str) == Some(id))
+        .and_then(|plugin| plugin.get("revision"))
+        .and_then(toml::Value::as_str)
+}
+
+#[test]
+fn a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it() {
+    let Ok(arm) = std::env::var(ARM) else {
+        return;
+    };
+    let pinned = read::<Pinned>(&root().join("substitutes.toml"));
+    assert!(pinned.is_ok(), "{pinned:?}");
+    let Ok(pinned) = pinned else {
+        return;
+    };
+    let Some(curator) = pinned.curator.iter().find(|one| one.arm == arm) else {
+        return;
+    };
+    let asked = live::ASKED
+        .iter()
+        .find(|asked| asked.media == curator.media_type);
+    assert!(asked.is_some(), "{curator:?}");
+    let Some(asked) = asked else {
+        return;
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[]);
+}
+
+#[test]
+fn a_curator_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
+    let Some((arm, one, asked)) = standing_in(Runner::Curating) else {
+        return;
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
+}
+
+/// The media-serving arm the job runs, where `runner` runs it, with the forms its stack is
+/// started with.
+///
+/// # Panics
+///
+/// Where the file does not read, or the arm names no media type.
+fn serving(runner: Runner) -> Option<(String, Substitute, &'static [&'static str])> {
+    let (arm, one) = ran_by(runner)?;
+    assert!(one.media_type.is_some(), "{one:?}");
+    let forms = live::ASKED
+        .iter()
+        .find(|asked| Some(asked.media) == one.media_type.as_deref())
+        .map_or(SERVING_ALONE, |asked| asked.forms);
+    Some((arm, one, forms))
+}
+
+#[test]
+fn a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furnished_and_undoes_it(
+) {
+    let Some((arm, one, forms)) = serving(Runner::Serving) else {
+        return;
+    };
+    let Some(media) = one.media_type.as_deref() else {
+        return;
+    };
+    live::serving::run(&scratch(&arm), media, forms, &one.substitution());
+}
+
+#[test]
+fn a_media_server_claimed_outside_the_house_is_installed_unclaimed_and_read_as_held_by_nobody() {
+    let Some((arm, _, forms)) = serving(Runner::ServingUnclaimed) else {
+        return;
+    };
+    let tree = std::env::var(TREE);
+    assert!(tree.is_ok(), "{arm} names no checkout in {TREE}");
+    let Ok(tree) = tree else {
+        return;
+    };
+    live::serving::unclaimed(&scratch(&arm), forms, Path::new(&tree));
+}
+
+#[test]
+fn an_identity_source_standing_in_holds_the_member_whose_request_reaches_a_grab_and_undoes_it() {
+    let Some((arm, one, asked)) = standing_in(Runner::Identifying) else {
+        return;
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
+}
+
+#[test]
+fn a_solver_standing_in_is_told_to_the_indexer_and_fetches_only_pages_outside() {
+    let Some((arm, one)) = ran_by(Runner::Solving) else {
+        return;
+    };
+    live::solving::run(&scratch(&arm), &one.substitution());
+}
+
+#[test]
+fn a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
+    let Some((arm, one, asked)) = standing_in(Runner::Asking) else {
+        return;
+    };
+    let read = read::<toml::Value>(&root().join(BUNDLE));
+    assert!(read.is_ok(), "{read:?}");
+    let Ok(bundle) = read else {
+        return;
+    };
+    let substitution = live::Substitution {
+        also: fills(&bundle, &one.stands_in_for)
+            .into_iter()
+            .filter(|capability| *capability != one.capability)
+            .map(str::to_owned)
+            .collect(),
+        ..one.substitution()
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[substitution]);
+}
+
+#[test]
+fn a_stack_the_last_release_set_up_moves_behind_its_fences_under_this_build() {
+    let Some(release) = std::env::var_os(live::upgrading::RELEASE) else {
+        return;
+    };
+    live::upgrading::run(Path::new(&release), &scratch("upgrade"));
+}
+
+/// The directory `arm` runs its stack beneath, emptied of any earlier run's.
+fn scratch(arm: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));
+    let _ = std::fs::remove_dir_all(&root);
+    root
+}
+
+#[test]
+fn a_download_client_standing_in_takes_a_household_requests_grab_and_is_paused_and_resumed() {
+    let Some((arm, one, asked)) = standing_in(Runner::Downloading) else {
+        return;
+    };
+    let downloads = downloading(&one.capability);
+    assert!(downloads.is_some(), "{one:?}");
+    let Some(downloads) = downloads else {
+        return;
+    };
+    live::run(&scratch(&arm), asked, downloads, &[one.substitution()]);
+}
+
+#[test]
+fn a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it(
+) {
+    let Some((arm, one, asked)) = standing_in(Runner::Together) else {
+        return;
+    };
+    let pinned = read::<Pinned>(&root().join("substitutes.toml"));
+    let beside = pinned.ok().and_then(|pinned| {
+        pinned
+            .substitute
+            .into_iter()
+            .find(|other| Some(&other.arm) == one.with.as_ref())
+    });
+    let downloads = beside
+        .as_ref()
+        .and_then(|other| downloading(&other.capability));
+    assert!(downloads.is_some(), "{one:?}: {beside:?}");
+    let (Some(beside), Some(downloads)) = (beside, downloads) else {
+        return;
+    };
+    live::run(
+        &scratch(&arm),
+        asked,
+        downloads,
+        &[one.substitution(), beside.substitution()],
+    );
+}
+
+#[test]
+fn a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it() {
+    let Some((arm, one)) = ran_by(Runner::Applied) else {
+        return;
+    };
+    let part = applying(&one.capability);
+    assert!(part.is_some(), "{one:?}");
+    let Some(part) = part else {
+        return;
+    };
+    live::applied::run(&scratch(&arm), part, &one.substitution());
+}
+
+#[test]
+fn an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_tunnel_alone() {
+    let Some((arm, one, asked)) = standing_in(Runner::Guarding) else {
+        return;
+    };
+    live::guarding::run(&scratch(&arm), asked, &one.substitution(), &one.minted);
+}
+
+#[test]
+fn an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
+    let Some((arm, one, asked)) = standing_in(Runner::Searching) else {
+        return;
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
+}
+
+#[test]
+fn an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab() {
+    let Some((arm, one, asked)) = standing_in(Runner::Sourcing) else {
+        return;
+    };
+    live::sourcing::run(&scratch(&arm), asked, &one.substitution());
+}
+
+/// The body of the test `name` in this file, up to the next test, or nothing where it has
+/// none.
+fn body_of<'a>(written: &'a str, name: &str) -> Option<&'a str> {
+    let (_, from) = written.split_once(&format!("fn {name}("))?;
+    Some(from.split("#[test]").next().unwrap_or(from))
+}
+
+#[test]
+fn every_arm_the_workflow_runs_is_run_by_a_test_that_takes_it() {
+    let pinned = read::<Pinned>(&root().join("substitutes.toml"));
+    let written = std::fs::read_to_string(root().join(file!()));
+    assert!(pinned.is_ok() && written.is_ok(), "{pinned:?} {written:?}");
+    let (Ok(pinned), Ok(written)) = (pinned, written) else {
+        return;
+    };
+    let unrun: Vec<&str> = pinned
+        .substitute
+        .iter()
+        .filter(|one| one.runner().is_none())
+        .map(|one| one.arm.as_str())
+        .collect();
+    assert!(unrun.is_empty(), "no test runs {unrun:?}");
+    for (runner, name) in RUNNERS {
+        let taking = body_of(&written, name);
+        let selected = if runner == Runner::Curator {
+            "pinned.curator".to_owned()
+        } else {
+            format!("(Runner::{runner:?})")
+        };
+        assert!(
+            taking.is_some_and(|body| body.contains(selected.as_str())),
+            "{runner:?}: no test {name} takes its arm by {selected}"
+        );
+    }
+}

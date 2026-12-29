@@ -1,0 +1,382 @@
+//! Each deferred check declares the family and budget of the check it builds.
+
+use super::{astray, owned, plex_link, providing, seasons, stored, tunnel, wired, Stack};
+use crate::doctor::deferred::Deferred;
+use crate::doctor::Check;
+use crate::test_support::a_context;
+
+/// Whether `deferred`, once run, built a check of the family and budget it declared
+/// before it was built.
+async fn declared_what_it_built(deferred: &Deferred) -> bool {
+    let _findings = deferred.run().await;
+    deferred.built().is_some_and(|built| {
+        built.category() == deferred.category() && built.budget() == deferred.budget()
+    })
+}
+
+/// Narrowing reads the family, and the run is held to the budget, before the check
+/// exists — so each has to be the one the built check reports, or a check would be
+/// narrowed out of its own family or cut short of its own budget.
+#[tokio::test]
+async fn each_declares_the_family_and_budget_of_the_check_it_builds() {
+    let ctx = a_context().build();
+    // Collected rather than matched: the stack this repo embeds always parses, so a
+    // fallback would be a branch no passing test can reach.
+    let stacks: Vec<Stack> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .map(|manifest| Stack {
+            manifest,
+            installed: Vec::new(),
+        })
+        .collect();
+    for stack in &stacks {
+        let manifest = &stack.manifest;
+        for deferred in [
+            stored(&ctx, manifest, None),
+            tunnel(&ctx, manifest, None, false),
+            tunnel(&ctx, manifest, None, true),
+            providing(&ctx, manifest, None),
+            wired(&ctx, stack, None),
+            seasons(&ctx, manifest),
+            astray(&ctx, manifest),
+            owned(&ctx, manifest),
+            plex_link(&ctx, manifest),
+        ] {
+            assert!(
+                declared_what_it_built(&deferred).await,
+                "{:?} declared otherwise",
+                deferred.category()
+            );
+        }
+    }
+    assert_eq!(stacks.len(), 1, "the embedded stack parses");
+}
+
+/// What the claimed check finds of the installed part `claimed-part`, whose adapter answers
+/// `owner` to who holds it, its plugin's record changed by `change`; with the stack directory
+/// it runs beneath.
+async fn claimed_findings(
+    name: &str,
+    owner: &str,
+    change: impl FnOnce(&mut crate::plugin::Installed),
+) -> (Vec<crate::doctor::Finding>, std::path::PathBuf) {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let mut ctx = crate::test_support::contracted_context(&project, "claimed-part", false)
+        .build()
+        .with_http(lemonfiber_fixtures::http::Fake::by_path(vec![(
+            "/lemonfiber/owner.claim/v1/owner",
+            lemonfiber_fixtures::http::Answer::reply(200, format!("\"{owner}\"")),
+        )]));
+    let env = crate::test_support::env_without_password(name);
+    ctx.settings.env_file = Some(env.to_path_buf());
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let key = crate::plugin::key_file(&stack, "claimed-part");
+    assert!(std::fs::create_dir_all(key.parent().unwrap_or(&key)).is_ok());
+    assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
+    let mut installed = crate::test_support::contracted(
+        "claimer",
+        "claimed-part",
+        lemonfiber_contract::capabilities::owner::claim::CAPABILITY,
+    );
+    change(&mut installed);
+    let mut register = crate::plugin::Register::empty();
+    assert!(register.record(installed).is_ok());
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    let mut findings = Vec::new();
+    for manifest in &manifests {
+        findings.extend(owned(&ctx, manifest).run().await);
+    }
+    (findings, stack)
+}
+
+/// Every installed service speaking `owner.claim` is a part the claimed check asks after
+/// over its contract.
+#[tokio::test]
+async fn the_claimed_check_asks_every_installed_part_claimed_first_over_its_contract() {
+    let (findings, _) = claimed_findings("deferring-owned", "ours", |_| ()).await;
+    assert!(
+        findings
+            .iter()
+            .any(|finding| finding.check == "config.claimed.claimed-part"
+                && matches!(finding.verdict, crate::doctor::Verdict::Pass { .. })),
+        "{findings:?}"
+    );
+}
+
+/// A part somebody else holds is reported with the directory on this machine its plugin
+/// keeps its accounts in.
+#[tokio::test]
+async fn the_claimed_check_names_the_directory_a_held_parts_accounts_are_kept_in() {
+    let (findings, stack) = claimed_findings("deferring-owned-kept", "theirs", |installed| {
+        for placed in &mut installed.services {
+            placed.fields.accounts_in = vec!["claimed-db".to_owned()];
+        }
+        installed
+            .services
+            .push(crate::test_support::a_placed("claimed-db", &[], None));
+    })
+    .await;
+    let kept = crate::plugin::mount_tree(&stack, "claimed-db")
+        .display()
+        .to_string();
+    assert!(
+        findings.iter().any(|finding| matches!(&finding.verdict,
+            crate::doctor::Verdict::Warn(problem) if problem
+                .remedies
+                .iter()
+                .any(|remedy| remedy.detail.as_deref() == Some(kept.as_str())))),
+        "{findings:?}"
+    );
+}
+
+/// The plex link check's findings over the stack this build carries beside Plex, with
+/// `mode` recorded as the link mode where it names one, the media server answering over
+/// `http` where it is `running`.
+async fn plex_findings(
+    name: &str,
+    mode: Option<&str>,
+    running: bool,
+    http: std::sync::Arc<lemonfiber_fixtures::http::Fake>,
+) -> Vec<crate::doctor::Finding> {
+    use crate::test_support::media;
+    let env = crate::test_support::env_without_password(name);
+    if let Some(mode) = mode {
+        assert!(crate::settings::store::recorded(
+            &env.with_file_name(crate::config::paths::SETTINGS),
+            &[(crate::plex_link::SETTING, Some(mode))].into(),
+        )
+        .is_ok());
+    }
+    let ctx = a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env.to_path_buf()),
+            ..crate::config::Settings::default()
+        })
+        .holding(env)
+        .build()
+        .with_http(http);
+    let mut register = crate::plugin::Register::empty();
+    let installed = crate::test_support::plexing::plexed()
+        .into_iter()
+        .chain(
+            crate::test_support::guards::GATE
+                .installed()
+                .map(crate::test_support::plexing::asking_in_plex_too),
+        )
+        .chain(crate::test_support::requests::REQUESTS.installed());
+    for one in installed {
+        assert!(register.record(one).is_ok());
+    }
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+    let ctx = if running { media::asking(ctx) } else { ctx };
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    let mut findings = Vec::new();
+    for manifest in &manifests {
+        findings.extend(plex_link(&ctx, manifest).run().await);
+    }
+    findings
+}
+
+/// The verdict the plex link check gives among `findings`.
+fn plex_verdict(findings: &[crate::doctor::Finding]) -> Option<&crate::doctor::Verdict> {
+    findings
+        .iter()
+        .find(|finding| finding.check == crate::doctor::plex_link::CHECK)
+        .map(|finding| &finding.verdict)
+}
+
+/// Where Plex is the media server the gate routes to, the link check names the request
+/// service's own Plex account as the media server answers it.
+#[tokio::test]
+async fn the_plex_link_check_names_the_request_services_own_account() {
+    use crate::test_support::media;
+    let account = crate::ports::service::OutsideAccount {
+        id: "1001".to_owned(),
+        uuid: "a1b2c3".to_owned(),
+        username: "lemonfiber-gate".to_owned(),
+        title: "lemonfiber-gate".to_owned(),
+    };
+    let http = lemonfiber_fixtures::http::Fake::by_path(vec![(
+        media::serve("account"),
+        media::answered(&account),
+    )]);
+
+    let findings = plex_findings("deferring-plex", None, true, http).await;
+
+    assert!(
+        matches!(plex_verdict(&findings), Some(crate::doctor::Verdict::Pass { note: Some(note) })
+            if note.contains("lemonfiber-gate")),
+        "{findings:?}"
+    );
+}
+
+/// In `owner`, the check names the account that claimed Plex where Plex answers, and the
+/// operator's own account alone where it cannot be asked.
+#[tokio::test]
+async fn the_plex_link_check_names_the_claiming_account_where_plex_answers() {
+    use crate::test_support::media;
+    let claimed = || {
+        lemonfiber_fixtures::http::Fake::by_path(vec![(
+            crate::test_support::adapted::claiming("claimed_by"),
+            media::answered(&Some("4815162342")),
+        )])
+    };
+
+    let answered = plex_findings("deferring-plex-owner", Some("owner"), true, claimed()).await;
+    let unasked = plex_findings("deferring-plex-unasked", Some("owner"), false, claimed()).await;
+    let unnamed = plex_findings("deferring-plex-unnamed", Some("shared"), true, claimed()).await;
+
+    let warned = |findings: &[crate::doctor::Finding], id: bool| {
+        matches!(plex_verdict(findings), Some(crate::doctor::Verdict::Warn(problem))
+            if problem.summary.contains("4815162342") == id)
+    };
+    assert!(warned(&answered, true), "{answered:?}");
+    assert!(warned(&unasked, false), "{unasked:?}");
+    assert!(
+        matches!(
+            plex_verdict(&unnamed),
+            Some(crate::doctor::Verdict::Unverified { .. })
+        ),
+        "{unnamed:?}"
+    );
+}
+
+/// The VPN check, built over a running guard and torrent client with torrents configured
+/// and the VPN declined as `declined` says, the guard answering `up` with `up`: what it
+/// found, and each address it asked over a contract, in order.
+async fn vpn_asked(
+    name: &str,
+    declined: bool,
+    up: bool,
+) -> (Vec<crate::doctor::Finding>, Vec<String>) {
+    use crate::test_support::{guard, torrent};
+    let http = lemonfiber_fixtures::http::Fake::by_path(vec![
+        (
+            torrent::operation("peer_port"),
+            torrent::answered(&Some(51413_u16)),
+        ),
+        guard::up(up),
+        guard::forwarding(Some(51413)),
+    ]);
+    let env = crate::test_support::env_without_password(name);
+    let ctx = a_context()
+        .engine(std::sync::Arc::new(
+            guard::running().alongside(torrent::running()),
+        ))
+        .settings(crate::config::Settings {
+            env_file: Some(env.to_path_buf()),
+            stack_dir: env.parent().map(|config| config.join("data").join("stack")),
+            protocols: crate::config::Protocols::both(),
+            vpn_declined: declined,
+            ..crate::config::Settings::default()
+        })
+        .holding(env)
+        .build()
+        .with_http(http.clone());
+    let ctx = guard::keyed(torrent::keyed(ctx));
+    guard::tunnelled(&ctx);
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    let project =
+        crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let mut findings = Vec::new();
+    for manifest in &manifests {
+        findings.extend(
+            tunnel(&ctx, manifest, project.as_deref(), false)
+                .run()
+                .await,
+        );
+    }
+    let asked = [
+        torrent::operation("peer_port"),
+        guard::operation("up"),
+        guard::operation("forwarded"),
+    ];
+    let urls = http
+        .requests()
+        .into_iter()
+        .map(|request| request.url)
+        .filter(|url| asked.iter().any(|path| url.contains(path)))
+        .collect();
+    (findings, urls)
+}
+
+/// How many times the VPN check asked the client its port or the guard what it
+/// forwarded.
+async fn ports_asked(name: &str, declined: bool) -> usize {
+    use crate::test_support::{guard, torrent};
+    let (port, forwarded) = (
+        torrent::operation("peer_port"),
+        guard::operation("forwarded"),
+    );
+    vpn_asked(name, declined, true)
+        .await
+        .1
+        .iter()
+        .filter(|url| url.contains(port) || url.contains(forwarded))
+        .count()
+}
+
+#[tokio::test]
+async fn the_vpn_check_asks_the_guard_up_before_anything_else() {
+    let (_, asked) = vpn_asked("deferring-up-first", false, true).await;
+    let up = crate::test_support::guard::operation("up");
+    assert!(asked.len() > 1, "{asked:?}");
+    assert!(
+        asked.first().is_some_and(|url| url.contains(up)),
+        "{asked:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_guard_reporting_its_tunnel_down_is_the_whole_check_and_is_asked_nothing_more() {
+    let (findings, asked) = vpn_asked("deferring-down", false, false).await;
+    let up = crate::test_support::guard::operation("up");
+    assert!(asked.iter().all(|url| url.contains(up)), "{asked:?}");
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    let finding = findings.first();
+    assert_eq!(
+        finding.map(|one| one.check.as_str()),
+        Some(crate::doctor::vpn::TUNNEL_UP)
+    );
+    assert_eq!(
+        finding.and_then(|one| one.service.as_deref()),
+        Some("gluetun")
+    );
+    let problem = finding.and_then(|one| match &one.verdict {
+        crate::doctor::Verdict::Fail(problem) => Some(problem),
+        _ => None,
+    });
+    assert_eq!(
+        problem.map(|problem| problem.summary.as_str()),
+        Some("Gluetun reports its tunnel down")
+    );
+    assert_eq!(
+        problem.map(|problem| problem.code.as_str()),
+        Some(crate::error::codes::vpn::TUNNEL_DOWN.as_str())
+    );
+}
+
+#[tokio::test]
+async fn the_vpn_check_asks_no_port_where_torrents_were_chosen_without_a_vpn() {
+    assert!(ports_asked("deferring-guarded", false).await > 0);
+    assert_eq!(ports_asked("deferring-unguarded", true).await, 0);
+}

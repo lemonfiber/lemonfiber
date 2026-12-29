@@ -1,0 +1,21 @@
+# One row per requirement this repository has worked on; read by spec's
+# status_check.py and the release gate.
+
+requirement = [
+  { id = "C7-R1", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R2", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R3", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R4", state = "done", evidence = ["crates/lemonfiber-contract/src/capabilities/library.rs", "crates/lemonfiber-core/src/queue/assess.rs", "crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R5", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R6", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R7", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R8", state = "done", evidence = ["crates/lemonfiber-core/src/dashboard/run.rs", "crates/lemonfiber-core/src/app/screen.rs", "crates/lemonfiber-core/src/app/outbox.rs"] },
+  { id = "C7-R9", state = "done", evidence = ["crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R10", state = "done", evidence = ["crates/lemonfiber-contract/src/capabilities/library.rs", "crates/lemonfiber-core/src/queue/assess.rs", "crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R11", state = "done", evidence = ["crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R12", state = "done", evidence = ["crates/lemonfiber-core/src/queue.rs"] },
+  { id = "C7-R13", state = "done", evidence = ["crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R14", state = "done", evidence = ["crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R15", state = "done", evidence = ["crates/lemonfiber-core/src/queue/run.rs"] },
+  { id = "C7-R16", state = "done", evidence = ["crates/lemonfiber-core/src/app/healing.rs", "crates/lemonfiber-core/src/app/healing/acting.rs", "crates/lemonfiber-core/src/config/keys.rs", "crates/lemonfiber-core/src/app/recover/regrabbing.rs", "crates/lemonfiber-core/src/app/healing/tests.rs::a_download_wedged_on_enough_passes_is_dropped_blocklisted_searched_again_and_journalled", "crates/lemonfiber-core/src/app/healing/tests.rs::off_the_queue_is_classified_and_nothing_is_acted_on", "crates/lemonfiber-core/src/app/healing/tests.rs::a_curator_whose_client_does_not_answer_is_named_and_nothing_of_it_is_dropped", "crates/lemonfiber-core/src/app/healing/tests.rs::putting_the_drop_back_grabs_the_release_again_or_says_it_is_gone"] },
+]

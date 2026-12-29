@@ -1,0 +1,143 @@
+{
+  "fields": {
+    "contributions": {
+      "type": [
+        "array[ref:Contribution]"
+      ],
+      "required": false
+    },
+    "declared": {
+      "type": [
+        "ref:PluginDeclaration"
+      ],
+      "required": false
+    },
+    "declined": {
+      "type": [
+        "array[ref:PluginGrant]"
+      ],
+      "required": false
+    },
+    "description": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "forms": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "from": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "granted": {
+      "type": [
+        "array[ref:PluginGrant]"
+      ],
+      "required": false
+    },
+    "images": {
+      "type": [
+        "array[ref:Vouch]"
+      ],
+      "required": false
+    },
+    "installed_at": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "manifest": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "marked": {
+      "type": [
+        "array[ref:PluginMark]"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "owed": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "plugin": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "provides": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "recipes": {
+      "type": [
+        "array[ref:PluginRecipe]"
+      ],
+      "required": false
+    },
+    "request_proofs": {
+      "type": [
+        "array[ref:PluginRequestProof]"
+      ],
+      "required": false
+    },
+    "revision": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "run_proofs": {
+      "type": [
+        "array[ref:PluginRunProof]"
+      ],
+      "required": false
+    },
+    "services": {
+      "type": [
+        "array[ref:PluginPlaced]"
+      ],
+      "required": true
+    },
+    "signed": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "tree": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "version": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

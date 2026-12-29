@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One point of a series.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "When, in whole Unix seconds.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "value": {
+      "description": "Its value, always finite.",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "required": [
+    "at",
+    "value"
+  ]
+}

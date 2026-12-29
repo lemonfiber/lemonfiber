@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Announce-driven grabbing, and what an announce command did with it.",
+  "type": "object",
+  "properties": {
+    "channels": {
+      "description": "Each announce channel.",
+      "type": "array",
+      "items": {
+        "$ref": "AnnounceChannel.json"
+      }
+    },
+    "destinations": {
+      "description": "Each download destination's credential.",
+      "type": "array",
+      "items": {
+        "$ref": "AnnounceDestination.json"
+      }
+    },
+    "filters": {
+      "description": "Each filter, and whether it is silent.",
+      "type": "array",
+      "items": {
+        "$ref": "FilterRead.json"
+      }
+    },
+    "held": {
+      "description": "Each match held.",
+      "type": "array",
+      "items": {
+        "$ref": "HeldMatch.json"
+      }
+    },
+    "proof": {
+      "description": "Whether the wiring is proved.",
+      "$ref": "Proof.json"
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+      "type": "boolean"
+    },
+    "reloaded": {
+      "description": "What reading the filters again came to; absent where it was not asked.",
+      "anyOf": [
+        {
+          "$ref": "Reloaded.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "replayed": {
+      "description": "The decision a replay came to; absent where none was asked.",
+      "anyOf": [
+        {
+          "$ref": "Replayed.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "description": "Where it stands.",
+      "$ref": "AnnounceState.json"
+    },
+    "unparsed": {
+      "description": "How many lines were recorded unparsed and skipped.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "watcher": {
+      "description": "The watcher, by the service id it runs under.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "state",
+    "watcher",
+    "proof",
+    "channels",
+    "filters",
+    "held",
+    "unparsed",
+    "destinations",
+    "rehearsed"
+  ]
+}

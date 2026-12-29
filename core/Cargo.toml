@@ -1,0 +1,283 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+# The fuzz harness is its own workspace: it builds on nightly with a sanitizer
+# and must not inherit the lints below, since reaching a panic is its purpose.
+# The vendored parser is a copy of a published crate, held to its own source.
+exclude = ["fuzz", "vendor/promql-parser"]
+
+[workspace.package]
+version = "0.19.2"
+edition = "2021"
+rust-version = "1.95"
+repository = "https://github.com/lemonfiber/lemonfiber"
+authors = ["NightWorks.io"]
+
+# Every dependency, the workspace's own crates included, is declared here and
+# nowhere else: a crate names what it uses with `workspace = true` and adds only
+# features. `deny.toml` refuses a second version of any crate, so a declaration
+# here that differs from what the graph already carries fails rather than drifts.
+[workspace.dependencies]
+lemonfiber = { path = "crates/lemonfiber" }
+lemonfiber-adapter-build = { path = "crates/lemonfiber-adapter-build" }
+lemonfiber-adapter-kit = { path = "crates/lemonfiber-adapter-kit" }
+lemonfiber-adapters = { path = "crates/lemonfiber-adapters" }
+lemonfiber-api = { path = "crates/lemonfiber-api" }
+lemonfiber-bundle = { path = "crates/lemonfiber-bundle" }
+lemonfiber-bundled = { path = "crates/lemonfiber-bundled" }
+lemonfiber-conformance = { path = "crates/lemonfiber-conformance" }
+lemonfiber-contract = { path = "crates/lemonfiber-contract" }
+lemonfiber-core = { path = "crates/lemonfiber-core" }
+lemonfiber-error = { path = "crates/lemonfiber-error" }
+lemonfiber-examples = { path = "crates/lemonfiber-examples" }
+lemonfiber-fixtures = { path = "crates/lemonfiber-fixtures" }
+lemonfiber-manifest = { path = "crates/lemonfiber-manifest" }
+lemonfiber-metrics = { path = "crates/lemonfiber-metrics" }
+lemonfiber-outward = { path = "crates/lemonfiber-outward" }
+lemonfiber-platform = { path = "crates/lemonfiber-platform" }
+lemonfiber-plugin = { path = "crates/lemonfiber-plugin" }
+lemonfiber-ports = { path = "crates/lemonfiber-ports" }
+lemonfiber-pinned = { path = "crates/lemonfiber-pinned" }
+lemonfiber-random = { path = "crates/lemonfiber-random" }
+lemonfiber-sidecar = { path = "crates/lemonfiber-sidecar" }
+lemonfiber-testing = { path = "crates/lemonfiber-testing" }
+lemonfiber-words = { path = "crates/lemonfiber-words" }
+schemars = "1.2"
+# Validating the contract's examples against its schemas, in tests alone.
+boon = "0.6"
+async-trait = "0.1"
+# Argon2id for the one password lemonfiber verifies rather than reads: the operator's
+# own, in front of the web surface. Memory-hard, so an attacker's advantage is bounded
+# by memory bandwidth rather than by how many cores they can rent. Its own randomness
+# feature is left off — the salt comes through the port every other secret does.
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "password-hash"] }
+# The web surface's router. Default features pull in a URL query parser, tracing and
+# websockets, none of which this API has; what is left is routing, HTTP/1 and JSON,
+# which is the whole of what the contract describes.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "matched-path"] }
+# The Engine API client, over a local socket or named pipe, plain TCP, or the custom
+# transport an ssh:// engine is reached through: the system `ssh` running
+# `docker system dial-stdio` on the remote host, on every platform.
+bollard = { version = "0.22" }
+# Wall-clock arithmetic in a named zone, for the one window this product holds against a
+# time of day: the hours an operator does not want waking for. Everything else here is
+# instants and calendar days on purpose. Its own tzdb is left to the platform's, so the
+# zone the stack already names in `TZ` is read from the same database the containers use.
+jiff = { version = "1.0", default-features = false, features = ["std", "tzdb-zoneinfo"] }
+clap = { version = "4", features = ["derive"] }
+etcetera = "0.11"
+# The operating system's CSPRNG, for every secret lemonfiber mints itself.
+getrandom = "0.4"
+include_dir = "0.7"
+# The platform's own spelling of the flags that refuse to open a file through a link or
+# to wait on a pipe; its constants alone, and only in `lemonfiber-platform`.
+libc = "0.2"
+# Making a directory beneath another through the directory's own handle, so a link put
+# on the way between one step and the next is refused rather than followed; in
+# `lemonfiber-platform`, and in the adapter kit a plugin's own adapter writes through.
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "time"] }
+# Asking Windows how it numbers a file, through a safe wrapper over windows-sys, since
+# `unsafe_code = "forbid"` rules out calling the system directly; only in
+# `lemonfiber-platform`.
+winapi-util = "0.1"
+# The constants that open a file on Windows to read only how it is numbered; its
+# constants alone, and only in `lemonfiber-platform`.
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+# rustls, not the platform's TLS: it keeps the musl static release target free of
+# an OpenSSL build dependency. json for decoding service API responses.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "cookies"] }
+serde = { version = "1", features = ["derive"] }
+# Building qBittorrent's form-encoded request bodies. Infallible — it returns a
+# String, not a Result — so there is no error to invent for inputs that cannot
+# fail to encode. Already in the tree via reqwest's url dependency.
+form_urlencoded = "1"
+percent-encoding = "2"
+# Reading the host a request names the way the transport will, so the name checked is
+# the name connected as, and building a recipe call's address from its destination's
+# scheme, host and port with the path set on it, so no path can be read as a host.
+# Already in the tree via reqwest, so this adds no crate.
+url = "2"
+# `join_all`, for running the independent per-service work a seed or a doctor run
+# does at once rather than in series — its wall-clock then tracks the slowest
+# service, not their sum. Only the combinator is taken (no executor); already in
+# the tree via reqwest, so this adds no crate to the graph.
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt", "sync", "time"] }
+tokio-stream = "0.1"
+# The HTTP/1 connection axum's own `serve` is built on, taken directly so the web
+# surface can bound how long a request's headers may take to arrive and how many
+# connections it holds at once — neither of which `serve` lets a caller set. Both are
+# already in the tree via axum.
+hyper = { version = "1", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service"] }
+# The connector trait the ssh:// engine's bridged `ssh` is handed to hyper's client
+# through. Already in the tree via hyper-util.
+tower-service = "0.3"
+# The body trait hyper reads a request through, taken directly so the web surface can
+# give a request's body a deadline to arrive by. Already in the tree via hyper.
+http-body = "1"
+# The service traits axum's own router is built on, so a test can call the assembled
+# router directly instead of putting a socket between itself and an endpoint. Already
+# in the tree via axum; only the combinators are taken.
+tower = { version = "0.5", default-features = false }
+toml = "1.1"
+# RE2-syntax matching: a media server's declared patterns are what a guard matches
+# requests with, so a declaration is checked by compiling them with a linear-time engine
+# under a size bound, and the door's cases are judged by matching them.
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+# The same patterns parsed, to read where every match must start and end. Already in the
+# tree via regex.
+regex-syntax = { version = "0.8", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+# The base64 a PEM key, a registry's signature and the companion certificate are carried in. The 0.23
+# line is the one reqwest uses.
+base64 = "0.23"
+# PromQL read into its syntax tree, for the metrics store's own evaluator to answer.
+promql-parser = { version = "0.11.2", default-features = false }
+# Encrypting what the store keeps at rest.
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+crc32fast = "1"
+# A backup archive is a gzip-compressed tar. flate2's default `miniz_oxide` backend
+# is pure Rust, so the static musl release needs no system zlib.
+flate2 = "1"
+# Turning the front door's address into something a phone camera reads. It has no
+# optional dependencies: a QR code is a grid of bits, and drawing it is left to the
+# terminal code that knows the terminal.
+qrcodegen = "1.8"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+# The certificate the web surface presents to a paired phone. Self-signed, because no
+# public authority signs the names a stack is reachable under, and made with ring,
+# which the workspace's own signatures and digests are made with. Without its `pem`
+# feature, which brings a base64 of another line: the PEM is written and read with
+# the base64 above.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+# The PKCS#12 the media server serves its internal TLS port from. Without its default
+# `pbes1` feature, which brings the RC2 and DES schemes: what is written is PBES2 with
+# AES-256 and an HMAC-SHA256 MAC, which every supported media server line reads.
+p12-keystore = { version = "=0.4.3", default-features = false }
+# Verifying the signature a registry offers beside an image, with the library rustls
+# already builds on.
+ring = "0.17"
+# Comparing a secret somebody offers with the one held, in a time that does not depend on
+# where the two differ. Already in the tree via rustls.
+subtle = { version = "2.6", default-features = false }
+# The bcrypt hash a plugin's starting file asks for, salted by the core's own random
+# source, so none of its own is built.
+bcrypt = { version = "0.19", default-features = false, features = ["alloc"] }
+# Reading the certificates a phone's attestation carries, and the Android key description
+# inside one. Already in the tree via rcgen; its own signature checks are left off, and
+# each signature is checked with ring against the algorithms a device key accepts.
+x509-parser = "0.18"
+# Reading the CBOR an App Attest attestation object is written in, one header at a
+# time, so lengths, keys and what follows the object are checked here rather than
+# taken on trust. The low-level half of ciborium, with its defaults off.
+ciborium-ll = { version = "0.2", default-features = false }
+# The trait that low half reads its bytes through, already beneath it.
+ciborium-io = { version = "0.2", default-features = false }
+# Reading a secret without echoing it needs raw-terminal control, which
+# `unsafe_code = "forbid"` rules out doing directly.
+rpassword = "7"
+# Proving a Usenet provider means a real TLS-wrapped NNTP connection. rustls with
+# bundled Mozilla roots, so the static musl release carries its own trust anchors.
+# Over aws-lc-rs, preferring a post-quantum key exchange where the server offers one.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum"] }
+rustls-pki-types = "1"
+# rustc's own lexer, for the checks that read comments: what counts as a comment is
+# decided the way the compiler decides it.
+rustc_lexer = { package = "ra-ap-rustc_lexer", version = "0.174" }
+serde_json = "1"
+# Compose files are YAML: the project lemonfiber generates is written with it, and the
+# operator's overlay is read with it, anchors and merge keys the way Compose reads them.
+serde_norway = "0.9"
+# The syntax tree the architecture checks read the code as, on the line the
+# workspace's proc macros already build on.
+syn = { version = "3", default-features = false, features = ["clone-impls", "full", "parsing", "printing", "visit"] }
+tar = "0.4"
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
+webpki-roots = "1"
+
+# Strict, zero-suppression posture — see spec 40-quality/code-standards.md.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+pedantic = { level = "warn", priority = -1 }
+# The one lint here that is off, because its fix cannot be written: it asks for
+# `Duration::from_hours` and its siblings, which are unstable on every stable
+# compiler (`duration_constructors`). Clippy offers the suggestion because it
+# believes them available at the `rust-version` this workspace names.
+duration_suboptimal_units = "allow"
+
+# Config for 'dist'
+[workspace.metadata.dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.32.0"
+# CI backends to support
+ci = "github"
+# The shell installer, and the PowerShell one for the Windows binary. Homebrew needs a
+# HOMEBREW_TAP_TOKEN to push to the tap.
+installers = ["shell", "powershell"]
+# Target platforms to build apps for (Rust target-triple syntax)
+# What a Windows build waits on is a register in `what_windows_is_waiting_on.rs`, held
+# to this list by a test: the Windows target is here exactly when that register is empty.
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "x86_64-pc-windows-msvc"]
+# The Apple silicon build runs on macOS 15: dist's own default is the macOS 14 image,
+# which GitHub no longer runs. The Windows build runs on the image every Windows job in
+# CI runs on, which `scripts/verify_release_workflow.py` holds them to.
+github-custom-runners = { aarch64-apple-darwin = "macos-15", x86_64-pc-windows-msvc = "windows-2022" }
+# No publish jobs: nothing is published to the Homebrew tap.
+publish-jobs = []
+# cargo-dist creates and PUBLISHES the GitHub Release on a tag. Governance
+# wants a tag to leave a DRAFT a maintainer publishes, and cargo-dist has no config
+# for that, so `just release-workflow` patches the generated `gh release create` to
+# add `--draft`. allow-dirty stops cargo-dist's up-to-date check from failing CI on
+# that patch (it also makes `dist generate` skip release.yml, which the recipe
+# toggles around). Regenerate ONLY via `just release-workflow`, never by hand.
+# Whether to enable GitHub Attestations
+github-attestations = true
+allow-dirty = ["ci"]
+# Path that installers should place binaries in
+install-path = "CARGO_HOME"
+# Whether to install an updater program
+install-updater = false
+precise-builds = true
+
+# The profile that 'dist' will build with
+# Debug information is line tables and nothing more.
+#
+# The default is full DWARF, and this workspace links around a hundred test binaries
+# against it — so a large part of what a build writes to disk, and much of what a link
+# spends its time on, is debug information for a debugger nobody here attaches. What
+# these tests are actually read beside is a panic naming the file and the line it
+# happened on, and line tables are exactly that.
+#
+# Coverage is unaffected: `cargo llvm-cov` maps counters through the coverage map the
+# instrumentation writes, not through DWARF.
+#
+# What it costs is stepping through a running process with variable inspection. That is
+# worth having when you need it and worth paying for only then — `CARGO_PROFILE_DEV_DEBUG=2`
+# for the one session that needs it, rather than for every build that does not.
+[profile.dev]
+debug = "line-tables-only"
+
+# The profile releases are built with. One codegen unit lets the optimiser see each
+# crate whole, and the symbol table is stripped because nothing reads it from a
+# shipped binary: a panic's message carries its own file and line.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# promql-parser with its grammar crates on 0.15 and without chrono; what differs from
+# the published crate, and why, is in vendor/promql-parser/README.md.
+[patch.crates-io]
+promql-parser = { path = "vendor/promql-parser" }

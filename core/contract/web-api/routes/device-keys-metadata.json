@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/device-keys/metadata",
+    "body": true,
+    "kinds": [
+      "device-key-metadata"
+    ]
+  }
+]

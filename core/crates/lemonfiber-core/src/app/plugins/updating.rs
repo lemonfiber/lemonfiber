@@ -1,0 +1,510 @@
+//! Replacing an installed plugin with another version of it, as one operation.
+//!
+//! **Nothing here is new machinery.** The version installed goes back the way a removal
+//! takes it back — the rollback layer, judged whole before anything is touched — and
+//! the version coming on goes on the way an install puts it on: written, started,
+//! proved, and held against a reading of the stack taken before anything moved. What
+//! this adds is the one thing neither of those has to answer: what the machine is on
+//! if the second half does not hold.
+//!
+//! **The answer is always one of the two versions, never something between them.** The
+//! record of what is installed is written last and only once everything has held, so
+//! until then every reader of it still sees the version being replaced. Where the new
+//! one does not hold, it goes back through its own install's reversal, and the one it
+//! replaced is put back on from its record alone — which is all that is needed, since
+//! the record is what every write an install makes was derived from in the first place.
+//! What that put back is stated beside the rest, so an operator reading a failed update
+//! can see which version they are on without going to look.
+
+use std::path::Path;
+
+use crate::error::Problem;
+use crate::instant::Instant;
+use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
+
+use super::super::Ctx;
+use super::writing::{carry_out, nowhere_to_write};
+use super::{proving, verifying};
+use recording::recorded;
+use refused::{another_plugin, installed_as, stuck, unheld};
+use restoring::restored;
+
+mod owing;
+mod recording;
+mod refused;
+mod restoring;
+
+/// Replace the installed version of a plugin with the one at this path, or say what
+/// doing so would come to.
+///
+/// # Errors
+///
+/// Where the source is unreadable or refused, where no version of it is installed,
+/// where there is no stack, where the record cannot be read, where the rollback layer
+/// will not put the installed version's changes back, or where its containers would not
+/// come off. Every one of those is answered before anything is changed. What goes wrong
+/// after that is not an error: it is an update that did not hold, and the report says
+/// which version the machine is on.
+pub(crate) async fn update(
+    ctx: &Ctx,
+    held: Register,
+    plugin: &str,
+    path: &Path,
+    from: Option<&super::fetching::Fetched<'_>>,
+    signers: &[crate::plugin::Signer],
+    consent: &super::Consent,
+) -> Result<Installs, Box<Problem>> {
+    let read = super::installing::accepted(ctx, path, from, signers).await?;
+    // The plugin named and the plugin the source holds have to be the one plugin: an
+    // update asked for one and carried out on another would replace something nobody
+    // named with something nobody read.
+    if read.manifest.plugin.id != plugin {
+        return Err(Box::new(another_plugin(plugin, &read.manifest.plugin.id)));
+    }
+    // The stamp the whole update is journalled under, taken before anything is decided
+    // so the record of the new version says it was installed at that moment.
+    let stamp = ctx.stamp();
+    let stack_manifest = super::writing::stack_manifest(ctx)?;
+    let (mut would, _) =
+        super::installing::settled(&stack_manifest, held.installed(), &read, path, from, stamp);
+    let was = installed_as(&held, &would.plugin)?;
+    let stack = &super::super::project::directory(ctx)
+        .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
+    let mut without = held.clone();
+    without.forget(&was.plugin);
+    let mut wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);
+    let served = crate::seed::run::served(ctx).await;
+    unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
+    let trusted = crate::plugin::first_party::TRUSTED;
+    super::granting::aimed(&would, trusted)?;
+    let (named, kept) =
+        super::granting::asked_again(ctx, &stack_manifest, (&without, &was), &mut would, stamp);
+    let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
+    let changes = crate::plugin::changes(&planned);
+    let held_back = super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
+    wiring.restarts = super::interrupting::restarts(ctx, &would, Some(&was), &held_back).await;
+    let offer = super::offering::updating(&read.digest, &was, &would, &changes, &wiring);
+    let (acting, taking) =
+        super::offering::answered(ctx, consent, &would, &offer, &super::offering::UPDATING)?;
+    let ended = super::granting::updating(
+        ctx,
+        (&stack_manifest, &held, &without),
+        (&was, &mut would),
+        (&named, &kept),
+        (consent, acting, stamp),
+    );
+    let mut account = started(&was, &would, &read.manifest, changes, wiring, taking);
+    account.install.ended = ended;
+    account.reshipped = super::kept::reshipped(ctx, &was, &would, stack, path);
+    account.install.waiting =
+        super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
+    let at = crate::plugin::owner(&was.plugin);
+    let whose = leaving(ctx, &was, stack);
+
+    // A reading and a rehearsal ask the reversal what it would put back, which judges it
+    // whole and touches nothing.
+    if !acting {
+        super::interrupting::said(ctx, &would, &account.install.restarts).await;
+        account.went_back =
+            super::super::putting_back::everything(&ctx.clone().rehearsing(), &at, &whose).await?;
+        account.install.secured = proving::rehearsed(ctx, &would, acting);
+        return Ok(answering(held.installed().to_vec(), account, offer));
+    }
+
+    // Every value a recipe asks the operator for is given, and nothing else is, before
+    // anything moves.
+    let consent = &super::following::consented(ctx, &would.plugin, &read.manifest, consent)?;
+
+    // Judged before anything is taken, for the reason a removal judges first: a refusal
+    // heard after the containers were already off would leave the version the record
+    // names with nothing of it running.
+    super::super::putting_back::admitted(ctx, &at, &whose)?;
+
+    // The first reading, before a byte moves, for the reason an install takes one: what
+    // has to be told apart afterwards is a check this update broke from one that was
+    // already failing.
+    let (standing, before) = verifying::looked(ctx).await?;
+
+    // Said after the last thing that can still refuse and before the first thing that
+    // stops, so the sentence is never about a stop that did not happen.
+    ctx.narrator
+        .say(&stopping(&was, &would, &account.interrupts))
+        .await;
+
+    // The installed version comes off. Where its containers will not, nothing else has
+    // been touched yet, and that is the last point at which that can be said.
+    if !proving::removed(ctx, &was, stack).await {
+        return Err(Box::new(stuck(&was)));
+    }
+    // From here the containers are off, so nothing may leave by `?`: an error now would
+    // report a refusal about a machine that is neither version. The judgement above has
+    // already passed, so what can still go wrong is the disk, and the answer to that is
+    // the same as to a new version that does not hold — the old one goes back on.
+    match super::super::putting_back::everything(ctx, &at, &whose).await {
+        Ok(went_back) => account.went_back = went_back,
+        Err(why) => {
+            account.stopped = Some(format!(
+                "{} {} could not be taken fully off: {}",
+                was.plugin,
+                was.version,
+                why.detail.unwrap_or(why.summary)
+            ));
+            account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
+            return Ok(answering(held.installed().to_vec(), account, offer));
+        }
+    }
+
+    // The one stamp, taken at the start, so what the new version writes and what putting
+    // the old one back rewrites read in the history as the one run they are.
+    let coming = Coming {
+        manifest: &read.manifest,
+        waiting: &owing::owing(&mut would, &was, &account.install),
+        claimed: &crate::seed::run::owning::claimed_under(ctx, &was),
+        would: &would,
+        stack,
+        source: &crate::plugin::root(path),
+        stamp,
+        standing: &standing,
+        before: &before,
+        stack_manifest: &stack_manifest,
+        consent,
+    };
+    let came = match on(ctx, &coming, &mut account.install).await {
+        // Recorded last, and only here: until this lands every reader of the record
+        // still sees the version being replaced, which is what keeps the machine on
+        // one version or the other at every moment of the run.
+        Came::Held => match recorded(ctx, &held, &was, &coming, &mut account).await {
+            Ok(after) => return claimed(ctx, &coming, account, &after, offer).await,
+            Err(stopped) => stopped,
+        },
+        // A recipe that did not hold ends the update with a problem, once the new
+        // version has gone back and the one it replaced is on again.
+        Came::Unfollowed(recipe) => return Err(unwound(ctx, recipe, (&was, &held), &coming).await),
+        other => other,
+    };
+
+    // The new version did not hold. It goes back through its install's own reversal,
+    // and the version it replaced is put on again from its record.
+    if let Came::Stopped(why) = came {
+        account.stopped = Some(why);
+    }
+    account.install.reversed = Some(unwinding(ctx, &coming, &was).await);
+    account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
+    Ok(answering(held.installed().to_vec(), account, offer))
+}
+
+/// Whether putting `was`, the version an update replaces, back takes `change` away: one
+/// its plugin made that the project does not hold, that the update does not carry across,
+/// and that is not kept in place in `stack`.
+fn leaving<'a>(
+    ctx: &'a Ctx,
+    was: &'a Installed,
+    stack: &'a Path,
+) -> impl Fn(&crate::journal::Change) -> bool + 'a {
+    move |change| {
+        crate::plugin::owns(&was.plugin, change)
+            && !super::super::project::holds(ctx, change)
+            && !carried_across(change)
+            && !super::kept::in_place(was, stack, change)
+    }
+}
+
+/// Whether an update carries `change` to the new version rather than putting it back: a
+/// value it kept in the secret store or wrote into a starting file, which what the plugin's
+/// services were started with already holds and the new version's install keeps, or a guard's
+/// move onto its plugin, where the new version stands as the one it replaces did.
+fn carried_across(change: &crate::journal::Change) -> bool {
+    matches!(
+        change.kind,
+        crate::journal::Kind::Secret { .. }
+            | crate::journal::Kind::Seeded { .. }
+            | crate::journal::Kind::MovedInPlace { .. }
+    )
+}
+
+/// What the update recorded comes to once a guard's is journalled as made for good and the
+/// claim recipes of the new version have run, where its claim made its part `Ours`.
+///
+/// # Errors
+///
+/// Where a guard's cannot be journalled, and the problem a claim recipe that did not hold is said as; the record stays as it is.
+async fn claimed(
+    ctx: &Ctx,
+    coming: &Coming<'_>,
+    mut account: Update,
+    after: &Register,
+    offer: String,
+) -> Result<Installs, Box<Problem>> {
+    let (manifest, stack) = (coming.manifest, coming.stack_manifest);
+    super::guarding::journalled(ctx, stack, coming.would)?;
+    let ran = super::claimed::recorded(ctx, manifest, coming.would, stack).await?;
+    account.install.recipes_ran.extend(ran);
+    Ok(answering(after.installed().to_vec(), account, offer))
+}
+
+/// The account as it stands before anything is done: what would go back is not yet
+/// known, and everything the new version would write and prove already is.
+fn started(
+    was: &Installed,
+    would: &Installed,
+    manifest: &lemonfiber_plugin::Manifest,
+    changes: Vec<crate::plugin::Changing>,
+    wiring: super::standing::Standing,
+    taking: Vec<crate::plugin::Taking>,
+) -> Update {
+    Update {
+        plugin: was.plugin.clone(),
+        from: was.version.clone(),
+        to: would.version.clone(),
+        interrupts: super::offering::stopping(was),
+        went_back: crate::app::putting_back::Reversal::default(),
+        install: Install {
+            would: would.clone(),
+            recorded: false,
+            changes,
+            proofs: crate::plugin::proofs(manifest),
+            against: None,
+            verified: None,
+            restarts: wiring.restarts,
+            contests: wiring.contests,
+            asks: wiring.asks,
+            overrides: crate::plugin::overrides(manifest),
+            reversed: None,
+            recipes_ran: Vec::new(),
+            awaits: Vec::new(),
+            ended: Vec::new(),
+            taking,
+            granting: crate::plugin::granting(would),
+            sharing: crate::plugin::sharing(would),
+            waiting: Vec::new(),
+            secured: None,
+        },
+        reshipped: Vec::new(),
+        stopped: None,
+        restored: None,
+    }
+}
+
+/// What an update of `was` to `would` says aloud before it stops `interrupts`.
+fn stopping(was: &Installed, would: &Installed, interrupts: &[String]) -> String {
+    format!(
+        "updating {} from {} to {} stops {} while the new version comes on",
+        was.plugin,
+        was.version,
+        would.version,
+        interrupts.join(", ")
+    )
+}
+
+/// Everything putting the new version on reads, gathered once.
+struct Coming<'a> {
+    /// The new version's manifest, for the proofs it declares.
+    manifest: &'a lemonfiber_plugin::Manifest,
+    /// What installing it settles.
+    would: &'a Installed,
+    /// Each of its services held back until the operator gives what it needs, whose proofs
+    /// it owes.
+    waiting: &'a [String],
+    /// Where the stack is.
+    stack: &'a Path,
+    /// The new version's own source.
+    source: &'a Path,
+    /// The stamp the whole update is journalled under.
+    stamp: Instant,
+    /// Each service of the version replaced the baseline recorded lemonfiber holding under
+    /// its install before the update.
+    claimed: &'a [String],
+    /// The stack as it was read before anything moved.
+    standing: &'a super::super::engine::Stack,
+    /// What the stack's own checks said then.
+    before: &'a [crate::doctor::Finding],
+    /// The stack's manifest, whose services the new version's recipes may call.
+    stack_manifest: &'a lemonfiber_manifest::Manifest,
+    /// What the operator agreed to and gave, which the recipes run under.
+    consent: &'a super::Consent,
+}
+
+/// How putting the new version on ended.
+enum Came {
+    /// Its proofs held and the stack's checks broke nothing.
+    Held,
+    /// A proof or a check did not hold. Why is in the install's own account.
+    NotHeld,
+    /// Something stopped it before its proofs could be asked, and this is what.
+    Stopped(String),
+    /// Its proofs and the stack's checks held, and its recipes did not.
+    Unfollowed(super::following::Unfollowed),
+}
+
+impl From<Box<Problem>> for Came {
+    fn from(why: Box<Problem>) -> Self {
+        Self::Stopped(why.detail.unwrap_or(why.summary))
+    }
+}
+
+/// Put the new version on and ask it everything an install asks.
+///
+/// The same steps as an install, filling in the same account, in the same order: the
+/// writes, the start, the plugin's own proofs, then the stack's checks against the
+/// reading taken before anything moved. It carries out no reversal of its own; the
+/// caller decides what a failure puts back, because on an update that is two things.
+async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
+    let asked = super::planned::asked(ctx, coming.would).await;
+    if let Err(why) = super::planned::networked(ctx, coming.stack_manifest, coming.would).await {
+        return Came::from(why);
+    }
+    let put = super::planned::fenced(ctx, coming.would, &asked)
+        .and_then(|()| super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source)))
+        .and_then(|planned| {
+            super::writing::unlinked(ctx, coming.would, coming.stack)
+                .and_then(|()| {
+                    super::minting::minted(
+                        ctx,
+                        coming.would,
+                        coming.manifest,
+                        coming.stamp,
+                        crate::plugin::first_party::TRUSTED,
+                    )
+                })
+                .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
+        });
+    asked.let_go(ctx);
+    if let Err(why) = put {
+        return Came::from(why);
+    }
+    if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
+        return Came::Stopped(why);
+    }
+    install.secured = proving::asked(
+        ctx,
+        coming.manifest,
+        (coming.would, coming.waiting),
+        coming.stack,
+        coming.source,
+        &mut install.proofs,
+    )
+    .await;
+    install.against = Some(proving::AGAINST);
+    if !proving::held_but_owed(&install.proofs, &coming.would.owed) {
+        return Came::NotHeld;
+    }
+    let own = crate::plugin::brought(coming.would);
+    let checked = crate::plugin::against(
+        coming.before,
+        &verifying::again(ctx, coming.standing).await,
+        &own.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    let held = checked.held();
+    install.verified = Some(checked);
+    if !held {
+        return Came::NotHeld;
+    }
+    match super::following::followed(
+        ctx,
+        coming.manifest,
+        coming.would,
+        &coming.stack_manifest.services,
+        coming.consent,
+        coming.stamp,
+    )
+    .await
+    {
+        Ok(ran) => {
+            install.recipes_ran = ran;
+            Came::Held
+        }
+        Err(unfollowed) => Came::Unfollowed(unfollowed),
+    }
+}
+
+/// Take `coming`'s new version off, putting back what the baseline held of who holds its
+/// services and those of `was`, the version it replaced.
+async fn unwinding(
+    ctx: &Ctx,
+    coming: &Coming<'_>,
+    was: &Installed,
+) -> super::super::putting_back::Reversal {
+    super::unupdated(
+        ctx,
+        (coming.would, was, coming.claimed),
+        coming.stack,
+        coming.stamp,
+    )
+    .await
+}
+
+/// Take the new version off and put the one it replaced back on, after a recipe of the
+/// new version did not hold, and say so.
+async fn unwound(
+    ctx: &Ctx,
+    unfollowed: super::following::Unfollowed,
+    (was, held): (&Installed, &Register),
+    coming: &Coming<'_>,
+) -> Box<Problem> {
+    let back = unwinding(ctx, coming, was).await;
+    let restored = restored(ctx, (was, held.installed()), coming.stack, coming.stamp).await;
+    Box::new(unfollowed.problem(
+        &coming.would.plugin,
+        brought_back(&was.plugin, &back, &restored),
+    ))
+}
+
+/// What the machine holds after an update whose recipe did not hold was put back, read
+/// off what taking the new version off and restoring the one it replaced did.
+pub(super) fn brought_back(
+    plugin: &str,
+    back: &crate::app::putting_back::Reversal,
+    restored: &Restored,
+) -> String {
+    let Restored {
+        version,
+        placed,
+        running,
+    } = restored;
+    let restoring = match (placed, running) {
+        (true, true) => format!(
+            "The update was put back, and {plugin} {version} is on again, as the record still \
+             says."
+        ),
+        (true, false) => format!(
+            "The update was put back, and {plugin} {version} is in place as the record still \
+             says, with its containers not running."
+        ),
+        (false, _) => format!(
+            "The update was put back as far as it could go: the record still names {plugin} \
+             {version}, and not everything it placed is on the machine again."
+        ),
+    };
+    let standing: Vec<String> = back
+        .left
+        .iter()
+        .map(|one| format!("{} — {}", one.target, one.because))
+        .collect();
+    match standing.as_slice() {
+        [] => restoring,
+        _ => format!(
+            "{restoring} Still standing from the new version: {}.",
+            standing.join("; ")
+        ),
+    }
+}
+
+/// The report: the listing as the record stands, and this run's one account.
+fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Installs {
+    Installs {
+        demand: None,
+        nonconforming: Vec::new(),
+        proof: None,
+        agreement: Some(offer),
+        rehearsed: false,
+        installed,
+        install: None,
+        removal: None,
+        update: Some(Box::new(update)),
+        substituted: Vec::new(),
+        sources: Vec::new(),
+        unvetted: None,
+        guards: Vec::new(),
+        unproxied: false,
+    }
+}

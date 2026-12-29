@@ -1,0 +1,69 @@
+{
+  "fields": {
+    "capability": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "files": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "how": {
+      "type": [
+        "const:\"asked\"",
+        "const:\"by-name\""
+      ],
+      "required": true
+    },
+    "media_types": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "native": {
+      "type": [
+        "anyOf(null,ref:Apis)"
+      ],
+      "required": false
+    },
+    "origins": {
+      "type": [
+        "object{ref:ValueOrigin}"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "services": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "settled": {
+      "type": [
+        "ref:WiringSettled"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"asked\"",
+    "\"by-name\""
+  ]
+}

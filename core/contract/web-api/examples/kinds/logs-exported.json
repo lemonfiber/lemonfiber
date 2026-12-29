@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "data": {
+    "path": "/srv/lemonfiber/exports/lemonfiber-logs-1893456000.txt",
+    "rehearsed": false
+  },
+  "kind": "logs-exported"
+}

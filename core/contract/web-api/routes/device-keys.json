@@ -1,0 +1,18 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/device-keys",
+    "body": false,
+    "kinds": [
+      "device-keys"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/device-keys",
+    "body": true,
+    "kinds": [
+      "device-key"
+    ]
+  }
+]

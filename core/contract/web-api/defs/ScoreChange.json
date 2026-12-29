@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One score a diff changes.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "description": "The custom format, by name.",
+      "type": "string"
+    },
+    "from": {
+      "description": "What the curator gives it now; absent where it gives it nothing.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32"
+    },
+    "profile": {
+      "description": "The quality profile, by name.",
+      "type": "string"
+    },
+    "to": {
+      "description": "What the catalogue gives it.",
+      "type": "integer",
+      "format": "int32"
+    }
+  },
+  "required": [
+    "profile",
+    "format",
+    "to"
+  ]
+}

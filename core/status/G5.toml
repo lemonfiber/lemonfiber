@@ -1,0 +1,21 @@
+# One row per requirement this repository has worked on; read by spec's
+# status_check.py and the release gate.
+
+requirement = [
+  { id = "G5-R1", state = "done", evidence = ["crates/lemonfiber-core/src/door.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-api/src/read/table.rs", "crates/lemonfiber-core/src/door/address.rs"] },
+  { id = "G5-R2", state = "done", evidence = ["crates/lemonfiber-core/src/door.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-api/src/read/table.rs", "crates/lemonfiber-core/src/door/address.rs"] },
+  { id = "G5-R3", state = "done", evidence = ["crates/lemonfiber-core/src/door.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-api/src/read/table.rs", "crates/lemonfiber-core/src/door/address.rs"] },
+  { id = "G5-R4", state = "done", evidence = ["crates/lemonfiber-core/src/door.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-api/src/read/table.rs", "crates/lemonfiber-core/src/door/address.rs"] },
+  { id = "G5-R5", state = "done", evidence = ["crates/lemonfiber-core/src/door.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-api/src/read/table.rs", "crates/lemonfiber-core/src/door/address.rs"] },
+  { id = "G5-R6", state = "done", evidence = ["spec:10-functional/features/d-content/d6-household-identity.md", "crates/lemonfiber/src/render/invitation.rs", "crates/lemonfiber-core/src/invitation.rs"] },
+  { id = "G5-R7", state = "done", evidence = ["spec:10-functional/features/d-content/d6-household-identity.md", "crates/lemonfiber/src/render/invitation.rs", "crates/lemonfiber-core/src/invitation.rs"] },
+  { id = "G5-R8", state = "done", evidence = ["crates/lemonfiber-ports/src/network.rs"] },
+  { id = "G5-R9", state = "done", evidence = ["crates/lemonfiber-ports/src/network.rs"] },
+  { id = "G5-R10", state = "done", evidence = ["crates/lemonfiber-core/src/door/chosen.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-core/tests/integration/what_the_household_is_handed.rs"] },
+  { id = "G5-R11", state = "done", evidence = ["crates/lemonfiber-ports/src/network.rs"] },
+  { id = "G5-R12", state = "done", evidence = ["crates/lemonfiber-core/src/door/chosen.rs", "crates/lemonfiber-core/src/config/display.rs", "crates/lemonfiber-core/tests/integration/what_the_household_is_handed.rs"] },
+  { id = "G5-R13", state = "done", evidence = ["crates/lemonfiber-core/src/door/run.rs", "crates/lemonfiber-core/src/door/run/tests.rs"] },
+  { id = "G5-R14", state = "done", evidence = ["crates/lemonfiber-core/src/app/invite/declining.rs", "crates/lemonfiber-core/src/app/invite/joining.rs", "crates/lemonfiber-sidecar/", "crates/lemonfiber-core/src/seed/run/decline.rs", "crates/lemonfiber-core/src/app/credentials/declining.rs"] },
+  { id = "G5-R15", state = "done", evidence = ["crates/lemonfiber-core/src/door/tests.rs::a_plugins_service_is_judged_by_the_contract_in_front_of_it", "crates/lemonfiber-core/src/door/tests.rs::a_media_server_is_a_shelf_where_it_serves_shelf_media_alone", "crates/lemonfiber-core/src/door/tests.rs::a_service_is_no_door_by_its_name"] },
+  { id = "G5-R16", state = "done", evidence = ["crates/lemonfiber-core/src/door/address/tests.rs::a_service_through_the_proxy_is_reached_by_name_else_at_the_proxy_port", "crates/lemonfiber-core/src/door/tests.rs::a_stack_service_declaring_egress_is_reached_at_its_port_through_the_stacks_proxy", "crates/lemonfiber-core/src/app/showing/panels/tests.rs::a_service_declaring_egress_links_to_the_proxy_port_where_no_domain_is_configured", "crates/lemonfiber-core/src/seed/run/tests/cors.rs::a_door_only_the_proxy_publishes_is_named_at_the_proxy_port_with_no_domain"] },
+]

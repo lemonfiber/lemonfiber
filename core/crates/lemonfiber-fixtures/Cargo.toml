@@ -1,0 +1,46 @@
+[package]
+name = "lemonfiber-fixtures"
+description = "The fakes lemonfiber's tests drive the real code through."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+# Never published: it exists so the crate's own tests and its integration tests reach the
+# same fakes, and it ships nothing.
+publish = false
+
+[dependencies]
+# The boundary only. Depending on `lemonfiber-core` would be a dev-dependency cycle: Cargo
+# builds that crate twice, once plain and once under `cfg(test)`, and a fake implementing
+# one copy's trait is not the other copy's. That cycle is why these fakes existed twice.
+lemonfiber-ports = { workspace = true }
+# Where a stack's manifest files are, for writing the carried stack where a test can
+# change it, and the day the tests validating it share.
+lemonfiber-manifest = { workspace = true, features = ["testing"] }
+# The stack the bundle declares, which is the stack this repository carries.
+lemonfiber-bundled = { workspace = true }
+# A link planted where a test needs one, made the way the platform makes one.
+lemonfiber-platform = { workspace = true }
+# Editing a carried manifest's root as the table it is.
+toml = { workspace = true }
+# Writing a port's value as it crosses a contract, for the upstream that records it.
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A phone's keys, written as a phone writes them.
+base64 = { workspace = true }
+# The FIDO Metadata Service's file signed under a root of a test's own: its chain made,
+# and its signature made in the form the file carries.
+rcgen = { workspace = true }
+ring = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[dev-dependencies]
+# The stub half of the filesystem fake is asserted rather than assumed, and those
+# assertions are async because the port is.
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+
+[lints]
+workspace = true

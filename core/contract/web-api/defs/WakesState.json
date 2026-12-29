@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether a hosted command wakes on time.",
+  "oneOf": [
+    {
+      "description": "It completed a wake, or started, no longer ago than its rhythm and its grace.",
+      "type": "string",
+      "const": "on-time"
+    },
+    {
+      "description": "This machine has been awake for longer than that since either.",
+      "type": "string",
+      "const": "late"
+    },
+    {
+      "description": "It cannot be told.",
+      "type": "string",
+      "const": "unknown"
+    }
+  ]
+}

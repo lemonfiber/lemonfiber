@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/uninstall",
+    "body": false,
+    "kinds": [
+      "uninstall"
+    ]
+  }
+]

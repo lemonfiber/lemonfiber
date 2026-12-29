@@ -1,0 +1,30 @@
+{
+  "capability": "indexer.pull",
+  "files": [
+    {
+      "path": "indexer.pull/v1/openapi.json",
+      "sha256": "4634e23b1b1adad7987ca573019ffdcc1f07f712f674086c6802dcb9ce957276"
+    },
+    {
+      "path": "indexer.pull/v1/operations/aggregators.json",
+      "sha256": "1933d939fe3db3ed027acc4bb522fc291c50142b125f983b3415e79ead7ad235"
+    },
+    {
+      "path": "indexer.pull/v1/operations/add_aggregator.json",
+      "sha256": "3388e029f89f0184be38fb379b6d0c16687de952fa7fe22c04445d79e980777e"
+    },
+    {
+      "path": "indexer.pull/v1/operations/pull.json",
+      "sha256": "c76397dd621799ebf9ffa547a9c34181b378eb8427c3e43ffa1e81b67182754b"
+    },
+    {
+      "path": "indexer.pull/v1/holds.json",
+      "sha256": "350b2a447d587e57948010abc149647acddb2edbcfd1d6761ed82d2b68d7552a"
+    },
+    {
+      "path": "indexer.pull/v1/conformance.json",
+      "sha256": "c2b08fd5f7bdd42d0b55247e0084261349128de856de367c8678b1971d7ae9b3"
+    }
+  ],
+  "major": 1
+}

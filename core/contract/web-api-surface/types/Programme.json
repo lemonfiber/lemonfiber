@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "certificate": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "ends": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

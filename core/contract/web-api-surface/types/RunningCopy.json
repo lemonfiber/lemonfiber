@@ -1,0 +1,71 @@
+{
+  "fields": {
+    "job": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "limit": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "part": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "scope": {
+      "type": [
+        "ref:CopiedScope"
+      ],
+      "required": true
+    },
+    "started": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"paced\"",
+        "const:\"stalled\"",
+        "const:\"working\""
+      ],
+      "required": true
+    },
+    "what": {
+      "type": [
+        "ref:CopyWhat"
+      ],
+      "required": true
+    },
+    "whole": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "written": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "wrote": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"paced\"",
+    "\"stalled\"",
+    "\"working\""
+  ]
+}

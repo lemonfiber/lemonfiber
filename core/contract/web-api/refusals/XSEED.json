@@ -1,0 +1,12 @@
+{
+  "XSEED-1": {
+    "name": "HALTED",
+    "status": 409,
+    "description": "Raised where a cross-seed search was asked while the torrent client refuses the credential the tool holds for it."
+  },
+  "XSEED-2": {
+    "name": "CROSS_DEVICE",
+    "status": 409,
+    "description": "Raised where a cross-seed search was asked while the link directory and a source root are not on one filesystem."
+  }
+}

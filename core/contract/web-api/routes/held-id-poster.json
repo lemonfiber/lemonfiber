@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/held/{id}/poster",
+    "body": false,
+    "kinds": []
+  }
+]

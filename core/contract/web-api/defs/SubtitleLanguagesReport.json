@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The household's subtitle languages as a member is offered them: each by its name alone,\nmost wanted first.",
+  "type": "object",
+  "properties": {
+    "languages": {
+      "description": "Each language's name in English, most wanted first; empty where none is wanted.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "languages"
+  ]
+}

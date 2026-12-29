@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and\nwhere the adapter finds its whole configuration directory.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "The absolute path inside the adapter its configuration directory lands at.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The sibling service, by id.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "at"
+  ]
+}

@@ -1,0 +1,278 @@
+{
+  "fields": {
+    "curator": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "current": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "does": {
+      "type": [
+        "const:\"delete\"",
+        "const:\"keep-copy\"",
+        "const:\"keep-metadata\"",
+        "const:\"leave\"",
+        "const:\"leave-cleaned\"",
+        "const:\"let-in\"",
+        "const:\"move-back\"",
+        "const:\"push-endpoint\"",
+        "const:\"reconfigure\"",
+        "const:\"regrab\"",
+        "const:\"regrant\"",
+        "const:\"rehold\"",
+        "const:\"reinstate\"",
+        "const:\"reinstate-device\"",
+        "const:\"remove\"",
+        "const:\"rename-back\"",
+        "const:\"repin\"",
+        "const:\"reseed\"",
+        "const:\"resettle\"",
+        "const:\"restore\"",
+        "const:\"revoke\"",
+        "const:\"revoke-device\"",
+        "const:\"rewind\"",
+        "const:\"run\"",
+        "const:\"unask\"",
+        "const:\"unmoved\"",
+        "const:\"unrepinned\"",
+        "const:\"unreplaced\"",
+        "const:\"unrouted\"",
+        "const:\"unsynced\"",
+        "const:\"withdraw\""
+      ],
+      "required": true
+    },
+    "earlier": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "field": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "filed": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "from": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "give": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "grant": {
+      "type": [
+        "ref:PluginGrant"
+      ],
+      "required": true
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "kept": {
+      "type": [
+        "null|string",
+        "string"
+      ],
+      "required": false
+    },
+    "key": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "kind": {
+      "type": [
+        "ref:VideoKind"
+      ],
+      "required": true
+    },
+    "member": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "owner": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "plugin": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "previous": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "recorded": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "reference": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "release": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "resource": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "running": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "secret": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "serial": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "ref:CuratorId"
+      ],
+      "required": true
+    },
+    "to": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "unit": {
+      "type": [
+        "ref:Unit"
+      ],
+      "required": true
+    },
+    "value": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "volume": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "whole": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "written": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "wrote": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"delete\"",
+    "\"keep-copy\"",
+    "\"keep-metadata\"",
+    "\"leave\"",
+    "\"leave-cleaned\"",
+    "\"let-in\"",
+    "\"move-back\"",
+    "\"push-endpoint\"",
+    "\"reconfigure\"",
+    "\"regrab\"",
+    "\"regrant\"",
+    "\"rehold\"",
+    "\"reinstate\"",
+    "\"reinstate-device\"",
+    "\"remove\"",
+    "\"rename-back\"",
+    "\"repin\"",
+    "\"reseed\"",
+    "\"resettle\"",
+    "\"restore\"",
+    "\"revoke\"",
+    "\"revoke-device\"",
+    "\"rewind\"",
+    "\"run\"",
+    "\"unask\"",
+    "\"unmoved\"",
+    "\"unrepinned\"",
+    "\"unreplaced\"",
+    "\"unrouted\"",
+    "\"unsynced\"",
+    "\"withdraw\""
+  ]
+}

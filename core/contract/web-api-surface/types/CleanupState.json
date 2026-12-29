@@ -1,0 +1,12 @@
+{
+  "fields": {},
+  "variants": [
+    "\"awaiting-confirmation\"",
+    "\"cleaning\"",
+    "\"degraded\"",
+    "\"dry-run\"",
+    "\"held\"",
+    "\"idle\"",
+    "\"unconfigured\""
+  ]
+}

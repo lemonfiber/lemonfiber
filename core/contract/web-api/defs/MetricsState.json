@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where the metrics pipeline stands.",
+  "oneOf": [
+    {
+      "description": "No service in the stack declares an exporter, so nothing is scraped.",
+      "type": "string",
+      "const": "unconfigured"
+    },
+    {
+      "description": "Every target answered its last scrape and every series it declares is present.",
+      "type": "string",
+      "const": "healthy"
+    },
+    {
+      "description": "A target is down or a series it declares is missing; the targets name which.",
+      "type": "string",
+      "const": "partial"
+    },
+    {
+      "description": "No sample is newer than two scrape intervals.",
+      "type": "string",
+      "const": "stale"
+    },
+    {
+      "description": "The store cannot be written, so nothing scraped is kept.",
+      "type": "string",
+      "const": "unconfigured-store"
+    }
+  ]
+}

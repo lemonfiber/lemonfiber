@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where announce-driven grabbing stands.",
+  "oneOf": [
+    {
+      "description": "The proof has not held.",
+      "type": "string",
+      "const": "unproven"
+    },
+    {
+      "description": "Proved, and no channel delivered a line in the last hour.",
+      "type": "string",
+      "const": "ready"
+    },
+    {
+      "description": "Proved, and a channel delivered a line in the last hour.",
+      "type": "string",
+      "const": "watching"
+    },
+    {
+      "description": "A filter holds at its cap.",
+      "type": "string",
+      "const": "holding"
+    },
+    {
+      "description": "A channel is disconnected, or a destination refuses its credential.",
+      "type": "string",
+      "const": "degraded"
+    },
+    {
+      "description": "No channel is connected.",
+      "type": "string",
+      "const": "disconnected"
+    }
+  ]
+}

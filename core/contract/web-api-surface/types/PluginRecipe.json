@@ -1,0 +1,47 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "inputs": {
+      "type": [
+        "array[ref:PluginRecipeInput]"
+      ],
+      "required": false
+    },
+    "on": {
+      "type": [
+        "ref:PluginRecipeOn"
+      ],
+      "required": false
+    },
+    "pairs": {
+      "type": [
+        "array[ref:PluginPair]"
+      ],
+      "required": true
+    },
+    "steps": {
+      "type": [
+        "array[ref:PluginStep]"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

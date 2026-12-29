@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "at": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "files": {
+      "type": [
+        "array[ref:CleanedFile]"
+      ],
+      "required": true
+    },
+    "plan": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

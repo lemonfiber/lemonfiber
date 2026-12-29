@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a proof owed a service that did not hold left on it.",
+  "type": "object",
+  "properties": {
+    "proofs": {
+      "description": "Each proof owed it that did not hold, with what asking it came to: at least one.\n\nThe operator's alone, by the per-run token or the operator's session: absent to every\nother credential, which is not that none failed.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "PluginMarkedProof.json"
+      }
+    },
+    "service": {
+      "description": "The service it is on.",
+      "type": "string"
+    },
+    "stands": {
+      "description": "Whether it was stopped again, or left running and why.",
+      "$ref": "PluginMarkStands.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "service",
+    "stands"
+  ]
+}

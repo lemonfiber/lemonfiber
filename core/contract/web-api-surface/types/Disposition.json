@@ -1,0 +1,13 @@
+{
+  "fields": {},
+  "variants": [
+    "\"held\"",
+    "\"reapplied\"",
+    "\"recorded\"",
+    "\"rehearsed\"",
+    "\"shown\"",
+    "\"synced\"",
+    "\"would-reapply\"",
+    "\"would-sync\""
+  ]
+}

@@ -1,0 +1,11 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/forms",
+    "body": false,
+    "kinds": [
+      "forms",
+      "preview"
+    ]
+  }
+]

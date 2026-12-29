@@ -1,0 +1,134 @@
+{
+  "post": {
+    "operationId": "held",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "HeldBecause": {
+                  "description": "Why a match is held.",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "Its filter holds at its cap.",
+                      "properties": {
+                        "state": {
+                          "const": "capped",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "Its destination did not answer.",
+                      "properties": {
+                        "destination": {
+                          "description": "The destination.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "const": "unanswered",
+                          "type": "string"
+                        },
+                        "why": {
+                          "description": "Why, in the watcher's words.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "destination",
+                        "why"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "HeldMatch": {
+                  "additionalProperties": false,
+                  "description": "One match held.",
+                  "properties": {
+                    "because": {
+                      "$ref": "#/$defs/HeldBecause",
+                      "description": "Why it is held."
+                    },
+                    "filter": {
+                      "description": "The filter that matched it.",
+                      "type": "string"
+                    },
+                    "release": {
+                      "description": "The release.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "filter",
+                    "release",
+                    "because"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/HeldMatch"
+              },
+              "title": "Array_of_HeldMatch",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

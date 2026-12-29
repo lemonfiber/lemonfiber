@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "client": {
+      "type": [
+        "ref:ClientStanding"
+      ],
+      "required": true
+    },
+    "indexers": {
+      "type": [
+        "array[ref:IndexerCredential]"
+      ],
+      "required": true
+    },
+    "items": {
+      "type": [
+        "array[ref:MatchedItem]"
+      ],
+      "required": true
+    },
+    "pass": {
+      "type": [
+        "anyOf(null,ref:CrossSeedPass)"
+      ],
+      "required": false
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "searched": {
+      "type": [
+        "anyOf(null,ref:Searched)"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "ref:CrossSeedState"
+      ],
+      "required": true
+    },
+    "tool": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

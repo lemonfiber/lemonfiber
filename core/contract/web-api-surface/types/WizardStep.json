@@ -1,0 +1,20 @@
+{
+  "fields": {},
+  "variants": [
+    "\"autostart\"",
+    "\"credentials\"",
+    "\"data-location\"",
+    "\"household\"",
+    "\"indexer-protocol\"",
+    "\"library\"",
+    "\"notifications\"",
+    "\"preflight\"",
+    "\"prerequisites\"",
+    "\"protocols\"",
+    "\"provider\"",
+    "\"review\"",
+    "\"service-user\"",
+    "\"vpn\"",
+    "\"welcome\""
+  ]
+}

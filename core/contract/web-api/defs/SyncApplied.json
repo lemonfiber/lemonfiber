@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a sync asked of lemonfiber did with one curator.",
+  "oneOf": [
+    {
+      "description": "The diff was recorded in the journal and the preset written, each removal made;\nthe sync takes the preset up when it next runs against the curator.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "written"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    {
+      "description": "A rehearsal computed the diff and wrote nothing.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "rehearsed"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    {
+      "description": "The curator already holds what the catalogue gives, so nothing was written.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "unchanged"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    {
+      "description": "A hand edit to the sync's configuration stands, so nothing was written over it.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "kept"
+        },
+        "path": {
+          "description": "The edited configuration, named as it may be shown.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "path"
+      ]
+    },
+    {
+      "description": "Nothing was written, or not all of it.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "refused"
+        },
+        "why": {
+          "description": "Why, in the operator's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "why"
+      ]
+    }
+  ]
+}

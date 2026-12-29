@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "completion": {
+      "type": [
+        "ref:Completion"
+      ],
+      "required": true
+    },
+    "episode": {
+      "type": [
+        "anyOf(null,ref:EpisodeNumbers)"
+      ],
+      "required": false
+    },
+    "medium": {
+      "type": [
+        "ref:Medium"
+      ],
+      "required": true
+    },
+    "series": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "watched": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

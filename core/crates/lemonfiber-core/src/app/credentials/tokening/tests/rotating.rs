@@ -1,0 +1,533 @@
+//! Rotating a gate token: who it is handed to, and what a rotation that cannot land
+//! leaves.
+
+use super::*;
+
+#[tokio::test]
+async fn a_third_party_request_service_is_never_handed_a_token() {
+    let http = taking("held", "linked");
+    let (ctx, at, gate) = scene(
+        "tokens-third-party",
+        true,
+        accepting(&["held"], &["linked"]),
+        http.clone(),
+        true,
+    );
+    let line = named(
+        &held(&ctx, &stack(true), &fillers(true, Some(&at))).await,
+        CURATOR_LINE,
+    );
+    let without_requests: Vec<_> = stack(true)
+        .into_iter()
+        .filter(|service| service.id != "seerr")
+        .collect();
+    let asked_before = http.requests().len();
+
+    let rotation = crate::app::credentials::rotating::rotate(
+        &ctx,
+        &line,
+        &without_requests,
+        &fillers_beside(
+            without_requests.clone(),
+            &[crate::test_support::contracted(
+                "intake",
+                crate::test_support::CONTRACTED_REQUESTS,
+                "request.intake",
+            )],
+            Some(&at),
+        ),
+    )
+    .await;
+
+    assert!(
+        matches!(&rotation.settled, Settled::Unproven { detail } if detail.contains("does not hand")),
+        "{rotation:?}"
+    );
+    assert_eq!(accepted(&gate), accepting(&["held"], &["linked"]));
+    assert_eq!(http.requests().len(), asked_before);
+}
+
+/// `installed`, its services asking every curator, as a request service does.
+fn asking_curators(mut installed: crate::plugin::Installed) -> crate::plugin::Installed {
+    for placed in &mut installed.services {
+        placed.asks = vec![crate::plugin::Asking {
+            native: None,
+            capability: "library.curate".to_owned(),
+            each: true,
+            files: None,
+            media_types: Vec::new(),
+        }];
+    }
+    installed
+}
+
+/// A gate accepting `held` on the curator's route, and a context over `http` reaching a
+/// first-party plugin's request service speaking `request.intake` in place of the stack's
+/// own, holding its key where `keyed`, with the media server moved into its plugin; with
+/// the stack's services and what its asks come to.
+fn beside_contracted_requests(
+    name: &str,
+    keyed: bool,
+    http: &Arc<Fake>,
+) -> (
+    Ctx,
+    Arc<Gate>,
+    Vec<lemonfiber_manifest::Service>,
+    crate::wiring::Fillers,
+) {
+    let (written, at, gate) = scene(name, true, accepting(&["held"], &[]), http.clone(), true);
+    let ctx = crate::test_support::contracted_context(
+        &at,
+        crate::test_support::CONTRACTED_REQUESTS,
+        keyed,
+    )
+    .settings(Settings {
+        env_file: Some(at.join(".env")),
+        ..Settings::default()
+    })
+    .build()
+    .with_http(http.clone())
+    .with_random(Arc::new(lemonfiber_fixtures::support::FixedRandom(Some(
+        vec![0xab; crate::secret::SECRET_BYTES],
+    ))));
+    let ctx = crate::test_support::Holds::holding_what(
+        crate::test_support::gated(ctx, &at, &gate),
+        &written,
+    );
+    let services: Vec<_> = stack(true)
+        .into_iter()
+        .filter(|service| service.id != "seerr")
+        .collect();
+    let fillers = crate::test_support::stack()
+        .manifest()
+        .map(|mut manifest| {
+            manifest.services = services.clone();
+            let installed: Vec<_> = crate::test_support::media::moved()
+                .into_iter()
+                .chain(TELEVISION.installed())
+                .chain([asking_curators(crate::test_support::contracted(
+                    "intake",
+                    crate::test_support::CONTRACTED_REQUESTS,
+                    "request.intake",
+                ))])
+                .chain([crate::test_support::a_contracted_gate()])
+                .collect();
+            let trusted: Vec<_> = crate::test_support::first_party("intake")
+                .into_iter()
+                .chain(crate::test_support::GATE_TRUSTED)
+                .chain(crate::plugin::first_party::EMBEDDED.iter().copied())
+                .collect();
+            crate::wiring::Fillers::trusting(
+                &manifest,
+                &installed,
+                &crate::wiring::Chosen::default(),
+                Some(&at),
+                &trusted,
+            )
+        })
+        .unwrap_or_default();
+    (ctx, gate, services, fillers)
+}
+
+/// The curator's token's line, as the inventory reads it.
+fn curator_line() -> Held {
+    Held {
+        name: CURATOR_LINE.to_owned(),
+        setting: "request-gate/tokens.json#tv".to_owned(),
+        consumers: Vec::new(),
+        location: String::new(),
+        origin: crate::credential::Origin::Lemonfiber,
+        from: crate::origin::Origin::Bundled,
+        state: State::Active,
+        fingerprint: None,
+        advisory: None,
+    }
+}
+
+/// What a rotation of the curator's token says where the token is not handed over yet.
+fn not_handed_yet() -> String {
+    format!("{CURATOR_LINE} is not handed to the request service yet. Run lemonfiber seed.")
+}
+
+/// What a rotation the request service stopped with `said` says.
+fn not_proven(said: &str) -> String {
+    format!(
+        "the replacement could not be proven: {said}. Nothing was written; the existing \
+         credential is the one still in force."
+    )
+}
+
+/// **A first-party request service speaking `request.intake` is handed the new token over
+/// it**, which the trust gate lets the stack's curator's token cross to, and the stack's
+/// own request service's API is never asked.
+#[tokio::test]
+async fn a_first_party_request_service_is_handed_a_token_over_the_contract() {
+    let target = serde_json::json!([{
+        "id": "1",
+        "at": { "host": crate::app::gating::SERVICE, "port": PORT, "base": "/tv" },
+        "key": "held",
+        "kind": "tv",
+    }])
+    .to_string();
+    let http = Fake::by_path_in_turn(vec![
+        ("/v1/fulfilment_targets", vec![Answer::reply(200, target)]),
+        ("/v1/move_fulfilment_target", vec![Answer::reply(204, "")]),
+        ("/v1/test_fulfilment_target", vec![Answer::reply(204, "")]),
+        (
+            crate::test_support::media::serve("filed_as"),
+            vec![Answer::reply(200, crate::test_support::json(&["gates"]))],
+        ),
+    ]);
+    let (ctx, gate, services, fillers) =
+        beside_contracted_requests("tokens-first-party", true, &http);
+
+    let rotation = rotate(&ctx, &curator_line(), &services, &fillers).await;
+
+    assert!(
+        matches!(rotation.settled, Settled::Replaced { .. }),
+        "{rotation:?}"
+    );
+    assert_eq!(accepted(&gate), accepting(&[&minted()], &[]));
+    let asked = http.requests();
+    assert!(
+        asked.iter().any(|one| one.url
+            == format!(
+                "{}test_fulfilment_target",
+                crate::test_support::CONTRACTED_REQUESTS_AT
+            )
+            && one
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains(&minted()))),
+        "{asked:?}"
+    );
+    assert!(
+        !asked.iter().any(|one| one.url.contains("/api/v1/")),
+        "{asked:?}"
+    );
+}
+
+/// **A request service speaking `request.intake` that cannot be asked over it is asked
+/// nothing.** Its tokens have no line, a rotation hands it nothing, and the gate keeps
+/// accepting what it accepted.
+#[tokio::test]
+async fn a_request_service_that_cannot_be_asked_over_the_contract_is_handed_nothing() {
+    let http = Fake::always(Answer::reply(200, "[]"));
+    let (ctx, gate, services, fillers) = beside_contracted_requests("tokens-unasked", false, &http);
+
+    let lines = held(&ctx, &services, &fillers).await;
+    let rotation = rotate(&ctx, &curator_line(), &services, &fillers).await;
+
+    assert!(lines.is_empty(), "{lines:?}");
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.ends_with("Run lemonfiber seed.")),
+        "{rotation:?}"
+    );
+    assert_eq!(accepted(&gate), accepting(&["held"], &[]));
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+}
+
+#[tokio::test]
+async fn a_curator_token_is_replaced_once_the_request_service_proves_it() {
+    let http = taking("held", "linked");
+    let (ctx, at, gate) = scene(
+        "tokens-rotate-arr",
+        true,
+        accepting(&["held"], &["linked"]),
+        http.clone(),
+        true,
+    );
+    let line = named(
+        &held(&ctx, &stack(true), &fillers(true, Some(&at))).await,
+        CURATOR_LINE,
+    );
+
+    let rotation = crate::app::credentials::rotating::rotate(
+        &ctx,
+        &line,
+        &stack(true),
+        &fillers(true, Some(&at)),
+    )
+    .await;
+
+    assert!(
+        matches!(rotation.settled, Settled::Replaced { .. }),
+        "{rotation:?}"
+    );
+    assert_eq!(accepted(&gate), accepting(&[&minted()], &["linked"]));
+    assert_eq!(
+        rotation.consumers.first().map(|one| one.reach.clone()),
+        Some(Reach::Updated)
+    );
+    assert_eq!(
+        told::<String>(&http.requests(), "test_fulfilment_target", "key"),
+        vec![minted()]
+    );
+}
+
+#[tokio::test]
+async fn a_curator_token_the_request_service_cannot_prove_is_taken_back() {
+    let http = serving("held", "linked", taken(), vec![refusing()], taken());
+    let (ctx, at, gate) = scene(
+        "tokens-rotate-unproven",
+        true,
+        accepting(&["held"], &[]),
+        http.clone(),
+        true,
+    );
+    let line = named(
+        &held(&ctx, &stack(true), &fillers(true, Some(&at))).await,
+        CURATOR_LINE,
+    );
+
+    let rotation = rotate(&ctx, &line, &stack(true), &fillers(true, Some(&at))).await;
+
+    assert_eq!(
+        unproven(&rotation.settled),
+        Some(
+            "the request service could not reach Sonarr through the gate with the new token, \
+             so the old one was put back"
+        )
+    );
+    assert_eq!(accepted(&gate), accepting(&["held"], &[]));
+    assert_eq!(
+        told::<String>(&http.requests(), "move_fulfilment_target", "key"),
+        vec![minted(), "held".to_owned()]
+    );
+}
+
+#[tokio::test]
+async fn the_media_server_token_is_replaced_once_the_request_service_keeps_it() {
+    let http = taking("held", "linked");
+    let (ctx, at, gate) = scene(
+        "tokens-rotate-jellyfin",
+        true,
+        accepting(&["held"], &["linked"]),
+        http,
+        true,
+    );
+    let line = named(
+        &held(&ctx, &stack(true), &fillers(true, Some(&at))).await,
+        MEDIA_SERVER_LINE,
+    );
+
+    let rotation = rotate(&ctx, &line, &stack(true), &fillers(true, Some(&at))).await;
+
+    assert!(
+        matches!(rotation.settled, Settled::Replaced { .. }),
+        "{rotation:?}"
+    );
+    assert_eq!(accepted(&gate), accepting(&["held"], &[&minted()]));
+
+    let refused = serving("held", "linked", taken(), vec![taken()], refusing());
+    let (ctx, at, gate) = scene(
+        "tokens-rotate-unlinked",
+        true,
+        accepting(&["held"], &["linked"]),
+        refused,
+        true,
+    );
+    let rotation = rotate(&ctx, &line, &stack(true), &fillers(true, Some(&at))).await;
+    assert!(unproven(&rotation.settled).is_some_and(|said| said.contains("reach Jellyfin")));
+    assert_eq!(accepted(&gate), accepting(&["held"], &["linked"]));
+}
+
+#[tokio::test]
+async fn a_rotation_that_cannot_start_changes_nothing() {
+    let http = taking("held", "linked");
+    let (ctx, at, gate) = scene(
+        "tokens-rotate-unstarted",
+        true,
+        accepting(&["held"], &[]),
+        http.clone(),
+        false,
+    );
+    let line = named(
+        &held(&ctx, &stack(true), &fillers(true, Some(&at))).await,
+        CURATOR_LINE,
+    );
+
+    let unrandom = rotate(&ctx, &line, &stack(true), &fillers(true, Some(&at))).await;
+    assert_eq!(
+        unproven(&unrandom.settled),
+        Some("no randomness was available to generate a token")
+    );
+    let unrouted = rotate(&ctx, &line, &stack(true), &fillers(true, None)).await;
+    assert!(unproven(&unrouted.settled).is_some_and(|said| said.ends_with("Run lemonfiber seed.")));
+    let unrequested = super::unrequested();
+    let unasked = rotate(
+        &ctx,
+        &line,
+        &unrequested,
+        &fillers_beside(unrequested.clone(), &[], Some(&at)),
+    )
+    .await;
+    assert_eq!(unproven(&unasked.settled), unproven(&unrouted.settled));
+    let mut gone = line.clone();
+    gone.setting = "request-gate/tokens.json#radarr".to_owned();
+    let unknown = rotate(&ctx, &gone, &stack(true), &fillers(true, Some(&at))).await;
+    assert!(unproven(&unknown.settled).is_some());
+
+    let (mut rehearsing, _, rehearsed_gate) = scene(
+        "tokens-rotate-rehearsed",
+        true,
+        accepting(&["held"], &[]),
+        http.clone(),
+        true,
+    );
+    rehearsing.dry_run = true;
+    let rehearsed = rotate(&rehearsing, &line, &stack(true), &fillers(true, Some(&at))).await;
+    assert!(
+        matches!(rehearsed.settled, Settled::Rehearsed { .. }),
+        "{rehearsed:?}"
+    );
+    assert!(!written(&http));
+    assert_eq!(accepted(&gate), accepting(&["held"], &[]));
+    assert_eq!(accepted(&rehearsed_gate), accepting(&["held"], &[]));
+}
+
+/// A rotation the request service refuses to move, holds no target for, or whose tokens
+/// the gate will not take stops, saying which.
+#[tokio::test]
+async fn a_rotation_the_service_or_the_gate_stops_is_unproven() {
+    let unhanded = format!(
+        "the tokens could not be handed to the request gate: {}",
+        crate::ports::service::Failure::Refused {
+            service: crate::app::gating::SERVICE.to_owned(),
+            detail: "it refused admit_tokens".to_owned(),
+        }
+    );
+    for (name, moved, unheld, refused) in [
+        ("tokens-rotate-unmoved", refusing(), false, false),
+        ("tokens-rotate-untargeted", taken(), true, false),
+        ("tokens-rotate-unwritable", taken(), false, true),
+    ] {
+        let http = if unheld {
+            beside_the_gates_key(vec![(
+                intake("fulfilment_targets"),
+                vec![answered(&Vec::<RegisteredTarget>::new())],
+            )])
+        } else {
+            serving("held", "linked", moved, vec![taken()], taken())
+        };
+        let gate = Gate::admitting(routes(accepting(&["held"], &[])));
+        let gate = if refused {
+            gate.refusing(&["admit_tokens"])
+        } else {
+            gate
+        };
+        let (ctx, at, gate) = scene_beside(name, gate, http, true);
+        let expected = if refused {
+            unhanded.clone()
+        } else if unheld {
+            not_handed_yet()
+        } else {
+            not_proven("seerr-adapter answered unexpectedly: refused in a test")
+        };
+
+        let rotation = rotate(
+            &ctx,
+            &curator_line(),
+            &stack(true),
+            &fillers(true, Some(&at)),
+        )
+        .await;
+
+        assert_eq!(
+            unproven(&rotation.settled),
+            Some(expected.as_str()),
+            "{name}"
+        );
+        assert_eq!(accepted(&gate), accepting(&["held"], &[]), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn an_old_token_the_gate_cannot_be_told_to_drop_is_said() {
+    let http = taking("held", "linked");
+    let (ctx, at, gate) = scene_beside(
+        "tokens-rotate-unretired",
+        Gate::admitting(routes(accepting(&["held", &minted()], &[]))).refusing(&["admit_tokens"]),
+        http,
+        true,
+    );
+    let line = named(
+        &held(&ctx, &stack(true), &fillers(true, Some(&at))).await,
+        CURATOR_LINE,
+    );
+
+    let rotation = rotate(&ctx, &line, &stack(true), &fillers(true, Some(&at))).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(
+            |said| said.starts_with("the tokens could not be handed to the request gate")
+        ),
+        "{rotation:?}"
+    );
+    assert_eq!(accepted(&gate), accepting(&["held", &minted()], &[]));
+}
+
+/// A request service that stops answering once the gate holds the new token beside the
+/// old leaves the gate accepting the old one alone again.
+#[tokio::test]
+async fn a_request_service_that_stops_answering_mid_rotation_changes_nothing() {
+    let http = beside_the_gates_key(vec![(intake("fulfilment_targets"), vec![Answer::Silent])]);
+    let (ctx, at, gate) = scene(
+        "tokens-rotate-unanswered",
+        true,
+        accepting(&["held"], &[]),
+        http,
+        true,
+    );
+
+    let rotation = rotate(
+        &ctx,
+        &curator_line(),
+        &stack(true),
+        &fillers(true, Some(&at)),
+    )
+    .await;
+
+    assert_eq!(
+        unproven(&rotation.settled),
+        Some(not_proven("seerr-adapter is not answering").as_str())
+    );
+    assert_eq!(accepted(&gate), accepting(&["held"], &[]));
+}
+
+/// **A gate speaking `request.gate` that cannot be asked over it is handed no token.**
+/// Untrusted or holding no key, a rotation stops before anything is minted, and the
+/// request service is asked nothing.
+#[tokio::test]
+async fn a_gate_that_cannot_be_asked_over_its_contract_is_handed_no_token() {
+    for (tag, trusted, keyed) in crate::test_support::unaskable_gates() {
+        let http = Fake::always(Answer::reply(200, "[]"));
+        let name = format!("tokens-rotate-unasked-{tag}");
+        let at = lemonfiber_fixtures::scratch::Scratch::new(&name);
+        let ctx = crate::test_support::contracted_context(&at, crate::app::gating::SERVICE, keyed)
+            .settings(Settings {
+                env_file: Some(at.join(".env")),
+                ..Settings::default()
+            })
+            .build()
+            .with_http(http.clone())
+            .with_random(Arc::new(lemonfiber_fixtures::support::FixedRandom(Some(
+                vec![0xab; crate::secret::SECRET_BYTES],
+            ))));
+        let fillers = crate::test_support::stack_fillers(
+            stack(false),
+            &[crate::test_support::a_contracted_gate()],
+            Some(at.path()),
+            trusted,
+        );
+
+        let rotation = rotate(&ctx, &curator_line(), &stack(true), &fillers).await;
+
+        assert_eq!(
+            unproven(&rotation.settled),
+            Some(not_handed_yet().as_str()),
+            "{tag}"
+        );
+        assert!(http.requests().is_empty(), "{tag}: {:?}", http.requests());
+    }
+}

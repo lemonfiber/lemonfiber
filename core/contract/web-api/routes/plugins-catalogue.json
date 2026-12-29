@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/plugins/catalogue",
+    "body": false,
+    "kinds": [
+      "plugin-catalogue"
+    ]
+  }
+]

@@ -1,0 +1,61 @@
+[package]
+name = "emby-adapter"
+version = "0.19.2"
+edition = "2021"
+rust-version = "1.95"
+repository = "https://github.com/lemonfiber-plugins/emby"
+authors = ["NightWorks.io"]
+license-file = "LICENSE"
+description = "Speaks lemonfiber's media.serve and identity.source contracts in front of Emby"
+publish = false
+
+[[bin]]
+name = "emby-adapter"
+path = "src/main.rs"
+
+[dependencies]
+adapter-kit-jellyfin = { git = "https://github.com/lemonfiber/adapter-kit-jellyfin", rev = "39ba0a97a4227670400730922dbf92ba1504b5eb" }
+async-trait = "0.1"
+lemonfiber-adapter-kit = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748" }
+lemonfiber-contract = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748" }
+lemonfiber-pinned = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748" }
+lemonfiber-ports = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748" }
+reqwest = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "time"] }
+
+[build-dependencies]
+toml = "1.1"
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+lemonfiber-fixtures = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748" }
+lemonfiber-pinned = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748", features = ["test-support"] }
+lemonfiber-plugin = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e0aa8f189afa2364a10b9d17ada3425b57330748" }
+tokio = { version = "1", features = ["test-util"] }
+regex = "1"
+toml = "1.1"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+pedantic = { level = "warn", priority = -1 }
+duration_suboptimal_units = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

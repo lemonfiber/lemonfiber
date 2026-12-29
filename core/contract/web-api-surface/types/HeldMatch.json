@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "because": {
+      "type": [
+        "ref:HeldBecause"
+      ],
+      "required": true
+    },
+    "filter": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "release": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

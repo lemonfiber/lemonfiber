@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "grabs": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "window": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

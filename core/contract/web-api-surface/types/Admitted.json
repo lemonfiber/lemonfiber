@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "member": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "token": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "until": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

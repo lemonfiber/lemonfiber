@@ -1,0 +1,157 @@
+//! The filesystem every integration test reads a service's own configuration through.
+//!
+//! Four of these test crates each declared their own, and they were the same eight
+//! stub methods around one meaningful `read` — differing only in how a path becomes
+//! text. Four copies is four places for the semantics to drift, and the fifth was
+//! about to be written when this appeared.
+//!
+//! One filesystem with two ways to script what it holds. Nothing is held anywhere
+//! a test did not put it: a read of an unscripted path answers with nothing, which is
+//! what a service that has not written its key yet looks like, so a path a test did
+//! not mean to reach shows up as the skip it should be rather than as a fabricated
+//! file.
+//!
+//! Reading is meaningful, and so is the mode a path is guarded by — the second
+//! because a check about permissions has nothing else to look at. Every other
+//! capability answers as unused, because a path that reached for one would be a path
+//! this fake was never meant to stand in for, and a plausible answer there would hide
+//! it. A filesystem no test gave modes to reports none, which is what a file that is
+//! not there looks like.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use lemonfiber_ports::filesystem::{
+    Fault, FileSystem, FsKind, Identity, Ownership, Storage, StorageFacts,
+};
+
+/// What the filesystem holds, and how a path finds it.
+pub enum Held {
+    /// The same text at every path — a filesystem with one file it hands to any
+    /// reader, for a test that does not care where the reader looked.
+    Anywhere(Option<String>),
+    /// The text placed at each path exactly, and nothing anywhere else.
+    At(Vec<(PathBuf, String)>),
+}
+
+/// A filesystem holding what a test placed in it.
+pub struct Files {
+    held: Held,
+    /// The permission bits reported for a path ending in each fragment.
+    ///
+    /// A second field rather than another [`Held`], because what a file holds and how
+    /// it is guarded are two independent questions: a test about one should not have
+    /// to answer the other. Empty everywhere but the tests whose subject is
+    /// permissions, and a path with no entry reports no ownership at all — which is
+    /// what a file that is not there looks like.
+    modes: Vec<(&'static str, u32)>,
+}
+
+impl Files {
+    /// One file, handed to any reader.
+    #[must_use]
+    pub fn anywhere(text: impl Into<String>) -> Arc<Self> {
+        Self::new(Held::Anywhere(Some(text.into())))
+    }
+
+    /// Nothing at all: no service has written its configuration yet.
+    #[must_use]
+    pub fn empty() -> Arc<Self> {
+        Self::new(Held::Anywhere(None))
+    }
+
+    /// Text at each of these exact paths.
+    #[must_use]
+    pub fn at(files: Vec<(PathBuf, &str)>) -> Arc<Self> {
+        Self::new(Held::At(
+            files
+                .into_iter()
+                .map(|(path, text)| (path, text.to_owned()))
+                .collect(),
+        ))
+    }
+
+    /// A filesystem reporting these permission bits for paths ending in each
+    /// fragment, and holding no file anywhere.
+    #[must_use]
+    pub fn owning(modes: Vec<(&'static str, u32)>) -> Arc<Self> {
+        Arc::new(Self {
+            held: Held::Anywhere(None),
+            modes,
+        })
+    }
+
+    fn new(held: Held) -> Arc<Self> {
+        Arc::new(Self {
+            held,
+            modes: Vec::new(),
+        })
+    }
+}
+
+#[async_trait]
+impl FileSystem for Files {
+    async fn canonicalize(&self, path: &Path) -> Result<PathBuf, Fault> {
+        Ok(path.to_path_buf())
+    }
+
+    async fn touch(&self, _path: &Path) -> Result<(), Fault> {
+        Err(Fault::new("unused"))
+    }
+
+    async fn link(&self, _from: &Path, _to: &Path) -> Result<(), Fault> {
+        Err(Fault::new("unused"))
+    }
+
+    async fn identify(&self, _path: &Path) -> Result<Identity, Fault> {
+        Err(Fault::new("unused"))
+    }
+
+    async fn remove(&self, _path: &Path) {}
+
+    async fn read(&self, path: &Path) -> Option<String> {
+        held_at(&self.held, path)
+    }
+
+    async fn write(&self, _path: &Path, _contents: &str) {}
+
+    async fn ownership(&self, path: &Path) -> Option<Ownership> {
+        let path = path.to_string_lossy().replace('\\', "/");
+        self.modes
+            .iter()
+            .find(|(ending, _)| path.ends_with(ending))
+            .map(|(_, mode)| Ownership {
+                uid: 0,
+                gid: 0,
+                mode: *mode,
+            })
+    }
+}
+
+#[async_trait]
+impl Storage for Files {
+    async fn describe(&self, _path: &Path) -> StorageFacts {
+        StorageFacts {
+            point: PathBuf::new(),
+            kind: FsKind::Linking("test".to_owned()),
+            removable: false,
+            available: 0,
+            total: 0,
+        }
+    }
+}
+
+/// What this fixture holds at a path, by whichever way it was told to hold it.
+fn held_at(held: &Held, path: &Path) -> Option<String> {
+    match held {
+        Held::Anywhere(text) => text.clone(),
+        Held::At(files) => files
+            .iter()
+            .find(|(at, _)| at == path)
+            .map(|(_, text)| text.clone()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

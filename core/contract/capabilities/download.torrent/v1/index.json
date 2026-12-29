@@ -1,0 +1,74 @@
+{
+  "capability": "download.torrent",
+  "files": [
+    {
+      "path": "download.torrent/v1/openapi.json",
+      "sha256": "d4f72ffb73d1d138677f91b70a8f77cb06fa8a632fe5e8ca1cf5b319c0b8102d"
+    },
+    {
+      "path": "download.torrent/v1/operations/transfers.json",
+      "sha256": "a9e26f1830ec6d8e1a2afed48d75208a4c6e83bf2a5b1012038b5f67049b5167"
+    },
+    {
+      "path": "download.torrent/v1/operations/pulling.json",
+      "sha256": "b8c7bf3044120d60fbf037377882a27509c140a0e3c4d9ba0684b2ee8ac8f959"
+    },
+    {
+      "path": "download.torrent/v1/operations/stop.json",
+      "sha256": "0caab643ebd09de9cf7549490cbe1ad2adcd69b3105c39764990604878268bcf"
+    },
+    {
+      "path": "download.torrent/v1/operations/resume.json",
+      "sha256": "c42b498f3144440775a162130e365a79613220e375de7e0065843db0eb68f3a3"
+    },
+    {
+      "path": "download.torrent/v1/operations/throttled.json",
+      "sha256": "6eaff95c3c8e55bed4b612393c055bb898f224877d93a41bc0eb45243823adc5"
+    },
+    {
+      "path": "download.torrent/v1/operations/restrain.json",
+      "sha256": "92ab710786c09086ede7209e9f0bfbf14965ffe4d168dc764c57e6a8f445848c"
+    },
+    {
+      "path": "download.torrent/v1/operations/moving.json",
+      "sha256": "3e23eea44093015f9633050a6ebf77dcb348f12c3659d290e75ea672f04c597c"
+    },
+    {
+      "path": "download.torrent/v1/operations/moved.json",
+      "sha256": "1dbccbb2dd1d59e6ff9b47a63568dd5632e15b4c2e8a17c820b5f2aef4c48fb2"
+    },
+    {
+      "path": "download.torrent/v1/operations/seeding.json",
+      "sha256": "a5d4457e1f97f38524a59f1397f2ee6ddb76e7a34c66142c1b911ba869af7d70"
+    },
+    {
+      "path": "download.torrent/v1/operations/stop_seeding.json",
+      "sha256": "dc0ec20c662edb9949c585397e2ecb21313e80ec0033c50f4dfc33ba2bee2b4e"
+    },
+    {
+      "path": "download.torrent/v1/operations/filed.json",
+      "sha256": "bd96b5b485e3ac2b9318e52d51fabb52cc4f0ea8ee4bbfb97bc96ee6fa7a22ae"
+    },
+    {
+      "path": "download.torrent/v1/operations/file_under.json",
+      "sha256": "dbbdcb84de267d7425e9c28e7fdc5c2a277142e4bb8c03af5f20c8479ab27dc0"
+    },
+    {
+      "path": "download.torrent/v1/operations/peer_port.json",
+      "sha256": "c5e8725da42bad88dbadaffcb738405aebb8a0495a22400acc13f7772b3e7ab4"
+    },
+    {
+      "path": "download.torrent/v1/operations/set_peer_port.json",
+      "sha256": "6ca371710e1bf4deedd429559df76995f8e2c20375fe1dd03bcf3d2dd29739ed"
+    },
+    {
+      "path": "download.torrent/v1/holds.json",
+      "sha256": "f44661416f19bac0a05448418aed86231578dc3dad7c2f74f5d4318095d6d1f8"
+    },
+    {
+      "path": "download.torrent/v1/conformance.json",
+      "sha256": "dddf701f291d79d61a36494c39747fd94e53a7ecf737b3a94f4d59ca215d0f33"
+    }
+  ],
+  "major": 1
+}

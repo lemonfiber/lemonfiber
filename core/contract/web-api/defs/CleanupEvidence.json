@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the household's playback says of a candidate, naming nobody.",
+  "type": "object",
+  "properties": {
+    "finished": {
+      "description": "How many plays of it were finished.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "last_played": {
+      "description": "When anybody last played it.",
+      "$ref": "Instant.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "last_played",
+    "finished"
+  ]
+}

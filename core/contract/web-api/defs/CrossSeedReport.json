@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cross-seeding, and what a cross-seed command did with it.",
+  "type": "object",
+  "properties": {
+    "client": {
+      "description": "Whether the torrent client takes the tool's credential.",
+      "$ref": "ClientStanding.json"
+    },
+    "indexers": {
+      "description": "Each indexer's credential.",
+      "type": "array",
+      "items": {
+        "$ref": "IndexerCredential.json"
+      }
+    },
+    "items": {
+      "description": "Each local item that pass matched, and what it decided for each match.",
+      "type": "array",
+      "items": {
+        "$ref": "MatchedItem.json"
+      }
+    },
+    "pass": {
+      "description": "The last pass, or the one running; absent where none has run.",
+      "anyOf": [
+        {
+          "$ref": "CrossSeedPass.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "proof": {
+      "description": "Whether the wiring is proved.",
+      "$ref": "Proof.json"
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: a pass asked adds nothing, and answers what it would.",
+      "type": "boolean"
+    },
+    "searched": {
+      "description": "What asking a pass came to; absent where none was asked.",
+      "anyOf": [
+        {
+          "$ref": "Searched.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "description": "Where it stands.",
+      "$ref": "CrossSeedState.json"
+    },
+    "tool": {
+      "description": "The tool, by the service id it runs under.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "state",
+    "tool",
+    "proof",
+    "items",
+    "client",
+    "indexers",
+    "rehearsed"
+  ]
+}

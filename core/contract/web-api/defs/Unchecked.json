@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A part lemonfiber's record says it holds that a start could not check, left running:\nits adapter could not be asked, did not answer, or did not say for certain who holds it\nwithin the start's patience.",
+  "type": "object",
+  "properties": {
+    "adapter": {
+      "description": "The service speaking `owner.claim` in front of it, which was asked who holds it.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service left running.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why who holds it could not be checked.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "adapter",
+    "why"
+  ]
+}

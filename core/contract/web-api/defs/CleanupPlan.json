@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A cleanup plan: every candidate, by the title it is of, with the space each reclaims,\nthe rule that chose it and its evidence.",
+  "type": "object",
+  "properties": {
+    "drawn": {
+      "description": "When it was drawn.",
+      "$ref": "Instant.json"
+    },
+    "id": {
+      "description": "The SHA-256 of its candidates with each one's files, sizes and evidence, in\nlower-case hexadecimal: what `cleanup-apply` takes.",
+      "type": "string"
+    },
+    "reclaims": {
+      "description": "How many bytes applying it reclaims.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "titles": {
+      "description": "Each title a candidate is of, whole.",
+      "type": "array",
+      "items": {
+        "$ref": "CleanupTitle.json"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "drawn",
+    "reclaims",
+    "titles"
+  ]
+}

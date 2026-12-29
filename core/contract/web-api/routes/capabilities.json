@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/capabilities",
+    "body": false,
+    "kinds": [
+      "capabilities"
+    ]
+  }
+]

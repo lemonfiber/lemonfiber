@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What asking a curator to remove one file came to.",
+  "oneOf": [
+    {
+      "description": "It was removed.",
+      "type": "string",
+      "const": "removed"
+    },
+    {
+      "description": "It was kept: the curator could not be asked, or refused.",
+      "type": "string",
+      "const": "kept"
+    },
+    {
+      "description": "It was gone already, by other means.",
+      "type": "string",
+      "const": "already-gone"
+    }
+  ]
+}

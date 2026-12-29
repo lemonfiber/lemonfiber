@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "item": {
+      "type": [
+        "ref:SubtitledItem"
+      ],
+      "required": true
+    },
+    "languages": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

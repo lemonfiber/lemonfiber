@@ -1,0 +1,162 @@
+{
+  "capability": "request.intake",
+  "files": [
+    {
+      "path": "request.intake/v1/openapi.json",
+      "sha256": "f7586e722691bfce52e53d9ae3cd287c1c86987b3b19a1ad441709257d396d35"
+    },
+    {
+      "path": "request.intake/v1/operations/establish.json",
+      "sha256": "81da33c5e4ecdd0503607a7f355fe5e140127181881f5300c0f2c1ae131b5144"
+    },
+    {
+      "path": "request.intake/v1/operations/initialized.json",
+      "sha256": "9185160ec1fbb46a26eb633db2323ffeab27d23142394112b15d3faca15c3ad8"
+    },
+    {
+      "path": "request.intake/v1/operations/configure_identity.json",
+      "sha256": "d10a02c16e3ee6b06b5029675e5883f2060582a9c9964c49aefbabc36114b9a0"
+    },
+    {
+      "path": "request.intake/v1/operations/answers.json",
+      "sha256": "038d75317fe897c594b27a7194d1a84ec9e69430721724cb8969ecd198fbcf6e"
+    },
+    {
+      "path": "request.intake/v1/operations/requests.json",
+      "sha256": "f3ac13524b1a2ff79336e2fb042875b27450a21f3be11cf41cd41a008c705daf"
+    },
+    {
+      "path": "request.intake/v1/operations/link_members.json",
+      "sha256": "fa45e08f68d87a4fc1028fcafbb69b7ff4dda46a58f8f776b31c9304a072870f"
+    },
+    {
+      "path": "request.intake/v1/operations/member_for.json",
+      "sha256": "45a91eef65f007b07b808521b1e26f50d1227c1feda8ba13db3bf75dc7de9133"
+    },
+    {
+      "path": "request.intake/v1/operations/requesting.json",
+      "sha256": "499f09323aafd798dace527aac35a6e889a1e19b031f71107fafa3304b90530a"
+    },
+    {
+      "path": "request.intake/v1/operations/approval_first.json",
+      "sha256": "2fe6c7ed1c83fa39c480fed806a31bd881f8875c42e52743fa73ceaac8162e99"
+    },
+    {
+      "path": "request.intake/v1/operations/remove_member.json",
+      "sha256": "6605073f8037b207be7eb03e8060c1c76e8891f4dbc4bf15ab1b0ac439b8c100"
+    },
+    {
+      "path": "request.intake/v1/operations/telling.json",
+      "sha256": "72dab2851b3f7e08c950b354e7753ad93b70fdb82bddf813e96a7d6d945f2e94"
+    },
+    {
+      "path": "request.intake/v1/operations/tell.json",
+      "sha256": "514f26b72a12eaa2a831d2d1b5d357a814a7c065c7b512342f048501d0081113"
+    },
+    {
+      "path": "request.intake/v1/operations/add_fulfilment_target.json",
+      "sha256": "6cc841346d7e9e07cb7012c84f13674a53c394c408d297562b80a555dad46111"
+    },
+    {
+      "path": "request.intake/v1/operations/fulfilment_targets.json",
+      "sha256": "eaa3a219a81398113d068b3cabb598ca659e34eebde04a0e0621e4d4f5af7a7d"
+    },
+    {
+      "path": "request.intake/v1/operations/move_fulfilment_target.json",
+      "sha256": "8c1ed38be5d216095e30f740704b18668cf0d937dc7c53d69f648b5a9a647b47"
+    },
+    {
+      "path": "request.intake/v1/operations/fulfilment_target_filing.json",
+      "sha256": "ac6e18fd662648fe73f8d035f1ce280850abe70574b06a4c3cd792917e893dfd"
+    },
+    {
+      "path": "request.intake/v1/operations/refile_fulfilment_target.json",
+      "sha256": "e42ec2bf7c804bab646a41d2f7e474967beeb64df4bdf483aaf22a26dc184461"
+    },
+    {
+      "path": "request.intake/v1/operations/test_fulfilment_target.json",
+      "sha256": "958fae2a3b524d840b732ba9ee7927f0518b1052afb66706273acc2eb421c2a1"
+    },
+    {
+      "path": "request.intake/v1/operations/media_server_link.json",
+      "sha256": "4a94606d1a4b3ca457917852bc69e94ae54d7bbd4703197ef538566d21b012d2"
+    },
+    {
+      "path": "request.intake/v1/operations/link_media_server.json",
+      "sha256": "0bae0c6c11b3c14a955332367842c5e369ae54b0ebf56ff7a0413f52440666ca"
+    },
+    {
+      "path": "request.intake/v1/operations/minted_as.json",
+      "sha256": "cbba6d34e5f67cc2ad2cee143e2f35fc0711c93fae661398bc39faed60fdd69c"
+    },
+    {
+      "path": "request.intake/v1/operations/asking.json",
+      "sha256": "7220a180622810e0a7bd7ee1203e2972636a1be65f3e9b4a65fe97c2c9610f83"
+    },
+    {
+      "path": "request.intake/v1/operations/set_asking.json",
+      "sha256": "19c210a3f864a367a035d8696cd2b4efe28cd7f33784b236c891985e4d202fe2"
+    },
+    {
+      "path": "request.intake/v1/operations/left.json",
+      "sha256": "dc1ae525a1ee23d8f363735e686324b2cfc49136a59b0b824976b67a587e53b5"
+    },
+    {
+      "path": "request.intake/v1/operations/set_quota.json",
+      "sha256": "a049eb340cab27573849717a7dee7624884e8cdf313162eda7d8fb03c8beff2c"
+    },
+    {
+      "path": "request.intake/v1/operations/approves_own.json",
+      "sha256": "71ca34b11871b7bbe1cdfb8d4c34b1995af4451c6250ab78fefc683f0c9519c8"
+    },
+    {
+      "path": "request.intake/v1/operations/decide.json",
+      "sha256": "afe6c82380a7b9a24d52d9f7fe0b2902bb4882d7ccd1d27339845055ee09d669"
+    },
+    {
+      "path": "request.intake/v1/operations/hold_requests.json",
+      "sha256": "e5e97ec51c793f81b5f50ba167827a846afef1eb0923b72e0049a1c3a3ac38fc"
+    },
+    {
+      "path": "request.intake/v1/operations/release_requests.json",
+      "sha256": "1093772f6274024934e84f5f201a5de11a00db7e0658248a68b7bbedd8a91844"
+    },
+    {
+      "path": "request.intake/v1/operations/reachable.json",
+      "sha256": "1770e51824ab3bcb0c4f4ca19f8a19678dce04d15891a7f3c36e55f189eeef84"
+    },
+    {
+      "path": "request.intake/v1/operations/set_notices.json",
+      "sha256": "a6427f17de16a6ee1a8b95fa7e8cf3d4261dc755b668b3f1ff0b2b382d314fdb"
+    },
+    {
+      "path": "request.intake/v1/operations/search.json",
+      "sha256": "deff21f6500845d87eb2c3bcebf04c01253cd64ee5a66625ff916f3d4ed88ce8"
+    },
+    {
+      "path": "request.intake/v1/operations/detail.json",
+      "sha256": "35fb74bd1343a5bedc5bc64c1bdb00b57c74131662fecb5a7a4849d27ff93c4d"
+    },
+    {
+      "path": "request.intake/v1/operations/ask.json",
+      "sha256": "af59daefd3243a2cae727d00370f4da0566c63ef392ddab15e61f702c6d35d0d"
+    },
+    {
+      "path": "request.intake/v1/operations/route_out.json",
+      "sha256": "93379890c89f17f043fdb79ab3dba681ae3f292b84ecc1c22cbda1981856cc77"
+    },
+    {
+      "path": "request.intake/v1/operations/set_route_out.json",
+      "sha256": "4fde7d4e0e6358cd569cfe4ed4e8f30263656fd03421474bcefaad48089d92ec"
+    },
+    {
+      "path": "request.intake/v1/holds.json",
+      "sha256": "3cab73c20c265c7c8b68bd1fc4929695f6e0e3531530615cb0542c4f6bd3d41b"
+    },
+    {
+      "path": "request.intake/v1/conformance.json",
+      "sha256": "325ef526a6094a8cf27d83a3caf934298c6553b5f6ceda69b3c10003e97395f2"
+    }
+  ],
+  "major": 1
+}

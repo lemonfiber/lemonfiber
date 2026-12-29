@@ -1,0 +1,20 @@
+{
+  "Id": "7b4243f689a27567a901ba469b2a3f1f",
+  "Name": "Bushwhacked",
+  "Type": "Episode",
+  "IsFolder": false,
+  "ProductionYear": 2002,
+  "ProviderIds": {
+    "Tvdb": "297990",
+    "Imdb": "tt0579528"
+  },
+  "SeriesId": "4967ded04300eee44fecd77b377b5f11",
+  "SeriesName": "Firefly",
+  "SeasonId": "3c9b807e5ded7d795e6a14a8b523924d",
+  "ParentIndexNumber": 1,
+  "IndexNumber": 2,
+  "ImageTags": {
+    "Primary": "2f930f60464f960ffea0eb29a28428f8"
+  },
+  "BackdropImageTags": []
+}

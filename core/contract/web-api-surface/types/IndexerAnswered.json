@@ -1,0 +1,21 @@
+{
+  "fields": {
+    "state": {
+      "type": [
+        "const:\"answered\"",
+        "const:\"failed\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"answered\"",
+    "\"failed\""
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "item": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "matches": {
+      "type": [
+        "array[ref:CrossSeedMatch]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

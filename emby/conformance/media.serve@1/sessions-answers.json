@@ -1,0 +1,10 @@
+{
+  "recorded_from": "docker.io/emby/embyserver@sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09",
+  "note": "The adapter reports none of Emby's sessions, so it answers unsupported.",
+  "request": {"method": "POST", "path": "/lemonfiber/media.serve/v1/sessions", "accept": "application/json"},
+  "response": {
+    "status": 500,
+    "headers": {"content-type": "application/problem+json"},
+    "json": {"detail": "This adapter reports no sessions or plays of Emby, and declares no media.serve minor holding them", "type": "unsupported"}
+  }
+}

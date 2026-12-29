@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "egress_for": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "fenced": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "fronted": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "internal": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "via": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

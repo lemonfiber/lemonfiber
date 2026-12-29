@@ -1,0 +1,15 @@
+{
+  "api_version": 1,
+  "data": {
+    "idle_days": 180,
+    "nothing_matches": false,
+    "proof": {
+      "against": "the record of playback, the media server, the request service and the curators",
+      "state": "unproven",
+      "why": "its proof has not run"
+    },
+    "rehearsed": true,
+    "state": "unconfigured"
+  },
+  "kind": "cleanup"
+}

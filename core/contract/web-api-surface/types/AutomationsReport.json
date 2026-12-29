@@ -1,0 +1,11 @@
+{
+  "fields": {
+    "automations": {
+      "type": [
+        "array[ref:Automation]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

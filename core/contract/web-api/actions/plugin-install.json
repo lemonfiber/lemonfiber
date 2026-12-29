@@ -1,0 +1,78 @@
+{
+  "action": "plugin-install",
+  "arguments": [
+    {
+      "name": "offer",
+      "type": {
+        "default": null,
+        "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "source",
+      "type": {
+        "default": null,
+        "description": "Where a plugin comes from: its name in the catalogue, its directory on this\nmachine or the `plugin.toml` inside it, or a git repository, at a branch, tag or\ncommit named after its last `@`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "signers",
+      "type": {
+        "default": [],
+        "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …, \"repository\": …}`.\nChecked for a source the operator names, and never applied to a plugin named from the\ncatalogue or the bundle.",
+        "items": {
+          "$ref": "../defs/Signer.json"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "approved",
+      "type": {
+        "default": [],
+        "description": "Every value a recipe would carry elsewhere that is approved, as `value@destination`,\nevery privileged shape, as `shape@service`, and every credential granted to a\nplugin, as `setting@plugin`, exactly as the reading lists them.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "declined",
+      "type": {
+        "default": [],
+        "description": "Every credential of another service a plugin's reading names that the operator\ndeclines, as `setting@plugin`, exactly as the reading lists it: it does not cross,\nand the install or update goes on without it.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "inputs",
+      "type": {
+        "default": [],
+        "description": "Every value the operator supplies for an input a recipe asks for, as `name=value`.\nWhat follows the `=` may be a secret, and is never repeated back.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-lemonfiber-secret": true
+      }
+    }
+  ],
+  "consent": [
+    "offer",
+    "approved",
+    "declined"
+  ],
+  "rehearsal": true
+}

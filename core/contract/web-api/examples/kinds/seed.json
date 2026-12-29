@@ -1,0 +1,9 @@
+{
+  "api_version": 1,
+  "data": {
+    "assessment": "assessed",
+    "rehearsed": false,
+    "wirings": []
+  },
+  "kind": "seed"
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One quality profile limit a diff changes.",
+  "type": "object",
+  "properties": {
+    "from": {
+      "description": "What the curator holds now.",
+      "type": "integer",
+      "format": "int32"
+    },
+    "limit": {
+      "description": "Which limit.",
+      "$ref": "ProfileLimit.json"
+    },
+    "profile": {
+      "description": "The quality profile, by name.",
+      "type": "string"
+    },
+    "to": {
+      "description": "What the catalogue gives.",
+      "type": "integer",
+      "format": "int32"
+    }
+  },
+  "required": [
+    "profile",
+    "limit",
+    "from",
+    "to"
+  ]
+}

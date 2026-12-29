@@ -1,0 +1,10 @@
+{
+  "fields": {},
+  "variants": [
+    "\"healthy\"",
+    "\"partial\"",
+    "\"stale\"",
+    "\"unconfigured\"",
+    "\"unconfigured-store\""
+  ]
+}

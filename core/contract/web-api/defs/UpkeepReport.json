@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What one wake came to.",
+  "type": "object",
+  "properties": {
+    "line": {
+      "description": "What the line carried and how it is shared, where it could be read.",
+      "anyOf": [
+        {
+          "$ref": "Sharing.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
+      "type": "boolean"
+    },
+    "unread": {
+      "description": "Why the line could not be read, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "update": {
+      "description": "Where this copy of lemonfiber stands against the newest one known.",
+      "$ref": "UpdateReport.json"
+    }
+  },
+  "required": [
+    "update",
+    "rehearsed"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "capability": "indexer.search",
+  "files": [
+    {
+      "path": "indexer.search/v1/openapi.json",
+      "sha256": "6f8bbe7c5d427b5ba641bed52794a342de33cd33c53907bbe3343eded6d91d1a"
+    },
+    {
+      "path": "indexer.search/v1/operations/register_application.json",
+      "sha256": "2cf1cd9a64d3713de175e84403a54926d1201d5421226a9a27647d4aa8acdc19"
+    },
+    {
+      "path": "indexer.search/v1/operations/applications.json",
+      "sha256": "75ea368ddd54cefaadb1ef953f86c266a6dc13c5a06fe93bed32789666496b15"
+    },
+    {
+      "path": "indexer.search/v1/operations/test_application.json",
+      "sha256": "39d8e7a580ac552cab5cc399096663158fb09d45a390525d2dfbf15103dc6bee"
+    },
+    {
+      "path": "indexer.search/v1/operations/rekey_application.json",
+      "sha256": "6dacd0ef77100afcf8e9e92905cf025cac95efe2ebb4d2d2d6c0dfe19c5e3eda"
+    },
+    {
+      "path": "indexer.search/v1/operations/indexers.json",
+      "sha256": "4e702c8521e3399018bbd80bcce27021938854c019d0c903413bb22b743b1e74"
+    },
+    {
+      "path": "indexer.search/v1/operations/aggregators.json",
+      "sha256": "1933d939fe3db3ed027acc4bb522fc291c50142b125f983b3415e79ead7ad235"
+    },
+    {
+      "path": "indexer.search/v1/operations/add_aggregator.json",
+      "sha256": "6cb9fcb9fe4354f5a7998d4ccec96ea1842258051fe67c8cd2e840de486a7323"
+    },
+    {
+      "path": "indexer.search/v1/operations/proxies.json",
+      "sha256": "a732e6a87104c20662725e6f3149b70e3a1e58d8929a981cd4c126df88e01a1c"
+    },
+    {
+      "path": "indexer.search/v1/operations/add_proxy.json",
+      "sha256": "3387735a61d59cc190bcd2ab781d7270862bf56f54f075a25f50e8c29f746653"
+    },
+    {
+      "path": "indexer.search/v1/operations/feeds.json",
+      "sha256": "8286b54979a4fc3278c69d14de999485080848cc540915b47c9187ccc0d042dc"
+    },
+    {
+      "path": "indexer.search/v1/operations/add_indexer.json",
+      "sha256": "7a1e39907668426030b6500b870018e3fd2d4a513e0dc9de6dc3574237aca640"
+    },
+    {
+      "path": "indexer.search/v1/operations/remove_indexer.json",
+      "sha256": "f007e5ef658a8cd931632fe583b3562a07dadd55eee3cc773dc8954ec2a5a289"
+    },
+    {
+      "path": "indexer.search/v1/holds.json",
+      "sha256": "5d7a7a7c771f0feeb9e7bb7ca411ef231b8024e012d4888d17d510419f620788"
+    },
+    {
+      "path": "indexer.search/v1/conformance.json",
+      "sha256": "5eb0c5e29dcf07fd1998e8857c4ecf943ac4d20407f032791ec5c62caec80d5a"
+    }
+  ],
+  "major": 1
+}

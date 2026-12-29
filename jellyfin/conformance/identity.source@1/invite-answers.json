@@ -1,0 +1,23 @@
+{
+  "recorded_from": "docker.io/jellyfin/jellyfin@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+  "note": "An invitation: an account made with no password.",
+  "request": {"method": "POST", "path": "/lemonfiber/identity.source/v1/invite", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "json": {
+      "access": {
+        "administrator": false,
+        "age_limit": null,
+        "disabled": false,
+        "every_library": true,
+        "libraries": [],
+        "unrated": "let-through"
+      },
+      "claimed": false,
+      "id": "<redacted>",
+      "last_seen": null,
+      "name": "conformance-member"
+    }
+  }
+}

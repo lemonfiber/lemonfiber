@@ -1,0 +1,26 @@
+{
+  "capability": "metrics.render",
+  "files": [
+    {
+      "path": "metrics.render/v1/openapi.json",
+      "sha256": "d53d7ba4fae772325ecb62365368a0ed6058ad0c3ce1afe117975200faaf3266"
+    },
+    {
+      "path": "metrics.render/v1/operations/dashboards.json",
+      "sha256": "a9495a31859074faa9398bf7c685c4051bde0e5ab6ea07e89c8c0b8e08afd253"
+    },
+    {
+      "path": "metrics.render/v1/operations/provision.json",
+      "sha256": "f8afcd05812993527eeafdffa782630e1dd8676b48c4e54b8baed6f6cfda744c"
+    },
+    {
+      "path": "metrics.render/v1/holds.json",
+      "sha256": "e7e3c0f3144305b3c8d86cbbbeb36b583e8fe599373f6077c21b7c3e73b711f4"
+    },
+    {
+      "path": "metrics.render/v1/conformance.json",
+      "sha256": "5d6626893f45865393cb0dd9155ec85164bf10967d4c8440e0630a769bb8fcdb"
+    }
+  ],
+  "major": 1
+}

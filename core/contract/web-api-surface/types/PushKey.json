@@ -1,0 +1,11 @@
+{
+  "fields": {
+    "public_key": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

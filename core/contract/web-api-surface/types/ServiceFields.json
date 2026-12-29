@@ -1,0 +1,149 @@
+{
+  "fields": {
+    "accounts_in": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "args": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "certificate": {
+      "type": [
+        "anyOf(null,ref:ServiceCertificate)"
+      ],
+      "required": false
+    },
+    "checked": {
+      "type": [
+        "anyOf(null,ref:ServiceChecked)"
+      ],
+      "required": false
+    },
+    "config_ro": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "container_hostname": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "data_ro": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "egress": {
+      "type": [
+        "anyOf(null,ref:ServiceEgress)"
+      ],
+      "required": false
+    },
+    "env": {
+      "type": [
+        "object{ref:ServiceValue}"
+      ],
+      "required": false
+    },
+    "joins": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "mem_limit_mib": {
+      "type": [
+        "integer|null/uint32"
+      ],
+      "required": false
+    },
+    "metrics": {
+      "type": [
+        "anyOf(null,ref:ServiceMetrics)"
+      ],
+      "required": false
+    },
+    "mount": {
+      "type": [
+        "array[ref:ServiceMount]"
+      ],
+      "required": false
+    },
+    "network": {
+      "type": [
+        "anyOf(null,ref:ServiceNetwork)"
+      ],
+      "required": false
+    },
+    "pictures": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "posture": {
+      "type": [
+        "ref:ServicePosture"
+      ],
+      "required": false
+    },
+    "publish": {
+      "type": [
+        "array[ref:ServicePublish]"
+      ],
+      "required": false
+    },
+    "rebuilt": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "rehearsal": {
+      "type": [
+        "anyOf(null,ref:ServiceRehearsal)"
+      ],
+      "required": false
+    },
+    "schedule": {
+      "type": [
+        "anyOf(null,ref:Schedule)"
+      ],
+      "required": false
+    },
+    "shares_config": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "tmpfs": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "user_mode": {
+      "type": [
+        "anyOf(null,ref:ServiceUserModeWritten)"
+      ],
+      "required": false
+    },
+    "with": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What an automation does.",
+  "oneOf": [
+    {
+      "description": "Seeding what is already held to other trackers.",
+      "type": "string",
+      "const": "cross-seed"
+    },
+    {
+      "description": "Grabbing a release from an announce line as it is announced.",
+      "type": "string",
+      "const": "announce"
+    },
+    {
+      "description": "Holding each curator's quality profiles to the preset chosen.",
+      "type": "string",
+      "const": "quality-sync"
+    },
+    {
+      "description": "Clearing the library of what nobody watches.",
+      "type": "string",
+      "const": "cleanup"
+    },
+    {
+      "description": "Counting what is played.",
+      "type": "string",
+      "const": "playback-stats"
+    },
+    {
+      "description": "Carrying the stack's metrics to a target.",
+      "type": "string",
+      "const": "metrics"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "fields": {},
+  "variants": [
+    "\"audiobooks\"",
+    "\"books\"",
+    "\"comics\"",
+    "\"movies\"",
+    "\"music\"",
+    "\"podcasts\"",
+    "\"tv\""
+  ]
+}

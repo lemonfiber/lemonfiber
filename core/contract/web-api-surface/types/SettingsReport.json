@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "change": {
+      "type": [
+        "anyOf(null,ref:SettingChange)"
+      ],
+      "required": false
+    },
+    "entered": {
+      "type": [
+        "anyOf(null,ref:SecretEntered)"
+      ],
+      "required": false
+    },
+    "guards": {
+      "type": [
+        "array[ref:StackMoveTaken]"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "secrets": {
+      "type": [
+        "array[ref:SecretRead]"
+      ],
+      "required": true
+    },
+    "settings": {
+      "type": [
+        "array[ref:SettingRead]"
+      ],
+      "required": true
+    },
+    "unvetted": {
+      "type": [
+        "anyOf(null,ref:Unvetted)"
+      ],
+      "required": false
+    },
+    "waiting": {
+      "type": [
+        "array[ref:Waiting]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

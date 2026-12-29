@@ -1,0 +1,45 @@
+{
+  "Items": [
+    {
+      "Id": "4967ded04300eee44fecd77b377b5f11",
+      "Name": "Firefly",
+      "Type": "Series",
+      "IsFolder": true,
+      "ProductionYear": 2002,
+      "ProviderIds": {
+        "Imdb": "tt0303461",
+        "Tmdb": "1437",
+        "TvRage": "3548",
+        "Tvdb": "78874"
+      },
+      "ImageTags": {
+        "Logo": "4f20464102e0984adf9219c293f1c250",
+        "Primary": "5f9b29a4b479514036646f0d44743113",
+        "Thumb": "ba392f954771aa73f8e20bba800c5726"
+      },
+      "BackdropImageTags": [
+        "d251ee433a0f236631d4e47406ad8613"
+      ]
+    },
+    {
+      "Id": "fc5f8ea1254865829ca2c9099ed49126",
+      "Name": "Sintel",
+      "Type": "Movie",
+      "IsFolder": false,
+      "ProductionYear": 2010,
+      "ProviderIds": {
+        "Imdb": "tt1727587",
+        "Tmdb": "45745"
+      },
+      "ImageTags": {
+        "Logo": "ed9ed250d432677ac9fdd018624f6c69",
+        "Primary": "6648bf1468314a6518cb19c26cce3404"
+      },
+      "BackdropImageTags": [
+        "4f6ac96e2c8cb7ca3192e5ae825ec82a"
+      ]
+    }
+  ],
+  "TotalRecordCount": 2,
+  "StartIndex": 0
+}

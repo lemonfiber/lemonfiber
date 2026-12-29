@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/quality",
+    "body": false,
+    "kinds": [
+      "quality"
+    ]
+  }
+]

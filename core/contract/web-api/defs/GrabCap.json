@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A filter's cap: so many grabs inside a window.",
+  "type": "object",
+  "properties": {
+    "grabs": {
+      "description": "The grabs allowed inside the window.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "window": {
+      "description": "The window's length, in seconds.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "grabs",
+    "window"
+  ]
+}

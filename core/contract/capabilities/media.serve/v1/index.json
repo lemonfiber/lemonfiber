@@ -1,0 +1,166 @@
+{
+  "capability": "media.serve",
+  "files": [
+    {
+      "path": "media.serve/v1/openapi.json",
+      "sha256": "e1079cb253b655feb46a0cfb4d333691fd7ef5deec8740e2a5e923819c5e2ef9"
+    },
+    {
+      "path": "media.serve/v1/operations/signed_in.json",
+      "sha256": "f15d44e132951772f7eab02b9e31bf1f4dc1a1295d9a77f9a7031892dcaecd15"
+    },
+    {
+      "path": "media.serve/v1/operations/title.json",
+      "sha256": "bffa07fceff327b975fdbfd20a20578073599c0681349921630c0019b31aaefa"
+    },
+    {
+      "path": "media.serve/v1/operations/part_way.json",
+      "sha256": "ad8839cacb44d6d208f8f018a130b891f0fc6e8eda0b2f94694099642adc8c53"
+    },
+    {
+      "path": "media.serve/v1/operations/progressed.json",
+      "sha256": "3dc31cb657350589a2594bbd4313016de6ef488debe1658b84f0eaec82c390bd"
+    },
+    {
+      "path": "media.serve/v1/operations/sign_out.json",
+      "sha256": "ae2b2d428124f5be3da1c45650e4f9fb77b15d7e7b340225faadb4e926f29ea2"
+    },
+    {
+      "path": "media.serve/v1/operations/approve_code.json",
+      "sha256": "2c22fcd06bb3c156c4a1abcdbf9c508726e4f1e039b7c85586444ae2b45c7a3e"
+    },
+    {
+      "path": "media.serve/v1/operations/picture.json",
+      "sha256": "e2ab9e200cab3ac108fc5a91902dcc5e0e385c32d90f17a25c20ed8fb262bb02"
+    },
+    {
+      "path": "media.serve/v1/operations/holdings.json",
+      "sha256": "b7720e08ecc3a7ee932ffca2ea8649251bcaebd85192794977c9edf2dd2be3db"
+    },
+    {
+      "path": "media.serve/v1/operations/playing.json",
+      "sha256": "6163a1fc9412e42e6d8d3e667a419041168b3370f7ab777052367297d6eedccc"
+    },
+    {
+      "path": "media.serve/v1/operations/has_item.json",
+      "sha256": "caf460a03f18e1daf3a434443c622b04e6e60278bb1722fe337a682dc7ccc03c"
+    },
+    {
+      "path": "media.serve/v1/operations/rescan.json",
+      "sha256": "b197266b6b816517c9c40dc24e320c32d4041a571cb3c91922b1b736db8ce4f6"
+    },
+    {
+      "path": "media.serve/v1/operations/series_held.json",
+      "sha256": "c1fd9640d735e8cb427a7642f79307955ce1ad4e53ae0ce9088803bf3382a87c"
+    },
+    {
+      "path": "media.serve/v1/operations/refresh.json",
+      "sha256": "25d3f7bca4c2c19d4945d0831d411bd2ca5015de99fa96d4185b316b675ec716"
+    },
+    {
+      "path": "media.serve/v1/operations/filed_as.json",
+      "sha256": "2647196de0901b4015ce9512b63683efb009b78aafd2580acbb4fd183e0c1dfb"
+    },
+    {
+      "path": "media.serve/v1/operations/mint.json",
+      "sha256": "7e327d575424359b66b09ee2216078e18207030c8b5a745867fc275e61816abc"
+    },
+    {
+      "path": "media.serve/v1/operations/dated.json",
+      "sha256": "50f1bc1e59637d2c5955fdcfe63c94da4aa5a60b1439bda3d67a3f704ed6be1c"
+    },
+    {
+      "path": "media.serve/v1/operations/answers_to.json",
+      "sha256": "e0005af70e1bdbd44397c5d4ca18d18f69332352bd50e7db4544e9fc9ee50ae4"
+    },
+    {
+      "path": "media.serve/v1/operations/revoke.json",
+      "sha256": "90b8cc8a3480ccab83552d1f1de97d2169ea79d3567fb56a7476dab3d44090d7"
+    },
+    {
+      "path": "media.serve/v1/operations/astray.json",
+      "sha256": "ce05dc4864b4660a3d3bcf6ae4c79d5f72b0324e84fdd7d1dfe777c6f141af78"
+    },
+    {
+      "path": "media.serve/v1/operations/account.json",
+      "sha256": "033305974a7e551443f34fd0723e81ac1b5393b94fbc428058b14f4ffc7e16a3"
+    },
+    {
+      "path": "media.serve/v1/operations/listed_as.json",
+      "sha256": "e1e5f1a47b04b2239189ca2b5d4f26da23f485b5a699b34b11ce1c9d90c459ab"
+    },
+    {
+      "path": "media.serve/v1/operations/known_proxies.json",
+      "sha256": "df61891e4abbd778acb3d5b76c713be757eef498bd09c0e652226469e7bb94a8"
+    },
+    {
+      "path": "media.serve/v1/operations/trust_only.json",
+      "sha256": "99ed60295b37cbd3ccafbde153449c61b879b344aa7abbb4a5eeea13c37c4fbb"
+    },
+    {
+      "path": "media.serve/v1/operations/allowed_origins.json",
+      "sha256": "18aa7808e79d364fa53951f11cb334b9ea2e0be6c7c87e8dc8280f6b1da570d6"
+    },
+    {
+      "path": "media.serve/v1/operations/allow_only.json",
+      "sha256": "6710d19a344c64fa9571e1ee8b0bc8312e1a234262edf8e81c5e7d8ca5cb8216"
+    },
+    {
+      "path": "media.serve/v1/operations/restart.json",
+      "sha256": "061d18c6593e7d3297934c1d05b78a16ddd167276148bd1426b86bc08b94edfa"
+    },
+    {
+      "path": "media.serve/v1/operations/allow_origins.json",
+      "sha256": "76725bf3ab2ec4b1a96ca0b3e086c3af9abda41c1981b5d60878ebf5a464ef8a"
+    },
+    {
+      "path": "media.serve/v1/operations/declared.json",
+      "sha256": "d5687e84bf14a90e25fb03c051c9f71dccd1af316f6697186ff6fc79c4063556"
+    },
+    {
+      "path": "media.serve/v1/operations/furnish.json",
+      "sha256": "1bb1ce6642058facb104796662e3836a67e315551e119309d33a0ebf5450820b"
+    },
+    {
+      "path": "media.serve/v1/operations/serve_tls.json",
+      "sha256": "ceb0471ea756e058d442306fdc62f0b49d9954d6c02a94a6ae6d3e41fcc4fd7e"
+    },
+    {
+      "path": "media.serve/v1/operations/events.json",
+      "sha256": "8dd27eb40fa75b77596290bfb1a80851283dc629772b250587d47d32f5084ae6"
+    },
+    {
+      "path": "media.serve/v1/operations/sessions.json",
+      "sha256": "46540cf33b19d9487d636abcafb684eb8350145559c56aee2ddd0acfeac48314"
+    },
+    {
+      "path": "media.serve/v1/operations/played.json",
+      "sha256": "70f1a8ac378ea27be04bc4120bf6dbd32e8d4baaf9a82915f735a7b65db32570"
+    },
+    {
+      "path": "media.serve/v1/operations/channels.json",
+      "sha256": "d111b8d53cc891277eebedc6eac8877e705b04a97d51bf7063fcf10824c74a52"
+    },
+    {
+      "path": "media.serve/v1/operations/guide.json",
+      "sha256": "b01cb91845d51b7662d12407809dc800e78326c554915dd9a392a58d7cf45bdd"
+    },
+    {
+      "path": "media.serve/v1/operations/tune.json",
+      "sha256": "76aced96e292b8cf711c37691258abd47368ae254b50fff6b9cfc06fd3f5786b"
+    },
+    {
+      "path": "media.serve/v1/operations/untune.json",
+      "sha256": "ecc4d613735c2bcbdbdd7cbf9090b2fe7f3a43638b9c3df0a648ae14ea5b4ba5"
+    },
+    {
+      "path": "media.serve/v1/holds.json",
+      "sha256": "650a291577b7cff56169aea8c407bfe65e55255c285f712d91b4c57417fe6ee4"
+    },
+    {
+      "path": "media.serve/v1/conformance.json",
+      "sha256": "c1363f93f2affacd10be5e27d32da53b7aa168349957b73897ec448bd96b34c2"
+    }
+  ],
+  "major": 1
+}

@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "asks": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "at": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "credential": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "for": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "of": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "owner": {
+      "type": [
+        "ref:GrantOwner"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,62 @@
+{
+  "capability": "subtitles.fetch",
+  "files": [
+    {
+      "path": "subtitles.fetch/v1/openapi.json",
+      "sha256": "93aa9d41db0069b9350e74d26e2ea135a5afcc4527dffe413c232797165ee22d"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/watching.json",
+      "sha256": "576007d327faec82eab1cda5b41c206fd5c414ab5f429a0b948d71fd2c80ac47"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/watch.json",
+      "sha256": "5cb757747acaf6cc5881c91deaf3febf5ccfc184b646f51d21342d789dd46b43"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/languages.json",
+      "sha256": "0532e767d659f39c5df3fbd6dab667f54beb0d947550f3cbcd5238403d3a0cfb"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/held_languages.json",
+      "sha256": "f7a878001769a192875a6de1615a3fea1eee0a27c7b851ca61920bebbec598b1"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/providers.json",
+      "sha256": "5be96d6361fd8b35e8f5602ef8011b6e509b93dd6e945ccdfd8f3271db77fe84"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/use_providers.json",
+      "sha256": "1a6d09011cca72a7fc16c4e863bbc394e99c311eb43d204741a6794bed6d9d3c"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/fetch.json",
+      "sha256": "0a538f1d381be41c56dcc74999d85249f4cfdd9d19b82458f425632b5d2a7ebb"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/missing.json",
+      "sha256": "d423210e01b38f05dbce6f773dcf1690d9de4ff5b1228fa33119cf03736b0de1"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/placed.json",
+      "sha256": "a2e3f0792f9808a3ee8a8c24943a0657aac6bbfac4df655990cd6ef5c80ef493"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/flag.json",
+      "sha256": "a1b1001e1820a1350bcbc1aa2fbf39fc358ff8250ad8bd3edc7d9585e340aa61"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/forget.json",
+      "sha256": "82247003b7ef4a18f97f196b46571a62aaa085386a491700b9d645dacec04d16"
+    },
+    {
+      "path": "subtitles.fetch/v1/holds.json",
+      "sha256": "a0be173ad9d75cec79306f63d479406e7aaaec4b3b87d260a5583a5540c2286c"
+    },
+    {
+      "path": "subtitles.fetch/v1/conformance.json",
+      "sha256": "8e466706dd4fef0c9df6cba4304d5e94b443756d0c360d3d5217af97f2adc25b"
+    }
+  ],
+  "major": 1
+}

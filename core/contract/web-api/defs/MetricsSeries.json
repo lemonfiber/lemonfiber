@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One series a panel draws.",
+  "type": "object",
+  "properties": {
+    "labels": {
+      "description": "Its labels.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "points": {
+      "description": "Its points, oldest first; a value that is not a finite number is not drawn.",
+      "type": "array",
+      "items": {
+        "$ref": "MetricsPoint.json"
+      }
+    }
+  },
+  "required": [
+    "labels",
+    "points"
+  ]
+}

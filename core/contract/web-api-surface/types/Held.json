@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "backdrop": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "door": {
+      "type": [
+        "anyOf(null,ref:Pinned)"
+      ],
+      "required": false
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "medium": {
+      "type": [
+        "ref:Medium"
+      ],
+      "required": true
+    },
+    "poster": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "stream_from": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "unlocated": {
+      "type": [
+        "anyOf(null,ref:Obstacle)"
+      ],
+      "required": false
+    },
+    "year": {
+      "type": [
+        "integer|null/uint16"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

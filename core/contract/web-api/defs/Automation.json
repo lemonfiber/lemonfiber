@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One automation this stack runs.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "description": "What it does.",
+      "$ref": "AutomationKind.json"
+    },
+    "name": {
+      "description": "What runs it, by the service id it runs under.",
+      "type": "string"
+    },
+    "proof": {
+      "description": "Whether it works.",
+      "$ref": "Proof.json"
+    }
+  },
+  "required": [
+    "kind",
+    "name",
+    "proof"
+  ]
+}

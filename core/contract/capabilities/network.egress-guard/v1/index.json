@@ -1,0 +1,30 @@
+{
+  "capability": "network.egress-guard",
+  "files": [
+    {
+      "path": "network.egress-guard/v1/openapi.json",
+      "sha256": "78825ebb16dce4125b69b0390c8782099a6d8df035ad349339f77bb39749d8ea"
+    },
+    {
+      "path": "network.egress-guard/v1/operations/up.json",
+      "sha256": "34aec4724f73102a92ddb63d05242c174ec767eb130e96650aa244818791690d"
+    },
+    {
+      "path": "network.egress-guard/v1/operations/forwarded.json",
+      "sha256": "bf9728dd4702f8291007c23492cff8343fc53500069ae31f722ea7fb5eb0dc37"
+    },
+    {
+      "path": "network.egress-guard/v1/operations/secure.json",
+      "sha256": "2efdf06dbe974cdf32452094baece2aa6e55e515a14675fc9b08bc563c1009a2"
+    },
+    {
+      "path": "network.egress-guard/v1/holds.json",
+      "sha256": "ce5431553d8527059895cabe0065f385b546fa61dcd721197064cadf48fcaca1"
+    },
+    {
+      "path": "network.egress-guard/v1/conformance.json",
+      "sha256": "b44563ac8e03aa46e85f70c9b5b0ef74c8d2e0e18413e545ad8cab32adadd045"
+    }
+  ],
+  "major": 1
+}

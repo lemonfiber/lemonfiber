@@ -1,0 +1,71 @@
+[package]
+name = "lemonfiber-api"
+description = "The JSON endpoints lemonfiber answers on loopback, and the frontend it serves beside them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+# Not published, as the other libraries are not: the release ships one binary, and a
+# crate nobody can depend on separately is one fewer surface to keep compatible.
+publish = false
+
+[dependencies]
+lemonfiber-core = { workspace = true }
+# The wording the core shares, the codes and plurals its problems are told in, and
+# the ports' own helpers, named where they live rather than through the core.
+lemonfiber-error = { workspace = true }
+lemonfiber-ports = { workspace = true }
+lemonfiber-words = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+# Reading a query string, which the router carries no parser for: what this surface
+# takes are the commands' own flags, and they arrive percent-encoded. Already in the
+# tree, so it adds no crate to the graph.
+form_urlencoded = { workspace = true }
+# A label's name read from a path as the bytes it was sent as, so a name that is not
+# UTF-8 is refused as Prometheus refuses it. Already in the tree via form_urlencoded.
+percent-encoding = { workspace = true }
+# `unfold`, for turning one client's place in the event stream into a body that
+# stays open. Only the combinator is taken; already in the tree via reqwest.
+futures-util = { workspace = true }
+# The contract artefact: the schema of every envelope this surface writes, and the
+# document it is committed as.
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `rt` as well as `sync`: work an action starts is handed to the runtime rather
+# than awaited, so that what happens to the request afterwards cannot reach it.
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+lemonfiber-error = { workspace = true, features = ["testing"] }
+# The real seams, for the tests that drive a context against this machine.
+lemonfiber-adapters = { workspace = true }
+# The fakes a command is driven through, so an endpoint is exercised against the
+# same world the core's own tests use rather than against a second one — and so the
+# gather that answers the terminal dashboard is the one these tests watch produce
+# an event.
+lemonfiber-fixtures = { workspace = true }
+lemonfiber-testing = { workspace = true }
+# The harness that writes the contract's examples from runs against the fakes, for the
+# tests that hold the committed examples to what it writes.
+lemonfiber-examples = { workspace = true }
+# A JSON Schema validator, draft 2020-12, resolving a `$ref` against the file it is in,
+# for the test that holds every example to the schema it is an example of.
+boon = { workspace = true }
+# Reading a response body back is asynchronous, and the tests that check what a
+# request is answered with are the reason this is a crate rather than a module.
+# `test-util` moves the clock rather than waiting on it: a fifteen-second heartbeat
+# has to be proved, and a test that waits for it is one people delete.
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+# Calling the assembled router as the service it is, so a test reaches an endpoint
+# through the guard rather than around it. Already in the tree, via axum.
+tower = { workspace = true, features = ["util"] }
+# Making a phone's key pair and signing a mint with it, as a phone does.
+ring = { workspace = true }
+base64 = { workspace = true }
+
+[lints]
+workspace = true

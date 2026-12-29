@@ -1,0 +1,246 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::support::Reporting;
+
+use super::{answered, came_up_within, Containers};
+use crate::app::Ctx;
+use crate::model::Unran;
+use crate::ports::docker::{Health, Lifecycle};
+use crate::test_support::media;
+
+/// Where an adapter says whether its upstream answers.
+const READY: &str = "/lemonfiber/adapter/v1/ready";
+
+/// A machine reaching its media server moved into its plugin, answering as `http` does,
+/// its engine holding `engine`.
+fn machine(name: &str, http: Arc<Fake>, engine: Reporting) -> Ctx {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let project = scratch.path().to_path_buf();
+    std::mem::forget(scratch);
+    let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::embedded())
+        .build()
+        .with_http(http);
+    ctx.settings.stack_dir = Some(project.clone());
+    ctx.settings.env_file = Some(project.join(".env"));
+    let mut ctx = media::reaching(ctx);
+    ctx.seams.engine = Arc::new(engine);
+    ctx
+}
+
+/// How many times an adapter was asked whether its upstream answers.
+fn readied(http: &Fake) -> usize {
+    http.requests()
+        .iter()
+        .filter(|request| request.url.ends_with(READY))
+        .count()
+}
+
+/// What waiting for every service created again since `ctx`'s engine was first read
+/// asked of `http`.
+async fn waited(ctx: &Ctx, http: &Fake) -> usize {
+    let before = Containers::read(ctx).await;
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    if let Some(manifest) = manifest {
+        answered(ctx, &manifest, &before, &std::collections::BTreeSet::new()).await;
+    }
+    readied(http)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_created_again_is_asked_through_its_adapter_until_it_answers() {
+    let http = Fake::by_path_in_turn(vec![(
+        READY,
+        vec![Answer::reply(200, "false"), Answer::reply(200, "true")],
+    )]);
+    let ctx = machine(
+        "recreated-asked",
+        http.clone(),
+        media::running().recreating_after(1, media::ADAPTER),
+    );
+
+    assert_eq!(waited(&ctx, &http).await, 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_created_again_that_answers_at_once_is_asked_once() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "recreated-at-once",
+        http.clone(),
+        media::running().recreating_after(1, media::ADAPTER),
+    );
+
+    assert_eq!(waited(&ctx, &http).await, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_created_again_whose_adapter_publishes_nothing_and_one_kept_are_not_asked() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let unpublished = machine(
+        "recreated-unpublished",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Healthy)
+            .recreating_after(1, media::ADAPTER),
+    );
+    assert_eq!(waited(&unpublished, &http).await, 0);
+
+    let kept = machine("recreated-none", http.clone(), media::running());
+    assert_eq!(waited(&kept, &http).await, 0);
+}
+
+/// What bringing up `started`, and every service created again since `ctx`'s engine was
+/// first read, left not come up; one standing for the whole where the stack will not read.
+async fn brought(ctx: &Ctx, started: &[&str]) -> Vec<Unran> {
+    let before = Containers::read(ctx).await;
+    let started: Vec<String> = started.iter().map(|one| (*one).to_owned()).collect();
+    match ctx.stack.checked_manifest(ctx.today()) {
+        Ok(manifest) => {
+            let (patience, halted) = (crate::patience::RESTART, std::collections::BTreeSet::new());
+            came_up_within(ctx, &manifest, &before, &started, patience, &halted).await
+        }
+        Err(failure) => vec![Unran {
+            service: "the stack".to_owned(),
+            because: failure.to_string(),
+        }],
+    }
+}
+
+/// Why the first of `unran` did not come up.
+fn why(unran: &[Unran]) -> &str {
+    unran.first().map_or("", |one| one.because.as_str())
+}
+
+/// The services named in `unran`, in order.
+fn named(unran: &[Unran]) -> Vec<&str> {
+    unran.iter().map(|one| one.service.as_str()).collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_started_and_not_created_again_is_waited_on_until_it_answers() {
+    let http = Fake::by_path_in_turn(vec![(
+        READY,
+        vec![Answer::reply(200, "false"), Answer::reply(200, "true")],
+    )]);
+    let ctx = machine("started-asked", http.clone(), media::running());
+
+    assert_eq!(brought(&ctx, &[media::ADAPTER]).await, Vec::new());
+    assert_eq!(readied(&http), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_never_says_its_upstream_answers_is_named_with_why() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "false"))]);
+    let ctx = machine(
+        "recreated-never-ready",
+        http.clone(),
+        media::running().recreating_after(1, media::ADAPTER),
+    );
+
+    let unran = brought(&ctx, &[]).await;
+    assert_eq!(named(&unran), [media::ADAPTER]);
+    assert!(
+        why(&unran).starts_with("it did not say its upstream answers within"),
+        "{unran:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_never_becomes_healthy_is_named_with_how_it_stands_and_not_asked() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "started-unhealthy",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Unhealthy),
+    );
+
+    let unran = brought(&ctx, &[media::ADAPTER]).await;
+    assert_eq!(named(&unran), [media::ADAPTER]);
+    assert!(
+        why(&unran)
+            .starts_with("it did not become healthy within 120 seconds; its container is running"),
+        "{unran:?}"
+    );
+    assert_eq!(readied(&http), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_cannot_be_asked_is_named_with_why_rather_than_skipped() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "started-unpublished",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Healthy),
+    );
+
+    let unran = brought(&ctx, &[media::ADAPTER]).await;
+    assert_eq!(named(&unran), [media::ADAPTER]);
+    assert!(
+        why(&unran).starts_with("it could not be asked whether it answers:"),
+        "{unran:?}"
+    );
+    assert_eq!(readied(&http), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_becomes_healthy_while_waited_on_is_then_asked_through_its_adapter() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "started-settling",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Unhealthy)
+            .forwarding(&[(
+                media::ADAPTER,
+                "127.0.0.1",
+                media::MOVED.port,
+                media::MOVED.contract(),
+            )])
+            .settling_after(3),
+    );
+
+    assert_eq!(brought(&ctx, &[media::ADAPTER]).await, Vec::new());
+    assert_eq!(readied(&http), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_runs_on_a_schedule_and_exits_is_not_waited_on() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine("started-scheduled", http.clone(), media::running());
+    let register = serde_json::json!({
+        "installed": crate::scheduled::fixtures::installed(&[("configarr", Some("@daily"))])
+    });
+    let written = ctx.settings.env_file.as_ref().map(|env| {
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_string(),
+        )
+    });
+    assert!(matches!(written, Some(Ok(()))));
+
+    assert_eq!(brought(&ctx, &["configarr"]).await, Vec::new());
+    assert_eq!(readied(&http), 0);
+}
+
+#[tokio::test]
+async fn a_container_running_paused_or_restarting_is_live_and_no_other_is() {
+    for (lifecycle, live) in [
+        (Lifecycle::Created, false),
+        (Lifecycle::Running, true),
+        (Lifecycle::Paused, true),
+        (Lifecycle::Restarting, true),
+        (Lifecycle::Exited, false),
+        (Lifecycle::Removing, false),
+        (Lifecycle::Dead, false),
+    ] {
+        let ctx = machine(
+            &format!("recreated-live-{lifecycle:?}"),
+            Fake::by_path(Vec::new()),
+            Reporting::holding(&[media::ADAPTER], lifecycle, Health::None),
+        );
+
+        let containers = Containers::read(&ctx).await;
+
+        assert_eq!(containers.live(media::ADAPTER), live, "{lifecycle:?}");
+    }
+}

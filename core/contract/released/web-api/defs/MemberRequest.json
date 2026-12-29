@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing a household member asked for, and where it stands in their words.",
+  "type": "object",
+  "properties": {
+    "also_asked": {
+      "description": "The other members an ask the core keeps is also for, by name, where more than one\nmember asked for it: one ask, ruled on once for all of them. Only on the\nhousehold's whole list; a member's own read never names anybody else who asked.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "arrived": {
+      "description": "When the title arrived on the media server, as the request service says. Absent,\nnot null, until it is there.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "asked": {
+      "description": "When it was asked for, where the request service or the core says.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "estimate": {
+      "description": "About how much room it will want, at the quality in force.\n\nA guess and labelled as one — see [`crate::asking::Estimate`]. Absent where the\nrequest service names a kind this build does not know, since there is nothing to\nguess the length of.",
+      "anyOf": [
+        {
+          "$ref": "Estimate.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "id": {
+      "description": "The reference it is named by again when somebody rules on it: the number the\nrequest service files it under (`42`), `tv-<n>` or `movies-<n>` for an ask the core\nkeeps until it files it as the request service's owner, or `music-<n>` or\n`books-<n>` for an ask for music or books the core keeps itself.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "The kind of title it asks for: a series, a film, music or books. Absent, not\nnull, where the request service names a kind this build does not know.",
+      "anyOf": [
+        {
+          "$ref": "TitleKind.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "media": {
+      "description": "What kind of thing it is — a series, a film — in the household's own words.\nAbsent where the request service names a kind this build does not know.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "refused": {
+      "description": "Why it was turned down, where it was turned down from here.\n\n**The request service keeps none**, so this is lemonfiber's own record and is\nsaid to be — a reason presented as delivered would end the operator's job at\nexactly the point it begins. Absent on a request nobody has refused, and on one\nrefused in the request service itself, where there are no words to report and\ninventing some would put them in somebody's mouth.\n\nWhether the words were carried to the person who asked is the record's own\n`told`, which is why the two travel together: what an operator does next turns\non it, and a reason read without it is a reason of unknown standing.",
+      "anyOf": [
+        {
+          "$ref": "Refused.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "shelf_id": {
+      "description": "The identifier the media server holds the title under, which is the one the held\nread names it by, so a request that has arrived can be found on the shelf. Absent,\nnot null, until it is there.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "state": {
+      "description": "Where the request stands, or absent where the request service reports a status\nthis build does not know rather than guessing it into the nearest word.",
+      "anyOf": [
+        {
+          "$ref": "RequestState.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "title": {
+      "description": "What it is called: from the library of the service filing it, where it has been\ntold about it and that library could be read, and otherwise from the request\nservice's own record of the title. Absent where neither names it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unit": {
+      "description": "What an ask for music or books asks for: one album or book, or a whole artist,\nauthor or series. Absent, not null, on a series or a film.",
+      "anyOf": [
+        {
+          "$ref": "TitleUnit.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "waiting_days": {
+      "description": "How many whole days it has been waiting on somebody, where it is waiting at all\nand the service's own date could be read.\n\nOnly on the ones nobody has ruled on. A request already answered has not been\nwaiting since it was made, and a figure beside one would be counting the wrong\nthing.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "year": {
+      "description": "The year that title came out, where the service that named it knows one. Absent,\nnot null, otherwise.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id"
+  ]
+}

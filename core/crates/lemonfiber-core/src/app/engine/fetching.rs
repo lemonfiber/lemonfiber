@@ -1,0 +1,43 @@
+//! Whether this machine may ask a registry for an image, and what it is told when
+//! it may not.
+//!
+//! A setting that only turns something off in one of the two places it happens is a
+//! setting that means nothing, so both are here: a fetch asked for on its own is
+//! refused outright, and a start — which fetches whatever is missing before it
+//! starts anything — is told never to pull, which is [`crate::stack::compose`]'s
+//! half of the same decision.
+
+use crate::app::Ctx;
+use crate::config::REACH_REGISTRY_KEY;
+use crate::error::{Problem, Remedy};
+use crate::stack::compose::Action;
+
+/// Whether this action would ask a registry for anything the operator has refused.
+pub(crate) fn refused(ctx: &Ctx, action: &Action) -> bool {
+    matches!(action, Action::Pull(_)) && !ctx.settings.reaching.allows(REACH_REGISTRY_KEY)
+}
+
+/// What a fetch is told when this operator has switched fetching off.
+///
+/// A refusal rather than a run that quietly does nothing: asking to fetch and being
+/// told the fetch happened, when nothing was fetched, is worse than being stopped.
+/// The setting is named in both halves, so the way out is on the screen rather than
+/// in a document.
+pub(crate) fn refusal() -> Problem {
+    Problem::new(
+        crate::app::REGISTRY_REFUSED,
+        "fetching images is switched off",
+        format!(
+            "Nothing was fetched. {REACH_REGISTRY_KEY} is off, so this machine asks no \
+             registry for anything — a start uses the images already here, and a service \
+             whose image is missing will not start."
+        ),
+        Remedy::new(format!(
+            "Turn fetching back on with lemonfiber config set {REACH_REGISTRY_KEY} on, then \
+             run this again"
+        )),
+    )
+}
+
+#[cfg(test)]
+mod tests;

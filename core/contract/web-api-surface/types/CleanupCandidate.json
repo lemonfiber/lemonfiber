@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "episodes": {
+      "type": [
+        "array[ref:EpisodeNumbers]"
+      ],
+      "required": true
+    },
+    "evidence": {
+      "type": [
+        "ref:CleanupEvidence"
+      ],
+      "required": true
+    },
+    "file": {
+      "type": [
+        "ref:CleanupFile"
+      ],
+      "required": true
+    },
+    "rule": {
+      "type": [
+        "ref:CleanupRule"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

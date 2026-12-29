@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "decision": {
+      "type": [
+        "ref:MatchDecision"
+      ],
+      "required": true
+    },
+    "tracker": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

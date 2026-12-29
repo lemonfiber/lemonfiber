@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One panel of a dashboard, drawn.",
+  "type": "object",
+  "properties": {
+    "query": {
+      "description": "The query it draws.",
+      "type": "string"
+    },
+    "series": {
+      "description": "Each series it draws.",
+      "type": "array",
+      "items": {
+        "$ref": "MetricsSeries.json"
+      }
+    },
+    "title": {
+      "description": "What it is titled.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it draws nothing, where its query was refused.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "title",
+    "query",
+    "series"
+  ]
+}

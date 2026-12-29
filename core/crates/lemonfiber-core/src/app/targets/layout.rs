@@ -1,0 +1,126 @@
+//! Where things sit on this machine.
+//!
+//! The project root a config is read under, the path a service's own config file takes
+//! inside it, and the data root. One place spells the install layout, so a caller that
+//! needs a path asks rather than rebuilding the convention.
+
+use std::path::{Path, PathBuf};
+
+use crate::app::Ctx;
+use crate::config::paths::Paths;
+use crate::config::store;
+use crate::project::entry::CONFIGURATION_TREE;
+pub(crate) use crate::project::entry::{service_config_dir, services_config_dir};
+use crate::stack::Source;
+
+/// The directory Compose treats as the project root, where the services' config
+/// volumes are bind-mounted — the same path `up` hands Compose as
+/// `--project-directory`, resolved here without writing anything.
+///
+/// An external stack is its own root; an embedded one lives wherever it was
+/// materialised. Without that path there is nowhere to read a service's key from,
+/// which the caller turns into no targets rather than a guess.
+pub(crate) fn project_directory(stack: &Source, stack_dir: Option<&Path>) -> Option<PathBuf> {
+    match stack {
+        Source::External(path) => Some((*path).to_path_buf()),
+        Source::Embedded(_) => stack_dir.map(Path::to_path_buf),
+    }
+}
+
+/// Where `path`, a file inside a container whose configuration directory is mounted at
+/// `mount`, lies on this machine beneath `directory`, the directory mounted there; nothing
+/// where it lies outside the mount.
+pub(crate) fn config_file(directory: &Path, mount: &str, path: &str) -> Option<PathBuf> {
+    Some(directory.join(beneath(mount, path)?))
+}
+
+/// Where `path` lies beneath the configuration directory mounted at `mount`, where it
+/// is one or more plain names below it.
+fn beneath<'a>(mount: &str, path: &'a str) -> Option<&'a Path> {
+    let inside = Path::new(path.strip_prefix(mount)?.strip_prefix('/')?);
+    plain(inside).then_some(inside)
+}
+
+/// A file one of the stack's services wrote, read only where it is a plain file beneath
+/// `within`, the directory its container owns: nothing where it is not there yet, or
+/// where something other than such a file is.
+///
+/// The container can write that directory, so a plain read would follow a link put where
+/// the file is expected to any file on the host, or wait for ever on a pipe.
+pub(crate) async fn read_owned(
+    files: &dyn crate::ports::filesystem::FileSystem,
+    path: &Path,
+    within: &Path,
+) -> Option<String> {
+    files.read_beneath(path, within).await.text()
+}
+
+/// The directory a file of the stack is held beneath when it is read or written: its
+/// service's configuration directory where it lies in one, since the container owns
+/// everything inside that, and the project root otherwise.
+pub(crate) fn held_beneath(project: &Path, relative: &Path) -> PathBuf {
+    let mut parts = relative.components();
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(top), Some(service), Some(_)) if top.as_os_str() == CONFIGURATION_TREE => {
+            project.join(top).join(service)
+        }
+        _ => project.to_path_buf(),
+    }
+}
+
+/// The directory on this machine an installed plugin's service owns: its configuration
+/// directory, mounted into its container, and so a directory whatever runs there can
+/// write anything into.
+///
+/// Nothing where the service's id is not one plain name, which would put the directory
+/// somewhere other than beside every other service's.
+pub(crate) fn plugin_config_dir(project: &Path, placed: &crate::plugin::Placed) -> Option<PathBuf> {
+    let service = Path::new(&placed.service);
+    (plain(service) && service.components().count() == 1)
+        .then(|| service_config_dir(project, &placed.service))
+}
+
+/// Whether a path is one or more plain names and nothing else: no root, no `..`, no `.`.
+fn plain(path: &Path) -> bool {
+    path.components().count() > 0
+        && path
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+}
+
+/// A file kept beside the environment file — the one durable location the context
+/// carries, so every record lemonfiber persists (the drift baseline, the materialised
+/// checksums, the recorded quality choice) is placed the same way rather than each
+/// re-deriving the directory. Nothing where no environment file is configured.
+pub(crate) fn beside_env(ctx: &Ctx, name: &str) -> Option<PathBuf> {
+    let env = ctx.settings.env_file.as_deref()?;
+    Some(env.with_file_name(name))
+}
+
+/// The whole install layout, as the two locations a context already carries imply
+/// it: the environment file sits directly in the configuration directory, and the
+/// materialised stack directly in the data directory.
+///
+/// Nothing where either is unconfigured, which a caller turns into "there is
+/// nowhere to keep this" rather than a guess. Resolved here beside the other two,
+/// so a command that needs a whole layout asks for one instead of rebuilding the
+/// convention out of the parts.
+pub(crate) fn layout(ctx: &Ctx) -> Option<Paths> {
+    let config = ctx.settings.env_file.as_deref()?.parent()?;
+    let data = ctx.settings.stack_dir.as_deref()?.parent()?;
+    Some(Paths::at(config, data))
+}
+
+/// The operator's data root on the host, as the environment file records it — the
+/// directory the stack's `/data` mount resolves to. Read so a service's root folder,
+/// a path inside that mount, can be checked against the filesystem it actually files
+/// into: a folder resolving to nothing on the host is a root folder that breaks the
+/// stack. Nothing where no environment file names a data root.
+pub(crate) fn data_root(ctx: &Ctx) -> Option<std::path::PathBuf> {
+    let path = ctx.settings.env_file.as_deref()?;
+    let file = store::read(path).unwrap_or_default();
+    crate::config::data_root_from_env(&file)
+}
+
+#[cfg(test)]
+mod tests;

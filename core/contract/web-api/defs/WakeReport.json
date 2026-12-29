@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What one wake was sent to say.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The id the wake carried.",
+      "type": "string"
+    },
+    "says": {
+      "description": "What it said, in the words every other delivery of the same news carries.",
+      "type": "string"
+    },
+    "sent": {
+      "description": "When it was sent.",
+      "$ref": "Instant.json"
+    },
+    "title": {
+      "description": "What it was titled with.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "says",
+    "sent"
+  ]
+}

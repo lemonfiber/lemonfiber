@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A wanted language a fetch found no subtitle in.",
+  "type": "object",
+  "properties": {
+    "language": {
+      "description": "The language, as an ISO 639-1 code.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why none was placed, in the finder's words.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "language",
+    "why"
+  ]
+}

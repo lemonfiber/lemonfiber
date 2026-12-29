@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One dashboard, its panels drawn over a range for the web surface.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "What it is named by.",
+      "type": "string"
+    },
+    "panels": {
+      "description": "Its panels, in order.",
+      "type": "array",
+      "items": {
+        "$ref": "MetricsPanel.json"
+      }
+    },
+    "range": {
+      "description": "The whole seconds it is drawn over, ending now.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "step": {
+      "description": "The whole seconds between its points.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "title": {
+      "description": "What it is titled.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "title",
+    "range",
+    "step",
+    "panels"
+  ]
+}

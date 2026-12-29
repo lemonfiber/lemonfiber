@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where one episode falls in its series.",
+  "type": "object",
+  "properties": {
+    "number": {
+      "description": "Its number in that season.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "season": {
+      "description": "The season it is in.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "season",
+    "number"
+  ]
+}

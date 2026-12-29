@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An indexer credential the operator supplied, and whether it was proven.\n\n`validated` records that the live test accepted the key before this was kept, since\nsetup keeps no other. One an earlier version kept unproven carries it off, and the\ncredential inventory reports that one as kept without being proven.",
+  "type": "object",
+  "properties": {
+    "key": {
+      "description": "The API key it authenticates with.",
+      "type": "string",
+      "x-lemonfiber-secret": true
+    },
+    "url": {
+      "description": "The indexer's API base URL.",
+      "type": "string"
+    },
+    "validated": {
+      "description": "Whether a live test proved the key before it was kept.\n\nDefaulted when it is absent, so a surface submitting an answer states only\nwhat was entered; what a test decided is not a caller's to assert.",
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "url",
+    "key"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether a service answered its last scrape.",
+  "oneOf": [
+    {
+      "description": "It answered its last scrape.",
+      "type": "string",
+      "const": "up"
+    },
+    {
+      "description": "It did not answer its last scrape, or has never been scraped.",
+      "type": "string",
+      "const": "down"
+    },
+    {
+      "description": "It declares no exporter, so nothing scrapes it.",
+      "type": "string",
+      "const": "unmonitored"
+    }
+  ]
+}

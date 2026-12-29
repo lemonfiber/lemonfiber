@@ -1,0 +1,9 @@
+{
+  "api_version": 1,
+  "data": {
+    "plays": [],
+    "rehearsed": false,
+    "state": "kept"
+  },
+  "kind": "viewing-history"
+}

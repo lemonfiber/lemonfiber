@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/held/{id}",
+    "body": false,
+    "kinds": [
+      "title"
+    ]
+  }
+]

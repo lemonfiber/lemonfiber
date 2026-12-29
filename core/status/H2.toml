@@ -1,0 +1,10 @@
+# One row per requirement this repository has worked on; read by spec's
+# status_check.py and the release gate.
+
+requirement = [
+  { id = "H2-R5", state = "done", evidence = ["crates/lemonfiber-core/src/automations/announcing/proving.rs", "crates/lemonfiber-core/src/automations/announcing/tests.rs::the_line_last_matched_caught_again_by_its_filter_proves_the_wiring"] },
+  { id = "H2-R6", state = "done", evidence = ["crates/lemonfiber-core/src/automations/announcing/proving.rs", "crates/lemonfiber-core/src/automations/announcing/tests.rs::the_line_last_matched_caught_by_another_filter_leaves_it_unproven", "crates/lemonfiber-core/src/automations/announcing/tests.rs::a_watcher_that_cannot_replay_without_grabbing_says_so"] },
+  { id = "H2-R9", state = "done", evidence = ["crates/lemonfiber-core/src/automations/announcing.rs", "crates/lemonfiber-core/src/automations/announcing/tests.rs::a_proved_watcher_reads_its_channels_its_destinations_and_its_caps"] },
+  { id = "H2-R11", state = "done", evidence = ["crates/lemonfiber-core/src/automations/announcing.rs", "crates/lemonfiber-core/src/automations/announcing/tests.rs::a_filter_reads_silent_only_once_a_window_has_passed_since_it_loaded_or_matched"] },
+  { id = "H2-R14", state = "done", evidence = ["crates/lemonfiber/src/cli/under.rs", "crates/lemonfiber-api/src/actions/named/automating.rs", "crates/lemonfiber-core/src/automations/announcing/tests.rs::a_reload_answers_how_many_filters_it_loaded_and_keeps_when"] },
+]

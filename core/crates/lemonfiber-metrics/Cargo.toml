@@ -1,0 +1,18 @@
+[package]
+name = "lemonfiber-metrics"
+description = "The metrics pipeline's own parts: an exporter's page read, one target's day file of samples written and read, and PromQL evaluated over them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish = false
+
+[dependencies]
+lemonfiber-manifest = { workspace = true }
+promql-parser = { workspace = true }
+regex = { workspace = true }
+
+[lints]
+workspace = true

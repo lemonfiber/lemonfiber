@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "app": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "backing": {
+      "type": [
+        "ref:DeviceKeyBacking"
+      ],
+      "required": true
+    },
+    "credential": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "fingerprint": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "registered": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "revoked": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "used": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

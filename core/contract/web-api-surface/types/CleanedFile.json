@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "came_to": {
+      "type": [
+        "ref:Cleaned"
+      ],
+      "required": true
+    },
+    "curator": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

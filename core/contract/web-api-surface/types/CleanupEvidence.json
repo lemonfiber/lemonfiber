@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "finished": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "last_played": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/notify/mine",
+    "body": false,
+    "kinds": [
+      "notify-mine"
+    ]
+  }
+]

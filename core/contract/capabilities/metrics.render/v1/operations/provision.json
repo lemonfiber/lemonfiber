@@ -1,0 +1,187 @@
+{
+  "post": {
+    "operationId": "provision",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "Dashboard": {
+                "additionalProperties": false,
+                "description": "One dashboard: its name, its title and its panels, in order.",
+                "properties": {
+                  "name": {
+                    "description": "What it is named by, unique among the dashboards.",
+                    "type": "string"
+                  },
+                  "panels": {
+                    "description": "Its panels, in order.",
+                    "items": {
+                      "$ref": "#/$defs/Panel"
+                    },
+                    "type": "array"
+                  },
+                  "title": {
+                    "description": "What it is titled.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "title",
+                  "panels"
+                ],
+                "type": "object"
+              },
+              "Datasource": {
+                "additionalProperties": false,
+                "description": "Where the renderer reads the store: the query address, the key it presents there, and the\ncertificate it trusts there alone.",
+                "properties": {
+                  "address": {
+                    "description": "The address of the query endpoint, which takes Prometheus' HTTP API paths beneath it.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The key minted for the renderer, presented as its bearer token.",
+                    "type": "string"
+                  },
+                  "pin": {
+                    "description": "SHA-256 over the DER encoding of the certificate the address presents, lower-case hex.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "address",
+                  "key",
+                  "pin"
+                ],
+                "type": "object"
+              },
+              "Panel": {
+                "additionalProperties": false,
+                "description": "One panel of a dashboard: what it is titled, and the query it draws.",
+                "properties": {
+                  "query": {
+                    "description": "The query it draws, in `PromQL`.",
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "What it is titled.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "query"
+                ],
+                "type": "object"
+              },
+              "Provisioning": {
+                "additionalProperties": false,
+                "description": "What the renderer is provisioned with: every generated dashboard, and its datasource.",
+                "properties": {
+                  "dashboards": {
+                    "description": "Every generated dashboard, which is all it holds read-only.",
+                    "items": {
+                      "$ref": "#/$defs/Dashboard"
+                    },
+                    "type": "array"
+                  },
+                  "datasource": {
+                    "$ref": "#/$defs/Datasource",
+                    "description": "Where it reads the store."
+                  },
+                  "dry_run": {
+                    "description": "Whether to say what provisioning would change and change nothing.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "dashboards",
+                  "datasource",
+                  "dry_run"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "provisioning": {
+                "$ref": "#/$defs/Provisioning",
+                "description": "The port's `provisioning`."
+              }
+            },
+            "required": [
+              "provisioning"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What handing a service what it should hold came to: nothing to change, changed and in\nforce, or changed and in force once the upstream restarts; on a rehearsal, what it would\ncome to.",
+              "oneOf": [
+                {
+                  "const": "unchanged",
+                  "description": "It already held it.",
+                  "type": "string"
+                },
+                {
+                  "const": "changed",
+                  "description": "It holds it now.",
+                  "type": "string"
+                },
+                {
+                  "const": "on-restart",
+                  "description": "It holds it once the upstream restarts.",
+                  "type": "string"
+                }
+              ],
+              "title": "Handed"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

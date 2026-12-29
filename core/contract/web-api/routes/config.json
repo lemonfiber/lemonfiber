@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/config",
+    "body": false,
+    "kinds": [
+      "config"
+    ]
+  }
+]

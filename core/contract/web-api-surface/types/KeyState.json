@@ -1,0 +1,10 @@
+{
+  "fields": {},
+  "variants": [
+    "\"active\"",
+    "\"orphaned\"",
+    "\"revoked\"",
+    "\"unconfirmed\"",
+    "\"waiting\""
+  ]
+}

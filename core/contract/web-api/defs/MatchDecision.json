@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a pass decided for one match.",
+  "oneOf": [
+    {
+      "description": "Added to the torrent client, seeding from the files on disk.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "How.",
+          "$ref": "CrossSeedLink.json"
+        },
+        "link": {
+          "description": "The link it formed.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "added"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "link",
+        "kind"
+      ]
+    },
+    {
+      "description": "What a dry run would add.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "would-add"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "The layout differs, as an enclosing folder on one side only does.",
+      "type": "object",
+      "properties": {
+        "difference": {
+          "description": "The difference, in the tool's words.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "near-miss"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "difference"
+      ]
+    },
+    {
+      "description": "Only part of the data matches.",
+      "type": "object",
+      "properties": {
+        "missing": {
+          "description": "Each piece the household does not hold.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "type": "string",
+          "const": "partial"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "missing"
+      ]
+    },
+    {
+      "description": "Left alone.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "skipped"
+        },
+        "why": {
+          "description": "The exclusion, or the tracker it already seeds on, in the tool's words.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "why"
+      ]
+    },
+    {
+      "description": "Refused, because the source and the link are not on one filesystem.",
+      "type": "object",
+      "properties": {
+        "link": {
+          "description": "Where the link would have formed.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The source.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "refused"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "source",
+        "link"
+      ]
+    }
+  ]
+}

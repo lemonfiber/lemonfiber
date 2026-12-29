@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "members_mint": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "plays_from": {
+      "type": [
+        "anyOf(null,ref:PlayOrigin)"
+      ],
+      "required": false
+    },
+    "reaches": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "stack": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "stalled": {
+      "type": [
+        "array[ref:MemberAct]"
+      ],
+      "required": true
+    },
+    "switched_off": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "told": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "waiting": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

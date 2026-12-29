@@ -1,0 +1,65 @@
+{
+  "fields": {
+    "approvals": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "changes": {
+      "type": [
+        "array[ref:UpdateChange]"
+      ],
+      "required": false
+    },
+    "configured_by": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "from": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "interrupts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "plugin": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "shipped_in": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "taking": {
+      "type": [
+        "array[ref:PluginTaking]"
+      ],
+      "required": false
+    },
+    "withdrawn": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

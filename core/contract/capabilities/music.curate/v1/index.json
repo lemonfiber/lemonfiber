@@ -1,0 +1,38 @@
+{
+  "capability": "music.curate",
+  "files": [
+    {
+      "path": "music.curate/v1/openapi.json",
+      "sha256": "e8b8d96a2ca75455ad7793b0b0d68d09c37b8e064f47c4fc7e6e2773d70530dd"
+    },
+    {
+      "path": "music.curate/v1/operations/lookup.json",
+      "sha256": "c2502c2e846307bede187943833f2e545172c60f158564fc6407b1c33192ba05"
+    },
+    {
+      "path": "music.curate/v1/operations/candidate.json",
+      "sha256": "3a892fbf6af5cf1d5526efd3c176a7a4c366e02bb26998f70ea3668e8d8fc501"
+    },
+    {
+      "path": "music.curate/v1/operations/request.json",
+      "sha256": "4a120843a0ccc5d9262597e803639dee65c3c3652e1105067e56acaff243ed2c"
+    },
+    {
+      "path": "music.curate/v1/operations/profiles.json",
+      "sha256": "45090b07f0efe218028379d5f4806e52a5131e3e28794e3b5ee05bed4730beb7"
+    },
+    {
+      "path": "music.curate/v1/operations/remove.json",
+      "sha256": "02d9afc00fa9178d4f662df5c7668aad04d6d8b88d5026ab5547c9f34196e1d7"
+    },
+    {
+      "path": "music.curate/v1/holds.json",
+      "sha256": "b4b6208dc36ecd55c3e369a0828397a078aa0ddcd1d6b943300486da5818a9c5"
+    },
+    {
+      "path": "music.curate/v1/conformance.json",
+      "sha256": "8d5c3561ca83cf5bb4495ae7d6661be8612a94e5dd967de28e4812735608c935"
+    }
+  ],
+  "major": 1
+}

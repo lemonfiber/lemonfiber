@@ -1,0 +1,11 @@
+{
+  "fields": {
+    "ended": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,924 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StackServiceFile",
+  "description": "One service's file, `services/<id>.toml`: exactly one `[[service]]`, whose `id` is\nthe name the file is filed under, and nothing else.",
+  "type": "object",
+  "properties": {
+    "service": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/Service"},
+      "maxItems": 1,
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": ["service"],
+  "$defs": {
+    "Bind": {
+      "description": "Which interface a service's port is published on.",
+      "oneOf": [
+        {"description": "Reachable only from the host.", "type": "string", "const": "loopback"},
+        {"description": "Reachable from the local network.", "type": "string", "const": "lan"}
+      ]
+    },
+    "Claim": {
+      "description": "The core capability a plugin claims, and the probes it is demonstrated by.\n\nThe vocabulary owns what must be shown; this owns where to ask. A capability is\none contract with many claimants, each answering at a path of its own, so the\npublished probe declares the question and the statuses that answer it, and the\nbinding declares the method, the path and the recorded response.",
+      "type": "object",
+      "properties": {
+        "capability": {"description": "A core name, which must also appear in the service's `provides`.", "type": "string"},
+        "probe": {
+          "description": "One binding per probe the capability declares. Every one of them, exactly once.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ClaimProbe"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["capability"]
+    },
+    "ClaimProbe": {
+      "description": "One probe of a claimed capability, bound to a request on this plugin's service or,\nwhere the vocabulary declares the probe a run, to a run of its image's own program.",
+      "type": "object",
+      "properties": {
+        "expect": {"description": "What the answer must be, within what the probe permits.", "$ref": "#/$defs/Expect"},
+        "fixture": {"description": "The recorded response.\n\nRequired here where it is optional on a proof: a claim nobody can demonstrate\nwithout owning the service is a claim the catalogue's own checks cannot make.", "type": "string"},
+        "id": {"description": "Names a probe the capability declares.", "type": "string"},
+        "request": {
+          "description": "Method and path on this plugin's own service. Exactly one of this and `run`, and\nthis where the vocabulary declares the probe a request.",
+          "anyOf": [
+            {"$ref": "#/$defs/PluginRequest"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "run": {
+          "description": "Arguments to the image's own entrypoint, run with no network. Exactly one of this\nand `request`, and this where the vocabulary declares the probe a run.",
+          "anyOf": [
+            {"$ref": "#/$defs/PluginRun"},
+            {"type": "null"}
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "expect", "fixture"]
+    },
+    "Criticality": {
+      "description": "How much a service's absence costs.\n\nSerialisable as well as readable, because it reaches an operator: a status\nreport that says a service is down without saying whether that matters\nleaves them to guess, and the manifest already holds the answer.",
+      "oneOf": [
+        {"description": "Its failure has consequences outside the machine.", "type": "string", "const": "critical"},
+        {"description": "The form does not work without it.", "type": "string", "const": "core"},
+        {"description": "The form works, badly.", "type": "string", "const": "important"},
+        {"description": "Makes things better.", "type": "string", "const": "enhancing"},
+        {"description": "Nice to have.", "type": "string", "const": "optional"}
+      ]
+    },
+    "Dashboard": {
+      "description": "A service's entry on the household's dashboard, where its wiring names any of it.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "The line beside it.",
+          "type": ["string", "null"]
+        },
+        "group": {
+          "description": "The group it appears under.",
+          "type": ["string", "null"]
+        },
+        "hidden": {"description": "Whether it has no entry.", "type": "boolean"},
+        "icon": {
+          "description": "The picture it shows, by its file name in the set this build carries.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Expect": {
+      "description": "What the answer has to be.\n\nA status is a claim about the network path rather than about the service: Docker\npublishes a port by putting a proxy in front of it, and that proxy accepts a\nconnection before knowing whether anything inside is listening. So a status alone\nis not evidence — except for a refusal or a redirect to HTTPS, answers no port proxy\nproduces.\n\n**A key of the four key-wise constraints is a place rather than a name.** A plain\nname is a top-level member, and one beginning with `/` is a JSON Pointer, extended\nwith a step that picks an entry of a list by a field it holds. A flat name was enough while every service answered a flat object, and the\nonly thing it could say about a service that nests its payload was that the envelope\nwas there — which is a probe that passes by observing that something replied.",
+      "type": "object",
+      "properties": {
+        "body_starts_with": {
+          "description": "What the body must begin with, where it is not JSON.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "content_type": {
+          "description": "A substring of the content type the answer was served as.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "exit": {
+          "description": "The exit status a run must end with. Not sufficient alone.",
+          "type": ["integer", "null"],
+          "format": "int64",
+          "default": null
+        },
+        "json": {
+          "description": "Places the answer must carry, each with the exact value it must hold.",
+          "type": ["object", "null"],
+          "additionalProperties": {"$ref": "#/$defs/Expected"},
+          "default": null
+        },
+        "json_array_min": {
+          "description": "The answer read as an array, with at least this many entries.\n\nA catalogue is very often a list rather than an object, and none of the\nobject-shaped constraints can say anything about one.",
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "default": null,
+          "minimum": 0
+        },
+        "json_at_least": {
+          "description": "Places the answer must carry, each with a number it must not be below.",
+          "type": ["object", "null"],
+          "additionalProperties": {"type": "integer", "format": "int64"},
+          "default": null
+        },
+        "json_has_keys": {
+          "description": "Places the answer must carry, whatever they hold.",
+          "type": ["array", "null"],
+          "default": null,
+          "items": {"type": "string"}
+        },
+        "json_is_absent": {
+          "description": "The answer did not parse as JSON at all.\n\nWhich is what a service that serves its application shell for every path it does\nnot implement answers — and the reason a status alone proves nothing against\none: the shell comes back `200` whether the API behind it exists or not, so what\nhas to be said is that the body was *not* a document.",
+          "type": ["boolean", "null"],
+          "default": null
+        },
+        "json_types": {
+          "description": "Places the answer must carry, each with the kind of value it must be.",
+          "type": ["object", "null"],
+          "additionalProperties": {"$ref": "#/$defs/ExpectedKind"},
+          "default": null
+        },
+        "status": {
+          "description": "The status the answer must carry.",
+          "type": ["integer", "null"],
+          "format": "uint16",
+          "default": null,
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "stdout_starts_with": {
+          "description": "What a run's standard output must begin with.",
+          "type": ["string", "null"],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "Expected": {
+      "description": "Exactly what a place must hold.\n\nThree kinds and no nesting: a flag that must be set, a number that must match, or a\nword. A value deeper than this is asking about a document rather than about a claim\n— and where the thing worth asserting is deeper *in* the answer, the key reaches it\nrather than the value growing to match.",
+      "anyOf": [
+        {"description": "A true or a false.", "type": "boolean"},
+        {"description": "A whole number.", "type": "integer", "format": "int64"},
+        {"description": "A word.", "type": "string"}
+      ]
+    },
+    "ExpectedKind": {
+      "description": "The kind of value a key must hold.\n\nFive, and closed. A name outside them is one no runner could evaluate, and an\nassertion nothing evaluates is a proof that silently checks less than it says —\nwhich is worse than one that fails.\n\nNamed for what it is the kind *of*, rather than `Kind`, because this is published\nand whoever generates from it flattens every definition into one scope. `Kind` is\nthe one name there a generator is certain to want for itself: every envelope this\ncontract describes is keyed by its `kind`, so the union of them is a `Kind` too, and\ntwo of them in one module is a definition nothing can be compiled against.",
+      "oneOf": [
+        {"description": "A true or a false.", "type": "string", "const": "bool"},
+        {"description": "A whole number.", "type": "string", "const": "int"},
+        {"description": "A string.", "type": "string", "const": "str"},
+        {"description": "An array.", "type": "string", "const": "list"},
+        {"description": "An object.", "type": "string", "const": "dict"}
+      ]
+    },
+    "Health": {
+      "description": "How to tell a service has started.",
+      "type": "object",
+      "properties": {
+        "kind": {"description": "Which kind of probe to use.", "$ref": "#/$defs/HealthKind"},
+        "path": {
+          "description": "HTTP path, for `http` probes.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "run": {
+          "description": "The program inside the image, then each argument, for `command` probes.",
+          "type": ["array", "null"],
+          "default": null,
+          "items": {"type": "string"}
+        },
+        "timeout_s": {
+          "description": "How long to wait before calling it unhealthy.",
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["kind"]
+    },
+    "HealthKind": {
+      "description": "The kinds of health probe a service can declare.",
+      "oneOf": [
+        {"description": "Fetch a path on the service's port.", "type": "string", "const": "http"},
+        {"description": "Open a connection to the service's port.", "type": "string", "const": "tcp"},
+        {"description": "Trust the container's own reported state.", "type": "string", "const": "container"},
+        {"description": "Run a program inside the container, as the container's own health check.", "type": "string", "const": "command"}
+      ]
+    },
+    "PluginRequest": {
+      "description": "What is asked, and where.\n\nA method, a path and one media type, and on a plugin's own proof the headers it names\nfrom [`NAMED_HEADERS`]. A service that answers XML unless a caller asks for JSON cannot\nsatisfy a capability whose probe requires a JSON assertion, so `accept` asks for one\nrepresentation: Plex answers `text/xml` at every path unless the request carries\n`Accept: application/json`.\n\n**The headers a proof may send are a closed list, and the difference is the point.**\nA probe declares who it is asked as, and `none` on every `guarded` probe means what it\nsays because nothing can be presented. A service may name its credential header\nwhatever it likes, so no list of refused names could ever be closed; a list of allowed\nnames is, each a header the core has read as carrying no credential. A claim probe and\na contributed check carry none, and a value shaped like a secret is refused.",
+      "type": "object",
+      "properties": {
+        "accept": {
+          "description": "The one representation the answer is asked for, as a media type.\n\nAbsent where the service needs no asking, which is most of them.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "headers": {
+          "description": "Each header a proof sends, by its name, to its value: a name from the closed list\nthe core holds, `Target-URL` alone, and a value shaped like no secret. A proof\nalone may carry any.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "method": {"description": "The HTTP method.", "type": "string"},
+        "path": {"description": "The path on the service being asked.", "type": "string"},
+        "varies": {
+          "description": "Each place in the answer whose value the service makes afresh on every run, a JSON\nPointer into its JSON, to the RE2 shape the whole value there is held to wherever a\nrecording is taken again. Never sent.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["method", "path"]
+    },
+    "PluginRun": {
+      "description": "A run of the image's own program, as a proof declares it.",
+      "type": "object",
+      "properties": {
+        "args": {
+          "description": "Each argument handed to the image's entrypoint, one string each: one to 64, each at\nmost 4096 bytes and none holding a NUL.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "timeout_s": {
+          "description": "How long the run may take, from 1 to 120 seconds. Default 30.",
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["args"]
+    },
+    "PluginShape": {
+      "description": "A privileged shape lemonfiber writes for a service.",
+      "oneOf": [
+        {"description": "`NET_ADMIN` and the tunnel device.", "type": "string", "const": "egress-guard"},
+        {"description": "The host's render devices and the group that owns them.", "type": "string", "const": "render"}
+      ]
+    },
+    "RecordedWith": {
+      "description": "What a recording gives a service in the operator's place: a constant reaching no third\nparty, or, written `\"minted\"`, a value made for that run alone.",
+      "anyOf": [
+        {"description": "A string.", "type": "string"},
+        {"description": "An integer.", "type": "integer", "format": "int64"},
+        {"description": "A boolean.", "type": "boolean"}
+      ]
+    },
+    "Schedule": {
+      "description": "The setting naming when a run-and-exit service runs, and the times where it holds\nnothing.",
+      "type": "object",
+      "properties": {
+        "default": {"description": "The times where the setting holds nothing: a five-field cron expression or one of\n`@hourly`, `@daily`, `@weekly` and `@monthly`.", "type": "string"},
+        "setting": {"description": "The setting, as `<namespace>:<name>`: a plugin's id, or a stack service's own id.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["setting", "default"]
+    },
+    "Secret": {
+      "description": "A value a service holds, declared before anything captures or enters it.",
+      "type": "object",
+      "properties": {
+        "carried_from": {
+          "description": "Where the service a part moves in place of wrote this credential itself.",
+          "anyOf": [
+            {"$ref": "#/$defs/SecretCarriedFrom"},
+            {"type": "null"}
+          ]
+        },
+        "for": {
+          "description": "The capability of the plugin's own that a credential crossing to it is needed to fill.",
+          "type": ["string", "null"]
+        },
+        "id": {"description": "What the value is, within its namespace.", "type": "string"},
+        "lapses_s": {
+          "description": "How many seconds the value holds once an outside account issues it, for a code a\npart is claimed with: lemonfiber asks the operator for it only to claim the part, and\nkeeps it no longer than the claim or this.",
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "minted": {"description": "Whether lemonfiber makes the value at install, rather than anything capturing or\nentering it, and in what shape.", "$ref": "#/$defs/SecretMinted"},
+        "needs": {
+          "description": "The values of other settings under which it is asked for and held.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/ServiceConstant"}
+          }
+        },
+        "of": {"description": "Whose credential it is.", "type": "string"},
+        "recorded_with": {
+          "description": "What a recording gives the service in the operator's place, where only the\noperator holds the value and the service needs one to start.",
+          "anyOf": [
+            {"$ref": "#/$defs/RecordedWith"},
+            {"type": "null"}
+          ]
+        },
+        "was": {
+          "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
+          "type": ["string", "null"]
+        },
+        "why": {"description": "What holding it is for.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["id", "of", "why"]
+    },
+    "SecretCarriedFrom": {
+      "description": "Where a service wrote a credential itself: a file inside its container, the format it\nis written in and the dotted path to the value.",
+      "type": "object",
+      "properties": {
+        "file": {"description": "The file, as a path inside the service's container beneath its configuration\ndirectory.", "type": "string"},
+        "format": {"description": "The format the file is written in.", "$ref": "#/$defs/SecretFormat"},
+        "key": {"description": "The dotted path to the value in the file; for `ini`, its section and entry.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["file", "format", "key"]
+    },
+    "SecretFormat": {
+      "description": "A format a service writes its configuration in.",
+      "oneOf": [
+        {"description": "XML.", "type": "string", "const": "xml"},
+        {"description": "JSON.", "type": "string", "const": "json"},
+        {"description": "YAML.", "type": "string", "const": "yaml"},
+        {"description": "INI.", "type": "string", "const": "ini"}
+      ]
+    },
+    "SecretMinted": {
+      "description": "How a manifest writes [`Minted`]: `true` or `false`, or the shape it is made in.",
+      "anyOf": [
+        {"description": "Made as a key, or not made.", "type": "boolean"},
+        {"description": "Made in the shape named.", "$ref": "#/$defs/SecretMintedShape"}
+      ]
+    },
+    "SecretMintedShape": {
+      "description": "A shape a minted value is made in, beyond a key.",
+      "oneOf": [
+        {"description": "A password: every character class a password rule asks for.", "type": "string", "const": "password"},
+        {"description": "An email address at the plugin's own `.invalid` domain.", "type": "string", "const": "email"}
+      ]
+    },
+    "Service": {
+      "description": "One container in the stack.",
+      "type": "object",
+      "properties": {
+        "args": {
+          "description": "The arguments handed to the image's own entrypoint, each a literal, written in\norder as the Compose `command`; absent where the image runs its own command.",
+          "type": ["array", "null"],
+          "default": null,
+          "items": {"type": "string"}
+        },
+        "asks_for": {
+          "description": "What it asks for out there, in the same terms.\n\nDeclared with [`Self::reaches`] or not at all: one without the other is half\nan answer, and validation refuses it by name rather than quietly using the\nhalf that is there.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "bind": {
+          "description": "Which interface the port is published on.",
+          "anyOf": [
+            {"$ref": "#/$defs/Bind"},
+            {"type": "null"}
+          ]
+        },
+        "certificate": {
+          "description": "The certificate lemonfiber makes for it before it first starts.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceCertificate"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "claim": {
+          "description": "The evidence for what [`Self::provides`] names: one claim per capability, each\nbinding the capability's probes to requests on this service and to recordings.\n\nKept as the tables the stack wrote rather than read here. A claim is the plugin\ncontract's shape and that contract's reader is what holds it, so a bundled\nservice and a plugin standing in for it meet one set of binding rules; a second\nreader here would be a second answer to what a claim may say, and this crate\ncannot reach the first, which reads this one.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/StackClaim"}
+        },
+        "config_path": {
+          "description": "Where inside the container its one configuration directory is mounted,\n`/config` where absent.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "config_ro": {"description": "Whether its configuration directory is mounted read-only.", "type": "boolean", "default": false},
+        "container_hostname": {
+          "description": "The name its container knows itself by, where not the engine's own.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "criticality": {"description": "How much its absence costs.", "$ref": "#/$defs/Criticality"},
+        "dashboard": {
+          "description": "Its entry on the household's dashboard, as the plugin the bundle assembles it\nfrom wires it. A stack directory's service declares none.",
+          "$ref": "#/$defs/Dashboard",
+          "default": {}
+        },
+        "data_ro": {"description": "Whether the data mount is read-only, where it takes it.", "type": "boolean", "default": false},
+        "describes": {"description": "What it does for the operator.", "type": "string"},
+        "digest": {
+          "description": "The digest of the image's multi-architecture index, `sha256:` and 64 lower-case\nhex digits.\n\nWhat actually runs. A digest names one index for good, where the tag beside it\ncould be moved to a different one tomorrow, so the stack resolves every image by\nthis and a service without one is refused by validation. Optional here so that\nrefusal can name the service, rather than the file failing to parse.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "egress": {
+          "description": "The hosts outside the machine it reaches, through an egress lemonfiber writes\nbeside it.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceEgress"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "env": {
+          "description": "Its environment, each variable one of four typed kinds of value.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/ServiceValue"},
+          "default": {}
+        },
+        "health": {
+          "description": "How to tell the service has actually started.",
+          "anyOf": [
+            {"$ref": "#/$defs/Health"},
+            {"type": "null"}
+          ]
+        },
+        "host_managed": {"description": "True where the OS owns the lifecycle rather than Compose.", "type": "boolean", "default": false},
+        "id": {"description": "Unique, and matches the Compose service name.", "type": "string"},
+        "image": {"description": "Image reference without a tag.", "type": "string"},
+        "joins": {
+          "description": "The other services of its plugin it shares the plugin's one network with,\neach a joined sibling.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
+        "last_release": {"description": "The latest release upstream has published, `YYYY-MM-DD`.", "type": "string"},
+        "license": {"description": "SPDX identifier.", "type": "string"},
+        "listens": {
+          "description": "The port it answers on inside the stack's network, where lemonfiber and the\nservices that ask for what it provides reach it.\n\nNot always the port it publishes: `SABnzbd` publishes 8085 and answers on 8080.\nDeclared rather than known, so a service standing in for another is reached at\nthe port it answers on rather than at the one the service it replaced did.",
+          "type": ["integer", "null"],
+          "format": "uint16",
+          "default": null,
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "media_types": {
+          "description": "Which media types it handles.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
+        "mem_limit_mib": {
+          "description": "The most memory the container may hold, in MiB.",
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "memory_mib": {
+          "description": "The memory it expects to need, in MiB.\n\nThe stack's estimate, and only ever shown as one: a form's footprint is the sum\nof these over the services it would start, and a figure read as a measurement\nis one an operator believes and acts on. Optional because a stack that says\nnothing has not said zero, and the services that are silent are named beside\nthe sum rather than counted as costing nothing.",
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "metrics": {
+          "description": "The exporter it is scraped through: the port and path it answers at inside\nthe stack, and each series it is expected to emit.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceMetrics"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "mount": {
+          "description": "Each further path mounted from its own mount tree.",
+          "type": "array",
+          "default": [],
+          "items": {"$ref": "#/$defs/ServiceMount"}
+        },
+        "name": {"description": "Human-facing name.", "type": "string"},
+        "network": {
+          "description": "The capability whose filler's network it runs inside.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceNetwork"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "port": {
+          "description": "Primary UI or API port, absent for services with no listener.",
+          "type": ["integer", "null"],
+          "format": "uint16",
+          "default": null,
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "posture": {"description": "How tightly the container is held.", "$ref": "#/$defs/ServicePosture", "default": "standard"},
+        "profile": {"description": "Exactly one profile.", "type": "string"},
+        "provides": {
+          "description": "What this service can be asked for, as named capabilities.\n\nAn open list of strings here and checked for shape only, deliberately. The\npublished vocabulary is the set these names come from, and it is generated from\nthis field — a reader that held the set as well would be a cycle, and one that\nheld a copy of it would be a second answer to what the vocabulary carries. The\ngenerator refuses a name the vocabulary does not carry, by name.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
+        "publish": {
+          "description": "Each further port it publishes on its tier.",
+          "type": "array",
+          "default": [],
+          "items": {"$ref": "#/$defs/ServicePublish"}
+        },
+        "reaches": {
+          "description": "Where this service's own requests go, in the terms an operator would\nrecognise — not in protocol names.\n\nAn empty string is an answer: this service reaches nothing. That is not the\nsame as the field being absent, which is the stack declining to say, and the\ntwo must never be read as one — an inventory of what leaves a machine that\nrendered \"we were not told\" as \"nothing leaves\" would be making a privacy\nclaim out of its own ignorance.\n\nOptional because a stack written before this existed says nothing, and a build\nthat refused such a manifest would refuse the stack it ships with. Where it is\nabsent, lemonfiber answers from what it knows about the services it ships, and\nreports that it knows nothing where it does not.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "rebuilt": {
+          "description": "Paths beneath its configuration directory it rebuilds when they are missing,\nwhich every backup leaves out.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
+        "rehearsal": {
+          "description": "The sibling of its plugin an adapter configures as its upstream's rehearsal\ninstance, and where that sibling's whole configuration directory is mounted.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceRehearsal"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "schedule": {
+          "description": "When it runs, for a run-and-exit service: run to completion at each time the\nsetting names, never kept running.",
+          "anyOf": [
+            {"$ref": "#/$defs/Schedule"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "secret": {
+          "description": "The values it holds, each declared by the plugin the bundle assembles it from and\nheld in its own id's namespace. A stack directory's service declares none.",
+          "type": "array",
+          "default": [],
+          "items": {"$ref": "#/$defs/Secret"}
+        },
+        "shape": {
+          "description": "The one privileged shape lemonfiber writes for it, from a closed set.",
+          "anyOf": [
+            {"$ref": "#/$defs/PluginShape"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "shares_config": {
+          "description": "Where inside an adapter the whole configuration directory of the service it\nfronts is mounted.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "tag": {"description": "Explicit version — a floating tag is a validation failure.\n\nThe version an operator reads, and nothing more: a tag is a label its publisher\ncan move to another image, so what runs is named by [`Self::digest`].", "type": "string"},
+        "takes_data": {"description": "Whether it takes the data mount.", "type": "boolean", "default": false},
+        "tmpfs": {
+          "description": "Absolute paths given scratch space in memory.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
+        "upstream": {"description": "Project URL, for maintenance review.", "type": "string"},
+        "user_mode": {
+          "description": "Who the container runs as.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceUserModeWritten"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
+        "with": {
+          "description": "The other service of its plugin it runs only beside: started, stopped and held\nback with it.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "without_it": {"description": "The consequence of not running it.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["id", "name", "profile", "image", "tag", "criticality", "license", "upstream", "last_release", "describes", "without_it"]
+    },
+    "ServiceCertificate": {
+      "description": "The certificate lemonfiber makes for a service before it first starts.",
+      "type": "object",
+      "properties": {
+        "certificate": {"description": "Where the certificate is written, relative to the configuration directory.", "type": "string"},
+        "key": {"description": "Where its private key is written, relative to the configuration directory.", "type": "string"},
+        "names": {
+          "description": "The host names it is made out to.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["key", "certificate", "names"]
+    },
+    "ServiceConstant": {
+      "description": "A value written exactly as declared.",
+      "anyOf": [
+        {"description": "A string.", "type": "string"},
+        {"description": "An integer.", "type": "integer", "format": "int64"},
+        {"description": "A boolean.", "type": "boolean"}
+      ]
+    },
+    "ServiceEgress": {
+      "description": "The hosts outside the machine a service reaches, and the only ones.",
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "description": "The hosts it reaches whenever it runs.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceEgressHost"}
+        },
+        "opens": {
+          "description": "Each set of hosts it reaches only while one setting or the Plex link's mode opens it.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceEgressOpens"}
+        },
+        "read_at": {
+          "description": "The version of the service whose source the hosts were read from.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["hosts"]
+    },
+    "ServiceEgressHost": {
+      "description": "One host outside the machine, and where in the service's source it is reached.",
+      "type": "object",
+      "properties": {
+        "host": {"description": "The host, a lowercase DNS name of at least two labels.", "type": "string"},
+        "read_from": {
+          "description": "Each `path:line` in the service's source where it is reached.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["host", "read_from"]
+    },
+    "ServiceEgressOpens": {
+      "description": "Hosts reached only while one condition holds.",
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "description": "The hosts it opens.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceEgressHost"}
+        },
+        "name": {"description": "The feature, in the terms the operator reads.", "type": "string"},
+        "plex_link": {
+          "description": "The Plex link mode it is open in.",
+          "type": ["string", "null"]
+        },
+        "settings": {
+          "description": "The settings of the plugin's own, open where every one is `on`.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["name", "hosts"]
+    },
+    "ServiceIdVariables": {
+      "description": "The two variables an image reads the operator's uid and gid from.",
+      "type": "object",
+      "properties": {
+        "gid_env": {"description": "The variable it reads the operator's gid from.", "type": "string"},
+        "uid_env": {"description": "The variable it reads the operator's uid from.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["uid_env", "gid_env"]
+    },
+    "ServiceMetrics": {
+      "description": "The exporter a service is scraped through.",
+      "type": "object",
+      "properties": {
+        "path": {"description": "The path its exporter answers at, from `/`.", "type": "string"},
+        "port": {"description": "The port its exporter answers on inside the stack.", "type": "integer", "format": "uint16", "maximum": 65535, "minimum": 0},
+        "series": {
+          "description": "Each series it is expected to emit.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["port", "path", "series"]
+    },
+    "ServiceMount": {
+      "description": "A further path mounted from the service's own mount tree.",
+      "type": "object",
+      "properties": {
+        "from": {"description": "The relative path inside the mount tree.", "type": "string"},
+        "ro": {"description": "Whether it is mounted read-only.", "type": "boolean", "default": false},
+        "to": {"description": "The absolute path inside the container.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["from", "to"]
+    },
+    "ServiceNetwork": {
+      "description": "The network a service runs inside instead of its own, its filler's, a fence's or the\negress guard's it fronts, or the sibling it carries out of the machine.",
+      "type": "object",
+      "properties": {
+        "egress_for": {
+          "description": "The service of its own plugin it carries out of the machine, holding nothing, where\nit is that service's egress.",
+          "type": ["string", "null"]
+        },
+        "fenced": {"description": "Whether it fetches whatever address it is handed, and so runs inside a fence that\nrefuses every private address.", "type": "boolean"},
+        "fronted": {"description": "Whether it runs inside the network of the egress guard it fronts, with none of its\nown.", "type": "boolean"},
+        "internal": {"description": "Whether it is held inside the stack, behind a fence passing only what is inside its\nown networks.", "type": "boolean"},
+        "via": {
+          "description": "The capability whose filler's network it runs inside.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ServicePosture": {
+      "description": "How tightly the container is held.",
+      "oneOf": [
+        {"description": "Six kernel capabilities, no privilege gained, a bounded process count.", "type": "string", "const": "standard"},
+        {"description": "A read-only root and no kernel capability at all, besides.", "type": "string", "const": "confined"}
+      ]
+    },
+    "ServicePublish": {
+      "description": "A further port a service publishes on its tier.",
+      "type": "object",
+      "properties": {
+        "listens": {
+          "description": "Where it answers inside the container, `port` where absent.",
+          "type": ["integer", "null"],
+          "format": "uint16",
+          "default": null,
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "port": {"description": "Where it is published on the host.", "type": "integer", "format": "uint16", "maximum": 65535, "minimum": 0}
+      },
+      "additionalProperties": false,
+      "required": ["port"]
+    },
+    "ServiceRehearsal": {
+      "description": "A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and\nwhere the adapter finds its whole configuration directory.",
+      "type": "object",
+      "properties": {
+        "at": {"description": "The absolute path inside the adapter its configuration directory lands at.", "type": "string"},
+        "service": {"description": "The sibling service, by id.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["service", "at"]
+    },
+    "ServiceSecretOf": {
+      "description": "A secret the manifest declares.",
+      "type": "object",
+      "properties": {
+        "secret": {"description": "The declared secret's name.", "type": "string"},
+        "within": {
+          "description": "The URL the secret is written into, at the one `{secret}` in its user or password,\nwhere the service reads it only inside a URL.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["secret"]
+    },
+    "ServiceSetting": {
+      "description": "An operator setting, with what is written while none is recorded.",
+      "type": "object",
+      "properties": {
+        "default": {"description": "What is written while the operator has recorded no value.", "$ref": "#/$defs/ServiceConstant"},
+        "description": {
+          "description": "What the setting is for, in the operator's words, where this reference says.",
+          "type": ["string", "null"]
+        },
+        "needs": {
+          "description": "The values of other settings under which it is written.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/ServiceConstant"}
+          }
+        },
+        "one_of": {
+          "description": "The values its service accepts, where it says.",
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/SettingChoice"}
+        },
+        "reached_at": {"description": "Whether the variable holds the addresses its service answers at, which lemonfiber\nfills in with those the household reaches it at, the operator's value beside them.", "type": "boolean"},
+        "recorded_with": {
+          "description": "What a recording gives the service in the operator's place, where only the\noperator holds the value and the service needs one to start.",
+          "anyOf": [
+            {"$ref": "#/$defs/RecordedWith"},
+            {"type": "null"}
+          ]
+        },
+        "setting": {"description": "The setting's name.", "type": "string"},
+        "was": {
+          "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["setting", "default"]
+    },
+    "ServiceUrlOf": {
+      "description": "The address of a capability's filler.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "description": "The medium the filler asked for files.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "native": {
+          "description": "The upstream's own API, where the ask reaches the upstream an adapter fronts.",
+          "type": ["string", "null"],
+          "default": null
+        },
+        "url_of": {"description": "The capability asked for.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["url_of"]
+    },
+    "ServiceUserMode": {
+      "description": "A user mode a manifest writes by name.",
+      "oneOf": [
+        {"description": "No user: the image decides.", "type": "string", "const": "image"},
+        {"description": "`PUID` and `PGID` set to the operator's.", "type": "string", "const": "puid-env"},
+        {"description": "The operator's uid and gid as the container's user.", "type": "string", "const": "uid"}
+      ]
+    },
+    "ServiceUserModeWritten": {
+      "description": "How a manifest writes [`UserMode`]: a mode by name, or the variables an image reads\nthe operator's ids from.",
+      "anyOf": [
+        {"description": "A mode by name.", "$ref": "#/$defs/ServiceUserMode"},
+        {"description": "The variables its image reads the operator's uid and gid from.", "$ref": "#/$defs/ServiceIdVariables"}
+      ]
+    },
+    "ServiceValue": {
+      "description": "One environment variable's value.",
+      "anyOf": [
+        {"description": "A constant.", "$ref": "#/$defs/ServiceConstant"},
+        {"description": "An operator setting.", "$ref": "#/$defs/ServiceSetting"},
+        {"description": "A capability's filler's address.", "$ref": "#/$defs/ServiceUrlOf"},
+        {"description": "A declared secret.", "$ref": "#/$defs/ServiceSecretOf"}
+      ]
+    },
+    "SettingChoice": {
+      "description": "One value a setting accepts.",
+      "anyOf": [
+        {"description": "A value that is always a choice.", "$ref": "#/$defs/ServiceConstant"},
+        {"description": "Values that are choices only where `needs` is met.", "$ref": "#/$defs/SettingChoiceNeeding"},
+        {"description": "One value that says what it is for.", "$ref": "#/$defs/SettingChoiceDescribed"}
+      ]
+    },
+    "SettingChoiceDescribed": {
+      "description": "One value that says what it is for, a choice only where `needs` is met where it names\nany setting.",
+      "type": "object",
+      "properties": {
+        "description": {"description": "What choosing it means, in the operator's words.", "type": "string"},
+        "needs": {
+          "description": "What it is a choice under; nothing where it always is.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/ServiceConstant"}
+          }
+        },
+        "value": {"description": "The value.", "$ref": "#/$defs/ServiceConstant"}
+      },
+      "additionalProperties": false,
+      "required": ["value", "description"]
+    },
+    "SettingChoiceNeeding": {
+      "description": "Values that are choices only where the other settings `needs` names hold one of the\nvalues it lists.",
+      "type": "object",
+      "properties": {
+        "needs": {
+          "description": "What they are choices under.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/ServiceConstant"}
+          }
+        },
+        "values": {
+          "description": "The values.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceConstant"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["values", "needs"]
+    },
+    "StackClaim": {"$ref": "#/$defs/Claim"}
+  }
+}

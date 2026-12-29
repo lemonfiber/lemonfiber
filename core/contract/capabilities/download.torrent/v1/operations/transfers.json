@@ -1,0 +1,210 @@
+{
+  "post": {
+    "operationId": "transfers",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "Download": {
+                  "additionalProperties": false,
+                  "description": "One active download a client is working, normalised to what the dashboard\nshows — the point at which each client's own idea of progress becomes the\nsame three figures.\n\nThe protocol is not carried here: the gatherer sets it from the client it asked\nrather than trusting each client to name it.",
+                  "properties": {
+                    "added": {
+                      "description": "When it was added to the client, in seconds since the Unix epoch, from minor 2.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 2
+                    },
+                    "category": {
+                      "description": "The category it is filed under, from minor 2: a curator's own, or the operator's.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 2
+                    },
+                    "eta": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Duration"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The time left, or `None` where the client gives none because it is stalled\nor cannot estimate one."
+                    },
+                    "id": {
+                      "description": "The client's own id for it, from minor 2: what a curator's queue entry names the\ndownload by, so the two are paired by it and never by name.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 2
+                    },
+                    "name": {
+                      "description": "What is being downloaded.",
+                      "type": "string"
+                    },
+                    "progress": {
+                      "description": "How far along, from zero to a hundred.",
+                      "format": "uint8",
+                      "maximum": 255,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "remaining": {
+                      "description": "The bytes still to be written to disk for this download, or `None` where the\nclient reports no figure — kept apart from a reported zero, which is a\ndownload already complete rather than one whose size is unknown. Summed\nacross a stack's clients, this is the committed content the free-space\nprojection weighs against what the volume has left.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "speed": {
+                      "description": "The current speed in bytes per second, or `None` where the client reported\nnone — kept apart from a reported zero, which is a download that is stalled\nrather than one whose speed is unknown.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/TransferState"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What the client says it is doing, from minor 2.",
+                      "x-lemonfiber-since": 2
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "progress"
+                  ],
+                  "type": "object"
+                },
+                "Duration": {
+                  "properties": {
+                    "nanos": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "secs": {
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "secs",
+                    "nanos"
+                  ],
+                  "type": "object"
+                },
+                "TransferState": {
+                  "description": "What a download client says one of its transfers is doing.",
+                  "oneOf": [
+                    {
+                      "const": "downloading",
+                      "description": "Moving bytes, or ready to as soon as a source answers.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "stalled",
+                      "description": "Connected, with nothing moving and no source to move it.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "metadata",
+                      "description": "A torrent still resolving what it is before anything can move.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "error",
+                      "description": "The client reports an error it will not recover from.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "queued",
+                      "description": "Waiting behind others in the client's own queue.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "paused",
+                      "description": "Paused, by the client or by somebody.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/Download"
+              },
+              "title": "Array_of_Download",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

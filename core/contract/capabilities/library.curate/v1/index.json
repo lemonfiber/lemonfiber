@@ -1,0 +1,198 @@
+{
+  "capability": "library.curate",
+  "files": [
+    {
+      "path": "library.curate/v1/openapi.json",
+      "sha256": "69ae561a12aa5500aa79a49926ca0b11a89afd1eeebf27321061f86faf06f4ea"
+    },
+    {
+      "path": "library.curate/v1/operations/identity.json",
+      "sha256": "a13653cf1a28b2b740d14a7fb31e57e8c5172e035d0c8457d4f6948111e54553"
+    },
+    {
+      "path": "library.curate/v1/operations/register_download_client.json",
+      "sha256": "3be883017b2493377e8128c2171d202e29f8027ffaaceeb919e943e015983700"
+    },
+    {
+      "path": "library.curate/v1/operations/download_clients.json",
+      "sha256": "08e27a0e874e2cd9d4be699bacfe57f78fa5fea98af353f6727c99d422c5efae"
+    },
+    {
+      "path": "library.curate/v1/operations/update_download_client.json",
+      "sha256": "1a836023f999c14d193753129d279c56751d62cf1f1cc281aa0a46510c18b95d"
+    },
+    {
+      "path": "library.curate/v1/operations/set_client_field.json",
+      "sha256": "eae7c661b887527e2c7848c38cf33b8f65cf0a6664c4c75739c98ddbdc180473"
+    },
+    {
+      "path": "library.curate/v1/operations/test_download_clients.json",
+      "sha256": "c462e9cab89c47b315cdfff18d42b0b27bb3cf1752c8ebd84f8190c29a3f39e6"
+    },
+    {
+      "path": "library.curate/v1/operations/forget_download_client.json",
+      "sha256": "891bdc641f6c8f1d8f55e2790b010cff174b3a62906f1b621d4ac21d19087fd5"
+    },
+    {
+      "path": "library.curate/v1/operations/register_root_folder.json",
+      "sha256": "352569a0c75d1b2e569eddf2ae4554631eaeedd6df4085bf2189651cb10eaa2e"
+    },
+    {
+      "path": "library.curate/v1/operations/root_folders.json",
+      "sha256": "be6138a5fd8f4771c38ecbbed9671829993f05775517f30b41cdd27b037dd405"
+    },
+    {
+      "path": "library.curate/v1/operations/quality_profiles.json",
+      "sha256": "371b1ab7aa73a24596a5665699f448a646322807998dccfad0bc809c8d9ff262"
+    },
+    {
+      "path": "library.curate/v1/operations/search_upgrades.json",
+      "sha256": "c9a3b6b29ffc1eab3a8c3dd8e5a7b7fe845d5f878d5e578a30681c9e53b4522a"
+    },
+    {
+      "path": "library.curate/v1/operations/wanting.json",
+      "sha256": "98838b8c293898a3312f5673a44d65b1210d5c5b5c17bd3895724e9819b0246c"
+    },
+    {
+      "path": "library.curate/v1/operations/cutoff_unmet.json",
+      "sha256": "7ee5f1cfee42c287fb9894e751046d89bd5f5b02b1767780f59d5f6810040810"
+    },
+    {
+      "path": "library.curate/v1/operations/custom_formats.json",
+      "sha256": "655bfc26d618fde2b3aa8e4b0c8d30189054cec639f0ba43e88fef97cdec704c"
+    },
+    {
+      "path": "library.curate/v1/operations/remove_custom_format.json",
+      "sha256": "3399fe4c817550cba52a9c718fdbdb35d8e31e7cfa627fe77657600b790318b3"
+    },
+    {
+      "path": "library.curate/v1/operations/matched.json",
+      "sha256": "bd0b1b65446779bf49861b3e9c8a8d0be2326197e041acea265ad62df6350fea"
+    },
+    {
+      "path": "library.curate/v1/operations/files.json",
+      "sha256": "0dc7a8997c7975abc7610f13b43ac5e96edc32a8b2d3431f04aaca71ac36bf0c"
+    },
+    {
+      "path": "library.curate/v1/operations/delete_files.json",
+      "sha256": "6011f95e682cb6544a7aeebbc20de38386a242d3bfbc9e17eca712c089766a7a"
+    },
+    {
+      "path": "library.curate/v1/operations/hardlinks.json",
+      "sha256": "78dcbadeefbd8c4b855b238a9a1e67cbbb73c417047b0380e948e7d81b754ca4"
+    },
+    {
+      "path": "library.curate/v1/operations/set_hardlinks.json",
+      "sha256": "9763cf8052f7d83a4c98961d83ccde7a183417f4456ecb671f3aafe844da5eba"
+    },
+    {
+      "path": "library.curate/v1/operations/records.json",
+      "sha256": "70402047cafbea34d6a7add4837fa541d0f3a8acecf3ceb1313858a1966a53c3"
+    },
+    {
+      "path": "library.curate/v1/operations/carry.json",
+      "sha256": "0725afb12e95c8cc7ee8a34074ca10f451e001e7596e76cb94861c41e1465d4f"
+    },
+    {
+      "path": "library.curate/v1/operations/lookup.json",
+      "sha256": "a3e87c6ac0cd9e93083c1f12c8a1f05c2b606e9f9d2d5c117e5988d9ff430518"
+    },
+    {
+      "path": "library.curate/v1/operations/add_plan.json",
+      "sha256": "8e28ed1731e2a41d15e679c49bafef1929068bff11b63f840d009d248f2ccc0c"
+    },
+    {
+      "path": "library.curate/v1/operations/add.json",
+      "sha256": "e6f38670aac7988aa995273bf03d5027c8b6e44bcf00fbe3a067012fd9423276"
+    },
+    {
+      "path": "library.curate/v1/operations/indexer_count.json",
+      "sha256": "fcbce20a417efa057eca18b0741bdeed8d5c08db651ef9c9e0c6efadc88344e6"
+    },
+    {
+      "path": "library.curate/v1/operations/queue.json",
+      "sha256": "a77c4dc1e2124d5f0cba6a69d6ff6e53fe6710da0ecb1d79cfc3ddbcce4d1f68"
+    },
+    {
+      "path": "library.curate/v1/operations/probe_releases.json",
+      "sha256": "2d60a9180d8adda169360f98d3d9281eb75b76b6fc114e372c794f6dc0af7486"
+    },
+    {
+      "path": "library.curate/v1/operations/apply_music_format.json",
+      "sha256": "98cff243adb59e9e8005028c7fd298b44667b6330a39d57c4ef388b44610de06"
+    },
+    {
+      "path": "library.curate/v1/operations/library.json",
+      "sha256": "c8073b1cf242169f20ce2aced198207a2cb9a709071fd7e0f8142e449f3ffb73"
+    },
+    {
+      "path": "library.curate/v1/operations/find_items.json",
+      "sha256": "ce9b2ead8244d7da3278ad194430d4fe2b13e59f94b496e2f5b86b45dac852dc"
+    },
+    {
+      "path": "library.curate/v1/operations/item_history.json",
+      "sha256": "6f8458ceecbcb3573b6cb799d2042699552763221f3ce10910d4e84e96da8b30"
+    },
+    {
+      "path": "library.curate/v1/operations/item_queue.json",
+      "sha256": "cce29fba559849d69390b29d0b8211f6ef810a74e55f67a7ef2caacd2fd0cc5e"
+    },
+    {
+      "path": "library.curate/v1/operations/item_parts.json",
+      "sha256": "0efd998f3abaaa3c8442396ad4487b35d3c8aa54dc9ed7b3570e7a49d30f238a"
+    },
+    {
+      "path": "library.curate/v1/operations/stuck_items.json",
+      "sha256": "639eb79d30c34e0703ac353f0e2342bafb9b118e558608bb6c36b5cfbf1ed86c"
+    },
+    {
+      "path": "library.curate/v1/operations/catalogued.json",
+      "sha256": "f49ad5635936439adf41e65456816bf7dba75bd22bcfaebacbe5999a0421a0a4"
+    },
+    {
+      "path": "library.curate/v1/operations/titles.json",
+      "sha256": "6ceb15fb48833394ec0fe4a16d3b559283aaa8fd9b6ad0251318278e3e55538f"
+    },
+    {
+      "path": "library.curate/v1/operations/held_title.json",
+      "sha256": "cf7f8e1624e91189644e8f0c553c529c825ccb9e41b40b617a95cbef879be18c"
+    },
+    {
+      "path": "library.curate/v1/operations/request.json",
+      "sha256": "ab37e78c42d0abe0b8f5a29ccb6ae29f2a9f36e7d80c5ea24215eaaf30e33271"
+    },
+    {
+      "path": "library.curate/v1/operations/search.json",
+      "sha256": "1a6934c87a3f9fc24d216c93bd3e1de862c0393ab3ae302296d00e1bd3f8c0c2"
+    },
+    {
+      "path": "library.curate/v1/operations/remove.json",
+      "sha256": "79af974f92b0043ea8db640d235d15306c41debb34dbbd10e0a237731de3231c"
+    },
+    {
+      "path": "library.curate/v1/operations/downloading.json",
+      "sha256": "5da69777d68b8ca6fd1fd04f18382488298ae143e57e5bd8adae1a8a9f84b616"
+    },
+    {
+      "path": "library.curate/v1/operations/unqueue.json",
+      "sha256": "528c137cece43509d834d75e223ae44cd0f3b443853cf08e96a05e31fcf43ae1"
+    },
+    {
+      "path": "library.curate/v1/operations/grab.json",
+      "sha256": "79e91f621540472b70e91e9584947257a241d6b1af437af66a7d7dee1e4ec1b2"
+    },
+    {
+      "path": "library.curate/v1/operations/events.json",
+      "sha256": "8dd27eb40fa75b77596290bfb1a80851283dc629772b250587d47d32f5084ae6"
+    },
+    {
+      "path": "library.curate/v1/holds.json",
+      "sha256": "8a7d3d8a60bbdce030c0687527bfe434999553978a7d86f5a600221c591eea92"
+    },
+    {
+      "path": "library.curate/v1/conformance.json",
+      "sha256": "dbf0d9c322242fe32925b741b3e6d65d0c3f990531d2e1e2a6f180554a85100c"
+    }
+  ],
+  "major": 1
+}

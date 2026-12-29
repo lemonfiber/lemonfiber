@@ -1,0 +1,47 @@
+{
+  "fields": {
+    "claimants": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "over": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "settled": {
+      "type": [
+        "const:\"chosen\"",
+        "const:\"contested\"",
+        "const:\"declined\"",
+        "const:\"each\"",
+        "const:\"outright\"",
+        "const:\"unfilled\""
+      ],
+      "required": true
+    },
+    "whose": {
+      "type": [
+        "ref:Whose"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": [
+    "\"chosen\"",
+    "\"contested\"",
+    "\"declined\"",
+    "\"each\"",
+    "\"outright\"",
+    "\"unfilled\""
+  ]
+}

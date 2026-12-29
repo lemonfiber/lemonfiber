@@ -1,0 +1,136 @@
+//! The fixture naming a form's services is held to the form the stack declares.
+//!
+//! Every test that drives a form through starting or waiting reads its services from one
+//! list in `lemonfiber-fixtures`, which is a second statement of something the pinned
+//! stack already says. A list that falls behind the stack is the worst shape a fixture
+//! can take: the fake answers only for the names it was given, the code waits for the
+//! form's actual membership, and the two never meet. Nothing goes red. The test hangs.
+//! The failure this gives instead takes milliseconds and names the file.
+//!
+//! Text rather than structure, because a copy can be written in any test file of either
+//! crate, inside a `mod tests` no other crate can reach, and what is being checked is
+//! what somebody wrote down, which is exactly what a scan of the written thing can see.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use crate::source_tree::sources;
+
+/// The form every one of these fixtures is about.
+///
+/// One form rather than all of them, because one form is what is written down by hand:
+/// `library` is the set a starting or waiting test drives, and no other form has a
+/// fixture naming its members.
+const FORM: &str = "library";
+
+/// How a fixture names it.
+const DECLARED: &str = "const LIBRARY: [&str;";
+
+/// The file holding the one list every test driving the form reads.
+const SHARED: &str = "crates/lemonfiber-fixtures/src/stack.rs";
+
+/// Every service the shipped stack's `library` form holds, read from its manifest.
+///
+/// Through the manifest reader rather than by matching text, so a stack that renames a
+/// profile or moves a service between them is read the way lemonfiber reads it.
+fn declared() -> BTreeSet<String> {
+    // Read through the iterators rather than out of them, because an arm for a
+    // stack that does not parse, or that declares no such form, is a line no run can
+    // enter — and the count below is what notices either.
+    lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
+        .into_iter()
+        .flat_map(|manifest| {
+            let profiles: BTreeSet<String> = manifest
+                .forms
+                .iter()
+                .filter(|form| form.id == FORM)
+                .flat_map(|form| form.profiles.iter().cloned())
+                .collect();
+            manifest
+                .services
+                .into_iter()
+                .filter(|service| profiles.contains(&service.profile))
+                .map(|service| service.id)
+                .collect::<Vec<String>>()
+        })
+        .collect()
+}
+
+/// Every fixture in the workspace that names the form's services, and what it names.
+///
+/// The array's contents, read between the brackets that follow the declaration. A
+/// fixture written some other way is not found, which is the honest limit of a scan —
+/// and the reason this counts what it found before concluding anything from it.
+fn fixtures() -> Vec<(PathBuf, BTreeSet<String>)> {
+    let mut found = Vec::new();
+    for (path, text) in sources() {
+        // This file is left out, for the reason every source-reading guard leaves
+        // itself out: it writes the declaration down in order to look for it, so a
+        // sweep that read itself would report its own scanner as a broken fixture.
+        if path.ends_with("what_a_form_holds.rs") {
+            continue;
+        }
+        for after in text.split(DECLARED).skip(1) {
+            let Some((_, inside)) = after.split_once('[') else {
+                continue;
+            };
+            let Some((listed, _)) = inside.split_once(']') else {
+                continue;
+            };
+            let named: BTreeSet<String> = listed
+                .split(',')
+                .map(|piece| piece.trim().trim_matches('"').to_owned())
+                .filter(|piece| !piece.is_empty())
+                .collect();
+            found.push((path.clone(), named));
+        }
+    }
+    found
+}
+
+/// The scan found the one fixture it is about, and no copy of it, before anything is
+/// concluded from it.
+///
+/// An empty list agrees with everything, so a scan that quietly found nothing would make
+/// the comparison below pass and mean nothing, which is one level down the same failure
+/// this file exists to catch. A second list is a second statement to fall behind.
+#[test]
+fn the_one_fixture_this_is_about_was_found() {
+    let found: Vec<PathBuf> = fixtures().into_iter().map(|(path, _)| path).collect();
+    assert!(
+        found.len() == 1 && found.iter().all(|path| path.ends_with(SHARED)),
+        "this found {found:?} naming `{FORM}`, where the one list is {SHARED}: the \
+         declaration has been written some other way, or copied"
+    );
+    assert!(
+        declared().len() > 1,
+        "the `{FORM}` form was read as holding fewer than two services, which is not a \
+         form"
+    );
+}
+
+/// The fixture names exactly what the form holds.
+///
+/// Both directions in one comparison, because both hang: a fixture short of a service
+/// leaves the code waiting for one that never answers, and a fixture carrying one the
+/// form does not hold has a fake standing in for something nothing asks about.
+#[test]
+fn every_fixture_names_exactly_what_the_form_declares() {
+    let holds = declared();
+    let wrong: Vec<String> = fixtures()
+        .into_iter()
+        .filter(|(_, named)| *named != holds)
+        .map(|(path, named)| {
+            let missing: Vec<&String> = holds.difference(&named).collect();
+            let extra: Vec<&String> = named.difference(&holds).collect();
+            format!("{}: missing {missing:?}, extra {extra:?}", path.display())
+        })
+        .collect();
+
+    assert!(
+        wrong.is_empty(),
+        "these name a different set of services than the `{FORM}` form the pinned stack \
+         declares, so a test driving that form waits on a service nothing answers for: \
+         {wrong:?}"
+    );
+}

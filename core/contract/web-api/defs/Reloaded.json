@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What reading an announce watcher's filters again came to.",
+  "oneOf": [
+    {
+      "description": "It read them, loading this many.",
+      "type": "object",
+      "properties": {
+        "filters": {
+          "description": "How many filters it loaded.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "state": {
+          "type": "string",
+          "const": "loaded"
+        }
+      },
+      "required": [
+        "state",
+        "filters"
+      ]
+    },
+    {
+      "description": "It did not read them.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unanswered"
+        },
+        "why": {
+          "description": "Why, in the watcher's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "why"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One host outside the machine, and where in the service's source it is reached.",
+  "type": "object",
+  "properties": {
+    "host": {
+      "description": "The host, a lowercase DNS name of at least two labels.",
+      "type": "string"
+    },
+    "read_from": {
+      "description": "Each `path:line` in the service's source where it is reached.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "host",
+    "read_from"
+  ]
+}

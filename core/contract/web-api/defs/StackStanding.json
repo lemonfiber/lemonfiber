@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the web API composes its routes and its answers from.",
+  "type": "object",
+  "properties": {
+    "members_mint": {
+      "description": "Whether household members may mint keys for themselves.",
+      "type": "boolean"
+    },
+    "plays_from": {
+      "description": "The origin a browser plays a title from, which the page's policy allows, where\nthe core knows one: built from the stack's front door, never from a request.",
+      "anyOf": [
+        {
+          "$ref": "PlayOrigin.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reaches": {
+      "description": "Each operation a command asks that its contract gained after its first minor and\nthe service asked for it declares, as `capability@major/operation`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stack": {
+      "description": "The stack's own identifier, the one pairing material carries; absent where this\nmachine has nowhere to keep one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stalled": {
+      "description": "Each of a household member's own acts a service carrying a mark stalls, by the core\ncapability it fills, until the mark is cleared.",
+      "type": "array",
+      "items": {
+        "$ref": "MemberAct.json"
+      }
+    },
+    "switched_off": {
+      "description": "Each setting a command is refused without that is off on this machine.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "told": {
+      "description": "Whether a way to be told is configured.",
+      "type": "boolean"
+    },
+    "waiting": {
+      "description": "Whether a phone's push endpoint is waiting to be woken.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "switched_off",
+    "told",
+    "waiting",
+    "members_mint",
+    "reaches",
+    "stalled"
+  ]
+}

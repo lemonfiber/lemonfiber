@@ -1,0 +1,26 @@
+{
+  "capability": "indexer.proxy",
+  "files": [
+    {
+      "path": "indexer.proxy/v1/openapi.json",
+      "sha256": "37d83cbe0fb92ca39f305ad1d7a6e033b3c85890e0a3670850400d3c4003d6e2"
+    },
+    {
+      "path": "indexer.proxy/v1/operations/solve.json",
+      "sha256": "a84fa89a01ec7f4d55d955b187871c89e4b69a92ac7ef59a300c970bae096e1a"
+    },
+    {
+      "path": "indexer.proxy/v1/operations/answers.json",
+      "sha256": "cc56c13b0b882fe5797a589df6bb84d422a1966345dc725bd85d51d0aa415acb"
+    },
+    {
+      "path": "indexer.proxy/v1/holds.json",
+      "sha256": "2b069dd0a88748a5b0437f13f462752aab200da6d2866bb471f40370502db80b"
+    },
+    {
+      "path": "indexer.proxy/v1/conformance.json",
+      "sha256": "116368f8593a8c20d703fe9bc030e96bb3e210ffbf5807625b0e072047b0e7be"
+    }
+  ],
+  "major": 1
+}

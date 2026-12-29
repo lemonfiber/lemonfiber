@@ -1,0 +1,136 @@
+networks:
+  ask__audiobookshelf__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__audiobookshelf__dashboard.show__homepage
+  ask__bazarr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__bazarr__dashboard.show__homepage
+  ask__bindery__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__bindery__dashboard.show__homepage
+  ask__bindery__indexer.search__prowlarr:
+    external: true
+    name: lemonfiber_ask__bindery__indexer.search__prowlarr
+  ask__calibre-web-automated__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__calibre-web-automated__dashboard.show__homepage
+  ask__door__media.serve__jellyfin:
+    external: true
+    name: lemonfiber_ask__door__media.serve__jellyfin
+  ask__gluetun__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__gluetun__dashboard.show__homepage
+  ask__jellyfin__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__jellyfin__dashboard.show__homepage
+  ask__lidarr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__lidarr__dashboard.show__homepage
+  ask__navidrome__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__navidrome__dashboard.show__homepage
+  ask__nzbhydra2__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__nzbhydra2__dashboard.show__homepage
+  ask__prowlarr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__prowlarr__dashboard.show__homepage
+  ask__radarr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__radarr__dashboard.show__homepage
+  ask__sabnzbd__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__sabnzbd__dashboard.show__homepage
+  ask__seerr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__seerr__dashboard.show__homepage
+  ask__sonarr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__sonarr__dashboard.show__homepage
+  ask__trackarr__dashboard.show__homepage:
+    external: true
+    name: lemonfiber_ask__trackarr__dashboard.show__homepage
+  egress__seerr__seerr-egress:
+    external: true
+    name: lemonfiber_egress__seerr__seerr-egress
+  link__decline__jellyfin:
+    external: true
+    name: lemonfiber_link__decline__jellyfin
+  link__recyclarr__radarr:
+    external: true
+    name: lemonfiber_link__recyclarr__radarr
+  link__recyclarr__sonarr:
+    external: true
+    name: lemonfiber_link__recyclarr__sonarr
+  link__unpackerr__lidarr:
+    external: true
+    name: lemonfiber_link__unpackerr__lidarr
+  link__unpackerr__radarr:
+    external: true
+    name: lemonfiber_link__unpackerr__radarr
+  link__unpackerr__sonarr:
+    external: true
+    name: lemonfiber_link__unpackerr__sonarr
+  own__audiobookshelf:
+    external: true
+    name: lemonfiber_own__audiobookshelf
+  own__bazarr:
+    external: true
+    name: lemonfiber_own__bazarr
+  own__bindery:
+    external: true
+    name: lemonfiber_own__bindery
+  own__caddy:
+    external: true
+    name: lemonfiber_own__caddy
+  own__calibre-web-automated:
+    external: true
+    name: lemonfiber_own__calibre-web-automated
+  own__decline:
+    external: true
+    name: lemonfiber_own__decline
+  own__door:
+    external: true
+    name: lemonfiber_own__door
+  own__flaresolverr-fence:
+    external: true
+    name: lemonfiber_own__flaresolverr-fence
+  own__gluetun:
+    external: true
+    name: lemonfiber_own__gluetun
+  own__homepage:
+    external: true
+    name: lemonfiber_own__homepage
+  own__jellyfin:
+    external: true
+    name: lemonfiber_own__jellyfin
+  own__lidarr:
+    external: true
+    name: lemonfiber_own__lidarr
+  own__navidrome:
+    external: true
+    name: lemonfiber_own__navidrome
+  own__nzbhydra2:
+    external: true
+    name: lemonfiber_own__nzbhydra2
+  own__prowlarr:
+    external: true
+    name: lemonfiber_own__prowlarr
+  own__radarr:
+    external: true
+    name: lemonfiber_own__radarr
+  own__recyclarr:
+    external: true
+    name: lemonfiber_own__recyclarr
+  own__sabnzbd:
+    external: true
+    name: lemonfiber_own__sabnzbd
+  own__seerr-egress:
+    external: true
+    name: lemonfiber_own__seerr-egress
+  own__sonarr:
+    external: true
+    name: lemonfiber_own__sonarr
+  own__unpackerr:
+    external: true
+    name: lemonfiber_own__unpackerr

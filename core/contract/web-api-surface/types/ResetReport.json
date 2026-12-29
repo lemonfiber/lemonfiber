@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "confirmed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "guards": {
+      "type": [
+        "array[ref:StackMoveTaken]"
+      ],
+      "required": false
+    },
+    "not_put_back": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
+    "offer": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "reverted": {
+      "type": [
+        "array[ref:StackEdit]"
+      ],
+      "required": true
+    },
+    "reverted_connections": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

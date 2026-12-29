@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "agreement": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "applied": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
+    "guards": {
+      "type": [
+        "array[ref:StackMoveTaken]"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "substitution": {
+      "type": [
+        "ref:Substitution"
+      ],
+      "required": true
+    },
+    "unran": {
+      "type": [
+        "array[ref:SubstitutionUnran]"
+      ],
+      "required": false
+    },
+    "unvetted": {
+      "type": [
+        "anyOf(null,ref:Unvetted)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

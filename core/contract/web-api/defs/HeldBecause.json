@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a match is held.",
+  "oneOf": [
+    {
+      "description": "Its filter holds at its cap.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "capped"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "Its destination did not answer.",
+      "type": "object",
+      "properties": {
+        "destination": {
+          "description": "The destination.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "unanswered"
+        },
+        "why": {
+          "description": "Why, in the watcher's words.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "destination",
+        "why"
+      ]
+    }
+  ]
+}

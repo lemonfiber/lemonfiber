@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "came_to": {
+      "type": [
+        "ref:PluginVerdict"
+      ],
+      "required": true
+    },
+    "establishes": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "of": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "proof": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

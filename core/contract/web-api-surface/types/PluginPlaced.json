@@ -1,0 +1,185 @@
+{
+  "fields": {
+    "asks": {
+      "type": [
+        "array[ref:PluginAsking]"
+      ],
+      "required": false
+    },
+    "asks_for": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "built_on": {
+      "type": [
+        "anyOf(null,ref:PluginBuiltOn)"
+      ],
+      "required": false
+    },
+    "config_path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "contract": {
+      "type": [
+        "integer|null/uint16"
+      ],
+      "required": false
+    },
+    "description": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "digest": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "fields": {
+      "type": [
+        "ref:ServiceFields"
+      ],
+      "required": false
+    },
+    "fronts": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "health": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "hidden": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "icon": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "image": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "listens": {
+      "type": [
+        "integer|null/uint16"
+      ],
+      "required": false
+    },
+    "media_types": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "memory_mib": {
+      "type": [
+        "integer|null/uint32"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": false
+    },
+    "native": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "networks": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "provides": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "reached": {
+      "type": [
+        "anyOf(null,ref:PluginReached)"
+      ],
+      "required": false
+    },
+    "reaches": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "replaces": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "shape": {
+      "type": [
+        "anyOf(null,ref:PluginShape)"
+      ],
+      "required": false
+    },
+    "speaks": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "starting": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "tag": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "takes_data": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "upstream": {
+      "type": [
+        "object{string}"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

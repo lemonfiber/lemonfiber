@@ -1,0 +1,10 @@
+{
+  "recorded_from": "docker.io/emby/embyserver@sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09",
+  "note": "Emby holds its own accounts, so no outside service issues who a code proved: answered unsupported, and nothing was asked of Emby.",
+  "request": {"method": "POST", "path": "/lemonfiber/identity.source/v1/signed_by_code", "accept": "application/json"},
+  "response": {
+    "status": 500,
+    "headers": {"content-type": "application/problem+json"},
+    "json": {"detail": "identity.source@1/sign_in_by_code-answers was answered unsupported", "type": "unsupported"}
+  }
+}

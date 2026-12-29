@@ -1,0 +1,5 @@
+{
+  "OPS-R34": {"feature": "Release staging — the version train", "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements"},
+  "Q-R28": {"feature": "Testing strategy", "url": "https://lemonfiber.app/docs/spec/quality/testing-strategy#requirements"},
+  "GOV-R12": {"feature": "Canonical spec", "url": "https://lemonfiber.app/docs/spec/governance/canonical-spec"}
+}

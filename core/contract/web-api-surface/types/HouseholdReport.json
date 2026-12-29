@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "allows": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "available": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "filtering": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "findings": {
+      "type": [
+        "array[ref:Obstacle]"
+      ],
+      "required": true
+    },
+    "members": {
+      "type": [
+        "array[ref:HouseholdMember]"
+      ],
+      "required": true
+    },
+    "noted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "policy": {
+      "type": [
+        "anyOf(null,ref:Policy)"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

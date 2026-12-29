@@ -1,0 +1,46 @@
+{
+  "arguments": {
+    "archive": "lemonfiber-full-1893456000.tar.gz"
+  },
+  "answered": {
+    "api_version": 1,
+    "data": {
+      "data_location": {
+        "path": "/srv/lemonfiber/data",
+        "there": true
+      },
+      "done": null,
+      "rehearsed": false,
+      "would": {
+        "agreement": "a952bcdb",
+        "downgrade": false,
+        "manifest": {
+          "created_at": 1893456000,
+          "data_root": "/srv/lemonfiber/data",
+          "members": [
+            {
+              "archive_path": "config",
+              "label": "lemonfiber configuration"
+            },
+            {
+              "archive_path": "services",
+              "label": "service configuration"
+            },
+            {
+              "archive_path": "stack/mounts",
+              "label": "materialised stack (mounts)"
+            }
+          ],
+          "product_version": "0.19.2",
+          "schema": 2,
+          "scope": {
+            "scope": "whole_stack"
+          },
+          "sensitive": true
+        },
+        "relocation": null
+      }
+    },
+    "kind": "restore"
+  }
+}

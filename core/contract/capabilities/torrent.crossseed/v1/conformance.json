@@ -1,0 +1,15 @@
+{
+  "capability": "torrent.crossseed",
+  "major": 1,
+  "cases": [
+    {"asked":{},"case":"refuses-without-the-key","expect":{"status":[401]},"keyed":false,"live":true,"operation":"paths","since":0},
+    {"asked":{},"case":"paths-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"paths","since":0},
+    {"asked":{"asked":{"dry_run":true}},"case":"search-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"search","since":0},
+    {"asked":{},"case":"pass-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"pass","since":0},
+    {"asked":{},"case":"matches-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"matches","since":0},
+    {"asked":{},"case":"credentials-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"credentials","since":0},
+    {"asked":{},"case":"proved-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"proved","since":0},
+    {"asked":{"given":{"credential":{"user-pass":{"password":"{minted}","username":"conformance"}},"dry_run":true,"host":"conformance-torrent","port":8080,"protocol":"qbittorrent"}},"case":"use_client-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"use_client","since":0},
+    {"asked":{"given":{"dry_run":true,"indexers":[{"api_key":"{minted}","name":"conformance","url":"http://conformance-indexer:9696/1/api"}]}},"case":"use_indexers-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"use_indexers","since":0}
+  ]
+}

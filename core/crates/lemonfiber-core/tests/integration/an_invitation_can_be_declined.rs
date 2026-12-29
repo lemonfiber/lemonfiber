@@ -1,0 +1,553 @@
+//! An invitation carries the address that declines it, where the stack runs the decline
+//! service, and the service is handed what it needs to act on it and nothing more.
+//!
+//! The token goes out once, in the address. What is written down in the offer record, and
+//! what the service is handed, is its hash, so neither declines anybody.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use crate::common::household::recorded_admin;
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::config::Settings;
+use lemonfiber_core::instant::Instant;
+use lemonfiber_core::model::MemberStanding;
+use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::service::{Claimed, Dated, Declinable, Declined, Invitations, Member};
+use lemonfiber_core::stack::Source;
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_sidecar::TokenHash;
+use lemonfiber_testing::guards::{with_decline, Decline, PAGE};
+use lemonfiber_testing::media;
+
+/// The shipped stack with the decline service taken out, written under a scratch
+/// directory named for `tag`.
+fn stack_without_decline(tag: &str) -> lemonfiber_fixtures::scratch::Scratch {
+    let to = lemonfiber_fixtures::scratch::Scratch::named(&format!("undeclinable-{tag}"));
+    lemonfiber_fixtures::stack::manifest_without(&to, "decline");
+    to
+}
+
+/// The shipped stack, which runs the decline service, written under a scratch directory
+/// named for `tag`.
+fn stack_with_decline(tag: &str) -> lemonfiber_fixtures::scratch::Scratch {
+    let to = lemonfiber_fixtures::scratch::Scratch::named(&format!("declinable-{tag}"));
+    lemonfiber_fixtures::stack::manifest_into(&to);
+    to
+}
+
+/// Ana's account as the media server holds it: unclaimed, and switched off where
+/// `disabled`.
+fn ana(disabled: bool) -> Member {
+    let mut ana = media::member("9", "ana", false);
+    ana.access.disabled = disabled;
+    ana
+}
+
+/// A media server holding `members`, making Ana's account when asked to invite her,
+/// answering a switch-off with `suspending` and taking every other write, beside a
+/// request service that takes whoever it is told about.
+fn a_server_holding(members: &[Member], suspending: Answer) -> Arc<Fake> {
+    let mut routes = vec![
+        ("/auth/jellyfin", vec![Answer::reply(200, "{}")]),
+        ("/user/import-from-jellyfin", vec![Answer::reply(201, "{}")]),
+        (media::identity("suspend"), vec![suspending]),
+    ];
+    routes.extend(media::household(members, &ana(false), &[]));
+    Fake::by_path_in_turn(routes)
+}
+
+/// A media server holding nobody, which takes the account it is given.
+fn a_server_holding_nobody() -> Arc<Fake> {
+    a_server_holding(&[], media::taken())
+}
+
+/// A decline service declining an invitation on [`PAGE`].
+fn paging() -> Decline {
+    Decline::default().paging(PAGE)
+}
+
+/// A context over `stack`, with the media server moved into its plugin and up, asked
+/// over `http`, beside `decline` moved into its plugin where there is one.
+fn over(env: &Path, stack: &'static Path, http: Arc<Fake>, decline: Option<&Arc<Decline>>) -> Ctx {
+    let ctx = media::keyed_in(
+        lemonfiber_testing::a_context()
+            .over(Source::External(stack))
+            .engine(Arc::new(media::running()))
+            .clock(Arc::new(lemonfiber_adapters::System))
+            .settings(Settings {
+                env_file: Some(env.to_path_buf()),
+                household_host: Some("192.168.1.20".to_owned()),
+                ..Settings::default()
+            })
+            .build()
+            .with_http(http),
+    );
+    match decline {
+        Some(decline) => with_decline(ctx, decline),
+        None => ctx,
+    }
+}
+
+fn context(env: &Path, stack: &'static Path, decline: Option<&Arc<Decline>>) -> Ctx {
+    over(env, stack, a_server_holding_nobody(), decline)
+}
+
+/// The invitation `decline` was handed whose token is `token`'s hash, where it was handed
+/// one.
+fn handed(decline: &Decline, token: &str) -> Option<Declinable> {
+    decline.invitations().and_then(|handed| {
+        handed
+            .invitations
+            .into_iter()
+            .find(|one| one.token == TokenHash::of(token).as_str())
+    })
+}
+
+/// Whether `sent` asked the media server to switch Ana's account off.
+fn switched_ana_off(sent: &[Request]) -> bool {
+    media::asked_about(sent, "suspend").contains(&"9".to_owned())
+}
+
+async fn invited(ctx: &Ctx, confirm: bool) -> Option<lemonfiber_core::model::Invitation> {
+    match dispatch(
+        Command::Invite(Inviting {
+            name: "ana".to_owned(),
+            allowance: Allowance::default(),
+            confirm,
+        }),
+        ctx,
+    )
+    .await
+    {
+        Ok(Outcome::Invitation(invitation)) => Some(invitation),
+        _ => None,
+    }
+}
+
+fn gone(env: &Path, stack: &Path) {
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(Path::new("/")));
+    let _ = std::fs::remove_dir_all(stack);
+}
+
+/// An invitation made on a stack running the decline service carries its decline
+/// address, and the service is handed that invitation's token as a hash.
+#[tokio::test]
+async fn an_invitation_carries_the_address_that_declines_it() {
+    let env = recorded_admin("declinable");
+    let stack_dir = stack_with_decline("made");
+    let stack = stack_dir.leaked();
+    let decline = Arc::new(paging());
+    let ctx = context(&env, stack, Some(&decline));
+
+    let invitation = invited(&ctx, true).await;
+    let address = invitation.as_ref().and_then(|one| one.decline.clone());
+    let token = address
+        .as_deref()
+        .and_then(|address| address.strip_prefix("http://192.168.1.20:5056/decline/"))
+        .map(str::to_owned);
+    let record =
+        std::fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
+    gone(&env, stack);
+
+    let Some(token) = token else {
+        unreachable!("no decline address on the invitation: {invitation:?}");
+    };
+    assert_eq!(
+        token.len(),
+        32,
+        "a decline token is 128 bits, in hexadecimal"
+    );
+    let held = handed(&decline, &token);
+    assert_eq!(
+        held.as_ref()
+            .map(|one| (one.account.as_str(), one.name.as_str())),
+        Some(("9", "ana"))
+    );
+    assert!(held.as_ref().is_some_and(|one| one.lapses > one.issued));
+    assert!(decline
+        .invitations()
+        .is_some_and(|handed| handed.invitations.len() == 1));
+    assert!(
+        !record.contains(&token),
+        "the offer record holds the token itself"
+    );
+    assert!(record.contains(TokenHash::of(&token).as_str()));
+}
+
+/// A rehearsal mints no token, so it carries no decline address and hands the service
+/// nothing.
+#[tokio::test]
+async fn a_rehearsal_carries_no_decline_address() {
+    let env = recorded_admin("declinable-rehearsed");
+    let stack_dir = stack_with_decline("rehearsed");
+    let stack = stack_dir.leaked();
+    let decline = Arc::new(paging());
+    let ctx = context(&env, stack, Some(&decline));
+
+    let invitation = invited(&ctx, false).await;
+    gone(&env, stack);
+
+    assert!(invitation.is_some_and(|one| one.rehearsed && one.decline.is_none()));
+    assert!(decline.invitations().is_none());
+}
+
+/// A stack without the decline service is told about nothing to decline at.
+#[tokio::test]
+async fn without_the_decline_service_there_is_no_decline_address() {
+    let env = recorded_admin("undeclinable");
+    let stack_dir = stack_without_decline("none");
+    let stack = stack_dir.leaked();
+    let ctx = context(&env, stack, None);
+
+    let invitation = invited(&ctx, true).await;
+    gone(&env, stack);
+
+    assert!(invitation.is_some_and(|one| !one.rehearsed && one.decline.is_none()));
+}
+
+/// An offer out for ana, made an hour ago with `token`, and a decline service answering it
+/// refused that offer where `refused`.
+fn offered_and_maybe_refused(env: &Path, token: &str, refused: bool) -> Arc<Decline> {
+    let now = jiff::Timestamp::now();
+    let at = |hours: i64| {
+        now.checked_add(jiff::SignedDuration::from_hours(hours))
+            .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+            .unwrap_or_default()
+    };
+    let record = serde_json::json!({
+        "9": {"offered": at(-1), "lapses": at(47), "decline": TokenHash::of(token).as_str()}
+    });
+    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let refusals = if refused {
+        vec![Declined {
+            token: TokenHash::of(token).as_str().to_owned(),
+            account: "9".to_owned(),
+            at: 1,
+        }]
+    } else {
+        Vec::new()
+    };
+    Arc::new(paging().declining(refusals))
+}
+
+/// What the household read says ana stands as, what it found, and everything that was
+/// sent, with the media server answering a switch-off with `suspending`.
+async fn ana_stands(
+    tag: &str,
+    disabled: bool,
+    refused: bool,
+    suspending: Answer,
+) -> (
+    Option<MemberStanding>,
+    Vec<String>,
+    Vec<lemonfiber_core::ports::http::Request>,
+) {
+    ana_stands_in(tag, (disabled, refused, suspending), false).await
+}
+
+/// The same, in rehearsal where `rehearsing`.
+async fn ana_stands_in(
+    tag: &str,
+    (disabled, refused, suspending): (bool, bool, Answer),
+    rehearsing: bool,
+) -> (
+    Option<MemberStanding>,
+    Vec<String>,
+    Vec<lemonfiber_core::ports::http::Request>,
+) {
+    let env = recorded_admin(&format!("declined-{tag}"));
+    let stack_dir = stack_with_decline(&format!("declined-{tag}"));
+    let stack = stack_dir.leaked();
+    let decline = offered_and_maybe_refused(&env, "ana-token", refused);
+    let http = a_server_holding(&[ana(disabled)], suspending);
+    let ctx = over(&env, stack, http.clone(), Some(&decline));
+    let ctx = if rehearsing { ctx.rehearsing() } else { ctx };
+
+    let said = dispatch(Command::Household { member: None }, &ctx).await;
+    gone(&env, stack);
+
+    let Ok(Outcome::Household(report)) = said else {
+        return (None, Vec::new(), http.requests());
+    };
+    let standing = report
+        .members
+        .into_iter()
+        .find(|member| member.name == "ana")
+        .map(|member| member.standing);
+    (standing, report.noted, http.requests())
+}
+
+/// An invitation the person declined reads as declined, apart from one that lapsed, and
+/// nothing is written to an account the decline service already switched off.
+#[tokio::test]
+async fn a_declined_invitation_stands_as_declined() {
+    let (standing, _, sent) = ana_stands("refused", true, true, media::taken()).await;
+
+    assert_eq!(standing, Some(MemberStanding::Declined));
+    assert!(!switched_ana_off(&sent));
+}
+
+/// A refusal recorded against an account still switched on is switched off on the read.
+#[tokio::test]
+async fn a_declined_account_still_switched_on_is_switched_off() {
+    let (standing, findings, sent) = ana_stands("unenforced", false, true, media::taken()).await;
+
+    assert_eq!(standing, Some(MemberStanding::Declined));
+    assert!(switched_ana_off(&sent));
+    assert!(
+        !findings
+            .iter()
+            .any(|finding| finding.starts_with("ana declined their invitation")),
+        "{findings:?}"
+    );
+}
+
+/// A rehearsal switches nothing off: the account still stands as declined, and nothing
+/// is written to the media server.
+#[tokio::test]
+async fn a_rehearsal_switches_no_declined_account_off() {
+    let (standing, _, sent) = ana_stands_in("rehearsed", (false, true, media::taken()), true).await;
+
+    assert_eq!(standing, Some(MemberStanding::Declined));
+    assert!(!switched_ana_off(&sent));
+}
+
+/// A declined account the media server will not switch off is said among the findings,
+/// because it can still be claimed.
+#[tokio::test]
+async fn a_declined_account_that_cannot_be_switched_off_is_said() {
+    let (standing, findings, _) = ana_stands("unswitched", false, true, media::refusing()).await;
+
+    assert_eq!(standing, Some(MemberStanding::Declined));
+    assert!(
+        findings
+            .iter()
+            .any(|finding| finding.starts_with("ana declined their invitation")),
+        "{findings:?}"
+    );
+}
+
+/// Without a refusal, an offer out is an invitation, as it always was.
+#[tokio::test]
+async fn an_offer_nobody_refused_is_still_an_invitation() {
+    let (standing, _, _) = ana_stands("unrefused", false, false, media::taken()).await;
+
+    assert_eq!(standing, Some(MemberStanding::Invited));
+}
+
+/// An offer out for ana, made an hour ago with `token`, and a decline service handed it.
+fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
+    let now = jiff::Timestamp::now();
+    let at = |hours: i64| {
+        now.checked_add(jiff::SignedDuration::from_hours(hours))
+            .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+            .unwrap_or_default()
+    };
+    let record = serde_json::json!({
+        "9": {"offered": at(-1), "lapses": at(47), "decline": TokenHash::of(token).as_str()}
+    });
+    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    Arc::new(paging().handed(Invitations {
+        claimed: Claimed::HasPassword,
+        invitations: vec![Declinable {
+            token: TokenHash::of(token).as_str().to_owned(),
+            account: "9".to_owned(),
+            name: "ana".to_owned(),
+            issued: 1,
+            lapses: u64::MAX,
+            sealed: None,
+            code: false,
+        }],
+        least: None,
+    }))
+}
+
+/// Offering the same person again mints a new token, and the service stops holding the
+/// old one, so the address sent first no longer declines anything.
+#[tokio::test]
+async fn offering_again_replaces_the_token_the_first_address_carried() {
+    let env = recorded_admin("declinable-again");
+    let stack_dir = stack_with_decline("again");
+    let stack = stack_dir.leaked();
+    let decline = offered_with(&env, "first-token");
+    let ctx = over(
+        &env,
+        stack,
+        a_server_holding(&[ana(false)], media::taken()),
+        Some(&decline),
+    );
+
+    let again = invited(&ctx, true).await;
+    gone(&env, stack);
+
+    let token = again
+        .as_ref()
+        .and_then(|one| one.decline.as_deref())
+        .and_then(|address| address.rsplit('/').next())
+        .map(str::to_owned);
+    assert!(
+        again
+            .as_ref()
+            .is_some_and(|one| one.standing == lemonfiber_core::model::InvitationStanding::Waiting),
+        "{again:?}"
+    );
+    assert!(decline.invitations().is_some());
+    assert!(handed(&decline, "first-token").is_none());
+    assert!(token.is_some_and(|token| handed(&decline, &token).is_some()));
+}
+
+/// Reissuing a declined account offers it again under a new token: the invitation carries
+/// a fresh decline address, and the refusal of the old token is no longer its standing.
+#[tokio::test]
+async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
+    let env = recorded_admin("declined-reissued");
+    let stack_dir = stack_with_decline("reissued");
+    let stack = stack_dir.leaked();
+    let decline = offered_and_maybe_refused(&env, "ana-token", true);
+    let ctx = over(
+        &env,
+        stack,
+        a_server_holding(&[ana(true)], media::taken()),
+        Some(&decline),
+    );
+
+    let reissued = match dispatch(
+        Command::Reissue {
+            name: "ana".to_owned(),
+        },
+        &ctx,
+    )
+    .await
+    {
+        Ok(Outcome::Invitation(invitation)) => Some(invitation),
+        _ => None,
+    };
+    let offers: serde_json::Value = std::fs::read_to_string(env.with_file_name("invitations.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    gone(&env, stack);
+
+    let token = reissued
+        .as_ref()
+        .and_then(|one| one.decline.as_deref())
+        .and_then(|address| address.rsplit('/').next())
+        .map(str::to_owned);
+    assert!(token.is_some(), "{reissued:?}");
+    let recorded = offers.get("9").and_then(|offer| offer.get("decline"));
+    assert_eq!(
+        recorded.and_then(serde_json::Value::as_str),
+        token
+            .as_deref()
+            .map(|token| TokenHash::of(token).as_str().to_owned())
+            .as_deref()
+    );
+    assert_ne!(
+        recorded.and_then(serde_json::Value::as_str),
+        Some(TokenHash::of("ana-token").as_str())
+    );
+}
+
+/// The decline key is listed, printed on a confirmed ask, and replaced in the order that
+/// keeps a working key at every moment, all through the dispatcher.
+#[tokio::test]
+async fn the_decline_key_is_listed_shown_and_replaced() {
+    let env = recorded_admin("decline-key-credentials");
+    let stack_dir = stack_with_decline("key-credentials");
+    let stack = stack_dir.leaked();
+    let decline = Arc::new(Decline::holding("old", &[]));
+    let filed = |keys: &[&str]| media::answered(&keys);
+    let http = Fake::by_path_in_turn(vec![
+        (
+            media::serve("filed_as"),
+            vec![
+                filed(&["old"]),
+                filed(&["old", "fresh"]),
+                filed(&["old", "fresh"]),
+            ],
+        ),
+        (media::serve("mint"), vec![media::answered(&"fresh")]),
+        (media::serve("answers_to"), vec![media::taken()]),
+        (media::serve("revoke"), vec![media::taken()]),
+    ]);
+    let ctx = over(&env, stack, http.clone(), Some(&decline));
+    let asked = |asking| dispatch(Command::Credentials(asking), &ctx);
+
+    let shown = match asked(lemonfiber_core::app::Asking::Reveal {
+        credential: "Media server decline key".to_owned(),
+        confirmed: true,
+    })
+    .await
+    {
+        Ok(Outcome::Credentials(inventory)) => inventory.revealed.and_then(|one| one.value),
+        _ => None,
+    };
+    let rotated = match asked(lemonfiber_core::app::Asking::Rotate {
+        credential: "decline/jellyfin.key".to_owned(),
+        agreement: None,
+    })
+    .await
+    {
+        Ok(Outcome::Credentials(inventory)) => inventory.rotated.map(|one| one.settled),
+        _ => None,
+    };
+    gone(&env, stack);
+
+    assert_eq!(shown.as_deref(), Some("old"));
+    assert!(
+        matches!(
+            rotated,
+            Some(lemonfiber_core::credential::Settled::Replaced { .. })
+        ),
+        "{rotated:?}"
+    );
+    assert_eq!(decline.key().as_deref(), Some("fresh"));
+    assert!(http.requests().iter().any(|asked| {
+        asked.url.ends_with(media::serve("revoke"))
+            && asked.body.as_deref() == Some(r#"{"key":"old"}"#)
+    }));
+}
+
+/// The doctor reads the decline key's dates from the media server the stack runs, over its
+/// contracts, and a key used only when it was made is explained.
+#[tokio::test]
+async fn the_doctor_dates_the_decline_key_from_the_media_server() {
+    let env = recorded_admin("decline-key-doctor");
+    let stack_dir = stack_with_decline("key-doctor");
+    let stack = stack_dir.leaked();
+    let http = Fake::by_path(vec![(
+        media::serve("dated"),
+        media::answered(&[Dated {
+            created: Some(Instant::from_seconds(1_791_158_400)),
+            last_used: Some(Instant::from_seconds(1_791_158_430)),
+        }]),
+    )]);
+    let ctx = over(
+        &env,
+        stack,
+        http.clone(),
+        Some(&Arc::new(Decline::default())),
+    );
+
+    let report = lemonfiber_core::app::diagnose(
+        &ctx,
+        &lemonfiber_core::doctor::Narrowing::Check("services.decline-key".to_owned()),
+        false,
+    )
+    .await
+    .ok();
+
+    let verdict = report
+        .as_ref()
+        .and_then(|read| read.findings.first())
+        .map(|finding| &finding.verdict);
+    assert!(
+        matches!(verdict, Some(lemonfiber_core::doctor::Verdict::Pass { .. })),
+        "{verdict:?}"
+    );
+    assert!(http
+        .requests()
+        .iter()
+        .any(|asked| asked.url.ends_with(media::serve("dated"))));
+}

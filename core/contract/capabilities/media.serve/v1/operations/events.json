@@ -1,0 +1,141 @@
+{
+  "post": {
+    "operationId": "events",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "address": {
+                "description": "The port's `address`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "every": {
+                "description": "The port's `every`.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "key": {
+                "description": "The port's `key`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pin": {
+                "description": "The port's `pin`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "Heard": {
+                  "additionalProperties": false,
+                  "description": "How an adapter asked to tell the core what happened hears its upstream.",
+                  "properties": {
+                    "every": {
+                      "description": "Where it polls, every how many seconds.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "hearing": {
+                      "$ref": "#/$defs/Hearing",
+                      "description": "Push or poll."
+                    }
+                  },
+                  "required": [
+                    "hearing"
+                  ],
+                  "type": "object"
+                },
+                "Hearing": {
+                  "description": "The way an adapter hears what its upstream did.",
+                  "oneOf": [
+                    {
+                      "const": "push",
+                      "description": "The upstream's own notification connection tells it.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "poll",
+                      "description": "It reads the upstream's own history or activity, every so often.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Heard"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nullable_Heard"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 3
+  }
+}

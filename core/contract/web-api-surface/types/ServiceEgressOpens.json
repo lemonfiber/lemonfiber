@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "hosts": {
+      "type": [
+        "array[ref:ServiceEgressHost]"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "plex_link": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "settings": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

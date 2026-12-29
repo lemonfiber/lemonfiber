@@ -1,0 +1,21 @@
+{
+  "Id": "4967ded04300eee44fecd77b377b5f11",
+  "Name": "Firefly",
+  "Type": "Series",
+  "IsFolder": true,
+  "ProductionYear": 2002,
+  "ProviderIds": {
+    "Tvdb": "78874",
+    "Tmdb": "1437",
+    "Imdb": "tt0303461",
+    "TvRage": "3548"
+  },
+  "ImageTags": {
+    "Primary": "5f9b29a4b479514036646f0d44743113",
+    "Logo": "4f20464102e0984adf9219c293f1c250",
+    "Thumb": "ba392f954771aa73f8e20bba800c5726"
+  },
+  "BackdropImageTags": [
+    "d251ee433a0f236631d4e47406ad8613"
+  ]
+}

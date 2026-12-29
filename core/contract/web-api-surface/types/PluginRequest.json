@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "accept": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "headers": {
+      "type": [
+        "object{string}"
+      ],
+      "required": false
+    },
+    "method": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "varies": {
+      "type": [
+        "object{string}"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

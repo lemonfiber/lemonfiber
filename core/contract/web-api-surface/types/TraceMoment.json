@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "at": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "outcome": {
+      "type": [
+        "ref:TraceOutcome"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

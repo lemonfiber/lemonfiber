@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The public half of the key pair every wake this stack sends is signed with.",
+  "type": "object",
+  "properties": {
+    "public_key": {
+      "description": "An uncompressed P-256 point, in base64url, as a browser subscribes with it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "public_key"
+  ]
+}

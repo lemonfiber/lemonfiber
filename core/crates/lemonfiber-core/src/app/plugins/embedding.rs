@@ -1,0 +1,197 @@
+//! A plugin the bundle installs, read from the tree this build carries.
+//!
+//! Its manifest and every file of its tree are written into a checkout of their own and
+//! installed from there as any directory is, recorded as its repository at the revision
+//! the bundle pins: nothing is fetched, and nothing about it passes the gates any other
+//! install is held to.
+
+use std::path::{Path, PathBuf};
+
+use futures_util::future::BoxFuture;
+use lemonfiber_bundled::{Pinned, Stage, PINNED};
+
+use super::{fetching, Consent, Errand, Installs, Register};
+use crate::app::Ctx;
+use crate::error::{Diagnose as _, Problem};
+
+/// One part's act within a larger one, its type kept from the larger one's.
+type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
+
+/// Install the plugin `plugin` the bundle installs from the tree this build carries,
+/// answering `consent`, with no guard moved beside it: without its offer, the reading
+/// that names it.
+///
+/// # Errors
+///
+/// Every refusal an install makes.
+pub(crate) async fn from_this_build(
+    ctx: &Ctx,
+    plugin: &str,
+    consent: Consent,
+) -> Result<Installs, Box<Problem>> {
+    let ctx = ctx.clone().in_parts();
+    let asked = super::Asked::Install {
+        source: crate::plugin::Source::Name(plugin.to_owned()),
+        signers: Vec::new(),
+        consent,
+    };
+    let acting: Acting<'_> = Box::pin(super::unguarded(&ctx, &asked));
+    acting.await
+}
+
+/// Update the installed plugin `plugin` to the tree this build carries of it, answering
+/// `consent`, with no guard moved beside it: without its offer, the reading that names it.
+///
+/// # Errors
+///
+/// Every refusal an update makes.
+pub(crate) async fn updated_from_this_build(
+    ctx: &Ctx,
+    plugin: &str,
+    consent: Consent,
+) -> Result<Installs, Box<Problem>> {
+    let ctx = ctx.clone().in_parts();
+    let asked = super::Asked::Update {
+        plugin: plugin.to_owned(),
+        source: crate::plugin::Source::Name(plugin.to_owned()),
+        signers: Vec::new(),
+        consent,
+    };
+    let acting: Acting<'_> = Box::pin(super::unguarded(&ctx, &asked));
+    acting.await
+}
+
+/// What installing the plugin `plugin` the bundle installs from the tree this build
+/// carries reads as once every one of `before` is recorded beside what the record holds:
+/// the reading an install made after them meets. Nothing is acted on.
+///
+/// # Errors
+///
+/// Where the record cannot be read, and every refusal an install's reading makes.
+pub(crate) async fn read_after(
+    ctx: &Ctx,
+    plugin: &str,
+    before: &[crate::plugin::Installed],
+) -> Result<Installs, Box<Problem>> {
+    let mut held = super::read(ctx)?;
+    for one in before {
+        held.record(one.clone()).unwrap_or_default();
+    }
+    let ctx = ctx.clone().in_parts();
+    let source = crate::plugin::Source::Name(plugin.to_owned());
+    let reading = Consent::default();
+    let errand = Errand::Install { signers: &[] };
+    let acting: Acting<'_> = Box::pin(super::sourced(&ctx, held, &source, errand, &reading));
+    acting.await
+}
+
+/// The plugin of this id the bundle installs or offers, where it pins one.
+pub(super) fn pinned(id: &str) -> Option<&'static Pinned> {
+    installed_among(PINNED, id)
+}
+
+/// The plugin of this id among `pins` installed through the plugin path: a part pinned as
+/// installed, or a plugin the bundle offers.
+fn installed_among<'a>(pins: &'a [Pinned], id: &str) -> Option<&'a Pinned> {
+    pins.iter().find(|one| {
+        one.first_party.plugin == id && matches!(one.stage, Some(Stage::Installed | Stage::Offered))
+    })
+}
+
+/// Carry an errand out over `pinned`'s tree, written where a fetch would have checked it
+/// out and removed again afterwards.
+///
+/// # Errors
+///
+/// Where there is nowhere to write it or it cannot be written, and every refusal the
+/// errand makes over a directory.
+pub(super) async fn embedded(
+    ctx: &Ctx,
+    held: Register,
+    pinned: &Pinned,
+    errand: Errand<'_>,
+    consent: &Consent,
+) -> Result<Installs, Box<Problem>> {
+    let Some(into) = fetching::checkout(ctx, pinned.revision) else {
+        return Err(Box::new(crate::config::store::Failure::Nowhere.problem()));
+    };
+    let outermost = outermost_missing(&into);
+    if let Err(why) = written(&into, pinned) {
+        taken_away(&into, &outermost);
+        return Err(Box::new(fetching::unfetched(
+            pinned.origin,
+            &why.to_string(),
+        )));
+    }
+    let keys: Vec<crate::plugin::Keyed> = pinned.keys.iter().map(keyed).collect();
+    let from = fetching::Fetched {
+        url: pinned.origin,
+        commit: pinned.revision,
+        vouched: None,
+        pinned: Some(keys.as_slice()),
+    };
+    let result = super::carried(ctx, held, &into, Some(&from), errand, consent).await;
+    taken_away(&into, &outermost);
+    result
+}
+
+/// One key the bundle's pin names, as an install checks an image against it.
+fn keyed(key: &lemonfiber_bundled::Key) -> crate::plugin::Keyed {
+    let signer = match key.signer {
+        lemonfiber_bundled::Signer::Pem(pem) => crate::plugin::Signer::Pem {
+            pem: pem.to_owned(),
+        },
+        lemonfiber_bundled::Signer::Identity {
+            issuer,
+            subject,
+            repository,
+        } => crate::plugin::Signer::Identity {
+            issuer: issuer.to_owned(),
+            subject: subject.to_owned(),
+            repository: repository.to_owned(),
+        },
+    };
+    crate::plugin::Keyed {
+        service: key.service.to_owned(),
+        signer,
+    }
+}
+
+/// The outermost directory on the way to `into` that is not there yet.
+fn outermost_missing(into: &Path) -> PathBuf {
+    into.ancestors()
+        .take_while(|dir| !dir.exists())
+        .last()
+        .unwrap_or(into)
+        .to_path_buf()
+}
+
+/// `into` taken away, and each directory above it up to `outermost` the errand made,
+/// where nothing else was written into it since.
+fn taken_away(into: &Path, outermost: &Path) {
+    let _ = std::fs::remove_dir_all(into);
+    for dir in into
+        .ancestors()
+        .skip(1)
+        .take_while(|dir| dir.starts_with(outermost))
+    {
+        if std::fs::remove_dir(dir).is_err() {
+            break;
+        }
+    }
+}
+
+/// `pinned`'s manifest and tree, written into `into` made fresh.
+fn written(into: &std::path::Path, pinned: &Pinned) -> std::io::Result<()> {
+    fetching::made_fresh(into)?;
+    std::fs::write(into.join(lemonfiber_bundle::MANIFEST), pinned.copy)?;
+    for (path, bytes) in pinned.files {
+        let at = into.join(path);
+        std::fs::create_dir_all(at.parent().unwrap_or(into))?;
+        std::fs::write(at, bytes)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

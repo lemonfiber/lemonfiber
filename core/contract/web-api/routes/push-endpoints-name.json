@@ -1,0 +1,10 @@
+[
+  {
+    "method": "DELETE",
+    "path": "/api/push-endpoints/{name}",
+    "body": true,
+    "kinds": [
+      "push-endpoints"
+    ]
+  }
+]

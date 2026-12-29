@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "challenge": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "expires": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

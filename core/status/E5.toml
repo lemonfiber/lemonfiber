@@ -1,0 +1,19 @@
+# One row per requirement this repository has worked on; read by spec's
+# status_check.py and the release gate.
+
+requirement = [
+  { id = "E5-R1", state = "done", evidence = ["cliff.toml", ".github/workflows/release-changelog.yml"] },
+  { id = "E5-R2", state = "done", evidence = ["cliff.toml", ".github/workflows/release-changelog.yml", "scripts/the_record_a_release_leaves.py::Nothing that has not shipped reaches the record, and every tag that has does.", ".github/workflows/build.yml::the_record_a_release_leaves.py --self-test", "cliff.toml::filter_unconventional = false"], landed = "433fdb834b23" },
+  { id = "E5-R3", state = "done", evidence = ["scripts/the_requirements_an_entry_names.py"] },
+  { id = "E5-R4", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "cliff.toml", ".github/workflows/release-changelog.yml"] },
+  { id = "E5-R5", state = "done", evidence = ["cliff.toml", "scripts/the_record_a_release_leaves.py"] },
+  { id = "E5-R6", state = "done", evidence = ["crates/lemonfiber/src/render/self_update.rs", "crates/lemonfiber/src/render/update.rs", "crates/lemonfiber-core/src/self_update/offered.rs", "crates/lemonfiber-core/src/changelog.rs"] },
+  { id = "E5-R7", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "cliff.toml", ".github/workflows/release-changelog.yml"] },
+  { id = "E5-R8", state = "done", evidence = [".github/workflows/release-withdraw.yml"] },
+  { id = "E5-R9", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "cliff.toml", ".github/workflows/release-changelog.yml"] },
+  { id = "E5-R10", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "cliff.toml", ".github/workflows/release-changelog.yml"] },
+  { id = "E5-R11", state = "done", evidence = ["crates/lemonfiber-core/src/changelog.rs", "reference/changelog/", "scripts/the_record_a_release_leaves.py", ".github/workflows/build.yml"] },
+  { id = "E5-R12", state = "done", evidence = [".github/workflows/release-changelog.yml", "scripts/the_record_a_release_leaves.py"] },
+  { id = "E5-R13", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", ".github/workflows/release-changelog.yml", ".github/workflows/build.yml"] },
+  { id = "E5-R14", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "crates/lemonfiber-core/src/changelog.rs", "crates/lemonfiber-core/src/changelog/tests.rs::a_releases_notices_are_read_and_one_without_any_holds_none", "crates/lemonfiber/src/render/changelog.rs", "crates/lemonfiber/src/render/changelog/tests.rs::what_somebody_has_to_do_is_said_above_what_changed"] },
+]

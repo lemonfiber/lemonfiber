@@ -1,0 +1,250 @@
+{
+  "post": {
+    "operationId": "matches",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "CrossSeedLink": {
+                  "description": "How a link was formed.",
+                  "oneOf": [
+                    {
+                      "const": "hardlink",
+                      "description": "A hardlink, sharing the source's inode.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "symlink",
+                      "description": "A symlink, where a hardlink could not form.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "CrossSeedMatch": {
+                  "additionalProperties": false,
+                  "description": "One match a pass decided.",
+                  "properties": {
+                    "decision": {
+                      "$ref": "#/$defs/MatchDecision",
+                      "description": "What was decided."
+                    },
+                    "tracker": {
+                      "description": "The tracker the match is on.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracker",
+                    "decision"
+                  ],
+                  "type": "object"
+                },
+                "MatchDecision": {
+                  "description": "What a pass decided for one match.",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "Added to the torrent client, seeding from the files on disk.",
+                      "properties": {
+                        "kind": {
+                          "$ref": "#/$defs/CrossSeedLink",
+                          "description": "How."
+                        },
+                        "link": {
+                          "description": "The link it formed.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "const": "added",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "link",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "What a dry run would add.",
+                      "properties": {
+                        "state": {
+                          "const": "would-add",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "The layout differs, as an enclosing folder on one side only does.",
+                      "properties": {
+                        "difference": {
+                          "description": "The difference, in the tool's words.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "const": "near-miss",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "difference"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "Only part of the data matches.",
+                      "properties": {
+                        "missing": {
+                          "description": "Each piece the household does not hold.",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "const": "partial",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "missing"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "Left alone.",
+                      "properties": {
+                        "state": {
+                          "const": "skipped",
+                          "type": "string"
+                        },
+                        "why": {
+                          "description": "The exclusion, or the tracker it already seeds on, in the tool's words.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "why"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "Refused, because the source and the link are not on one filesystem.",
+                      "properties": {
+                        "link": {
+                          "description": "Where the link would have formed.",
+                          "type": "string"
+                        },
+                        "source": {
+                          "description": "The source.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "const": "refused",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "source",
+                        "link"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "MatchedItem": {
+                  "additionalProperties": false,
+                  "description": "One local item a pass matched, and each match.",
+                  "properties": {
+                    "item": {
+                      "description": "The item, as the torrent client names it.",
+                      "type": "string"
+                    },
+                    "matches": {
+                      "description": "Each match.",
+                      "items": {
+                        "$ref": "#/$defs/CrossSeedMatch"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "matches"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/MatchedItem"
+              },
+              "title": "Array_of_MatchedItem",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "day": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "plays": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "seconds": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,71 @@
+{
+  "fields": {
+    "channels": {
+      "type": [
+        "array[ref:AnnounceChannel]"
+      ],
+      "required": true
+    },
+    "destinations": {
+      "type": [
+        "array[ref:AnnounceDestination]"
+      ],
+      "required": true
+    },
+    "filters": {
+      "type": [
+        "array[ref:FilterRead]"
+      ],
+      "required": true
+    },
+    "held": {
+      "type": [
+        "array[ref:HeldMatch]"
+      ],
+      "required": true
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "reloaded": {
+      "type": [
+        "anyOf(null,ref:Reloaded)"
+      ],
+      "required": false
+    },
+    "replayed": {
+      "type": [
+        "anyOf(null,ref:Replayed)"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "ref:AnnounceState"
+      ],
+      "required": true
+    },
+    "unparsed": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "watcher": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One provider a subtitle finder offers, and whether it is in use.",
+  "type": "object",
+  "properties": {
+    "account": {
+      "description": "Whether it needs an account.",
+      "type": "boolean"
+    },
+    "in_use": {
+      "description": "Whether the finder uses it.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "Its name, as the finder names it.",
+      "type": "string"
+    },
+    "paid": {
+      "description": "Whether it needs a paid tier.",
+      "type": "boolean"
+    },
+    "state": {
+      "description": "Where it stands.",
+      "$ref": "SubtitleProviderState.json"
+    }
+  },
+  "required": [
+    "name",
+    "paid",
+    "account",
+    "state",
+    "in_use"
+  ]
+}

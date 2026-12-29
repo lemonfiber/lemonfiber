@@ -1,0 +1,215 @@
+{
+  "api_version": 1,
+  "data": {
+    "services": [
+      {
+        "digest": "sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3",
+        "id": "audiobookshelf",
+        "image": "ghcr.io/advplyr/audiobookshelf",
+        "license": "GPL-3.0-only",
+        "name": "Audiobookshelf",
+        "pinned": "2.38.0",
+        "upstream": "https://github.com/advplyr/audiobookshelf"
+      },
+      {
+        "digest": "sha256:c1673816321156b904af9b7e6415ea547ae9622e4acc375358f1e1eb9ed1e904",
+        "id": "bazarr",
+        "image": "lscr.io/linuxserver/bazarr",
+        "license": "GPL-3.0-only",
+        "name": "Bazarr",
+        "pinned": "v1.6.2-ls367",
+        "upstream": "https://github.com/morpheus65535/bazarr"
+      },
+      {
+        "digest": "sha256:c22516f3ebe69239c09021cc232765944737dfd1c5c77fa18a2213a87d65ddb9",
+        "id": "bindery",
+        "image": "ghcr.io/vavallee/bindery",
+        "license": "MIT",
+        "name": "Bindery",
+        "pinned": "v1.51.1",
+        "upstream": "https://github.com/vavallee/bindery"
+      },
+      {
+        "digest": "sha256:6fb83b5215f34ce6c48d81bc4b42f2ca973343b5a330c46463f470e189bbc147",
+        "id": "caddy",
+        "image": "ghcr.io/lemonfiber/caddy",
+        "license": "Apache-2.0",
+        "name": "Caddy",
+        "pinned": "main-7e36d4e7166c",
+        "upstream": "https://github.com/caddyserver/caddy"
+      },
+      {
+        "digest": "sha256:577e846f104fd21453ef306eefb4a95dd95b3b9ddd2463a150944494284da0fd",
+        "id": "calibre-web-automated",
+        "image": "crocodilestick/calibre-web-automated",
+        "license": "GPL-3.0-only",
+        "name": "Calibre-Web-Automated",
+        "pinned": "V3.1.4",
+        "upstream": "https://github.com/crocodilestick/Calibre-Web-Automated"
+      },
+      {
+        "digest": "sha256:f6917a66b84c16bca67dea67758a0b37b0673715b2915c438fbcfc219cecc355",
+        "id": "decline",
+        "image": "ghcr.io/lemonfiber/decline",
+        "license": "Hippocratic-3.0",
+        "name": "Decline service",
+        "pinned": "0.18.0",
+        "upstream": "https://github.com/lemonfiber/lemonfiber-decline"
+      },
+      {
+        "digest": "sha256:9c6fd9254c40925d0f91104e745002fb4c2e1c58b8c72983f9ae59f7a7113b05",
+        "id": "door",
+        "image": "ghcr.io/lemonfiber/door",
+        "license": "Hippocratic-3.0",
+        "name": "Door",
+        "pinned": "main-5662bbfae875",
+        "upstream": "https://github.com/lemonfiber/lemonfiber-door"
+      },
+      {
+        "digest": "sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767",
+        "id": "flaresolverr",
+        "image": "ghcr.io/flaresolverr/flaresolverr",
+        "license": "MIT",
+        "name": "FlareSolverr",
+        "pinned": "v3.5.2",
+        "upstream": "https://github.com/FlareSolverr/FlareSolverr"
+      },
+      {
+        "digest": "sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027",
+        "id": "gluetun",
+        "image": "qmcgaw/gluetun",
+        "license": "MIT",
+        "name": "Gluetun",
+        "pinned": "v3.41.3",
+        "upstream": "https://github.com/qdm12/gluetun"
+      },
+      {
+        "digest": "sha256:a0b71c8e757298d02560186bab9fbe3fc2d375c523a62cc1019177b37e48aa28",
+        "id": "homepage",
+        "image": "ghcr.io/gethomepage/homepage",
+        "license": "GPL-3.0-only",
+        "name": "Homepage",
+        "pinned": "v1.13.2",
+        "upstream": "https://github.com/gethomepage/homepage"
+      },
+      {
+        "digest": "sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+        "id": "jellyfin",
+        "image": "docker.io/jellyfin/jellyfin",
+        "license": "GPL-2.0-only",
+        "name": "Jellyfin",
+        "pinned": "10.11.11",
+        "upstream": "https://github.com/jellyfin/jellyfin"
+      },
+      {
+        "digest": "sha256:8fb40ada166dd1880cb1b166df5bcbb081107523f20ab60df05c313e2052a467",
+        "id": "lidarr",
+        "image": "lscr.io/linuxserver/lidarr",
+        "license": "GPL-3.0-only",
+        "name": "Lidarr",
+        "pinned": "3.1.6.5079-ls49",
+        "upstream": "https://github.com/Lidarr/Lidarr"
+      },
+      {
+        "digest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+        "id": "navidrome",
+        "image": "ghcr.io/navidrome/navidrome",
+        "license": "GPL-3.0-only",
+        "name": "Navidrome",
+        "pinned": "0.64.2",
+        "upstream": "https://github.com/navidrome/navidrome"
+      },
+      {
+        "digest": "sha256:3cdcea6fc97861bb30ef2551884f1c371e08a884c2f75230c7a3a2e14c5f0516",
+        "id": "nzbhydra2",
+        "image": "lscr.io/linuxserver/nzbhydra2",
+        "license": "Apache-2.0",
+        "name": "NZBHydra2",
+        "pinned": "v8.9.0-ls104",
+        "upstream": "https://github.com/theotherp/nzbhydra2"
+      },
+      {
+        "digest": "sha256:6660787a99b2e58203539583663c973b48979fc00ff2cb78dc0ea17429e1f6ef",
+        "id": "prowlarr",
+        "image": "lscr.io/linuxserver/prowlarr",
+        "license": "GPL-3.0-only",
+        "name": "Prowlarr",
+        "pinned": "2.7.0.5723-ls168",
+        "upstream": "https://github.com/Prowlarr/Prowlarr"
+      },
+      {
+        "digest": "sha256:1fa2f9692501f27ce51c4fffd771d63ec38f1163cb648941c324344b7c5a3915",
+        "id": "qbittorrent",
+        "image": "lscr.io/linuxserver/qbittorrent",
+        "license": "GPL-2.0-only",
+        "name": "qBittorrent",
+        "pinned": "5.3.1_v2.1.3-ls490",
+        "upstream": "https://github.com/qbittorrent/qBittorrent"
+      },
+      {
+        "digest": "sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7",
+        "id": "radarr",
+        "image": "lscr.io/linuxserver/radarr",
+        "license": "GPL-3.0-only",
+        "name": "Radarr",
+        "pinned": "7.0.3.10918-ls328",
+        "upstream": "https://github.com/Radarr/Radarr"
+      },
+      {
+        "digest": "sha256:9c6c74d52cfc6f740a5a3624aa83867e171bb70b90453ddb7a4048b8c80445f9",
+        "id": "recyclarr",
+        "image": "ghcr.io/recyclarr/recyclarr",
+        "license": "MIT",
+        "name": "Recyclarr",
+        "pinned": "8.7.3",
+        "upstream": "https://github.com/recyclarr/recyclarr"
+      },
+      {
+        "digest": "sha256:8ef423c1facde744ec330edce9bebe4c3eede10c4824f103a5a22b685b6286c1",
+        "id": "request-gate",
+        "image": "ghcr.io/lemonfiber/request-gate",
+        "license": "Hippocratic-3.0",
+        "name": "Request gate",
+        "pinned": "0.18.0",
+        "upstream": "https://github.com/lemonfiber/lemonfiber-request-gate"
+      },
+      {
+        "digest": "sha256:374051b90f64d107f8658dcd9b9065c28826afe14562647214f45057e119fc04",
+        "id": "sabnzbd",
+        "image": "lscr.io/linuxserver/sabnzbd",
+        "license": "GPL-2.0-only",
+        "name": "SABnzbd",
+        "pinned": "4.5.5-ls250",
+        "upstream": "https://github.com/sabnzbd/sabnzbd"
+      },
+      {
+        "digest": "sha256:27602401178d54f1964442287b9f23f67a3fa2252645ee8065839ea1c3f69e45",
+        "id": "seerr",
+        "image": "ghcr.io/seerr-team/seerr",
+        "license": "MIT",
+        "name": "Seerr",
+        "pinned": "v3.5.0",
+        "upstream": "https://github.com/seerr-team/seerr"
+      },
+      {
+        "digest": "sha256:dffc730adcb8b4f4342792fbb27fcad9c62fb8660523f2aeb082416980d7fe0c",
+        "id": "sonarr",
+        "image": "lscr.io/linuxserver/sonarr",
+        "license": "GPL-3.0-only",
+        "name": "Sonarr",
+        "pinned": "4.0.20.3014-ls327",
+        "upstream": "https://github.com/Sonarr/Sonarr"
+      },
+      {
+        "digest": "sha256:724c702e81727e3d90c42cf2b3d900674203906a6d135ba07416c9a3f9f67fbb",
+        "id": "unpackerr",
+        "image": "ghcr.io/hotio/unpackerr",
+        "license": "MIT",
+        "name": "Unpackerr",
+        "pinned": "release-0.15.2",
+        "upstream": "https://github.com/Unpackerr/unpackerr"
+      }
+    ]
+  },
+  "kind": "provenance"
+}

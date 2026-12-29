@@ -1,0 +1,56 @@
+codes! {
+    /// Raised when a service is not answering yet.
+    SERVICE_UNAVAILABLE = "SEED-1" {
+        severity: Warning,
+        status: 500,
+        since: "0.1.0",
+        meaning: "A service was not answering yet, so it was skipped. Nothing was changed for \
+            it.",
+        remedy: "Wait for it to finish starting, then run lemonfiber seed again.",
+        household: fault,
+    }
+    /// Raised when a service rejects the credential lemonfiber holds.
+    SERVICE_UNAUTHORISED = "SEED-2" {
+        severity: Error,
+        status: 500,
+        since: "0.1.0",
+        meaning: "A service rejected the credential lemonfiber holds, usually because it was \
+            changed in the service's own interface.",
+        remedy: "Have lemonfiber re-read the service's credential with lemonfiber doctor \
+            --fix.",
+        household: fault,
+    }
+    /// Raised when a service answers with something unusable.
+    SERVICE_REFUSED = "SEED-3" {
+        severity: Error,
+        status: 500,
+        since: "0.1.0",
+        meaning: "A service answered in a way lemonfiber does not recognise, so it will not \
+            guess at what would fix it.",
+        remedy: "Nothing is known to fix this. Send a [support \
+            bundle](https://lemonfiber.app/docs/fixing/the-support-bundle); the service's own \
+            words are attached to the message.",
+        household: fault,
+    }
+    /// Raised when a service answers that it does not offer what was asked.
+    SERVICE_UNSUPPORTED = "SEED-4" {
+        severity: Error,
+        status: 500,
+        since: "0.4.0",
+        meaning: "A service answered that it does not offer what was asked: it speaks a release \
+            this build does not, or cannot do this at all. Nothing was changed for it.",
+        remedy: "Where the service's release is the cause, match it to the version lemonfiber \
+            supports or update lemonfiber, then run lemonfiber seed again.",
+        household: fault,
+    }
+    /// Raised when a service refuses what was asked because it never does what was asked.
+    SERVICE_DISALLOWED = "SEED-5" {
+        severity: Error,
+        status: 500,
+        since: "0.18.0",
+        meaning: "A service answered that what was asked is something it never does, so \
+            asking again would be refused the same way. Nothing failed on its side.",
+        remedy: "Ask it for something it does.",
+        household: fault,
+    }
+}

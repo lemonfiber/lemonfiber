@@ -1,0 +1,94 @@
+{
+  "recorded_from": "docker.io/emby/embyserver@sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09",
+  "note": "What a guard in front of Emby enforces and where it serves each item, answered without asking Emby. The guard asks the adapter about each item, and the adapter asks Emby with the member's own token. The stream and the browser's playlist carry a fresh play session for each play, which Emby writes into every segment it lists.",
+  "request": {"method": "POST", "path": "/lemonfiber/media.serve/v1/declared", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "json": {
+      "bytes": [
+        {
+          "exempt": [],
+          "item": "(?i)^(?:mediasource_)?[0-9]{1,19}$",
+          "naming": [
+            {"held": "refused", "parameter": "ItemId"},
+            {"held": "refused", "parameter": "LiveStreamId"},
+            {
+              "held": {
+                "asked": {"shape": "(?i)^(?:mediasource_)?[0-9]{1,19}$"}
+              },
+              "parameter": "MediaSourceId"
+            }
+          ],
+          "pattern": "(?i)^(?:/emby|/mediabrowser)?/(?:Videos|Items)/[^/]+/(?P<item>[^/]+)/Subtitles(?:/|$)",
+          "space": "item"
+        },
+        {
+          "exempt": ["(?i)^(?:/emby|/mediabrowser)?/Videos/(?:ActiveEncodings|MergeVersions)(?:/|$)"],
+          "item": "^[0-9]{1,19}$",
+          "naming": [
+            {"held": "refused", "parameter": "ItemId"},
+            {"held": "refused", "parameter": "LiveStreamId"},
+            {
+              "held": {
+                "asked": {"shape": "(?i)^(?:mediasource_)?[0-9]{1,19}$"}
+              },
+              "parameter": "MediaSourceId"
+            }
+          ],
+          "pattern": "(?i)^(?:/emby|/mediabrowser)?/(?:Videos|Audio|LiveTv/LiveRecordings)/(?P<item>[^/]+)(?:/|$)",
+          "space": "item"
+        },
+        {
+          "exempt": [],
+          "item": "^[0-9]{1,19}$",
+          "naming": [
+            {"held": "refused", "parameter": "ItemId"},
+            {"held": "refused", "parameter": "LiveStreamId"},
+            {
+              "held": {
+                "asked": {"shape": "(?i)^(?:mediasource_)?[0-9]{1,19}$"}
+              },
+              "parameter": "MediaSourceId"
+            }
+          ],
+          "pattern": "(?i)^(?:/emby|/mediabrowser)?/Items/(?P<item>[^/]+)/(?:Images|Download|File|ThumbnailSet)(?:/|$)",
+          "space": "item"
+        }
+      ],
+      "live": [
+        {"pattern": "(?i)^(?:/emby|/mediabrowser)?/LiveTv/LiveStreamFiles/(?P<stream>[^/]+)/(?:stream\\.|hls/)", "stream": "^[0-9a-f]{32}$"}
+      ],
+      "locations": {"backdrop": "{base}/Items/{item}/Images/Backdrop", "playlist": "{base}/Videos/{item}/master.m3u8?MediaSourceId=mediasource_{item}&PlaySessionId={play}&VideoCodec=h264&AudioCodec=aac,mp3,ac3,eac3", "poster": "{base}/Items/{item}/Images/Primary", "stream": "{base}/Videos/{item}/master.m3u8?MediaSourceId=mediasource_{item}&PlaySessionId={play}&VideoCodec=h264&AudioCodec=aac,mp3,ac3,eac3"},
+      "ports": {"encrypted": 8920, "internal_tls": 8920, "upstream": 8096},
+      "question": {
+        "answers": {
+          "may": [
+            {"from": 204, "to": 204}
+          ],
+          "may_not": [
+            {"from": 404, "to": 404}
+          ],
+          "no_session": [
+            {"from": 401, "to": 401}
+          ],
+          "not_from_there": [
+            {"from": 403, "to": 403}
+          ]
+        },
+        "method": "get",
+        "path": "/lemonfiber/media.serve/v1/may?space={space}&item={item}",
+        "to": "adapter"
+      },
+      "refused": ["(?i)^(?:/emby|/mediabrowser)?/(?:Artists|Genres|GameGenres|MusicGenres|Persons|Studios)/[^/]+/Images(?:/|$)", "(?i)^(?:/emby|/mediabrowser)?/Sync/JobItems/[^/]+/(?:File|AdditionalFiles)(?:/|$)", "(?i)^(?:/emby|/mediabrowser)?/Startup(?:/|$)"],
+      "token": {
+        "headers": ["X-MediaBrowser-Token"],
+        "parameters": ["api_key", "X-Emby-Token"],
+        "presented": {
+          "header": {"name": "X-Emby-Token", "value": "{token}"}
+        },
+        "shape": "^[0-9a-f]{32}$"
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "method": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "native": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "to": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

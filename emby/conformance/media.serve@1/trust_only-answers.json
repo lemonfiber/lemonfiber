@@ -1,0 +1,10 @@
+{
+  "recorded_from": "docker.io/emby/embyserver@sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09",
+  "note": "Emby holds no list of addresses trusted to name the client, only which kinds of address it believes, so the adapter answers unsupported and the core never relies on it.",
+  "request": {"method": "POST", "path": "/lemonfiber/media.serve/v1/trust_only", "accept": "application/json"},
+  "response": {
+    "status": 500,
+    "headers": {"content-type": "application/problem+json"},
+    "json": {"detail": "Emby holds no list of addresses trusted to name the client, only which kinds of address it believes", "type": "unsupported"}
+  }
+}

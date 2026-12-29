@@ -1,0 +1,104 @@
+{
+  "fields": {
+    "credential": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "cure": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "detail": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "left": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "ours": {
+      "type": [
+        "null|string",
+        "string"
+      ],
+      "required": false
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "reason": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"adopted\"",
+        "const:\"already-wired\"",
+        "const:\"conflicted\"",
+        "const:\"drifted\"",
+        "const:\"failed\"",
+        "const:\"kept\"",
+        "const:\"not-granted\"",
+        "const:\"observed\"",
+        "const:\"refused\"",
+        "const:\"restarted\"",
+        "const:\"skipped\"",
+        "const:\"stale\"",
+        "const:\"taken-back\"",
+        "const:\"unmanaged\"",
+        "const:\"unmatched\"",
+        "const:\"wired\"",
+        "const:\"would-adopt\"",
+        "const:\"would-take-back\"",
+        "const:\"would-wire\""
+      ],
+      "required": true
+    },
+    "yours": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": [
+    "\"adopted\"",
+    "\"already-wired\"",
+    "\"conflicted\"",
+    "\"drifted\"",
+    "\"failed\"",
+    "\"kept\"",
+    "\"not-granted\"",
+    "\"observed\"",
+    "\"refused\"",
+    "\"restarted\"",
+    "\"skipped\"",
+    "\"stale\"",
+    "\"taken-back\"",
+    "\"unmanaged\"",
+    "\"unmatched\"",
+    "\"wired\"",
+    "\"would-adopt\"",
+    "\"would-take-back\"",
+    "\"would-wire\""
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How a release's total stands against the profile it answers.",
+  "oneOf": [
+    {
+      "description": "Below the profile's minimum: the curator does not take it.",
+      "type": "string",
+      "const": "below-minimum"
+    },
+    {
+      "description": "At or past the minimum and short of the cutoff: taken, and upgraded past.",
+      "type": "string",
+      "const": "taken"
+    },
+    {
+      "description": "At or past the cutoff: taken, and nothing upgrades it.",
+      "type": "string",
+      "const": "at-cutoff"
+    },
+    {
+      "description": "The curator parses it as nothing it holds, so no profile scores it.",
+      "type": "string",
+      "const": "unprofiled"
+    },
+    {
+      "description": "The curator could not be asked.",
+      "type": "string",
+      "const": "unknown"
+    }
+  ]
+}

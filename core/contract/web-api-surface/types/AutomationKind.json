@@ -1,0 +1,11 @@
+{
+  "fields": {},
+  "variants": [
+    "\"announce\"",
+    "\"cleanup\"",
+    "\"cross-seed\"",
+    "\"metrics\"",
+    "\"playback-stats\"",
+    "\"quality-sync\""
+  ]
+}

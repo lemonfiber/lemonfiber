@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "item": {
+      "type": [
+        "ref:SubtitledItem"
+      ],
+      "required": true
+    },
+    "outcome": {
+      "type": [
+        "ref:FetchOutcome"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

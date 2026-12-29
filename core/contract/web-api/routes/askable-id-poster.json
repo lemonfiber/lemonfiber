@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/askable/{id}/poster",
+    "body": false,
+    "kinds": []
+  }
+]

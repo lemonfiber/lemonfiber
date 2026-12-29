@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What signing out came to.",
+  "type": "object",
+  "properties": {
+    "ended": {
+      "description": "Whether a session this run held was ended.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ended"
+  ]
+}

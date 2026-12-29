@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "address": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "expires": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "fingerprint": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "stack": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

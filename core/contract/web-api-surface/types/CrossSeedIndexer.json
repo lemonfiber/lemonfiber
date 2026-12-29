@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "answered": {
+      "type": [
+        "ref:IndexerAnswered"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/migration",
+    "body": false,
+    "kinds": [
+      "migration"
+    ]
+  }
+]

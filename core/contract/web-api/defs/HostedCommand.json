@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One long-running command, and what stands between it and this machine.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "description": "How it is typed in a terminal, which is what hosting installs.",
+      "type": "string"
+    },
+    "definition": {
+      "description": "The service definition installed for it, where there is one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "forms": {
+      "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "guarantees": {
+      "description": "What it does for as long as it runs, in one sentence.",
+      "type": "string"
+    },
+    "missing": {
+      "description": "The program the definition names, where nothing is there any more.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "lemonfiber's own name for it.",
+      "type": "string"
+    },
+    "output": {
+      "description": "Where a hosted run writes the words it would have said on a terminal.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runs": {
+      "description": "The whole command line that definition runs.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "standing": {
+      "description": "What stands between it and the machine.",
+      "$ref": "Hosting.json"
+    },
+    "takes_forms": {
+      "description": "Whether it is installed with the forms it is to watch over, whether or not it is\ninstalled now.",
+      "type": "boolean"
+    },
+    "wakes": {
+      "description": "How it wakes, for an installed command that wakes on a rhythm.",
+      "anyOf": [
+        {
+          "$ref": "HostedWakes.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "guarantees",
+    "command",
+    "standing",
+    "takes_forms"
+  ]
+}

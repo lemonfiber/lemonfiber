@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A change to one or more settings, made in one act.",
+  "type": "object",
+  "properties": {
+    "agreement": {
+      "description": "What this reading names itself, part by part.",
+      "type": "string"
+    },
+    "applied": {
+      "description": "Whether it was written.",
+      "type": "boolean"
+    },
+    "claimed": {
+      "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
+      "type": "array",
+      "items": {
+        "$ref": "Wiring.json"
+      }
+    },
+    "deferred": {
+      "description": "Every service held back that the change releases while no running form holds it,\nwhich the next start of a form holding it starts.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "proved": {
+      "description": "Each proof owed a service it starts, with what asking it came to.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginProving.json"
+      }
+    },
+    "regenerates": {
+      "description": "Every service whose entry the change regenerates.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "restarts": {
+      "description": "Every running service the change restarts.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "settings": {
+      "description": "Each setting the act moves, in name order.",
+      "type": "array",
+      "items": {
+        "$ref": "SettingMove.json"
+      }
+    },
+    "starts": {
+      "description": "Every service held back that the change starts, having given the last thing it\nwaited for.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stopped": {
+      "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unasked": {
+      "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unchecked": {
+      "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unchecked.json"
+      }
+    },
+    "unrestarted": {
+      "description": "Why the services it restarts were not restarted, where they were not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unstopped": {
+      "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unstopped.json"
+      }
+    },
+    "waiting": {
+      "description": "The services held back once the change is made, each with what it waits for.",
+      "type": "array",
+      "items": {
+        "$ref": "Waiting.json"
+      }
+    }
+  },
+  "required": [
+    "settings",
+    "regenerates",
+    "restarts",
+    "starts",
+    "applied",
+    "agreement",
+    "waiting",
+    "proved",
+    "stopped",
+    "unstopped"
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "fields": {
+    "applied": {
+      "type": [
+        "array[ref:UpdateApplied]"
+      ],
+      "required": true
+    },
+    "backs_up": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "backup": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "changelog": {
+      "type": [
+        "ref:Notes"
+      ],
+      "required": true
+    },
+    "changes": {
+      "type": [
+        "array[ref:UpdateChange]"
+      ],
+      "required": true
+    },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
+    "confirmed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "guards": {
+      "type": [
+        "array[ref:StackMoveTaken]"
+      ],
+      "required": false
+    },
+    "halted": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "held": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "in_flight": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "interrupted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "interrupts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "left_stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "moved": {
+      "type": [
+        "array[ref:StackMoveTaken]"
+      ],
+      "required": false
+    },
+    "moves": {
+      "type": [
+        "array[ref:MoveOffered]"
+      ],
+      "required": false
+    },
+    "offer": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
+    "proxy": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "pulled_into": {
+      "type": [
+        "anyOf(null,ref:Room)"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "stack_edits": {
+      "type": [
+        "array[ref:StackEdit]"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:UpdateState"
+      ],
+      "required": true
+    },
+    "stayed_down": {
+      "type": [
+        "array[ref:SubstitutionUnran]"
+      ],
+      "required": false
+    },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
+    "unclaimed": {
+      "type": [
+        "array[ref:Unclaimed]"
+      ],
+      "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
+    },
+    "unvetted": {
+      "type": [
+        "anyOf(null,ref:Unvetted)"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

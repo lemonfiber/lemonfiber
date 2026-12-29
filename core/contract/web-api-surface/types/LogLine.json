@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "level": {
+      "type": [
+        "anyOf(null,ref:LogLevel)"
+      ],
+      "required": false
+    },
+    "line": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "stamped": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "stream": {
+      "type": [
+        "ref:Stream"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

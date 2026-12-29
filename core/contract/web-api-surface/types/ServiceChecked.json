@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "command": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "start_s": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

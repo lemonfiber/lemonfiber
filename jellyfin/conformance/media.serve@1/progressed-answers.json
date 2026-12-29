@@ -1,0 +1,10 @@
+{
+  "recorded_from": "docker.io/jellyfin/jellyfin@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+  "note": "Progress on the empty id, which names no item Jellyfin holds, refused before Jellyfin is asked.",
+  "request": {"method": "POST", "path": "/lemonfiber/media.serve/v1/progressed", "accept": "application/json"},
+  "response": {
+    "status": 500,
+    "headers": {"content-type": "application/problem+json"},
+    "json": {"detail": "that is not an item Jellyfin could hold", "type": "refused"}
+  }
+}

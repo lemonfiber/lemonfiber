@@ -1,0 +1,106 @@
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/e0aa8f189afa2364a10b9d17ada3425b57330748/contract/plugin-manifest.schema.json
+# Emby, as a lemonfiber plugin.
+#
+# Contract: https://github.com/lemonfiber/spec/blob/main/20-architecture/contracts/plugin-manifest.md
+#
+# Two services. `emby` is the upstream, Emby Server's official image, which Emby keeps
+# closed. `emby-adapter` speaks the contracts in front of it. release.yml publishes it
+# from every commit on main, tagged `main-<commit>`, and from every train tag, and its
+# rolling pull requests move the digest and tag below to what was published.
+
+schema_version = 1
+
+[plugin]
+id          = "emby"
+name        = "Emby"
+version     = "0.19.2"
+description = "Plays your library on TVs, phones and browsers"
+without_it  = "Files on disk, no way to watch them"
+upstream    = "https://emby.media"
+license     = "Proprietary"
+forms       = ["library", "full"]
+
+[[service]]
+id          = "emby"
+name        = "Emby"
+image       = "docker.io/emby/embyserver"
+digest      = "sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09"
+tag         = "4.11.0.28"
+port        = 8097
+bind        = "loopback"
+health      = { kind = "http", path = "/System/Info/Public", timeout_s = 120 }
+criticality = "important"
+memory_mib  = 600
+# While it is recorded, each host it asks as it starts is answered by a stand-in that
+# holds no answer (ARCH-R947, ARCH-R950), and the SSDP searches and IGMP reports it sends
+# are dropped (ARCH-R959): the setting that stops them lives in Emby's database, which
+# Emby makes at its first start, so nothing can set it before one.
+discovery   = { udp = ["239.255.255.250:1900"], igmp = ["224.0.0.22"] }
+stand_ins   = { "api.github.com" = "stand-ins/api.github.com.json", "api.ipify.org" = "stand-ins/api.ipify.org.json", "api64.ipify.org" = "stand-ins/api64.ipify.org.json", "connect.emby.media" = "stand-ins/connect.emby.media.json", "www.mb3admin.com" = "stand-ins/www.mb3admin.com.json" }
+trusts      = "/etc/ssl/certs/ca-certificates.crt"
+reaches     = "metadata providers, Emby's own servers, GitHub for its release list, and an address lookup service"
+asks_for    = "Reads artwork and descriptions for what is in your library, checks Emby's servers for plugins, updates and any Emby Premiere key, reads Emby's release list at GitHub, and looks up its own address on the internet unless remote access is turned off in its own settings."
+takes_data  = true
+media_types = ["movies", "tv"]
+config_path = "/config"
+listens     = 8096
+user_mode   = { uid_env = "UID", gid_env = "GID" }
+native      = "emby"
+shape       = "render"
+
+[[service]]
+id          = "emby-adapter"
+name        = "Emby adapter"
+image       = "ghcr.io/lemonfiber-plugins/emby"
+digest      = "sha256:ca47d39b6443006720c8906bfb69addeb5a55bb6b06d1a8b11d80df21a79102b"
+tag         = "main-da4d1421065f"
+criticality = "important"
+reaches     = ""
+asks_for    = "Nothing beyond this machine. It answers lemonfiber's media.serve and identity.source contracts by calling Emby, beside it, with the administrator's account lemonfiber minted for it."
+config_path = "/config"
+listens     = 8080
+speaks      = ["media.serve@1", "identity.source@1.3"]
+fronts      = "emby"
+provides    = ["media.serve", "identity.source"]
+media_types = ["movies", "tv"]
+
+[[proof]]
+id      = "emby.identifies"
+service = "emby"
+title   = "Emby says which server it is to anybody"
+fixture = "fixtures/system-info-public.json"
+why     = """
+The adapter's readiness is this answer, so the pinned image has to name its server and
+its version without a credential.
+"""
+request = { method = "GET", path = "/System/Info/Public" }
+expect  = { status = 200, json_types = { Id = "str", Version = "str", ServerName = "str" } }
+
+[[proof]]
+id      = "emby.guarded"
+service = "emby"
+title   = "Emby lists no account to anybody presenting nothing"
+fixture = "fixtures/users-unauthenticated.json"
+why     = """
+The household's accounts are the adapter's to read, signed in as the administrator.
+An Emby that answered this to a caller presenting nothing would be naming every member
+to every device that can reach it.
+"""
+request = { method = "GET", path = "/Users" }
+expect  = { status = 401 }
+
+[[proof]]
+id      = "emby.catalogue-guarded"
+service = "emby"
+title   = "Emby shows its catalogue to nobody presenting nothing"
+fixture = "fixtures/items-unauthenticated.json"
+why     = """
+A media server on the household network that answered this would be publishing the
+household's library to every device that can reach it.
+"""
+request = { method = "GET", path = "/Items" }
+expect  = { status = 401 }
+
+[[ask]]
+service    = "emby"
+capability = "dashboard.show"

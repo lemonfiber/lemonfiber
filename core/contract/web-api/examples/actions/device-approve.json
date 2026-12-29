@@ -1,0 +1,13 @@
+{
+  "arguments": {
+    "code": "482913"
+  },
+  "answered": {
+    "api_version": 1,
+    "data": {
+      "approved": true,
+      "rehearsed": false
+    },
+    "kind": "approval"
+  }
+}

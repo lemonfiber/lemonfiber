@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "host": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "read_from": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,39 @@
+{
+  "fields": {
+    "filter": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "filters": {
+      "type": [
+        "array[ref:AnnounceUncaught]"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"caught\"",
+        "const:\"unanswered\"",
+        "const:\"uncaught\"",
+        "const:\"unparsed\"",
+        "const:\"unsupported\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"caught\"",
+    "\"unanswered\"",
+    "\"uncaught\"",
+    "\"unparsed\"",
+    "\"unsupported\""
+  ]
+}

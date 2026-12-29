@@ -1,0 +1,64 @@
+{
+  "action": "logs-export",
+  "arguments": [
+    {
+      "name": "forms",
+      "type": {
+        "default": [],
+        "description": "The forms to act on.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "services",
+      "type": {
+        "default": [],
+        "description": "The services to act on, leaving the rest of the form alone.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "tail",
+      "type": {
+        "default": null,
+        "description": "How many of each service's latest log lines to read, as `GET /api/logs` reads them.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "severity",
+      "type": {
+        "default": null,
+        "description": "The least severity a log line declares to be kept: one of the words a log line's\nseverity is shown as.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "text",
+      "type": {
+        "default": null,
+        "description": "Text a log line contains, regardless of case, to be kept.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

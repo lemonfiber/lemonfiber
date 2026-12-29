@@ -1,0 +1,30 @@
+{
+  "capability": "proxy.front",
+  "files": [
+    {
+      "path": "proxy.front/v1/openapi.json",
+      "sha256": "672714b5a5a1b55bbb52de47f440570dd1e7f24aa5398c74d82ac27c27b357ec"
+    },
+    {
+      "path": "proxy.front/v1/operations/apply.json",
+      "sha256": "6e45e5921f64de9d87e7b151a6df1adbc277046e2c668e959d7d435b30ded7e4"
+    },
+    {
+      "path": "proxy.front/v1/operations/routing.json",
+      "sha256": "3e3f098dfde91b1609881551672360811e981a58e5433764e1360dba0ab32f5c"
+    },
+    {
+      "path": "proxy.front/v1/operations/reload.json",
+      "sha256": "2d53a85015e498f4447b00048205364ff5b4a03d0a17bbda607a3fb073f47a6f"
+    },
+    {
+      "path": "proxy.front/v1/holds.json",
+      "sha256": "17466c2ba86ec0eaecc5f0f1c4a32a6028c51767d2324d609a32920034eb567c"
+    },
+    {
+      "path": "proxy.front/v1/conformance.json",
+      "sha256": "31e0581adcee632f1bd8654de2b7e114c6da5d11a51358e7de132ef9db25923e"
+    }
+  ],
+  "major": 1
+}

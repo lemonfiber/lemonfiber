@@ -1,0 +1,30 @@
+{
+  "capability": "stream.guard",
+  "files": [
+    {
+      "path": "stream.guard/v1/openapi.json",
+      "sha256": "210efa48d7f97062786008c53490f4be67fec987070ba7b54193e96859aa4a4d"
+    },
+    {
+      "path": "stream.guard/v1/operations/guard.json",
+      "sha256": "d4c0786e5cc7b32c349e101cbef9aeadd855f627651580e7cf5e93901fe28a58"
+    },
+    {
+      "path": "stream.guard/v1/operations/guarding.json",
+      "sha256": "372a8fb33f67a4c9a705c475c643703d32834634a05b3e7a3067ef7e664fad73"
+    },
+    {
+      "path": "stream.guard/v1/operations/certificate.json",
+      "sha256": "67ad903a96111b385b8bcf97e777a0581d0c47c4dbb8006793534a31661993ec"
+    },
+    {
+      "path": "stream.guard/v1/holds.json",
+      "sha256": "40bfc3c15bf548774b7013e62ec2124e6b044ee7a7766627c604818ba40c72aa"
+    },
+    {
+      "path": "stream.guard/v1/conformance.json",
+      "sha256": "996f45c7f70d4cbcb8d6a15823b53512969cb4a381f9b68998621e2c10073785"
+    }
+  ],
+  "major": 1
+}

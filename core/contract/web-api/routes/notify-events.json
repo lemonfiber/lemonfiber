@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/notify/events",
+    "body": true,
+    "kinds": [
+      "notify-heard"
+    ]
+  }
+]

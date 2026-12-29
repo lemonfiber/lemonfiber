@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One day's totals, naming no member and no title.",
+  "type": "object",
+  "properties": {
+    "day": {
+      "description": "The day, in UTC, as `YYYY-MM-DD`.",
+      "type": "string"
+    },
+    "plays": {
+      "description": "How many plays started on it.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "seconds": {
+      "description": "How many seconds were watched on it.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "day",
+    "plays",
+    "seconds"
+  ]
+}

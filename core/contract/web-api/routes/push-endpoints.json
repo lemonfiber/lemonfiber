@@ -1,0 +1,18 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/push-endpoints",
+    "body": false,
+    "kinds": [
+      "push-endpoints"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/push-endpoints",
+    "body": true,
+    "kinds": [
+      "push-endpoint"
+    ]
+  }
+]

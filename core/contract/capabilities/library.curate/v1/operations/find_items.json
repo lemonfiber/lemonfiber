@@ -1,0 +1,188 @@
+{
+  "post": {
+    "operationId": "find_items",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "TitleKind": {
+                "description": "What kind of title a curator files, a member asks for and a media server holds: a\nseries, a film, music, books, a comic, an audiobook or a podcast.",
+                "oneOf": [
+                  {
+                    "const": "tv",
+                    "description": "A series.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "movies",
+                    "description": "A film.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "music",
+                    "description": "An album, or a whole artist asked for.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "books",
+                    "description": "A book, or a whole author or series of books asked for.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "comics",
+                    "description": "A comic, or a whole series of comics.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "audiobooks",
+                    "description": "An audiobook.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "podcasts",
+                    "description": "A podcast.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/TitleKind",
+                "description": "The port's `kind`."
+              },
+              "term": {
+                "description": "The port's `term`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "term"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
+                "FoundItem": {
+                  "additionalProperties": false,
+                  "description": "One library item a trace could follow: its id, the title it was found by, and\nwhether the service is monitoring it — the entry point for \"where is my show?\".",
+                  "properties": {
+                    "has_file": {
+                      "description": "Whether the service holds a file of it on disk, for a title with parts a file of\nany of them, from minor 7; none where it does not say.",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 7
+                    },
+                    "id": {
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The service's own id for the item, used to read its history."
+                    },
+                    "monitored": {
+                      "description": "Whether the service is monitoring it — an unmonitored item is one nobody asked\nfor, the first of the stages a trace tells apart.",
+                      "type": "boolean"
+                    },
+                    "reference": {
+                      "description": "Its catalogue reference, its `TheTVDB` id for a series and its `TMDB` id for a film,\nfrom minor 8; none where the service holds none.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 8
+                    },
+                    "title": {
+                      "description": "The item's title, as a person would name it.",
+                      "type": "string"
+                    },
+                    "year": {
+                      "description": "The year it came out, where the service knows one.",
+                      "format": "uint16",
+                      "maximum": 65535,
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "monitored"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/FoundItem"
+              },
+              "title": "Array_of_FoundItem",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

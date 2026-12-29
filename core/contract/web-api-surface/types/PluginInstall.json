@@ -1,0 +1,119 @@
+{
+  "fields": {
+    "against": {
+      "type": [
+        "anyOf(null,ref:PluginEvidence)"
+      ],
+      "required": false
+    },
+    "asks": {
+      "type": [
+        "array[ref:Wired]"
+      ],
+      "required": true
+    },
+    "awaits": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "changes": {
+      "type": [
+        "array[ref:PluginChange]"
+      ],
+      "required": true
+    },
+    "contests": {
+      "type": [
+        "array[ref:WiringContest]"
+      ],
+      "required": true
+    },
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
+    "granting": {
+      "type": [
+        "array[ref:PluginGranting]"
+      ],
+      "required": true
+    },
+    "overrides": {
+      "type": [
+        "array[ref:PluginOverriding]"
+      ],
+      "required": true
+    },
+    "proofs": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": true
+    },
+    "recipes_ran": {
+      "type": [
+        "array[ref:PluginRecipeRan]"
+      ],
+      "required": true
+    },
+    "recorded": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "reversed": {
+      "type": [
+        "anyOf(null,ref:UndoReversal)"
+      ],
+      "required": false
+    },
+    "secured": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "sharing": {
+      "type": [
+        "array[ref:PluginSharing]"
+      ],
+      "required": true
+    },
+    "taking": {
+      "type": [
+        "array[ref:PluginTaking]"
+      ],
+      "required": true
+    },
+    "verified": {
+      "type": [
+        "anyOf(null,ref:PluginVerification)"
+      ],
+      "required": false
+    },
+    "waiting": {
+      "type": [
+        "array[ref:Waiting]"
+      ],
+      "required": true
+    },
+    "would": {
+      "type": [
+        "ref:PluginInstalled"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

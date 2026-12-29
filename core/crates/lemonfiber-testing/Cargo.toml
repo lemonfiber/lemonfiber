@@ -1,0 +1,31 @@
+[package]
+name = "lemonfiber-testing"
+description = "The context lemonfiber's tests drive a command through."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+# Never published: it exists so every test outside the core builds a context one way.
+publish = false
+
+[dependencies]
+async-trait = { workspace = true }
+lemonfiber-adapters = { workspace = true }
+lemonfiber-bundle = { workspace = true }
+lemonfiber-bundled = { workspace = true }
+lemonfiber-contract = { workspace = true }
+lemonfiber-core = { workspace = true }
+lemonfiber-fixtures = { workspace = true }
+lemonfiber-manifest = { workspace = true }
+lemonfiber-plugin = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+include_dir = { workspace = true }
+
+[lints]
+workspace = true

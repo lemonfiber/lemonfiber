@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Authenticator metadata imported, and the device keys the import revoked.",
+  "type": "object",
+  "properties": {
+    "imported": {
+      "description": "When it was imported.",
+      "$ref": "Instant.json"
+    },
+    "next_update": {
+      "description": "When the file says the next one is published.",
+      "$ref": "Instant.json"
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: what importing would come to, with nothing kept or\nrevoked.",
+      "type": "boolean"
+    },
+    "revoked": {
+      "description": "The device keys it revoked, by name, each made by a model it says is revoked or\ncompromised.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "serial": {
+      "description": "The serial number the file gives itself.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "serial",
+    "next_update",
+    "imported",
+    "revoked",
+    "rehearsed"
+  ]
+}

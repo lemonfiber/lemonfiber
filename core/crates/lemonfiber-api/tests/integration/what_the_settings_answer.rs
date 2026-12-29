@@ -1,0 +1,437 @@
+//! What the settings answer over the web, and to whom.
+//!
+//! Only the operator is answered, by the per-run token or an operator session. A
+//! member, a key scoped to one, and a `read` or an `act` key are each refused the read,
+//! both changes and a secret entered alike.
+
+use std::sync::Arc;
+
+use axum::body::to_bytes;
+use axum::http::header;
+use axum::Extension;
+use lemonfiber_api::actions::{self, named, Arguments, Handed, Refused};
+use lemonfiber_api::admission::{Caller, Keyed};
+use lemonfiber_api::events::live::Live;
+use lemonfiber_api::guard::Token;
+use lemonfiber_api::jobs::Jobs;
+use lemonfiber_api::read::{self, table};
+use lemonfiber_api::router::Serving;
+use lemonfiber_core::app::{dispatch, Command, Ctx, Settling};
+use lemonfiber_core::config::Settings;
+use lemonfiber_core::keys::Scope;
+use lemonfiber_fixtures::ports::{Chance, Stopped};
+
+/// A run over the stack this repository carries, keeping its settings in `named`.
+fn world(named: &str) -> Ctx {
+    let at_scratch = lemonfiber_fixtures::scratch::Scratch::named(&format!("settings-web-{named}"));
+    let at = at_scratch.to_path_buf();
+    let _ = std::fs::remove_dir_all(&at);
+    let _ = std::fs::create_dir_all(at.join("config"));
+    lemonfiber_testing::a_context()
+        .holding(at_scratch)
+        .settings(Settings {
+            env_file: Some(at.join("config").join(".env")),
+            stack_dir: Some(at.join("data").join("stack")),
+            ..Settings::default()
+        })
+        .build()
+        .with_random(Arc::new(Chance::cycling()))
+}
+
+/// What the routes answered `caller` asking `method` at `path`, as its status and body.
+async fn answered(
+    ctx: Ctx,
+    caller: Caller,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> (u16, serde_json::Value) {
+    let Some(token) = Token::mint(&Chance::cycling()) else {
+        unreachable!("cycling letters always supply bytes");
+    };
+    let router = actions::routes()
+        .merge(read::routes())
+        .with_state({
+            let ctx: Arc<lemonfiber_core::app::Ctx> = Arc::new(ctx);
+            Serving {
+                own: crate::own(&ctx),
+                ctx,
+                token: Arc::new(token),
+                bound: lemonfiber_api::guard::Binding::here(8475),
+                jobs: Jobs::default(),
+                live: Arc::new(Live::opening(Stopped::at(0))),
+                kept: Arc::default(),
+                answered: Arc::default(),
+            }
+        })
+        .layer(Extension(caller));
+    let request = axum::http::Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(axum::body::Body::from(body.to_owned()));
+    let Ok(request) = request else {
+        unreachable!("a request built from values that are already headers cannot fail");
+    };
+    let Some(response) = tower::ServiceExt::oneshot(router, request).await.ok() else {
+        unreachable!("the router is infallible; its handlers answer rather than fail");
+    };
+    let status = response.status().as_u16();
+    let bytes = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .map(|bytes| bytes.to_vec())
+        .unwrap_or_default();
+    (status, serde_json::from_slice(&bytes).unwrap_or_default())
+}
+
+/// A key a program holds, admitting `scope`.
+fn key(scope: Scope) -> Caller {
+    Caller::Key(Keyed {
+        name: "a program".to_owned(),
+        scope,
+    })
+}
+
+/// Everyone the settings are not answered to.
+fn not_the_operator() -> [Caller; 4] {
+    [
+        Caller::Member("a7f3".to_owned()),
+        key(Scope::Member {
+            id: "a7f3".to_owned(),
+            name: "ana".to_owned(),
+        }),
+        key(Scope::Read),
+        key(Scope::Act),
+    ]
+}
+
+/// The secret's value the requests below enter, which no answer may carry.
+const ENTERED: &str = "an-entered-key-value";
+
+/// The four requests the settings are asked through, each as a method, a path and a body.
+const ASKED: [(&str, &str, &str); 4] = [
+    ("GET", table::SETTINGS, ""),
+    (
+        "POST",
+        "/api/actions/settings-set",
+        r#"{"values":{"gluetun:countries":"Netherlands"}}"#,
+    ),
+    (
+        "POST",
+        "/api/actions/settings-clear",
+        r#"{"settings":["gluetun:countries"]}"#,
+    ),
+    (
+        "POST",
+        "/api/actions/settings-secret",
+        r#"{"secret":"gluetun:wireguard-key","value":"an-entered-key-value"}"#,
+    ),
+];
+
+#[tokio::test]
+async fn the_operator_reads_the_settings_as_the_command_renders_them() {
+    let expected = dispatch(Command::Settings(Settling::Read), &world("rendered"))
+        .await
+        .ok()
+        .and_then(|outcome| outcome.envelope().to_json())
+        .and_then(|body| serde_json::from_str::<serde_json::Value>(&body).ok());
+    assert!(expected.is_some(), "the command answered");
+    for caller in [Caller::Machine, Caller::Operator] {
+        let (status, body) = answered(
+            world("rendered"),
+            caller.clone(),
+            "GET",
+            table::SETTINGS,
+            "",
+        )
+        .await;
+        assert_eq!(status, 200, "{caller:?}: {body}");
+        assert_eq!(Some(body), expected, "{caller:?}");
+    }
+}
+
+#[tokio::test]
+async fn the_operator_is_answered_each_change_with_a_job() {
+    for (method, path, body) in &ASKED[1..] {
+        let (status, said) = answered(world("changed"), Caller::Machine, method, path, body).await;
+        assert_eq!(status, 202, "{path}: {said}");
+        assert_eq!(said.pointer("/kind"), Some(&"job".into()), "{path}: {said}");
+    }
+}
+
+#[tokio::test]
+async fn nobody_but_the_operator_reads_or_changes_the_settings() {
+    for caller in not_the_operator() {
+        for (method, path, body) in ASKED {
+            let (status, said) =
+                answered(world("refused"), caller.clone(), method, path, body).await;
+            assert_eq!(status, 403, "{caller:?} {path}: {said}");
+            assert!(!said.to_string().contains(ENTERED), "{caller:?} {path}");
+            let code = said
+                .pointer("/data/code")
+                .and_then(serde_json::Value::as_str);
+            assert!(
+                matches!(code, Some("ADMIT-6" | "ADMIT-12")),
+                "{caller:?} {path}: {said}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_change_carries_its_settings_values_and_offer_into_the_command() {
+    let given = Arguments {
+        values: [
+            ("gluetun:countries".to_owned(), String::new()),
+            ("gluetun:vpn-type".to_owned(), "openvpn".to_owned()),
+        ]
+        .into(),
+        offer: Some("1a2b3c4d".to_owned()),
+        ..Arguments::default()
+    };
+    assert_eq!(
+        named("settings-set", given.clone()),
+        Ok(Command::Settings(Settling::Set {
+            values: [
+                ("gluetun:countries".to_owned(), String::new()),
+                ("gluetun:vpn-type".to_owned(), "openvpn".to_owned()),
+            ]
+            .into(),
+            agreement: Some("1a2b3c4d".to_owned()),
+        }))
+    );
+    assert_eq!(
+        named(
+            "settings-clear",
+            Arguments {
+                settings: vec![
+                    "gluetun:countries".to_owned(),
+                    "gluetun:vpn-type".to_owned()
+                ],
+                offer: Some("  ".to_owned()),
+                ..Arguments::default()
+            }
+        ),
+        Ok(Command::Settings(Settling::Clear {
+            settings: vec![
+                "gluetun:countries".to_owned(),
+                "gluetun:vpn-type".to_owned()
+            ],
+            agreement: None,
+        }))
+    );
+}
+
+#[test]
+fn a_change_naming_no_setting_is_refused_by_what_it_lacks() {
+    let missing = |action: &str, argument: &str| {
+        Err(Refused::Missing {
+            action: action.to_owned(),
+            argument: argument.to_owned(),
+        })
+    };
+    assert_eq!(
+        named("settings-set", Arguments::default()),
+        missing("settings-set", "values")
+    );
+    assert_eq!(
+        named("settings-clear", Arguments::default()),
+        missing("settings-clear", "settings")
+    );
+}
+
+#[test]
+fn a_secret_entered_carries_its_name_and_value_into_the_command_and_needs_both() {
+    let given = Arguments {
+        secret: Some("gluetun:wireguard-key".to_owned()),
+        value: Some(Handed(ENTERED.to_owned())),
+        ..Arguments::default()
+    };
+    assert_eq!(
+        named("settings-secret", given.clone()),
+        Ok(Command::Settings(Settling::Secret {
+            secret: "gluetun:wireguard-key".to_owned(),
+            value: lemonfiber_core::app::Entered::new(ENTERED.to_owned()),
+        }))
+    );
+    assert!(!format!("{given:?}").contains(ENTERED));
+    let missing = |argument: &str| {
+        Err(Refused::Missing {
+            action: "settings-secret".to_owned(),
+            argument: argument.to_owned(),
+        })
+    };
+    assert_eq!(
+        named(
+            "settings-secret",
+            Arguments {
+                value: Some(Handed(ENTERED.to_owned())),
+                ..Arguments::default()
+            }
+        ),
+        missing("secret")
+    );
+    assert_eq!(
+        named(
+            "settings-secret",
+            Arguments {
+                secret: Some("gluetun:wireguard-key".to_owned()),
+                ..Arguments::default()
+            }
+        ),
+        missing("value")
+    );
+}
+
+/// A secret's value is read from the request's body alone: the operator asking with a
+/// query is refused before it is read, and the answer carries nothing the query held.
+#[tokio::test]
+async fn a_secret_entered_with_a_query_is_refused_before_it_is_read() {
+    for caller in [Caller::Machine, Caller::Operator] {
+        let (status, said) = answered(
+            world("queried"),
+            caller.clone(),
+            "POST",
+            "/api/actions/settings-secret?value=an-entered-key-value",
+            r#"{"secret":"gluetun:wireguard-key"}"#,
+        )
+        .await;
+        assert_eq!(status, 400, "{caller:?}: {said}");
+        assert!(!said.to_string().contains(ENTERED), "{caller:?}: {said}");
+    }
+}
+
+/// Every property name anywhere in a schema, its definitions included.
+fn properties(schema: &serde_json::Value, found: &mut Vec<String>) {
+    match schema {
+        serde_json::Value::Object(map) => {
+            if let Some(serde_json::Value::Object(named)) = map.get("properties") {
+                found.extend(named.keys().cloned());
+            }
+            map.values().for_each(|inner| properties(inner, found));
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|inner| properties(inner, found)),
+        _ => {}
+    }
+}
+
+#[test]
+fn no_value_field_exists_anywhere_in_a_secrets_schema() {
+    let generated = serde_json::to_value(schemars::schema_for!(lemonfiber_core::model::SecretRead))
+        .unwrap_or_default();
+    let committed = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../contract/web-api/defs/SecretRead.json"
+    ))
+    .ok()
+    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+    .unwrap_or_default();
+    for schema in [generated, committed] {
+        let mut found = Vec::new();
+        properties(&schema, &mut found);
+        assert!(
+            found.contains(&"held".to_owned()),
+            "the schema was read: {found:?}"
+        );
+        assert!(!found.contains(&"value".to_owned()), "{found:?}");
+    }
+    let entered =
+        serde_json::to_value(schemars::schema_for!(lemonfiber_core::model::SecretEntered))
+            .unwrap_or_default();
+    let mut found = Vec::new();
+    properties(&entered, &mut found);
+    assert!(found.contains(&"held".to_owned()), "{found:?}");
+    assert!(!found.contains(&"value".to_owned()), "{found:?}");
+}
+
+/// Each write refuses a name the other takes, saying which command takes it, and changes
+/// nothing: the settings write a `LEMONFIBER_*` key the configuration owns, and the
+/// configuration write the one core setting.
+#[tokio::test]
+async fn each_write_refuses_a_name_the_other_takes_naming_the_command_that_does() {
+    let device_key_apps = lemonfiber_core::device_keys::identity::SETTING;
+    for (action, given, name, other) in [
+        (
+            "settings-set",
+            Arguments {
+                values: [("LEMONFIBER_QUIET_HOURS".to_owned(), "22-07".to_owned())].into(),
+                ..Arguments::default()
+            },
+            "LEMONFIBER_QUIET_HOURS",
+            "lemonfiber config set",
+        ),
+        (
+            "config-set",
+            Arguments {
+                key: Some(device_key_apps.to_owned()),
+                value: Some(Handed("ios:TEAM.app".to_owned())),
+                ..Arguments::default()
+            },
+            device_key_apps,
+            "lemonfiber settings set",
+        ),
+    ] {
+        let ctx = world(action);
+        let Ok(command) = named(action, given) else {
+            unreachable!("{action} names its setting and value");
+        };
+        let refused = dispatch(command, &ctx).await.err();
+
+        assert!(
+            refused.as_ref().is_some_and(|problem| problem.code
+                == lemonfiber_error::codes::setting::TAKEN_ELSEWHERE
+                && problem.summary == format!("{name} is written with {other}")),
+            "{action}: {refused:?}"
+        );
+        let env = ctx.settings.env_file.clone().unwrap_or_default();
+        assert!(
+            std::fs::read_to_string(&env).map_or(true, |text| !text.contains(name)),
+            "{action}"
+        );
+    }
+}
+
+/// A secret is entered over the whole surface only by a request from this surface: one
+/// naming another address, or sent from another page, carrying the operator's own token,
+/// is refused by the guard before the action is read, and no answer carries the value.
+#[tokio::test]
+async fn a_secret_entered_from_another_address_or_page_is_refused_before_it_is_read() {
+    use lemonfiber_api::guard::TOKEN_HEADER;
+    use lemonfiber_api::refusal::Refusal;
+    let (router, token) =
+        crate::what_a_push_endpoint_is::housed("settings-secret-guard", Chance::turning(1));
+    let (_, path, body) = ASKED[3];
+    let host = |at: &str| ("host", at.to_owned());
+    let asking = |pairs: Vec<(&'static str, String)>| {
+        let router = router.clone();
+        let mut carrying = vec![(TOKEN_HEADER, token.clone())];
+        carrying.extend(pairs);
+        async move { crate::door::asked(router, "POST", path, &carrying, body).await }
+    };
+    let elsewhere = Refusal::Elsewhere.code();
+    for pairs in [
+        vec![host("example.com:8471")],
+        vec![
+            host("127.0.0.1:8471"),
+            ("origin", "http://elsewhere.example:8471".to_owned()),
+        ],
+        Vec::new(),
+    ] {
+        let answer = asking(pairs.clone()).await;
+        assert_eq!(answer.status, 403, "{pairs:?}: {}", answer.body);
+        assert!(
+            answer.body.contains(elsewhere.as_str()),
+            "{pairs:?}: {}",
+            answer.body
+        );
+        assert!(!answer.body.contains(ENTERED), "{pairs:?}");
+    }
+    let here = asking(crate::door::from_here()).await;
+    assert!(!here.body.contains(elsewhere.as_str()), "{}", here.body);
+    assert!(
+        !here.body.contains(Refusal::NotAdmitted.code().as_str()),
+        "{}",
+        here.body
+    );
+    assert!(!here.body.contains(ENTERED), "{}", here.body);
+}

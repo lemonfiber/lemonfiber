@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing a member watched.",
+  "type": "object",
+  "properties": {
+    "completion": {
+      "description": "How far through they got.",
+      "$ref": "Completion.json"
+    },
+    "episode": {
+      "description": "Where an episode falls in its series, where the server says.",
+      "anyOf": [
+        {
+          "$ref": "EpisodeNumbers.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "medium": {
+      "description": "Which kind of thing it is.",
+      "$ref": "Medium.json"
+    },
+    "series": {
+      "description": "The series an episode belongs to, where it is one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "description": "What it is called: an episode's own name where it is one.",
+      "type": "string"
+    },
+    "watched": {
+      "description": "When they started it.",
+      "$ref": "Instant.json"
+    }
+  },
+  "required": [
+    "title",
+    "medium",
+    "watched",
+    "completion"
+  ]
+}

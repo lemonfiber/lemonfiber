@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One custom format a release matches, and what the profile gives it.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "description": "The custom format, by name.",
+      "type": "string"
+    },
+    "score": {
+      "description": "What the profile gives it; zero where it gives it nothing.",
+      "type": "integer",
+      "format": "int32"
+    }
+  },
+  "required": [
+    "format",
+    "score"
+  ]
+}

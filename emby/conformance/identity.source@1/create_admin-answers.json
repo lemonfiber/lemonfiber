@@ -1,0 +1,10 @@
+{
+  "recorded_from": "docker.io/emby/embyserver@sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09",
+  "note": "The first run, driven with the administrator's password lemonfiber minted and wrote to upstream.json: the first account named and given it, automatic port mapping off, the wizard completed, and the account hidden from Emby's sign-in screen.",
+  "request": {"method": "POST", "path": "/lemonfiber/identity.source/v1/create_admin", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "body_starts_with": "null"
+  }
+}

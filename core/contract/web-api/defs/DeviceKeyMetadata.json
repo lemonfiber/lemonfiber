@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The authenticator metadata kept, as the listing names it.",
+  "type": "object",
+  "properties": {
+    "imported": {
+      "description": "When it was imported.",
+      "$ref": "Instant.json"
+    },
+    "next_update": {
+      "description": "When the file says the next one is published.",
+      "$ref": "Instant.json"
+    },
+    "serial": {
+      "description": "The serial number the file gives itself.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "serial",
+    "next_update",
+    "imported"
+  ]
+}

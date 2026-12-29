@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One local item a pass matched, and each match.",
+  "type": "object",
+  "properties": {
+    "item": {
+      "description": "The item, as the torrent client names it.",
+      "type": "string"
+    },
+    "matches": {
+      "description": "Each match.",
+      "type": "array",
+      "items": {
+        "$ref": "CrossSeedMatch.json"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "item",
+    "matches"
+  ]
+}

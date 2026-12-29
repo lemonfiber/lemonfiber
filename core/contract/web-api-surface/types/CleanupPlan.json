@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "drawn": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "reclaims": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "titles": {
+      "type": [
+        "array[ref:CleanupTitle]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

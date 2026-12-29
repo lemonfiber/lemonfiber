@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One subtitle a finder placed.",
+  "type": "object",
+  "properties": {
+    "file": {
+      "description": "The file beside the media it was placed in.",
+      "type": "string"
+    },
+    "language": {
+      "description": "Its language, as an ISO 639-1 code.",
+      "type": "string"
+    },
+    "provider": {
+      "description": "The provider it came from.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "language",
+    "provider",
+    "file"
+  ]
+}

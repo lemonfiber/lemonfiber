@@ -1,0 +1,71 @@
+{
+  "fields": {
+    "dropped": {
+      "type": [
+        "array[ref:Dropped]"
+      ],
+      "required": true
+    },
+    "filtered": {
+      "type": [
+        "array[ref:Filtered]"
+      ],
+      "required": true
+    },
+    "footprint": {
+      "type": [
+        "ref:Footprint"
+      ],
+      "required": true
+    },
+    "forms": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "installing": {
+      "type": [
+        "array[ref:UpInstallOffered]"
+      ],
+      "required": false
+    },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "profiles": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "running": {
+      "type": [
+        "array|null[string]"
+      ],
+      "required": false
+    },
+    "services": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "vanished": {
+      "type": [
+        "array[ref:Vanished]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

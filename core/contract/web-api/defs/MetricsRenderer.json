@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The renderer settled in the stack.",
+  "type": "object",
+  "properties": {
+    "drifted": {
+      "description": "Each dashboard it held outside the generated ones, changed from them, or did not hold,\nas its last proof found, by its name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The plugin filling `metrics.render`, by its id.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service"
+  ]
+}

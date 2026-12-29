@@ -1,0 +1,25 @@
+{
+  "recorded_from": "docker.io/jellyfin/jellyfin@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+  "note": "The household right after the first run: the administrator alone.",
+  "request": {"method": "POST", "path": "/lemonfiber/identity.source/v1/household", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "json": [
+      {
+        "access": {
+          "administrator": true,
+          "age_limit": null,
+          "disabled": false,
+          "every_library": true,
+          "libraries": [],
+          "unrated": "let-through"
+        },
+        "claimed": true,
+        "id": "<redacted>",
+        "last_seen": 1794763096,
+        "name": "admin"
+      }
+    ]
+  }
+}
