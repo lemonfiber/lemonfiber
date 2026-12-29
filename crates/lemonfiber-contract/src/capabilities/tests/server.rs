@@ -21,6 +21,7 @@ async fn script<C: Connecting>(server: &C) -> Vec<String> {
     };
     vec![
         format!("{:?}", server.who().await),
+        format!("{:?}", server.guessing("12.4").await),
         format!("{:?}", server.ask_in().await),
         format!("{:?}", server.let_in(&LetInBy::Code {}, &ours()).await),
         format!("{:?}", server.let_in(&signing_in, &ours()).await),
@@ -34,7 +35,7 @@ async fn a_server_of_somebodys_own_answers_and_is_told_through_its_contract_as_i
     crosses_alike!(
         script,
         connect::Adapter,
-        ["who", "ask-in", "let-in", "let-in", "sees", "leave"]
+        ["who", "guessing", "ask-in", "let-in", "let-in", "sees", "leave"]
     );
 }
 

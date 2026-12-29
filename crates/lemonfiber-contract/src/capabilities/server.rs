@@ -9,6 +9,7 @@ use lemonfiber_ports::service::{
     Answering, Connecting, FolderSeen, Guessing, LetIn, LetInBy, OwnAccount,
 };
 
+use super::identity::source;
 use crate::conformance::Placeholder;
 
 /// The name the conformance cases make an account of lemonfiber's own under.
@@ -50,7 +51,7 @@ crate::contract! {
             };
             /// Remove lemonfiber's own account, signed in as it.
             fn leave(str id: &str) -> () where asks = Asked {
-                id: Placeholder::answer(CAPABILITY, MAJOR, "let_in", "/id").written(),
+                id: Placeholder::answer(source::CAPABILITY, source::MAJOR, "whoever", "/id").written(),
             };
         }
     }
