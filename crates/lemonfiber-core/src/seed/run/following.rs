@@ -33,7 +33,7 @@ pub(crate) async fn reinstalled(ctx: &Ctx) -> Vec<Unsettled> {
 
 /// Hold the request gate to its routes: why it did not come through, where it did not.
 async fn regated(ctx: &Ctx) -> Option<Unsettled> {
-    let (why, remedy) = gate::regate(ctx).await.into_iter().find_map(outstanding)?;
+    let (why, remedy) = gate::regate(ctx).await?.into_iter().find_map(outstanding)?;
     Some(Unsettled {
         step: gate::CONNECTION.to_owned(),
         why,
