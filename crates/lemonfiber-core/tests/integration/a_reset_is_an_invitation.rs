@@ -524,3 +524,50 @@ async fn offering_an_account_to_somebody_reset_says_their_password_went() {
         "the offer withdrew the account it was describing"
     );
 }
+
+/// A media server that goes quiet during a reset leaves the account on record as offered and
+/// unfinished, and the same command finishes it with another password and another link.
+#[tokio::test]
+async fn a_reset_that_was_cut_off_is_finished_by_the_same_command() {
+    let env = recorded_admin("reset-cut-off");
+    let mut routes = vec![(
+        media::identity("reset"),
+        vec![Answer::Silent, media::taken()],
+    )];
+    routes.extend(media::household(&household(), &owner(), &[]));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = context(&env, http.clone(), false);
+    let kept = || {
+        let record = std::fs::read_to_string(env.with_file_name("invitations.json"));
+        record
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|record| record.pointer("/offers/9").cloned())
+            .unwrap_or_default()
+    };
+    let resetting = || {
+        dispatch(
+            Command::Reissue(Reissuing::at_the_terminal("Ana".to_owned())),
+            &ctx,
+        )
+    };
+
+    let cut = resetting().await;
+    let left = kept();
+    let finished = resetting().await;
+    let after = kept();
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+    assert_eq!(
+        cut.err().map(|problem| problem.code.as_str().to_owned()),
+        Some("REISSUE-4".to_owned())
+    );
+    assert_eq!(left.get("unfinished"), Some(&serde_json::Value::Bool(true)));
+    assert!(left.get("claim").is_none() && left.get("sealed").is_none());
+    assert!(finished.is_ok(), "{finished:?}");
+    assert!(after.get("unfinished").is_none());
+    assert!(after.get("claim").is_some() && after.get("sealed").is_some());
+    let passwords = media::asked(&http.requests(), "reset");
+    assert_eq!(passwords.len(), 2);
+    assert_ne!(passwords.first(), passwords.last());
+}

@@ -240,11 +240,10 @@ fn replacing_the_media_server_changes_nothing_that_signs_in_to_it() {
     );
 }
 
-/// The decline service acts on the server its link by name reaches, so another plugin's
-/// server chosen as the household's leaves its key in the moved server, asked through its
-/// adapter: never minted on, or handed for, a server the decline service does not reach.
+/// The decline service follows the household: another plugin's server chosen as the
+/// household's is the one it acts on, and the server it left is the one its key is taken off.
 #[test]
-fn replacing_the_media_server_leaves_the_decline_service_on_its_own_server() {
+fn replacing_the_media_server_moves_the_decline_service_with_the_household() {
     let chosen = Chosen::read(Some("identity.source=media-adapter"));
     let after = shipped(
         &[crate::test_support::a_contracted_media_server(Some(
@@ -259,14 +258,14 @@ fn replacing_the_media_server_leaves_the_decline_service_on_its_own_server() {
         MediaServer::of(&after).map(|one| one.id().to_owned()),
         Some(crate::test_support::MEDIA_UPSTREAM.to_owned())
     );
-    assert_eq!(declined.as_ref().map(MediaServer::id), Some("jellyfin"));
     assert_eq!(
-        declined.as_ref().map(|one| one.filler.id.as_str()),
-        Some(crate::test_support::media::ADAPTER)
+        declined.as_ref().map(MediaServer::id),
+        Some(crate::test_support::MEDIA_UPSTREAM)
     );
-    assert_eq!(
-        declined.as_ref().map(|one| one.setting.as_str()),
-        Some(crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY)
-    );
-    assert_eq!(declined.as_ref().and_then(crate::test_support::asker), None);
+    let left: Vec<String> = declined
+        .iter()
+        .flat_map(|now| crate::app::targets::declined_before(&after, now))
+        .map(|one| one.filler.id)
+        .collect();
+    assert_eq!(left, [crate::test_support::media::ADAPTER]);
 }
