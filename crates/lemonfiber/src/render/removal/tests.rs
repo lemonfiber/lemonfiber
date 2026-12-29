@@ -178,3 +178,18 @@ fn a_share_that_ended_is_not_called_an_account_that_is_gone() {
         );
     }
 }
+
+/// A name a shell would read as more than one word is quoted in the command to copy.
+#[test]
+fn the_command_to_go_ahead_quotes_a_name_with_a_space() {
+    let named = HouseholdRemoval {
+        name: "ana b".to_owned(),
+        ..asked(0)
+    };
+    let text = removal(&named).text();
+
+    assert!(
+        text.contains("lemonfiber remove 'ana b' --offer 00000000-00000000-00000000"),
+        "{text}"
+    );
+}

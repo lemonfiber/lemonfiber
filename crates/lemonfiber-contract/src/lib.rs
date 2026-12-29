@@ -28,6 +28,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use declare::contract;
+use lemonfiber_ports::service::{OPTIONAL_SINCE, SINCE};
 pub mod wire;
 
 pub use adapter::Served;
@@ -329,7 +330,7 @@ fn mark(capability: &str, value: &mut serde_json::Value) {
     match value {
         serde_json::Value::Object(entries) => {
             for (key, held) in entries.iter_mut() {
-                let own = (key == lemonfiber_ports::service::SINCE)
+                let own = (key == SINCE)
                     .then(|| held.get(capability).cloned())
                     .flatten();
                 match own {
@@ -347,13 +348,15 @@ fn mark(capability: &str, value: &mut serde_json::Value) {
     }
 }
 
-/// The minor each field `schema` describes, at any depth, says it was added at.
+/// The minor each field `schema` describes, at any depth, says it was added at or may be left
+/// out from.
 fn fields_since(schema: &serde_json::Value) -> Vec<u32> {
     match schema {
         serde_json::Value::Object(entries) => entries
             .iter()
             .flat_map(|(key, value)| {
-                let own = (key == lemonfiber_ports::service::SINCE)
+                let own = [SINCE, OPTIONAL_SINCE]
+                    .contains(&key.as_str())
                     .then(|| value.as_u64().and_then(|minor| u32::try_from(minor).ok()))
                     .flatten();
                 own.into_iter().chain(fields_since(value))

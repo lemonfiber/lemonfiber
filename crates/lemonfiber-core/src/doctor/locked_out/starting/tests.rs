@@ -5,14 +5,14 @@ use lemonfiber_fixtures::support::{refused, spoke, Recording};
 use super::Running;
 use crate::app::Ctx;
 use crate::doctor::locked_out::Service;
-use crate::fence::{HELD, HOLDS, NFTABLES_HELD};
 use crate::ports::process::Output;
 use crate::test_support::guards::{with_decline, Decline, DECLINE};
 use crate::test_support::Holds as _;
 
-/// A machine whose stack is written at a project of its own, running programs as `ran` says.
+/// A machine whose stack is written at a project of its own, with what its engine answered for
+/// the fence of the decline service kept there, running programs as `ran` says.
 fn machine(ran: Output) -> (Ctx, Arc<Recording>) {
-    let scratch = lemonfiber_fixtures::scratch::Scratch::named("starting-decline");
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("starting-decline");
     let runner = Arc::new(Recording::answering(Ok(ran)));
     let mut ctx = crate::test_support::a_context()
         .over(crate::test_support::unguarded_embedded())
@@ -20,9 +20,9 @@ fn machine(ran: Output) -> (Ctx, Arc<Recording>) {
         .build();
     ctx.settings.stack_dir = Some(scratch.to_path_buf());
     ctx.settings.env_file = Some(scratch.join(".env"));
-    for (named, answer) in [(NFTABLES_HELD, HOLDS), (HELD, "192.168.65.254\n")] {
-        assert!(crate::config::store::write(&scratch.join(named), answer).is_ok());
-    }
+    let installed = DECLINE.installed();
+    assert!(installed.is_some(), "the bundle pins the decline service");
+    crate::test_support::fencing::kept_for(&ctx, &scratch, installed.as_slice());
     (ctx.holding(scratch), runner)
 }
 

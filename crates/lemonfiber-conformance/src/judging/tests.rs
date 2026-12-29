@@ -514,7 +514,7 @@ async fn a_source_whose_accounts_are_held_elsewhere_offers_no_password() {
     let published = vec![lemonfiber_contract::capabilities::identity::source::capability()];
 
     let unsupported = r#"{"status": 500, "headers": {"content-type": "application/problem+json"}, "json": {"type": "unsupported", "detail": "no"}}"#;
-    let nobody = r#"{"status": 200, "json": null}"#;
+    let nobody = r#"{"status": 200, "body_starts_with": "null"}"#;
 
     for (elsewhere, response, refused) in [
         (true, unsupported, false),

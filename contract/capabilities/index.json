@@ -130,7 +130,7 @@
       ],
       "openapi": "identity.source/v1/openapi.json",
       "operations": 24,
-      "sha256": "fa4114c1ad6062a6e8e47d6cd25e72c8c6b67fb0be02e4235e291ef11c634d76"
+      "sha256": "10f2ca618c8c90c905a10421fe6e890459854e890d7682b0196fea727496d383"
     },
     {
       "capability": "media.serve",
