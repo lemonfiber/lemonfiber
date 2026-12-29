@@ -699,11 +699,10 @@ fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
     );
 }
 
-/// A start or a switch that failed says so before anything it left open, and calls nothing of
-/// it done; one that held says what it left open and no failure.
-#[test]
-fn a_start_or_a_switch_that_failed_says_so_before_what_was_left_open() {
-    for (action, status) in [("up", Some(1)), ("switch", Some(1)), ("up", None)] {
+/// That `action` which failed says so before anything it left open, and calls nothing of it
+/// done; and that one that held says what it left open and no failure.
+fn a_failure_is_said_before_what_was_left_open(action: &str) {
+    for status in [Some(1), None] {
         let mut report = a_lifecycle(action, a_plan("media", Vec::new()));
         report.unsettled = vec![a_step_left()];
         report.status = status;
@@ -718,4 +717,14 @@ fn a_start_or_a_switch_that_failed_says_so_before_what_was_left_open() {
         assert!(!held.contains("failed"), "{held}");
         assert!(held.contains("What was done left this open:"), "{held}");
     }
+}
+
+#[test]
+fn a_start_that_failed_says_so_before_what_was_left_open() {
+    a_failure_is_said_before_what_was_left_open("up");
+}
+
+#[test]
+fn a_switch_that_failed_says_so_before_what_was_left_open() {
+    a_failure_is_said_before_what_was_left_open("switch");
 }
