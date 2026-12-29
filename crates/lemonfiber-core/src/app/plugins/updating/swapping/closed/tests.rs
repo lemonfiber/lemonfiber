@@ -7,8 +7,9 @@ use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
+use crate::app::plugins::updating::restored;
 use crate::app::staying::Staying;
-use crate::app::targets::handed_again;
+use crate::app::targets::{handed_again, record_secret};
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
@@ -747,8 +748,9 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
 }
 
 /// The adapter of the media server is given the administrator's credential again wherever a
-/// version is put on or back on, since no copy of its directory holds one; where it cannot be,
-/// that is said.
+/// version is put on or back on, since no copy of its directory holds one: the one held now,
+/// where it was replaced since. Where the store, the stack or the file is in the way, that is
+/// said.
 #[tokio::test(start_paused = true)]
 async fn a_version_put_on_is_given_the_administrators_credential_again() {
     let (mut ctx, _) = house("closed-handed", true);
@@ -764,12 +766,26 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
     assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
     assert!(handed());
 
-    assert!(std::fs::remove_file(&at).is_ok());
+    let key = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
+    assert!(record_secret(&ctx, key, "another-one", "a test").is_ok());
     let stamp = Instant::from_seconds(1);
-    let _ = crate::app::plugins::updating::restored(&ctx, (&was, &[]), &stack, stamp).await;
-    assert!(handed());
+    let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
+    assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains("another-one")));
+    assert!(!handed());
+
+    let mut unread = ctx.clone();
+    unread.stack = crate::test_support::nowhere();
+    assert!(!restored(&unread, (&was, &[]), &stack, stamp).await.placed);
 
     assert!(std::fs::remove_file(&at).is_ok());
     assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
     assert!(handed_again(&ctx, &manifest, &was).is_err());
+    assert!(std::fs::remove_dir_all(&at).is_ok());
+
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(std::fs::remove_file(&secrets).is_ok());
+    assert!(std::fs::create_dir(&secrets).is_ok());
+    assert!(handed_again(&ctx, &manifest, &was).is_err());
+    assert!(!restored(&ctx, (&was, &[]), &stack, stamp).await.placed);
+    assert!(!at.exists());
 }

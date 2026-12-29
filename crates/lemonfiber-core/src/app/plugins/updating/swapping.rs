@@ -109,6 +109,8 @@ async fn moved(
         aside::swept(ctx);
     }
 
+    crate::settings::Stores::read(ctx)?;
+
     // Judged before anything is taken, for the reason a removal judges first: a refusal
     // heard after the containers were already off would leave the version the record
     // names with nothing of it running.

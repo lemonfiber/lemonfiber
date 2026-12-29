@@ -338,12 +338,13 @@ pub(crate) fn hosted(ctx: &Ctx, manifest: &Manifest) -> Option<MediaServer> {
 ///
 /// # Errors
 ///
-/// Why an adapter's configuration would not take it, in words.
+/// Why the store could not be read or an adapter's configuration would not take it, in words.
 pub(crate) fn handed_again(
     ctx: &Ctx,
     manifest: &Manifest,
     coming: &Installed,
 ) -> Result<(), String> {
+    crate::settings::Stores::read(ctx).map_err(|why| why.to_string())?;
     let mut register = crate::app::plugins::read_or_empty(ctx);
     register.replace(coming.clone());
     let (manifest, installed) = crate::seed::run::offered(ctx, manifest, register.installed());

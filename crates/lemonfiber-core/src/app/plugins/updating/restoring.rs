@@ -42,7 +42,7 @@ pub(in crate::app::plugins) async fn restored(
     let handed = || {
         manifest
             .as_ref()
-            .is_none_or(|manifest| crate::app::targets::handed_again(ctx, manifest, was).is_ok())
+            .is_some_and(|manifest| crate::app::targets::handed_again(ctx, manifest, was).is_ok())
     };
     let placed = super::super::writing::unlinked(ctx, was, stack).is_ok()
         && handed()

@@ -772,5 +772,6 @@ mod keeping;
 mod owing;
 mod restoring;
 mod running;
+mod secrets;
 mod undoing;
 mod waiting;
