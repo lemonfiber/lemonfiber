@@ -1,0 +1,26 @@
+name: probe-watch-tests
+on:
+  push:
+    branches: [probe/watch-tests]
+concurrency:
+  group: probe-watch-tests
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --all --check
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked -p lemonfiber-core --lib -- app::watch wiring::apart
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked --all-targets -p lemonfiber-core -p lemonfiber-fixtures -- -D warnings
