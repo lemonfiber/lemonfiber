@@ -1,5 +1,11 @@
 {
   "fields": {
+    "accepted": {
+      "type": [
+        "boolean|null"
+      ],
+      "required": false
+    },
     "access": {
       "type": [
         "ref:MemberAccess"
@@ -60,6 +66,12 @@
       ],
       "required": true
     },
+    "own_account": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "requests": {
       "type": [
         "array[ref:MemberRequest]"
@@ -72,11 +84,23 @@
       ],
       "required": true
     },
+    "taken_out": {
+      "type": [
+        "anyOf(null,ref:TakenOut)"
+      ],
+      "required": false
+    },
     "to_hand_over": {
       "type": [
         "array[string]"
       ],
       "required": true
+    },
+    "tried_at": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
     },
     "way_in": {
       "type": [

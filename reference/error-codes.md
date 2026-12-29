@@ -40,6 +40,9 @@ that it is a fault of the stack.
 | `ADMIT-18` | `NOT_A_CODE_REQUEST` | error | 1 | 400 | 0.18.0 | Raised when what was sent to ask for or finish a sign-in by a code cannot be read. | That sign-in couldn't be read. Try again. |
 | `ADMIT-19` | `NO_SESSION` | error | 1 | 500 | 0.18.0 | Raised when this machine would not supply the bytes a session's secret is made of. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ADMIT-20` | `WAKE_UNASKED` | error | 1 | 403 | 0.20.0 | Raised when a wake is confirmed by the wake cookie without the surface's own header. | That came from somewhere other than this house's own page, so nothing was confirmed. Open the house's page from the address you always use. |
+| `ADMIT-21` | `CLAIMED_ALREADY` | error | 1 | 401 | 0.20.0 | Raised when a claim carries the secret of an invitation somebody used before. | This invitation was used already. If that was you, sign in with the password you chose. If it wasn't you, tell whoever sent it. |
+| `ADMIT-22` | `CHOOSE_FIRST` | error | 1 | 403 | 0.20.0 | Raised when somebody signs in with a one-time code. | This code doesn't work here. Open the link in your invitation and choose a password. Then sign in here with that. |
+| `ADMIT-23` | `CLAIM_UNANSWERED` | warning | 1 | 503 | 0.20.0 | Raised when the service that sets an invited person's password did not answer. | Your house could not finish setting your password just now. Try again in a moment. If your invitation then reads as used, sign in with the password you chose. |
 
 ## `ANNOUNCE` — grabbing a release as it is announced
 
@@ -303,6 +306,14 @@ that it is a fault of the stack.
 | `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and lemonfiber takes back only the ones it wrote down — so an offer that could not be written down is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-10` | `UNGUARDED` | error | 1 | 500 | 0.17.0 | Said where the account could not be made one its person can claim: switched on, and bounded against guessing at its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-11` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.17.0 | Said where the name given is the account that administers the media server. This is the account lemonfiber signs in as, and offering it would put a household member's limits on it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-12` | `UNDRAWN` | error | 1 | 500 | 0.20.0 | Said where this machine gives no randomness to draw a password from. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-13` | `UNANSWERABLE` | error | 1 | 500 | 0.20.0 | Said where nothing in the stack serves the page an invitation is answered on. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-14` | `BEFORE_LINKS` | error | 1 | 500 | 0.20.0 | Said where a plugin the invitation needs speaks a contract from before personal links. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-15` | `NOT_HANDED_OVER` | error | 1 | 500 | 0.20.0 | Said where the service that answers invitations did not take this one. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-16` | `SENT_ON` | error | 1 | 500 | 0.20.0 | Said where the page's unencrypted address only sends a browser on to one no phone trusts. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-17` | `NOT_TOLD` | error | 1 | 500 | 0.20.0 | Said where it cannot be told whether somebody took up the invitation they have. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-18` | `UNANSWERED` | error | 1 | 500 | 0.20.0 | Said where what serves the page an invitation is answered on does not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-19` | `NO_CODE_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a one-time code was asked for an account a service outside the stack holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
@@ -363,6 +374,16 @@ that it is a fault of the stack.
 | `LIFE-21` | `UNCLAIMABLE` | error | 1 | 500 | 0.20.0 | Raised when the file that says a run is working on the stack can be neither made nor taken away. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-22` | `RUN_STILL_GOING` | warning | 1 | 409 | 0.20.0 | Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
+## `LOCKOUT` — accounts the media server locked after wrong passwords
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `LOCKOUT-1` | `LOCKED` | warning | 1 | 500 | 0.20.0 | Raised where the media server locked an account after wrong passwords and nobody can sign in with it for now. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LOCKOUT-2` | `LEFT_CLOSED` | error | 1 | 500 | 0.20.0 | Raised where an account the media server locked is still closed after the moment it should have been let in again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LOCKOUT-3` | `STAYS_CLOSED` | warning | 1 | 500 | 0.20.0 | Raised where an account stays closed because what closed it could not be told. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LOCKOUT-4` | `GUESSED_AT` | warning | 1 | 500 | 0.20.0 | Raised where one account was locked three times or more within a day. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LOCKOUT-5` | `UNLOOKED` | warning | 1 | 500 | 0.20.0 | Raised where the stack cannot tell which accounts the media server locked. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
@@ -391,6 +412,12 @@ that it is a fault of the stack.
 | `NOTIFY-9` | `NO_SUCH_WAKE` | error | 1 | 404 | 0.18.0 | Raised when a phone confirms a wake nobody sent it. | The house sent this phone nothing to confirm. Nothing needs doing. |
 | `NOTIFY-10` | `EVENTS_REFUSED` | error | 1 | 401 | 0.18.0 | Raised when an event arrives without the key the core gave its sender. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `NOTIFY-11` | `ALERTS_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where alerts wait for a run that sends them. | A fault of the stack: not working right now, with whoever runs the house told. |
+
+## `OPEN` — who can get in to an account of the household
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `OPEN-1` | `TO_ANYBODY` | error | 1 | 500 | 0.20.0 | Raised where an account of the media server opens without a password. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PAIR` — pairing a phone with the stack
 
@@ -596,8 +623,14 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `REISSUE-1` | `UNREADABLE` | error | 1 | 500 | 0.11.0 | Said where the media server will not say who holds an account. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-2` | `NOBODY_HERE` | error | 1 | 500 | 0.11.0 | Said where nobody by that name is in the household. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `REISSUE-3` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.11.0 | Said where the account named administers the server. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `REISSUE-4` | `WOULD_NOT_REISSUE` | error | 1 | 500 | 0.11.0 | Said where the media server refused to make the account claimable again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-3` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.11.0 | Said where the account named is the one lemonfiber signs in as. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-4` | `WOULD_NOT_REISSUE` | error | 1 | 500 | 0.11.0 | Said where the media server would not finish a reset. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-5` | `AT_THE_TERMINAL` | error | 1 | 500 | 0.20.0 | Said where another administrator's reset was asked for anywhere but at the command line. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-6` | `WOULD_NOT_RESET` | error | 1 | 500 | 0.20.0 | Said where the media server would not finish the reset of another administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-7` | `SWITCHED_OFF` | error | 1 | 500 | 0.20.0 | Said where a device is lost, no new way in could be made and the account was switched off. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-8` | `STILL_ON` | error | 1 | 500 | 0.20.0 | Said where a device is lost, no new way in could be made and the account is on still. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-9` | `HELD_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a service outside the stack holds the account named, and its password. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-10` | `SHARE_STAYS` | error | 1 | 500 | 0.20.0 | Said where a device is lost whose person signs in with an account held outside the stack. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `REMOVE` — taking somebody out of the household
 
