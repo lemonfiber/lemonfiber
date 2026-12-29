@@ -202,7 +202,7 @@ pub(super) async fn kept(
     let into = coming(ctx, &versions.0.plugin).ok_or_else(nowhere)?;
     let made = filled(ctx, versions, stack, (&into, stamp)).await;
     if made.is_err() {
-        let _ = std::fs::remove_dir_all(&into);
+        let _ = tokio::fs::remove_dir_all(&into).await;
     }
     made
 }
