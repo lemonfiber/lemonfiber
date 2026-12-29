@@ -121,7 +121,7 @@ async fn settle(ctx: &Ctx, server: &MediaServer) {
 async fn taken(ctx: &Ctx, server: &MediaServer, password: &str) -> Option<bool> {
     let source = Box::pin(server.identifying(ctx)).await?;
     source
-        .whoever(config::MEDIA_SERVER_ADMIN_USER, password, crate::PRODUCT)
+        .whoever(server.administrator(), password, crate::PRODUCT)
         .await
         .ok()
         .map(|signed| signed.is_some())

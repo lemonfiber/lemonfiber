@@ -11,12 +11,14 @@ use std::sync::Arc;
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_contract::capabilities::server::connect;
 use lemonfiber_contract::client::{Call, Permit};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{record, Ctx};
 use crate::config::paths;
 use crate::error::Problem;
+use crate::wiring::{Fillers, Operated};
 
 mod keys;
 
@@ -24,7 +26,7 @@ mod keys;
 type Act = (&'static str, &'static str);
 
 /// The acts that read, and leave the server as it was.
-const READING: [Act; 27] = [
+const READING: [Act; 30] = [
     (source::CAPABILITY, "startup_completed"),
     (source::CAPABILITY, "household"),
     (source::CAPABILITY, "standing"),
@@ -52,6 +54,16 @@ const READING: [Act; 27] = [
     (serve::CAPABILITY, "guide"),
     (claim::CAPABILITY, "owner"),
     (claim::CAPABILITY, "claimed_by"),
+    (connect::CAPABILITY, "who"),
+    (connect::CAPABILITY, "guessing"),
+    (connect::CAPABILITY, "sees"),
+];
+
+/// The acts that make lemonfiber's own account there and take it away again.
+const COMING_AND_GOING: [Act; 3] = [
+    (connect::CAPABILITY, "ask_in"),
+    (connect::CAPABILITY, "let_in"),
+    (connect::CAPABILITY, "leave"),
 ];
 
 /// The acts a person signed in does on their own account: signing a device in and out,
@@ -92,6 +104,16 @@ pub(crate) struct Connected {
     pub(crate) service: String,
     /// What the name of everything lemonfiber makes there ends in, this stack's alone.
     pub(crate) mark: String,
+    /// The server, as it was proved.
+    pub(crate) server: Server,
+    /// The address the operator gave it.
+    pub(crate) address: String,
+    /// The address the household opens it at, where the operator gave another.
+    #[serde(default)]
+    pub(crate) household: Option<String>,
+    /// The account lemonfiber made for itself there; nothing until it is let in.
+    #[serde(default)]
+    pub(crate) account: Option<Account>,
     /// The line that stands in its place in the stack.
     pub(crate) line: crate::line::Line,
     /// Each key lemonfiber made there and has not revoked.
@@ -100,6 +122,26 @@ pub(crate) struct Connected {
     /// The name of each key lemonfiber began to make there and never read back.
     #[serde(default)]
     pub(crate) minting: Vec<String>,
+}
+
+/// The server lemonfiber is connected to, as it was proved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Server {
+    /// The id it tells itself apart by.
+    pub(crate) id: String,
+    /// The name its owner gave it.
+    pub(crate) name: String,
+    /// The release it ran.
+    pub(crate) version: String,
+}
+
+/// The account lemonfiber made for itself there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Account {
+    /// Its name.
+    pub(crate) name: String,
+    /// Its id there.
+    pub(crate) id: String,
 }
 
 /// What holds calls to the adapter answering for `service` to the acts allowed on a server
@@ -115,6 +157,20 @@ pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Pe
         Err(_) => return None,
     };
     Some(Arc::new(Held { keys }))
+}
+
+/// `fillers`, the service whose place the connected server takes standing for that server.
+pub(crate) fn standing_in(ctx: &Ctx, fillers: Fillers) -> Fillers {
+    match recorded(ctx) {
+        Ok(Some(connected)) => fillers.with_operated(
+            &connected.service,
+            &Operated {
+                server: connected.server.id,
+                account: connected.account.map(|account| account.name),
+            },
+        ),
+        Ok(None) | Err(_) => fillers,
+    }
 }
 
 /// The record of the connection, where there is one.
@@ -136,7 +192,8 @@ struct Held {
 impl Permit for Held {
     fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
         let act = (call.capability, call.operation);
-        let listed = READING.contains(&act) || THEIR_OWN.contains(&act);
+        let listed =
+            READING.contains(&act) || THEIR_OWN.contains(&act) || COMING_AND_GOING.contains(&act);
         let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(call.asked);
         if listed && !tried_open {
             return Ok(None);

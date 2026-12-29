@@ -152,6 +152,8 @@ kinds! {
     IMPORT = "import",
     /// What is still coming down inside the forms a teardown would stop.
     IN_FLIGHT = "in-flight",
+    /// How the operator's own media server stands, or what connecting it would make there.
+    CONNECTION = "connection",
     /// An account offered to somebody in the house.
     INVITATION = "invitation",
     /// Somebody taken out of the household, or what taking them would cost.

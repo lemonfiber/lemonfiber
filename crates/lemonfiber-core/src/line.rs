@@ -2,6 +2,8 @@
 //! of the egress image, under that server's service id, carrying requests to the one address
 //! the operator gave and to no other. What it is handed holds no secret.
 
+pub(crate) mod asking;
+
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 
@@ -9,7 +11,7 @@ use lemonfiber_manifest::container::{Checked, Constant, Value};
 use serde::{Deserialize, Serialize};
 
 /// The word the egress image's program is run with to be the line.
-const RUN: &str = "line";
+pub(crate) const RUN: &str = "line";
 
 /// The variable it reads the server's address from, its base URL included.
 pub const ADDRESS: &str = "LINE_ADDRESS";

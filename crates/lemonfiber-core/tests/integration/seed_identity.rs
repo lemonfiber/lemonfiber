@@ -46,7 +46,7 @@ async fn identity_keeping(
             wire_request_identity(
                 &request_service,
                 Protocol("jellyfin".to_owned()),
-                &password,
+                ("admin", &password),
                 "http://jellyfin:8096",
                 &handed(),
                 false,
@@ -80,7 +80,7 @@ async fn would_identity(
             wire_request_identity(
                 &request_service,
                 Protocol("jellyfin".to_owned()),
-                &password,
+                ("admin", &password),
                 "http://jellyfin:8096",
                 &handed(),
                 true,

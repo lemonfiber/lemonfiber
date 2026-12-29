@@ -55,7 +55,7 @@ pub(crate) use converging::{
     outdated, overlays, renewed, restarted_by, running_with_insiders, with_running_insiders, Act,
 };
 pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
+pub(crate) use fencing::{asked_inside, engine as asking_engine, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use giving::{given, operated};

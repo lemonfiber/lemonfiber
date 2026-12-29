@@ -202,6 +202,7 @@ fn diagnosing() -> Vec<Outcome> {
         Outcome::Reset(ResetReport::default()),
         Outcome::Wiring(what_is_wired()),
         Outcome::Substitution(a_substitution()),
+        Outcome::Connection(built::a_connection()),
         Outcome::Settings(a_settings_report()),
         Outcome::Catalogue(CatalogueReport {
             services: vec![CataloguedService {

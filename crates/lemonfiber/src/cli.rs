@@ -14,6 +14,7 @@ mod downloads;
 mod keys;
 mod live;
 mod logs;
+mod media_server;
 mod notifying;
 mod plugin;
 mod pushing;
@@ -53,6 +54,7 @@ pub use downloads::{DownloadsCommand, RawDownloads};
 pub use keys::{KeyCommand, RawKey};
 pub use live::{RawPlay, RawTune, Watching};
 pub use logs::RawLogs;
+pub use media_server::MediaServerCommand;
 pub use notifying::{NotifyCommand, NotifyKind, NotifyRetries, NotifySecrets, RawNotify};
 pub use plugin::{Authoring, Given, PluginCommand};
 pub use pushing::{PushEndpointCommand, RawPushEndpoint};
@@ -74,7 +76,7 @@ pub use beside::{
 pub use request::Request;
 pub use settings::SettingsCommand;
 pub use shelf::RawShelf;
-pub use wiring::WiringCommand;
+pub use wiring::{Wired, WiringCommand};
 
 /// Set up and run your media stack.
 #[derive(Debug, Parser)]

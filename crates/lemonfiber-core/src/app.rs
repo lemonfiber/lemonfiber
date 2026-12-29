@@ -117,12 +117,12 @@ pub use crate::automations::{
     WatchedAction,
 };
 pub use command::{
-    AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision,
-    Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering, Halting,
-    Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled,
-    QualityAction, Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Selecting,
-    Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom,
-    Wishing, HOSTABLE,
+    AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Connecting,
+    Decision, Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering,
+    Halting, Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, Owning,
+    PlayFrom, Polled, QualityAction, Queueing, ReadingLogs, Reclaiming, Removing, Restarting,
+    Restoring, Selecting, Setting, Settling, Shelf, Shown, SigningIn, SubtitlesAction, Surfacing,
+    Teardown, Tracing, Viewing, Whom, Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
@@ -148,9 +148,8 @@ pub use watch::{supervise, WATCH};
 
 /// Every refusal a run on the stack answers with, by its code: another run holding it, a
 /// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, a restart of what waits, and
-/// what is left to whoever runs a server lemonfiber does not run.
-pub const REFUSALS: [Code; 9] = [
+/// cannot write from, a mount source linked or another user's, and a restart of what waits.
+pub const REFUSALS: [Code; 8] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -159,7 +158,6 @@ pub const REFUSALS: [Code; 9] = [
     crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
     crate::error::codes::life::RESTART_UNMET,
-    crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.

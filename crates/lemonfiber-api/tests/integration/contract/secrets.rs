@@ -31,9 +31,10 @@ const HELD: [(&str, &str); 22] = [
 ];
 
 /// Each action whose argument holds a secret, with the argument.
-const TAKEN: [(&str, &str); 8] = [
+const TAKEN: [(&str, &str); 9] = [
     ("actions/settings-secret.json", "value"),
     ("actions/companion-certificate.json", "password"),
+    ("actions/media-server-let-in.json", "server_password"),
     ("actions/plugin-install.json", "inputs"),
     ("actions/config-set.json", "value"),
     ("actions/play.json", "pass"),

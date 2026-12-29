@@ -68,6 +68,7 @@ pub mod collected;
 pub mod companion;
 pub mod condition;
 pub mod config;
+pub mod connecting;
 pub mod contained;
 pub mod copying;
 pub mod credential;

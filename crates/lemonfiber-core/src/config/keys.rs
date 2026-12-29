@@ -282,6 +282,11 @@ pub(crate) const PROVIDER_VALIDATED_KEY: &str = "USENET_VALIDATED";
 /// service's identity wiring reads back. The account name is `MEDIA_SERVER_ADMIN_USER`.
 pub const IDENTITY_SOURCE_ADMIN_PASSWORD_KEY: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
 
+/// The key the secret store holds the password of lemonfiber's own account under on a media
+/// server the operator runs: apart from [`IDENTITY_SOURCE_ADMIN_PASSWORD_KEY`], which stays
+/// the password of the server lemonfiber runs, whose data is kept.
+pub(crate) const CONNECTED_SERVER_PASSWORD_KEY: &str = "CONNECTED_SERVER_PASSWORD";
+
 /// The name of the stack's own Usenet indexer aggregator's administrator.
 pub(crate) const USENET_AGGREGATOR_ADMIN_USER: &str = "admin";
 

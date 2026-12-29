@@ -1,0 +1,445 @@
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
+
+use lemonfiber_contract::capabilities::server::connect;
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::networked::Interfaced;
+use lemonfiber_fixtures::proving::Proving;
+use lemonfiber_fixtures::support::Recording;
+use lemonfiber_manifest::container::{Own, ToldAt};
+use serde_json::json;
+
+use super::{guessing_said, marked, owning, recorded};
+use crate::app::{Connecting, Ctx, Owning, SigningIn};
+use crate::config::paths::CONNECTED;
+use crate::error::codes::connect as codes;
+use crate::error::Code;
+use crate::model::{ConnectionMaking, ConnectionReport, ConnectionStanding};
+use crate::ports::http::Request;
+use crate::ports::service::{Answering, Guessing, LetIn};
+use crate::test_support::adapted::{answered, path_of};
+use crate::test_support::media;
+
+const HERE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
+const LAN: &str = "http://192.168.1.20:8096";
+const ID: &str = "4815162342";
+const THEIR_PASSWORD: &str = "a-password-of-theirs";
+
+/// Where `operation` of `server.connect` is asked.
+fn at(operation: &str) -> &'static str {
+    path_of(connect::CAPABILITY, connect::MAJOR, operation)
+}
+
+/// What a server that calls itself `id` says it is, set up where `set_up`.
+fn who(id: &str, set_up: bool) -> Answer {
+    answered(&Answering {
+        id: id.to_owned(),
+        name: "Living room".to_owned(),
+        version: "10.11.11".to_owned(),
+        supported: true,
+        set_up,
+    })
+}
+
+/// What the server says of itself to anybody.
+fn about() -> String {
+    json!({ "id": ID, "version": "10.11.11", "name": "Living room" }).to_string()
+}
+
+/// A transport the server answers over as `who`, letting lemonfiber in as each of `let_in`
+/// in turn.
+fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
+    Fake::by_path_in_turn(vec![
+        ("/about", vec![Answer::reply(200, about())]),
+        (
+            media::serve("declared"),
+            vec![answered(&lemonfiber_fixtures::upstream::media::declared())],
+        ),
+        (at("guessing"), vec![answered(&Guessing::LocksNone)]),
+        (at("who"), vec![who]),
+        (at("ask_in"), vec![answered(&Some("482913"))]),
+        (at("let_in"), let_in.iter().map(answered).collect()),
+    ])
+}
+
+/// A machine whose media server may be one the operator runs, holding [`HERE`], answering
+/// over `http` and running programs as `runner` does.
+fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new(&format!("connecting-{name}"));
+    let mut ctx = crate::test_support::a_context()
+        .over(crate::test_support::embedded())
+        .engine(Arc::new(media::running()))
+        .runner(Arc::clone(runner) as Arc<dyn crate::ports::process::Runner>)
+        .build()
+        .with_http(Arc::clone(http) as Arc<dyn crate::ports::http::Http>);
+    ctx.settings.stack_dir = Some(scratch.join("stack"));
+    ctx.settings.env_file = Some(scratch.join(".env"));
+    ctx.seams.interfaces = Interfaced::holding(&[HERE]);
+    ctx.seams.program = Proving::exiting(
+        0,
+        &json!({
+            "address": HERE, "certificate_sha256": null, "trusted": true,
+            "status": 200, "location": null, "body": about(),
+        })
+        .to_string(),
+    );
+    let ctx = ctx.holding(scratch);
+    let mut moved = media::moved().unwrap_or_else(|| unreachable!("the bundle pins it"));
+    for placed in &mut moved.services {
+        if placed.service == media::ADAPTER {
+            placed
+                .speaks
+                .push(format!("{}@{}", connect::CAPABILITY, connect::MAJOR));
+        } else {
+            placed.fields.own = Some(Own {
+                from: "10.11".to_owned(),
+                majors: vec![10, 12],
+                told_at: ToldAt {
+                    path: "/about".to_owned(),
+                    id: "/id".to_owned(),
+                    version: "/version".to_owned(),
+                    name: "/name".to_owned(),
+                },
+            });
+        }
+    }
+    media::MOVED.moved_in_as(&ctx, moved);
+    ctx
+}
+
+fn connecting(agreement: Option<&str>) -> Owning {
+    Owning::Connect(Connecting {
+        address: LAN.to_owned(),
+        household: None,
+        certificate: None,
+        agreement: agreement.map(str::to_owned),
+    })
+}
+
+/// What `asked` answers, or the code it is refused with.
+async fn told(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Code> {
+    owning(ctx, asked).await.map_err(|why| why.code)
+}
+
+/// What offering the server answers, and the name the offer goes by.
+async fn offered(ctx: &Ctx) -> (ConnectionReport, String) {
+    let report = told(ctx, &connecting(None)).await;
+    let report = report.unwrap_or_else(|why| unreachable!("{why}"));
+    let name = report.agreement.clone().unwrap_or_default();
+    (report, name)
+}
+
+/// Connect the server, agreeing to its offer.
+async fn agreed(ctx: &Ctx) -> Result<ConnectionReport, Code> {
+    let (_, name) = offered(ctx).await;
+    told(ctx, &connecting(Some(&name))).await
+}
+
+/// Every call of `operation` in `http`.
+fn asked(http: &Fake, operation: &str) -> Vec<Request> {
+    http.requests()
+        .into_iter()
+        .filter(|one| one.url.ends_with(at(operation)))
+        .collect()
+}
+
+/// Whether anything of the connection is kept beside the env file of `ctx`.
+fn kept(ctx: &Ctx) -> bool {
+    recorded(ctx).ok().flatten().is_some()
+}
+
+#[tokio::test(start_paused = true)]
+async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
+    let http = serving(who(ID, true), &[]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("offer", &http, &runner);
+
+    let (report, name) = offered(&ctx).await;
+
+    let mark = marked(&name).unwrap_or_default();
+    assert_eq!(report.standing, ConnectionStanding::Offered);
+    assert_eq!(report.guessing, Some(Guessing::LocksNone));
+    assert!(report.server.is_some_and(|one| one.on_this_machine));
+    assert_eq!(
+        report.makes,
+        [
+            ConnectionMaking::Account {
+                name: format!("lemonfiber-{mark}"),
+            },
+            ConnectionMaking::Keys { ending: mark },
+            ConnectionMaking::People,
+            ConnectionMaking::Library,
+        ]
+    );
+    assert!(!kept(&ctx));
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    for operation in ["who", "ask_in", "let_in"] {
+        assert!(asked(&http, operation).is_empty(), "{operation}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_to_another_offer_changes_nothing() {
+    let http = serving(who(ID, true), &[]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("moved", &http, &runner);
+
+    for name in ["a1b2c3-0123456789abcdef0123456789abcdef", "yes"] {
+        assert_eq!(
+            told(&ctx, &connecting(Some(name))).await.err(),
+            Some(codes::OFFER_MOVED)
+        );
+    }
+    assert!(!kept(&ctx) && runner.seen().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsed_yes_is_the_offer_and_changes_nothing() {
+    let http = serving(who(ID, true), &[]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("rehearsed", &http, &runner);
+    let (_, name) = offered(&ctx).await;
+
+    let report = told(&ctx.clone().rehearsing(), &connecting(Some(&name))).await;
+
+    assert_eq!(
+        report.map(|one| one.standing),
+        Ok(ConnectionStanding::Offered)
+    );
+    assert!(!kept(&ctx) && runner.seen().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_yes_puts_the_server_in_place_under_the_mark_that_was_read_and_asks_for_a_code() {
+    let http = serving(who(ID, true), &[]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("agreed", &http, &runner);
+    let (_, name) = offered(&ctx).await;
+
+    let report = told(&ctx, &connecting(Some(&name))).await;
+
+    assert_eq!(
+        report.map(|one| (one.standing, one.code, one.agreement)),
+        Ok((ConnectionStanding::Waiting, Some("482913".to_owned()), None))
+    );
+    let connected = recorded(&ctx).ok().flatten();
+    assert_eq!(
+        connected.map(|one| (Some(one.mark), one.server.id, one.line.address, one.account)),
+        Some((marked(&name), ID.to_owned(), LAN.to_owned(), None))
+    );
+    assert!(runner
+        .seen()
+        .iter()
+        .any(|argv| argv.iter().any(|word| word == "up")));
+    assert_eq!(
+        told(&ctx, &connecting(None)).await.err(),
+        Some(codes::ALREADY_CONNECTED)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_that_is_another_or_was_never_set_up_is_left_and_nothing_is_kept() {
+    for (tag, answer, code) in [
+        ("another", who("another", true), codes::NOT_ONE_SERVER),
+        ("unset", who(ID, false), codes::NOT_SET_UP),
+        ("silent", Answer::unreached("refused"), codes::FILLER_SILENT),
+    ] {
+        let http = serving(answer, &[]);
+        let runner = crate::test_support::egress::ran();
+        let ctx = machine(tag, &http, &runner);
+
+        assert_eq!(agreed(&ctx).await.err(), Some(code), "{tag}");
+        assert!(!kept(&ctx), "{tag}");
+        assert!(asked(&http, "ask_in").is_empty(), "{tag}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_approved_code_makes_one_account_whose_password_was_kept_before_it() {
+    let http = serving(
+        who(ID, true),
+        &[
+            LetIn::Waiting {},
+            LetIn::NameTaken {},
+            LetIn::Made {
+                id: "77".to_owned(),
+            },
+        ],
+    );
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("let-in", &http, &runner);
+    assert!(agreed(&ctx).await.is_ok());
+
+    let waiting = told(&ctx, &Owning::LetIn(None)).await;
+    assert_eq!(
+        waiting.map(|one| one.standing),
+        Ok(ConnectionStanding::Waiting)
+    );
+    let held =
+        crate::app::targets::recorded_secret(&ctx, crate::config::CONNECTED_SERVER_PASSWORD_KEY);
+    let password = held.unwrap_or_default();
+    assert!(!password.is_empty());
+
+    let made = told(&ctx, &Owning::LetIn(None)).await;
+
+    assert_eq!(
+        made.map(|one| one.standing),
+        Ok(ConnectionStanding::Connected)
+    );
+    let account = recorded(&ctx)
+        .ok()
+        .flatten()
+        .and_then(|one| one.account)
+        .map(|one| (one.name.ends_with("-2"), one.id));
+    assert_eq!(account, Some((true, "77".to_owned())));
+    let sent = asked(&http, "let_in");
+    assert_eq!(sent.len(), 3);
+    assert!(sent.iter().all(|one| one
+        .body
+        .as_deref()
+        .is_some_and(|body| body.contains(&password))));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sign_in_is_used_once_and_its_password_is_written_nowhere() {
+    let http = serving(who(ID, true), &[LetIn::NoAdministrator {}]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("signing-in", &http, &runner);
+    assert!(agreed(&ctx).await.is_ok());
+    let signing_in = SigningIn {
+        name: "ana".to_owned(),
+        password: THEIR_PASSWORD.to_owned(),
+    };
+    assert!(!format!("{signing_in:?}").contains(THEIR_PASSWORD));
+
+    let report = told(&ctx, &Owning::LetIn(Some(signing_in))).await;
+
+    assert_eq!(
+        report.map(|one| one.standing),
+        Ok(ConnectionStanding::NoAdministrator)
+    );
+    assert_eq!(asked(&http, "let_in").len(), 1);
+    let beside = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .and_then(std::path::Path::parent)
+        .and_then(|directory| std::fs::read_dir(directory).ok());
+    for file in beside.into_iter().flatten().flatten() {
+        let written = std::fs::read_to_string(file.path()).unwrap_or_default();
+        assert!(!written.contains(THEIR_PASSWORD), "{:?}", file.path());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lapsed_code_is_answered_with_a_new_one() {
+    let http = serving(who(ID, true), &[LetIn::Lapsed {}]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("lapsed", &http, &runner);
+    assert!(agreed(&ctx).await.is_ok());
+
+    let report = told(&ctx, &Owning::LetIn(None)).await;
+
+    assert_eq!(
+        report.map(|one| (one.standing, one.code)),
+        Ok((ConnectionStanding::Lapsed, Some("482913".to_owned())))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn every_name_taken_is_refused_and_no_account_is_kept() {
+    let http = serving(who(ID, true), &[LetIn::NameTaken {}]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("taken", &http, &runner);
+    assert!(agreed(&ctx).await.is_ok());
+
+    assert_eq!(
+        told(&ctx, &Owning::LetIn(None)).await.err(),
+        Some(codes::NAMES_TAKEN)
+    );
+    let account = recorded(&ctx).ok().flatten().and_then(|one| one.account);
+    assert_eq!(account, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
+    let http = serving(who(ID, true), &[]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = machine("given-up", &http, &runner);
+    assert!(agreed(&ctx).await.is_ok());
+    let before = runner.seen().len();
+
+    let report = told(&ctx, &Owning::GiveUp).await;
+
+    assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
+    assert!(!kept(&ctx));
+    assert!(runner.seen().len() > before);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_connected_is_read_as_none_and_refused_to_be_let_in_or_given_up() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("none", &http, &crate::test_support::egress::ran());
+
+    let read = told(&ctx, &Owning::Read).await;
+    assert_eq!(read.map(|one| one.standing), Ok(ConnectionStanding::None));
+    for asked in [Owning::LetIn(None), Owning::GiveUp] {
+        assert_eq!(told(&ctx, &asked).await.err(), Some(codes::NOT_CONNECTED));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_certificate_digest_that_is_none_is_refused_and_one_written_in_pairs_is_read() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("digest", &http, &crate::test_support::egress::ran());
+    let held_to = |certificate: String| {
+        Owning::Connect(Connecting {
+            address: LAN.to_owned(),
+            household: None,
+            certificate: Some(certificate),
+            agreement: None,
+        })
+    };
+
+    assert_eq!(
+        told(&ctx, &held_to("0011".to_owned())).await.err(),
+        Some(codes::NOT_A_DIGEST)
+    );
+    let paired = ["AB"; 32].join(":");
+    let report = told(&ctx, &held_to(paired)).await;
+    assert_eq!(
+        report.map(|one| one.server.and_then(|server| server.certificate)),
+        Ok(Some("ab".repeat(32)))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unreadable_record_refuses_every_ask() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("unread", &http, &crate::test_support::egress::ran());
+    let at = crate::app::targets::beside_env(&ctx, CONNECTED).unwrap_or_default();
+    assert!(std::fs::write(at, "not a record").is_ok());
+
+    for asked in [
+        Owning::Read,
+        connecting(None),
+        Owning::LetIn(None),
+        Owning::GiveUp,
+    ] {
+        assert_eq!(
+            told(&ctx, &asked).await.err(),
+            Some(crate::error::codes::config::CONFIG_UNREADABLE)
+        );
+    }
+}
+
+#[test]
+fn guessing_is_said_in_words_that_ask_for_a_long_password() {
+    for guessing in [
+        Guessing::LocksNone,
+        Guessing::LocksWhereSet,
+        Guessing::NotKnown,
+    ] {
+        assert!(guessing_said(guessing).contains("long passwords"));
+    }
+}

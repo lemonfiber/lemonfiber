@@ -1,0 +1,42 @@
+//! Connecting a server the operator runs themselves in the place of one lemonfiber would.
+//!
+//! Nothing in the house changes, and nothing is written at that server, until it was proved:
+//! that it answers from this computer, from inside the stack and at the address the
+//! household opens, that those are one server, and that its release is one the service's
+//! manifest says it is connected at. A proof reads one path the manifest names, to which
+//! nothing of lemonfiber's is sent.
+
+pub(crate) mod address;
+pub(crate) mod proving;
+pub(crate) mod refusing;
+pub(crate) mod run;
+pub(crate) mod stating;
+
+use crate::error::codes::{connect, seed};
+use crate::error::Code;
+
+pub use run::guessing_said;
+
+/// Every refusal of connecting such a server, and of an act left to whoever runs it.
+pub const REFUSALS: [Code; 20] = [
+    seed::SERVICE_LEFT_TO_OPERATOR,
+    connect::NOT_AN_ADDRESS,
+    connect::THIS_COMPUTER_ALONE,
+    connect::UNREACHED,
+    connect::NOT_SUCH_A_SERVER,
+    connect::CERTIFICATE_UNKNOWN,
+    connect::NOT_ONE_SERVER,
+    connect::RELEASE_TOO_OLD,
+    connect::RELEASE_UNPROVEN,
+    connect::UNENCRYPTED,
+    connect::NOT_A_DIGEST,
+    connect::NOT_OFFERED,
+    connect::FILLER_SILENT,
+    connect::ALREADY_CONNECTED,
+    connect::NOT_CONNECTED,
+    connect::NOT_STANDING,
+    connect::NAMES_TAKEN,
+    connect::NO_RANDOMNESS,
+    connect::OFFER_MOVED,
+    connect::NOT_SET_UP,
+];

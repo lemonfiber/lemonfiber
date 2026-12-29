@@ -181,6 +181,7 @@ const TAKEN: &[(&str, &[&str])] = &[
     (UPDATE, &[WHAT, TO]),
     (PLUGINS, &[]),
     (WIRING, &[]),
+    (MEDIA_SERVER, &[]),
     (SETTINGS, &[]),
 ];
 

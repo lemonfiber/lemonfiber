@@ -231,13 +231,14 @@ pub(crate) fn filled(
     installed: &[crate::plugin::Installed],
     project: Option<&Path>,
 ) -> crate::wiring::Fillers {
-    crate::wiring::Fillers::of(
+    let fillers = crate::wiring::Fillers::of(
         manifest,
         installed,
         &crate::app::targets::chosen_fillers(ctx),
         project,
     )
-    .numbered(crate::app::targets::ordinals(ctx))
+    .numbered(crate::app::targets::ordinals(ctx));
+    crate::app::targets::connected::standing_in(ctx, fillers)
 }
 
 /// What a pass acts on, as the stack and the record of what is installed read now.

@@ -25,8 +25,11 @@ impl Connecting for Upstream {
             version: "10.11.11".to_owned(),
             supported: true,
             set_up: true,
-            guessing: Guessing::LocksNone,
         })
+    }
+    async fn guessing(&self, version: &str) -> Result<Guessing, Failure> {
+        self.tell(format!("guessing {version}"));
+        Ok(Guessing::LocksNone)
     }
     async fn ask_in(&self) -> Result<Option<String>, Failure> {
         self.tell("ask-in".to_owned());

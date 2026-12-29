@@ -301,7 +301,20 @@ pub(crate) async fn ran(
     (granted, memory): (&[&str], i64),
     what: &str,
 ) -> Result<Ran, String> {
-    let run = Run {
+    let run = confined(image, args, (network, bound), (granted, memory));
+    run_once(engine, run, what).await
+}
+
+/// A run of `image` with `args` on `network` with `bound` mounted where it is given, every
+/// capability dropped but `granted`, held to `memory` bytes with a read-only root filesystem
+/// and nothing in its environment.
+pub(crate) fn confined(
+    image: &str,
+    args: &[&str],
+    (network, bound): (Joined, Option<Bound>),
+    (granted, memory): (&[&str], i64),
+) -> Run {
+    Run {
         image: image.to_owned(),
         args: args.iter().map(|one| (*one).to_owned()).collect(),
         env: Vec::new(),
@@ -316,15 +329,29 @@ pub(crate) async fn ran(
         within: WITHIN,
         read_at_most: READ_AT_MOST,
         network,
+        pull: false,
+    }
+}
+
+/// How `run` ended and what it wrote, its image fetched first where `engine` may fetch it,
+/// and its container removed once it ends.
+///
+/// # Errors
+///
+/// Why the engine, asked for `what`, was not asked or answered more than is read.
+pub(crate) async fn run_once(engine: Engine<'_>, run: Run, what: &str) -> Result<Ran, String> {
+    let most = run.read_at_most;
+    let run = Run {
         pull: engine.fetching.is_some(),
+        ..run
     };
     let ran = one_off(engine.program, engine.fetching, &run)
         .await
         .map_err(|unran| format!("the engine's host was not asked {what}: {unran}"))?;
-    if ran.stdout.len() >= READ_AT_MOST {
+    if ran.stdout.len() >= most {
         return Err(format!(
-            "the engine's host answered more than the {READ_AT_MOST} bytes read, so what \
-             follows them is not known"
+            "the engine's host answered more than the {most} bytes read, so what follows them \
+             is not known"
         ));
     }
     Ok(ran)

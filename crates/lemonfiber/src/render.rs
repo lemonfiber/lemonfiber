@@ -21,6 +21,7 @@ mod changelog;
 mod clients;
 mod companion;
 mod config;
+mod connection;
 mod copying;
 mod credentials;
 mod doctor;
@@ -269,6 +270,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),
         Outcome::Clients(all) => clients::guidance(all),
+        Outcome::Connection(report) => connection::connection(report),
         Outcome::Invitation(_) | Outcome::Handoff(_) => invitation::offered(outcome),
         Outcome::Pairing(_) | Outcome::Certificate(_) => companion::paired(outcome),
         Outcome::Minted(report) => keys::minted(report),

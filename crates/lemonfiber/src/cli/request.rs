@@ -303,18 +303,9 @@ pub enum Request {
     /// It reads the stack description and nothing else, so it answers with the
     /// machine off and the containers down.
     Catalogue,
-    /// Say what this stack wires to what, and how each link was settled.
-    ///
-    /// A link asks for a capability — an identity source, a torrent client — and
-    /// whatever provides it is what the link reaches, so putting something else in
-    /// its place is one setting rather than a hunt for everything that named it. One
-    /// kept to a named service is shown as one, with its reason, and where two claim
-    /// the same thing `fill` is how you choose. Non-zero where nothing provides it.
-    Wiring {
-        /// The one verb: choose which service fills a capability.
-        #[command(subcommand)]
-        fill: Option<super::WiringCommand>,
-    },
+    /// What the stack's services reach, and a media server the operator runs.
+    #[command(flatten)]
+    Wired(super::Wired),
     /// List every setting and secret the stack's services read, or change one setting.
     ///
     /// Each setting with whose it is, every service that reads it and the variable it is
