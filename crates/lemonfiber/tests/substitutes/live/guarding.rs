@@ -6,8 +6,8 @@
 //! key minted for it entered as the operator enters it. A household's request is carried
 //! to the torrent client behind it, and the guard is held to what it promises: the core
 //! reads its tunnel up, the client runs in its network namespace, what the client sends
-//! outside the stack arrives through the tunnel from the guard's address in it, and with
-//! the peer gone the client reaches nothing outside. Last the guard is held back while it
+//! outside the stack arrives through the tunnel from the guard's address in it, nothing
+//! leaves as the household while the guard starts, however slowly, and with the peer gone the client reaches nothing outside. Last the guard is held back while it
 //! runs, and taking the stack down leaves no container of it.
 
 use std::net::{IpAddr, TcpListener};
@@ -28,7 +28,7 @@ use super::{
 
 /// The image the peer runs, and every look from inside the guard's network namespace,
 /// which carries `WireGuard`'s tools.
-const TOOLS: &str = "docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
+pub(super) const TOOLS: &str = "docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
 
 /// The peer's container, on this machine's own network.
 const PEER: &str = "lemonfiber-arm-peer";
@@ -236,7 +236,7 @@ fn in_peer(script: &str) -> Result<String, String> {
 
 /// A listener on every address of this machine, keeping the address each connection to
 /// it came from.
-struct Heard {
+pub(super) struct Heard {
     /// The port it listens on.
     port: u16,
     /// Where each connection came from.
@@ -266,8 +266,13 @@ impl Heard {
         Ok(Self { port, from })
     }
 
+    /// The port it listens on.
+    pub(super) const fn port(&self) -> u16 {
+        self.port
+    }
+
     /// Where every connection so far came from.
-    fn sources(&self) -> Vec<IpAddr> {
+    pub(super) fn sources(&self) -> Vec<IpAddr> {
         self.from
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -454,6 +459,13 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         !from.is_empty() && from.iter().all(|one| Some(*one) == tunnelled),
         "{client} reached {outward} from {from:?}, not through the tunnel from {GUARD_ADDRESS}"
     );
+
+    super::closing::held(&core, (&guard, &client), (&heard, &outward), tunnelled);
+    assert!(
+        waited(UP_WITHIN, || read_up(&core)),
+        "the core never read {guard}'s tunnel up again"
+    );
+    let from = heard.sources();
 
     let gone = Peer::gone();
     assert!(gone.is_ok(), "taking the peer down: {gone:?}");

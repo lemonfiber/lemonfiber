@@ -73,6 +73,17 @@ fn nothing_lands_where_the_program_that_waits_is_mounted() {
         to: "/lemonfiber/fence".to_owned(),
         ro: true,
     }];
+    for unplain in ["//lemonfiber", "/./lemonfiber/fence", "/lemonfiber/", "/"] {
+        let scratch = [unplain.to_owned()];
+        let said = wrong(&Container {
+            tmpfs: &scratch,
+            ..plain(&NONE)
+        });
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("is not one plain absolute path")),
+            "{unplain}: {said:?}"
+        );
+    }
     let scratch = ["/lemonfiber".to_owned()];
     let said = wrong(&Container {
         mounts: &mounts,

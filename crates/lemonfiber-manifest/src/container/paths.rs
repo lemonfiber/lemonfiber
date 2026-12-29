@@ -4,10 +4,11 @@ use super::{Mount, DATA, WAITING_IN};
 
 /// What is wrong with `path` as a target inside a container, if anything.
 pub(super) fn target(path: &str, takes_data: bool) -> Option<&'static str> {
-    if !path.starts_with('/') || path == "/" || path.contains("..") || !is_plain(path) {
+    let plain = path.strip_prefix('/').is_some_and(is_source);
+    if !plain || path.contains("..") {
         return Some(
-            "is not one plain absolute path: not the root, with no \"..\", in letters, digits \
-             and \"._/-\" alone",
+            "is not one plain absolute path: not the root, with no empty, \".\" or \"..\" step, in \
+             letters, digits and \"._/-\" alone",
         );
     }
     if path == WAITING_IN || lies_inside(path, WAITING_IN) {
