@@ -27,7 +27,7 @@ pub(super) fn handing<'a>(
     asker: &'a Filler,
     requests: &'a dyn Requests,
     gate: bool,
-) -> Box<dyn Handing + 'a> {
+) -> Box<dyn Keying + 'a> {
     if gate {
         Box::new(Gated {
             ctx,
@@ -46,6 +46,17 @@ pub(super) fn handing<'a>(
     }
 }
 
+/// What makes the credential a request service is handed as a key.
+#[async_trait::async_trait]
+pub(super) trait Keying: Handing {
+    /// The key.
+    ///
+    /// # Errors
+    ///
+    /// The state the identity rests in where none could be made.
+    async fn key(&self) -> Result<String, State>;
+}
+
 /// The gate token for one route, handed to the gate beside what it admits.
 struct Gated<'a> {
     ctx: &'a Ctx,
@@ -62,8 +73,8 @@ struct Widened {
 }
 
 #[async_trait::async_trait]
-impl Handing for Gated<'_> {
-    async fn made(&self) -> Result<Option<Credential>, State> {
+impl Keying for Gated<'_> {
+    async fn key(&self) -> Result<String, State> {
         let kept = Kept::read(self.ctx, self.fillers)
             .await
             .ok_or_else(|| failed(super::tokens::UNASKED))?;
@@ -85,7 +96,14 @@ impl Handing for Gated<'_> {
                 presented,
             },
         );
-        Ok(Some(Credential::ApiKey(token)))
+        Ok(token)
+    }
+}
+
+#[async_trait::async_trait]
+impl Handing for Gated<'_> {
+    async fn made(&self) -> Result<Option<Credential>, State> {
+        Ok(Some(Credential::ApiKey(self.key().await?)))
     }
 
     async fn kept(&self, took: bool) -> Result<(), State> {
@@ -123,8 +141,8 @@ struct Filed {
 }
 
 #[async_trait::async_trait]
-impl Handing for Minted<'_> {
-    async fn made(&self) -> Result<Option<Credential>, State> {
+impl Keying for Minted<'_> {
+    async fn key(&self) -> Result<String, State> {
         let name = match self.requests.minted_as().await {
             Ok(name) if !name.trim().is_empty() && !crate::app_keys::is_ours(&name) => name,
             Ok(_) | Err(Failure::Unsupported { .. }) => return Err(unnamed(self.asker)),
@@ -144,7 +162,14 @@ impl Handing for Minted<'_> {
                 key: key.clone(),
             },
         );
-        Ok(Some(Credential::ApiKey(key)))
+        Ok(key)
+    }
+}
+
+#[async_trait::async_trait]
+impl Handing for Minted<'_> {
+    async fn made(&self) -> Result<Option<Credential>, State> {
+        Ok(Some(Credential::ApiKey(self.key().await?)))
     }
 
     async fn kept(&self, took: bool) -> Result<(), State> {

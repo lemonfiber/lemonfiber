@@ -473,6 +473,37 @@ async fn a_request_service_that_refuses_the_chosen_server_fails_naming_it() {
     assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
 }
 
+/// A request service that refuses lemonfiber's key as it is asked whether it is set up is
+/// signed in as one nobody has set up, and the password it is handed is replaced after.
+#[tokio::test]
+async fn a_request_service_that_refuses_the_key_is_signed_in_as_a_fresh_one() {
+    let refused = media::refused(lemonfiber_contract::wire::Kind::Unauthorised);
+    let http = but(
+        vec![(
+            requests::intake("initialized"),
+            vec![refused, requests::answered(&true)],
+        )],
+        (
+            requests::answered(&true),
+            left(),
+            requests::taken(),
+            vec![media::taken()],
+        ),
+    );
+    let (at, env) = project("emby-moved-refusing-the-key");
+    let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+    let wirings = seeded(&ctx, &at).await;
+
+    assert_eq!(identity(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(
+        handed(&http),
+        ["link_media_server", "establish", "replace_admin_password"]
+    );
+    assert_eq!(owed(&ctx, &at), None);
+}
+
 /// A request service that does not say whether it is set up, or that will not be pointed at
 /// the chosen server, is handed no password.
 #[tokio::test]
