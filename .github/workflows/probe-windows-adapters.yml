@@ -1,0 +1,51 @@
+name: probe-windows-adapters
+on:
+  push:
+    branches: [probe/windows-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-windows-adapters
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: Built
+        run: cargo test -p lemonfiber-adapters --locked --no-run
+      - name: Alone, three times
+        if: "!cancelled()"
+        run: |
+          for _ in 1 2 3; do cargo test -p lemonfiber-adapters --lib --locked runs_on_is_given_up_on 2>&1 | grep -E "left:|right:|test result" || true; done
+      - name: The process tests together, three times
+        if: "!cancelled()"
+        run: |
+          for _ in 1 2 3; do cargo test -p lemonfiber-adapters --lib --locked process:: 2>&1 | grep -E "FAILED|left:|right:|test result|over 60" || true; done
+      - name: Every test in a process of its own
+        if: "!cancelled()"
+        run: cargo nextest run -p lemonfiber-adapters --no-fail-fast --locked 2>&1 | grep -E "SLOW|FAIL|Summary|left:|right:|\[ +([3-9]|[0-9]{2,})\." || true
+      - name: Every test in one process, twice
+        if: "!cancelled()"
+        run: |
+          for _ in 1 2; do cargo test -p lemonfiber-adapters --lib --locked 2>&1 | grep -E "FAILED|left:|right:|test result" || true; done
+      - name: Every test in one process, one at a time
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-adapters --lib --locked -- --test-threads 1 2>&1 | grep -E "FAILED|left:|right:|test result" || true
