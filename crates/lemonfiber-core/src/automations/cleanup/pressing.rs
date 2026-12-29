@@ -59,7 +59,10 @@ fn alert(plan: &CleanupPlan) -> Alert {
         remedies: vec![Remedy::new(format!(
             "Review it with {PRODUCT} cleanup show, then apply it"
         ))
-        .with_detail(format!("{PRODUCT} cleanup apply {}", plan.id))],
+        .with_detail(format!(
+            "{PRODUCT} cleanup apply {}",
+            crate::shell::word(&plan.id)
+        ))],
         affected: vec![CHECK.to_owned()],
         exit: None,
     }

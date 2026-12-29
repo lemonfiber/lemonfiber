@@ -12,6 +12,7 @@ use lemonfiber_core::notify::events::Heard;
 use lemonfiber_core::screening::Untuned;
 use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
+use lemonfiber_platform::shell::word;
 
 use super::{qr, Lines};
 
@@ -91,8 +92,9 @@ fn certificate(report: &Replacement) -> Lines {
     );
     if let Some(offer) = &report.offer {
         lines.spaced(format!(
-            "Replace it with `{PRODUCT} companion certificate --offer {offer}`, which asks for \
-             the password."
+            "Replace it with `{PRODUCT} companion certificate --offer {}`, which asks for \
+             the password.",
+            word(offer)
         ));
     }
     if let Some(pairing) = &report.pairing {

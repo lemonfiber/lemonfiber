@@ -15,6 +15,7 @@ use lemonfiber_core::credential::{
     SHOULDER,
 };
 use lemonfiber_core::instant::Instant;
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -194,7 +195,7 @@ fn giving(given: &Given, rehearsed: bool) -> Lines {
             "Nothing has been changed. To grant it, run the same command again, answering this \
              offer by name:"
         });
-        lines.put(format!("  --offer {}", plain(&given.agreement)));
+        lines.put(format!("  --offer {}", word(&plain(&given.agreement))));
         return lines;
     }
     lines.spaced(match grant.of.as_deref() {
@@ -252,7 +253,7 @@ fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
             "Nothing has been changed. To revoke it, run the same command again, answering \
              this offer by name:"
         });
-        lines.put(format!("  --offer {}", plain(&revoked.agreement)));
+        lines.put(format!("  --offer {}", word(&plain(&revoked.agreement))));
         return lines;
     }
     lines.spaced(format!(
@@ -342,7 +343,7 @@ fn rotation(rotated: &Rotation) -> Lines {
             "Nothing was replaced. To replace it, run the same command again without \
              --dry-run, answering this offer by name:",
         );
-        lines.put(format!("  --offer {}", plain(offer)));
+        lines.put(format!("  --offer {}", word(&plain(offer))));
     }
     if rotated.consumers.is_empty() {
         return lines;

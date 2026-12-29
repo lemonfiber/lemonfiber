@@ -41,7 +41,7 @@ impl Job {
 
 /// The command that takes the job called `name` off this machine.
 fn by_hand(name: &str) -> String {
-    format!("lemonfiber hosting remove {name}")
+    format!("lemonfiber hosting remove {}", crate::shell::word(name))
 }
 
 /// Every job of lemonfiber's this machine holds, this installation's and any other's.

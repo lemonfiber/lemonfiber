@@ -11,6 +11,7 @@
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Sort, Uninstall};
 use lemonfiber_error::plural::s;
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::bytes::humanize;
 
 use super::Lines;
@@ -159,7 +160,8 @@ fn staying(backups: &Backups) -> Lines {
     ));
     if let Some(newest) = &backups.newest {
         lines.put(format!(
-            "  to put this machine back on a new install: lemonfiber restore {newest}"
+            "  to put this machine back on a new install: lemonfiber restore {}",
+            word(newest)
         ));
         lines.put(format!(
             "  that one is the newest, made {} UTC",

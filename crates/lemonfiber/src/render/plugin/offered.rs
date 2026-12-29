@@ -1,6 +1,7 @@
 //! What the plugin catalogue offers, on a terminal.
 
 use lemonfiber_core::model::{CataloguedPlugin, PluginCatalogueReport, PluginCatalogueState};
+use lemonfiber_platform::shell::word;
 
 use super::super::Lines;
 
@@ -16,7 +17,8 @@ pub(crate) fn listed(report: &PluginCatalogueReport) -> Lines {
             if let Some(setting) = &report.setting {
                 lines.put(format!(
                     "  Allow it with:  lemonfiber config set {} {}",
-                    setting.key, setting.value
+                    word(&setting.key),
+                    word(&setting.value)
                 ));
             }
         }

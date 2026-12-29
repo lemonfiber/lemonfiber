@@ -314,7 +314,7 @@ impl Finding {
     ) -> Self {
         let remedy = Remedy::new(when).with_detail(format!(
             "lemonfiber doctor --only {} --disruptive",
-            disruptive.only
+            crate::shell::word(&disruptive.only)
         ));
         Self {
             disruptive: Some(disruptive),

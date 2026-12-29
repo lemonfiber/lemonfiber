@@ -163,7 +163,10 @@ pub(super) async fn unasked(ctx: &Ctx, capability: &str, major: u32) -> Option<(
                     filler.id
                 ),
                 Remedy::new("Have it proved again, then try this again with lemonfiber seed")
-                    .with_detail(format!("lemonfiber plugin prove {plugin}")),
+                    .with_detail(format!(
+                        "lemonfiber plugin prove {}",
+                        crate::shell::word(plugin)
+                    )),
             )
         },
     ))

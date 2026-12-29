@@ -4,6 +4,7 @@ use lemonfiber_core::app::plugins::MoveOffered;
 use lemonfiber_core::app::InstallOffered;
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::update::run::Moved;
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -95,11 +96,12 @@ pub(crate) fn installing(installs: &[InstallOffered], answering: Option<(&str, &
         let approving: String = installs
             .iter()
             .flat_map(|one| &one.approvals)
-            .flat_map(|approval| [" --approve ", approval.as_str()])
+            .flat_map(|approval| [" --approve ".to_owned(), word(approval)])
             .collect();
         lines.put(format!(
-            "Run the same `lemonfiber {action}` with `--offer {offer}`{approving} to install \
-             and start."
+            "Run the same `lemonfiber {}` with `--offer {}`{approving} to install and start.",
+            word(action),
+            word(offer)
         ));
     }
     lines

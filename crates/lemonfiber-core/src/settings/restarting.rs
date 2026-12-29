@@ -4,6 +4,7 @@ use crate::app::Ctx;
 use crate::model::{FirstStart, Unran};
 use crate::ports::docker::{Failure, Lifecycle};
 use crate::stack::compose::Action;
+use crate::PRODUCT;
 
 /// What is said where the engine would not say what runs.
 pub(crate) fn unread(why: &Failure) -> String {
@@ -14,9 +15,9 @@ pub(crate) fn unread(why: &Failure) -> String {
 /// known whether it runs on the old one.
 pub(crate) fn unseen(service: &str, why: &str) -> String {
     format!(
-        "it may still run on the old value: {why}; {} up --service {service} starts it on the \
-         new one",
-        crate::PRODUCT
+        "it may still run on the old value: {why}; {PRODUCT} up --service {} starts it on the new \
+         one",
+        crate::shell::word(service)
     )
 }
 
@@ -75,7 +76,7 @@ pub(super) fn both(unread: Option<String>, unrestarted: Option<String>) -> Optio
 
 /// The command that starts `service` on what is written for it.
 pub(crate) fn starting(service: &str) -> String {
-    format!("{} up --service {service}", crate::PRODUCT)
+    format!("{PRODUCT} up --service {}", crate::shell::word(service))
 }
 
 /// Why each of `services` running now could not be brought up again on the project a change
@@ -171,8 +172,8 @@ pub(crate) async fn resumed(
 /// not come up again for `why`, with what starts it.
 pub(crate) fn unrisen(service: &str, why: &str) -> String {
     format!(
-        "it did not come up again: {why}; {} up --service {service} starts it",
-        crate::PRODUCT
+        "it did not come up again: {why}; {PRODUCT} up --service {} starts it",
+        crate::shell::word(service)
     )
 }
 

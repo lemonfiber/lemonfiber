@@ -7,6 +7,7 @@
 //! cannot describe the same work in different words.
 
 use lemonfiber_core::plugin::{Placeholding, Reshipping, Restored, Update};
+use lemonfiber_platform::shell::word;
 
 use super::super::super::Lines;
 
@@ -130,9 +131,11 @@ fn restoring(plugin: &str, back: &Restored) -> String {
         ),
         (false, _) => format!(
             "{plugin} {} could not be put back: its files would not land, so nothing of it was \
-             started. The record still names {}; `lemonfiber plugin remove {plugin}` takes \
-             what is left off the machine.",
-            back.version, back.version
+             started. The record still names {}; `lemonfiber plugin remove {}` takes what \
+             is left off the machine.",
+            back.version,
+            back.version,
+            word(plugin)
         ),
     }
 }

@@ -350,12 +350,12 @@ fn waits(report: &LifecycleReport) -> String {
         .collect();
     format!(
         "{} waits for its install from this build, so it and what runs through it did not \
-         start; lemonfiber up {}",
+         start; {}",
         plugins.join(", "),
         if report.offer.is_some() {
-            "offers the install"
+            "lemonfiber up offers the install"
         } else {
-            "says why it could not be read"
+            "lemonfiber up says why it could not be read"
         }
     )
 }

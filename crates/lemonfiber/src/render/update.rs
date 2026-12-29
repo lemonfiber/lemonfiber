@@ -14,6 +14,7 @@ use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -80,12 +81,12 @@ fn said(report: &Report, telling: bool) -> Lines {
                 .moves
                 .iter()
                 .flat_map(|one| &one.approvals)
-                .flat_map(|approval| [" --approve ", approval.as_str()])
+                .flat_map(|approval| [" --approve ".to_owned(), word(&plain(approval))])
                 .collect();
             lines.spaced(
                 [
                     "Take them with:  lemonfiber update stack --confirm",
-                    &plain(&approving),
+                    approving.as_str(),
                 ]
                 .concat(),
             );

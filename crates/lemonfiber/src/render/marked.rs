@@ -3,6 +3,7 @@
 //! came to.
 
 use lemonfiber_core::plugin::{Mark, Stands};
+use lemonfiber_platform::shell::word;
 
 use super::Lines;
 
@@ -26,7 +27,7 @@ pub(super) fn marked(marks: &[Mark]) -> Lines {
                 ));
                 lines.put(format!(
                     "    stop it with lemonfiber down --service {}",
-                    mark.service
+                    word(&mark.service)
                 ));
             }
             Stands::Stopped => lines.put(format!("  {} was stopped again", mark.service)),

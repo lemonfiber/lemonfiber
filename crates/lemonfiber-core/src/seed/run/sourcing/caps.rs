@@ -27,7 +27,9 @@ pub(super) async fn categories(
             reason: format!(
                 "reaching your indexer is switched off by {setting}, so the categories it \
                  serves cannot be read and it is not handed to the indexer search; \
-                 lemonfiber config set {setting} {value} lets it be read"
+                 lemonfiber config set {} {} lets it be read",
+                crate::shell::word(setting),
+                crate::shell::word(value)
             ),
         });
     }

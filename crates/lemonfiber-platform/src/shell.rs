@@ -40,10 +40,25 @@ pub fn line<Word: AsRef<str>>(words: &[Word], host: HostOs) -> String {
     line
 }
 
+/// Each of `words` as [`word`] writes it, one after another: what follows a command that takes
+/// any number of them.
+#[must_use]
+pub fn words<Word: AsRef<str>>(words: &[Word]) -> String {
+    let typed: Vec<String> = words.iter().map(|one| word(one.as_ref())).collect();
+    typed.join(" ")
+}
+
 /// [`line`] for the shell of this machine.
 #[must_use]
 pub fn here<Word: AsRef<str>>(words: &[Word]) -> String {
     line(words, HOST_OS)
+}
+
+/// [`typed`] for the shell of this machine: how a value stands in a command written as a
+/// sentence.
+#[must_use]
+pub fn word(word: &str) -> String {
+    typed(word, HOST_OS)
 }
 
 /// `word` as somebody types it at the shell of `host`: as it is where that shell hands it

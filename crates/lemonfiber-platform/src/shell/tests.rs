@@ -1,4 +1,4 @@
-use super::{here, line, posix, powershell, quoted, typed};
+use super::{here, line, posix, powershell, quoted, typed, word, words};
 use crate::host::{HostOs, HOST_OS};
 
 /// A quote inside the word closes nothing, so what follows it stays part of the word.
@@ -94,4 +94,16 @@ fn a_word_holding_a_space_stays_one_word_of_the_command_shown() {
         line(&["lemonfiber", "up"], HostOs::Windows),
         "lemonfiber up"
     );
+}
+
+/// A value put into a sentence is written as it is in a whole command.
+#[test]
+fn a_value_in_a_sentence_is_written_as_in_a_command() {
+    for said in ["tv", "two words", "it's $(id)", "a;id", "a | b", ""] {
+        assert_eq!(format!("run {}", word(said)), here(&["run", said]));
+        assert_eq!(
+            format!("run {}", words(&[said, "tv"])),
+            here(&["run", said, "tv"])
+        );
+    }
 }

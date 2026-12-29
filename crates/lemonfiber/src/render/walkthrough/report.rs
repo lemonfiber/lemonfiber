@@ -9,6 +9,7 @@
 use lemonfiber_core::model::WalkthroughReport;
 use lemonfiber_core::walkthrough::{Handover, Stopped};
 use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::word;
 
 use super::super::Lines;
 
@@ -96,14 +97,7 @@ fn still_going(report: &WalkthroughReport) -> Lines {
         "{named} is still downloading — it will finish on its own."
     ));
     lines.put("Nothing was cancelled by stopping here.");
-    // Quoted the way the other trace link is quoted, and by the same function: this is a
-    // command the operator copies, and the title in it is the catalogue's rather than
-    // ours. Two spellings of one command line would drift, and the one that drifted
-    // would be the one nobody pastes until the day a title has an apostrophe in it.
-    lines.spaced(format!(
-        "  Follow it:  {PRODUCT} trace {}",
-        crate::render::trace::one_argument(&named)
-    ));
+    lines.spaced(format!("  Follow it:  {PRODUCT} trace {}", word(&named)));
     lines
 }
 

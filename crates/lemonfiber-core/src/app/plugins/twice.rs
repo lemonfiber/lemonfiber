@@ -33,7 +33,7 @@ pub(super) fn already(held: &crate::plugin::Already, path: &Path) -> Problem {
             Remedy::new(format!(
                 "To run this source in its place, lemonfiber plugin update {}; to keep the one \
                  installed, nothing needs doing",
-                path.display()
+                crate::shell::word(&path.display().to_string())
             )),
         )
         .in_state(State::Guided)

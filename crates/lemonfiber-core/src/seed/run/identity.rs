@@ -351,7 +351,7 @@ fn rotated_by(server: &MediaServer) -> String {
             "Change the administrator's password in {} itself, then record it with \
              lemonfiber config set {} <password>.",
             server.name(),
-            server.setting
+            crate::shell::word(&server.setting)
         )
     }
 }

@@ -63,6 +63,7 @@ pub(crate) async fn permitted(
 fn refusal(forms: &[String], needed: &[String]) -> Problem {
     let stopping = forms.join(", ");
     let named = needed.join(", ");
+    let both: Vec<&String> = forms.iter().chain(needed).collect();
 
     Problem::new(
         super::super::STILL_NEEDED,
@@ -76,7 +77,7 @@ fn refusal(forms: &[String], needed: &[String]) -> Problem {
              a service two forms reach belongs to whichever of them you are using."
         ),
         Remedy::new("Stop both, if neither is wanted")
-            .with_detail(format!("lemonfiber down {stopping} {named}")),
+            .with_detail(format!("lemonfiber down {}", crate::shell::words(&both))),
     )
     .in_state(State::Guided)
 }

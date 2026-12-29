@@ -31,7 +31,7 @@ pub(crate) fn from_its_pin(would: &Installed, trusted: &[FirstParty]) -> Result<
             Remedy::new(format!(
                 "Install it with lemonfiber plugin install {}, or give a plugin of your own an id \
                  of its own",
-                would.plugin
+                crate::shell::word(&would.plugin)
             )),
         )
         .in_state(State::Guided),

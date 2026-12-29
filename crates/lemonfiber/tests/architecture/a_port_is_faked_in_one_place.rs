@@ -153,7 +153,7 @@ fn for_tests(path: &Path, test_crates: &BTreeSet<String>) -> bool {
 }
 
 /// Whether an item is compiled only under `cfg(test)`.
-fn gated(attrs: &[syn::Attribute]) -> bool {
+pub(crate) fn gated(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|attr| {
         attr.path().is_ident("cfg")
             && attr

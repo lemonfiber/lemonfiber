@@ -15,7 +15,7 @@ fn the_stuck_list_names_each_item_and_links_its_trace() {
     let text = stuck(&report).text();
     assert!(text.contains("1 item(s) stuck"));
     assert!(text.contains("stuck at downloading"));
-    assert!(text.contains("trace 'The Expanse'"));
+    assert!(text.contains("trace \"The Expanse\""));
     assert!(text.contains("may be incomplete"));
 
     // Nothing stuck is said plainly.

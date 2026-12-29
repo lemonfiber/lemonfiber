@@ -157,7 +157,7 @@ fn commands(stranded: &[Stranded], running: &[String], then: &[String]) -> Vec<S
         }
         if running.contains(&one.service) {
             services.push_str(" --service ");
-            services.push_str(&one.service);
+            services.push_str(&crate::shell::word(&one.service));
         }
     }
     let around =
@@ -218,8 +218,9 @@ pub(crate) async fn changing(ctx: &Ctx, key: &str, value: &str, made: bool) -> O
 async fn left(ctx: &Ctx, (key, value): (&str, &str), to: (u32, u32), made: bool) -> Option<String> {
     let stranded = stranded(ctx, &[], Some(to)).await;
     let setting = format!(
-        "lemonfiber config set {key} {} --confirm",
-        crate::shell::posix(value)
+        "lemonfiber config set {} {} --confirm",
+        crate::shell::word(key),
+        crate::shell::word(value)
     );
     let then = if made { Vec::new() } else { vec![setting] };
     let typed = commands(&stranded, &running(ctx, &stranded).await, &then);

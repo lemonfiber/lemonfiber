@@ -148,8 +148,10 @@ pub(crate) fn failed(service: &str, ran: &ScheduledRun) -> Option<Problem> {
         format!(
             "What {service} runs to do was not done this time. It runs again at its next time."
         ),
-        Remedy::new("Deal with what its last lines say, then run it again")
-            .with_detail(format!("lemonfiber restart {service}")),
+        Remedy::new("Deal with what its last lines say, then run it again").with_detail(format!(
+            "lemonfiber restart {}",
+            crate::shell::word(service)
+        )),
     );
     Some(if ran.log.is_empty() {
         problem
@@ -170,7 +172,10 @@ pub(crate) fn timeless(scheduled: &Scheduled) -> Problem {
             "Set it to a five-field cron expression or one of @hourly, @daily, @weekly and \
              @monthly",
         )
-        .with_detail(format!("lemonfiber settings set {setting}=@daily")),
+        .with_detail(format!(
+            "lemonfiber settings set {}=@daily",
+            crate::shell::word(setting)
+        )),
     )
 }
 

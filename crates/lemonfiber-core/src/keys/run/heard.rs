@@ -46,8 +46,10 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
                 "Whoever holds it can reach {PRODUCT} as far as {scope} admits, from now until \
                  it is revoked."
             ),
-            Remedy::new("If nobody meant to mint it, revoke it")
-                .with_detail(format!("{PRODUCT} key revoke {}", record.name)),
+            Remedy::new("If nobody meant to mint it, revoke it").with_detail(format!(
+                "{PRODUCT} key revoke {}",
+                crate::shell::word(&record.name)
+            )),
         ),
         Heard::Collected { from } => (
             format!(
@@ -61,8 +63,10 @@ fn alert(record: &Record, heard: &Heard) -> Alert {
                 from.as_deref()
                     .unwrap_or("an address that could not be told")
             ),
-            Remedy::new("If nothing you meant collected it, revoke it")
-                .with_detail(format!("{PRODUCT} key revoke {}", record.name)),
+            Remedy::new("If nothing you meant collected it, revoke it").with_detail(format!(
+                "{PRODUCT} key revoke {}",
+                crate::shell::word(&record.name)
+            )),
         ),
         Heard::Revoked => (
             format!(

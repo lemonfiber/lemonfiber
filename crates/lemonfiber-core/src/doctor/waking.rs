@@ -195,7 +195,10 @@ fn costs(what: Hostable) -> String {
 
 /// The remedy that installs `what` again, which starts it whatever it was doing.
 fn again(what: Hostable, action: &str) -> Remedy {
-    Remedy::new(action).with_detail(format!("lemonfiber hosting install {}", what.name()))
+    Remedy::new(action).with_detail(format!(
+        "lemonfiber hosting install {}",
+        crate::shell::word(what.name())
+    ))
 }
 
 /// When a job last completed a wake, or since when it has not.

@@ -71,7 +71,10 @@ pub(super) fn reproving(plugin: &str) -> Remedy {
     Remedy::new(format!(
         "Prove {plugin} again, and take what it says up with its author"
     ))
-    .with_detail(format!("lemonfiber plugin prove {plugin}"))
+    .with_detail(format!(
+        "lemonfiber plugin prove {}",
+        crate::shell::word(plugin)
+    ))
 }
 
 /// One run proof of one installed plugin.

@@ -210,3 +210,39 @@ async fn a_credential_is_not_written_where_what_is_installed_cannot_be_read() {
     assert!(refused.is_err(), "{refused:?}");
     assert_eq!(stored(&machine).as_deref(), Some(HELD));
 }
+
+/// A service's id and a setting's name come from a manifest, so each is one word.
+#[test]
+fn a_service_and_a_setting_are_each_one_word_of_the_command() {
+    let hostile = "it's $(id)";
+    let starts = crate::shell::here(&["lemonfiber", "up", "--service", hostile]);
+    assert_eq!(crate::settings::restarting::starting(hostile), starts);
+    for said in [
+        crate::settings::restarting::unseen(hostile, "busy"),
+        crate::settings::restarting::unrisen(hostile, "busy"),
+    ] {
+        assert!(said.contains(&starts), "{said}");
+    }
+    let typed: Vec<Option<String>> = crate::settings::fences::secret(hostile)
+        .remedies
+        .into_iter()
+        .map(|remedy| remedy.detail)
+        .collect();
+    assert_eq!(
+        typed,
+        [
+            Some(crate::shell::here(&[
+                "lemonfiber",
+                "credentials",
+                "--rotate",
+                hostile
+            ])),
+            Some(crate::shell::here(&[
+                "lemonfiber",
+                "settings",
+                "secret",
+                hostile
+            ])),
+        ]
+    );
+}

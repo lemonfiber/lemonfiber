@@ -1,6 +1,7 @@
 //! What a full reset reverts, or would.
 
 use lemonfiber_core::model::ResetReport;
+use lemonfiber_platform::shell::word;
 
 use super::super::Lines;
 
@@ -34,7 +35,7 @@ fn reverting(report: &ResetReport) -> Lines {
         lines.put(format!(
             "A reset would revert these {count} change(s) to lemonfiber's state — run \
              `lemonfiber reset --offer {}` to do it:",
-            report.offer
+            word(&report.offer)
         ));
     }
     // The service connections whose category drifted, named as they read in a seed report.

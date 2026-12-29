@@ -200,13 +200,17 @@ pub const ROTATING: &str = "lemonfiber credentials --rotate";
 /// The command that grants `plugin` the credential held as `credential`, where it waits.
 #[must_use]
 pub fn grant_command(plugin: &str, credential: &str) -> String {
-    format!("{GRANTING} {plugin} {credential}")
+    format!(
+        "{GRANTING} {} {}",
+        crate::shell::word(plugin),
+        crate::shell::word(credential)
+    )
 }
 
 /// The command that replaces the credential held as `credential`.
 #[must_use]
 pub fn rotate_command(credential: &str) -> String {
-    format!("{ROTATING} {credential}")
+    format!("{ROTATING} {}", crate::shell::word(credential))
 }
 
 /// One credential that would cross to a plugin, as the reading states it.

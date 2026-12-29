@@ -232,8 +232,9 @@ fn shared(id: &str) -> String {
         "what is sent to {id} goes to one address that everybody told there shares, so \
          somebody who added that address to a device of their own goes on seeing it. To \
          change it, add a new one (lemonfiber notify add), offer it (lemonfiber notify set \
-         --members) and take this one away (lemonfiber notify remove {id}); everybody told \
-         on it then chooses again"
+         --members) and take this one away (lemonfiber notify remove {}); everybody told on \
+         it then chooses again",
+        crate::shell::word(id)
     )
 }
 

@@ -463,8 +463,9 @@ fn unheld(plugin: &str, held_back: &[String]) -> Problem {
         format!("The install of {plugin} from this build did not hold"),
         "It was put back, and nothing of the form was started.",
         Remedy::new(format!(
-            "Run lemonfiber plugin install {plugin} to see what its proofs found, then start \
-             the form again"
+            "Run lemonfiber plugin install {} to see what its proofs found, then start the form \
+             again",
+            crate::shell::word(plugin)
         )),
     )
     .in_state(State::Guided);

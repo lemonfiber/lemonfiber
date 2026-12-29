@@ -167,7 +167,7 @@ impl WayIn {
         .with_detail("lemonfiber up");
         let read = |one: &Standing| {
             Remedy::new(format!("Read what {} says for itself", one.name))
-                .with_detail(format!("lemonfiber logs {}", one.id))
+                .with_detail(format!("lemonfiber logs {}", crate::shell::word(&one.id)))
         };
         let (found, way_out, then) = match shut {
             Shut::Unreached => (

@@ -16,6 +16,7 @@ use lemonfiber_core::model::{
 };
 
 use lemonfiber_core::reconfigure::Stance;
+use lemonfiber_platform::shell::word;
 
 use super::Lines;
 
@@ -180,7 +181,7 @@ pub(super) fn replacement(report: &ReplaceReport) -> Lines {
         lines.put("nothing has been stopped; to stop them, answer this offer by name:".to_owned());
         lines.put(format!(
             "  lemonfiber migrate replace --offer {}",
-            report.agreement
+            word(&report.agreement)
         ));
     }
     lines

@@ -474,3 +474,14 @@ fn each_arrangement_reads_back_as_its_own_line() {
         "is set so that nothing arrives until you have said yes to it"
     );
 }
+
+/// Whoever joins picks their own name, so it is one word of the command it stands in.
+#[test]
+fn a_persons_name_is_one_word_of_the_command_that_changes_theirs() {
+    let typed = crate::shell::here(&["lemonfiber", "household", "allow", "--member", "it's $(id)"]);
+    assert!(
+        kept_line("it's $(id)").contains(&format!("{typed} changes theirs")),
+        "{}",
+        kept_line("it's $(id)")
+    );
+}

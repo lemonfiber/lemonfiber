@@ -14,7 +14,7 @@ use lemonfiber_core::space::{
     Candidate, Consumption, Freshness, Letting, Reckoning, Reclaimed, Standing, Volume,
 };
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::here;
+use lemonfiber_platform::shell::{here, word};
 use lemonfiber_words::bytes::humanize;
 
 use super::Lines;
@@ -273,7 +273,10 @@ fn offer(report: &Reckoning) -> Lines {
         "Nothing was removed. To take the lines marked above — never a torrent still \
          seeding, and never anything you asked to be left alone — answer this offer by name:",
     );
-    lines.put(format!("  lemonfiber space --offer {}", report.agreement));
+    lines.put(format!(
+        "  lemonfiber space --offer {}",
+        word(&report.agreement)
+    ));
     lines
 }
 

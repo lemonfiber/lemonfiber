@@ -296,7 +296,7 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
         name,
         format!(
             "docker compose --project-name {} {}",
-            ctx.settings.project,
+            crate::shell::word(&ctx.settings.project),
             action.name()
         ),
         outcome,

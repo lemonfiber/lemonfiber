@@ -26,23 +26,25 @@ pub(super) fn gone(first: &Part, ran: &Ran, gone: &[(&Part, &Ran)]) -> Problem {
     let service = first.service.as_deref().unwrap_or_default();
     let (way, ways) = match ran {
         Ran::Recorded => (
-            Remedy::new("Start it, so its image is fetched and its directory is made")
-                .with_detail(format!("lemonfiber up --service {service}")),
+            Remedy::new("Start it, so its image is fetched and its directory is made").with_detail(
+                format!("lemonfiber up --service {}", crate::shell::word(service)),
+            ),
             vec![
                 Remedy::new("Or leave it out of what is started: name every form but its own")
                     .with_detail("lemonfiber switch <form>"),
             ],
         ),
         Ran::Contained { id, recorded } => {
-            let mut ways = vec![Remedy::new(
+            let mut ways =
+                vec![Remedy::new(
                 "Where they are gone for good, start it once, so its directory is made: it begins \
                  anew, and later backups hold only what it writes from then on",
             )
-            .with_detail(format!("lemonfiber up --service {service}"))];
+            .with_detail(format!("lemonfiber up --service {}", crate::shell::word(service)))];
             if !recorded {
                 ways.push(
                     Remedy::new("Or remove its container, where you no longer run it")
-                        .with_detail(format!("docker rm {id}")),
+                        .with_detail(format!("docker rm {}", crate::shell::word(id))),
                 );
             }
             (

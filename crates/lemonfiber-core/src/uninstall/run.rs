@@ -159,8 +159,12 @@ fn needs_agreeing(agreement: &str, bytes: u64) -> Problem {
              something a yes meant for the containers should be able to take, so this \
              tier is answered by the name the reading printed rather than by a flag."
         ),
-        Remedy::new("Read what would go, then answer that reading by its own name")
-            .with_detail(format!("lemonfiber uninstall media --agreed {agreement}")),
+        Remedy::new("Read what would go, then answer that reading by its own name").with_detail(
+            format!(
+                "lemonfiber uninstall media --agreed {}",
+                crate::shell::word(agreement)
+            ),
+        ),
     )
     .in_state(State::Guided)
 }

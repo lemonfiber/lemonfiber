@@ -3,6 +3,7 @@
 use lemonfiber_core::model::{
     Cleaned, CleanupCandidate, CleanupPlan, CleanupReport, CleanupRule, CleanupState,
 };
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::bytes::humanize;
 
 use super::proved_by;
@@ -66,7 +67,7 @@ fn planned(lines: &mut Lines, plan: &CleanupPlan) {
         "Plan {} reclaims {}; apply it with `lemonfiber cleanup apply {}`.",
         plan.id,
         humanize(plan.reclaims),
-        plan.id
+        word(&plan.id)
     ));
     for title in &plan.titles {
         lines.put(format!("  {} ({}):", title.title, title.curator));

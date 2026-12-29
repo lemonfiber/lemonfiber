@@ -44,8 +44,9 @@ pub(super) fn tunnel_verdict(gateway: &Reach, pair: &Pair, note: Option<String>)
                 format!("The VPN container {} is not running", pair.gateway_name),
                 "Nothing routes through a tunnel that is not up. Torrents cannot \
                  transfer, though nothing is leaking while it is down.",
-                Remedy::new("Start the form that includes it, then check its logs")
-                    .with_detail(format!("lemonfiber logs {}", pair.gateway)),
+                Remedy::new("Start the form that includes it, then check its logs").with_detail(
+                    format!("lemonfiber logs {}", crate::shell::word(&pair.gateway)),
+                ),
             )
             .in_state(crate::error::State::Guided),
         ),
@@ -53,8 +54,9 @@ pub(super) fn tunnel_verdict(gateway: &Reach, pair: &Pair, note: Option<String>)
             reason: "the VPN container did not return an address, which the tunnel \
                      being down and the check service being unreachable both produce"
                 .to_owned(),
-            remedy: Remedy::new("Check the tunnel is up, then run this again")
-                .with_detail(format!("lemonfiber logs {}", pair.gateway)),
+            remedy: Remedy::new("Check the tunnel is up, then run this again").with_detail(
+                format!("lemonfiber logs {}", crate::shell::word(&pair.gateway)),
+            ),
         },
     }
 }

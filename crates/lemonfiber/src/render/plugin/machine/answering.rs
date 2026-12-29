@@ -10,6 +10,7 @@
 //! second wall, not the first.
 
 use lemonfiber_core::plugin::{Installed, Offered, On, Recipe, Sharing, Taking, GIVING};
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;
@@ -65,7 +66,7 @@ pub(super) fn recipes(declared: &[Recipe]) -> Lines {
             };
             let asked = pair.approval.as_deref().map_or_else(
                 || " — inside the stack, nothing to approve".to_owned(),
-                |approval| format!(" — approve with --approve {}", plain(approval)),
+                |approval| format!(" — approve with --approve {}", word(&plain(approval))),
             );
             lines.put(format!(
                 "      sends {}{whose} to {}{asked}",
@@ -99,7 +100,7 @@ pub(crate) fn taking(taken: &[Taking], acted: bool) -> Lines {
         let asked = if acted {
             String::new()
         } else {
-            format!(" — approve with --approve {}", plain(&one.approval))
+            format!(" — approve with --approve {}", word(&plain(&one.approval)))
         };
         let given: Vec<String> = one
             .grants
@@ -172,7 +173,7 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
         let asked = if acted {
             String::new()
         } else {
-            let approval = plain(&grant.approval(plugin));
+            let approval = word(&plain(&grant.approval(plugin)));
             format!(" — approve with --approve {approval}, or decline with --decline {approval}")
         };
         lines.put(format!("      {}{asked}", crossing(grant)));
@@ -274,10 +275,10 @@ pub(super) fn unanswered(
     lines.spaced(format!(
         "{nothing} To {verb} it, run the same command again, answering this offer by name:"
     ));
-    let mut answer = format!("  --offer {}", plain(agreement));
+    let mut answer = format!("  --offer {}", word(&plain(agreement)));
     for pair in approvals {
         answer.push_str(" --approve ");
-        answer.push_str(&plain(pair));
+        answer.push_str(&word(&plain(pair)));
     }
     lines.put(answer);
     lines

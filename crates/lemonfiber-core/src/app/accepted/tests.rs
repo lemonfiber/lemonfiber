@@ -260,3 +260,26 @@ fn a_refusal_with_nothing_answerable_says_so_rather_than_offering_an_empty_list(
         "an empty list would read as though nothing could ever be answered"
     );
 }
+
+/// A check named by a plugin is one word of the command, and each warning has a command of its
+/// own: a line naming several would run what stands after the first.
+#[test]
+fn each_warning_that_could_be_answered_has_a_command_of_its_own() {
+    let ctx = ctx_at("several");
+    let mut report = reporting(warning("vpn.unprotected"));
+    report.findings.push(warning("it's $(id)"));
+    let refused = super::acknowledge(&ctx, Some("vpn.elsewhere"), report);
+    let detail = refused.err().and_then(|problem| {
+        problem
+            .remedies
+            .first()
+            .and_then(|remedy| remedy.detail.clone())
+    });
+    assert_eq!(
+        detail,
+        Some(format!(
+            "lemonfiber doctor --accept vpn.unprotected\n{}",
+            crate::shell::here(&["lemonfiber", "doctor", "--accept", "it's $(id)"])
+        ))
+    );
+}

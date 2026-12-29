@@ -91,7 +91,7 @@ fn the_household_view_names_each_member_and_links_what_it_can_trace() {
         "{text}"
     );
     assert!(text.contains("The Expanse   here"));
-    assert!(text.contains("trace 'The Expanse'"));
+    assert!(text.contains("trace \"The Expanse\""));
     assert!(text.contains("a film   waiting for approval"));
     assert!(text.contains("something   the request service reports a state"));
     assert!(text.contains("1 member(s), 3 request(s)."), "{text}");

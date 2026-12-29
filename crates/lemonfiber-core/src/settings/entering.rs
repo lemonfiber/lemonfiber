@@ -279,8 +279,10 @@ fn held(secret: &str) -> Problem {
         format!("{secret} already holds a value"),
         "Nothing was changed. Entering a secret takes only what is missing and replaces \
          nothing.",
-        Remedy::new("Replace it at the terminal")
-            .with_detail(format!("lemonfiber credentials --rotate {secret}")),
+        Remedy::new("Replace it at the terminal").with_detail(format!(
+            "lemonfiber credentials --rotate {}",
+            crate::shell::word(secret)
+        )),
     )
 }
 
@@ -302,6 +304,7 @@ fn unwritable(secret: &str) -> Problem {
         UNWRITABLE_SECRET,
         format!("The value entered for {secret} is empty or spans more than one line"),
         "Nothing was changed. A secret is held as one line.",
-        Remedy::new("Enter it again, on one line").with_detail(format!("{GIVING} {secret}")),
+        Remedy::new("Enter it again, on one line")
+            .with_detail(format!("{GIVING} {}", crate::shell::word(secret))),
     )
 }

@@ -213,3 +213,23 @@ fn nothing_but_an_image_has_anything_to_follow_its_command() {
         assert_eq!(then(*way, Some("0.19.0")), None, "{way:?}");
     }
 }
+
+/// The version comes from the release that is offered, so it ends no command it stands in.
+#[test]
+fn a_version_is_never_read_by_the_shell() {
+    let hostile = "it's $(id)";
+    for installed in [
+        Installed::Scoop,
+        Installed::Winget,
+        Installed::Cargo,
+        Installed::Image,
+        Installed::Installer,
+    ] {
+        let said = command(installed, Some(hostile)).unwrap_or_default();
+        assert!(
+            said.contains(if cfg!(windows) { "it''s" } else { r"it'\''s" }),
+            "{said}"
+        );
+        assert!(!said.contains(hostile), "{said}");
+    }
+}

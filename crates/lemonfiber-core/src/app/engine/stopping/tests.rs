@@ -30,3 +30,26 @@ fn one_form_and_several_take_the_verb_they_are_owed() {
     assert_eq!(is(&["movies".to_owned()]), "is still");
     assert_eq!(is(&["movies".to_owned(), "music".to_owned()]), "are still");
 }
+
+/// Each form is a word of the command, however many there are and whatever a form is called.
+#[test]
+fn every_form_named_is_one_word_of_the_command() {
+    let problem = refusal(
+        &["tv".to_owned(), "it's $(id)".to_owned()],
+        &["movies".to_owned(), "books".to_owned()],
+    );
+    assert_eq!(
+        problem
+            .remedies
+            .first()
+            .and_then(|remedy| remedy.detail.clone()),
+        Some(crate::shell::here(&[
+            "lemonfiber",
+            "down",
+            "tv",
+            "it's $(id)",
+            "movies",
+            "books"
+        ]))
+    );
+}

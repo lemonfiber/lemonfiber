@@ -88,7 +88,7 @@ fn installing(action: &str, capability: &str) -> Remedy {
         .fold(Remedy::new(action), |remedy, part| {
             remedy.with_detail(format!(
                 "lemonfiber plugin install {}",
-                part.first_party.plugin
+                crate::shell::word(part.first_party.plugin)
             ))
         })
 }

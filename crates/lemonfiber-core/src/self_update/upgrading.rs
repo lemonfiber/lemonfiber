@@ -36,20 +36,29 @@ pub fn command(installed: Installed, version: Option<&str>) -> Option<String> {
     match (installed, version) {
         (Installed::Homebrew, None) => Some(format!("brew upgrade {product}")),
         (Installed::Scoop, None) => Some(format!("scoop update {product}")),
-        (Installed::Scoop, Some(version)) => Some(format!("scoop install {product}@{version}")),
-        (Installed::Winget, None) => Some(format!("winget upgrade {product}")),
-        (Installed::Winget, Some(version)) => {
-            Some(format!("winget install --version {version} {product}"))
-        }
-        (Installed::Cargo, Some(version)) => Some(format!(
-            "cargo install --git {RELEASES} --tag v{version} --force {product}"
+        (Installed::Scoop, Some(version)) => Some(format!(
+            "scoop install {}",
+            crate::shell::word(&format!("{product}@{version}"))
         )),
-        (Installed::Image, Some(version)) => {
-            Some(format!("docker pull {}:{version}", crate::IMAGE))
-        }
+        (Installed::Winget, None) => Some(format!("winget upgrade {product}")),
+        (Installed::Winget, Some(version)) => Some(format!(
+            "winget install --version {} {product}",
+            crate::shell::word(version)
+        )),
+        (Installed::Cargo, Some(version)) => Some(format!(
+            "cargo install --git {RELEASES} --tag {} --force {product}",
+            crate::shell::word(&format!("v{version}"))
+        )),
+        (Installed::Image, Some(version)) => Some(format!(
+            "docker pull {}",
+            crate::shell::word(&format!("{}:{version}", crate::IMAGE))
+        )),
         (Installed::Installer | Installed::Elsewhere | Installed::Untellable, Some(version)) => {
             Some(format!(
-                "curl -LsSf {RELEASES}/releases/download/v{version}/{product}-installer.sh | sh"
+                "curl -LsSf {} | sh",
+                crate::shell::word(&format!(
+                    "{RELEASES}/releases/download/v{version}/{product}-installer.sh"
+                ))
             ))
         }
         (Installed::Homebrew | Installed::Distribution, _)

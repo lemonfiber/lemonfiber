@@ -13,6 +13,7 @@
 
 use lemonfiber_core::config::OFFLINE_KEY;
 use lemonfiber_core::outbound::{Elsewhere, Leaving, OnBehalf, Outbound, NOTHING_CONFIGURED};
+use lemonfiber_platform::shell::word;
 
 use super::Lines;
 
@@ -44,7 +45,7 @@ fn ours(entry: &Outbound) -> Lines {
     lines.put(format!("    for     {}", entry.purpose));
     lines.put(format!(
         "    off by  lemonfiber config set {} off",
-        entry.switch
+        word(&entry.switch)
     ));
     lines.put(format!("    costs   {}", entry.cost));
     lines
@@ -75,7 +76,7 @@ fn on_behalf(sent: &[OnBehalf]) -> Lines {
         lines.put(format!("    for     {}", one.purpose));
         lines.put(format!(
             "    off by  lemonfiber settings set {}=off",
-            one.switch
+            word(&one.switch)
         ));
         lines.put(format!("    costs   {}", one.cost));
     }

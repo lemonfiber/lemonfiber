@@ -150,7 +150,7 @@ pub(crate) async fn still_going(
         .filter(|run| whole || addressed.contains(&run.service))
         .map(|run| StillGoing {
             service: run.service,
-            stop: format!("docker stop {}", run.id),
+            stop: format!("docker stop {}", crate::shell::word(&run.id)),
         })
         .collect()
 }

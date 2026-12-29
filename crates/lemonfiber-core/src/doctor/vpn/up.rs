@@ -62,7 +62,7 @@ pub(super) fn down(guard: &Guard) -> Finding {
                  nothing routes through it and torrents cannot transfer. No address was \
                  compared: a tunnel carrying nothing has no exit to compare against.",
                 Remedy::new("Check the VPN's endpoint and credentials, then read its logs")
-                    .with_detail(format!("lemonfiber logs {}", guard.id)),
+                    .with_detail(format!("lemonfiber logs {}", crate::shell::word(&guard.id))),
             )
             .in_state(State::Guided),
         ),

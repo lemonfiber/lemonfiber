@@ -11,6 +11,7 @@ use lemonfiber_core::model::{
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::trace::{Confidence, Coverage, Outcome as TraceOutcome, HISTORY_HORIZON};
 use lemonfiber_core::PRODUCT;
+use lemonfiber_platform::shell::word;
 
 use super::Lines;
 
@@ -20,23 +21,7 @@ use super::Lines;
 /// is what the trace searches by, and a link that no longer matches how the trace matches
 /// would send an operator to a search that finds nothing.
 pub(super) fn trace_link(title: &str) -> String {
-    format!("      → {PRODUCT} trace {}", one_argument(title))
-}
-
-/// A title written so a shell hands the whole of it to the trace as one argument.
-///
-/// This line is not a label, it is a command an operator copies and runs, and the title
-/// in it came from an indexer or a curator. In double quotes a title carrying one closes
-/// the quote early, and everything after it is read as further arguments — or, where the
-/// title carries `$` or a backtick, as something to expand.
-///
-/// Single quotes rather than double because inside them a shell reads nothing at all: an
-/// apostrophe is the only character with any meaning left, and `'\''` closes the quoting,
-/// writes a literal apostrophe and opens it again. Double quotes would still leave `$`,
-/// a backtick and — in an interactive shell, which is where this line is pasted — the `!`
-/// of `Airplane!` to be dealt with one at a time.
-pub(super) fn one_argument(title: &str) -> String {
-    format!("'{}'", title.replace('\'', r"'\''"))
+    format!("      → {PRODUCT} trace {}", word(title))
 }
 
 /// A title's trace, the household's requests or what is stuck, as `outcome` holds it.

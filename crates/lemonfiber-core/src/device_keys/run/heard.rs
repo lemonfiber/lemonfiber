@@ -66,7 +66,7 @@ pub(super) async fn heard(ctx: &Ctx, record: &Record, heard: &Heard) {
                 .iter()
                 .map(|name| {
                     Remedy::new(format!("If the key {name} should go too, revoke it"))
-                        .with_detail(format!("{PRODUCT} key revoke {name}"))
+                        .with_detail(format!("{PRODUCT} key revoke {}", crate::shell::word(name)))
                 })
                 .collect();
         }

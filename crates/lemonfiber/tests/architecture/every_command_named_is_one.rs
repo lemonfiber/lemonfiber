@@ -20,10 +20,10 @@ use crate::plain_language::shipped_prose;
 use crate::source_tree::{sources, workspace_root};
 
 /// What a command begins with.
-const NAMED: &str = "lemonfiber ";
+pub(crate) const NAMED: &str = "lemonfiber ";
 
 /// How a message writes the same in a literal that names the product by its constant.
-const PRODUCT: &str = "{PRODUCT} ";
+pub(crate) const PRODUCT: &str = "{PRODUCT} ";
 
 /// What introduces a command in a sentence.
 const INTRODUCED: [&str; 3] = ["run ", "Run ", "with "];
@@ -54,7 +54,7 @@ const CONTRACT: &str = "contract";
 const RELEASED: &str = "contract/released";
 
 /// The command line as the binary parses with it.
-fn command_line() -> Command {
+pub(crate) fn command_line() -> Command {
     let mut command = Cli::command();
     command.build();
     command
@@ -119,7 +119,7 @@ fn untaken(argument: &Arg, word: &str) -> Option<String> {
 }
 
 /// Whether `argument` takes more than one value.
-fn many(argument: &Arg) -> bool {
+pub(crate) fn many(argument: &Arg) -> bool {
     argument
         .get_num_args()
         .is_some_and(|range| range.max_values() > 1)
@@ -127,7 +127,7 @@ fn many(argument: &Arg) -> bool {
 }
 
 /// `word` without what ends a sentence or a part of one after it.
-fn ended(word: &str) -> &str {
+pub(crate) fn ended(word: &str) -> &str {
     word.trim_end_matches([',', '.', ';', ':', ')'])
 }
 

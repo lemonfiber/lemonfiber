@@ -10,12 +10,16 @@ pub(crate) fn secret(name: &str) -> Problem {
         format!("{name} is a secret, which is not written as a setting"),
         "Nothing was changed. A secret is entered where it is first needed and replaced at \
          the terminal, never repeated back or written here.",
-        Remedy::new("Replace it at the terminal")
-            .with_detail(format!("lemonfiber credentials --rotate {name}")),
+        Remedy::new("Replace it at the terminal").with_detail(format!(
+            "lemonfiber credentials --rotate {}",
+            crate::shell::word(name)
+        )),
     )
     .or_try(
-        Remedy::new("Enter it where a service waits for it")
-            .with_detail(format!("lemonfiber settings secret {name}")),
+        Remedy::new("Enter it where a service waits for it").with_detail(format!(
+            "lemonfiber settings secret {}",
+            crate::shell::word(name)
+        )),
     )
 }
 
@@ -24,12 +28,14 @@ pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>>
         if row.secret {
             return Err(Box::new(secret(row.name)));
         }
-        return Err(Box::new(
-            unknown(name).or_try(
-                Remedy::new(format!("{name} is held for the setting {}", row.name))
-                    .with_detail(format!("lemonfiber settings set {}=<value>", row.name)),
+        return Err(Box::new(unknown(name).or_try(
+            Remedy::new(format!("{name} is held for the setting {}", row.name)).with_detail(
+                format!(
+                    "lemonfiber settings set {}=<value>",
+                    crate::shell::word(row.name)
+                ),
             ),
-        ));
+        )));
     }
     if legacy::named(name).is_some_and(|row| row.secret) {
         return Err(Box::new(secret(name)));
@@ -81,8 +87,9 @@ pub(crate) fn valued(name: &str, value: &str) -> Result<(), Box<Problem>> {
         ))
     } else if value.is_empty() && (legacy::setting_key(name).is_some() || own::is_core(name)) {
         Some(format!(
-            "{name} cannot hold an empty value; lemonfiber settings clear {name} takes the \
-             value away"
+            "{name} cannot hold an empty value; lemonfiber settings clear {} takes the \
+             value away",
+            crate::shell::word(name)
         ))
     } else {
         own::refusal(name, value)
@@ -140,9 +147,12 @@ pub(crate) fn timed(
 
 fn published(name: &str, held: &str) -> Problem {
     let command = if own::is_core(held) {
-        format!("lemonfiber settings set {held}=<value>")
+        format!(
+            "lemonfiber settings set {}=<value>",
+            crate::shell::word(held)
+        )
     } else {
-        format!("lemonfiber config set {held} <value>")
+        format!("lemonfiber config set {} <value>", crate::shell::word(held))
     };
     Problem::new(
         TAKEN_ELSEWHERE,
@@ -161,8 +171,10 @@ fn taken(name: &str, command: &str, between: &str) -> Problem {
         TAKEN_ELSEWHERE,
         format!("{name} is written with {command}"),
         "Nothing was changed. One name has one writer, and this one is the other command's.",
-        Remedy::new(format!("Run {command}"))
-            .with_detail(format!("{command} {name}{between}<value>")),
+        Remedy::new(format!("Run {command}")).with_detail(format!(
+            "{command} {}{between}<value>",
+            crate::shell::word(name)
+        )),
     )
 }
 

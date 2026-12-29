@@ -5,53 +5,26 @@ use lemonfiber_core::instant::Instant;
 
 #[test]
 fn a_trace_link_names_the_term_the_trace_searches_by() {
-    assert!(trace_link("The Expanse").contains("trace 'The Expanse'"));
+    assert!(trace_link("The Expanse").contains("trace \"The Expanse\""));
 }
 
-/// This line is a command an operator copies, and the title in it is a curator's or
-/// the request service's rather than ours.
-///
-/// A title carrying the quote the line was built with closed it early, and everything
-/// after that was read by the shell as further arguments. What follows the quote is
-/// the operator's own shell, so the failure is not that the trace finds nothing.
+/// The title is a curator's or the request service's, and what follows a quote it closed is
+/// read by the operator's own shell.
 #[test]
-fn a_title_cannot_close_the_quoting_the_command_is_written_with() {
+fn a_title_is_one_word_of_the_command() {
     for title in [
         r#"Say "Anything""#,
         "It's Always Sunny",
         "Airplane! (1980)",
         "$HOME `whoami`",
+        "it's $(id)",
         r"Back\Slash",
         "The Expanse",
     ] {
-        let quoted = one_argument(title);
         let link = trace_link(title);
-        assert_eq!(
-            link.split_once("trace ").map(|(_, said)| said),
-            Some(quoted.as_str()),
-            "{link}"
-        );
-        assert_eq!(unquoted(&quoted), title, "{link}");
+        let typed = lemonfiber_platform::shell::here(&["lemonfiber", "trace", title]);
+        assert!(link.ends_with(&typed), "{link}");
     }
-}
-
-/// What a shell hands over, given one single-quoted word.
-///
-/// Read back rather than compared against a written-out expectation: the claim is
-/// that the trace is given the title, and an expectation spelled by hand would be
-/// this test agreeing with whatever the quoting happened to produce.
-fn unquoted(said: &str) -> String {
-    let mut term = String::new();
-    let mut quoting = false;
-    let mut marks = said.chars();
-    while let Some(mark) = marks.next() {
-        match mark {
-            '\'' => quoting = !quoting,
-            '\\' if !quoting => term.extend(marks.next()),
-            other => term.push(other),
-        }
-    }
-    term
 }
 
 #[test]

@@ -117,10 +117,11 @@ fn not_warned(report: &DoctorReport, check: &str) -> Problem {
     let remedy = if answerable.is_empty() {
         Remedy::new("Run the checks first, and answer a warning they actually raise")
     } else {
-        Remedy::new("Answer one of the warnings this run raised").with_detail(format!(
-            "lemonfiber doctor --accept {}",
-            answerable.join(" | ")
-        ))
+        let answers: Vec<String> = answerable
+            .iter()
+            .map(|check| format!("lemonfiber doctor --accept {}", crate::shell::word(check)))
+            .collect();
+        Remedy::new("Answer one of the warnings this run raised").with_detail(answers.join("\n"))
     };
     Problem::new(
         NOT_WARNED,
