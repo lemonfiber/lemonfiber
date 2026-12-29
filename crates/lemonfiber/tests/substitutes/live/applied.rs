@@ -190,6 +190,10 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         "no form reads as up over {:?}",
         part.forms
     );
+    if let Serves::Routed { .. } = part.serves {
+        let kept = goes_on_serving(part.serves, substitution, &household, &core);
+        assert!(kept.is_ok(), "{substitution:?}: {kept:?}");
+    }
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
         assert!(
@@ -285,6 +289,104 @@ fn running(service: &str) -> bool {
         .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).trim() == "true")
 }
 
+/// What a routed page answers through the proxy `through`, reached at `household`; nothing
+/// asked where `serves` routes none.
+///
+/// # Errors
+///
+/// What was answered, where it is not what the page carries.
+fn routed(serves: Serves, through: &str, household: &str) -> Result<(), String> {
+    let Serves::Routed {
+        plugin,
+        path,
+        carries,
+    } = serves
+    else {
+        return Ok(());
+    };
+    let label = hostname_of(plugin)
+        .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
+    let port = tls_port(through).ok_or_else(|| format!("{through} publishes no TLS port"))?;
+    let name = format!("{label}.{DOMAIN}");
+    let answered = fetched(
+        &format!("https://{name}:{port}{path}"),
+        &[
+            "--insecure",
+            "--resolve",
+            &format!("{name}:{port}:{household}"),
+        ],
+    )?;
+    json_carrying(&answered, carries)
+}
+
+/// The substitute installed and not chosen: its reading names the part it stands in for as
+/// the one that goes on, every service asking for what the two do still reaches that part,
+/// and the page is still answered through it.
+///
+/// # Errors
+///
+/// The first of those that is not so, with what was said.
+fn goes_on_serving(
+    serves: Serves,
+    substitution: &Substitution,
+    household: &str,
+    core: &Core,
+) -> Result<(), String> {
+    let stays = super::providing(&substitution.stands_in_for, &substitution.capability)
+        .ok_or_else(|| {
+            format!(
+                "no service of {} provides {}",
+                substitution.stands_in_for, substitution.capability
+            )
+        })?;
+    let source = substitution.tree.as_ref().map_or_else(
+        || substitution.plugin.clone(),
+        |tree| tree.display().to_string(),
+    );
+    let read = core.run(&["plugin", "install", &source], "");
+    let named = read
+        .said
+        .pointer("/data/install/standing_by")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .any(|one| {
+            let says = |at: &str, what: &str| {
+                one.pointer(at).and_then(serde_json::Value::as_str) == Some(what)
+            };
+            says("/capability", &substitution.capability) && says("/filler/service", &stays)
+        });
+    if !named {
+        return Err(format!("{stays} is not said to go on:\n{}", read.printed));
+    }
+    substitution.installed(core)?;
+    let wiring = core.run(&["wiring"], "");
+    let asks: Vec<&serde_json::Value> = wiring
+        .said
+        .pointer("/data/wired")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|one| {
+            one.pointer("/reaches/capability")
+                .and_then(serde_json::Value::as_str)
+                == Some(substitution.capability.as_str())
+        })
+        .collect();
+    let reached = serde_json::json!([stays]);
+    if asks.is_empty()
+        || asks
+            .iter()
+            .any(|one| one.pointer("/reaches/services") != Some(&reached))
+    {
+        return Err(format!(
+            "not every ask reaches {stays}:\n{}",
+            wiring.printed
+        ));
+    }
+    routed(serves, &substitution.stands_in_for, household)
+}
+
 /// What `serves` asks of the part `substitution` put in place, reached at `household` or
 /// read through `core`.
 ///
@@ -298,26 +400,7 @@ fn served(
     core: &Core,
 ) -> Result<(), String> {
     match serves {
-        Serves::Routed {
-            plugin,
-            path,
-            carries,
-        } => {
-            let label = hostname_of(plugin)
-                .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
-            let port = tls_port(&substitution.plugin)
-                .ok_or_else(|| format!("{} publishes no TLS port", substitution.plugin))?;
-            let name = format!("{label}.{DOMAIN}");
-            let answered = fetched(
-                &format!("https://{name}:{port}{path}"),
-                &[
-                    "--insecure",
-                    "--resolve",
-                    &format!("{name}:{port}:{household}"),
-                ],
-            )?;
-            json_carrying(&answered, carries)
-        }
+        Serves::Routed { .. } => routed(serves, &substitution.plugin, household),
         Serves::Shown {
             path,
             entry: (plugin, service),

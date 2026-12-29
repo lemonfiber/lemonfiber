@@ -119,6 +119,28 @@ impl Substitution {
                 setting,
             )?;
         }
+        self.installed(core)?;
+        let waiting = !self.secrets.is_empty();
+        if waiting {
+            self.given(core)?;
+        }
+        for capability in std::iter::once(&self.capability).chain(&self.also) {
+            self.chosen_for(core, capability)?;
+        }
+        self.granted_what_it_waits_for(core)?;
+        if !waiting {
+            self.given(core)?;
+        }
+        Ok(())
+    }
+
+    /// Install the plugin it stands in for where [`Self::after_what_it_stands_in_for`] says
+    /// and then it, each where it is not installed yet, choosing neither.
+    ///
+    /// # Errors
+    ///
+    /// The first install that did not succeed, with what was said.
+    pub fn installed(&self, core: &Core) -> Result<(), String> {
         let installed = strings_under(&core.run(&["plugin", "installed"], "").said, "plugin");
         let from = self
             .tree
@@ -134,17 +156,6 @@ impl Substitution {
                     &format!("installing {plugin}"),
                 )?;
             }
-        }
-        let waiting = !self.secrets.is_empty();
-        if waiting {
-            self.given(core)?;
-        }
-        for capability in std::iter::once(&self.capability).chain(&self.also) {
-            self.chosen_for(core, capability)?;
-        }
-        self.granted_what_it_waits_for(core)?;
-        if !waiting {
-            self.given(core)?;
         }
         Ok(())
     }
