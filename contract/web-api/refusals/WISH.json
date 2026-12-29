@@ -29,6 +29,11 @@
     "status": 503,
     "description": "Said where a title the member's own search just found could not be looked up again for their ask, so it was neither asked for nor called unknown."
   },
+  "WISH-16": {
+    "name": "NOT_READY",
+    "status": 503,
+    "description": "Said where the request service stays closed to the household because lemonfiber does not hold it yet, and did not answer before anything was asked."
+  },
   "WISH-2": {
     "name": "NOT_A_PLACE",
     "status": 400,

@@ -19,8 +19,8 @@ codes! {
         remedy: "Run lemonfiber setup, which makes the configuration directory.",
         household: fault,
     }
-    /// The cause of a refusal as `WISH-8` where the request service could not be reached as its
-    /// owner.
+    /// The cause of a refusal as `WISH-8` or `WISH-16` where the request service could not be
+    /// reached as its owner.
     REQUESTS_UNREACHED = "ASKING-3" {
         severity: Warning,
         status: 503,
@@ -63,7 +63,8 @@ codes! {
             exists.",
         household: fault,
     }
-    /// The cause of a refusal as `WISH-8` where what a member may still ask for could not be read.
+    /// The cause of a refusal as `WISH-8` or `WISH-16` where what a member may still ask for could
+    /// not be read.
     ALLOWANCE_UNREAD = "ASKING-7" {
         severity: Warning,
         status: 503,
@@ -74,7 +75,8 @@ codes! {
             status.",
         household: fault,
     }
-    /// The cause of a refusal as `WISH-8` where the request service did not answer a search.
+    /// The cause of a refusal as `WISH-8` or `WISH-16` where the request service did not answer a
+    /// search.
     SEARCH_UNANSWERED = "ASKING-8" {
         severity: Warning,
         status: 503,
@@ -84,8 +86,8 @@ codes! {
             status.",
         household: fault,
     }
-    /// The cause of a refusal as `WISH-8` where the request service did not answer a title's
-    /// lookup.
+    /// The cause of a refusal as `WISH-8` or `WISH-16` where the request service did not answer a
+    /// title's lookup.
     LOOKUP_UNANSWERED = "ASKING-9" {
         severity: Warning,
         status: 503,

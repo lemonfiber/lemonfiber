@@ -171,7 +171,8 @@ pub(super) fn ctx_running(transport: Arc<Transport>, tag: &str, running: &[&str]
 }
 
 /// A house over `transport` whose engine is `engine`, its media server, its curators and
-/// its request service moved into their plugins and their adapters running.
+/// its request service moved into their plugins and their adapters running, lemonfiber
+/// holding the request service.
 pub(super) fn ctx_engine(transport: Arc<Transport>, tag: &str, engine: Reporting) -> Ctx {
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named(&format!("wishing-{tag}"));
     let dir = dir_scratch.to_path_buf();
@@ -188,6 +189,7 @@ pub(super) fn ctx_engine(transport: Arc<Transport>, tag: &str, engine: Reporting
         .with_http(transport);
     context.settings.env_file = Some(dir.join(".env"));
     moved_in(&context);
+    crate::test_support::adapted::requests_held(&context);
     context
 }
 
@@ -486,3 +488,5 @@ async fn a_media_server_that_cannot_be_reached_keeps_that_as_the_cause() {
         "{kept:?}"
     );
 }
+
+mod closed;

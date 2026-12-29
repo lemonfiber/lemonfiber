@@ -33,15 +33,15 @@ use crate::app::targets::{fillers_here, identity, request_service, requests_as_o
 use crate::app::{Ctx, Outcome, Wishing};
 use crate::error::codes::wish::{
     ALREADY_HERE, CANNOT_FETCH, NOBODY_ASKING, NOTHING_LEFT, NOT_ASKABLE, NOT_A_MEMBER,
-    NOT_A_PLACE, NOT_A_SEARCH, NOT_CHECKED, NOT_ITS_SEASON, NOT_SET_UP, NOT_WORKING, NO_PICTURE,
-    NO_ROOM,
+    NOT_A_PLACE, NOT_A_SEARCH, NOT_CHECKED, NOT_ITS_SEASON, NOT_READY, NOT_SET_UP, NOT_WORKING,
+    NO_PICTURE, NO_ROOM,
 };
 use crate::error::{Code, Problem, Remedy, State};
 use crate::ports::docker::Lifecycle;
 use crate::ports::media::Kind;
 use crate::ports::service::{Detail, Member};
 use crate::wiring::Fillers;
-use fault::{not_working, Cause};
+use fault::{not_working, unanswered, Cause};
 
 use crate::rating::Limits;
 use find::searched;
@@ -52,7 +52,7 @@ pub(crate) use poster::poster;
 
 /// Every refusal a member's search, ask or poster answers with, which a client names by
 /// its code.
-pub const REFUSALS: [Code; 14] = [
+pub const REFUSALS: [Code; 15] = [
     NOT_A_SEARCH,
     NOT_A_PLACE,
     NOT_ASKABLE,
@@ -67,6 +67,7 @@ pub const REFUSALS: [Code; 14] = [
     NOT_A_MEMBER,
     NO_PICTURE,
     NOT_CHECKED,
+    NOT_READY,
 ];
 
 /// What a member's search or ask comes to.
@@ -171,7 +172,7 @@ async fn reached(ctx: &Ctx, named: &str) -> Result<Reached, Box<Problem>> {
         .ok_or_else(|| not_working(ctx, Cause::KeptNowhere))?;
     let requests = requests_as_owner(ctx, filler)
         .await
-        .ok_or_else(|| not_working(ctx, Cause::RequestsUnreached))?;
+        .ok_or_else(|| unanswered(ctx, Cause::RequestsUnreached))?;
     let server = identity(ctx, &manifest)
         .await
         .ok_or_else(|| not_working(ctx, Cause::ServerUnreached))?;
@@ -255,7 +256,7 @@ async fn titled(
         || reached.requests.detail(kind, id, region),
     )
     .await
-    .map_err(|refused| refused.unwrap_or_else(|| not_working(ctx, Cause::LookupUnanswered)))?;
+    .map_err(|refused| refused.unwrap_or_else(|| unanswered(ctx, Cause::LookupUnanswered)))?;
     if reached.limits.restricted() && !reached.limits.admits(detail.certification.as_deref()) {
         return Err(no_such_title());
     }

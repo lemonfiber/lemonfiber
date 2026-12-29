@@ -73,13 +73,13 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `ASKING-1` | `STACK_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the stack's description could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-2` | `KEPT_NOWHERE` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where there is nowhere to keep the household's asks. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ASKING-3` | `REQUESTS_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service could not be reached as its owner. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-3` | `REQUESTS_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` or `WISH-16` where the request service could not be reached as its owner. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-4` | `SERVER_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the media server could not be reached. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-5` | `HOUSEHOLD_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the media server did not list the household. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-6` | `LIMITS_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a member's limits could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ASKING-7` | `ALLOWANCE_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where what a member may still ask for could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ASKING-8` | `SEARCH_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not answer a search. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ASKING-9` | `LOOKUP_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not answer a title's lookup. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-7` | `ALLOWANCE_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` or `WISH-16` where what a member may still ask for could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-8` | `SEARCH_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` or `WISH-16` where the request service did not answer a search. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-9` | `LOOKUP_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` or `WISH-16` where the request service did not answer a title's lookup. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-10` | `ASK_UNTAKEN` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not take an ask. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-12` | `MEMBER_UNLINKED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a member's account at the request service could not be linked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-13` | `KEPT_UNWRITTEN` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where an ask could not be written down. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -858,6 +858,7 @@ that it is a fault of the stack.
 | `WISH-12` | `NOT_A_MEMBER` | error | 1 | 404 | 0.18.0 | Said where the member named is not somebody in the household. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WISH-13` | `NO_PICTURE` | error | 1 | 404 | 0.18.0 | Said where a title a member may ask for has no picture to show them. | That title has no picture to show. You can still ask for it by its name. |
 | `WISH-15` | `NOT_CHECKED` | error | 1 | 503 | 0.18.0 | Said where a title the member's own search just found could not be looked up again for their ask, so it was neither asked for nor called unknown. | It couldn't be checked just now. Try again in a moment. |
+| `WISH-16` | `NOT_READY` | error | 1 | 503 | 0.20.0 | Said where the request service stays closed to the household because lemonfiber does not hold it yet, and did not answer before anything was asked. | Asking isn't ready yet. Nothing was searched or asked for. Try again a little later. |
 
 ## `WORD` — the glossary
 
