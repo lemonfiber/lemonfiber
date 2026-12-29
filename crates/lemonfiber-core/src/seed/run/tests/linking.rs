@@ -107,6 +107,10 @@ fn answering(
             requests::intake("initialized"),
             super::asked_first(initialised),
         ),
+        (
+            requests::intake("owner_due"),
+            vec![requests::answered(&false)],
+        ),
         (requests::intake("media_server_link"), vec![linked]),
         (requests::intake("link_media_server"), vec![relinked]),
         (
@@ -174,7 +178,7 @@ async fn seeded_with(
 ) -> Vec<Wiring> {
     let installed: Vec<_> = media::moved()
         .into_iter()
-        .chain(REQUESTS.installed())
+        .chain(REQUESTS.installed().map(saying_who_is_due))
         .collect();
     let fillers = guarded_beside(services.to_vec(), &installed, project);
     let server = crate::app::targets::MediaServer::of(&fillers);

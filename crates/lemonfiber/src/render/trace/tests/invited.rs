@@ -1,6 +1,28 @@
-//! An invitation nobody took up, in the household view.
+//! What the household view says of an account nobody has claimed.
 
 use super::*;
+
+/// An account nobody claimed that is no invitation says so, and is not counted as one.
+#[test]
+fn an_account_nobody_claimed_is_not_counted_as_an_invitation() {
+    let report = HouseholdReport {
+        members: vec![HouseholdMember {
+            name: "Guest".to_owned(),
+            claimed: false,
+            standing: MemberStanding::Active,
+            ..HouseholdMember::default()
+        }],
+        available: true,
+        ..HouseholdReport::default()
+    };
+
+    let text = household(&report).text();
+    assert!(
+        text.contains("nobody has claimed the account, and lemonfiber did not invite it"),
+        "{text}"
+    );
+    assert!(!text.contains("invitation(s)"), "{text}");
+}
 
 /// An invitation that ran out says so, rather than reading as one still standing.
 #[test]

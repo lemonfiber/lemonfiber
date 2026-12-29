@@ -217,16 +217,16 @@ async fn set_up_and_told(
             })),
         "{asked:?}"
     );
-    let first = asked
-        .iter()
-        .find(|one| one.url.starts_with(CONTRACTED_REQUESTS_AT));
+    let first = asked.iter().find(|one| {
+        one.url.starts_with(CONTRACTED_REQUESTS_AT) && one.body.as_deref() != Some("{}")
+    });
     assert!(
         first.is_some_and(|one| one.url == at("establish")
             && one
                 .body
                 .as_deref()
                 .is_some_and(|body| body.contains(ADMINISTRATOR))),
-        "establish is asked before anything else, with the administrator: {asked:?}"
+        "establish is told before anything else, with the administrator: {asked:?}"
     );
     assert!(asked.iter().any(|one| one.url == at("tell")), "{asked:?}");
     assert!(

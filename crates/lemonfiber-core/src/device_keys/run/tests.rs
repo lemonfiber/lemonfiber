@@ -447,7 +447,7 @@ async fn a_revoked_device_keys_alert_names_the_keys_it_proved_which_stay() {
             && alert
                 .remedies
                 .iter()
-                .any(|remedy| remedy.contains("key revoke ha")))
+                .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber key revoke ha")))
     );
     let keys = crate::keys::run::at(&ctx)
         .and_then(|path| crate::keys::Kept::at(&path).ok())
