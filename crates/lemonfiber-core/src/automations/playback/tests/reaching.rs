@@ -117,10 +117,11 @@ async fn a_stack_whose_media_server_reports_playback_lists_the_statistics_and_pr
 }
 
 #[tokio::test]
-async fn a_media_server_naming_where_it_reads_a_token_and_no_more_has_no_statistics() {
+async fn a_media_server_declaring_the_minor_below_what_is_played_has_no_statistics() {
+    let answered_at = SESSIONS.since().unwrap_or_default();
     for (minor, state) in [
-        (10, PlaybackState::Unconfigured),
-        (11, PlaybackState::Verifying),
+        (answered_at.saturating_sub(1), PlaybackState::Unconfigured),
+        (answered_at, PlaybackState::Verifying),
     ] {
         let (_project, ctx) = declaring(&format!("playback-minor-{minor}"), playing(), minor);
         let automations = listed(&ctx)
