@@ -27,7 +27,7 @@ use super::super::Ctx;
 pub(super) const INSTALLING: [&str; 6] = [
     "the plugin",
     "what it would write",
-    "what it would leave contested",
+    "who fills what it can fill",
     "what it would ask for",
     "what it would send where",
     "what it would start again",
@@ -38,7 +38,7 @@ pub(super) const UPDATING: [&str; 8] = [
     "the plugin",
     "the version it replaces",
     "what it would write",
-    "what it would leave contested",
+    "who fills what it can fill",
     "what it would ask for",
     "what it would stop",
     "what it would send where",
@@ -125,8 +125,25 @@ impl std::fmt::Debug for Inputs {
     }
 }
 
-/// What an install is offered as: the plugin, what it would write, what it would leave
-/// contested, what it would ask for, what it would send where, and what it would start
+/// Who fills each capability the plugin provides once it is there: each it would leave
+/// contested, and each another service goes on filling, whether or not that one runs now.
+fn who_fills(standing: &Standing) -> String {
+    let kept: Vec<[&str; 3]> = standing
+        .standing_by
+        .iter()
+        .map(|one| {
+            [
+                one.capability.as_str(),
+                one.candidate.service.as_str(),
+                one.filler.service.as_str(),
+            ]
+        })
+        .collect();
+    crate::agreement::over(&[&json(&standing.contests), &json(&kept)])
+}
+
+/// What an install is offered as: the plugin, what it would write, who fills what it can
+/// fill, what it would ask for, what it would send where, and what it would start
 /// again. `read` is the SHA-256
 /// of the manifest's bytes as they were read.
 pub(super) fn installing(
@@ -139,7 +156,7 @@ pub(super) fn installing(
     crate::agreement::joined(&[
         the_plugin(read, would),
         crate::agreement::over(&[&json(changes)]),
-        crate::agreement::over(&[&json(&standing.contests)]),
+        who_fills(standing),
         crate::agreement::over(&[&json(&standing.asks)]),
         crate::agreement::over(&[&sent]),
         crate::agreement::over(&[&json(&standing.restarts)]),
@@ -161,7 +178,7 @@ pub(super) fn updating(
         the_plugin(read, would),
         crate::agreement::over(&[&json(was)]),
         crate::agreement::over(&[&json(changes)]),
-        crate::agreement::over(&[&json(&standing.contests)]),
+        who_fills(standing),
         crate::agreement::over(&[&json(&standing.asks)]),
         crate::agreement::over(&[&stops]),
         crate::agreement::over(&[&sent]),
