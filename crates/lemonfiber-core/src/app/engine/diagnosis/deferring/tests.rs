@@ -385,12 +385,13 @@ async fn the_vpn_check_asks_no_port_where_torrents_were_chosen_without_a_vpn() {
 }
 
 /// What the check of the keys a stream guard keeps out finds, the guard speaking its
-/// contract at `minor`, holding its own key where `keyed`, refusing `refused`, and the media
-/// server listing `one` under each name lemonfiber files a key at.
+/// contract at `minor`, chosen over the stack's own where `chosen`, holding its own key where
+/// `keyed`, refusing `refused`, and the media server listing `one` under each name lemonfiber
+/// files a key at.
 async fn guarded_findings(
     name: &str,
     minor: u32,
-    keyed: bool,
+    (chosen, keyed): (bool, bool),
     refused: &[&str],
 ) -> Vec<crate::doctor::Finding> {
     use crate::test_support::{media, STREAM_GUARD};
@@ -419,6 +420,10 @@ async fn guarded_findings(
         ]));
     let env = crate::test_support::env_without_password(name);
     ctx.settings.env_file = Some(env.to_path_buf());
+    if chosen {
+        let choice = format!("{}={STREAM_GUARD}", guard::CAPABILITY);
+        assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &choice).is_ok());
+    }
     let stack = crate::app::project::directory(&ctx).unwrap_or_default();
     for (service, key) in [
         (media::ADAPTER, media::KEY),
@@ -453,21 +458,22 @@ async fn guarded_findings(
 }
 
 /// An installed guard is asked over its contract what it refuses, against the keys the media
-/// server lists; one that keeps no key out is asked nothing.
+/// server lists; one that keeps no key out is asked nothing, nor is one of two with none
+/// chosen.
 #[tokio::test]
 async fn the_guarded_keys_check_asks_the_installed_guard_and_the_media_server() {
     use crate::doctor::Verdict;
-    let refusing = guarded_findings("deferring-guarded-keys", 1, true, &["one"]).await;
+    let refusing = guarded_findings("deferring-guarded-keys", 1, (true, true), &["one"]).await;
     assert!(
         matches!(refusing.as_slice(), [one] if matches!(one.verdict, Verdict::Pass { .. })),
         "{refusing:?}"
     );
-    let leaving = guarded_findings("deferring-guarded-left", 1, true, &[]).await;
+    let leaving = guarded_findings("deferring-guarded-left", 1, (true, true), &[]).await;
     assert!(!leaving.is_empty(), "nothing was said of a key left out");
     for (said, plugin) in [
         (leaving, None),
         (
-            guarded_findings("deferring-guarded-older", 0, true, &["one"]).await,
+            guarded_findings("deferring-guarded-older", 0, (true, true), &["one"]).await,
             Some("lemonfiber plugin update guarding"),
         ),
     ] {
@@ -479,9 +485,15 @@ async fn the_guarded_keys_check_asks_the_installed_guard_and_the_media_server() 
             "{said:?}"
         );
     }
-    let silent = guarded_findings("deferring-guarded-silent", 1, false, &["one"]).await;
+    let silent = guarded_findings("deferring-guarded-silent", 1, (true, false), &["one"]).await;
     assert!(
         matches!(silent.as_slice(), [one] if matches!(one.verdict, Verdict::Unverified { .. })),
         "{silent:?}"
+    );
+    let contested = guarded_findings("deferring-guarded-two", 1, (false, true), &["one"]).await;
+    assert!(
+        matches!(contested.as_slice(), [one] if matches!(&one.verdict,
+            Verdict::Skipped { reason } if reason.contains("none chosen among them"))),
+        "{contested:?}"
     );
 }

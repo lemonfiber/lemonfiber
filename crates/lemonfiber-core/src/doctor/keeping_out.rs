@@ -80,8 +80,8 @@ impl Check for GuardedKeysCheck {
 async fn ran(guard: Option<&Guard>) -> Vec<Verdict> {
     let Some(guard) = guard else {
         return vec![Verdict::Skipped {
-            reason: "this stack has no stream guard, so nothing stands in front of its media \
-                     server to refuse a key"
+            reason: "this stack has no stream guard, or several with none chosen among them, so \
+                     none was asked whether it refuses a key"
                 .to_owned(),
         }];
     };
