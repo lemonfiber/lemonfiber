@@ -39,7 +39,7 @@ pub(crate) use moment::instant;
 
 /// Who asked for what a run starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Behind {
+pub enum AskedBy {
     /// Somebody did, now.
     Somebody,
     /// Nobody did, as when the machine comes back after a restart.
@@ -61,7 +61,7 @@ pub struct Ctx {
     /// Whether a plugin's install or update here is one part of a larger act.
     pub parted: bool,
     /// Who asked for what this run starts.
-    pub behind: Behind,
+    pub asked_by: AskedBy,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -229,7 +229,7 @@ impl Ctx {
             force: false,
             coming: Arc::default(),
             parted: false,
-            behind: Behind::Somebody,
+            asked_by: AskedBy::Somebody,
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),
@@ -519,7 +519,7 @@ impl Ctx {
     /// The same context, for a start nobody asked for.
     #[must_use]
     pub(crate) fn by_itself(mut self) -> Self {
-        self.behind = Behind::Nobody;
+        self.asked_by = AskedBy::Nobody;
         self
     }
 
