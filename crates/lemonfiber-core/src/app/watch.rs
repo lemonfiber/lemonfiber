@@ -20,8 +20,10 @@ use crate::model::{SupervisionReport, Vigil};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
+use super::ctx::Wakes;
 use super::engine::grounded::{self, Standing};
 use super::engine::invocation;
+use super::watcher::covering::GUARD;
 use super::Ctx;
 use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
 
@@ -313,8 +315,9 @@ pub async fn supervise(
         };
     }
 
+    let found = first_look(ctx, volume, root).await;
     let mut held = Held::of(ctx, forms).await;
-    let baseline = match Box::pin(begun(ctx, volume, root, &mut held)).await {
+    let baseline = match Box::pin(begun(ctx, volume, root, (&mut held, found))).await {
         Ok(baseline) => baseline,
         Err(Unbegun::Refused) => return Err(Box::new(already_gone(root))),
         Err(Unbegun::Missing(halt, why)) => {
@@ -361,17 +364,18 @@ enum Unbegun {
     Missing(Halt, Box<Problem>),
 }
 
-/// The volume a watch over `root` begins on, once what the engine brought back before it is put
-/// right: restarted where the drive turned up behind it, and stopped where the drive stays away
-/// for as long as a start looks for it. A drive that does not answer stops and restarts nothing.
+/// The volume a watch over `root` begins on, `found` at the first look, once what the engine
+/// brought back before it is put right: restarted where the drive turned up behind it, and
+/// stopped where the drive stays away for as long as a start looks for it. A drive that does
+/// not answer stops and restarts nothing.
 async fn begun(
     ctx: &Ctx,
     volume: &dyn Volume,
     root: &Path,
-    held: &mut Held<'_>,
+    (held, mut found): (&mut Held<'_>, Standing),
 ) -> Result<u64, Unbegun> {
     loop {
-        match first_look(ctx, volume, root, held).await {
+        match found {
             Standing::On(baseline) => {
                 ran_over(ctx, root, held).restart_blind().await;
                 return Ok(baseline);
@@ -397,6 +401,7 @@ async fn begun(
                 });
             }
         }
+        found = first_look(ctx, volume, root).await;
     }
 }
 
@@ -407,12 +412,12 @@ fn ran_over<'a>(ctx: &'a Ctx, root: &'a Path, held: &Held<'_>) -> Over<'a> {
 
 /// What the first look at the data location finds. One that does not answer in time is kept as
 /// a wake that came to nothing, since nothing is guarded until it does.
-async fn first_look(ctx: &Ctx, volume: &dyn Volume, root: &Path, held: &mut Held<'_>) -> Standing {
+async fn first_look(ctx: &Ctx, volume: &dyn Volume, root: &Path) -> Standing {
     let mut looking = Box::pin(grounded::standing(ctx, volume, root));
     if let Ok(found) = tokio::time::timeout(PATIENCE, &mut looking).await {
         return found;
     }
-    held.came_to(Some(SILENT)).await;
+    Wakes::of(ctx, GUARD).await.came_to(ctx, Some(SILENT)).await;
     looking.await
 }
 
