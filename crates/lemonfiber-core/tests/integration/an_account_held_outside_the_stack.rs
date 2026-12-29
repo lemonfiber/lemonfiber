@@ -144,7 +144,7 @@ async fn an_open_share_somebody_else_made_is_named_as_that() {
     assert!(made.entry.shared_before && home.offered());
     assert!(media::asked(&home.http.requests(), "invite").is_empty());
 
-    home.offered_hours_ago(72);
+    home.offered_hours_ago(96);
     let _ = home.run(Command::Household { member: None }).await;
     assert_eq!(home.asked("withdraw"), ["9"]);
 }
@@ -156,7 +156,7 @@ async fn an_accepted_share_is_never_taken_back() {
     for (tag, offered) in [("outside-accepted", true), ("outside-accepted-bare", false)] {
         let home = house(tag, Vec::new(), &[sharing("9", "ana", true)]);
         if offered {
-            home.offered_hours_ago(72);
+            home.offered_hours_ago(96);
         }
 
         let again = invitation(home.run(inviting(true, false)).await);

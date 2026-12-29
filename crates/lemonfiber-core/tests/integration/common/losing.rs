@@ -1,7 +1,7 @@
 //! A household of ana's in which a device of hers is lost, for the tests that reset her.
 
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use lemonfiber_core::app::admitting::{Answer as Answered, Asked, Calling, Carried, Opened};
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Reissuing};
@@ -127,7 +127,7 @@ impl Home {
             id: member.to_owned(),
             token: format!("session-of-{member}"),
         });
-        let now = SystemTime::now() + Duration::from_secs(later);
+        let now = self.ctx.seams.clock.now() + Duration::from_secs(later);
         let sessions = &self.ctx.admitting.sessions;
         let opened = sessions
             .opened(self.ctx.seams.random.as_ref(), now, who)
