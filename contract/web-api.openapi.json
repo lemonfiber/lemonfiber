@@ -1213,6 +1213,31 @@
         ],
         "type": "object"
       },
+      "Along": {
+        "description": "A capability the service chosen fills as well, in the same act.",
+        "properties": {
+          "called": {
+            "description": "What people call the service that fills it from then on.",
+            "type": "string"
+          },
+          "capability": {
+            "description": "The capability that goes along with the one chosen for.",
+            "type": "string"
+          },
+          "was": {
+            "description": "What fills it now, where one service does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "capability",
+          "called"
+        ],
+        "type": "object"
+      },
       "AnnounceChannel": {
         "additionalProperties": false,
         "description": "One announce channel.",
@@ -1486,6 +1511,24 @@
             "type": "object"
           }
         ]
+      },
+      "Apart": {
+        "description": "The two media servers of a household that watches through one and signs in through the\nother, by what people call them.",
+        "properties": {
+          "signed_in": {
+            "description": "The one it signs in through.",
+            "type": "string"
+          },
+          "watched": {
+            "description": "The one it watches through.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "watched",
+          "signed_in"
+        ],
+        "type": "object"
       },
       "Apis": {
         "anyOf": [
@@ -15606,6 +15649,13 @@
             },
             "type": "array"
           },
+          "standing_by": {
+            "description": "Every capability its services provide that another service goes on filling until the\noperator chooses the plugin's.",
+            "items": {
+              "$ref": "#/components/schemas/StandingBy"
+            },
+            "type": "array"
+          },
           "taking": {
             "description": "Every service taking a privileged shape, with what it is given, each approved\napart from the offer.",
             "items": {
@@ -15642,6 +15692,7 @@
           "changes",
           "proofs",
           "contests",
+          "standing_by",
           "asks",
           "overrides",
           "recipes_ran",
@@ -24491,6 +24542,36 @@
           }
         ]
       },
+      "StandingBy": {
+        "description": "A capability a plugin's service provides and another service goes on filling until the\noperator chooses the plugin's.",
+        "properties": {
+          "candidate": {
+            "$ref": "#/components/schemas/WiringCandidate",
+            "description": "The plugin's service, which does nothing for it until it is chosen."
+          },
+          "capability": {
+            "description": "The capability.",
+            "type": "string"
+          },
+          "filler": {
+            "$ref": "#/components/schemas/WiringCandidate",
+            "description": "The service that goes on filling it."
+          },
+          "running": {
+            "description": "Whether the one that fills it runs now; absent where the engine could not say.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "capability",
+          "candidate",
+          "filler"
+        ],
+        "type": "object"
+      },
       "StandingReport": {
         "description": "One Compose project on this machine that is not lemonfiber's.",
         "properties": {
@@ -25190,6 +25271,24 @@
       "Substitution": {
         "description": "One service standing in for another, worked out before anything is written.",
         "properties": {
+          "along": {
+            "description": "Each capability `now` fills from then on as well, in the same act.",
+            "items": {
+              "$ref": "#/components/schemas/Along"
+            },
+            "type": "array"
+          },
+          "apart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Apart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The two media servers the household watches and signs in through once it is made,\nwhere they are not one."
+          },
           "asked_by": {
             "description": "Every service that asks for it, so the reach of the change is visible.",
             "items": {
@@ -25270,6 +25369,7 @@
           "capability",
           "now",
           "asked_by",
+          "along",
           "leaves_unfilled",
           "leaves_behind",
           "stops",
@@ -29796,12 +29896,37 @@
         ],
         "type": "object"
       },
+      "WiringCandidate": {
+        "description": "A service that can be chosen to fill a capability.",
+        "properties": {
+          "called": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service, as a choice of it names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "called"
+        ],
+        "type": "object"
+      },
       "WiringContest": {
         "description": "An ask several services claim and nothing has chosen between, so it reaches\nnothing.",
         "properties": {
           "by": {
             "description": "The service that asked.",
             "type": "string"
+          },
+          "candidates": {
+            "description": "Every service that can be chosen to fill it.",
+            "items": {
+              "$ref": "#/components/schemas/WiringCandidate"
+            },
+            "type": "array"
           },
           "capability": {
             "description": "What it asked for.",
@@ -29813,12 +29938,24 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that fills it until then, where one does."
           }
         },
         "required": [
           "by",
           "capability",
-          "claimants"
+          "claimants",
+          "candidates"
         ],
         "type": "object"
       },
