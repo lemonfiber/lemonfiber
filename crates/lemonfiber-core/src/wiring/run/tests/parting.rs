@@ -258,8 +258,8 @@ fn the_key_of_the_renderer_a_choice_stops_is_taken_back_and_no_other() {
             .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
             .and_then(|kept| kept.get("key")?.as_str().map(str::to_owned))
     };
-    let written = std::fs::write(&record, r#"{"key":"digest","of":"grafana-adapter"}"#);
-    assert!(written.is_ok(), "{written:?}");
+    crate::test_support::letting::renderer_keyed(&record, "grafana-adapter");
+    assert_eq!(kept(), Some("digest".to_owned()));
 
     let elsewhere = stopping_the_renderer("status.watch", &["grafana-adapter"]);
     assert!(super::super::key_taken_back(&ctx, &elsewhere).is_ok());
@@ -296,8 +296,7 @@ fn a_refused_act_gives_the_key_back_to_the_renderer_that_stays_and_otherwise_say
     let config = at.join("config");
     let record = config.join(crate::config::paths::METRICS_RENDERER);
     let taken = || {
-        let kept = serde_json::json!({ "key": "digest", "of": RENDERER_ADAPTER });
-        assert!(std::fs::write(&record, kept.to_string()).is_ok());
+        crate::test_support::letting::renderer_keyed(&record, RENDERER_ADAPTER);
         let taken = crate::automations::renderer_key_taken_back(&ctx, &[RENDERER_ADAPTER]);
         let Ok(taken) = taken else {
             unreachable!("the key is taken back");

@@ -380,6 +380,22 @@ async fn a_fence_is_not_created_again_where_what_runs_cannot_be_read() {
     assert!(created_again(&ctx, &[RENDERER.to_owned()]).await.is_some());
 }
 
+/// A service that stopped is left as it is, and nothing is asked of the engine for it.
+#[tokio::test]
+async fn a_service_that_stopped_is_not_created_again() {
+    use crate::ports::docker::{Health, Lifecycle};
+    let engine = lemonfiber_fixtures::support::Reporting::holding(
+        &[RENDERER],
+        Lifecycle::Exited,
+        Health::None,
+    );
+    let ctx = crate::test_support::a_context()
+        .engine(std::sync::Arc::new(engine))
+        .build();
+
+    assert_eq!(created_again(&ctx, &[RENDERER.to_owned()]).await, None);
+}
+
 #[test]
 fn a_key_that_cannot_be_taken_away_with_its_grant_is_a_refusal() {
     let dir = lemonfiber_fixtures::scratch::Scratch::new("reaching-key-kept");

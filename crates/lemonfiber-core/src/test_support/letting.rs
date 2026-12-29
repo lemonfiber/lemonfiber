@@ -76,3 +76,15 @@ pub(crate) fn recorded(ctx: &Ctx, installed: Installed) {
         let _ = std::fs::write(kept, register.to_json().unwrap_or_default());
     }
 }
+
+/// Keep at `record` that the renderer `of` reads the numbers with a key whose digest reads
+/// `digest`.
+pub(crate) fn renderer_keyed(record: &std::path::Path, of: &str) {
+    let kept = serde_json::json!({
+        "schema": 1,
+        "written_by": "0.1.0",
+        "key": "digest",
+        "of": of,
+    });
+    let _ = std::fs::write(record, kept.to_string());
+}

@@ -180,10 +180,6 @@ fn a_reversal_takes_back_the_key_of_a_renderer_it_stops_and_no_other() {
     let record = env.with_file_name(crate::config::paths::METRICS_RENDERER);
     let mut ctx = crate::test_support::a_context().holding(dir).build();
     ctx.settings.env_file = Some(env);
-    let keyed = || {
-        let kept = serde_json::json!({ "key": "digest", "of": RENDERER_ADAPTER });
-        assert!(std::fs::write(&record, kept.to_string()).is_ok());
-    };
     let run = |service: &str, running: bool| Undo {
         target: service.to_owned(),
         action: Action::Run {
@@ -192,7 +188,7 @@ fn a_reversal_takes_back_the_key_of_a_renderer_it_stops_and_no_other() {
         },
     };
 
-    keyed();
+    crate::test_support::letting::renderer_keyed(&record, RENDERER_ADAPTER);
     let others = [restored(), run(RENDERER_ADAPTER, true), run("gatus", false)];
     assert!(super::running::keyless(&ctx, &others).is_ok());
     assert_eq!(renderer_key(&record), Some("digest".to_owned()));
@@ -227,8 +223,8 @@ fn a_reversal_says_what_the_renderer_it_puts_back_is_without_until_a_seed() {
     for silent in [back("indexer.search", held), back("metrics.render", None)] {
         assert_eq!(super::running::unkeyed(&ctx, &[silent]), Vec::new());
     }
-    let kept = r#"{"key":"digest","of":"grafana-adapter"}"#;
-    assert!(std::fs::write(&record, kept).is_ok());
+    crate::test_support::letting::renderer_keyed(&record, "grafana-adapter");
+    assert_eq!(renderer_key(&record), Some("digest".to_owned()));
     let holding = super::running::unkeyed(&ctx, &[back("metrics.render", held)]);
     assert_eq!(holding, Vec::new());
 }

@@ -194,8 +194,8 @@ fn a_second_renderer_stands_contested_until_chosen_and_then_stops_the_first() {
     assert_eq!(
         contested,
         Some(vec![vec![
-            "grafana-adapter".to_owned(),
-            "perses-adapter".to_owned()
+            "grafana-adapter (plugin grafana)".to_owned(),
+            "perses-adapter (plugin perses)".to_owned()
         ]])
     );
     assert_eq!(
