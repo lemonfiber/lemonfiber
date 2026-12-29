@@ -51,7 +51,8 @@ pub(crate) struct Offers {
     /// The shape the record is written in; [`FORMAT`] for this build.
     format: u32,
     /// Every offer, by the media server's id for its account.
-    offers: BTreeMap<String, Offer>,
+    #[serde(rename = "offers")]
+    out: BTreeMap<String, Offer>,
     /// The accounts being made, by the name asked for in lower case, each with when that
     /// began: one still here was cut off, and whether the media server made it is not known.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -84,7 +85,7 @@ impl TryFrom<Filed> for Offers {
         }
         Ok(Self {
             format,
-            offers,
+            out: offers,
             making,
         })
     }
@@ -100,7 +101,7 @@ impl FromIterator<(String, Offer)> for Offers {
     fn from_iter<I: IntoIterator<Item = (String, Offer)>>(offers: I) -> Self {
         Self {
             format: FORMAT,
-            offers: offers.into_iter().collect(),
+            out: offers.into_iter().collect(),
             making: BTreeMap::new(),
         }
     }
@@ -110,13 +111,13 @@ impl std::ops::Deref for Offers {
     type Target = BTreeMap<String, Offer>;
 
     fn deref(&self) -> &Self::Target {
-        &self.offers
+        &self.out
     }
 }
 
 impl std::ops::DerefMut for Offers {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.offers
+        &mut self.out
     }
 }
 
@@ -132,7 +133,7 @@ impl Offers {
             let Some(began) = self.making.remove(&named(member)) else {
                 continue;
             };
-            self.offers
+            self.out
                 .entry(member.id.clone())
                 .or_insert_with(|| Offer::begun(began));
         }

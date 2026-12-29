@@ -30,9 +30,17 @@ pub struct Reissuing {
     /// Go ahead for a lost device; unconfirmed, what it comes to is said and nothing is done.
     /// Where none is lost there is nothing to confirm.
     pub confirm: bool,
-    /// Whether this was asked at the command line, the only place another administrator's new
-    /// password is shown.
-    pub at_the_terminal: bool,
+    /// Where it was asked.
+    pub asked: AskedWhere,
+}
+
+/// Where somebody asked for a new way in to an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AskedWhere {
+    /// At the command line, the only place another administrator's new password is shown.
+    Terminal,
+    /// Over the web API.
+    Surface,
 }
 
 impl Reissuing {
@@ -44,7 +52,7 @@ impl Reissuing {
             with_code: false,
             lost: false,
             confirm: false,
-            at_the_terminal: true,
+            asked: AskedWhere::Terminal,
         }
     }
 }

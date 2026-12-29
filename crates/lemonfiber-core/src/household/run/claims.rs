@@ -93,9 +93,8 @@ pub(crate) fn entry(
         Stand::Open => open(counting(access)),
         Stand::Out => invited(offer, now),
         Stand::Code => coded(account, offer, now),
-        Stand::Unsure => not_known(None),
         Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
-        Stand::Theirs(Some(_)) => not_known(None),
+        Stand::Unsure | Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
     };
     let out = offer.filter(|_| !matches!(stand, Some(Stand::Theirs(_))));

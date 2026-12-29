@@ -7,6 +7,7 @@ use crate::app::Ctx;
 use crate::doctor::locked_out::Service;
 use crate::ports::process::Output;
 use crate::test_support::guards::{with_decline, Decline, DECLINE};
+use crate::test_support::Holds as _;
 
 /// A machine whose stack is written at a project of its own, running programs as `ran` says.
 fn machine(ran: Output) -> (Ctx, Arc<Recording>) {

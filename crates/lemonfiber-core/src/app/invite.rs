@@ -48,7 +48,7 @@ use refusals::{
     no_credential, no_media_server, nobody_named, not_told, nowhere_to_send, runs_the_server,
     silent,
 };
-use standing::{already_here, held, take_back, Held};
+use standing::{already_here, held, take_back};
 
 /// How somebody is being invited, beside who they are and what they may watch.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

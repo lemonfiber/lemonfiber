@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{begun, making, Held, RECORD};
@@ -73,7 +71,6 @@ fn offering(
     let held = Held {
         household,
         spent: Spent::default(),
-        standing: BTreeSet::new(),
         offers: offered_to(&ctx, before),
     };
 
@@ -118,7 +115,6 @@ fn an_account_being_made_is_on_record_before_it_exists() {
     let held = Held {
         household: None,
         spent: Spent::default(),
-        standing: BTreeSet::new(),
         offers: Offers::default(),
     };
 

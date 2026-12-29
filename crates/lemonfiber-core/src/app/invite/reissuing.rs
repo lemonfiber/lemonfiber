@@ -10,7 +10,7 @@ use lemonfiber_contract::capabilities::identity::source;
 
 use super::{declining, handing, hosting, renewing, Hosted};
 use crate::accesses::OnRecord;
-use crate::app::{Ctx, Outcome, Reissuing};
+use crate::app::{AskedWhere, Ctx, Outcome, Reissuing};
 use crate::error::Problem;
 use crate::invitation::HOURS_TO_CLAIM;
 use crate::model::{
@@ -96,7 +96,7 @@ async fn attempted(
         held => held.of(&member.id).and_then(|access| access.owed),
     };
     if member.access.administrator || owed.is_some() {
-        if !asked.at_the_terminal {
+        if asked.asked != AskedWhere::Terminal {
             return Err(Box::new(at_the_terminal(&member.name)));
         }
         super::speaks_passwords(ctx, manifest)?;

@@ -1,7 +1,7 @@
 //! Quality, configuration, bundles and downloads, as commands.
 
 use super::*;
-use lemonfiber::cli::RawRestart;
+use lemonfiber::cli::{RawCode, RawRestart};
 use lemonfiber_core::app::Automating;
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Gathering, Tracing};
@@ -270,6 +270,7 @@ fn offering(unrated: Option<RawUnrated>) -> Command {
             age_limit: Some(12),
             unrated,
         },
+        RawCode::default(),
     )
 }
 

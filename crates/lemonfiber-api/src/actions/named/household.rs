@@ -14,7 +14,9 @@
 //! request name a number instead, because a household asks for the same film twice
 //! under two spellings and a decision matched on words could rule on the wrong one.
 
-use lemonfiber_core::app::{Allowance, Answer, Chosen, Command, Decision, Inviting, Reissuing};
+use lemonfiber_core::app::{
+    Allowance, Answer, AskedWhere, Chosen, Command, Decision, Inviting, Reissuing,
+};
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::collected::NotAReference;
 use lemonfiber_core::ports::service::{Quota, Unrated};
@@ -142,7 +144,7 @@ fn about_a_person(
             with_code: consent.with_code,
             lost: consent.lost,
             confirm: consent.confirm,
-            at_the_terminal: false,
+            asked: AskedWhere::Surface,
         })),
         "household-handoff" => Ok(Command::Handoff { name }),
         _ => Ok(Command::Remove {

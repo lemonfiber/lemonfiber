@@ -6,8 +6,6 @@
 //! again, and which accounts have run past their window decides what the run sweeps away
 //! on its way through.
 
-use std::collections::BTreeSet;
-
 use crate::accesses::judging::judged;
 use crate::app::Ctx;
 use crate::invitation::{
@@ -43,8 +41,6 @@ pub(crate) struct Held {
     pub(crate) household: Option<Vec<Member>>,
     /// The invitations among them that have run out.
     pub(crate) spent: Spent,
-    /// The accounts an offer of this program's still stands on.
-    pub(crate) standing: BTreeSet<String>,
     /// What this program had recorded offering before the household was read.
     pub(crate) offers: Offers,
 }
@@ -74,7 +70,6 @@ pub(crate) async fn held(
         return Ok(Held {
             household: None,
             spent: Spent::default(),
-            standing: BTreeSet::new(),
             offers,
         });
     };
@@ -85,15 +80,6 @@ pub(crate) async fn held(
     // around it, as it does around the one being offered.
     let declined = super::declining::declined(ctx, &offers).await;
     let cutoff = ctx.hours_ago(HOURS_TO_CLAIM);
-    let standing = offers
-        .iter()
-        .filter(|(_, offer)| offer.offered >= cutoff)
-        .filter(|(id, _)| {
-            let on = judged.accounts.iter().find(|member| &member.id == *id);
-            on.is_some_and(|member| !member.claimed && !member.access.disabled)
-        })
-        .map(|(id, _)| id.clone())
-        .collect();
     let undeclined: Vec<_> = waiting
         .into_iter()
         .filter(|one| !declined.contains(&one.member.id))
@@ -101,7 +87,6 @@ pub(crate) async fn held(
     Ok(Held {
         household: Some(judged.accounts),
         spent: run_out(&undeclined, cutoff),
-        standing,
         offers,
     })
 }
