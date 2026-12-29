@@ -68,6 +68,20 @@ async fn a_start_that_failed_names_what_did_not_follow_the_install_before_it() {
 }
 
 #[tokio::test]
+async fn a_switch_that_failed_names_it_as_well() {
+    let ctx = unproxied("offline-failing-switched");
+    let offer = switch(&ctx, None).await.ok().and_then(yes);
+    assert!(offer.is_some());
+
+    let report = switch(&ctx, offer).await;
+
+    assert!(
+        report.as_ref().is_ok_and(failed_naming_the_routes),
+        "{report:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_streamed_start_that_failed_names_it_as_well() {
     let ctx = unproxied("offline-failing-streamed");
     let offer = up(&ctx, None).await.ok().and_then(yes);

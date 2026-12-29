@@ -75,7 +75,7 @@ fn a_step_that_did_not_follow_is_named_with_why_and_what_to_do() {
 
     let named = super::unsettled(&[left(Some("lemonfiber seed")), left(None)]).text();
 
-    assert!(named.contains("this did not follow it"), "{named}");
+    assert!(named.contains("What was done left this open:"), "{named}");
     assert!(
         named.contains("The proxy's routes: its table was changed by hand"),
         "{named}"

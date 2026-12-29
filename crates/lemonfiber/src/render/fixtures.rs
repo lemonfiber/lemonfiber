@@ -8,7 +8,7 @@ use lemonfiber_core::docker::{Criticality, Service, State};
 use lemonfiber_core::model::{
     AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, FormReport,
     FormsReport, LifecycleReport, MusicChoice, PresetChoice, Proof, ProofState, SupervisionReport,
-    TraceReport, VersionReport,
+    TraceReport, Unsettled, VersionReport,
 };
 use lemonfiber_core::seed::{
     Assessment as SeedAssessment, Report as SeedReport, Severity as SeedSeverity,
@@ -309,6 +309,15 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         unsettled: Vec::new(),
         forwarded: None,
         first: lemonfiber_core::model::FirstStart::default(),
+    }
+}
+
+/// A step that did not follow an act.
+pub(super) fn a_step_left() -> Unsettled {
+    Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "it did not answer".to_owned(),
+        remedy: Remedy::new("Try it again"),
     }
 }
 

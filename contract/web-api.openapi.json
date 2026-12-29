@@ -2507,7 +2507,7 @@
             "description": "Whether the tunnel came back with the stack."
           },
           "unsettled": {
-            "description": "Each step after the start that did not come through, with why and what to do about it.\nThe start held all the same. Absent where every such step came through and where the\nstart owed none.",
+            "description": "Each step that did not follow what was done before the start, with why and what to do about\nit. What was done stands, whether or not the stack came back, which `outcome` says. Absent\nwhere every such step came through and where the start owed none.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },
@@ -10462,7 +10462,7 @@
             "type": "array"
           },
           "unsettled": {
-            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "description": "Each step that did not follow what this act did, with why and what to do about it. What it\ndid stands and is not undone for it, whether or not the act itself held, which\n`status` says. Absent where every such step came through, where the act owed none, and on a\nrehearsal.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },
@@ -15937,7 +15937,7 @@
             "type": "boolean"
           },
           "unsettled": {
-            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "description": "Each step that did not follow what this act did, with why and what to do about it. What it\ndid stands and is not undone for it, whether or not the act itself held, which\nthe rest of this answer says. Absent where every such step came through, where the act owed none, and on a\nrehearsal.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },
@@ -24350,7 +24350,7 @@
             "type": "array"
           },
           "unsettled": {
-            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "description": "Each step that did not follow what this act did, with why and what to do about it. What it\ndid stands and is not undone for it, whether or not the act itself held, which\n`state` says. Absent where every such step came through, where the act owed none, and on a\nrehearsal.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },
@@ -27917,7 +27917,7 @@
         ]
       },
       "Unsettled": {
-        "description": "A step that follows an act and did not come through, while the act itself held.",
+        "description": "A step that did not follow what an act did, which stands whether or not the act itself held.",
         "properties": {
           "remedy": {
             "$ref": "#/components/schemas/Remedy",

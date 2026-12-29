@@ -217,8 +217,9 @@ fn a_tunnel_is_held_where_a_check_of_it_passed_and_not_checked_where_none_did() 
     assert_eq!(super::super::found(&[]), BootTunnel::NotChecked);
 }
 
-/// What did not follow a start nobody asked for is kept with what the start came to, and the
-/// run's own answer, which the service manager reads as the job's, no longer holds it.
+/// What did not follow a start nobody asked for is kept with what the start came to, one
+/// that failed included, and the run's own answer, which the service manager reads as the job's,
+/// no longer holds it.
 #[tokio::test]
 async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
     let (settings, dir) = settings_at("kept-unsettled");
@@ -233,13 +234,15 @@ async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
         remedy: crate::error::Remedy::new("Try it again").with_detail("lemonfiber seed"),
     }];
 
-    let tunnel = BootTunnel::NotChecked;
-    verified(&ctx, BootOutcome::Passed, Some(&report), tunnel, None).await;
+    for outcome in [BootOutcome::Passed, BootOutcome::Failed] {
+        let tunnel = BootTunnel::NotChecked;
+        verified(&ctx, outcome, Some(&report), tunnel, None).await;
 
-    let kept = read(&ctx).await.unwrap_or_default().verified;
-    assert_eq!(
-        kept.map(|one| one.unsettled).as_ref(),
-        Some(&report.unsettled)
-    );
+        let kept = read(&ctx).await.unwrap_or_default().verified;
+        assert_eq!(
+            kept.map(|one| (one.outcome, one.unsettled)),
+            Some((outcome, report.unsettled.clone()))
+        );
+    }
     assert!(kept_apart(report).unsettled.is_empty());
 }

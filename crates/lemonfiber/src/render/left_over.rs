@@ -50,13 +50,23 @@ pub(super) fn still_going(runs: &[StillGoing]) -> Lines {
     lines
 }
 
-/// Each step after an act that did not come through, with why and what to do about it.
+/// Each step that did not follow what an act did, with why and what to do about it.
 pub(super) fn unsettled(steps: &[Unsettled]) -> Lines {
+    left_open("What was done left this open:", steps)
+}
+
+/// The same of an act that failed, whose failure is said before it.
+pub(super) fn unsettled_before_failing(steps: &[Unsettled]) -> Lines {
+    left_open("What was done before it failed left this open:", steps)
+}
+
+/// `steps` under `opening`, and nothing where there are none.
+fn left_open(opening: &str, steps: &[Unsettled]) -> Lines {
     let mut lines = Lines::default();
     if steps.is_empty() {
         return lines;
     }
-    lines.spaced("That is done, and this did not follow it:");
+    lines.spaced(opening);
     for one in steps {
         lines.put(format!("  {}: {}", plain(&one.step), plain(&one.why)));
         lines.put(match &one.remedy.detail {

@@ -102,7 +102,7 @@
       "default": false
     },
     "unsettled": {
-      "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+      "description": "Each step that did not follow what this act did, with why and what to do about it. What it\ndid stands and is not undone for it, whether or not the act itself held, which\nthe rest of this answer says. Absent where every such step came through, where the act owed none, and on a\nrehearsal.",
       "type": "array",
       "items": {
         "$ref": "Unsettled.json"

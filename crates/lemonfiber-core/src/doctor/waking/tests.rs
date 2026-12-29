@@ -253,22 +253,28 @@ async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
     }
 }
 
-/// A stack that came back passes, and what did not follow its start is named beside it.
+/// A stack that came back passes, and what did not follow its start is named beside it; one
+/// that did not and runs since is not said to have come back.
 #[tokio::test]
 async fn a_stack_that_came_back_names_what_did_not_follow_its_start() {
     let step = "\"unsettled\":[{\"step\":\"The proxy's routes\",\"why\":\"it did not answer\",\
                 \"remedy\":{\"action\":\"Try it again\",\"detail\":\"lemonfiber seed\"}}],\"said\"";
-    let kept = came_to("passed", "").replace("\"said\"", step);
-    let boot = ("boot", Fake::installed("boot", Standing::Stopped));
-    let ctx = machine("boot-unsettled", boot, &[(BOOT, kept)], &["jellyfin"]);
+    for outcome in ["passed", "failed"] {
+        let kept = came_to(outcome, "").replace("\"said\"", step);
+        let boot = ("boot", Fake::installed("boot", Standing::Stopped));
+        let name = format!("boot-unsettled-{outcome}");
+        let ctx = machine(&name, boot, &[(BOOT, kept)], &["jellyfin"]);
 
-    let verdict = one(&ctx).await.verdict;
+        let verdict = one(&ctx).await.verdict;
 
-    assert!(
-        matches!(&verdict, Verdict::Pass { note: Some(note) }
-            if note.contains("The proxy's routes") && note.contains("lemonfiber boot says why")),
-        "{verdict:?}"
-    );
+        assert!(
+            matches!(&verdict, Verdict::Pass { note: Some(note) }
+                if note.contains("The proxy's routes")
+                    && note.contains("lemonfiber boot says why")
+                    && !note.contains("came back")),
+            "{verdict:?}"
+        );
+    }
 }
 
 #[tokio::test]

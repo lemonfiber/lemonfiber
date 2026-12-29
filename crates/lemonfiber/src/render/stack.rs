@@ -241,7 +241,8 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     // infer it from the settled services that are missing below. The exit status says
     // the same thing to a script, and the two are decided from the same field, so a
     // screen and a caller cannot come away with different accounts of one run.
-    if !report.rehearsed && report.status != Some(0) {
+    let failed = !report.rehearsed && report.status != Some(0);
+    if failed {
         lines.put(unfinished(report));
         for said in report.compose_said.iter().flat_map(|said| said.lines()) {
             lines.put(format!("  {}", plain(said)));
@@ -300,7 +301,11 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     }
 
     lines.extend(clashes(&report.port_conflicts));
-    lines.extend(super::left_over::unsettled(&report.unsettled));
+    lines.extend(if failed {
+        super::left_over::unsettled_before_failing(&report.unsettled)
+    } else {
+        super::left_over::unsettled(&report.unsettled)
+    });
     lines
 }
 

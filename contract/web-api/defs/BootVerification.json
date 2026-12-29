@@ -53,7 +53,7 @@
       "$ref": "BootTunnel.json"
     },
     "unsettled": {
-      "description": "Each step after the start that did not come through, with why and what to do about it.\nThe start held all the same. Absent where every such step came through and where the\nstart owed none.",
+      "description": "Each step that did not follow what was done before the start, with why and what to do about\nit. What was done stands, whether or not the stack came back, which `outcome` says. Absent\nwhere every such step came through and where the start owed none.",
       "type": "array",
       "items": {
         "$ref": "Unsettled.json"

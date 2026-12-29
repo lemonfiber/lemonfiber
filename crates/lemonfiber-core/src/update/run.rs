@@ -207,9 +207,10 @@ pub struct Report {
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<Moved>,
-    /// Each step after the act that did not come through, with why and what to do about it. The
-    /// act held and is not undone for it. Absent where every such step came through, where the
-    /// act owed none, and on a rehearsal.
+    /// Each step that did not follow what this act did, with why and what to do about it. What it
+    /// did stands and is not undone for it, whether or not the act itself held, which
+    /// `state` says. Absent where every such step came through, where the act owed none, and on a
+    /// rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
     /// Where the container engine keeps what the run pulled, as read before the pull:

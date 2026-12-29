@@ -698,3 +698,24 @@ fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
         "{text}"
     );
 }
+
+/// A start or a switch that failed says so before anything it left open, and calls nothing of
+/// it done; one that held says what it left open and no failure.
+#[test]
+fn a_start_or_a_switch_that_failed_says_so_before_what_was_left_open() {
+    for (action, status) in [("up", Some(1)), ("switch", Some(1)), ("up", None)] {
+        let mut report = a_lifecycle(action, a_plan("media", Vec::new()));
+        report.unsettled = vec![a_step_left()];
+        report.status = status;
+        let failed = lifecycle(&report).text();
+        report.status = Some(0);
+        let held = lifecycle(&report).text();
+
+        let failure = failed.find("did not finish");
+        let left = failed.find("What was done before it failed left this open:");
+        assert!(failure.is_some() && failure < left, "{failed}");
+        assert!(failed.contains("The proxy's routes"), "{failed}");
+        assert!(!held.contains("failed"), "{held}");
+        assert!(held.contains("What was done left this open:"), "{held}");
+    }
+}

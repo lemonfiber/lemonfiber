@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A step that follows an act and did not come through, while the act itself held.",
+  "description": "A step that did not follow what an act did, which stands whether or not the act itself held.",
   "type": "object",
   "properties": {
     "remedy": {

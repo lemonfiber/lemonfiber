@@ -1,6 +1,7 @@
 use lemonfiber_core::model::{BootOutcome, BootReport, BootTunnel, BootVerification, Forwarded};
 
 use super::booted;
+use crate::render::fixtures::a_step_left;
 
 fn verification(against: Option<u64>, outcome: BootOutcome) -> BootVerification {
     BootVerification {
@@ -126,4 +127,28 @@ fn a_part_waiting_and_an_unchecked_tunnel_are_said_as_they_are() {
         !said.contains("not back") && !said.contains("port "),
         "{said}"
     );
+}
+
+/// A restart the stack did not come back from says so before anything the start left open;
+/// one it came back from says what was left open and no failure.
+#[test]
+fn a_boot_that_failed_says_so_before_what_was_left_open() {
+    let said = |outcome: BootOutcome| {
+        let mut verified = verification(Some(1_759_399_000), outcome);
+        verified.unsettled = vec![a_step_left()];
+        booted(&BootReport {
+            verified: Some(verified),
+            ..BootReport::default()
+        })
+        .text()
+    };
+
+    let failed = said(BootOutcome::Failed);
+    let held = said(BootOutcome::Passed);
+
+    let failure = failed.find("the stack did not come back");
+    let left = failed.find("What was done before it failed left this open:");
+    assert!(failure.is_some() && failure < left, "{failed}");
+    assert!(failed.contains("The proxy's routes"), "{failed}");
+    assert!(held.contains("What was done left this open:"), "{held}");
 }
