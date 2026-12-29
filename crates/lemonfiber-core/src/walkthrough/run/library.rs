@@ -6,10 +6,10 @@
 //! something proved rather than with a green dashboard — and the same ending, because
 //! everything after the first play is the same for both.
 
+use super::showing::shown;
 use super::walk::Walk;
 use crate::app::targets::{filling_serve, filling_serve_kinds, household_requests};
 use crate::model::WalkthroughReport;
-use crate::ports::media::TitleKind;
 use crate::walkthrough::{Line, Reason, Shape, Step};
 
 /// Point the media server at what is already on disk and confirm it can see it.
@@ -32,10 +32,12 @@ pub(super) async fn walk(
     let _ = server.rescan().await;
 
     // With nothing named, the question is whether the library holds anything at all —
-    // which an empty search term answers, since every title contains it.
+    // which an empty search term answers, since every title contains it. Every kind the
+    // server declares is asked for, and no other: a household's media is whatever they
+    // have, and a server is asked only for what it says it holds.
     let looking_for = term.unwrap_or_default();
     let kinds = filling_serve_kinds(walk.ctx, manifest);
-    let found = holds(server.as_ref(), &kinds, looking_for).await;
+    let found = shown(walk, server.as_ref(), &kinds, looking_for).await;
     if !found {
         return walk.stopped(
             Shape::LibraryOnly,
@@ -50,26 +52,6 @@ pub(super) async fn walk(
     // No import happened, so there is nothing to say about hardlinks: the files were
     // already where they are.
     walk.finished(Shape::LibraryOnly, &named, None, household)
-}
-
-/// Whether the media server holds anything matching, of any of `kinds`, the kinds of title
-/// it declares it serves.
-///
-/// Every kind it serves is asked because a library-only household's media is whatever they
-/// have, and answering "no" about films to someone whose library is entirely music would be
-/// a wrong answer to a question they did not ask; no other kind is, since a server is asked
-/// only for what it says it holds.
-async fn holds(
-    server: &dyn crate::ports::service::Library,
-    kinds: &[TitleKind],
-    term: &str,
-) -> bool {
-    for kind in kinds {
-        if server.has_item(*kind, term).await.unwrap_or(false) {
-            return true;
-        }
-    }
-    false
 }
 
 #[cfg(test)]
