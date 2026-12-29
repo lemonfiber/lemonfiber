@@ -1,7 +1,6 @@
 //! A change exits on whether it happened, and on what it left behind.
 
 use super::*;
-use lemonfiber_core::instant::Instant;
 
 /// A walk that ended in one state, with nothing else to say about it.
 fn walked(state: WalkState) -> Outcome {
