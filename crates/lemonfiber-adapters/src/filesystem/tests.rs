@@ -525,6 +525,53 @@ async fn a_missing_directory_is_made_with_every_one_above_it() {
     assert!(wanted.is_dir());
 }
 
+/// A file goes into a folder that holds nothing, belongs to whom the folder belongs to, and
+/// goes into it again once the folder is empty again.
+#[tokio::test]
+async fn a_file_is_put_in_an_empty_folder_and_belongs_to_whom_the_folder_belongs_to() {
+    let dir = scratch();
+    let owned = dir.join("owned");
+    let folder = owned.join("media").join("tv");
+    let at = folder.join(".kept");
+    let _ = std::fs::create_dir_all(&folder);
+
+    for _ in 0..2 {
+        assert_eq!(Disk.put_in_empty(&at, &owned, "a line").await, Ok(true));
+        assert_eq!(Disk.read(&at).await.as_deref(), Some("a line"));
+        let whose = |found: Option<Ownership>| found.map(|found| (found.uid, found.gid));
+        assert_eq!(
+            whose(Disk.ownership(&at).await),
+            whose(Disk.ownership(&folder).await)
+        );
+        assert_eq!(Disk.put_in_empty(&at, &owned, "another").await, Ok(false));
+        let _ = std::fs::remove_file(&at);
+    }
+}
+
+/// Nothing is put where a link leads, and a folder that cannot be written is a fault.
+#[cfg(unix)]
+#[tokio::test]
+async fn no_file_is_put_through_a_link_or_where_none_can_be_made() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = scratch();
+    let owned = dir.join("owned");
+    let elsewhere = dir.join("elsewhere");
+    let closed = owned.join("closed");
+    let _ = std::fs::create_dir_all(&closed);
+    let _ = std::fs::create_dir_all(&elsewhere);
+    let _ = std::os::unix::fs::symlink(&elsewhere, owned.join("tv"));
+    let _ = std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o500));
+
+    for refused in [owned.join("tv").join(".kept"), closed.join(".kept")] {
+        assert!(
+            Disk.put_in_empty(&refused, &owned, "a line").await.is_err(),
+            "{refused:?}"
+        );
+    }
+    assert!(std::fs::read_dir(&elsewhere).is_ok_and(|mut held| held.next().is_none()));
+    let _ = std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o700));
+}
+
 /// A link at the leaf or on the way is refused, and nothing is made where it leads.
 #[cfg(unix)]
 #[tokio::test]

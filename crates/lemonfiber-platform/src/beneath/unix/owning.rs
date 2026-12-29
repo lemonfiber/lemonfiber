@@ -22,6 +22,19 @@ pub(super) fn inherited(held: impl AsFd, here: impl AsFd) -> rustix::io::Result<
     passed_on(held.as_fd(), geteuid().is_root().then_some(to).flatten())
 }
 
+/// `held` given to the user and group the directory `here` belongs to, where it is not
+/// theirs already.
+pub(super) fn belonging(held: impl AsFd, here: impl AsFd) -> rustix::io::Result<()> {
+    let to = theirs(&fstat(&held)?, &fstat(here)?);
+    passed_on(held.as_fd(), to)
+}
+
+/// The user and group `directory` belongs to, where `held` is not theirs.
+fn theirs(held: &Stat, directory: &Stat) -> Option<(u32, u32)> {
+    let to = (directory.st_uid, directory.st_gid);
+    ((held.st_uid, held.st_gid) != to).then_some(to)
+}
+
 /// `held` given to `to`, and left as it is where that is nobody.
 fn passed_on(held: BorrowedFd<'_>, to: Option<(u32, u32)>) -> rustix::io::Result<()> {
     to.map_or(Ok(()), |to| given(held, to))

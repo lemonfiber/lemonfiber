@@ -57,6 +57,40 @@ pub fn created(path: &Path, within: &Path, _mode: u32) -> Result<File, Refusal> 
         .map_err(|error| Refusal::Said(error.to_string()))
 }
 
+/// Put `contents` in a file made new at `path` where the directory it is in holds nothing:
+/// whether it was put there. The directory is reached through no link and never made.
+///
+/// # Errors
+///
+/// Where a step is a link or not there, or the file cannot be made or written; what was
+/// made of it is taken away again.
+pub fn put_in_empty(
+    path: &Path,
+    within: &Path,
+    contents: &[u8],
+    _mode: u32,
+) -> Result<bool, Refusal> {
+    let refused = |error: std::io::Error| unwritten(path, &error.to_string());
+    let parent = path
+        .parent()
+        .filter(|parent| lies(parent, within) == Lies::Plain)
+        .ok_or(unwritten(path, "the directory it is in is not there"))?;
+    if std::fs::read_dir(parent).map_err(refused)?.next().is_some() {
+        return Ok(false);
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(refused)?;
+    if let Err(error) = file.write_all(contents) {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return Err(refused(error));
+    }
+    Ok(true)
+}
+
 /// Where `path` lies beneath `within`, each step looked at and refused where it is a link.
 #[must_use]
 pub fn lies(path: &Path, within: &Path) -> Lies {

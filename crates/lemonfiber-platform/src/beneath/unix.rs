@@ -8,8 +8,8 @@ use std::path::Path;
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{
-    fstat, fsync, mkdirat, openat, renameat, renameat_with, statat, unlinkat, AtFlags, FileType,
-    Mode, OFlags, RawMode, RenameFlags, Stat, CWD,
+    fstat, fsync, mkdirat, openat, renameat, renameat_with, statat, unlinkat, AtFlags, Dir,
+    FileType, Mode, OFlags, RawMode, RenameFlags, Stat, CWD,
 };
 use rustix::io::Errno;
 use rustix::process::geteuid;
@@ -20,8 +20,8 @@ use super::{
 use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 
 mod owning;
+use owning::{belonging, inherited, own};
 pub use owning::{handed, rooted};
-use owning::{inherited, own};
 
 /// Why a move is refused where what it found is not what it looked at.
 const REPLACED: &str = "something else was put in its place";
@@ -274,6 +274,60 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
     }
     let _ = fsync(&here);
     Ok(())
+}
+
+/// Put `contents` in a file made new at `path`, with `mode`, where the directory it is in
+/// holds nothing, and give it to the user and group that directory belongs to: whether it
+/// was put there. The directory is reached through no link and never made.
+///
+/// # Errors
+///
+/// Where a step is a link or not there, or the file cannot be made, given or written; what
+/// was made of it is taken away again.
+pub fn put_in_empty(
+    path: &Path,
+    within: &Path,
+    contents: &[u8],
+    mode: u32,
+) -> Result<bool, Refusal> {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(unwritten(path, "it names no file"));
+    };
+    let here = walked(parent, within, Kept::SHARED, false)?
+        .ok_or(unwritten(path, "the directory it is in is not there"))?;
+    put_alone(&here, name, contents, mode).map_err(|error| unwritten(path, &error.to_string()))
+}
+
+/// Put `contents` in a file `name` made new in the directory `here` where that holds
+/// nothing: whether it was put there.
+fn put_alone(here: &OwnedFd, name: &OsStr, contents: &[u8], mode: u32) -> std::io::Result<bool> {
+    if !holds_nothing(here)? {
+        return Ok(false);
+    }
+    let made = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let file = File::from(openat(here, name, made, permitted(mode))?);
+    let put = belonging(&file, here)
+        .map_err(std::io::Error::from)
+        .and_then(|()| (&file).write_all(contents));
+    kept_whole(put, here, name)
+}
+
+/// That the file `name` just made in `here` was `put` there whole, or taken away again.
+fn kept_whole(put: std::io::Result<()>, here: &OwnedFd, name: &OsStr) -> std::io::Result<bool> {
+    if put.is_err() {
+        let _ = unlinkat(here, name, AtFlags::empty());
+    }
+    put.map(|()| true)
+}
+
+/// Whether the directory `here` holds nothing at all.
+fn holds_nothing(here: &OwnedFd) -> rustix::io::Result<bool> {
+    for entry in Dir::read_from(here)? {
+        if !matches!(entry?.file_name().to_bytes(), b"." | b"..") {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// What `path` holds, reached through no link, where it is a plain file no larger than

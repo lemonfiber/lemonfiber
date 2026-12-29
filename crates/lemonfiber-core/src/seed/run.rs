@@ -79,6 +79,7 @@ pub(crate) mod sourcing;
 mod withholding;
 
 use applications::{seed_applications, skipped};
+pub(crate) use baseline::media_folders;
 use baseline::{escalate_broken_roots, wanted_roots, DATA_ROOT, SCHEMA_VERSION_FIELD};
 use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
 // Reached by reconfiguration as well as by seeding: what the curators that file media

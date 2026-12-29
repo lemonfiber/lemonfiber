@@ -81,6 +81,39 @@ fn a_file_created_beneath_is_made_with_the_directories_above_it() {
 }
 
 #[test]
+fn a_file_is_put_in_a_directory_only_while_that_holds_nothing() {
+    let dir = Scratch::new("beneath");
+    let within = dir.path();
+    let folder = within.join("media").join("movies");
+    let at = folder.join(".kept");
+    let film = folder.join("film.mkv");
+    let put = || put_in_empty(&at, within, b"a line", SHARED_FILE);
+    assert!(
+        put().is_err_and(|why| matches!(why, Refusal::Said(said) if said.contains("not there")))
+    );
+    assert!(make(&folder, within).is_ok());
+
+    assert_eq!(put(), Ok(true));
+    assert_eq!(bytes(&at, within, 64), Ok(Some(b"a line".to_vec())));
+    assert_eq!(put(), Ok(false), "a file that is there is kept");
+    assert!(replaced(&at, within, b"theirs", Kept::SHARED).is_ok());
+    assert_eq!(put(), Ok(false));
+    assert_eq!(bytes(&at, within, 64), Ok(Some(b"theirs".to_vec())));
+
+    assert!(removed(&at, within).is_ok());
+    assert!(replaced(&film, within, b"film", Kept::SHARED).is_ok());
+    assert_eq!(
+        put(),
+        Ok(false),
+        "a directory that holds anything is left alone"
+    );
+    assert_eq!(bytes(&at, within, 64), Ok(None));
+
+    assert!(removed(&film, within).is_ok());
+    assert_eq!(put(), Ok(true), "one that is empty again is given it again");
+}
+
+#[test]
 fn a_file_replaced_reads_back_whole_and_goes_when_taken_away() {
     let dir = Scratch::new("beneath");
     let within = dir.path();

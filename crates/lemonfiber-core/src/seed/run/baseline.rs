@@ -172,6 +172,21 @@ pub(super) fn wanted_roots(media_types: &[String]) -> Vec<crate::ports::service:
         .collect()
 }
 
+/// The folder on the host each media type of the stack manifest's vocabulary is filed in,
+/// where `data_root` is the data root.
+pub(crate) fn media_folders(data_root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    lemonfiber_manifest::container::MEDIA
+        .iter()
+        .filter_map(|media_type| {
+            let at = RootFolder {
+                path: media_folder(media_type)?,
+                media_type: (*media_type).to_owned(),
+            };
+            crate::seed::on_host(&at, DATA_ROOT, data_root)
+        })
+        .collect()
+}
+
 /// The folder of the mounted data root the media type `media` is filed in, one folder
 /// directly beneath its media directory; none where the stack manifest's vocabulary does
 /// not name `media`, so no declaration reaches a folder outside that directory.

@@ -43,7 +43,11 @@ pub(super) fn items(
     let mut lines = match tier {
         Tier::Stop => stopping(gathered),
         Tier::Services => services(project, gathered),
-        Tier::Configuration => configuration(gathered),
+        Tier::Configuration => {
+            let mut lines = configuration(gathered);
+            lines.extend(gathered.resting.iter().map(|at| resting(at)));
+            lines
+        }
         Tier::Media => media(gathered, foreign),
     };
     lines.extend(jobs(tier, gathered));
@@ -71,6 +75,18 @@ fn jobs(tier: Tier, gathered: &Gathered) -> Vec<Item> {
             secret: false,
         })
         .collect()
+}
+
+/// A file in a media folder that has a media server watch it.
+fn resting(at: &std::path::Path) -> Item {
+    Item {
+        name: at.display().to_string(),
+        sort: Sort::Path,
+        what: crate::seed::resting::WHAT.to_owned(),
+        bytes: None,
+        kept: None,
+        secret: false,
+    }
 }
 
 /// A container, going or kept.

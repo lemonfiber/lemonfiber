@@ -403,6 +403,26 @@ pub trait FileSystem: Storage + Send + Sync {
         self.canonicalize(path).await.map(drop)
     }
 
+    /// Put `contents` in a file made new at `path`, beneath `within`, where the directory it
+    /// is in holds nothing, and give it to the user and group that directory belongs to:
+    /// whether it was put there. A file that is there is never written over.
+    ///
+    /// The default puts nothing, for the fakes; the implementation that touches a real
+    /// filesystem overrides it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Fault`] where the directory cannot be looked in, or the file cannot be
+    /// made, given or written.
+    async fn put_in_empty(
+        &self,
+        _path: &Path,
+        _within: &Path,
+        _contents: &str,
+    ) -> Result<bool, Fault> {
+        Ok(false)
+    }
+
     /// Record a small file lemonfiber keeps for itself, creating the directory
     /// for it where needed.
     ///
