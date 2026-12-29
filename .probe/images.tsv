@@ -1,0 +1,93 @@
+ghcr.io/advplyr/audiobookshelf@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3	audiobookshelf/audiobookshelf(-)	/config /data
+ghcr.io/lemonfiber/audiobookshelf-adapter@sha256:edd323ee13f5872582e73413aee367dea360ba0a65f2243498d71c52082965b5	audiobookshelf/audiobookshelf-adapter(-)	/config
+ghcr.io/autobrr/autobrr@sha256:f2349a4f6065a77123495195e1b6f4055817488f846b0515a749c5d2d5ead0a4	autobrr/autobrr(-),autobrr/autobrr-decider(fence)	/config
+ghcr.io/lemonfiber-plugins/autobrr@sha256:68f7d9224c2ce45236f100f75b296b581da96eb241f61cb6324750c58bd6b0bd	autobrr/autobrr-adapter(-)	/autobrr /config /decider
+lscr.io/linuxserver/bazarr@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6	bazarr/bazarr(-)	/config /data
+ghcr.io/lemonfiber/bazarr-adapter@sha256:b0bd9904982e119a93957b90c37e1b64ee0c8050cce158d790d9f6b09ee77463	bazarr/bazarr-adapter(-)	/config
+ghcr.io/vavallee/bindery@sha256:3ba46ddae8d66123539761104adc82763ddff70d3c1d934e5f107af287ce04ec	bindery/bindery(-)	/config /data
+ghcr.io/lemonfiber/bindery-adapter@sha256:211fdeb742d342fbc210077d5a49b6e668e8d144d2c65127b8ef42508ccade9d	bindery/bindery-adapter(-)	/config
+ghcr.io/lemonfiber/byparr@sha256:bd0a576dfe5a497a2d7eabe0b72680c195233d714bb2523f663ecf84dec89389	byparr/byparr(fence)	/config
+ghcr.io/lemonfiber-plugins/byparr@sha256:57cfa73516e85b44fa9408d7e54d5a7de6bb6706abafff36fcbadc0bec58624f	byparr/byparr-adapter(-)	/config
+ghcr.io/lemonfiber/caddy@sha256:e641298cacac2ddd107f4929f3d66a502dacc034a950154e651c7679081823a9	caddy/caddy(-)	/etc/caddy
+ghcr.io/lemonfiber-plugins/caddy@sha256:e5065efac38f2341af2ffc1dd604e6a001679ebcd80000c7d4067e28789a3a13	caddy/caddy-adapter(-)	/caddy /config
+crocodilestick/calibre-web-automated@sha256:577e846f104fd21453ef306eefb4a95dd95b3b9ddd2463a150944494284da0fd	calibre-web-automated/calibre-web-automated(-)	/config /data
+ghcr.io/lemonfiber-plugins/calibre-web-automated@sha256:061191579cc045194006badcee7053adcfae3d8454e7393d50d1d7eb487e8b19	calibre-web-automated/calibre-web-automated-adapter(-)	/config
+ghcr.io/raydak-labs/configarr@sha256:7dcce2a8517f4f9424ce7e198cfd9e3e3779ce499127b8f56668b00f885b9120	configarr/configarr(-)	/config /tmp
+ghcr.io/lemonfiber/configarr-adapter@sha256:13e471bd81df760c96ad021c4ba18ab6972f7db57119cf354ea1bcab96cd74a7	configarr/configarr-adapter(-)	/config /configarr
+ghcr.io/cross-seed/cross-seed@sha256:9485158e070d710118140c5b043b2e9f1217b6e97d5b6455febcef912d54a967	cross-seed/cross-seed(-),cross-seed/cross-seed-rehearsal(fence)	/config /data
+ghcr.io/lemonfiber-plugins/cross-seed@sha256:1c8d1145000d28ce53829b8538419fe32881ed2cf7ba87f36f1a00acbb1fdf8b	cross-seed/cross-seed-adapter(-)	/config /cross-seed /data /rehearsal
+ghcr.io/lemonfiber/dashy@sha256:792fe0dfcbad64a328c82512aa1ebfe773eb123ee11d1b7cf1055955e4d5e438	dashy/dashy(-)	/app/public/item-icons /app/user-data
+ghcr.io/lemonfiber-plugins/dashy@sha256:df653e5ac2c6195c8eec03dfb846f371986ae999dfeb01e9392eb19884ad75b4	dashy/dashy-adapter(-)	/config /dashy
+ghcr.io/lemonfiber/decline@sha256:84a47c2e9913d87a15dbcd47cb48256f228c76266d3d2a62e861f6b3d4ca1a66	decline/decline(-)	/config
+ghcr.io/lemonfiber/door@sha256:df431d798f48f3f3ca69e6f3f87c1ce55f78fbb0ef8b09a8f62b7c22703f9ef1	door/door(-)	/config
+ghcr.io/droppedneedle/droppedneedle@sha256:c72e1043697c1653382a71cd54fd55ca8f2b6d6e496bcd2baa3913eb2b184eae	droppedneedle/droppedneedle(-)	/app/config /data
+ghcr.io/lemonfiber-plugins/droppedneedle@sha256:055fe06d73d1b212eb2bb7c44e13099ef971bd54bd2506e64eb1c5d59bb6df9d	droppedneedle/droppedneedle-adapter(-)	/config
+docker.io/emby/embyserver@sha256:3313223be3d014300d53f75e4d3ea891848125b9a36058dca366d6333af5d808	emby/emby(-)	/config /data
+ghcr.io/lemonfiber/emby-adapter@sha256:d951e0d59211c1cc6256a957f95098397f490dd8ffa5a35987b3794b8d68ddae	emby/emby-adapter(-)	/config
+ghcr.io/flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767	flaresolverr/flaresolverr(fence)	/config
+ghcr.io/lemonfiber-plugins/flaresolverr@sha256:daf2a71bdb7fe85f32c349a34a74dd1d34512b61c362e7351e92fc0add31c389	flaresolverr/flaresolverr-adapter(-)	/config
+docker.io/twinproduction/gatus@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415	gatus/gatus(-)	/config
+ghcr.io/lemonfiber-plugins/gatus@sha256:6b9784e48646a0a1cd3e1e5d1c0d197cee19ac8a29957647354a2c3001890a66	gatus/gatus-adapter(-)	/config /gatus
+qmcgaw/gluetun@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027	gluetun/gluetun(-)	/gluetun/auth
+ghcr.io/lemonfiber-plugins/gluetun@sha256:082f84c1fbb5b4d6213efc46ec1e1ec8bad81412e2ac432df5cfbcb6aedf9e40	gluetun/gluetun-adapter(-)	/config /gluetun
+ghcr.io/lemonfiber/grafana@sha256:ee87a7e95792cd57184df591b65e4e75f6c471f3d65c99e99def536ca70f917a	grafana/grafana(fence)	/var/lib/grafana
+ghcr.io/lemonfiber-plugins/grafana@sha256:b32b5d95129e0184131b9de3ec291878951bca6bc770ec37ad7830d411ddb410	grafana/grafana-adapter(-)	/config /grafana
+ghcr.io/gethomepage/homepage@sha256:a0b71c8e757298d02560186bab9fbe3fc2d375c523a62cc1019177b37e48aa28	homepage/homepage(-)	/app/config /app/public/icons
+ghcr.io/lemonfiber-plugins/homepage@sha256:5f47dc2f2ad6e2c880c829e81be0b4af40486c5a28d561e25e939fab5e5ba9f4	homepage/homepage-adapter(-)	/config /homepage
+lscr.io/linuxserver/jackett@sha256:6b538b14310bd056fca46ac8aac9594edc896c739c3ebdad813e3d0710dfbf4a	jackett/jackett(-)	/config
+ghcr.io/lemonfiber-plugins/jackett@sha256:adee6e711ee98c39e76d611539468d78392f9601440f4446df4300f1a51b4c63	jackett/jackett-adapter(-)	/config
+docker.io/jellyfin/jellyfin@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db	jellyfin/jellyfin(-)	/config /data
+ghcr.io/lemonfiber/jellyfin-adapter@sha256:643b7ae9501c13e6051b035e6757f7642f2d9159a124917e226adb5f0412daf1	jellyfin/jellyfin-adapter(-)	/config
+ghcr.io/gotson/komga@sha256:6c2a967bbe9acefd05933b2eb498f34afe96a83c6f7f8ab0acb512a1bb3ab50f	komga/komga(-)	/config /data
+ghcr.io/lemonfiber-plugins/komga@sha256:f0df58902f9ac769f24b7d40fa61c486df23934e34c8a41caab0787b5c68ab15	komga/komga-adapter(-)	/config
+ghcr.io/lemonfiber-plugins/lazylibrarian/lazylibrarian@sha256:f4eb57e5f2d8c854c44297a3f250765166ee323e1c59d50f9f3bcad38da18dfe	lazylibrarian/lazylibrarian(-)	/config /data
+ghcr.io/lemonfiber-plugins/lazylibrarian@sha256:68964c910d5a27b5225d8c9312bd3ccbbb57c26c99002e217929436faab3aa4c	lazylibrarian/lazylibrarian-adapter(-)	/config
+lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4	lidarr/lidarr(-)	/config /data
+ghcr.io/lemonfiber/lidarr-adapter@sha256:07e4b61872aced14a0a7a7eb6c700d56a71e02cb4c94316a40c3b753a4a4b1a3	lidarr/lidarr-adapter(-)	/config
+ghcr.io/lemonfiber/medusa@sha256:92883885332eb93161f2316a6517bab83c5c7c6bf865f76eea797e07373c0a9e	medusa/medusa(-)	/config /data
+ghcr.io/lemonfiber/medusa-adapter@sha256:1b436867394da8facc037045263c8659a002eeeeace718955de3df141db14b47	medusa/medusa-adapter(-)	/config
+ghcr.io/navidrome/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f	navidrome/navidrome(-)	/config /data
+ghcr.io/lemonfiber-plugins/navidrome@sha256:d188d7fbe605978c1aa3d042695a96fb5a36e4b9ebe52de16279e4d8c7db8df7	navidrome/navidrome-adapter(-)	/config
+docker.io/binwiederhier/ntfy@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d	ntfy/ntfy(-)	/config
+lscr.io/linuxserver/nzbget@sha256:e9e77ee1f651ed67d1b05dac6dbbac0e07ef59d0fde0a18b82f11ca5475bcd47	nzbget/nzbget(-)	/config /data
+ghcr.io/lemonfiber-plugins/nzbget@sha256:9215871b1c9790b4b343a75610e7d1cbb2681239574aefc5ef4246fa91cbce91	nzbget/nzbget-adapter(-)	/config
+lscr.io/linuxserver/nzbhydra2@sha256:3cdcea6fc97861bb30ef2551884f1c371e08a884c2f75230c7a3a2e14c5f0516	nzbhydra2/nzbhydra2(-)	/config /data
+ghcr.io/lemonfiber/nzbhydra2-adapter@sha256:f92a65c50b0f78a154323357b1b0510f976d19b318e170bbb4c33b61ebf2d357	nzbhydra2/nzbhydra2-adapter(-)	/config
+ghcr.io/lemonfiber/ombi@sha256:d7a4022735e4cde98df4e24c87903654cb9df999cf6ca92a8de790156771c04f	ombi/ombi(-)	/config
+ghcr.io/lemonfiber-plugins/ombi@sha256:2e433d3480b6e315b410948c3f3f7552a908c2789968a2bcb897a1c3dc63176e	ombi/ombi-adapter(-)	/config
+persesdev/perses@sha256:b1a0392cf8b04d2d45e1635ec7a743da90ec26c77d3b212106b1d6c887c5a55d	perses/perses(fence)	/perses /tmp
+ghcr.io/lemonfiber-plugins/perses@sha256:c84334e1fd00cdfb554808be6f7b70c993f381aa0d28ff91693329cd7566e2c1	perses/perses-adapter(-)	/config /perses
+docker.io/plexinc/pms-docker@sha256:e0ab27395614a8e1a4fdf84c6bc60ac664915cfdde70c52d030c7728a1c48e14	plex/plex(-)	/config /data
+ghcr.io/lemonfiber-plugins/plex@sha256:2414cfe982ed55b9fd56010098a51c7e6f7916743aac7a398cd4c52dbee7e249	plex/plex-adapter(-)	/config /plex
+lscr.io/linuxserver/prowlarr@sha256:6660787a99b2e58203539583663c973b48979fc00ff2cb78dc0ea17429e1f6ef	prowlarr/prowlarr(-)	/config /data
+ghcr.io/lemonfiber-plugins/prowlarr@sha256:4f8d1314a02939799ad98739ec851951cb03f72480e4347bcf1ef52560ccf3e6	prowlarr/prowlarr-adapter(-)	/config
+lscr.io/linuxserver/qbittorrent@sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163	qbittorrent/qbittorrent(guard)	/config /data
+ghcr.io/lemonfiber/qbittorrent-adapter@sha256:a889675bb3988cc869acc25c515f7f7439bdd2309346ac84c293b36640483447	qbittorrent/qbittorrent-adapter(-)	/config
+lscr.io/linuxserver/radarr@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994	radarr/radarr(-)	/config /data
+ghcr.io/lemonfiber-plugins/radarr@sha256:0cb3f4449bfcb74ae1846d65c5a516676aa6ec0f99821512fc4ae50ec71780fc	radarr/radarr-adapter(-)	/config
+ghcr.io/recyclarr/recyclarr@sha256:3e9c41b9ec29bbf65fe846864058730d321a21f7695d8c0d9437b73e34d50ad9	recyclarr/recyclarr(-)	/config
+ghcr.io/lemonfiber/recyclarr-adapter@sha256:f3ebfc45a9e3cbd9dec93949fb1c341434d0f9e1eda62449075d781af67e1c8a	recyclarr/recyclarr-adapter(-)	/config /recyclarr
+ghcr.io/lemonfiber/request-gate@sha256:048755fd4e713e0fe302ba81f71d22335806a44ed9f2444560464b2cf700f419	request-gate/request-gate(-),request-gate/request-gate-egress(-)	/config
+lscr.io/linuxserver/sabnzbd@sha256:374051b90f64d107f8658dcd9b9065c28826afe14562647214f45057e119fc04	sabnzbd/sabnzbd(-)	/config /data
+ghcr.io/lemonfiber/sabnzbd-adapter@sha256:764af29939619cb095755ae8f890a2f17af78022473548b3b26423571df907a8	sabnzbd/sabnzbd-adapter(-)	/config
+ghcr.io/seerr-team/seerr@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2	seerr/seerr(-)	/app/config
+ghcr.io/lemonfiber-plugins/seerr@sha256:9f374ee5407064786a0cd1304887b302b745853073c272d615cd0335e111f1e5	seerr/seerr-adapter(-)	/config
+lscr.io/linuxserver/sonarr@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc	sonarr/sonarr(-)	/config /data
+ghcr.io/lemonfiber-plugins/sonarr@sha256:577ea32ab808f33ae98034cc0b4640ff28568b26b18955df0227f00c9bb145f2	sonarr/sonarr-adapter(-)	/config
+ghcr.io/lemonfiber-plugins/sublarr/sublarr@sha256:4ca89c61cb43b9495fc218682359ea29a158ce3dd441b0636bed34c01ce6775d	sublarr/sublarr(-)	/config /data
+ghcr.io/lemonfiber-plugins/sublarr@sha256:a3a80e0246c8eb5ba5e255303c24b538da48b1faed870071d9ad439d1e6b4ce4	sublarr/sublarr-adapter(-)	/config
+ghcr.io/lemonfiber-plugins/trackarr/trackarr@sha256:4ba3a9b0bce2bbe8ed4ea579ae8370fd2e0dbcd3f9070f7c53552fc599cba8f1	trackarr/trackarr(-)	/config
+ghcr.io/lemonfiber-plugins/trackarr/trackarr-tracker@sha256:e22aa6184cb0f2adec5e43f2687ac4953e38608b693f47ada47012cac0643a38	trackarr/trackarr-tracker(fence)	/config
+docker.io/library/postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93	trackarr/trackarr-postgres(-)	/docker-entrypoint-initdb.d
+docker.io/valkey/valkey@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c	trackarr/trackarr-valkey(-)	/usr/local/etc/valkey
+ghcr.io/lemonfiber-plugins/trackarr@sha256:2c133c2f2a6d8fdda9658db8526f7a84e45273fb435d53771333aadd2fa9e428	trackarr/trackarr-adapter(-)	/config
+docker.io/library/traefik@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09	traefik/traefik(-)	/etc/traefik
+ghcr.io/lemonfiber-plugins/traefik@sha256:ec46aadba5f5f8d90fb69a3422586e684b37db5ab2cc01c4518434deefd4813e	traefik/traefik-adapter(-)	/config /traefik
+lscr.io/linuxserver/transmission@sha256:3a8ecd4ebbc9ec657ccddba674a067db20eb28a25d61146698580d724599c7cb	transmission/transmission(guard)	/config /data
+ghcr.io/lemonfiber/transmission-adapter@sha256:e17cde3fe3511601cdc3789bc29af2f715c9466e8b1208e6b08455423ad1513c	transmission/transmission-adapter(-)	/config
+ghcr.io/hotio/unpackerr@sha256:724c702e81727e3d90c42cf2b3d900674203906a6d135ba07416c9a3f9f67fbb	unpackerr/unpackerr(-)	/config /data
+ghcr.io/lemonfiber-plugins/unpackerr@sha256:7bdc704271db4868d4f26fe443d652aebcd0a89b4f4833c3bb05638f215c8e1c	unpackerr/unpackerr-adapter(-)	/config /unpackerr
+docker.io/louislam/uptime-kuma@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e	uptime-kuma/uptime-kuma(-)	/app/data
+ghcr.io/lemonfiber-plugins/uptime-kuma@sha256:4e6376ebfa3217877412179b12a6e8000b12eaeca7c500d62417b9eadf75e9d6	uptime-kuma/uptime-kuma-adapter(-)	/config
+ghcr.io/lemonfiber/wireguard@sha256:aaf52a2ae2af300d2ced488716c7f3fd12548a3de3c706a03798a643e74135e4	wireguard/wireguard(-)	/config
+ghcr.io/lemonfiber-plugins/wireguard@sha256:86c71a595e4e548c81d32f924286ab4b11d51ee604c050856d5e423ddd388072	wireguard/wireguard-adapter(guard)	/config
