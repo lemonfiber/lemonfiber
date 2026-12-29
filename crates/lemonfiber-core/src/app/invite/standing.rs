@@ -8,10 +8,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::accesses::judging::judged;
 use crate::app::Ctx;
 use crate::invitation::{
-    offered, on_record, on_record_beside, run_out, Offered, Offers, Spent, HOURS_OF_RECORD,
-    HOURS_TO_CLAIM,
+    offered, on_record, on_record_beside, run_out, Offered, Offers, Spent, HOURS_TO_CLAIM,
 };
 use crate::ports::service::Member;
 
@@ -49,13 +49,13 @@ pub(crate) struct Held {
     pub(crate) offers: Offers,
 }
 
-/// The invitations nobody claimed in time, as the media server holds them now.
+/// The invitations nobody took up in time, as the media server holds them now.
 ///
 /// Best-effort: a media server that will not answer is not a reason to refuse the
 /// invitation the operator asked for. The sweep runs again next time. **Nothing has run
-/// out where the server's record is not read**, because that record is what tells an account
-/// still as it was offered from one somebody has had since. A household it would not name is
-/// no household at all, never an empty one.
+/// out where it cannot be told whether somebody took it up.** A household the server would
+/// not name is no household at all, never an empty one, and neither is a record of offers
+/// that cannot be read an empty record.
 ///
 /// **Reading and acting are separate** so that a rehearsal can do the first without
 /// the second — the whole of what `--dry-run` promises is that the second does not
@@ -79,27 +79,27 @@ pub(crate) async fn held(
         });
     };
     let offers = on_record_beside(ctx, &household)?;
-    let records = server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await;
-    let waiting = offered(
-        household.clone(),
-        records.as_deref().unwrap_or_default(),
-        &offers,
-    );
+    let judged = judged(ctx, server, household, &offers).await;
+    let waiting = offered(&judged, &offers);
     // A declined invitation is kept until the operator acts on it, so the sweep goes
     // around it, as it does around the one being offered.
     let declined = super::declining::declined(ctx, &offers).await;
     let cutoff = ctx.hours_ago(HOURS_TO_CLAIM);
-    let standing = waiting
+    let standing = offers
         .iter()
-        .filter(|one| one.at.is_some_and(|at| at >= cutoff))
-        .map(|one| one.member.id.clone())
+        .filter(|(_, offer)| offer.offered >= cutoff)
+        .filter(|(id, _)| {
+            let on = judged.accounts.iter().find(|member| &member.id == *id);
+            on.is_some_and(|member| !member.claimed && !member.access.disabled)
+        })
+        .map(|(id, _)| id.clone())
         .collect();
     let undeclined: Vec<_> = waiting
         .into_iter()
-        .filter(|one| records.is_ok() && !declined.contains(&one.member.id))
+        .filter(|one| !declined.contains(&one.member.id))
         .collect();
     Ok(Held {
-        household: Some(household),
+        household: Some(judged.accounts),
         spent: run_out(&undeclined, cutoff),
         standing,
         offers,
@@ -133,18 +133,13 @@ pub(crate) async fn take_back(
     if spent.every().next().is_none() {
         return taken;
     }
-    let (Ok(household), Ok(records)) = (
-        server.household().await,
-        server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await,
-    ) else {
+    let read = (server.household().await, crate::invitation::on_record(ctx));
+    let (Ok(household), Ok(offers)) = read else {
         taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
         return taken;
     };
-    let Ok(offers) = on_record(ctx) else {
-        taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
-        return taken;
-    };
-    let due: Vec<_> = offered(household, &records, &offers)
+    let judged = judged(ctx, server, household, &offers).await;
+    let due: Vec<_> = offered(&judged, &offers)
         .into_iter()
         .filter(|one| spent.every().any(|gone| gone.member.id == one.member.id))
         .collect();

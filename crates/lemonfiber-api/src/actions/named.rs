@@ -184,6 +184,7 @@ fn accepting(check: Option<String>, disruptive: Disturbing) -> Result<Command, R
     Ok(Command::Doctor(Diagnosing {
         narrowing: Narrowing::Suite,
         disruptive: disruptive.included(),
+        by_hand: disruptive.included(),
         accept: Some(check),
     }))
 }

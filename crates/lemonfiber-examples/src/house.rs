@@ -144,6 +144,7 @@ fn media_server() -> Vec<Route> {
             answered(&vec![media::member(ANA, MEMBER, true)]),
         ),
         at(media::identity("when_invited"), nothing()),
+        at(media::identity("passwords_changed"), media::changed(&[])),
         at(
             media::identity("invite"),
             answered(&media::member("b8e4", "bo", false)),

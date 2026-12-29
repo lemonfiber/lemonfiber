@@ -29,6 +29,7 @@ mod forms;
 mod fulfilment_targets;
 mod golden;
 mod household_telling;
+mod how_each_account_is_got_in_to;
 mod http;
 mod lock;
 mod logs;

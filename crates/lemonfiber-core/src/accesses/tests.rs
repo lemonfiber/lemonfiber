@@ -1,4 +1,6 @@
-use super::{noted, on_record, taken_up, Access, Accesses, Chosen, OnRecord, TakenUp, Way, RECORD};
+use super::{
+    kept_over, noted, on_record, taken_up, Access, Accesses, Chosen, OnRecord, TakenUp, Way, RECORD,
+};
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::ports::service::{
@@ -210,4 +212,42 @@ fn a_claim_only_begun_is_neither_finished_nor_nothing() {
     let took = changed("1", true, &[Some(151)]);
     let finished = choosing(151, Way::Page, true);
     assert_eq!(told(&holding(begun), Some(&took)), TakenUp::Yes(finished));
+}
+
+/// A restore keeps what this machine has on record, also where that does not read as a record,
+/// and takes the backup's only where this machine has none.
+#[test]
+fn a_restore_keeps_this_machines_record_and_takes_the_backups_only_where_there_is_none() {
+    for (ours, theirs, kept) in [
+        (Some("ours"), Some("the backup's"), Some("ours")),
+        (Some("ours"), None, Some("ours")),
+        (None, Some("the backup's"), Some("the backup's")),
+        (None, None, None),
+    ] {
+        let scratch = lemonfiber_fixtures::scratch::Scratch::named("accesses-kept");
+        let (config, staged) = (scratch.join("config"), scratch.join("staged"));
+        for (directory, held) in [(&config, ours), (&staged, theirs)] {
+            assert!(std::fs::create_dir_all(directory).is_ok());
+            if let Some(held) = held {
+                assert!(std::fs::write(directory.join(RECORD), held).is_ok());
+            }
+        }
+
+        assert!(kept_over(&config, &staged).is_ok());
+
+        let left = std::fs::read_to_string(staged.join(RECORD)).ok();
+        assert_eq!(left.as_deref(), kept, "{ours:?} beside {theirs:?}");
+    }
+}
+
+/// A record of this machine's that is there and cannot be read stops the restore rather than
+/// giving way to the backup's.
+#[test]
+fn a_record_that_cannot_be_read_never_gives_way_to_a_backups() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("accesses-unread");
+    let (config, staged) = (scratch.join("config"), scratch.join("staged"));
+    assert!(std::fs::create_dir_all(config.join(RECORD)).is_ok());
+    assert!(std::fs::create_dir_all(&staged).is_ok());
+
+    assert!(kept_over(&config, &staged).is_err());
 }

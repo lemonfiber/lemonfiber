@@ -113,6 +113,7 @@ fn the_diagnosis_is_read_and_then_widened_under_its_own_report() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: None,
         }))
     );
@@ -137,6 +138,7 @@ fn the_diagnosis_is_read_and_then_widened_under_its_own_report() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );
@@ -158,6 +160,7 @@ fn a_narrowed_diagnosis_is_widened_over_the_narrowing_it_was_asked_with() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Category(Category::Vpn),
             disruptive: false,
+            by_hand: false,
             accept: None,
         }))
     );
@@ -169,6 +172,7 @@ fn a_narrowed_diagnosis_is_widened_over_the_narrowing_it_was_asked_with() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Category(Category::Vpn),
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );

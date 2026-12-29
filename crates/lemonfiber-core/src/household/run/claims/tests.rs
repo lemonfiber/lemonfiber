@@ -1,0 +1,197 @@
+use std::collections::BTreeSet;
+
+use super::entry;
+use crate::accesses::judging::{Judged, Stand};
+use crate::accesses::{Access, Accesses, Answered, Chosen, OnRecord, Tried, Way};
+use crate::instant::Instant;
+use crate::invitation::Offer;
+use crate::model::{ChosenAt, MemberEntry, WayIn};
+use crate::ports::service::Member;
+
+const DAY: u64 = 86_400;
+
+const fn day(days: u64) -> Instant {
+    Instant::from_seconds(1_767_225_600 + days * DAY)
+}
+
+/// How ana, who stands as `stand` with `access` on record, is said to get in on the fifth day,
+/// where the media server `tells` of passwords, on an offer from the first to `until`.
+fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> MemberEntry {
+    let ana = Member {
+        id: "1".to_owned(),
+        name: "ana".to_owned(),
+        tells_password: tells,
+        ..Member::default()
+    };
+    let judged = Judged {
+        accounts: Vec::new(),
+        stands: [("1".to_owned(), stand)].into(),
+        passwordless: BTreeSet::new(),
+        held: OnRecord::Read(Accesses {
+            claims_read: None,
+            accounts: [("1".to_owned(), access)].into(),
+        }),
+        heard: true,
+    };
+    let offer = until.map(|until| Offer {
+        offered: day(1),
+        lapses: day(until),
+        decline: None,
+        claim: None,
+        unfinished: false,
+    });
+    entry(&ana, &judged, offer.as_ref(), day(5))
+}
+
+fn said(entry: &MemberEntry) -> (Option<WayIn>, &str) {
+    (entry.way_in, entry.way_said.as_deref().unwrap_or_default())
+}
+
+const fn tried(answered: Answered) -> Access {
+    Access {
+        name: String::new(),
+        chosen: None,
+        code_used: None,
+        reset: None,
+        tried: Some(Tried {
+            at: day(4),
+            answered,
+            because: None,
+            signed_in_before: None,
+            active_before: None,
+            left: None,
+        }),
+        owed: None,
+    }
+}
+
+#[test]
+fn a_password_of_their_own_is_said_with_when_and_where_it_was_chosen() {
+    for (by, at, words) in [
+        (
+            Way::Page,
+            ChosenAt::Page,
+            "on the page of their personal link",
+        ),
+        (Way::App, ChosenAt::App, "in the app"),
+        (
+            Way::MediaServer,
+            ChosenAt::MediaServer,
+            "at the media server",
+        ),
+    ] {
+        let chosen = Chosen {
+            at: day(2),
+            by,
+            finished: true,
+        };
+        let entry = told(
+            Stand::Theirs(Some(chosen)),
+            Access::default(),
+            false,
+            Some(3),
+        );
+        let (way, line) = said(&entry);
+        assert_eq!(way, Some(WayIn::Password));
+        assert!(
+            line.contains(words) && line.contains(&day(2).said()),
+            "{line}"
+        );
+        assert_eq!(entry.chosen.map(|one| (one.at, one.by)), Some((day(2), at)));
+        assert_eq!(
+            entry.link_until, None,
+            "a link somebody used is no longer good"
+        );
+    }
+}
+
+#[test]
+fn an_open_invitation_says_until_when_its_link_is_good_or_that_it_ran_out() {
+    let open = told(Stand::Out, Access::default(), false, Some(6));
+    assert_eq!(open.way_in, Some(WayIn::Invited));
+    assert_eq!(
+        (open.invited_at, open.link_until),
+        (Some(day(1)), Some(day(6)))
+    );
+    let good = format!("the link is good until {}", day(6).said());
+    assert!(said(&open).1.contains(&good));
+
+    let over = told(Stand::Out, Access::default(), false, Some(3));
+    let ran_out = format!("the link ran out on {}", day(3).said());
+    assert!(said(&over).1.contains(&ran_out));
+}
+
+#[test]
+fn a_code_and_no_password_says_when_and_how_they_get_a_password() {
+    let used = Access {
+        code_used: Some(day(2)),
+        ..Access::default()
+    };
+    let good = told(Stand::Code, used.clone(), false, Some(6));
+    let (way, line) = said(&good);
+    assert_eq!((way, good.code_used), (Some(WayIn::Code), Some(day(2))));
+    assert!(
+        line.contains(&day(2).said()) && line.contains("is good until"),
+        "{line}"
+    );
+
+    for entry in [
+        told(Stand::Code, used.clone(), false, Some(3)),
+        told(Stand::Theirs(None), used, true, None),
+    ] {
+        let (way, line) = said(&entry);
+        assert_eq!(way, Some(WayIn::Code));
+        assert!(
+            line.contains("`lemonfiber reissue ana` gives a new one"),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn an_account_open_to_anybody_is_said_to_be_with_when_it_was_found() {
+    let entry = told(Stand::Open, tried(Answered::Opens), false, None);
+    let (way, line) = said(&entry);
+    assert_eq!(way, Some(WayIn::Open));
+    assert!(
+        line.contains("anybody who knows the name gets in"),
+        "{line}"
+    );
+    assert!(line.contains(&day(4).said()), "{line}");
+}
+
+/// What nothing tells is said as that, and never as a password.
+#[test]
+fn what_nothing_tells_is_not_known_and_never_shown_as_safe() {
+    let begun = Chosen {
+        at: day(2),
+        by: Way::Page,
+        finished: false,
+    };
+    let reset = Access {
+        reset: Some(day(2)),
+        ..Access::default()
+    };
+    for entry in [
+        told(Stand::Unsure, Access::default(), true, Some(6)),
+        told(Stand::Theirs(Some(begun)), Access::default(), true, None),
+        told(Stand::Theirs(None), Access::default(), false, None),
+        told(Stand::Theirs(None), tried(Answered::Untried), false, None),
+        told(Stand::Theirs(None), reset, true, None),
+    ] {
+        let (way, line) = said(&entry);
+        assert_eq!(way, Some(WayIn::NotKnown), "{line}");
+        assert!(line.contains("not known"), "{line}");
+        assert_eq!(entry.chosen, None);
+    }
+}
+
+#[test]
+fn a_password_is_taken_on_the_servers_word_or_on_a_try_that_was_refused() {
+    let asks = told(Stand::Theirs(None), tried(Answered::Asks), false, None);
+    let tells = told(Stand::Theirs(None), Access::default(), true, None);
+    for entry in [asks, tells] {
+        assert_eq!(said(&entry).0, Some(WayIn::Password));
+        assert_eq!(entry.chosen, None);
+    }
+}

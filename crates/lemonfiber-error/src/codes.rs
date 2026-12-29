@@ -136,6 +136,7 @@ families! {
     handoff => "HANDOFF": "pointing somebody's device at the stack",
     host => "HOST": "keeping a command running without a terminal",
     invite => "INVITE": "offering somebody an account",
+    open => "OPEN": "who can get in to an account of the household",
     kept => "KEPT": "what lemonfiber keeps here",
     key => "KEY": "keys another program reaches the stack with",
     library => "LIBRARY": "what the media server holds",

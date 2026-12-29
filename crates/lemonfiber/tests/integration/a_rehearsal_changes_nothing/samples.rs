@@ -233,6 +233,7 @@ fn over_the_stack() -> Vec<(&'static str, Command)> {
             Command::Doctor(Diagnosing {
                 narrowing: Narrowing::Suite,
                 disruptive: false,
+                by_hand: false,
                 accept: Some("storage.one-filesystem".to_owned()),
             }),
         ),

@@ -289,8 +289,8 @@ fn speaks_passwords(
 /// Where an offer on the account that is `already` there is going, with the page it is answered
 /// on. Read before anything is made or reset.
 ///
-/// An account no offer is recorded of is somebody's own, save one the media server says has no
-/// password: that opens to anybody, and offering it closes it. Whether somebody took up an
+/// An account no offer is recorded of is somebody's own, save one that opens to anybody without
+/// a password: offering it closes it. Whether somebody took up an
 /// invitation is told by what is on record of it and never by the account alone.
 ///
 /// # Errors
@@ -311,7 +311,7 @@ async fn going(
                 InvitationStanding::Made
             };
             match stands(ctx, &member.id).await {
-                Stands::In if member.tells_password && !member.claimed => again,
+                Stands::In if !member.claimed => again,
                 Stands::In => return Ok(Going::Joined(member.clone())),
                 Stands::OnlyInvited => InvitationStanding::Waiting,
                 Stands::RanOut => again,

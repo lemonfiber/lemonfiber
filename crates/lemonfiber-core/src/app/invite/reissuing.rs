@@ -8,7 +8,6 @@
 
 use lemonfiber_contract::capabilities::identity::source;
 
-use super::standing::Held;
 use super::{declining, handing, reaching, renewing, Reaching};
 use crate::accesses::OnRecord;
 use crate::app::{Ctx, Outcome, Reissuing};
@@ -51,10 +50,10 @@ pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<
     if crate::app::members::is_lemonfibers_own(&name) {
         return Err(Box::new(itself(&name)));
     }
-    let Ok(household) = server.household().await else {
+    let held = super::standing::held(ctx, server).await?;
+    let Some(household) = &held.household else {
         return Err(Box::new(unreadable()));
     };
-    let offers = crate::invitation::on_record_beside(ctx, &household)?;
     let wanted = name.to_lowercase();
     let member = household
         .iter()
@@ -98,12 +97,6 @@ pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<
         )));
     }
     let drawn = handing::drawn(ctx, asked.with_code)?;
-    let held = Held {
-        offers,
-        household: Some(household),
-        spent: crate::invitation::Spent::default(),
-        standing: std::collections::BTreeSet::new(),
-    };
     let opening = (&page, &drawn);
     crate::screening::leaving(ctx, &manifest, &member.id).await;
     let secret = renewing::renewed(ctx, server, &held, &member, None, opening).await?;

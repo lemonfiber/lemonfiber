@@ -44,6 +44,7 @@ fn a_diagnosis_asked_whole_is_widened_over_the_whole_suite() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );
@@ -59,6 +60,7 @@ fn a_diagnosis_asked_about_one_family_is_widened_over_that_family_alone() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Category(Category::Vpn),
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );
@@ -67,6 +69,7 @@ fn a_diagnosis_asked_about_one_family_is_widened_over_that_family_alone() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Check("services.releases".to_owned()),
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );

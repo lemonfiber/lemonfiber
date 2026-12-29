@@ -289,6 +289,7 @@ fn standing(member: &HouseholdMember) -> String {
     if let Some(asking) = &member.asking {
         said.push(asking.standing.phrase().to_owned());
     }
+    let way_in = member.entry.way_said.clone();
     said.push(if member.claimed {
         member.last_seen.and_then(Instant::day).map_or_else(
             // Not "never signed in": the account has been claimed, which on this
@@ -300,12 +301,17 @@ fn standing(member: &HouseholdMember) -> String {
     } else if member.standing == MemberStanding::Declined {
         "invited, and they declined it — remove the account or reissue it".to_owned()
     } else if member.standing == MemberStanding::Active {
-        "nobody has claimed the account, and lemonfiber did not invite it".to_owned()
+        way_in.clone().unwrap_or_else(|| {
+            "nobody has claimed the account, and lemonfiber did not invite it".to_owned()
+        })
     } else if member.standing == MemberStanding::Expired {
         "invited, and it ran out before anybody set a password".to_owned()
     } else {
-        "invited, nobody has set a password yet".to_owned()
+        way_in
+            .clone()
+            .unwrap_or_else(|| "invited, nobody has set a password yet".to_owned())
     });
+    said.extend(way_in.filter(|_| member.claimed));
     said.join(" · ")
 }
 
