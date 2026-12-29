@@ -384,13 +384,8 @@ async fn main() -> ExitCode {
             return passing::answering(&config, listen).await
         }
         // A restore is the one request that is the same command twice: what it
-        // would overwrite, and then the overwrite. Both are dispatched, so what
-        // an operator is shown before it happens is the command's own answer
-        // rather than this surface's rendering of one.
-        //
-        // Naming no archive asks which there are, the fork `forms` and `explain`
-        // take on their own word: a surface that has to name one cannot know the
-        // names in advance, and the browser cannot look in the directory at all.
+        // would overwrite, and then the overwrite. Naming no archive asks which
+        // there are, the fork `forms` and `explain` take on their own word.
         Request::Restore {
             archive,
             repoint,

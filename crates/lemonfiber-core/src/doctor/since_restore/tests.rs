@@ -30,7 +30,8 @@ async fn what_has_not_been_healthy_since_a_restore_is_named() {
     let nothing = verdict(machine(None)).await;
     assert!(matches!(nothing, Some(Verdict::Pass { .. })));
 
-    let waiting = r#"[{"at":"2026-01-01T10:00:00Z","landed":true,"is_whole":false,"services":{"sonarr":{"ran":true}}}]"#;
+    let waiting =
+        r#"[{"at":1767261600,"landed":true,"is_whole":false,"services":{"sonarr":{"ran":true}}}]"#;
     let said = match verdict(machine(Some(waiting))).await {
         Some(Verdict::Warn(problem)) => problem.detail.unwrap_or_default(),
         other => unreachable!("it is waited for: {other:?}"),

@@ -1,16 +1,15 @@
 //! The backup a restore makes first, and what has not been healthy since a restore.
 
-use lemonfiber_core::app::restore::{Preview, Report};
-use lemonfiber_core::model::SinceRestore;
+use lemonfiber_core::model::{KeepsFirst, KeptFirst, SinceRestore, Unbacked};
 use lemonfiber_words::bytes::humanize;
 use lemonfiber_words::text::plain;
 
 use super::Lines;
 
-/// What a restore does first, said before it begins.
-pub(super) fn foretold(preview: &Preview) -> Lines {
+/// What a restore does first, said before it begins: the backup it makes, or why it cannot.
+pub(super) fn foretold(first: Option<&KeepsFirst>, unbacked: Option<&Unbacked>) -> Lines {
     let mut lines = Lines::default();
-    if let Some(unbacked) = &preview.unbacked {
+    if let Some(unbacked) = unbacked {
         lines.spaced(format!(
             "What it replaces cannot be backed up first: {}. So it is refused, unless you agree to \
              lose this for good: {}. That agreement is --without-backup {}.",
@@ -20,7 +19,7 @@ pub(super) fn foretold(preview: &Preview) -> Lines {
         ));
         return lines;
     }
-    let Some(first) = &preview.keeps_first else {
+    let Some(first) = first else {
         lines.spaced("Nothing is there that it replaces, so no backup is made first.");
         return lines;
     };
@@ -39,13 +38,14 @@ pub(super) fn foretold(preview: &Preview) -> Lines {
     lines
 }
 
-/// What leads back from a restore that is done.
-pub(super) fn leads_back(done: &Report) -> Lines {
+/// What leads back from a restore that is done: the backup made first, or that there is none, as
+/// the operator agreed.
+pub(super) fn leads_back(first: Option<&KeptFirst>, is_without: bool) -> Lines {
     let mut lines = Lines::default();
-    if done.nothing_leads_back {
+    if is_without {
         lines.put("What it replaced was not backed up, as agreed, so nothing leads back.");
     }
-    if let Some(first) = &done.kept_first {
+    if let Some(first) = first {
         lines.put(format!(
             "What it replaced is in {}. To put that back: {}",
             plain(&first.path),
