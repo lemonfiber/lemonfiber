@@ -142,6 +142,14 @@ pub enum State {
         /// The command that grants it.
         cure: String,
     },
+    /// Left off by the service that would follow it, such as a library somebody switched
+    /// off there.
+    ///
+    /// Settled, because no run changes it: whoever switches it on at that service does.
+    LeftOff {
+        /// Why it stays off, in the words of the service's adapter.
+        reason: String,
+    },
     /// Prerequisite unavailable; a later run will complete it.
     Skipped {
         /// Why it could not be attempted.
@@ -189,6 +197,7 @@ impl State {
                 | Self::Observed { .. }
                 | Self::Unmatched { .. }
                 | Self::NotGranted { .. }
+                | Self::LeftOff { .. }
         )
     }
 }
