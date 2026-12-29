@@ -1,5 +1,17 @@
 {
   "fields": {
+    "along": {
+      "type": [
+        "array[ref:Along]"
+      ],
+      "required": true
+    },
+    "apart": {
+      "type": [
+        "anyOf(null,ref:Apart)"
+      ],
+      "required": false
+    },
     "asked_by": {
       "type": [
         "array[string]"

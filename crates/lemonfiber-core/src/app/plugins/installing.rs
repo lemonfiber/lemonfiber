@@ -11,6 +11,7 @@ use crate::doctor::BUNDLED_CHECKS;
 use crate::error::codes::plugin::UNCONFORMING;
 use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
+use crate::plugin::first_party::TRUSTED;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
 
 mod taking_up;
@@ -120,8 +121,7 @@ pub(super) async fn install(
     let stamp = ctx.stamp();
     let stack_manifest = writing::stack_manifest(ctx)?;
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
-    let trusted = crate::plugin::first_party::TRUSTED;
-    let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, trusted);
+    let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, TRUSTED);
     would.granted = super::granting::approved(&granting, Some(stamp));
     let mut after = beside(&held, &would, &named)?;
     admitted(&would, held.installed(), &stack_manifest)?;
@@ -176,7 +176,7 @@ pub(super) async fn install(
         asked.let_go(ctx);
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
-        super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
+        super::minting::minted(ctx, &would, &read.manifest, stamp, TRUSTED)?;
         carry_out(ctx, &would, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
 
@@ -250,7 +250,7 @@ pub(super) async fn install(
             verified: checked,
             restarts: wiring.restarts,
             contests: wiring.contests,
-            standing_by: wiring.standing_by,
+            standing_by: wiring.idle,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),
             reversed: put_back,
@@ -284,7 +284,7 @@ async fn stood(
     let stands = standing::standing(ctx, manifest, held, would);
     standing::Standing {
         restarts: super::interrupting::restarts(ctx, would, None, &waiting).await,
-        standing_by: standing::met(ctx, held.installed(), stands.standing_by).await,
+        idle: standing::met(ctx, held.installed(), stands.idle).await,
         contests: stands.contests,
         asks: stands.asks,
     }
