@@ -31,7 +31,6 @@ const STACK: &[&str] = &[
     "/api/news",
     "/api/stuck",
     "/api/boot",
-    "/api/automations",
     "/api/subtitles",
     "/api/queue",
     "/api/config",
@@ -124,7 +123,7 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
     reads(
         seen,
         World::named("watched-reads").started(),
-        ["/api/watcher".to_owned()],
+        ["/api/watcher", "/api/automations"].map(ToOwned::to_owned),
     )
     .await?;
     reads(
