@@ -344,3 +344,17 @@ async fn a_first_party_plugin_naming_the_bundled_request_adapter_is_never_asked_
         http.requests()
     );
 }
+
+/// `installed`, its request service declaring the minor that says whether its owner is due.
+pub(super) fn saying_who_is_due(
+    mut installed: crate::plugin::Installed,
+) -> crate::plugin::Installed {
+    for placed in &mut installed.services {
+        for spoken in &mut placed.speaks {
+            if spoken.starts_with("request.intake@1") {
+                "request.intake@1.4".clone_into(spoken);
+            }
+        }
+    }
+    installed
+}
