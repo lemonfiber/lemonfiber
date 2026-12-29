@@ -492,7 +492,11 @@ fn an_answer_carried_over_to_another_service_names_the_choice_itself() {
         ..one.clone()
     };
     assert_eq!(
-        crate::agreement::differs(&super::offer(&one), &super::offer(&other), &super::OFFERED),
+        crate::agreement::differs(
+            &super::offer(&one, None),
+            &super::offer(&other, None),
+            &super::OFFERED
+        ),
         vec!["the choice itself"]
     );
 }

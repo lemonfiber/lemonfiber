@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo clippy --locked --workspace --all-targets --keep-going 2>&1 | tee /tmp/clippy.log
+          CARGO_TERM_COLOR=never cargo clippy --locked --workspace --all-targets --keep-going 2>&1 | tee /tmp/clippy.log
       - name: What is generated, made again
         run: |
           set -euo pipefail
@@ -51,4 +51,4 @@ jobs:
           cargo test --locked --no-fail-fast -p lemonfiber-api contract::
       - name: Clippy said nothing
         if: ${{ !cancelled() }}
-        run: if grep -nE '^(warning|error)' /tmp/clippy.log; then exit 1; fi
+        run: test -s /tmp/clippy.log && if grep -nE '^(warning|error)' /tmp/clippy.log; then exit 1; fi

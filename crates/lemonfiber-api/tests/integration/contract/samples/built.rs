@@ -250,8 +250,6 @@ pub(super) fn a_substitution() -> SubstitutionReport {
             }]),
         }),
         sign_in_unknown: Some("Ombi".to_owned()),
-        requests_left: None,
-        sign_in_unknown: None,
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
