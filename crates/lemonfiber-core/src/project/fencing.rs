@@ -180,6 +180,7 @@ impl Fence {
             dns_search: if inward { &crate::fence::SEARCHED } else { &[] },
             hostname: service.hostname,
             granted: &crate::fence::GRANTED,
+            kernel: &[],
             reaches_host: false,
             schedule: None,
             carried: None,

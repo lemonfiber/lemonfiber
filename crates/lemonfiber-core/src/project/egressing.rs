@@ -233,6 +233,7 @@ impl Written {
             dns_search: &[],
             hostname: None,
             granted: &[],
+            kernel: &[],
             reaches_host: false,
             schedule: None,
             carried: None,

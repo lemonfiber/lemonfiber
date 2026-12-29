@@ -69,7 +69,17 @@ fn the_line_stands_under_the_servers_id_and_nothing_of_the_server_is_written() {
     assert_eq!(text(&line, "image"), EGRESS);
     assert_eq!(sequence(&line, "command"), ["line"]);
     assert_eq!(line.get("read_only").and_then(Yaml::as_bool), Some(true));
-    assert_eq!(text(&line, "mem_limit"), "64m");
+    assert_eq!(text(&line, "mem_limit"), "160m");
+    let kernel = line.get("sysctls");
+    for (setting, value) in [
+        ("net.ipv4.tcp_rmem", "4096 131072 2097152"),
+        ("net.ipv4.tcp_wmem", "4096 16384 2097152"),
+    ] {
+        let set = kernel.and_then(|kernel| kernel.get(setting));
+        assert_eq!(set.and_then(Yaml::as_str), Some(value), "{setting}");
+    }
+    let of_the_server = entry(&written(None, Some(EGRESS)), MEDIA_UPSTREAM);
+    assert!(!holds(&of_the_server, "sysctls"));
     assert!(ports(&line).is_empty(), "it publishes nothing");
     for absent in ["cap_add", "devices", "group_add", "env_file"] {
         assert!(!holds(&line, absent), "{absent}: {line:?}");

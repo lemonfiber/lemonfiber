@@ -161,6 +161,9 @@ pub struct Unit<'a> {
     /// The capabilities it alone is given back, whatever its posture: a fence's, and none
     /// for any other service.
     pub granted: &'static [&'static str],
+    /// What the kernel of its own network is set to, by each setting's name: the line's, and
+    /// none for any other service.
+    pub kernel: &'static [(&'static str, &'static str)],
     /// Whether it reaches this machine by the name containers do: an adapter telling the core
     /// what happened does, and nothing else.
     pub reaches_host: bool,
@@ -267,6 +270,9 @@ pub struct Entry {
     /// The groups its shape adds.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     group_add: Vec<String>,
+    /// What the kernel of its own network is set to.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    sysctls: BTreeMap<&'static str, &'static str>,
     /// How many processes it may hold.
     pids_limit: u32,
     /// Whether its root filesystem is read-only.
@@ -310,8 +316,8 @@ struct Waiting {
 /// One service's entry, placed as `placed` says.
 ///
 /// A service placed inside another's network publishes nothing of its own, and names neither
-/// itself nor this machine, which the engine takes from no container sharing another's
-/// network: each is written on the entry of the service whose network it shares.
+/// itself nor this machine nor a kernel setting, which the engine takes from no container
+/// sharing another's network: each name is written on the entry of the service whose network it shares.
 #[must_use]
 pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
     let confined = unit.posture == Posture::Confined;
@@ -403,6 +409,11 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         },
         devices: passed(unit.shape).chain(render_devices).collect(),
         group_add: render_groups,
+        sysctls: if matches!(placed, Placed::On(_)) {
+            unit.kernel.iter().copied().collect()
+        } else {
+            BTreeMap::new()
+        },
         pids_limit: unit.processes,
         read_only: confined,
         mem_limit: unit.mem_limit_mib.map(|mib| format!("{mib}m")),
