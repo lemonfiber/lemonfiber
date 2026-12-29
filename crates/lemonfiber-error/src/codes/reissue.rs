@@ -91,9 +91,9 @@ codes! {
         severity: Error,
         status: 500,
         since: "0.20.0",
-        meaning: "A service outside the stack holds that account and its password, so only its \
-            person can change it, there. Nothing was reset.",
-        remedy: "Have them change it at that service, or take them out of the household with \
+        meaning: "A service outside the stack holds that account and its password, so that \
+            is where it is changed. Nothing was reset.",
+        remedy: "Have it changed at that service, or take them out of the household with \
             lemonfiber remove and their name.",
         household: fault,
     }
@@ -103,10 +103,11 @@ codes! {
         status: 500,
         since: "0.20.0",
         meaning: "A service outside the stack holds the account the lost device is signed in to, \
-            so it can go on watching with it. What is said beside it names where everybody was \
-            signed out.",
-        remedy: "Have them sign the device out at that service, or take them out of the \
-            household with lemonfiber remove and their name, and invite them again.",
+            and nothing here signs it out there. While the media server is shared with that \
+            account, whoever has the device can go on watching. What is said beside it names \
+            what became of their sessions at lemonfiber and at the request service.",
+        remedy: "Have the device signed out at that service, or take them out of the household \
+            with lemonfiber remove and their name.",
         household: fault,
     }
 }

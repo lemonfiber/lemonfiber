@@ -50,6 +50,9 @@ pub struct Access {
     /// Since when it is owed the right to administer the media server, which a reset took.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owed: Option<Instant>,
+    /// When every session its person had open at lemonfiber was last ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Instant>,
 }
 
 /// A password somebody chose, or began to.

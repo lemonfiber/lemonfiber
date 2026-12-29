@@ -1,6 +1,7 @@
 //! A reset for a lost device: everybody is signed out of the request service, which can end
 //! no one person's sessions, once that is agreed to and never without starting it again.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{Invitation, ResetSignedOut, SignedOutHow, SignedOutOf};
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::http::Request;
@@ -135,4 +136,64 @@ async fn a_service_stopped_on_the_way_is_never_recorded_as_stopped_on_purpose() 
         .any(|argv| argv.iter().any(|said| said == "stop"));
     assert!(stopped, "{:?}", home.runner.seen());
     assert!(!home.env.with_file_name("halted.json").exists());
+}
+
+/// Every key made for somebody is revoked with their reset, for a lost device or not, in this
+/// process or another: a program that holds one is let in no more, and that is said. A key of
+/// somebody else's goes on, and a rehearsal revokes none.
+#[tokio::test]
+async fn a_reset_revokes_every_key_made_for_its_person() {
+    for (tag, way) in [
+        ("keys-reset", "reset"),
+        ("keys-lost", "lost"),
+        ("keys-elsewhere", "elsewhere"),
+    ] {
+        let members = [
+            media::member("9", "ana", true),
+            media::member("7", "bo", true),
+        ];
+        let home = Home::of(tag, Lifecycle::Running, Vec::new(), &members);
+        let (hers, his) = (home.key("tv", "ana").await, home.key("den", "bo").await);
+        assert!(home.admits(&hers).await && home.admits(&his).await, "{tag}");
+
+        let would = home.reset(true, false).await;
+        assert!(would.is_ok_and(|said| said.rehearsed), "{tag}");
+        assert!(home.admits(&hers).await, "{tag}: a rehearsal revoked a key");
+
+        let done = match way {
+            "reset" => home.reset(false, false).await.map(Outcome::Invitation),
+            "lost" => home.reset(true, true).await.map(Outcome::Invitation),
+            _ => home.lost_elsewhere().await,
+        };
+
+        let Ok(Outcome::Invitation(done)) = done else {
+            unreachable!("ana is reset: {done:?}")
+        };
+        let said = done
+            .entry
+            .signed_out
+            .iter()
+            .any(|one| one.said.contains("Every key made for them is revoked."));
+        assert!(said, "{tag}: {:?}", done.entry.signed_out);
+        assert!(!home.admits(&hers).await, "{tag}: a key outlived the reset");
+        assert!(home.admits(&his).await, "{tag}: somebody else's key went");
+    }
+}
+
+/// Where the keys cannot be read, a reset says that a program may still get in.
+#[tokio::test]
+async fn a_reset_that_could_not_revoke_the_keys_says_so() {
+    let home = Home::new("keys-unread", Lifecycle::Running, Vec::new());
+    let _ = home.key("tv", "ana").await;
+    home.keys_unreadable();
+
+    let done = home.reset(false, false).await;
+
+    let said = done.map(|done| done.entry.signed_out).unwrap_or_default();
+    assert!(
+        said.iter().any(|one| one.place == SignedOutOf::Lemonfiber
+            && one.how == SignedOutHow::StillSignedIn
+            && one.said.contains("could not be revoked")),
+        "{said:?}"
+    );
 }

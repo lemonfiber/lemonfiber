@@ -8,14 +8,13 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
-use super::refusals::{again, share_stays, still_on, switched_off, Unswitched};
-use super::{named, signed_out};
+use super::refusals::{again, of_keys, share_stays, still_on, switched_off, Here, Unswitched};
+use super::{named, of_the_request_service};
 use crate::accesses::{on_record, OnRecord};
 use crate::app::invite::offering;
 use crate::app::Ctx;
 use crate::error::{codes, Problem, Remedy};
-use crate::model::SignedOutOf;
-use crate::ports::service::Member;
+use crate::ports::service::{Member, TakenOut};
 
 /// Whose device is lost.
 enum Whose {
@@ -65,6 +64,7 @@ impl Shutting<'_> {
         if self.rehearsed {
             return would(self.name, why);
         }
+        let keys = keys_of(ctx, &whose).await;
         let shut = match whose {
             Whose::Theirs { account, runs_it } => {
                 let shut = self.switched(ctx, &manifest, &account, runs_it).await;
@@ -77,7 +77,7 @@ impl Shutting<'_> {
             }
             Whose::Nobodys | Whose::Untold => Err(Unswitched::Untold),
         };
-        let requests = everybody_out(ctx, &manifest).await;
+        let requests = everybody_out(ctx, &manifest, keys).await;
         match shut {
             Ok(()) => switched_off(self.name, why, requests),
             Err(how) => still_on(self.name, why, (how, requests)),
@@ -95,28 +95,35 @@ impl Shutting<'_> {
         host: &str,
         why: Problem,
     ) -> Problem {
-        let household = match self.server {
-            Some(server) => server.household().await.ok(),
-            None => None,
+        let whose = self.whose(ctx).await;
+        let keys = if self.rehearsed {
+            None
+        } else {
+            keys_of(ctx, &whose).await
         };
-        let account = household.as_deref().map(|all| named(all, self.name));
-        if matches!(account, Some(None)) {
-            return why;
-        }
+        let account = match whose {
+            Whose::Nobodys => return why,
+            Whose::Theirs { account, .. } => Some(account),
+            Whose::Untold => None,
+        };
         if self.rehearsed {
             return why.or_try(
-                Remedy::new(
-                    "For the lost device, run this now: it signs everybody out of the request \
-                     service, and says how to end the rest",
-                )
+                Remedy::new(format!(
+                    "For the lost device, run this now: it signs {} out of lemonfiber and \
+                     everybody out of the request service, so the whole household signs in there \
+                     again, and says how to end the rest",
+                    self.name
+                ))
                 .with_detail(again(self.name)),
             );
         }
-        if let Some(account) = account.flatten() {
-            crate::screening::leaving(ctx, manifest, &account.id).await;
-            crate::screening::grants::forgotten(ctx, &account.id);
-        }
-        share_stays(self.name, host, everybody_out(ctx, manifest).await)
+        let here = match &account {
+            Some(account) => Here::of(out_of_lemonfiber(ctx, manifest, account).await),
+            None => Here::Untold,
+        };
+        let taken_out = account.map_or(TakenOut::NotKnown, |account| account.taken_out);
+        let requests = everybody_out(ctx, manifest, keys).await;
+        share_stays(self.name, (host, taken_out), (here, requests))
     }
 
     /// Whose device it is: from the media server, or from what is on record of its accounts
@@ -182,13 +189,39 @@ impl Shutting<'_> {
     }
 }
 
-/// Sign everybody out of the request service, where there is one, and what that came to.
-async fn everybody_out(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
-    signed_out(ctx, manifest, true)
-        .await
+/// End what `account` has open at lemonfiber: every session, live stream and grant. Whether the
+/// sessions were ended, in this process and in any other on this machine.
+async fn out_of_lemonfiber(ctx: &Ctx, manifest: &Manifest, account: &Member) -> bool {
+    crate::screening::leaving(ctx, manifest, &account.id).await;
+    crate::screening::grants::forgotten(ctx, &account.id);
+    let now = ctx.stamp();
+    crate::accesses::noted(ctx, account, &mut |access| access.ended = Some(now)).is_ok()
+}
+
+/// Revoke every key made for whoever `whose` names, and what is said of that. Nothing where it
+/// names nobody.
+async fn keys_of(ctx: &Ctx, whose: &Whose) -> Option<&'static str> {
+    let Whose::Theirs { account, .. } = whose else {
+        return None;
+    };
+    let revoked = crate::keys::run::revoked_for(ctx, &account.id).await;
+    Some(of_keys(revoked.is_ok()))
+}
+
+/// Sign everybody out of the request service, where there is one, and what that came to, said
+/// after what was said of the `keys`.
+async fn everybody_out(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    keys: Option<&'static str>,
+) -> Option<String> {
+    let requests = of_the_request_service(ctx, manifest, true).await;
+    let said: Vec<String> = keys
+        .map(str::to_owned)
         .into_iter()
-        .find(|one| one.place == SignedOutOf::RequestService)
-        .map(|one| one.said)
+        .chain(requests.map(|one| one.said))
+        .collect();
+    (!said.is_empty()).then(|| said.join(" "))
 }
 
 /// End the sessions of every device the media server names for account `id`; whether it named

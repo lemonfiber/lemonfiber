@@ -19,7 +19,8 @@ use crate::ports::service::{Allowed, Member};
 /// # Errors
 ///
 /// Where it cannot be written down, and where the media server will not share or will not hold
-/// the account to what was chosen. A share this made is taken back then.
+/// the account to what was chosen. A share this made is taken back then, and one that was there
+/// is left with the offer it had, or with none.
 pub(super) async fn shared(
     ctx: &Ctx,
     server: &dyn source::Fills,
@@ -30,7 +31,10 @@ pub(super) async fn shared(
     if let Some(member) = already {
         offering::begun(ctx, held, &member)
             .ok_or_else(|| Box::new(refusals::would_not_renew(&member.name)))?;
-        offering::guarded(server, &member, allowed, false).await?;
+        if let Err(refusal) = offering::guarded(server, &member, allowed, false).await {
+            offering::as_it_was(ctx, &member, held.offers.get(&member.id));
+            return Err(refusal);
+        }
         offering::settled(ctx, &member)?;
         return Ok(member);
     }
@@ -43,10 +47,12 @@ pub(super) async fn shared(
     }
 }
 
-/// What an invitation hands out for an account held at `host`: neither a link nor a code.
-pub(super) fn entry(host: String) -> InvitationEntry {
+/// What an invitation hands out for an account held at `host`, shared with already where
+/// `shared_before`: neither a link nor a code.
+pub(super) fn entry(host: String, shared_before: bool) -> InvitationEntry {
     InvitationEntry {
         own_account: Some(host),
+        shared_before,
         ..InvitationEntry::default()
     }
 }

@@ -103,3 +103,37 @@ fn every_moment_stands_behind_the_sentence_it_belongs_to() {
         "{off}"
     );
 }
+
+/// Somebody whose account is held outside the stack is said to have accepted there or not, and
+/// nothing of a password.
+#[test]
+fn a_member_whose_account_is_held_elsewhere_is_said_to_have_accepted_or_not() {
+    for (standing, accepted, words) in [
+        (
+            MemberStanding::Active,
+            true,
+            "gets in with the account they have at accounts.example",
+        ),
+        (
+            MemberStanding::Invited,
+            false,
+            "has not accepted yet with the account they have at accounts.example",
+        ),
+        (
+            MemberStanding::Expired,
+            false,
+            "accounts.example, and the invitation ran out",
+        ),
+    ] {
+        let entry = MemberEntry {
+            own_account: Some("accounts.example".to_owned()),
+            accepted: Some(accepted),
+            ..MemberEntry::default()
+        };
+
+        let said = entered(standing, accepted, entry);
+
+        assert!(said.contains(words), "{said}");
+        assert!(!said.contains("password"), "{said}");
+    }
+}

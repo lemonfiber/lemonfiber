@@ -4,6 +4,7 @@
 use serde::Serialize;
 
 use crate::instant::Instant;
+use crate::ports::service::TakenOut;
 
 /// A place a reset signs somebody out of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -82,6 +83,9 @@ pub struct InvitationEntry {
     /// accept with the account they have there and choose no password here, so there is no link
     /// and no code. Absent where the stack's own media server holds them.
     pub own_account: Option<String>,
+    /// Whether the media server was shared with them already, not accepted yet and not by
+    /// lemonfiber. That share is taken back too where they do not accept in time.
+    pub shared_before: bool,
 }
 
 impl std::fmt::Debug for InvitationEntry {
@@ -93,6 +97,7 @@ impl std::fmt::Debug for InvitationEntry {
             .field("encrypted", &self.encrypted)
             .field("signed_out", &self.signed_out)
             .field("own_account", &self.own_account)
+            .field("shared_before", &self.shared_before)
             .finish_non_exhaustive()
     }
 }
@@ -162,7 +167,8 @@ pub struct MemberLocked {
 /// How one member gets in, as only the operator is told it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct MemberEntry {
-    /// How they get in. Absent in a member's own reading.
+    /// How they get in. Absent in a member's own reading, and with all that goes with it where
+    /// their account is held outside the stack.
     pub way_in: Option<WayIn>,
     /// The same in words every surface can show, holding no moment: each is in its own field.
     pub way_said: Option<String>,
@@ -178,6 +184,14 @@ pub struct MemberEntry {
     pub tried_at: Option<Instant>,
     /// The lock on their account, where it is locked or was left off.
     pub locked: Option<MemberLocked>,
+    /// The host outside the stack that holds their account, where one does.
+    pub own_account: Option<String>,
+    /// Whether they accepted what was shared with that account. Absent where the stack's own
+    /// media server holds it.
+    pub accepted: Option<bool>,
+    /// What taking them out of the household does to their account where it is held. Absent in
+    /// a member's own reading.
+    pub taken_out: Option<TakenOut>,
 }
 
 #[cfg(test)]
