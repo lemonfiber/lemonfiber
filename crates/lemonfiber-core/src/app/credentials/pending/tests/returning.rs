@@ -38,7 +38,7 @@ fn devices(others: &[&str]) -> Answer {
         .chain(others)
         .map(|one| serde_json::json!({"device_id": one, "device": one, "client": "an app"}))
         .collect();
-    Answer::reply(200, &serde_json::Value::from(listed).to_string())
+    Answer::reply(200, serde_json::Value::from(listed).to_string())
 }
 
 /// How a media server's adapter answers, each operation in turn.
@@ -113,6 +113,14 @@ impl Machine {
             .count()
     }
 
+    /// Each password the media server was asked to put in force, in turn.
+    fn put_in_force(&self) -> Vec<String> {
+        media::asked(&self.asked.requests(), "replace_admin_password")
+            .iter()
+            .filter_map(|body| Some(body.get("replacement")?.as_str()?.to_owned()))
+            .collect()
+    }
+
     /// The password the adapter was last handed.
     fn handed(&self) -> Option<String> {
         let upstream = service_config_dir(&self.project, MEDIA_ADAPTER).join(UPSTREAM_FILE);
@@ -181,6 +189,7 @@ async fn the_password_in_force_is_set_again_where_the_server_takes_the_one_befor
     assert_eq!(came, Ok(()));
     assert_eq!(machine.kept().as_deref(), Some(EARLIER));
     assert_eq!(machine.handed().as_deref(), Some(HELD));
+    assert_eq!(machine.put_in_force(), vec![HELD]);
     assert_eq!(machine.asked_for("whoever"), 4);
     assert_eq!(machine.asked_for("standing"), 1);
     assert!(!last_refused(&machine.ctx, &machine.server.setting));

@@ -16,7 +16,7 @@ use lemonfiber_core::PRODUCT;
 
 use crate::engine::{dispatched, pull_showing};
 use crate::exit::{complain, settled, PREFLIGHT};
-use crate::render::render;
+use crate::render::{render, Lines};
 
 use super::first_content;
 use super::{door, Surface};
@@ -59,7 +59,7 @@ pub(super) async fn preflight(ctx: &Ctx) -> Result<(), ExitCode> {
     };
 
     if matches!(report.overall, Overall::Broken | Overall::Unknown) {
-        render(&Outcome::Doctor(report), false);
+        render(&Outcome::Doctor(report), crate::say::for_a_parser());
         complain!("\nSetup needs these put right before it can go on.");
         return Err(ExitCode::from(PREFLIGHT));
     }
@@ -97,24 +97,35 @@ fn gating(findings: Vec<Finding>) -> Vec<Finding> {
 /// health; a pull that failed stops here rather than starting against images that
 /// never arrived. What came up is then wired, so a first run ends with services
 /// that already know each other rather than with one more command to find.
-pub(super) async fn start(ctx: &Ctx, surface: &dyn Surface) -> ExitCode {
-    started(ctx, surface)
+///
+/// Where the start would install a part this machine has never run and nobody says yes, it
+/// starts nothing, and setup names the commands that go on. A run whose output is `parsed`
+/// is put no question and is answered with the start's report, as `up` answers it.
+pub(super) async fn start(ctx: &Ctx, surface: &dyn Surface, parsed: bool) -> ExitCode {
+    started(ctx, surface, parsed)
         .await
         .unwrap_or_else(std::convert::identity)
 }
 
 /// What starting came to, or the exit a refused pull or start was said with.
-async fn started(ctx: &Ctx, surface: &dyn Surface) -> Result<ExitCode, ExitCode> {
+async fn started(ctx: &Ctx, surface: &dyn Surface, parsed: bool) -> Result<ExitCode, ExitCode> {
     let forms = vec![STARTER_FORM.to_owned()];
-    pull_showing(ctx, &forms, false).await?;
+    pull_showing(ctx, &forms, parsed).await?;
 
-    let offer = crate::installing::answered(ctx, &forms, surface.interactive(), &|asked| {
-        surface.line(asked)
-    })
-    .await;
+    let interactive = surface.interactive() && !parsed;
+    let offer =
+        crate::installing::answered(ctx, &forms, interactive, &|asked| surface.line(asked)).await;
     let outcome = dispatched(Command::Up { forms, offer }, ctx).await?;
-    render(&outcome, false);
-    let unfinished = wire(ctx, condition(&outcome)).await;
+    if let Some(way_on) = unstarted(&outcome).filter(|_| !parsed) {
+        way_on.print();
+        return Ok(settled(&outcome));
+    }
+    render(&outcome, parsed);
+    let unfinished = wire(ctx, condition(&outcome), parsed).await;
+    if parsed {
+        let ended = unfinished.and_then(|unfinished| unfinished.ended);
+        return Ok(ended.unwrap_or_else(|| settled(&outcome)));
+    }
     for line in afterwards(ctx).await {
         say!("{line}");
     }
@@ -125,6 +136,14 @@ async fn started(ctx: &Ctx, surface: &dyn Surface) -> Result<ExitCode, ExitCode>
     // The offer is the last thing setup does, and it needs to know what the stack
     // actually settled to — which is right here, and nowhere else afterwards.
     Ok(first_content::offer(ctx, surface, condition(&outcome), settled(&outcome)).await)
+}
+
+/// What setup says where the start installed and started nothing for want of a yes.
+fn unstarted(outcome: &Outcome) -> Option<Lines> {
+    match outcome {
+        Outcome::Lifecycle(report) => crate::render::moving::unstarted(report),
+        _ => None,
+    }
 }
 
 /// What wiring at the end of setup left to be done.
@@ -144,7 +163,7 @@ struct Unfinished {
 /// setup connects and what a later `seed` would are one answer, a service still starting
 /// waited for as `seed` waits for it. A stack that did not start has nothing answering to
 /// wire.
-async fn wire(ctx: &Ctx, started: Option<Condition>) -> Option<Unfinished> {
+async fn wire(ctx: &Ctx, started: Option<Condition>, parsed: bool) -> Option<Unfinished> {
     if matches!(started, None | Some(Condition::Inactive)) {
         return Some(Unfinished {
             ended: None,
@@ -154,10 +173,12 @@ async fn wire(ctx: &Ctx, started: Option<Condition>) -> Option<Unfinished> {
             ),
         });
     }
-    say!("\nConnecting the services to each other.");
+    if !parsed {
+        say!("\nConnecting the services to each other.");
+    }
     match dispatch(Command::Seed, ctx).await {
         Ok(outcome) => {
-            render(&outcome, false);
+            render(&outcome, parsed);
             left(&outcome).map(|said| Unfinished {
                 ended: Some(settled(&outcome)),
                 said,

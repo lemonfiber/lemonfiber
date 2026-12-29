@@ -3,7 +3,7 @@
 //! Trackarr's announce URL where its forms run Trackarr given first, brought up, seeded,
 //! and each substitution put in place, seeded again and proved.
 
-use super::core::{strings_under, Core};
+use super::core::{offer_in, strings_under, Core, Ran};
 use super::door::Behind;
 use super::{bridged, data_location, ports_held, step, trees, Substitution, APPLIED};
 
@@ -123,6 +123,9 @@ pub(super) fn started_by(
         "setup was not applied:\n{}",
         set_up.printed
     );
+    if ours {
+        waits_for_a_yes(&core, &set_up);
+    }
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
@@ -162,6 +165,28 @@ pub(super) fn started_by(
         household_answered(&core, forms, &trees(substitutions));
     }
     Some(core)
+}
+
+/// The form setup starts.
+const SETS_UP: &str = "tv";
+
+/// Hold a setup nobody was there to agree in, on a machine that never ran a part, to the
+/// answer `up` gives of the same form: the offer that waits for a yes, and the code.
+///
+/// # Panics
+///
+/// Where setup names no offer, or another, or ends with another code.
+fn waits_for_a_yes(core: &Core, set_up: &Ran) {
+    let up = core.run(&["up", SETS_UP], "");
+    let offered = offer_in(&set_up.said);
+    assert!(
+        offered.is_some(),
+        "setup names no offer:\n{}",
+        set_up.printed
+    );
+    assert_eq!(offered, offer_in(&up.said), "{}", set_up.printed);
+    assert!(!set_up.succeeded, "{}", set_up.printed);
+    assert_eq!(set_up.code, up.code, "{}", set_up.printed);
 }
 
 /// Hold the household's address of the stack `core` runs with `forms` to being answered by the

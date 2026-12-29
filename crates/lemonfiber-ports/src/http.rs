@@ -187,6 +187,9 @@ pub struct Unreachable {
     /// not a blip a moment's pause cures: asking it again costs the whole wait
     /// again. Only a connection that was never made is worth trying again.
     pub connected: bool,
+    /// Whether the wait ran out, making the connection or after it, rather than the call
+    /// being refused or broken off.
+    pub timed_out: bool,
 }
 
 impl Unreachable {
@@ -198,6 +201,7 @@ impl Unreachable {
             reason: reason.to_owned(),
             attempts: 1,
             connected: false,
+            timed_out: false,
         }
     }
 }

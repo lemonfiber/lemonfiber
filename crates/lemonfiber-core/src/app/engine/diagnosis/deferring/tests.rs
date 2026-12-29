@@ -391,10 +391,16 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
 
     let project = lemonfiber_fixtures::scratch::Scratch::new("administrator-by-itself");
     let env = project.join(".env");
-    let http = Fake::by_path(vec![(
-        media::identity("household"),
-        media::refused(Kind::Unauthorised),
-    )]);
+    let http = Fake::by_path(vec![
+        (
+            media::identity("household"),
+            media::refused(Kind::Unauthorised),
+        ),
+        (
+            media::identity("whoever"),
+            lemonfiber_fixtures::http::Answer::reply(200, "null"),
+        ),
+    ]);
     let mut ctx = crate::test_support::contracted_context(
         &project,
         crate::test_support::MEDIA_ADAPTER,
