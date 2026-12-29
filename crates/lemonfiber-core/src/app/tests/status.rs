@@ -275,6 +275,31 @@ async fn a_guard_slower_than_a_glance_stands_as_the_engine_says_and_holds_nothin
     assert_eq!(stack, answered);
 }
 
+/// Without a media server there is nothing for the household to get in to, so nothing is
+/// asked and the guard stands as the engine says, where a refusal would shut it.
+#[tokio::test]
+async fn a_stack_without_a_media_server_asks_no_way_in_and_its_guard_stands_as_the_engine_says() {
+    let without = lemonfiber_fixtures::scratch::Scratch::named("no-way-in");
+    lemonfiber_fixtures::stack::manifest_without(&without, "jellyfin");
+    let http = Fake::always(Answer::reply(502, ""));
+    let mut ctx = watching(Reporting::holding(
+        &["door"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ))
+    .with_http(http.clone());
+    ctx.stack = Source::External(Box::leak(without.to_path_buf().into_boxed_path()));
+
+    let report = dispatch(Command::Status { forms: Vec::new() }, &ctx).await;
+
+    let Ok(Outcome::Status(report)) = report else {
+        unreachable!("{report:?}");
+    };
+    let guard = report.services.iter().find(|one| one.id == "door");
+    assert_eq!(guard.map(|one| one.state), Some(ServiceState::Healthy));
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+}
+
 /// A form is up without what waits for the operator, and each service that waits is named
 /// with what it waits for.
 #[tokio::test]
