@@ -334,8 +334,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
 ///
 /// Which curators' keys the request service holds is noted first, because the move to the
 /// gate is what hides it; once it reaches everything through the gate, those keys and
-/// the media server key it minted itself are taken back. Last, it is asked to learn what
-/// has arrived, which it does from the curators it holds by then.
+/// the media server key it minted itself are taken back.
 async fn seed_requests(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],

@@ -274,11 +274,11 @@
       ]
     },
     {
-      "description": "Left off by the service that would follow it, such as a library somebody switched\noff there.\n\nSettled, because no run changes it: whoever switches it on at that service does.",
+      "description": "Left off by the service that would follow it.",
       "type": "object",
       "properties": {
         "reason": {
-          "description": "Why it stays off, in the words of the service's adapter.",
+          "description": "Why it stays off, as the service's adapter says it.",
           "type": "string"
         },
         "state": {
