@@ -1,0 +1,21 @@
+name: probe-one-folder
+# Whether a server looks at one folder again when told, and goes on with a scan of its owner's.
+on:
+  push:
+    branches: [probe/one-folder-looked-at]
+permissions:
+  contents: read
+jobs:
+  told:
+    name: one folder ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ["10.11.11", "12.4"]
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 probe/one_folder.py ${{ matrix.tag }}
