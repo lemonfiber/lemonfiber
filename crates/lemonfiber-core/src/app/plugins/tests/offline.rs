@@ -617,6 +617,7 @@ async fn torrents_chosen_without_a_vpn_are_offered_no_egress_guard() {
 }
 
 mod claimed;
+mod failing;
 
 /// A yes to an install is refused by every start of the form before the part is installed
 /// where the engine cannot hold the rules of a fence the form needs.
