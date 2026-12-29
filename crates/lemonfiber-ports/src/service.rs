@@ -124,8 +124,8 @@ pub use gating::{
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
-    Access, Allowed, Certificate, Household, Member, NamedLibrary, Playback, Session, SignInCode,
-    Signed, Unrated,
+    Access, Allowed, Certificate, Household, Member, NamedLibrary, Opening, Playback, Session,
+    SignInCode, Signed, Unrated, Untried,
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
