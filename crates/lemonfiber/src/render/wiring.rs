@@ -18,7 +18,6 @@ use lemonfiber_core::model::{SubstitutionReport, WiringReport};
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
-use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -242,7 +241,7 @@ fn answering(report: &SubstitutionReport) -> Lines {
         words.extend(["--reason", why]);
     }
     words.extend(["--offer", &report.agreement]);
-    lines.put(format!("  {}", here(&words)));
+    lines.offer("  ", &words);
     lines
 }
 

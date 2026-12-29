@@ -67,7 +67,8 @@ pub struct HostedCommand {
     pub standing: Hosting,
     /// The service definition installed for it, where there is one.
     pub definition: Option<PathBuf>,
-    /// The whole command line that definition runs.
+    /// The words that definition runs, as text to read: they are not quoted for a shell.
+    /// A client offers no way to copy it.
     pub runs: Option<String>,
     /// Where a hosted run writes the words it would have said on a terminal.
     pub output: Option<PathBuf>,

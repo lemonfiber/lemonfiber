@@ -59,8 +59,15 @@ pub struct Unguarded {
     pub service: String,
     /// The command that stops it.
     pub command: Vec<String>,
-    /// `command` as one line somebody types at this machine's shell.
-    pub command_line: String,
+    /// `command` as one line somebody types at this machine's shell. Absent where no line
+    /// of it is safe to paste, which `command_by_hand` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_line: Option<String>,
+    /// Each word of `command` no shell is sure to read as it stands, as text for whoever types
+    /// the command to type by hand. A client offers no way to copy the command where this
+    /// holds any. Empty where `command_line` is there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command_by_hand: Vec<String>,
 }
 
 /// The watch a run would keep, and what it would do at the end of it.
@@ -76,8 +83,15 @@ pub struct Vigil {
     /// described beside it: an argv reported from a second reckoning is one nobody
     /// runs, and the one nobody runs is the one that stops being right.
     pub command: Vec<String>,
-    /// `command` as one line somebody types at this machine's shell.
-    pub command_line: String,
+    /// `command` as one line somebody types at this machine's shell. Absent where no line
+    /// of it is safe to paste, which `command_by_hand` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_line: Option<String>,
+    /// Each word of `command` no shell is sure to read as it stands, as text for whoever types
+    /// the command to type by hand. A client offers no way to copy the command where this
+    /// holds any. Empty where `command_line` is there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command_by_hand: Vec<String>,
 }
 
 /// How long one way of acting on the stack takes something away for.

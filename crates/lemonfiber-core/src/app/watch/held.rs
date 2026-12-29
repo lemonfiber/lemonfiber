@@ -123,9 +123,11 @@ impl<'a> Held<'a> {
                 .filter(|one| lies_on(one, lost))
                 .map(|one| {
                     let command = stopping(ctx, one);
+                    let typed = crate::shell::offered(&command);
                     Unguarded {
                         service: one.service.clone(),
-                        command_line: crate::shell::here(&command),
+                        command_line: typed.line,
+                        command_by_hand: typed.by_hand,
                         command,
                     }
                 })

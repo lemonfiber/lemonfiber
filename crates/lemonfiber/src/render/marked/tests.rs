@@ -82,6 +82,6 @@ fn a_services_id_is_one_word_of_the_command_that_stops_it() {
         proofs: None,
     }])
     .text();
-    let typed = lemonfiber_platform::shell::here(&["lemonfiber", "down", "--service", "a $(id) b"]);
+    let typed = "lemonfiber down --service 'a $(id) b'".to_owned();
     assert!(said.contains(&format!("stop it with {typed}")), "{said}");
 }

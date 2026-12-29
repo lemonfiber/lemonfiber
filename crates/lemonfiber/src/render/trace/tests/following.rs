@@ -12,15 +12,17 @@ fn a_trace_link_names_the_term_the_trace_searches_by() {
 /// read by the operator's own shell.
 #[test]
 fn a_title_is_one_word_of_the_command() {
-    for title in [
-        "It's Always Sunny",
-        "Airplane! (1980)",
-        "$HOME `whoami`",
-        "The Expanse",
+    for (title, typed) in [
+        ("It's Always Sunny", r#""It's Always Sunny""#),
+        ("Airplane! (1980)", "'Airplane! (1980)'"),
+        ("$HOME `whoami`", "'$HOME `whoami`'"),
+        ("a $(id) b", "'a $(id) b'"),
     ] {
         let link = trace_link(title);
-        let typed = lemonfiber_platform::shell::here(&["lemonfiber", "trace", title]);
-        assert!(link.ends_with(&typed), "{link}");
+        assert!(
+            link.ends_with(&format!("lemonfiber trace {typed}")),
+            "{link}"
+        );
     }
 }
 

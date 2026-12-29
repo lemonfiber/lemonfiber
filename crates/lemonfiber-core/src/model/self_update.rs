@@ -39,7 +39,8 @@ pub struct UpdateReport {
     pub changed: Option<String>,
     /// The version the operator asked to move to, where they asked for one.
     pub asked: Option<String>,
-    /// Exactly what to type, where there is something exact to type.
+    /// Exactly what to type, where there is something exact to type and a shell reads it
+    /// safely.
     pub command: Option<String>,
     /// Why there is nothing exact to type, where there is not; or, where typing the
     /// command is not the whole of the move, what has to follow it.

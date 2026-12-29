@@ -1,4 +1,4 @@
-use super::removal;
+use super::{removal, Lines};
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
 
 /// What a removal that reached the media server says of the watch history.
@@ -143,4 +143,40 @@ fn a_partial_removal_names_the_half_that_is_left() {
     let text = removal(&half).text();
     assert!(text.contains("The request service's is not"), "{text}");
     assert!(text.contains("! the request service still holds"), "{text}");
+}
+
+/// A name holding what a shell reads is never part of a line to paste: the command stops
+/// before it, and it stands on a line of its own.
+#[test]
+fn a_name_no_shell_reads_safely_stands_on_a_line_of_its_own() {
+    let mut lines = Lines::default();
+    lines.offer(
+        "  ",
+        &["lemonfiber", "remove", "ana\u{3}; id", "--offer", "1a2b"],
+    );
+    let said = lines.text();
+    let said: Vec<&str> = said.lines().collect();
+    assert_eq!(
+        said,
+        [
+            "  lemonfiber remove, then by hand, as one word, the text on the next line, which is \
+             no part of a command",
+            r"    ana\u{3}; id",
+            "then --offer 1a2b",
+        ]
+    );
+}
+
+/// A command sent with no line is shown as its safe words, and one that runs nothing not at
+/// all.
+#[test]
+fn a_command_with_no_line_is_shown_by_its_words() {
+    let mut lines = Lines::default();
+    lines.command(None, &["docker".to_owned(), "a\u{3}".to_owned()]);
+    lines.command(None, &[]);
+    lines.command(Some("docker ps"), &[]);
+    let said = lines.text();
+    assert!(said.starts_with("  docker, then by hand"), "{said}");
+    assert!(said.ends_with("  docker ps"), "{said}");
+    assert_eq!(said.lines().count(), 3);
 }

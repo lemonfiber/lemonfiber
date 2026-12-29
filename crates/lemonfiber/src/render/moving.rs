@@ -168,7 +168,7 @@ pub(crate) fn unstarted(report: &LifecycleReport) -> Option<Lines> {
     lines.extend(restarting(&report.restarts));
     lines.extend(installing(&report.installing, None));
     lines.spaced(go_on);
-    lines.put(format!("  {}", crate::context::whole(&up)));
+    lines.block(&format!("  {}", crate::context::whole(&up)));
     lines.put("And once it runs, to connect the services to each other:");
     lines.put(format!("  {}", crate::context::whole(&["seed"])));
     Some(lines)

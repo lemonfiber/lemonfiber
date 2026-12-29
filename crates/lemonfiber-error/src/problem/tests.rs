@@ -235,3 +235,19 @@ fn what_lemonfiber_can_mend_is_what_the_problem_already_said() {
     assert!(!State::Unknown.mendable());
     assert!(!State::Suppressed.mendable());
 }
+
+/// A detail that leaves a word out for whoever reads it to type says so, and any other says
+/// nothing, so a client offers no such detail to be copied.
+#[test]
+fn a_detail_with_a_word_to_type_by_hand_is_no_line_to_copy() {
+    let remedied =
+        |words: &[&str]| Remedy::new("Run it").with_detail(lemonfiber_platform::shell::here(words));
+
+    let whole = remedied(&["lemonfiber", "logs", "tv"]);
+    assert!(!whole.by_hand);
+    assert!(serde_json::to_string(&whole).is_ok_and(|said| !said.contains("by_hand")));
+
+    let left = remedied(&["lemonfiber", "trace", "a\u{3}b"]);
+    assert!(left.by_hand);
+    assert!(serde_json::to_string(&left).is_ok_and(|said| said.contains(r#""by_hand":true"#)));
+}

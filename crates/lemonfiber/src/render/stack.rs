@@ -237,14 +237,11 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
         // Both invocations, in the order they would run. A switch that stops
         // something runs two commands, and printing one of them would make the
         // rehearsal a smaller claim than the thing it is rehearsing.
-        if let Some(stopping) = report
-            .switched
-            .as_ref()
-            .and_then(|switched| switched.stop_command_line.as_ref())
-        {
-            lines.put(format!("  {stopping}"));
+        if let Some(switched) = &report.switched {
+            let stopping = switched.stop_command.as_deref().unwrap_or_default();
+            lines.command(switched.stop_command_line.as_deref(), stopping);
         }
-        lines.put(format!("  {}", report.command_line));
+        lines.command(report.command_line.as_deref(), &report.command);
     }
     let profiles: Vec<&str> = report.plan.profiles.iter().map(String::as_str).collect();
     lines.put(format!("{}: {}", report.action, profiles.join(", ")));

@@ -279,7 +279,7 @@ fn each_warning_that_could_be_answered_has_a_command_of_its_own() {
         detail,
         Some(format!(
             "lemonfiber doctor --accept vpn.unprotected\n{}",
-            crate::shell::here(&["lemonfiber", "doctor", "--accept", "a $(id) b"])
+            "lemonfiber doctor --accept 'a $(id) b'".to_owned()
         ))
     );
 }

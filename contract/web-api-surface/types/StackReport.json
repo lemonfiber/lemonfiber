@@ -24,11 +24,17 @@
       ],
       "required": true
     },
+    "plain_up_by_hand": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "plain_up_line": {
       "type": [
-        "string"
+        "null|string"
       ],
-      "required": true
+      "required": false
     },
     "project": {
       "type": [

@@ -77,7 +77,8 @@ async fn a_drive_that_takes_the_settings_along_stops_what_it_was_guarding() {
     let outside = crate::model::Unguarded {
         service: "sonarr".to_owned(),
         command: stop(&["id-sonarr"]),
-        command_line: "docker stop id-sonarr".to_owned(),
+        command_line: Some("docker stop id-sonarr".to_owned()),
+        command_by_hand: Vec::new(),
     };
     let report = report.map(|one| (one.stopped, one.services, one.unstopped, one.outside));
     let jellyfin = vec!["jellyfin".to_owned()];

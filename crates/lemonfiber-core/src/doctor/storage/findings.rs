@@ -174,10 +174,13 @@ pub(super) fn service_verdict(root: &Path, owner: Ownership, uid: u32, gid: u32)
                 Remedy::new(
                     "Give the service user ownership of the data location, or write access",
                 )
-                .with_detail(format!(
-                    "sudo chown -R {uid}:{gid} {}",
-                    crate::shell::word(&root.display().to_string())
-                )),
+                .with_detail(crate::shell::here(&[
+                    "sudo",
+                    "chown",
+                    "-R",
+                    &format!("{uid}:{gid}"),
+                    &root.display().to_string(),
+                ])),
             )
             .in_state(State::Guided),
         )

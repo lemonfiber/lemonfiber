@@ -69,10 +69,12 @@ fn left_open(opening: &str, steps: &[Unsettled]) -> Lines {
     lines.spaced(opening);
     for one in steps {
         lines.put(format!("  {}: {}", plain(&one.step), plain(&one.why)));
-        lines.put(match &one.remedy.detail {
-            Some(command) => format!("    {}: `{}`", plain(&one.remedy.action), plain(command)),
-            None => format!("    {}", plain(&one.remedy.action)),
-        });
+        let action = plain(&one.remedy.action);
+        match &one.remedy.detail {
+            Some(detail) if one.remedy.by_hand => lines.block(&format!("    {action}: {detail}")),
+            Some(command) => lines.put(format!("    {action}: `{}`", plain(command))),
+            None => lines.put(format!("    {action}")),
+        }
     }
     lines
 }

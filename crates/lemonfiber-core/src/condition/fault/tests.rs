@@ -123,6 +123,7 @@ fn a_remedy_is_redacted_on_the_same_rules_as_the_summary() {
     .or_else(Remedy {
         action: "read the line that is wrong".to_owned(),
         detail: Some(quoted),
+        by_hand: false,
     });
     assert!(
         fault

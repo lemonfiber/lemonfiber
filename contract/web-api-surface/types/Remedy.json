@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "by_hand": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "detail": {
       "type": [
         "null|string"

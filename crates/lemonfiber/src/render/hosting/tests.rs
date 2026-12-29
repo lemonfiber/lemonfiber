@@ -249,7 +249,8 @@ fn how_the_stack_runs_without_lemonfiber_names_whose_it_is_the_words_and_what_th
         plain_up: ["docker", "compose", "up", "--detach"]
             .map(str::to_owned)
             .to_vec(),
-        plain_up_line: "docker compose up --detach".to_owned(),
+        plain_up_line: Some("docker compose up --detach".to_owned()),
+        plain_up_by_hand: Vec::new(),
         non_interactive: lemonfiber_core::model::NonInteractive {
             form: "lemonfiber <command>".to_owned(),
         },

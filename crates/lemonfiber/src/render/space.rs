@@ -14,7 +14,7 @@ use lemonfiber_core::space::{
     Candidate, Consumption, Freshness, Letting, Reckoning, Reclaimed, Standing, Volume,
 };
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::{here, word};
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::bytes::humanize;
 
 use super::Lines;
@@ -188,7 +188,7 @@ pub(crate) fn letting(offer: &Letting) -> Lines {
                 "--offer",
                 &offer.agreement,
             ];
-            lines.put(format!("  {}", here(&words)));
+            lines.offer("  ", &words);
         }
     }
     lines

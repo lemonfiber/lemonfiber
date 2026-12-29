@@ -8761,7 +8761,7 @@
             ]
           },
           "runs": {
-            "description": "The whole command line that definition runs.",
+            "description": "The words that definition runs, as text to read: they are not quoted for a shell.\nA client offers no way to copy it.",
             "type": [
               "string",
               "null"
@@ -10208,9 +10208,19 @@
             },
             "type": "array"
           },
+          "command_by_hand": {
+            "description": "Each word of `command` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `command_line` is there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "command_line": {
-            "description": "`command` as one line somebody types at this machine's shell. Absent where nothing\nwould run.",
-            "type": "string"
+            "description": "`command` as one line somebody types at this machine's shell. Absent where nothing would run, and where no line\nof it is safe to paste, which `command_by_hand` says.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "compose_said": {
             "description": "The last lines Compose wrote where the command it ran did not succeed, each value the\nsecret store holds withheld. Absent where it succeeded, said nothing or did not run.",
@@ -19335,8 +19345,12 @@
             "description": "The action, phrased as something to do rather than something to know.",
             "type": "string"
           },
+          "by_hand": {
+            "description": "Whether `detail` is text to read rather than a command to run: it leaves a word out for\nwhoever reads it to type by hand, and shows that word on a line of its own. A client\noffers no way to copy it. Absent where it is not so.",
+            "type": "boolean"
+          },
           "detail": {
-            "description": "Where to look, when that helps.",
+            "description": "Where to look, when that helps: a command, a path or a log. Never one to copy where\n`by_hand` is true.",
             "type": [
               "string",
               "null"
@@ -24054,9 +24068,19 @@
             },
             "type": "array"
           },
+          "plain_up_by_hand": {
+            "description": "Each word of `plain_up` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `plain_up_line` is there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plain_up_line": {
-            "description": "`plain_up` as one line somebody types at this machine's shell.",
-            "type": "string"
+            "description": "`plain_up` as one line somebody types at this machine's shell. Absent where no line\nof it is safe to paste, which `plain_up_by_hand` says.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "project": {
             "description": "The directory the Compose project is written to.",
@@ -24072,7 +24096,6 @@
           "project",
           "env",
           "plain_up",
-          "plain_up_line",
           "non_interactive",
           "exceptions"
         ],
@@ -25899,8 +25922,15 @@
               "null"
             ]
           },
+          "stop_command_by_hand": {
+            "description": "Each word of `stop_command` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `stop_command_line` is there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stop_command_line": {
-            "description": "`stop_command` as one line somebody types at this machine's shell.",
+            "description": "`stop_command` as one line somebody types at this machine's shell. Absent where there is none, and where no line\nof it is safe to paste, which `stop_command_by_hand` says.",
             "type": [
               "string",
               "null"
@@ -27439,9 +27469,19 @@
             },
             "type": "array"
           },
+          "command_by_hand": {
+            "description": "Each word of `command` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `command_line` is there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "command_line": {
-            "description": "`command` as one line somebody types at this machine's shell.",
-            "type": "string"
+            "description": "`command` as one line somebody types at this machine's shell. Absent where no line\nof it is safe to paste, which `command_by_hand` says.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "service": {
             "description": "The service.",
@@ -27450,8 +27490,7 @@
         },
         "required": [
           "service",
-          "command",
-          "command_line"
+          "command"
         ],
         "type": "object"
       },
@@ -27503,7 +27542,7 @@
             "type": "string"
           },
           "by_hand": {
-            "description": "How to remove the directory for good, by hand.",
+            "description": "How to remove the directory for good by hand, as text to read. A client offers no way to copy it.",
             "type": "string"
           },
           "bytes": {
@@ -27573,7 +27612,7 @@
         "description": "Something a removal could not take.",
         "properties": {
           "by_hand": {
-            "description": "How to finish it by hand.",
+            "description": "How to finish it by hand, as text to read. A client offers no way to copy it.",
             "type": "string"
           },
           "name": {
@@ -28236,7 +28275,7 @@
             ]
           },
           "command": {
-            "description": "Exactly what to type, where there is something exact to type.",
+            "description": "Exactly what to type, where there is something exact to type and a shell reads it\nsafely.",
             "type": [
               "string",
               "null"
@@ -28881,9 +28920,19 @@
             },
             "type": "array"
           },
+          "command_by_hand": {
+            "description": "Each word of `command` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `command_line` is there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "command_line": {
-            "description": "`command` as one line somebody types at this machine's shell.",
-            "type": "string"
+            "description": "`command` as one line somebody types at this machine's shell. Absent where no line\nof it is safe to paste, which `command_by_hand` says.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "every": {
             "description": "How often it would look, in seconds.",
@@ -28899,8 +28948,7 @@
         "required": [
           "root",
           "every",
-          "command",
-          "command_line"
+          "command"
         ],
         "type": "object"
       },

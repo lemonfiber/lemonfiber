@@ -230,3 +230,10 @@ fn a_version_is_never_read_by_the_shell() {
         assert_eq!(said.matches('\'').count(), 2, "{said}");
     }
 }
+
+/// A version no shell reads safely leaves nothing exact to type.
+#[test]
+fn a_version_no_line_can_hold_leaves_no_command() {
+    assert_eq!(command(Installed::Cargo, Some("0.1\u{3}")), None);
+    assert_eq!(command(Installed::Image, Some("0.1\u{3}")), None);
+}

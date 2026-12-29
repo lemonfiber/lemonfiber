@@ -3,7 +3,6 @@ use lemonfiber_core::model::{
     SettingDefault, SettingMove, SettingRead, SettingsReport,
 };
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -404,7 +403,7 @@ fn answering(change: &SettingChange, rehearsed: bool) -> Lines {
     let mut words = vec![PRODUCT, "settings", if cleared { "clear" } else { "set" }];
     words.extend(named.iter().map(String::as_str));
     words.extend(["--offer", &change.agreement]);
-    lines.put(format!("  {}", here(&words)));
+    lines.offer("  ", &words);
     lines
 }
 

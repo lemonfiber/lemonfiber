@@ -35,6 +35,7 @@ fn offered(remedy: &Remedy) -> Remedy {
     Remedy {
         action: withheld(&remedy.action),
         detail: remedy.detail.as_deref().map(withheld),
+        by_hand: remedy.by_hand,
     }
 }
 

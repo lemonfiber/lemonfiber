@@ -11,7 +11,7 @@ use lemonfiber_core::model::{
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::trace::{Confidence, Coverage, Outcome as TraceOutcome, HISTORY_HORIZON};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::word;
+use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -21,7 +21,7 @@ use super::Lines;
 /// is what the trace searches by, and a link that no longer matches how the trace matches
 /// would send an operator to a search that finds nothing.
 pub(super) fn trace_link(title: &str) -> String {
-    format!("      → {PRODUCT} trace {}", word(title))
+    format!("      → {}", here(&[PRODUCT, "trace", title]))
 }
 
 /// A title's trace, the household's requests or what is stuck, as `outcome` holds it.
@@ -49,7 +49,7 @@ pub(super) fn household(report: &HouseholdReport) -> Lines {
             // Only a named request can be traced: the trace searches by title, so a link
             // for one with no name would lead to a search that finds nothing.
             if let Some(title) = &request.title {
-                lines.put(trace_link(title));
+                lines.block(&trace_link(title));
             }
         }
     }
@@ -451,7 +451,7 @@ pub(super) fn stuck(report: &StuckReport) -> Lines {
                 item.service,
                 item.stage.label()
             ));
-            lines.put(trace_link(&item.title));
+            lines.block(&trace_link(&item.title));
         }
     }
     // A queue that could not be read leaves the list possibly short; saying so keeps it

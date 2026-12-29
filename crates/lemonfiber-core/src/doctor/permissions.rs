@@ -68,10 +68,7 @@ impl Open {
 
     /// The command that closes it.
     fn tighten(&self) -> String {
-        format!(
-            "chmod go-rwx {}",
-            crate::shell::word(&self.at.display().to_string())
-        )
+        crate::shell::here(&["chmod", "go-rwx", &self.at.display().to_string()])
     }
 }
 

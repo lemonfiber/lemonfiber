@@ -15,6 +15,7 @@ publish = false
 testing = []
 
 [dependencies]
+lemonfiber-platform = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 

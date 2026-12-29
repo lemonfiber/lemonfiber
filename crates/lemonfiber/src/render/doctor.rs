@@ -43,7 +43,9 @@ pub(super) fn diagnosis(report: &DoctorReport) -> Lines {
                 lines.put(format!("      {reason}"));
                 lines.put(format!("      → {}", remedy.action));
                 if let Some(detail) = &remedy.detail {
-                    lines.put(format!("        {detail}"));
+                    for line in detail.lines() {
+                        lines.put(format!("        {line}"));
+                    }
                 }
             }
             Verdict::Skipped { reason } => {

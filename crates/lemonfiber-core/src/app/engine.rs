@@ -248,11 +248,13 @@ async fn readied(
     };
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
+    let typed = crate::shell::offered(&command);
     let report = LifecycleReport {
         action: action.name().to_owned(),
         plan,
         command: command.clone(),
-        command_line: crate::shell::here(&command),
+        command_line: typed.line,
+        command_by_hand: typed.by_hand,
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,

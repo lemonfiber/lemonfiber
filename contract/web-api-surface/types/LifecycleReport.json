@@ -18,9 +18,15 @@
       ],
       "required": true
     },
+    "command_by_hand": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "command_line": {
       "type": [
-        "string"
+        "null|string"
       ],
       "required": false
     },

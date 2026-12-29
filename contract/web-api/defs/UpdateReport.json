@@ -33,7 +33,7 @@
       ]
     },
     "command": {
-      "description": "Exactly what to type, where there is something exact to type.",
+      "description": "Exactly what to type, where there is something exact to type and a shell reads it\nsafely.",
       "type": [
         "string",
         "null"

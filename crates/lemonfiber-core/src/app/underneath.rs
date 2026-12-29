@@ -61,11 +61,13 @@ pub(crate) async fn stack(ctx: &Ctx) -> Result<StackReport, Box<Problem>> {
         .iter()
         .map(|word| without_credentials(word))
         .collect();
+    let typed = crate::shell::offered(&plain_up);
     Ok(StackReport {
         source,
         project: project.display().to_string(),
         env: env.display().to_string(),
-        plain_up_line: crate::shell::here(&plain_up),
+        plain_up_line: typed.line,
+        plain_up_by_hand: typed.by_hand,
         plain_up,
         non_interactive: NonInteractive {
             form: NAMED.to_owned(),

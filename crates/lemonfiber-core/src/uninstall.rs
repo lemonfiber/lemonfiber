@@ -164,7 +164,7 @@ pub struct Left {
     pub name: String,
     /// What the machine said about it, verbatim.
     pub why: String,
-    /// How to finish it by hand.
+    /// How to finish it by hand, as text to read. A client offers no way to copy it.
     pub by_hand: String,
 }
 

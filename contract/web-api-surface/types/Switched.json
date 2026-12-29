@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "stop_command_by_hand": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "stop_command_line": {
       "type": [
         "null|string"

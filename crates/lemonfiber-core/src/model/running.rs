@@ -58,10 +58,15 @@ pub struct LifecycleReport {
     /// The exact command, so what happened is never a matter of trust. A switch whose stop
     /// failed never ran it, which `switched.failed` says.
     pub command: Vec<String>,
-    /// `command` as one line somebody types at this machine's shell. Absent where nothing
-    /// would run.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub command_line: String,
+    /// `command` as one line somebody types at this machine's shell. Absent where nothing would run, and where no line
+    /// of it is safe to paste, which `command_by_hand` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_line: Option<String>,
+    /// Each word of `command` no shell is sure to read as it stands, as text for whoever types
+    /// the command to type by hand. A client offers no way to copy the command where this
+    /// holds any. Empty where `command_line` is there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command_by_hand: Vec<String>,
     /// Whether this was a rehearsal.
     pub rehearsed: bool,
     /// The exit status, absent for a rehearsal or a signalled process.
@@ -281,9 +286,15 @@ pub struct Switched {
     /// to stop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_command: Option<Vec<String>>,
-    /// `stop_command` as one line somebody types at this machine's shell.
+    /// `stop_command` as one line somebody types at this machine's shell. Absent where there is none, and where no line
+    /// of it is safe to paste, which `stop_command_by_hand` says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_command_line: Option<String>,
+    /// Each word of `stop_command` no shell is sure to read as it stands, as text for whoever types
+    /// the command to type by hand. A client offers no way to copy the command where this
+    /// holds any. Empty where `stop_command_line` is there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stop_command_by_hand: Vec<String>,
     /// Which half of the switch failed. Absent where both held, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failed: Option<SwitchHalf>,

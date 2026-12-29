@@ -7,8 +7,12 @@
       "description": "The action, phrased as something to do rather than something to know.",
       "type": "string"
     },
+    "by_hand": {
+      "description": "Whether `detail` is text to read rather than a command to run: it leaves a word out for\nwhoever reads it to type by hand, and shows that word on a line of its own. A client\noffers no way to copy it. Absent where it is not so.",
+      "type": "boolean"
+    },
     "detail": {
-      "description": "Where to look, when that helps.",
+      "description": "Where to look, when that helps: a command, a path or a log. Never one to copy where\n`by_hand` is true.",
       "type": [
         "string",
         "null"

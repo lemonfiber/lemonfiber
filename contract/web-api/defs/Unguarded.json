@@ -10,9 +10,19 @@
         "type": "string"
       }
     },
+    "command_by_hand": {
+      "description": "Each word of `command` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `command_line` is there.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "command_line": {
-      "description": "`command` as one line somebody types at this machine's shell.",
-      "type": "string"
+      "description": "`command` as one line somebody types at this machine's shell. Absent where no line\nof it is safe to paste, which `command_by_hand` says.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "service": {
       "description": "The service.",
@@ -21,7 +31,6 @@
   },
   "required": [
     "service",
-    "command",
-    "command_line"
+    "command"
   ]
 }

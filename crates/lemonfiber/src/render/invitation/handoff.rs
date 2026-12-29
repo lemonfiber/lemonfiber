@@ -14,7 +14,7 @@
 use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
 use lemonfiber_core::model::{Handoff, HandoffRemedy, HandoffState};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::here;
+use lemonfiber_platform::shell::offered;
 
 use super::super::{qr, Lines};
 
@@ -37,7 +37,8 @@ pub(crate) fn handoff(report: &Handoff) -> Lines {
         _ => {}
     }
     if let Some(remedy) = report.remedy {
-        lines.spaced(remedied(remedy, report));
+        lines.put(String::new());
+        lines.block(&remedied(remedy, report));
     }
     lines
 }
@@ -45,17 +46,19 @@ pub(crate) fn handoff(report: &Handoff) -> Lines {
 /// The command that takes the next step, said as this surface takes it.
 fn remedied(remedy: HandoffRemedy, report: &Handoff) -> String {
     let name = report.name.as_str();
-    let again = here(&[PRODUCT, "household", "handoff", name]);
+    let again = || offered(&[PRODUCT, "household", "handoff", name]).ticked();
     match (remedy, report.state) {
         (HandoffRemedy::Invite, _) => {
-            format!("Invite them with `{}`.", here(&[PRODUCT, "invite", name]))
+            let invite = offered(&[PRODUCT, "invite", name]).ticked();
+            format!("To invite them: {invite}")
         }
         (HandoffRemedy::AskAgain, HandoffState::Failed) => {
-            format!("Run `{again}` again once the server answers.")
+            format!("Once the server answers, run it again: {}", again())
         }
         (HandoffRemedy::AskAgain, _) => format!(
-            "Run `{again}` again once they have: it asks the media \
-             server which of their devices are signed in."
+            "Once they have, run it again, which asks the media server which of their devices are \
+             signed in: {}",
+            again()
         ),
         (HandoffRemedy::StartServer, _) => {
             format!("`{PRODUCT} status` says whether it is running, and `{PRODUCT} up` starts it.")

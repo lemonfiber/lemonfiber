@@ -115,8 +115,14 @@ impl State {
 pub struct Remedy {
     /// The action, phrased as something to do rather than something to know.
     pub action: String,
-    /// Where to look, when that helps.
+    /// Where to look, when that helps: a command, a path or a log. Never one to copy where
+    /// `by_hand` is true.
     pub detail: Option<String>,
+    /// Whether `detail` is text to read rather than a command to run: it leaves a word out for
+    /// whoever reads it to type by hand, and shows that word on a line of its own. A client
+    /// offers no way to copy it. Absent where it is not so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_hand: bool,
 }
 
 impl Remedy {
@@ -126,6 +132,7 @@ impl Remedy {
         Self {
             action: action.into(),
             detail: None,
+            by_hand: false,
         }
     }
 
@@ -139,7 +146,9 @@ impl Remedy {
     /// dozens of call sites: a rule you have to remember at every one of them is a
     /// rule that holds until somebody is in a hurry.
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
-        self.detail = Some(crate::withheld::withheld_text(&detail.into()));
+        let detail = detail.into();
+        self.by_hand = lemonfiber_platform::shell::is_by_hand(&detail);
+        self.detail = Some(crate::withheld::withheld_text(&detail));
         self
     }
 }

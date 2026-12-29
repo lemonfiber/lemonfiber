@@ -10,7 +10,7 @@
 //! second wall, not the first.
 
 use lemonfiber_core::plugin::{Installed, Offered, On, Recipe, Sharing, Taking, GIVING};
-use lemonfiber_platform::shell::{word, words};
+use lemonfiber_platform::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;
@@ -283,7 +283,7 @@ pub(super) fn unanswered(
     for pair in approvals {
         answer.extend(["--approve", pair]);
     }
-    lines.put(format!("  {}", words(&answer)));
+    lines.offer("  ", &answer);
     lines
 }
 

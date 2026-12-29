@@ -50,7 +50,10 @@ async fn the_shipped_stack_is_said_with_where_it_is_and_the_words_that_start_it(
         crate::app::project::directory(&ctx).map(|at| at.display().to_string())
     );
     assert_eq!(read.plain_up.first().map(String::as_str), Some("docker"));
-    assert_eq!(read.plain_up_line, crate::shell::here(&read.plain_up));
+    assert_eq!(
+        read.plain_up_line,
+        crate::shell::offered(&read.plain_up).line
+    );
     assert!(read.plain_up.iter().any(|word| word == "compose"));
     assert!(read
         .plain_up

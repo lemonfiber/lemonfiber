@@ -43,13 +43,6 @@ fn every_form_named_is_one_word_of_the_command() {
             .remedies
             .first()
             .and_then(|remedy| remedy.detail.clone()),
-        Some(crate::shell::here(&[
-            "lemonfiber",
-            "down",
-            "tv",
-            "a $(id) b",
-            "movies",
-            "books"
-        ]))
+        Some("lemonfiber down tv 'a $(id) b' movies books".to_owned())
     );
 }

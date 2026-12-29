@@ -237,11 +237,15 @@ fn a_remedy_is_said_as_the_command_that_takes_it() {
     assert!(invite.contains("`lemonfiber invite ana`"), "{invite}");
     let waiting = said(HandoffState::Ready, Some(HandoffRemedy::AskAgain));
     assert!(
-        waiting.contains("`lemonfiber household handoff ana` again once they have"),
+        waiting.contains("Once they have, run it again")
+            && waiting.ends_with("`lemonfiber household handoff ana`"),
         "{waiting}"
     );
     let unread = said(HandoffState::Failed, Some(HandoffRemedy::AskAgain));
-    assert!(unread.contains("again once the server answers"), "{unread}");
+    assert!(
+        unread.contains("Once the server answers, run it again: `lemonfiber"),
+        "{unread}"
+    );
     let silent = said(HandoffState::Failed, Some(HandoffRemedy::StartServer));
     assert!(silent.contains("`lemonfiber status`"), "{silent}");
     let nowhere = said(HandoffState::Failed, Some(HandoffRemedy::RecordAddress));

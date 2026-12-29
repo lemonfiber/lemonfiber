@@ -41,7 +41,7 @@ pub struct Backups {
     /// Whether they were all that was left of what lemonfiber keeps on this machine when
     /// this was read.
     pub alone: bool,
-    /// How to remove the directory for good, by hand.
+    /// How to remove the directory for good by hand, as text to read. A client offers no way to copy it.
     pub by_hand: String,
 }
 

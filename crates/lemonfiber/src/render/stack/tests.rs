@@ -49,7 +49,8 @@ fn a_reset_names_every_change_it_would_revert() {
 #[test]
 fn a_lifecycle_report_names_the_command_the_drops_and_the_edits_it_kept() {
     let report = LifecycleReport {
-        command_line: "docker compose".to_owned(),
+        command_line: Some("docker compose".to_owned()),
+        command_by_hand: Vec::new(),
         rehearsed: true,
         services: vec![service("sonarr", State::Healthy, None)],
         condition: Some(Condition::Active),
@@ -333,12 +334,14 @@ fn a_switch_that_moved_nothing_in_a_direction_leaves_that_direction_unsaid() {
 fn a_rehearsed_switch_prints_both_invocations_in_the_order_they_would_run() {
     let report = LifecycleReport {
         rehearsed: true,
-        command_line: "docker compose up".to_owned(),
+        command_line: Some("docker compose up".to_owned()),
+        command_by_hand: Vec::new(),
         switched: Some(Switched {
             stopped: vec!["qbittorrent".to_owned()],
             started: Vec::new(),
             kept: Vec::new(),
             stop_command_line: Some("docker compose stop".to_owned()),
+            stop_command_by_hand: Vec::new(),
             ..Switched::default()
         }),
         ..a_lifecycle("switch", a_plan("media", Vec::new()))
@@ -774,7 +777,7 @@ fn a_command_shown_keeps_an_argument_holding_a_space_whole() {
     report.command = ["docker", "compose", "-f", "/srv/my media/compose.yml", "up"]
         .map(str::to_owned)
         .to_vec();
-    report.command_line = lemonfiber_platform::shell::here(&report.command);
+    report.command_line = lemonfiber_platform::shell::offered(&report.command).line;
 
     let text = lifecycle(&report).text();
 

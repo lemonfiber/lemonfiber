@@ -1971,6 +1971,7 @@ dependencies = [
 name = "lemonfiber-error"
 version = "0.19.2"
 dependencies = [
+ "lemonfiber-platform",
  "schemars",
  "serde",
  "serde_json",

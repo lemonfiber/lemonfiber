@@ -31,9 +31,14 @@ pub(super) fn already(held: &crate::plugin::Already, path: &Path) -> Problem {
              can tell, and which of them this machine runs is yours to choose rather than this \
              command's.",
             Remedy::new(format!(
-                "To run this source in its place, lemonfiber plugin update {}; to keep the one \
-                 installed, nothing needs doing",
-                crate::shell::word(&path.display().to_string())
+                "To keep the one installed, nothing needs doing. To run this source in its \
+                 place: {}",
+                crate::shell::here(&[
+                    crate::PRODUCT,
+                    "plugin",
+                    "update",
+                    &path.display().to_string()
+                ])
             )),
         )
         .in_state(State::Guided)

@@ -215,7 +215,7 @@ async fn a_credential_is_not_written_where_what_is_installed_cannot_be_read() {
 #[test]
 fn a_service_and_a_setting_are_each_one_word_of_the_command() {
     let hostile = "a $(id) b";
-    let starts = crate::shell::here(&["lemonfiber", "up", "--service", hostile]);
+    let starts = "lemonfiber up --service 'a $(id) b'".to_owned();
     assert_eq!(crate::settings::restarting::starting(hostile), starts);
     for said in [
         crate::settings::restarting::unseen(hostile, "busy"),
@@ -231,18 +231,8 @@ fn a_service_and_a_setting_are_each_one_word_of_the_command() {
     assert_eq!(
         typed,
         [
-            Some(crate::shell::here(&[
-                "lemonfiber",
-                "credentials",
-                "--rotate",
-                hostile
-            ])),
-            Some(crate::shell::here(&[
-                "lemonfiber",
-                "settings",
-                "secret",
-                hostile
-            ])),
+            Some("lemonfiber credentials --rotate 'a $(id) b'".to_owned()),
+            Some("lemonfiber settings secret 'a $(id) b'".to_owned()),
         ]
     );
 }

@@ -25,9 +25,19 @@
         "type": "string"
       }
     },
+    "plain_up_by_hand": {
+      "description": "Each word of `plain_up` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `plain_up_line` is there.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "plain_up_line": {
-      "description": "`plain_up` as one line somebody types at this machine's shell.",
-      "type": "string"
+      "description": "`plain_up` as one line somebody types at this machine's shell. Absent where no line\nof it is safe to paste, which `plain_up_by_hand` says.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "project": {
       "description": "The directory the Compose project is written to.",
@@ -43,7 +53,6 @@
     "project",
     "env",
     "plain_up",
-    "plain_up_line",
     "non_interactive",
     "exceptions"
   ]

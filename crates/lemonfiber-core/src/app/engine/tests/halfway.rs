@@ -43,11 +43,17 @@ async fn failing(name: &str, verb: &str) -> (LifecycleReport, Arc<Recording>) {
 async fn a_switch_whose_stop_failed_says_so_and_what_still_runs_and_starts_nothing() {
     let (report, runner) = failing("halfway-stop", "stop").await;
 
-    assert_eq!(report.command_line, crate::shell::here(&report.command));
+    assert_eq!(
+        report.command_line,
+        crate::shell::offered(&report.command).line
+    );
     let switched = report.switched.unwrap_or_default();
     assert_eq!(
         switched.stop_command_line,
-        switched.stop_command.as_deref().map(crate::shell::here)
+        switched
+            .stop_command
+            .as_deref()
+            .and_then(|command| crate::shell::offered(command).line)
     );
     assert!(switched.stop_command_line.is_some());
     assert_eq!(report.status, Some(1));

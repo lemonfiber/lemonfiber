@@ -18,7 +18,7 @@
       "type": "string"
     },
     "by_hand": {
-      "description": "How to remove the directory for good, by hand.",
+      "description": "How to remove the directory for good by hand, as text to read. A client offers no way to copy it.",
       "type": "string"
     },
     "bytes": {

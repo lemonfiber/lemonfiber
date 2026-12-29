@@ -233,7 +233,7 @@ async fn left(ctx: &Ctx, (key, value): (&str, &str), to: (u32, u32), made: bool)
         return None;
     }
     let named: Vec<&str> = stranded.iter().map(|one| one.service.as_str()).collect();
-    let (named, (uid, gid), typed) = (named.join(", "), to, typed.join("; "));
+    let (named, (uid, gid), typed) = (named.join(", "), to, crate::shell::in_order(&typed));
     let how = if made {
         "Type these in order"
     } else {
@@ -241,7 +241,7 @@ async fn left(ctx: &Ctx, (key, value): (&str, &str), to: (u32, u32), made: bool)
     };
     Some(format!(
         "These services start as {uid}:{gid} over files another user owns, and cannot read them: \
-         {named}. {how}: {typed}. They change the owner of those services' own directories, and \
+         {named}. {how}: {typed}They change the owner of those services' own directories, and \
          of nothing in your library"
     ))
 }

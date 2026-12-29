@@ -44,7 +44,8 @@ fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
         outside: vec![lemonfiber_core::model::Unguarded {
             service: "prowlarr".to_owned(),
             command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
-            command_line: "docker stop 0f1e2d".to_owned(),
+            command_line: Some("docker stop 0f1e2d".to_owned()),
+            command_by_hand: Vec::new(),
         }],
         ..a_watch()
     };
@@ -55,7 +56,8 @@ fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
         "{text}"
     );
     assert!(
-        text.contains("prowlarr is not guarded") && text.contains("docker stop 0f1e2d stops it"),
+        text.contains("prowlarr is not guarded")
+            && text.contains("To stop it:\n  docker stop 0f1e2d"),
         "{text}"
     );
 }
@@ -68,7 +70,8 @@ fn a_rehearsed_watch_prints_the_invocation_it_would_run_and_the_guard_it_would_k
             root: "/srv/library".to_owned(),
             every: 5,
             command: vec!["docker".to_owned(), "compose".to_owned(), "stop".to_owned()],
-            command_line: "docker compose stop".to_owned(),
+            command_line: Some("docker compose stop".to_owned()),
+            command_by_hand: Vec::new(),
         }),
         ..a_watch()
     };
@@ -102,7 +105,8 @@ fn a_rehearsed_watch_over_named_forms_says_which_ones_it_would_stop() {
             root: "/srv/library".to_owned(),
             every: 5,
             command: vec!["docker".to_owned(), "compose".to_owned(), "stop".to_owned()],
-            command_line: "docker compose stop".to_owned(),
+            command_line: Some("docker compose stop".to_owned()),
+            command_by_hand: Vec::new(),
         }),
         ..a_watch()
     };

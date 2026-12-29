@@ -557,7 +557,8 @@ pub(super) fn a_guard_that_stopped() -> lemonfiber_core::model::SupervisionRepor
         outside: vec![lemonfiber_core::model::Unguarded {
             service: "prowlarr".to_owned(),
             command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
-            command_line: "docker stop 0f1e2d".to_owned(),
+            command_line: Some("docker stop 0f1e2d".to_owned()),
+            command_by_hand: Vec::new(),
         }],
         would: None,
     }

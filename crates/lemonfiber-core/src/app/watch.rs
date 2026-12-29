@@ -333,6 +333,7 @@ async fn would_watch(
     let command = invocation(ctx, forms, &Action::Stop(Vec::new()))
         .await?
         .command;
+    let typed = crate::shell::offered(&command);
     Ok(SupervisionReport {
         rehearsed: false,
         forms: forms.to_vec(),
@@ -344,7 +345,8 @@ async fn would_watch(
         would: Some(Vigil {
             root: root.display().to_string(),
             every: interval.as_secs(),
-            command_line: crate::shell::here(&command),
+            command_line: typed.line,
+            command_by_hand: typed.by_hand,
             command,
         }),
     })

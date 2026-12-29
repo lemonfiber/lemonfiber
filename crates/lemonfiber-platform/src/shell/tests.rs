@@ -1,6 +1,6 @@
 use super::{
-    at, here, line, posix, powershell, reading, settle, typed, word, words, Shell, ANY, POSIX,
-    UNTYPED, WINDOWS,
+    at, here, in_order, is_by_hand, offer, posix, powershell, reading, settle, word, words, Shell,
+    ANY, LEFT_OUT, POSIX, WINDOWS,
 };
 use crate::host::HostOs;
 
@@ -8,6 +8,19 @@ use crate::host::HostOs;
 const HOSTILE: [&str; 9] = [
     "a' b", r#"a" b"#, "a$(id)", "a`id`", "a;id", "a|id", "a&id", "a\nid", r"a\'; id",
 ];
+
+/// What a test writes where a word has no safe form.
+const UNTYPED: &str = "no form";
+
+/// How `value` is written for `shells`.
+fn typed(value: &str, shells: &[Shell]) -> String {
+    super::typed(value, shells).unwrap_or_else(|| UNTYPED.to_owned())
+}
+
+/// The line `words` are for `shells`.
+fn line(words: &[&str], shells: &[Shell]) -> String {
+    offer(words, shells).line.unwrap_or_default()
+}
 
 /// Each of [`HOSTILE`] with how it is written for `shells`.
 fn written(shells: &[Shell]) -> Vec<String> {
@@ -117,13 +130,71 @@ fn a_line_for_an_unknown_machine_is_safe_in_every_shell() {
     assert_eq!(typed(r"C:\media", ANY), UNTYPED);
 }
 
-/// A word no shell is safe for is one word that names nothing, in every shell.
+/// A command holding a word with no safe form is no line: the safe words are said, and the
+/// word stands on a line of its own as the text it is, with nothing after it there.
 #[test]
-fn what_stands_for_an_unsafe_word_is_a_word_itself() {
-    let inside = UNTYPED.trim_matches('"');
-    for shells in [POSIX, WINDOWS, ANY, &[Shell::PowerShell], &[Shell::Cmd]] {
-        assert_eq!(typed(inside, shells), UNTYPED);
-    }
+fn a_word_with_no_safe_form_is_shown_beside_the_command() {
+    let name = r#"it's "$(id)" & more"#;
+    let offered = offer(&["lemonfiber", "trace", name, "--offer", "1a2b"], WINDOWS);
+    assert_eq!(offered.line, None);
+    assert_eq!(offered.by_hand, [name]);
+    let said = offered.said();
+    assert_eq!(
+        said.lines().collect::<Vec<_>>(),
+        [
+            "lemonfiber trace, then by hand, as one word, the text on the next line, which is no \
+             part of a command",
+            r#"    it's "$(id)" & more"#,
+            "then --offer 1a2b",
+        ]
+    );
+    assert!(is_by_hand(&said));
+
+    let twice = offer(&["a\nb", "c\u{3}d"], ANY);
+    assert_eq!(twice.by_hand, ["a\nb", "c\u{3}d"]);
+    assert_eq!(
+        twice.ticked().lines().skip(1).collect::<Vec<_>>(),
+        [
+            r"    a\nb",
+            "then by hand, as one word, the text on the next line, which is no part of a command",
+            r"    c\u{3}d",
+        ]
+    );
+}
+
+/// A command every word of which is safe is a line, and nothing is left to type by hand.
+#[test]
+fn a_safe_command_is_a_line() {
+    let offered = offer(&["lemonfiber", "trace", "two words"], ANY);
+    assert_eq!(
+        offered.line.as_deref(),
+        Some(r#"lemonfiber trace "two words""#)
+    );
+    assert!(offered.by_hand.is_empty());
+    assert_eq!(
+        offered.clone().ticked(),
+        r#"`lemonfiber trace "two words"`"#
+    );
+    assert!(!is_by_hand(&offered.said()));
+    assert!(is_by_hand(LEFT_OUT));
+}
+
+/// Commands to type in order stand in one sentence, and on lines of their own where one
+/// leaves a word to type by hand.
+#[test]
+fn commands_in_order_keep_what_is_text_on_its_own_line() {
+    let safe = offer(&["lemonfiber", "up"], ANY).said();
+    assert_eq!(
+        in_order(&[safe.clone(), safe.clone()]),
+        "lemonfiber up; lemonfiber up. "
+    );
+    let left = offer(&["rm", "a\nb"], ANY).said();
+    let said = in_order(&[left, safe]);
+    assert_eq!(
+        said.lines().skip(2).collect::<Vec<_>>(),
+        [r"    a\nb", "lemonfiber up"]
+    );
+    assert!(said.ends_with('\n'));
 }
 
 /// A key a terminal acts on is handed to no shell.
@@ -210,7 +281,7 @@ fn what_the_run_settled_is_what_a_line_is_written_for() {
     settle(false);
     let settled = at(crate::host::HOST_OS, Some(true));
     assert_eq!(reading(), settled);
-    for said in ["tv", "two words", "it's $(id)", "a;id", "a | b", ""] {
+    for said in ["tv", "two words", "a $(id)", "a;id", "a | b", ""] {
         assert_eq!(word(said), typed(said, settled));
         assert_eq!(here(&["run", said]), format!("run {}", word(said)));
         assert_eq!(
@@ -218,4 +289,5 @@ fn what_the_run_settled_is_what_a_line_is_written_for() {
             format!("run {}", words(&[said, "tv"]))
         );
     }
+    assert_eq!(word("a\u{3}b"), LEFT_OUT);
 }

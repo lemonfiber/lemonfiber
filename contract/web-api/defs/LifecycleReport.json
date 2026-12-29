@@ -21,9 +21,19 @@
         "type": "string"
       }
     },
+    "command_by_hand": {
+      "description": "Each word of `command` no shell is sure to read as it stands, as text for whoever types\nthe command to type by hand. A client offers no way to copy the command where this\nholds any. Empty where `command_line` is there.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "command_line": {
-      "description": "`command` as one line somebody types at this machine's shell. Absent where nothing\nwould run.",
-      "type": "string"
+      "description": "`command` as one line somebody types at this machine's shell. Absent where nothing would run, and where no line\nof it is safe to paste, which `command_by_hand` says.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "compose_said": {
       "description": "The last lines Compose wrote where the command it ran did not succeed, each value the\nsecret store holds withheld. Absent where it succeeded, said nothing or did not run.",

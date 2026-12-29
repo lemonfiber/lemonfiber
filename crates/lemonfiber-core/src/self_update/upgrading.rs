@@ -33,7 +33,7 @@ const RELEASES: &str = "https://github.com/lemonfiber/lemonfiber";
 /// carries lemonfiber at all. [`why_not`] says which of those it was.
 #[must_use]
 pub fn command(installed: Installed, version: Option<&str>) -> Option<String> {
-    match (installed, version) {
+    let typed = match (installed, version) {
         (Installed::Homebrew, None) => Some(format!("brew upgrade {PRODUCT}")),
         (Installed::Scoop, None) => Some(format!("scoop update {PRODUCT}")),
         (Installed::Scoop, Some(version)) => Some(format!(
@@ -70,7 +70,8 @@ pub fn command(installed: Installed, version: Option<&str>) -> Option<String> {
             | Installed::Untellable,
             None,
         ) => None,
-    }
+    };
+    typed.filter(|line| !crate::shell::is_by_hand(line))
 }
 
 /// Why there is nothing exact to type, where there is not.

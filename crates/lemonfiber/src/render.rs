@@ -129,7 +129,9 @@ impl Lines {
     pub(crate) fn remedy(&mut self, remedy: &lemonfiber_error::Remedy, indent: &str) {
         self.put(format!("{indent}→ {}", remedy.action));
         if let Some(detail) = &remedy.detail {
-            self.put(format!("{indent}  {detail}"));
+            for line in detail.lines() {
+                self.put(format!("{indent}  {line}"));
+            }
         }
     }
 
@@ -138,6 +140,24 @@ impl Lines {
     pub(crate) fn spaced(&mut self, line: impl Into<String>) {
         self.said.push(String::new());
         self.put(line);
+    }
+
+    /// `line`, then the command `words` as whoever reads it types it, a word left to type by
+    /// hand on a line of its own.
+    pub(crate) fn offer(&mut self, line: &str, words: &[&str]) {
+        self.block(&format!(
+            "{line}{}",
+            lemonfiber_platform::shell::here(words)
+        ));
+    }
+
+    /// The command `line` is, or `words`, where no line of them is safe to paste.
+    pub(crate) fn command(&mut self, line: Option<&str>, words: &[String]) {
+        match line {
+            Some(line) => self.put(format!("  {line}")),
+            None if words.is_empty() => {}
+            None => self.block(&format!("  {}", lemonfiber_platform::shell::here(words))),
+        }
     }
 
     /// Text that already carries its own line breaks — a diff — split into the lines it

@@ -47,7 +47,7 @@
       ]
     },
     "runs": {
-      "description": "The whole command line that definition runs.",
+      "description": "The words that definition runs, as text to read: they are not quoted for a shell.\nA client offers no way to copy it.",
       "type": [
         "string",
         "null"

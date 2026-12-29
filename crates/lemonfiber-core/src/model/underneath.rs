@@ -45,8 +45,15 @@ pub struct StackReport {
     /// The `docker compose` words that bring the stack up with no lemonfiber running, as
     /// lemonfiber's own start would run them.
     pub plain_up: Vec<String>,
-    /// `plain_up` as one line somebody types at this machine's shell.
-    pub plain_up_line: String,
+    /// `plain_up` as one line somebody types at this machine's shell. Absent where no line
+    /// of it is safe to paste, which `plain_up_by_hand` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plain_up_line: Option<String>,
+    /// Each word of `plain_up` no shell is sure to read as it stands, as text for whoever types
+    /// the command to type by hand. A client offers no way to copy the command where this
+    /// holds any. Empty where `plain_up_line` is there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plain_up_by_hand: Vec<String>,
     /// How any action is run without a question being put.
     pub non_interactive: NonInteractive,
     /// Every part the words alone do not bring up as lemonfiber does. Empty where there

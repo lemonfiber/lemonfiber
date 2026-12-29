@@ -432,20 +432,17 @@ fn but_for(at: &Path, kept: Option<&Path>) -> String {
 /// a different account created it, or the volume is mounted read-only — which
 /// escalating would paper over rather than fix.
 fn by_hand(environment: Environment, at: &Path) -> String {
-    match environment {
-        Environment::Windows => format!(
-            "Remove-Item -Recurse -Force {} — as the account that owns it",
-            crate::shell::word(&at.display().to_string())
-        ),
+    let at = at.display().to_string();
+    let offered = match environment {
+        Environment::Windows => crate::shell::offered(&["Remove-Item", "-Recurse", "-Force", &at]),
         Environment::MacOs
         | Environment::LinuxNative
         | Environment::LinuxDesktop
-        | Environment::Unsupported => {
-            format!(
-                "rm -rf {} — as the account that owns it",
-                crate::shell::word(&at.display().to_string())
-            )
-        }
+        | Environment::Unsupported => crate::shell::offered(&["rm", "-rf", &at]),
+    };
+    match offered.line {
+        Some(line) => format!("{line} — as the account that owns it"),
+        None => format!("As the account that owns it: {}", offered.said()),
     }
 }
 

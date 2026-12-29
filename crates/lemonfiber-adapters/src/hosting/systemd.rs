@@ -18,7 +18,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use lemonfiber_platform::shell::{line, POSIX};
 use lemonfiber_ports::hosting::{
     Cadence, Failure, Held, Host, Hosted, Manager, Placed, Program, Standing,
 };
@@ -340,7 +339,7 @@ async fn standing_of(systemd: &Systemd, name: &str) -> Result<Held, Failure> {
             at: PathBuf::from(at),
             present: Path::new(at).exists(),
         }),
-        runs: (!arguments.is_empty()).then(|| line(&arguments, POSIX)),
+        runs: (!arguments.is_empty()).then(|| arguments.join(" ")),
         arguments: arguments.into_iter().skip(1).collect(),
         output: after(&text, WRITES).and_then(|value| {
             value

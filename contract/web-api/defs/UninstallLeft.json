@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "by_hand": {
-      "description": "How to finish it by hand.",
+      "description": "How to finish it by hand, as text to read. A client offers no way to copy it.",
       "type": "string"
     },
     "name": {

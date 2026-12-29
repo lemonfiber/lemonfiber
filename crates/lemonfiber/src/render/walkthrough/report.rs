@@ -9,7 +9,6 @@
 use lemonfiber_core::model::WalkthroughReport;
 use lemonfiber_core::walkthrough::{Handover, Stopped};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::word;
 
 use super::super::Lines;
 
@@ -97,7 +96,8 @@ fn still_going(report: &WalkthroughReport) -> Lines {
         "{named} is still downloading — it will finish on its own."
     ));
     lines.put("Nothing was cancelled by stopping here.");
-    lines.spaced(format!("  Follow it:  {PRODUCT} trace {}", word(&named)));
+    lines.put(String::new());
+    lines.offer("  Follow it:  ", &[PRODUCT, "trace", &named]);
     lines
 }
 

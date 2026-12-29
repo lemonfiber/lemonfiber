@@ -10,7 +10,6 @@
 
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::here;
 
 use super::Lines;
 
@@ -41,17 +40,16 @@ pub(super) fn removal(report: &HouseholdRemoval) -> Lines {
     // once from `confirmed`, once from `revoked` — is two accounts of one fact that can
     // disagree, and it left a sentence for a state that cannot arise: a confirmed run
     // that revoked nothing. Taken from `revoked` alone, every ending is one that happens.
-    lines.spaced(match report.revoked {
-        Revoked::Everywhere => "Both accounts are gone.".to_owned(),
-        Revoked::MediaServerOnly => {
-            "The media server's account is gone. The request service's is not — see below."
-                .to_owned()
-        }
-        Revoked::Nothing => format!(
-            "Nothing has been removed. Run `{}` to go ahead.",
-            here(&[PRODUCT, "remove", &report.name, "--offer", &report.offer])
+    lines.put(String::new());
+    match report.revoked {
+        Revoked::Everywhere => lines.put("Both accounts are gone."),
+        Revoked::MediaServerOnly => lines
+            .put("The media server's account is gone. The request service's is not — see below."),
+        Revoked::Nothing => lines.offer(
+            "Nothing has been removed. To go ahead:  ",
+            &[PRODUCT, "remove", &report.name, "--offer", &report.offer],
         ),
-    });
+    }
 
     for finding in &report.findings {
         lines.put(format!("  ! {finding}"));

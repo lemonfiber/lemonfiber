@@ -210,9 +210,9 @@ fn under(approves_own: bool, headroom: &Headroom, setting: &Asking) -> bool {
 /// changes theirs.
 fn kept_line(name: &str) -> String {
     format!(
-        "{name} keeps an arrangement of their own, which this does not change; \
-         lemonfiber household allow --member {} changes theirs",
-        crate::shell::word(name)
+        "{name} keeps an arrangement of their own, which this does not change. To change \
+         theirs: {}",
+        crate::shell::here(&[crate::PRODUCT, "household", "allow", "--member", name])
     )
 }
 

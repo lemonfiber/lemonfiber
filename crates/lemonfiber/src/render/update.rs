@@ -15,7 +15,6 @@ use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::here;
 use lemonfiber_words::text::plain;
 
 use super::Lines;
@@ -83,7 +82,8 @@ fn said(report: &Report, telling: bool) -> Lines {
                 .into_iter()
                 .chain(approvals.flat_map(|approval| ["--approve", approval.as_str()]))
                 .collect();
-            lines.spaced(format!("Take them with:  {}", here(&whole)));
+            lines.put(String::new());
+            lines.offer("Take them with:  ", &whole);
         }
     }
     lines

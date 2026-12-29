@@ -126,7 +126,7 @@ pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[String], whole: &[Stri
             crate::shell::here(&words)
         });
     Remedy::new(format!("Give them back to {uid}:{gid}"))
-        .with_detail(typed.collect::<Vec<_>>().join(" && "))
+        .with_detail(typed.collect::<Vec<_>>().join("\n"))
 }
 
 /// Change one setting, leaving the rest of the file as it was.

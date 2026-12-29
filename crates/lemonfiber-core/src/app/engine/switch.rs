@@ -211,11 +211,13 @@ async fn moving(
     let sweep = crate::app::project::swept(ctx, &project.topology).await;
     let copies = crate::app::project::copies(ctx, &manifest).await;
 
+    let typed = crate::shell::offered(&command);
     let mut report = LifecycleReport {
         action: SWITCH.to_owned(),
         plan,
         command: command.clone(),
-        command_line: crate::shell::here(&command),
+        command_line: typed.line,
+        command_by_hand: typed.by_hand,
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
@@ -326,7 +328,9 @@ fn stopping_off(
             &Action::Stop(stopping),
             ctx.environment,
         );
-        switched.stop_command_line = Some(crate::shell::here(&command));
+        let typed = crate::shell::offered(&command);
+        switched.stop_command_line = typed.line;
+        switched.stop_command_by_hand = typed.by_hand;
         switched.stop_command = Some(command);
     }
     switched

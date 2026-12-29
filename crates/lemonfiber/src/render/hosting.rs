@@ -173,7 +173,7 @@ pub(super) fn underneath(report: &StackReport) -> Lines {
     lines.put(format!("  Project   {}", report.project));
     lines.put(format!("  Settings  {}", report.env));
     lines.spaced("Without lemonfiber running, this starts it:");
-    lines.put(format!("  {}", report.plain_up_line));
+    lines.command(report.plain_up_line.as_deref(), &report.plain_up);
     lines.spaced(format!(
         "Every action runs without a question as {}.",
         report.non_interactive.form
