@@ -89,6 +89,28 @@ pub(crate) fn made_before_start(
     Ok(())
 }
 
+/// Every file of a certificate lemonfiber makes for a service, beneath the service's
+/// configuration directory: the guarded door's own, and each one a service of the stack or
+/// of an installed plugin declares.
+pub(crate) fn files(ctx: &Ctx) -> Vec<String> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let installed = crate::app::plugins::read_or_empty(ctx);
+    let stack = manifest
+        .iter()
+        .flat_map(|manifest| &manifest.services)
+        .filter_map(|service| service.certificate.clone());
+    let plugins = installed
+        .installed()
+        .iter()
+        .flat_map(|one| &one.services)
+        .filter_map(|placed| placed.fields.certificate.clone());
+    std::iter::once(super::own())
+        .chain(stack)
+        .chain(plugins)
+        .flat_map(|laid| [laid.key, laid.certificate])
+        .collect()
+}
+
 /// Each service declaring a certificate, the stack's and each installed plugin's, with its
 /// configuration directory beneath `project` and what it declares.
 fn declaring<'a>(

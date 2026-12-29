@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A job this machine keeps running for lemonfiber.",
+  "type": "object",
+  "properties": {
+    "kept": {
+      "description": "Why a removal leaves it, where it is another installation's.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "The name it is installed under.",
+      "type": "string"
+    },
+    "what": {
+      "description": "What it does.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "what"
+  ]
+}

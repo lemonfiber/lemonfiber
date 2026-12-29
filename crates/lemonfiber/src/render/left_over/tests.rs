@@ -41,3 +41,49 @@ fn each_container_left_over_is_named_with_what_removes_it() {
     assert!(!still.contains("cut off"), "{still}");
     assert!(cut.contains("readarr is cut off"), "{cut}");
 }
+
+/// A run a stop does not reach is named with what ends it, and nothing is said where none is.
+#[test]
+fn a_run_that_went_on_after_a_stop_is_named_with_what_ends_it() {
+    let run = lemonfiber_core::model::StillGoing {
+        service: "recyclarr".to_owned(),
+        stop: "docker stop 1a2b".to_owned(),
+    };
+
+    let named = super::still_going(&[run]).text();
+
+    assert!(named.contains("a run of recyclarr"), "{named}");
+    assert!(
+        named.contains("End it now with `docker stop 1a2b`"),
+        "{named}"
+    );
+    assert!(super::still_going(&[]).text().is_empty());
+}
+
+/// A step that did not follow is named with why and what to do, its command where it has one,
+/// and nothing is said where every step came through.
+#[test]
+fn a_step_that_did_not_follow_is_named_with_why_and_what_to_do() {
+    let left = |command: Option<&str>| lemonfiber_core::model::Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "its table was changed by hand".to_owned(),
+        remedy: lemonfiber_error::Remedy {
+            action: "Do what it says".to_owned(),
+            detail: command.map(str::to_owned),
+        },
+    };
+
+    let named = super::unsettled(&[left(Some("lemonfiber seed")), left(None)]).text();
+
+    assert!(named.contains("this did not follow it"), "{named}");
+    assert!(
+        named.contains("The proxy's routes: its table was changed by hand"),
+        "{named}"
+    );
+    assert!(
+        named.contains("Do what it says: `lemonfiber seed`"),
+        "{named}"
+    );
+    assert!(named.trim_end().ends_with("Do what it says"), "{named}");
+    assert!(super::unsettled(&[]).text().is_empty());
+}
