@@ -24,6 +24,7 @@ use crate::test_support::{
     seeding_with, FixedRandom, Reporting, SeedFs, DECLINE_TRUSTED, GATE_TRUSTED,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
+use requests::saying_who_is_due;
 
 /// What the report calls the stack's media server's administrator where no request service
 /// asks for the server.
@@ -695,18 +696,6 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
         ),
         (media_serve_at("revoke"), vec![media::taken()]),
     ])
-}
-
-/// `installed`, its request service declaring the minor that says whether its owner is due.
-fn saying_who_is_due(mut installed: crate::plugin::Installed) -> crate::plugin::Installed {
-    for placed in &mut installed.services {
-        for spoken in &mut placed.speaks {
-            if spoken.starts_with("request.intake@1") {
-                "request.intake@1.4".clone_into(spoken);
-            }
-        }
-    }
-    installed
 }
 
 /// Whether a request service is set up, answered as each of `initialised` in turn, the first
