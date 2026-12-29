@@ -536,6 +536,11 @@
           "items": {"type": "string"}
         },
         "last_release": {"description": "The latest release upstream has published, `YYYY-MM-DD`.", "type": "string"},
+        "last_rules": {
+          "description": "Where inside an egress guard's container its image reads the firewall commands\nit runs after its own rules: a file lemonfiber alone writes.",
+          "type": ["string", "null"],
+          "default": null
+        },
         "license": {"description": "SPDX identifier.", "type": "string"},
         "listens": {
           "description": "The port it answers on inside the stack's network, where lemonfiber and the\nservices that ask for what it provides reach it.\n\nNot always the port it publishes: `SABnzbd` publishes 8085 and answers on 8080.\nDeclared rather than known, so a service standing in for another is reached at\nthe port it answers on rather than at the one the service it replaced did.",

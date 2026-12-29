@@ -111,6 +111,7 @@ fn talking_to_the_outside_world_only_happens_in_adapters() {
                 "lemonfiber-adapters/src/docker/exec.rs",
                 "lemonfiber-adapters/src/docker/translate.rs",
                 "lemonfiber-adapters/src/docker/images.rs",
+                "lemonfiber-adapters/src/docker/images/lying.rs",
                 "lemonfiber-adapters/src/docker/networks.rs",
                 "lemonfiber-adapters/src/docker/volumes.rs",
                 "lemonfiber-adapters/src/docker/presence.rs",

@@ -70,6 +70,13 @@ async fn one_that_waits_for_its_guard_is_named_and_not_as_one_that_keeps_restart
 async fn one_that_did_not_come_back_is_named_and_one_that_was_stopped_is_not() {
     for (name, engine, down) in [
         ("fell", client(Lifecycle::Exited).exiting(128), true),
+        (
+            "waited",
+            client(Lifecycle::Exited)
+                .exiting(128)
+                .saying("client", "fence: not started yet: /init waits"),
+            true,
+        ),
         ("created", client(Lifecycle::Created), true),
         ("ended", client(Lifecycle::Exited).exiting(0), false),
         ("paused", client(Lifecycle::Paused), false),

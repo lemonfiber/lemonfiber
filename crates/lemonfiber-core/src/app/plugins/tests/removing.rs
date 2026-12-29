@@ -584,11 +584,8 @@ async fn what_a_plugin_contributed_goes_with_it_when_the_plugin_does() {
         .unwrap_or_default();
     assert!(crate::app::project::kept(&ctx, &project).is_ok());
 
-    // Every finding but the one that counts lemonfiber's own files. A machine that
-    // has installed and removed a plugin has a history of having done so, and the
-    // journal holding it is one of the files whose permissions are checked. That is
-    // a true fact about the machine and must not be erased: what the rule asks to go
-    // is what the plugin contributed, not the record that it was here.
+    // The journal of an install and a removal is one of the files whose permissions are
+    // checked, and it stays: what goes is what the plugin contributed.
     let looked = || async {
         crate::app::diagnose(&ctx, &crate::doctor::Narrowing::Suite, false)
             .await
