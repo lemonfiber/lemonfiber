@@ -1,0 +1,59 @@
+name: probe-never-locked
+on:
+  push:
+    branches: [probe/never-locked]
+concurrency:
+  group: probe-never-locked
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  judged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+      - name: The tests of the doctor, the invitations and the accounts
+        if: ${{ !cancelled() }}
+        run: cargo llvm-cov nextest -p lemonfiber-core --lib --no-fail-fast --no-report -E 'test(doctor::) | test(invit) | test(accesses::) | test(members::) | test(household::)'
+      - name: Every line of the check, and what no test reached
+        if: ${{ !cancelled() }}
+        run: |
+          cargo llvm-cov report --json --output-path report.json
+          python3 - <<'PY'
+          import json, sys
+          missed = 0
+          for one in json.load(open('report.json'))['data'][0]['files']:
+              if one['filename'].endswith(('doctor/never_locked.rs', 'src/invitation.rs')):
+                  lines = one['summary']['lines']
+                  print(one['filename'], lines)
+                  missed += lines['count'] - lines['covered']
+          sys.exit(1 if missed else 0)
+          PY
+          cargo llvm-cov report --show-missing-lines | grep -E 'never_locked|invitation.rs' || true
+      - name: What the types and the codes generate
+        if: ${{ !cancelled() }}
+        run: |
+          cargo run --quiet --example codes -p lemonfiber -- json > contract/codes.json.next
+          mv contract/codes.json.next contract/codes.json
+          cargo run --quiet --example codes -p lemonfiber -- reference > reference/error-codes.md.next
+          mv reference/error-codes.md.next reference/error-codes.md
+          cargo run --quiet --example contract -p lemonfiber-api
+          cargo run --quiet --example contracts -p lemonfiber-contract
+          git add -A -N .
+          git diff --stat -- contract reference
+          git diff -- contract reference | head -400
