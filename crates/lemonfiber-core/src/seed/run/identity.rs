@@ -212,10 +212,7 @@ pub(super) async fn seed_request_identity(
 
     // Once both the gate and the request service reach the chosen server, no key filed for
     // either at one the household left still opens it.
-    let settled = reaches(&wiring.state)
-        && linked
-            .as_ref()
-            .map_or(!gate, |linked| reaches(&linked.state));
+    let settled = both_reach(&wiring, linked.as_ref(), gate);
     let left = if settled {
         super::left::seed_keys_left(ctx, fillers, server, owner.as_ref(), moved).await
     } else {
@@ -242,6 +239,16 @@ pub(super) async fn seed_request_identity(
             .collect(),
         records,
     )
+}
+
+/// Whether the request service reaches the media server it was signed in through as
+/// `signed` says, and where `gate` through the request gate, as `linked` says.
+fn both_reach(
+    signed: &crate::seed::Wiring,
+    linked: Option<&crate::seed::Wiring>,
+    gate: bool,
+) -> bool {
+    reaches(&signed.state) && linked.map_or(!gate, |linked| reaches(&linked.state))
 }
 
 /// Whether what `state` says was wired is there: by this run or before it.
