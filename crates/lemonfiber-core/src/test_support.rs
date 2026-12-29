@@ -437,6 +437,15 @@ pub(crate) fn a_contracted_media_server(native: Option<&str>) -> crate::plugin::
     installed
 }
 
+/// [`a_contracted_media_server`], serving `media`.
+pub(crate) fn a_media_server_of(media: &[&str]) -> crate::plugin::Installed {
+    let mut installed = a_contracted_media_server(None);
+    for placed in &mut installed.services {
+        placed.media_types = media.iter().map(|one| (*one).to_owned()).collect();
+    }
+    installed
+}
+
 /// A plugin whose service `service` provides `capability` and speaks its first major on
 /// [`CONTRACTED_PORT`].
 pub(crate) fn contracted(
