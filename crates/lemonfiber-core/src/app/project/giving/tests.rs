@@ -60,6 +60,12 @@ fn machine(name: &str, handed: &Handed) -> (Ctx, PathBuf) {
 
 /// `path` journalled as made by lemonfiber.
 fn journalled(ctx: &Ctx, path: &Path) {
+    let made = path.display().to_string();
+    noted(ctx, path, Kind::Made { path: made });
+}
+
+/// A change of `kind` to `path` journalled.
+fn noted(ctx: &Ctx, path: &Path, kind: Kind) {
     let journal = crate::app::targets::layout(ctx)
         .map(|paths| paths.journal())
         .unwrap_or_default();
@@ -67,9 +73,7 @@ fn journalled(ctx: &Ctx, path: &Path) {
         at: ctx.stamp(),
         operation: "setup".to_owned(),
         target: path.display().to_string(),
-        kind: Kind::Made {
-            path: path.display().to_string(),
-        },
+        kind,
     };
     assert!(crate::app::recover::journalled(&journal, &[change]).is_ok());
 }
@@ -108,13 +112,22 @@ fn a_stack_root_set_up_before_is_given_with_what_lemonfiber_made_in_it_and_nothi
         assert!(std::fs::write(file, "{}").is_ok());
     }
     journalled(&ctx, &ours);
+    noted(
+        &ctx,
+        &theirs,
+        Kind::Set {
+            key: "written".to_owned(),
+            previous: None,
+            current: "by the service".to_owned(),
+        },
+    );
 
     assert!(unlinked(&ctx, &proxy()).is_ok());
 
     let handed = handed.all();
-    for given in [&ours, &certificates, &certificate, &service] {
-        assert_eq!(handed.get(given), Some(&SERVICES), "{given:?}");
-    }
+    let given =
+        [&ours, &certificates, &certificate, &service].map(|path| handed.get(path).copied());
+    assert_eq!(given, [Some(SERVICES); 4]);
     assert_eq!(handed.get(&theirs), None);
 }
 

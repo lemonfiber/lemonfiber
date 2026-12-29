@@ -47,3 +47,22 @@ async fn jobs_that_cannot_be_read_are_said_before_and_after_and_hold_nothing_up(
         "{removal:?}"
     );
 }
+
+/// A job this installation put on the machine comes off it once its settings go.
+#[tokio::test]
+async fn a_job_of_this_installation_comes_off_with_its_settings() {
+    let manager =
+        lemonfiber_fixtures::hosting::Hosting::with(crate::ports::hosting::Manager::Systemd);
+    let mut held = lemonfiber_fixtures::hosting::Hosting::installed(
+        "upkeep",
+        crate::ports::hosting::Standing::Running,
+    );
+    held.output = Some(layout().hosted().join("upkeep.log"));
+    manager.hold("upkeep", held);
+    let ctx = a_machine().with_hosting(manager.clone() as Arc<dyn crate::ports::Host>);
+
+    let removal = confirmed(&ctx, Tier::Configuration).await;
+
+    assert!(removal.is_some());
+    assert_eq!(manager.withdrawn(), ["upkeep"]);
+}
