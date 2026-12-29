@@ -319,6 +319,9 @@ fn a_refused_act_gives_the_key_back_to_the_renderer_that_stays_and_otherwise_say
     let written = crate::config::store::set(&config.join(".env"), FILLS_KEY, chosen);
     assert!(written.is_ok(), "{written:?}");
     assert_eq!(ended(taken()), (false, true), "chosen over");
+    let installed = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(installed, "{").is_ok());
+    assert_eq!(ended(taken()), (false, true), "what is installed unread");
 }
 
 #[tokio::test]
