@@ -253,7 +253,7 @@ async fn whoever_left_since_is_kept_out_before_anybody_can_sign_in() {
     assert!(!stands(&machine.ctx));
     let starts = machine.starts();
     assert_eq!(starts.len(), 2, "{starts:?}");
-    assert!(starts.iter().all(is_alone), "{starts:?}");
+    assert!(starts.iter().all(|argv| is_alone(argv)), "{starts:?}");
 
     let after = reading(&machine.ctx, Some(&house.now));
     let after = after.map(|one| (one.kept_out.len(), one.invite_again));
@@ -297,7 +297,10 @@ async fn a_restore_cut_off_before_anybody_is_kept_out_is_finished_by_the_next_st
         };
 
         let after = machine.starts().split_off(before);
-        assert!(after.first().is_some_and(is_alone), "{after:?}");
+        assert!(
+            after.first().is_some_and(|argv| is_alone(argv)),
+            "{after:?}"
+        );
         assert_eq!(machine.asked("withdraw"), ["b8e4"]);
         assert_eq!(machine.asked("suspend"), ["c0c0"]);
         assert!(!stands(&machine.ctx));

@@ -165,6 +165,9 @@ async fn an_account_that_cannot_be_given_the_password_is_left_to_the_operator_wi
         Some(HELD)
     );
     let after = machine.starts().split_off(before.1);
-    assert!(after.first().is_some_and(is_alone), "{after:?}");
+    assert!(
+        after.first().is_some_and(|argv| is_alone(argv)),
+        "{after:?}"
+    );
     assert!(!stands(&machine.ctx));
 }
