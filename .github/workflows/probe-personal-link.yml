@@ -1,0 +1,22 @@
+name: probe-personal-link
+on:
+  push:
+    branches: [probe/personal-link-adapters]
+permissions:
+  contents: read
+jobs:
+  measured:
+    name: ${{ matrix.server }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [jellyfin-10, jellyfin-12, emby]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          SERVER: ${{ matrix.server }}
+        run: python3 probe/links.py "${SERVER}"
