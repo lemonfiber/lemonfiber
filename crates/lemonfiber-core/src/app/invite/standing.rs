@@ -13,22 +13,7 @@ use crate::invitation::{
     offered, on_record, on_record_beside, run_out, Offered, Offers, Spent, HOURS_OF_RECORD,
     HOURS_TO_CLAIM,
 };
-use crate::model::InvitationStanding;
 use crate::ports::service::Member;
-
-/// What was found where the invitation was going.
-pub(crate) fn standing_of(already: Option<&Member>) -> InvitationStanding {
-    match already {
-        Some(member) if member.claimed => InvitationStanding::Joined,
-        // Unclaimed, but somebody has been in it: their password was taken off rather
-        // than an offer they never took up. Told apart because the message differs —
-        // nobody is being invited, and what they need to hear is that a password they
-        // had has stopped working.
-        Some(member) if member.last_seen.is_some() => InvitationStanding::Reset,
-        Some(_) => InvitationStanding::Waiting,
-        None => InvitationStanding::Made,
-    }
-}
 
 /// The account this invitation is for, where the household already holds one.
 ///
@@ -50,14 +35,6 @@ pub(crate) fn already_here<'a>(held: &'a Held, name: &str) -> Option<&'a Member>
         .iter()
         .flatten()
         .find(|member| member.name.to_lowercase() == asked)
-}
-
-/// Whether offering this account again starts its window afresh.
-///
-/// It does unless an offer of this program's still stands on it: where the window has run
-/// out, where the account is one this program never offered, and where it is switched off.
-pub(crate) fn renews(held: &Held, member: &Member) -> bool {
-    !member.claimed && !held.standing.contains(&member.id)
 }
 
 /// What the media server holds right now, as this command needs to see it.

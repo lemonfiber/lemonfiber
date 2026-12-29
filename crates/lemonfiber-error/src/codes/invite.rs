@@ -196,6 +196,18 @@ codes! {
             again.",
         household: fault,
     }
+    /// Said where it cannot be told whether somebody took up the invitation they have.
+    NOT_TOLD = "INVITE-17" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Whether somebody already took up their invitation could not be told, so they \
+            were not invited again: that would give the account a new password and sign out \
+            whoever is using it. Nothing was changed.",
+        remedy: "Check the media server and the decline service are running, then run this \
+            again, or give them a new way in with lemonfiber reissue and their name.",
+        household: fault,
+    }
     /// Said where the service that answers invitations did not take this one.
     NOT_HANDED_OVER = "INVITE-15" {
         severity: Error,
