@@ -112,10 +112,10 @@ fn declared(
                 .map(|(labels, _, _)| labels)
                 .filter(|labels| labels::name(labels) == Some(series))
                 .collect();
-            let named = before
-                .and_then(|before| before.get(series))
-                .map(|before| before.named.onto(&lines))
-                .unwrap_or_else(|| Named::default().onto(&lines));
+            let named = before.and_then(|before| before.get(series)).map_or_else(
+                || Named::default().onto(&lines),
+                |before| before.named.onto(&lines),
+            );
             let emitted = Emitted {
                 counter: exposition::kind_of(kinds, series) == exposition::Kind::Counter,
                 named,

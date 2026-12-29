@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Watched;
+use crate::app::ctx::Behind;
 use crate::app::here::Here;
 use crate::app::watcher::covering::{wanted, Wanted};
 use crate::app::watcher::kept::{self, Kept, Made};
@@ -126,7 +127,7 @@ const SURPLUS: &str = "The outside watcher's monitors of what is not in the stac
 /// engine cannot say which containers there are, or the forms last started have not come up
 /// whole for somebody who started them.
 fn withheld(ctx: &Ctx, here: &Here) -> Option<String> {
-    if ctx.unattended {
+    if ctx.behind == Behind::Nobody {
         return Some(BY_ITSELF.to_owned());
     }
     if let Some(why) = &here.unread {
