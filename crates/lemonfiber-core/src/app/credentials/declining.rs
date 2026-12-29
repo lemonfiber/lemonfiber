@@ -65,7 +65,8 @@ pub(super) const NO_ADMINISTRATOR: &str =
 
 /// Why a new key was revoked before it was ever used.
 const UNWRITTEN: &str =
-    "the new key could not be handed to the decline service, so it was revoked again";
+    "the new key could not be handed to the decline service, so it was revoked and \
+     the old one put back";
 
 /// Why a new key was revoked once the media server refused it.
 pub(super) const UNTAKEN: &str =
@@ -74,6 +75,12 @@ pub(super) const UNTAKEN: &str =
 /// Why a new key was revoked once the service did not hold it.
 const UNHELD: &str = "the decline service did not answer holding the new key, so it was revoked \
                       and the old one handed back";
+
+/// Why neither key was revoked where the service did not answer holding the old one again.
+const EITHER: &str = "the new key could not be proven, and the decline service did not answer \
+                      holding the old one again, so neither was taken away on the media server: \
+                      whichever of the two it holds is still listed there. Once the service \
+                      answers, rotate this key again, which takes away every key it does not hold";
 
 /// The key's line in the inventory, where the stack runs the decline service: there where
 /// the service answers holding one.
@@ -145,20 +152,16 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     }
     let fingerprint = TokenHash::of(key);
     if decline.hold(&minted, &pins).await.is_err() {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, UNWRITTEN);
+        let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNWRITTEN).await;
+        return unproven(held, why);
     }
-    let holds = decline
-        .held()
-        .await
-        .is_ok_and(|holding| holding.is_some_and(|holding| holding.key == fingerprint.as_str()));
-    if !holds {
-        put_back(decline.as_ref(), client.as_ref(), (&old, &pins), &minted).await;
-        return unproven(held, UNHELD);
+    if !holds(decline.as_ref(), &fingerprint).await {
+        let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNHELD).await;
+        return unproven(held, why);
     }
     if client.answers_to(&minted).await.is_err() {
-        put_back(decline.as_ref(), client.as_ref(), (&old, &pins), &minted).await;
-        return unproven(held, UNTAKEN);
+        let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNTAKEN).await;
+        return unproven(held, why);
     }
     for other in &filed {
         let _ = client.revoke(other).await;
@@ -184,15 +187,30 @@ async fn asked(
     declining::asked(ctx, fillers).await
 }
 
-/// Hand the service `old` again, with the certificates it accepted, and revoke `minted`.
+/// Hand the service `old` again, with the certificates it accepted, and revoke `minted` once
+/// the service answers holding `old`: `why` the new key did not stay, or that neither was
+/// revoked.
 async fn put_back(
-    decline: &dyn Declining,
+    decline: &Arc<dyn Declining>,
     client: &dyn AppKeys,
     (old, pins): (&str, &[String]),
     minted: &str,
-) {
+    why: &'static str,
+) -> &'static str {
     let _ = decline.hold(old, pins).await;
+    if !holds(decline.as_ref(), &TokenHash::of(old)).await {
+        return EITHER;
+    }
     let _ = client.revoke(minted).await;
+    why
+}
+
+/// Whether the service answers holding the key of `fingerprint`.
+async fn holds(decline: &dyn Declining, fingerprint: &TokenHash) -> bool {
+    decline
+        .held()
+        .await
+        .is_ok_and(|holding| holding.is_some_and(|holding| holding.key == fingerprint.as_str()))
 }
 
 #[cfg(test)]
