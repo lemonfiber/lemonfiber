@@ -80,12 +80,6 @@ fn every_seed_state_says_what_became_of_the_connection() {
                 reason: "it names no adapter".to_owned(),
             },
         ),
-        wiring(
-            "q",
-            SeedState::LeftOff {
-                reason: "somebody switched it off there".to_owned(),
-            },
-        ),
     ]);
     let text = seeding(&report).text();
     for phrase in [
@@ -108,11 +102,24 @@ fn every_seed_state_says_what_became_of_the_connection() {
         "would be adopted",
         "reached by nothing here",
         "it names no adapter",
-        "left off",
-        "somebody switched it off there",
     ] {
         assert!(text.contains(phrase), "missing {phrase}");
     }
+}
+
+#[test]
+fn a_connection_left_off_says_so_and_why() {
+    let report = seed_report(vec![wiring(
+        "q",
+        SeedState::LeftOff {
+            reason: "somebody switched it off there".to_owned(),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("  · q   left off\n      somebody switched it off there"),
+        "{text}"
+    );
 }
 
 #[test]

@@ -306,8 +306,18 @@ pub struct Token {
     /// The request headers the upstream reads a token from as one field of a list; a request
     /// naming that field more than once is refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schemars(transform = crate::service::since::<11>)]
+    #[schemars(transform = fields_since)]
     pub fields: Vec<TokenField>,
+    /// The path the upstream answers `200` to a request carrying a token it accepts and `401`
+    /// to one carrying none or another; a guard asks it about a request opening a websocket.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = fields_since)]
+    pub known_at: Option<String>,
+}
+
+/// Mark the fields a token is read from as added to each contract that carries a declaration.
+fn fields_since(schema: &mut schemars::Schema) {
+    crate::service::since_in(&[("media.serve", 11), ("stream.guard", 1)], schema);
 }
 
 /// A header the upstream reads a token from as one field of a list.

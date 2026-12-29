@@ -172,6 +172,16 @@ pub trait Requests: Send + Sync {
     /// [`Failure::Unsupported`] for a protocol it does not sign in through.
     async fn establish(&self, source: &IdentitySource) -> Result<(), Failure>;
 
+    /// Whether its owner has yet to sign in through `source`, so [`Requests::establish`] needs
+    /// their name and password. Asked with a source that carries no credential, and signs
+    /// nobody in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses, and [`Failure::Unsupported`]
+    /// where it cannot say.
+    async fn owner_due(&self, source: &IdentitySource) -> Result<bool, Failure>;
+
     /// Whether it has already been initialised — the gate that never re-points a
     /// running instance's identity source and so keeps its existing sign-ins.
     ///
@@ -379,6 +389,15 @@ pub trait Requests: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses, and
     /// [`Failure::Unsupported`] where it mints none.
     async fn minted_as(&self) -> Result<String, Failure>;
+
+    /// Whether the service has an owner, read from what it answers without any key, so that a
+    /// refused key is never taken for a service nobody owns.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where it cannot tell.
+    async fn owned(&self) -> Result<bool, Failure>;
 
     /// End every session at the service, everybody's, from its next start on. Asked while the
     /// service stands stopped.

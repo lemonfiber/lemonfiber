@@ -59,6 +59,7 @@ async fn script<R: Requests + Approving + Addressing + Noticing + Searching + Ro
     let members = ["a7f3".to_owned(), "b8e4".to_owned()];
     let notices = ["the disk is nearly full".to_owned()];
     let mut written = vec![
+        format!("{:?}", service.owner_due(&source).await),
         format!("{:?}", service.initialized().await),
         format!("{:?}", service.configure_identity(&source).await),
         format!("{:?}", service.answers().await),
@@ -137,6 +138,7 @@ async fn routed_out<R: Requests + RoutingOut>(service: &R) -> Vec<String> {
         format!("{:?}", service.route_out().await),
         format!("{:?}", service.set_route_out(&route).await),
         format!("{:?}", service.set_route_out(&unproxied).await),
+        format!("{:?}", service.owned().await),
         format!("{:?}", service.end_sessions().await),
         format!("{:?}", service.follow_arrivals(&ours, &heard).await),
     ]
