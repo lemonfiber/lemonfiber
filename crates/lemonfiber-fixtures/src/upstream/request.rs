@@ -147,6 +147,10 @@ impl Requests for Upstream {
         self.tell(format!("relink {at:?} {key}"));
         Ok(())
     }
+    async fn end_sessions(&self) -> Result<(), Failure> {
+        self.tell("ended every session".to_owned());
+        Ok(())
+    }
     async fn minted_as(&self) -> Result<String, Failure> {
         Ok("Seerr".to_owned())
     }
@@ -188,6 +192,11 @@ impl Approving for Upstream {
     async fn decide(&self, request: i64, approve: bool) -> Result<(), Failure> {
         self.tell(format!("decide {request} {approve}"));
         Ok(())
+    }
+    async fn may_ask(&self, id: &str) -> Result<Holding, Failure> {
+        Ok(Holding {
+            taken: 16 + id.len() as u64,
+        })
     }
     async fn hold_requests(&self, id: &str) -> Result<Holding, Failure> {
         Ok(Holding {

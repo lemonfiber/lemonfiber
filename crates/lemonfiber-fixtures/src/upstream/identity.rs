@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, Household, Invited, MediaServer, Member, NamedLibrary,
-    Session, SignInCode, Signed, Unrated,
+    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, MediaServer, Member,
+    NamedLibrary, PasswordChanged, PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
 
 use super::{Upstream, SERVICE};
@@ -55,7 +55,16 @@ impl Household for Upstream {
     async fn standing(&self, signed: &Signed) -> Result<bool, Failure> {
         Ok(signed.id == "ana" && signed.token == "token")
     }
-    async fn invite(&self, name: &str) -> Result<Member, Failure> {
+    async fn reset(&self, id: &str, password: &str, owed: bool) -> Result<(), Failure> {
+        self.tell(format!("reset {id} {} {owed}", password.len()));
+        Ok(())
+    }
+    async fn unhold(&self, id: &str, aside: &HoldAside) -> Result<(), Failure> {
+        self.tell(format!("unhold {id} {} {}", aside.provider, aside.allowed));
+        Ok(())
+    }
+    async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure> {
+        self.tell(format!("invite {name} {:?}", password.map(str::len)));
         Ok(Member {
             name: name.to_owned(),
             ..Member::default()
@@ -81,6 +90,18 @@ impl Household for Upstream {
             member: "a7f3".to_owned(),
             at: Some(since),
         }])
+    }
+    async fn passwords_changed(
+        &self,
+        since: lemonfiber_ports::Instant,
+    ) -> Result<PasswordsChanged, Failure> {
+        Ok(PasswordsChanged {
+            reaches_back: true,
+            changed: vec![PasswordChanged {
+                member: "a7f3".to_owned(),
+                at: Some(since),
+            }],
+        })
     }
     async fn libraries(&self) -> Result<Vec<NamedLibrary>, Failure> {
         Ok(vec![NamedLibrary {

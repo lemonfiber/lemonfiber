@@ -2,12 +2,13 @@
 //!
 //! It is handed one envelope, the media server's declaration with the one proxy it
 //! believes and where it asks about a live-stream pass, read back whole, and asked for
-//! the certificate it presents.
+//! the certificate it presents. From minor `1` the envelope names keys it keeps out, and it
+//! answers who tried one.
 
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{
     Addressee, Answers, BytePath, Declared, Guarded, Guarding, Held, LivePath, Locations, Naming,
-    Ports, Presentation, Presented, Question, Statuses, Token,
+    Ports, Presentation, Presented, Question, Statuses, Token, Tried,
 };
 
 use super::PROXY;
@@ -69,6 +70,7 @@ fn declared() -> Declared {
             shape: HEX.to_owned(),
             parameters: Vec::new(),
             headers: Vec::new(),
+            fields: Vec::new(),
         },
         locations: Locations {
             stream: "{base}/items/{item}/bytes".to_owned(),
@@ -96,12 +98,15 @@ crate::contract! {
                     adapter: None,
                     proxy: PROXY.to_owned(),
                     pass: PASS.to_owned(),
+                    kept_out: Vec::new(),
                 },
             };
             /// The envelope it enforces.
             fn guarding() -> Option<Guarded> where asks = Asked {};
             /// The certificate it presents.
             fn certificate() -> Presented where asks = Asked {};
+            /// Every try to use a key it keeps out.
+            fn tried() -> Vec<Tried> where since = 1, asks = Asked {};
         }
     }
 }

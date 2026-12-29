@@ -378,6 +378,14 @@ pub trait Requests: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses, and
     /// [`Failure::Unsupported`] where it mints none.
     async fn minted_as(&self) -> Result<String, Failure>;
+
+    /// End every session at the service, everybody's, and answer once it answers again.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where it cannot end them.
+    async fn end_sessions(&self) -> Result<(), Failure>;
 }
 
 /// Where the request service reaches the media server, and the key it presents there.

@@ -303,6 +303,25 @@ pub struct Token {
     /// refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub headers: Vec<String>,
+    /// The request headers the upstream reads a token from as one field of a list; a request
+    /// naming that field more than once is refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(transform = crate::service::since::<11>)]
+    pub fields: Vec<TokenField>,
+}
+
+/// A header the upstream reads a token from as one field of a list.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct TokenField {
+    /// The header.
+    pub header: String,
+    /// The schemes the list is read under, in any case.
+    pub schemes: Vec<String>,
+    /// The field that holds the token, quoted or not and percent-encoded or not.
+    pub field: String,
 }
 
 /// Where an item is found, each a template naming the household address as `{base}` and

@@ -137,6 +137,8 @@ pub struct Invitation {
     /// alone: offering the same person again mints a new one, and the old address stops
     /// declining anything. Absent on a rehearsal, for somebody already in the household,
     /// and where the stack runs no decline service.
+    /// The page behind `link` declines it too, and takes the place of this.
+    #[schemars(extend("deprecated" = true))]
     #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub decline: Option<String>,
     /// The link the companion app opens this invitation at, `lemonfiber://join` with the
@@ -191,6 +193,10 @@ pub struct Invitation {
     /// two can disagree — an account made while the request service was unreachable
     /// is `Made` and `NotYet` — and that disagreement is the state this reports.
     pub linked: Linked,
+    /// What it hands out to get in with: the personal link, a one-time code where one was
+    /// asked for, and after a reset where the person was signed out.
+    #[serde(flatten)]
+    pub entry: super::InvitationEntry,
 }
 
 impl std::fmt::Debug for Invitation {
@@ -208,6 +214,7 @@ impl std::fmt::Debug for Invitation {
             .field("standing", &self.standing)
             .field("applied", &self.applied)
             .field("linked", &self.linked)
+            .field("entry", &self.entry)
             .finish_non_exhaustive()
     }
 }

@@ -2,15 +2,15 @@
 //! household signs in with.
 //!
 //! Its first-run setup; the household's accounts, who somebody is by name and password,
-//! and whether a signed-in account still stands; invitations made, taken back and
+//! and whether a signed-in account still stands; invitations made, reset, taken back and
 //! withdrawn; the libraries and the certificates an account's limits are said in, and the
 //! country they are named for; what one account may watch; switching an account off; the
 //! devices signed in to one; whether a new device signs in by a code; and a member signed in
 //! by a code the outside service holding the accounts issues.
 
 use lemonfiber_ports::service::{
-    Allowed, Certificate, Household, Invited, MediaServer, Member, NamedLibrary, Session,
-    SignInCode, Signed, Unrated,
+    Allowed, Certificate, HoldAside, Household, Invited, MediaServer, Member, NamedLibrary,
+    PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
 use lemonfiber_ports::Instant;
 
@@ -75,8 +75,13 @@ crate::contract! {
                     token: earlier("whoever", "/token"),
                 },
             };
-            /// Make an account for somebody invited.
-            fn invite(str name: &str) -> Member where asks = Asked { name: INVITED.to_owned() };
+            /// Make an account for somebody invited, holding a password where one is given.
+            fn invite(
+                str name: &str,
+                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[schemars(transform = lemonfiber_ports::service::since::<3>)]
+                opt_str password: Option<&str>,
+            ) -> Member where asks = Asked { name: INVITED.to_owned(), password: None };
             /// Set the first password on an unclaimed account, signed in as it.
             fn claim(str name: &str, str password: &str, str device: &str) -> bool where asks = Asked {
                 name: INVITED.to_owned(),
@@ -85,8 +90,23 @@ crate::contract! {
             };
             /// Take an unclaimed invitation back.
             fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
+            /// Give an account a password in place of its own, ending every session it has.
+            fn reset(str id: &str, str password: &str, value owed: bool) -> () where since = 3, asks = Asked {
+                id: invited(),
+                password: Placeholder::Minted.written(),
+                owed: false,
+            };
+            /// Put back what a hold set aside of an account no password opens, and change nothing else.
+            fn unhold(str id: &str, refer aside: &HoldAside as HoldAside) -> () where since = 3, asks = Asked {
+                id: invited(),
+                aside: HoldAside { provider: "own".to_owned(), allowed: 5 },
+            };
             /// When each invitation since a moment was sent.
             fn when_invited(value since: Instant) -> Vec<Invited> where asks = Asked {
+                since: LONG_AGO,
+            };
+            /// Each account whose password was changed since a moment, and whether the record reaches back to it.
+            fn passwords_changed(value since: Instant) -> PasswordsChanged where since = 3, asks = Asked {
                 since: LONG_AGO,
             };
             /// The libraries.
