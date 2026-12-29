@@ -63,6 +63,12 @@ fn how_a_restore_tells_who_left_is_said_before_it_begins() {
     assert!(asked.contains("the password they had when"), "{asked}");
     let noted = before(HouseholdToldBy::Untold, &[], Some("nobody can say"));
     assert!(noted.contains("only whom lemonfiber removed itself"));
+    for said in [&asked, &noted] {
+        assert!(
+            said.contains("until you have said yes to everybody"),
+            "{said}"
+        );
+    }
     assert!(noted.contains("because nobody can say."), "{noted}");
 }
 
@@ -123,7 +129,7 @@ fn what_still_stands_of_the_last_restore_is_said_of_the_household() {
     assert!(after.contains("could not be kept out: Bea"), "{after}");
 }
 
-/// Who comes back is named, with that nobody can sign in yet and what keeps one out.
+/// Who comes back is named, with that nobody can sign in before the yes and what keeps one out.
 #[test]
 fn who_comes_back_is_named_with_that_nobody_can_sign_in_yet() {
     let one = |name: &str, administers| ComesBack {
@@ -136,7 +142,8 @@ fn who_comes_back_is_named_with_that_nobody_can_sign_in_yet() {
         ..HouseholdRestored::default()
     }));
     for part in [
-        "Nobody can sign in until lemonfiber up: Ada administers the media server Bea",
+        "come back: Ada administers the media server Bea",
+        "before you say yes to them with lemonfiber household agree",
         "household keep-out <name>",
     ] {
         assert!(said.contains(part), "{part}: {said}");
@@ -146,9 +153,16 @@ fn who_comes_back_is_named_with_that_nobody_can_sign_in_yet() {
 #[test]
 fn a_choice_says_what_follows_and_what_goes_ahead() {
     let made = |choice, done| {
+        let all = vec![ComesBack {
+            name: "Bea".to_owned(),
+            administers: false,
+            may_keep_out: true,
+        }];
+        let is_all = choice == Choice::Agree;
         said(&chosen(&HouseholdChoice {
             rehearsed: false,
-            name: "Bea".to_owned(),
+            name: (!is_all).then(|| "Bea".to_owned()),
+            names: if is_all { all } else { Vec::new() },
             choice,
             done,
             said: "It follows".to_owned(),
@@ -167,4 +181,15 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
         done.ends_with("Bea is let back in. Run lemonfiber up to go on."),
         "{done}"
     );
+    let asked = made(Choice::Agree, false);
+    assert!(
+        asked.starts_with("These accounts come back: Bea It follows."),
+        "{asked}"
+    );
+    assert!(
+        asked.contains("household agree --offer 00000000"),
+        "{asked}"
+    );
+    let done = made(Choice::Agree, true);
+    assert!(done.contains("They come back. Run lemonfiber up"), "{done}");
 }

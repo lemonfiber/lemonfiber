@@ -7,7 +7,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{spoke, Recording};
 
 use super::foretelling::NOBODY_TO_ASK;
-use super::{begun, chosen, foretold, reading, rehearsed, settled, shut, stands, unkept_of, AGAIN};
+use super::{chosen, foretold, reading, rehearsed, settled, shut, stands, unkept_of, AGAIN};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
 use crate::app::restore::{run, Consent, Kept, Report};
 use crate::app::staying::removals;
@@ -56,6 +56,7 @@ fn answered(members: &[Member]) -> Answer {
 }
 
 mod again;
+mod agreeing;
 mod own;
 
 /// The media server signing lemonfiber's own account in, whatever password it is asked with.
@@ -155,7 +156,7 @@ impl Machine {
         let Ok(claim) = claim else {
             unreachable!("nothing else holds the stack")
         };
-        let came = settled(&self.ctx, &claim, true).await;
+        let came = settled(&self.ctx, &claim).await;
         engine::released(claim).await;
         came
     }
@@ -190,7 +191,7 @@ impl Machine {
     ) -> Result<HouseholdChoice, Code> {
         let asked = Choosing {
             choice,
-            name: name.to_owned(),
+            name: (!name.is_empty()).then(|| name.to_owned()),
             agreement: offer.map(str::to_owned),
         };
         chosen(&self.ctx, &asked).await.map_err(|why| why.code)
@@ -467,66 +468,6 @@ async fn an_account_without_a_password_is_not_let_back_in() {
     assert!(!stuck.is_empty() && stuck.iter().all(|one| !one.may_return));
     let refused = machine.choosing(Choice::LetIn, "Cas", None).await;
     assert_eq!(refused.err(), Some(CHOICE_REFUSED));
-}
-
-/// A restore cut off before it could name who comes back: the next start names them and leaves
-/// the media server stopped, one is kept out by name, and the start after that has them out.
-#[tokio::test(start_paused = true)]
-async fn who_comes_back_is_named_before_anybody_can_sign_in_on_a_computer_that_cannot_know() {
-    let house = Household::new();
-    let told = vec![Answer::reply(500, "{}"), answered(&house.then)];
-    let machine = Machine::answering("restored-elsewhere", told, false);
-
-    machine.cut_off().await;
-    let named = machine.next_start().await.unwrap_or_default();
-
-    let names: Vec<(&str, bool)> = named
-        .household_back
-        .iter()
-        .map(|one| (one.name.as_str(), one.may_keep_out))
-        .collect();
-    assert_eq!(names, [("Ada", false), ("Bea", true), ("Cas", true)]);
-    assert!(named.household_shut.is_some());
-    assert!(stands(&machine.ctx), "it stays stopped once");
-    assert!(machine.asked("suspend").is_empty());
-    let read = reading(&machine.ctx, None).map(|one| one.back.len());
-    assert_eq!(read, Some(3), "they can be read until it starts");
-
-    let last = machine.chose(Choice::KeepOut, "Ada").await;
-    assert_eq!(last.err(), Some(CHOICE_REFUSED), "she alone administers it");
-    let nobody = machine.chose(Choice::KeepOut, "Eve").await;
-    assert_eq!(nobody.err(), Some(NOT_NAMED));
-    assert!(machine.chose(Choice::KeepOut, "Cas").await.is_ok());
-
-    let came = machine.next_start().await.unwrap_or_default();
-
-    assert_eq!(machine.asked("suspend"), ["c0c0"]);
-    assert_eq!(came.household_shut, None);
-    assert_eq!(came.kept_out.len(), 1);
-    assert!(!stands(&machine.ctx));
-}
-
-/// The names stay until the media server runs, and are gone from then on.
-#[tokio::test(start_paused = true)]
-async fn who_comes_back_can_be_read_until_the_media_server_starts() {
-    let house = Household::new();
-    let told = vec![Answer::reply(500, "{}"), answered(&house.then)];
-    let machine = Machine::answering("restored-names", told, false);
-    let done = machine.restored().await.household;
-    assert_eq!(done.household_back.len(), 3);
-    assert!(!stands(&machine.ctx), "the answer named them already");
-
-    assert_eq!(machine.next_start().await, None);
-    begun(&machine.ctx).await;
-    let read = || reading(&machine.ctx, None).map(|one| one.back.len());
-    assert_eq!(read(), Some(3), "a start of something else keeps them");
-
-    let up = ["docker".to_owned(), "up".to_owned()];
-    assert!(machine.ctx.seams.runner.run(&up).await.is_ok());
-    begun(&machine.ctx).await;
-    assert_eq!(read(), Some(0));
-    let gone = machine.choosing(Choice::KeepOut, "Cas", None).await;
-    assert_eq!(gone.err(), Some(NOT_NAMED));
 }
 
 /// What says whom to keep out and cannot be read is never taken for nobody.

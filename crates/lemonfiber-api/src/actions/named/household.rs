@@ -28,13 +28,14 @@ use crate::actions::{Arguments, Refused};
 /// A list rather than a match arm for the reason the tables next door are lists: it is
 /// read from two places — the row that hands them over, and the reading below that
 /// tells them apart — and two matches would be two answers to which requests these are.
-const ADDRESSED: [&str; 9] = [
+const ADDRESSED: [&str; 10] = [
     "invite",
     "reissue",
     "remove",
     "household-handoff",
     "household-let-in",
     "household-keep-out",
+    "household-agree",
     "household-allow",
     "household-approve",
     "household-decline",
@@ -92,6 +93,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
                 unrated,
             },
         ),
+        "household-agree" => Ok(coming_back(Choice::Agree, None, offer)),
         "household-allow" => allowing(name, policy.as_deref(), requests, days),
         "household-approve" => deciding(action, request, Answer::LetThrough),
         // The last of the seven. A refusal is the one decision that owes the person who
@@ -134,8 +136,8 @@ fn about_a_person(
         })),
         "reissue" => Ok(Command::Reissue { name }),
         "household-handoff" => Ok(Command::Handoff { name }),
-        "household-let-in" => Ok(coming_back(Choice::LetIn, name, consent)),
-        "household-keep-out" => Ok(coming_back(Choice::KeepOut, name, consent)),
+        "household-let-in" => Ok(coming_back(Choice::LetIn, Some(name), consent.offer)),
+        "household-keep-out" => Ok(coming_back(Choice::KeepOut, Some(name), consent.offer)),
         _ => Ok(Command::Remove {
             name,
             agreement: filled(consent.offer),
@@ -143,12 +145,12 @@ fn about_a_person(
     }
 }
 
-/// What is chosen for somebody the last restore brought back, under the offer answered.
-fn coming_back(choice: Choice, name: String, consent: Consent) -> Command {
+/// What is chosen for the people the last restore brought back, under the offer answered.
+fn coming_back(choice: Choice, name: Option<String>, offer: Option<String>) -> Command {
     Command::ComesBack(Choosing {
         choice,
         name,
-        agreement: filled(consent.offer),
+        agreement: filled(offer),
     })
 }
 

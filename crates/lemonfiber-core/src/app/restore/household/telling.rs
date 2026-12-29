@@ -6,7 +6,7 @@ use crate::app::staying::alone::{Kept, Stuck};
 use crate::app::staying::Out;
 use crate::app::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
-use crate::model::{HouseholdRestored, HouseholdShut, KeptOut, KeptOutHow, StuckIn};
+use crate::model::{Choice, HouseholdRestored, HouseholdShut, KeptOut, KeptOutHow, StuckIn};
 use crate::plugin::Installed;
 use crate::ports::service::Untried;
 
@@ -26,14 +26,16 @@ pub(super) fn untold(plugin: &str, why: &str, reaches: bool) -> String {
     )
 }
 
-/// Said where a start named who comes back, which nobody could have read before.
-pub(super) fn unread() -> HouseholdShut {
+/// Said while the operator has not said yes to who comes back.
+pub(super) fn unagreed() -> HouseholdShut {
+    let (keep_out, agree) = (Choice::KeepOut.command(), Choice::Agree.command());
     HouseholdShut {
         why: "This computer doesn't know who was removed after the backup was made, so the media \
-              server and what leads there stay stopped until you have read who comes back"
+              server and what leads there stay stopped until you have said yes to who comes back"
             .to_owned(),
         remedy: format!(
-            "Keep somebody out with lemonfiber household keep-out <name>, then run {AGAIN} to go on"
+            "Keep somebody out with lemonfiber {keep_out} <name>, say yes to the others with \
+             lemonfiber {agree}, then run {AGAIN} to go on"
         ),
         stuck: Vec::new(),
     }

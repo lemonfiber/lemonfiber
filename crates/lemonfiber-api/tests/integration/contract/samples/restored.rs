@@ -8,11 +8,12 @@ use lemonfiber_core::model::{
     Choice, HouseholdChoice, HouseholdForetold, HouseholdRemoval, HouseholdToldBy, Revoked,
 };
 
-/// Somebody kept out before the next start, until its offer is answered.
+/// Somebody kept out before the media server starts, until its offer is answered.
 pub(super) fn a_choice() -> Outcome {
     Outcome::HouseholdChoice(HouseholdChoice {
         rehearsed: false,
-        name: "ana".to_owned(),
+        name: Some("ana".to_owned()),
+        names: Vec::new(),
         choice: Choice::KeepOut,
         done: false,
         said: "ana comes back with the backup.".to_owned(),

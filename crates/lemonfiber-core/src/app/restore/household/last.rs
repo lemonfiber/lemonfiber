@@ -49,7 +49,7 @@ pub(super) fn kept(ctx: &Ctx, (kept, at): (&Kept, Instant), untold: Option<Strin
 
 /// What the last restore left for the household to be read, `members` being who the media server
 /// holds now, where it answers: who of it is still out or not back, who could not be kept out,
-/// and, for as long as the media server has not answered since, who comes back.
+/// and, for as long as the operator has not said yes to them, who comes back.
 pub(crate) fn reading(ctx: &Ctx, members: Option<&[Member]>) -> Option<HouseholdAfterRestore> {
     let owed = loaded(ctx).ok().flatten();
     let stood = standing(ctx, members);

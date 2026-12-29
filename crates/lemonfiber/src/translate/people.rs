@@ -386,11 +386,13 @@ fn allowing(
     }))
 }
 
-/// What is chosen for somebody the last restore brought back, under what the operator agreed to.
+/// What is chosen for the people the last restore brought back, under what the operator agreed
+/// to.
 fn coming_back(chosen: ComesBackCommand) -> Command {
     let (choice, name, offer) = match chosen {
-        ComesBackCommand::LetIn { name, offer } => (Choice::LetIn, name, offer),
-        ComesBackCommand::KeepOut { name, offer } => (Choice::KeepOut, name, offer),
+        ComesBackCommand::LetIn { name, offer } => (Choice::LetIn, Some(name), offer),
+        ComesBackCommand::KeepOut { name, offer } => (Choice::KeepOut, Some(name), offer),
+        ComesBackCommand::Agree { offer } => (Choice::Agree, None, offer),
     };
     Command::ComesBack(Choosing {
         choice,

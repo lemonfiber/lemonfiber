@@ -106,8 +106,7 @@ async fn answered(
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
     if !ctx.dry_run {
-        installed.household =
-            Box::pin(crate::app::restore::household::settled(ctx, claim, true)).await;
+        installed.household = Box::pin(crate::app::restore::household::settled(ctx, claim)).await;
     }
     let mut report = Box::pin(moving(ctx, claim, forms, &installed.services)).await?;
     report.after_restore =

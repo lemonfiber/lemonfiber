@@ -185,8 +185,9 @@ codes! {
         status: 404,
         since: "0.20.0",
         meaning: "Somebody is let back in after a restore only where it could not keep them out, \
-            and kept out before the next start only where its answer names them as coming back. \
-            The name given is neither. The message says whom the restore does name.",
+            and kept out only where it names them as coming back and waits for your yes. The name \
+            given is neither, or no restore waits for a yes. The message says whom the restore \
+            does name.",
         remedy: "Look at whom the restore names with lemonfiber household, then name one of them.",
         household: fault,
     }

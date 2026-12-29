@@ -198,6 +198,7 @@ pub const TAKES_CONSENT: &[&str] = &[
     "remove",
     "household-let-in",
     "household-keep-out",
+    "household-agree",
     "reset",
     "restart",
     "update",

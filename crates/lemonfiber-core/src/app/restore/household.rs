@@ -6,7 +6,8 @@
 //! |---------|-------------|----------------|
 //! | while the media server is asked | nothing was replaced | starts everything as it was |
 //! | once the restored data is in place | who is owed to be kept out | keeps them out first |
-//! | once they are out | what it came to | starts everything |
+//! | once they are out, all who left being known | what it came to | starts everything |
+//! | once they are out, who left not being known | who comes back | starts all but the media server, until the operator said yes to them |
 
 use std::path::PathBuf;
 
@@ -39,7 +40,7 @@ use administrator::Unrighted;
 pub(crate) use choosing::chosen;
 pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::reading;
-use telling::{came, giving, said, stays_shut, stuck_in, unkept, unlocking, unread, untold};
+use telling::{came, giving, said, stays_shut, stuck_in, unagreed, unkept, unlocking, untold};
 
 /// What brought the older data back, as what is said of whoever is kept out names it.
 const RESTORED: Came = Came {
@@ -111,11 +112,11 @@ pub(super) struct Owed {
 enum Phase {
     /// Nobody is known to be out: what holds the accounts stays stopped.
     Owed,
-    /// Whoever could be told is out, and a start named who comes back: that start leaves what
-    /// holds the accounts stopped, and the next goes on.
-    Naming,
-    /// The same, and the restore's own answer named them: the next start goes on.
-    Named,
+    /// Whoever could be told is out, and what holds the accounts stays stopped until the operator
+    /// has said yes to everybody who comes back.
+    Asking,
+    /// The operator said yes to them, and whom they keep out is not out yet.
+    Agreed,
 }
 
 /// One who comes back switched on.
@@ -347,15 +348,8 @@ fn loaded(ctx: &Ctx) -> Result<Option<Owed>, Box<Problem>> {
 pub(crate) fn stands(ctx: &Ctx) -> bool {
     match loaded(ctx) {
         Ok(None) => false,
-        Ok(Some(owed)) => owed.holds() && is_here(ctx, &owed),
+        Ok(Some(owed)) => is_here(ctx, &owed),
         Err(_) => true,
-    }
-}
-
-impl Owed {
-    /// Whether what holds the accounts stays stopped for it.
-    fn holds(&self) -> bool {
-        self.phase != Phase::Named || !self.staying.barred.is_empty()
     }
 }
 
@@ -369,7 +363,7 @@ fn is_here(ctx: &Ctx, owed: &Owed) -> bool {
 /// `installed`: those that hold the accounts, and those that lead the household to them.
 pub(crate) fn shut(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
     let mut shut = match loaded(ctx) {
-        Ok(Some(owed)) if owed.holds() && is_here(ctx, &owed) => owed.services,
+        Ok(Some(owed)) if is_here(ctx, &owed) => owed.services,
         Ok(_) => return Vec::new(),
         Err(_) => {
             let holding = installed.iter().filter(|one| holds_accounts(one));
@@ -385,6 +379,9 @@ pub(crate) fn shut(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -> V
 
 /// What is said of a start that is only rehearsed, where somebody is still to be kept out.
 pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
+    if let Some(asked) = loaded(ctx).ok().flatten().and_then(|owed| owed.asking()) {
+        return stands(ctx).then_some(asked);
+    }
     stands(ctx).then(|| {
         stays_shut(HouseholdShut {
             why: "Whoever left the household since the backup is first kept out of the restored \
@@ -403,13 +400,8 @@ pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
 /// this machine reaches it.
 ///
 /// Where who left could not be told, everybody who comes back is named, and what holds the
-/// accounts does not start with `is_starting`, the start this is part of, which nobody could have
-/// read them before.
-pub(crate) async fn settled(
-    ctx: &Ctx,
-    _claim: &engine::Claim,
-    is_starting: bool,
-) -> Option<HouseholdRestored> {
+/// accounts does not start before the operator has said yes to them.
+pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<HouseholdRestored> {
     let owed = match loaded(ctx) {
         Ok(owed) => owed?,
         Err(why) => return Some(unkept(format!("{}: {}", why.summary, why.meaning), &[])),
@@ -419,10 +411,8 @@ pub(crate) async fn settled(
         Err(why) => return Some(unkept(why.summary.clone(), &[])),
     };
     let would = register.holds(&owed.plugin)?;
-    if owed.phase != Phase::Owed && owed.staying.barred.is_empty() {
-        let phase = Phase::Named;
-        remembered(ctx, Owed { phase, ..owed });
-        return None;
+    if let Some(asked) = owed.asking() {
+        return Some(asked);
     }
     let kept = kept(ctx, would, &owed.staying).await;
     if !matches!(kept, Err(Unsettled::Unlocked(_) | Unsettled::Bare { .. })) {
@@ -437,20 +427,18 @@ pub(crate) async fn settled(
                 return Some(came);
             }
             let back: Vec<Back> = kept.back.iter().map(Back::of).collect();
+            if back.iter().all(|one| one.is_own) {
+                forgotten(ctx);
+                return Some(came);
+            }
             came.household_back = coming(&back);
-            let phase = if is_starting {
-                came.household_shut = Some(unread());
-                Phase::Naming
-            } else {
-                Phase::Named
-            };
-            let stuck = Vec::new();
+            came.household_shut = Some(unagreed());
             remembered(
                 ctx,
                 Owed {
                     back,
-                    phase,
-                    stuck,
+                    phase: Phase::Asking,
+                    stuck: Vec::new(),
                     ..owed
                 },
             );
@@ -475,19 +463,14 @@ pub(crate) async fn settled(
     })
 }
 
-/// Let go of who comes back once what holds the accounts runs: from then on somebody is taken
-/// out there.
-pub(crate) async fn begun(ctx: &Ctx) {
-    let Ok(Some(owed)) = loaded(ctx) else {
-        return;
-    };
-    let is_on = |one: &crate::ports::docker::Container| {
-        owed.services.contains(&one.service)
-            && one.lifecycle == crate::ports::docker::Lifecycle::Running
-    };
-    let running = ctx.seams.engine.list(&ctx.settings.project).await;
-    if !owed.holds() && running.is_ok_and(|all| all.iter().any(is_on)) {
-        forgotten(ctx);
+impl Owed {
+    /// What is said while the operator has not said yes to who comes back; nothing where no yes
+    /// is waited for.
+    fn asking(&self) -> Option<HouseholdRestored> {
+        (self.phase == Phase::Asking).then(|| HouseholdRestored {
+            household_back: coming(&self.back),
+            ..stays_shut(unagreed())
+        })
     }
 }
 

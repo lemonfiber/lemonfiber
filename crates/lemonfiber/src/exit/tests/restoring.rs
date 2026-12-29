@@ -98,7 +98,8 @@ fn a_choice_that_waits_for_its_offer_is_told_apart_from_one_that_is_made() {
     let ended = |done| {
         shown(settled(&Outcome::HouseholdChoice(HouseholdChoice {
             rehearsed: false,
-            name: "Bea".to_owned(),
+            name: Some("Bea".to_owned()),
+            names: Vec::new(),
             choice: Choice::KeepOut,
             done,
             said: String::new(),

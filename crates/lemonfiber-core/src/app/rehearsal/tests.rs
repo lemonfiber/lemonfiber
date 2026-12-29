@@ -543,7 +543,7 @@ fn answering_twice() -> Vec<Command> {
         },
         Command::ComesBack(crate::model::Choosing {
             choice: crate::model::Choice::KeepOut,
-            name: "ana".to_owned(),
+            name: Some("ana".to_owned()),
             agreement: Some("00000000".to_owned()),
         }),
         Command::QualityUpgrade { confirm: true },

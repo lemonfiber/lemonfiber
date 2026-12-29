@@ -20,8 +20,8 @@ pub struct HouseholdRestored {
     /// media server says otherwise.
     pub household_noted: Vec<Noted>,
     /// Each account that comes back switched on, those that administer the media server first,
-    /// where who left the household could not be told. Nobody can sign in before the stack is
-    /// started, and until then one is kept out by name.
+    /// where who left the household could not be told. The media server stays stopped until the
+    /// operator has said yes to them, and before that one is kept out by name.
     pub household_back: Vec<ComesBack>,
     /// Why the media server and what leads the household to it stay stopped, with what goes on,
     /// where they do.
@@ -37,7 +37,7 @@ pub struct ComesBack {
     pub name: String,
     /// Whether it administers the media server.
     pub administers: bool,
-    /// Whether it can be kept out before the next start: not the account lemonfiber signs in
+    /// Whether it can be kept out before the yes: not the account lemonfiber signs in
     /// with, and not the only one left that administers the media server.
     pub may_keep_out: bool,
 }
@@ -66,15 +66,17 @@ pub struct StuckIn {
     pub may_return: bool,
 }
 
-/// What an operator chooses for one account a restore brought back.
+/// What an operator chooses for the accounts a restore brought back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[schemars(rename = "RestoreChoice")]
 pub enum Choice {
     /// Let somebody back in whom the restore could not keep out.
     LetIn,
-    /// Keep somebody out before the next start.
+    /// Keep somebody out before the media server starts.
     KeepOut,
+    /// Say yes to everybody who comes back, as they are named.
+    Agree,
 }
 
 impl Choice {
@@ -84,30 +86,34 @@ impl Choice {
         match self {
             Self::LetIn => "household let-in",
             Self::KeepOut => "household keep-out",
+            Self::Agree => "household agree",
         }
     }
 }
 
-/// A choice for one account a restore brought back. Until its offer is answered it only says
+/// A choice for the accounts a restore brought back. Until its offer is answered it only says
 /// what follows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choosing {
     /// What is chosen.
     pub choice: Choice,
-    /// Whose account.
-    pub name: String,
+    /// Whose account, where it is about one.
+    pub name: Option<String>,
     /// The offer being answered, as the reading that made it printed it.
     pub agreement: Option<String>,
 }
 
-/// What choosing for one account comes to, or came to.
+/// What choosing for the accounts a restore brought back comes to, or came to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct HouseholdChoice {
     /// Whether this run only said what it would do.
     pub rehearsed: bool,
-    /// Whose account it is.
-    pub name: String,
-    /// What is chosen for it.
+    /// Whose account it is, where it is about one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Everybody the yes is about, where it is one to who comes back.
+    pub names: Vec<ComesBack>,
+    /// What is chosen.
     pub choice: Choice,
     /// Whether that is done. Until its offer is answered nothing is.
     pub done: bool,
@@ -156,8 +162,8 @@ pub struct HouseholdAfterRestore {
     /// What could not be told of who left the household.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untold: Option<String>,
-    /// Each account that comes back switched on, for as long as the media server has not
-    /// started since and one can be kept out by name.
+    /// Each account that comes back switched on, for as long as the media server waits for the
+    /// operator's yes to them.
     pub back: Vec<ComesBack>,
     /// Each account that could not be kept out, for which the media server stays stopped.
     pub stuck: Vec<StuckIn>,

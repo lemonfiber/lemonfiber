@@ -22,11 +22,13 @@ pub(super) fn foretold(household: Option<&HouseholdForetold>) -> Lines {
         HouseholdToldBy::Asked => {
             "It brings the household's accounts back. The media server is first asked who is in \
              the household now, where only this machine reaches it, and whoever is not stays out. \
-             Which accounts open without a password is told only then."
+             Which accounts open without a password is told only then. Where it cannot say, it \
+             stays stopped until you have said yes to everybody who comes back."
         }
         HouseholdToldBy::Noted | HouseholdToldBy::Untold => {
             "It brings the household's accounts back, and only whom lemonfiber removed itself \
-             stays out."
+             stays out. The media server stays stopped until you have said yes to everybody else \
+             who comes back, by name."
         }
     });
     if let Some(why) = &household.why {
@@ -94,35 +96,49 @@ pub(super) fn standing(household: Option<&HouseholdAfterRestore>) -> Lines {
     lines
 }
 
-/// What choosing for one account follows with, or that it is done.
+/// What a choice for whom a restore brought back follows with, or that it is made.
 pub(super) fn chosen(report: &HouseholdChoice) -> Lines {
-    let mut lines = Lines::default();
-    let (name, said) = (plain(&report.name), plain(&report.said));
+    let mut lines = named(&report.names);
+    let name = report.name.as_deref().map(plain).unwrap_or_default();
     let command = report.choice.command();
-    let done = match report.choice {
-        Choice::LetIn => "is let back in",
-        Choice::KeepOut => "is kept out",
+    let (done, about) = match report.choice {
+        Choice::LetIn => (format!("{name} is let back in"), format!(" {name}")),
+        Choice::KeepOut => (format!("{name} is kept out"), format!(" {name}")),
+        Choice::Agree => ("They come back".to_owned(), String::new()),
     };
-    lines.put(format!("{said}."));
+    lines.put(format!("{}.", plain(&report.said)));
     lines.spaced(if report.done {
-        format!("{name} {done}. Run {} to go on.", report.next)
+        format!("{done}. Run {} to go on.", report.next)
     } else {
         format!(
-            "Nothing has been changed. Run `lemonfiber {command} {name} --offer {}` to \
-             go ahead.",
+            "Nothing has been changed. Run `lemonfiber {command}{about} --offer {}` to go ahead.",
             report.offer
         )
     });
     lines
 }
 
-/// Everybody who comes back switched on, and that nobody can sign in yet.
+/// Everybody who comes back switched on, and what the media server waits for.
 fn coming(back: &[ComesBack]) -> Lines {
+    let mut lines = named(back);
+    if !back.is_empty() {
+        lines.put(format!(
+            "Nobody can sign in before you say yes to them with lemonfiber {}. Keep somebody out \
+             first with lemonfiber {} <name>.",
+            Choice::Agree.command(),
+            Choice::KeepOut.command()
+        ));
+    }
+    lines
+}
+
+/// Everybody who comes back switched on, by name.
+fn named(back: &[ComesBack]) -> Lines {
     let mut lines = Lines::default();
     if back.is_empty() {
         return lines;
     }
-    lines.spaced("These accounts come back. Nobody can sign in until lemonfiber up:");
+    lines.spaced("These accounts come back:");
     for one in back {
         let administers = if one.administers {
             " administers the media server"
@@ -131,7 +147,6 @@ fn coming(back: &[ComesBack]) -> Lines {
         };
         lines.put(format!("  {}{administers}", plain(&one.name)));
     }
-    lines.put("Keep somebody out before that with lemonfiber household keep-out <name>.");
     lines
 }
 
