@@ -349,7 +349,9 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
     let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
     let config = paths.stack().join("config/sonarr");
     let mounts = paths.stack().join("mounts/sonarr");
-    for directory in [&config, &mounts, &paths.stack().join("mounts/postgres")] {
+    let replaced = paths.stack().join("config/sonarr.replaced");
+    let another = paths.stack().join("mounts/postgres");
+    for directory in [&config, &mounts, &replaced, &another] {
         assert!(std::fs::create_dir_all(directory).is_ok());
     }
     let ctx = ctx(Erasing::willing()).with_archives(Archiving {
@@ -369,7 +371,7 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
         .collect();
     assert_eq!(
         named,
-        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 2)]
+        [("postgres".to_owned(), 1), ("sonarr".to_owned(), 3)]
     );
     assert!(report
         .backup

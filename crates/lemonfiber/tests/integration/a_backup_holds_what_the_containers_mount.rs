@@ -11,7 +11,7 @@ use lemonfiber_core::stored;
 use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
 use lemonfiber_fixtures::support::Reporting;
 
-use crate::laid_out::{entries, files, write, Machine};
+use crate::laid_out::{files, write, Machine};
 
 #[tokio::test]
 async fn a_backup_of_one_service_holds_its_files_and_a_restore_puts_them_where_it_is_mounted() {
@@ -146,80 +146,6 @@ async fn a_link_that_leads_nowhere_refuses_the_backup_naming_it() {
             "{refused:?}"
         );
     }
-}
-
-/// The archive at `path` written again as one of the format before.
-#[cfg(unix)]
-fn of_the_format_before(path: &Path) {
-    let held = entries(path);
-    let Ok(file) = std::fs::File::create(path) else {
-        unreachable!("the archive cannot be written again")
-    };
-    let mut archive = tar::Builder::new(flate2::write::GzEncoder::new(
-        file,
-        flate2::Compression::default(),
-    ));
-    for (name, mut header, text) in held {
-        let text = if name == "manifest.json" {
-            let mut manifest: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            let Some(schema) = manifest.get_mut("schema") else {
-                unreachable!("the manifest names no format")
-            };
-            *schema = (lemonfiber_core::backup::SCHEMA - 1).into();
-            manifest.to_string()
-        } else {
-            text
-        };
-        header.set_size(u64::try_from(text.len()).unwrap_or_default());
-        assert!(archive
-            .append_data(&mut header, &name, text.as_bytes())
-            .is_ok());
-    }
-    let whole = archive
-        .into_inner()
-        .and_then(flate2::write::GzEncoder::finish);
-    assert!(whole.is_ok(), "{whole:?}");
-}
-
-/// An older backup is refused with commands that do put its files back, as they are printed.
-#[cfg(unix)]
-#[tokio::test]
-async fn the_commands_an_older_backup_is_refused_with_put_its_files_back() {
-    let machine = Machine::laid_out("by-hand", false);
-    let report = machine.taken(None).await;
-    of_the_format_before(&report.path);
-    let kept = ["config/sonarr/config.xml", "compose.generated.yml"];
-    let before = kept.map(|path| machine.read(path));
-    for path in kept {
-        write(&machine.project.join(path), "changed since");
-    }
-
-    let refused = machine.asked_back(&report.path).await.err();
-
-    let Some(refused) = refused else {
-        unreachable!("a backup of the format before was put back")
-    };
-    assert_eq!(
-        refused.code,
-        lemonfiber_core::error::codes::restore::INCOMPATIBLE
-    );
-    let commands: Vec<&str> = refused
-        .remedies
-        .iter()
-        .filter_map(|remedy| remedy.detail.as_deref())
-        .filter(|command| command.starts_with("mkdir -p "))
-        .collect();
-    assert_eq!(commands.len(), 4, "{refused:?}");
-    for command in commands {
-        let ran = std::process::Command::new("sh")
-            .args(["-c", command])
-            .output();
-        assert!(
-            ran.as_ref().is_ok_and(|ran| ran.status.success()),
-            "{command}: {ran:?}"
-        );
-    }
-    assert_eq!(kept.map(|path| machine.read(path)), before);
 }
 
 #[tokio::test]

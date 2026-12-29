@@ -67,6 +67,30 @@ async fn a_service_with_nothing_but_a_mount_tree_is_backed_up_by_itself() {
     );
 }
 
+/// A file with two names is held whole under each, and comes back under both.
+#[tokio::test]
+async fn a_file_with_two_names_is_held_under_each_and_comes_back_under_both() {
+    let machine = Machine::laid_out("kept-two-names", false);
+    let config = machine.project.join("config/sonarr");
+    assert!(std::fs::hard_link(config.join("config.xml"), config.join("z.xml")).is_ok());
+
+    let report = machine.taken(Some("sonarr")).await;
+    for name in ["config.xml", "z.xml"] {
+        assert_eq!(
+            text(&report.path, &format!("services/sonarr/{name}")).as_deref(),
+            Some("sonarr"),
+            "{name}"
+        );
+        assert!(std::fs::remove_file(config.join(name)).is_ok());
+    }
+    let _ = machine.put_back(&report.path).await;
+
+    for name in ["config.xml", "z.xml"] {
+        let back = machine.read(&format!("config/sonarr/{name}"));
+        assert_eq!(back.as_deref(), Some("sonarr"), "{name}");
+    }
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_link_is_named_and_left_out_and_is_not_a_file_to_back_up() {

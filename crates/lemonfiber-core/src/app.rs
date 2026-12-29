@@ -150,9 +150,10 @@ pub use watch::{supervise, WATCH};
 
 /// Every refusal a run on the stack answers with, by its code: another run holding it, a
 /// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, a restart of what waits, and
-/// an update of a plugin cut off that could not be put back.
-pub const REFUSALS: [Code; 9] = [
+/// cannot write from, a mount source linked or another user's, a restart of what waits, an
+/// update of a plugin cut off that could not be put back, and a backup of a service at a later
+/// release than the one that runs.
+pub const REFUSALS: [Code; 10] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -162,6 +163,7 @@ pub const REFUSALS: [Code; 9] = [
     crate::error::codes::life::PULL_THROTTLED,
     crate::error::codes::life::RESTART_UNMET,
     crate::error::codes::update::CUT_OFF,
+    crate::error::codes::restore::NEWER_DATA,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.
