@@ -594,6 +594,8 @@ fn a_reset_reverts_nothing_until_its_reading_is_answered() {
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        pending: true,
+        ..lemonfiber_core::model::ResetReport::default()
     };
 
     let stage = super::weighed(

@@ -8,15 +8,18 @@
 
 use crate::error::codes::stack::RESET_MOVED;
 use crate::error::{Diagnose, Problem, Remedy, State};
-use crate::model::{ResetReport, StackEdit, Unstopped};
+use crate::model::ResetReport;
 
 use super::Ctx;
 
 /// The parts a reset's offer is named over, in the order it is built.
-const OFFERED: [&str; 3] = [
+const OFFERED: [&str; 6] = [
     "the edits it reverts",
     "the connections it reverts",
-    "the parts it could not claim back",
+    "the connections it could not put back",
+    "the parts and services it stops",
+    "the files it writes",
+    "the guards it moves",
 ];
 
 /// Revert the stack to lemonfiber's state, or — until its offer is answered — preview what
@@ -31,66 +34,68 @@ pub(crate) async fn reset(
     ctx: &Ctx,
     agreement: Option<String>,
 ) -> Result<ResetReport, Box<Problem>> {
-    let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
-        reading(ctx, false).await?;
-    let standing = offer(&reverted, &reverted_connections, &not_put_back);
+    let (mut read, manifest) = reading(ctx, false).await?;
+    read.guards = crate::app::plugins::guarding::rehearsed(ctx, &manifest).await;
+    read.offer = offer(&read);
     let Some(answered) = agreement else {
-        return Ok(ResetReport {
-            rehearsed: false,
-            reverted,
-            reverted_connections,
-            not_put_back,
-            unstopped,
-            confirmed: false,
-            offer: standing,
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
-            unsettled: Vec::new(),
-        });
+        read.pending = read.would_change();
+        return Ok(read);
     };
-    let moved = crate::agreement::differs(&answered, &standing, &OFFERED);
+    let moved = crate::agreement::differs(&answered, &read.offer, &OFFERED);
     if !moved.is_empty() {
-        return Err(Box::new(reset_moved(&moved, &standing)));
+        return Err(Box::new(reset_moved(&moved, &read.offer)));
     }
-    let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
-        reading(ctx, true).await?;
+    let (done, manifest) = reading(ctx, true).await?;
     let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
     Ok(ResetReport {
-        rehearsed: false,
-        reverted,
-        reverted_connections,
-        not_put_back,
-        unstopped,
         confirmed: true,
-        offer: standing,
+        offer: read.offer,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         guards,
+        ..done
     })
 }
 
-/// The offer a reading of a reset makes: each edit it reverts, then each connection, then
-/// each part it could not claim back, with how it stands.
-fn offer(
-    reverted: &[StackEdit],
-    connections: &[String],
-    not_put_back: &[crate::seed::Wiring],
-) -> String {
-    let edits: Vec<&str> = reverted
+/// The offer `read`, a reading of a reset, makes: each edit it reverts, each connection it
+/// reverts, each it could not put back with how it stands, each part it stops with what is
+/// stopped with it, each file it writes and each guard it moves.
+fn offer(read: &ResetReport) -> String {
+    let edits: Vec<&str> = read
+        .reverted
         .iter()
         .flat_map(|edit| [edit.path.as_str(), edit.diff.as_str()])
         .collect();
-    let connections: Vec<&str> = connections.iter().map(String::as_str).collect();
-    let unput: Vec<&str> = not_put_back
+    let connections: Vec<&str> = read
+        .reverted_connections
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let unput: Vec<&str> = read
+        .not_put_back
         .iter()
         .flat_map(|wiring| [Some(wiring.connection.as_str()), standing(&wiring.state)])
         .flatten()
         .collect();
-    crate::agreement::parted(&[&edits, &connections, &unput])
+    let stops: Vec<&str> = read
+        .stops
+        .iter()
+        .flat_map(|stop| std::iter::once(&stop.part).chain(&stop.services))
+        .map(String::as_str)
+        .collect();
+    let writes: Vec<&str> = read.writes.iter().map(String::as_str).collect();
+    let guards: Vec<&str> = read
+        .guards
+        .iter()
+        .filter(|guard| guard.why.is_none())
+        .flat_map(|guard| [guard.plugin.as_str(), guard.service.as_str()])
+        .collect();
+    crate::agreement::parted(&[&edits, &connections, &unput, &stops, &writes, &guards])
 }
 
 /// How a connection a reset came to as `state` stands where the reset did not put it
 /// back, as its offer names it: failed, refused, skipped, unmatched, not granted, or a
 /// restart that left a sibling as it is. A connection it did put back stands as nothing.
-const fn standing(state: &crate::seed::State) -> Option<&'static str> {
+pub(crate) const fn standing(state: &crate::seed::State) -> Option<&'static str> {
     use crate::seed::State;
     match state {
         State::Failed { .. } => Some("failed"),
@@ -119,16 +124,12 @@ fn reset_moved(moved: &[&str], standing: &str) -> Problem {
     .in_state(State::Guided)
 }
 
-/// Each connection a reset reverts, each it could not put back, and each service a stop of
-/// a part it could not claim back left running.
-type Connections = (Vec<String>, Vec<crate::seed::Wiring>, Vec<Unstopped>);
-
 /// What a reset reverts, carried out where `confirm` and only read otherwise, and the
 /// stack it was read against.
 async fn reading(
     ctx: &Ctx,
     confirm: bool,
-) -> Result<(Vec<StackEdit>, Connections, lemonfiber_manifest::Manifest), Box<Problem>> {
+) -> Result<(ResetReport, lemonfiber_manifest::Manifest), Box<Problem>> {
     let record = super::targets::beside_env(ctx, crate::config::paths::MATERIALISED);
     let into = ctx.settings.stack_dir.as_deref();
 
@@ -167,6 +168,11 @@ async fn reading(
         super::project::materialised(ctx, &project.text, pass)
             .map_err(|failure| Box::new(failure.problem()))?,
     );
+    let writes = super::project::secrets_unwritten(ctx, &manifest, register.installed())
+        .map_err(|failure| Box::new(failure.problem()))?
+        .into_iter()
+        .map(|path| path.display().to_string())
+        .collect();
     if confirm {
         super::project::overlaid(ctx)?;
         super::project::secrets_written(ctx, &manifest, register.installed())
@@ -175,7 +181,7 @@ async fn reading(
 
     // The connections a drifted service value reverts — the download-client categories the
     // operator changed. Read-only unless confirmed, so a preview lists them without writing.
-    let (wirings, unstopped) = super::seed::reset_connections(ctx, confirm).await;
+    let (wirings, unstopped, stops) = super::seed::reset_connections(ctx, confirm).await;
     let (not_put_back, reverting): (Vec<_>, Vec<_>) = wirings
         .into_iter()
         .partition(|wiring| standing(&wiring.state).is_some());
@@ -185,8 +191,15 @@ async fn reading(
         .collect();
 
     Ok((
-        reverted,
-        (reverted_connections, not_put_back, unstopped),
+        ResetReport {
+            reverted,
+            reverted_connections,
+            not_put_back,
+            stops,
+            writes,
+            unstopped,
+            ..ResetReport::default()
+        },
         manifest,
     ))
 }

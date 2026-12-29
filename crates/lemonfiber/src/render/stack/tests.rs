@@ -1,50 +1,8 @@
 use super::*;
 use crate::render::fixtures::*;
 use lemonfiber_core::docker::{Condition, State};
-use lemonfiber_core::model::{LifecycleReport, ResetReport, StackEdit, StatusReport};
+use lemonfiber_core::model::{LifecycleReport, StackEdit, StatusReport};
 use lemonfiber_core::stack::closure::{Dropped, Vanished};
-
-#[test]
-fn a_reset_names_every_change_it_would_revert() {
-    let report = ResetReport {
-        rehearsed: false,
-        reverted: vec![StackEdit {
-            path: "compose.generated.yml".to_owned(),
-            diff: "-yours\n+ours\n".to_owned(),
-        }],
-        reverted_connections: vec!["sonarr → sabnzbd".to_owned()],
-        not_put_back: Vec::new(),
-        unstopped: Vec::new(),
-        offer: "00000000-00000000".to_owned(),
-        confirmed: false,
-        guards: Vec::new(),
-        unsettled: Vec::new(),
-    };
-    let text = reset(&report).text();
-    assert!(text.contains("would revert these 2 change(s)"));
-    assert!(text.contains("· sonarr → sabnzbd"));
-    assert!(text.contains("compose.generated.yml"));
-    assert!(text.contains("-yours"));
-    // Confirmed, it reports what it did rather than what it would do.
-    let done = ResetReport {
-        confirmed: true,
-        ..report
-    };
-    assert!(reset(&done).text().contains("Reverted 2 change(s)"));
-    // Nothing to revert is not an empty list.
-    let clean = ResetReport {
-        rehearsed: false,
-        reverted: Vec::new(),
-        reverted_connections: Vec::new(),
-        not_put_back: Vec::new(),
-        unstopped: Vec::new(),
-        offer: "00000000-00000000".to_owned(),
-        confirmed: false,
-        guards: Vec::new(),
-        unsettled: Vec::new(),
-    };
-    assert!(reset(&clean).text().contains("already lemonfiber's own"));
-}
 
 #[test]
 fn a_lifecycle_report_names_the_command_the_drops_and_the_edits_it_kept() {
@@ -648,41 +606,7 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
     assert!(!status(&report).text().contains("does not declare"));
 }
 
-#[test]
-fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
-    let report = ResetReport {
-        rehearsed: false,
-        reverted: Vec::new(),
-        reverted_connections: Vec::new(),
-        not_put_back: vec![wiring(
-            "Answering claimed",
-            lemonfiber_core::seed::State::Failed {
-                detail: "nothing says lemonfiber or somebody else holds answering".to_owned(),
-            },
-        )],
-        unstopped: vec![lemonfiber_core::model::Unstopped {
-            service: "answering".to_owned(),
-            because: "it would not stop".to_owned(),
-        }],
-        offer: "00000000-00000000-00000000".to_owned(),
-        confirmed: true,
-        guards: Vec::new(),
-        unsettled: Vec::new(),
-    };
-
-    let text = reset(&report).text();
-
-    assert!(!text.contains("Nothing to reset"), "{text}");
-    assert!(text.contains("Answering claimed"), "{text}");
-    assert!(
-        text.contains(
-            "LIFE-19: answering could not be claimed and is still running, since stopping it \
-             again failed: it would not stop"
-        ),
-        "{text}"
-    );
-}
-
+mod resetting;
 mod watching;
 
 #[test]

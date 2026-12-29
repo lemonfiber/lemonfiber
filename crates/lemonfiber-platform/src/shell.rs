@@ -195,27 +195,24 @@ fn spelled(words: &[&str], typed: &[Option<String>]) -> String {
     let mut said = String::new();
     let mut after_text = false;
     for (word, typed) in words.iter().zip(typed) {
-        match typed {
-            Some(typed) => {
-                said.push_str(match (said.is_empty(), after_text) {
-                    (true, _) => "",
-                    (false, true) => "\nthen ",
-                    (false, false) => " ",
-                });
-                said.push_str(typed);
-            }
-            None => {
-                said.push_str(match (said.is_empty(), after_text) {
-                    (true, _) => "",
-                    (false, true) => "\nthen ",
-                    (false, false) => ", then ",
-                });
-                said.push_str(BY_HAND);
-                said.push(' ');
-                said.push_str(NEXT_LINE);
-                said.push_str("\n    ");
-                said.push_str(&visible(word));
-            }
+        if let Some(typed) = typed {
+            said.push_str(match (said.is_empty(), after_text) {
+                (true, _) => "",
+                (false, true) => "\nthen ",
+                (false, false) => " ",
+            });
+            said.push_str(typed);
+        } else {
+            said.push_str(match (said.is_empty(), after_text) {
+                (true, _) => "",
+                (false, true) => "\nthen ",
+                (false, false) => ", then ",
+            });
+            said.push_str(BY_HAND);
+            said.push(' ');
+            said.push_str(NEXT_LINE);
+            said.push_str("\n    ");
+            said.push_str(&visible(word));
         }
         after_text = typed.is_none();
     }

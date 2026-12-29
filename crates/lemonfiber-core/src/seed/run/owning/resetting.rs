@@ -10,7 +10,7 @@ use super::{
 use crate::app::Ctx;
 use crate::baseline::Baseline;
 use crate::instant::Instant;
-use crate::model::Unstopped;
+use crate::model::ResetStop;
 use crate::plugin::Installed;
 use crate::ports::service::Owner;
 use crate::seed::run::restarting::Restarting;
@@ -20,16 +20,18 @@ use crate::wiring::Fillers;
 /// Claim back every part lemonfiber claimed that is open again, among the stack's
 /// services and `installed`'s — what a reset owes it — or, until `confirm`, say that it
 /// would, and each upstream a claim started again that left a sibling as it is; and each
-/// service a stop of a part it could not claim left running. `records`
+/// service a stop of a part it could not claim left running, and each part it stops, or
+/// until `confirm` would. `records`
 /// keeps each part found held by somebody lemonfiber is not as not held by lemonfiber.
 pub(in crate::seed::run) async fn put_back(
     ctx: &Ctx,
     (fillers, installed): (&Fillers, &[Installed]),
     (baseline, records, at): (&Baseline, &mut Baseline, Instant),
     confirm: bool,
-) -> (Vec<Wiring>, Vec<Unstopped>) {
+) -> crate::seed::run::PutBack {
     let left = Left::default();
     let mut wirings = Vec::new();
+    let mut stops = Vec::new();
     for (claimable, asked) in parts(ctx, fillers).await {
         let (id, name) = (claimable.part.id.as_str(), claimable.part.name.as_str());
         if baseline.expected(id, FIELD).is_none() {
@@ -43,6 +45,7 @@ pub(in crate::seed::run) async fn put_back(
                 wirings.push(unchecked(name, wiring));
                 continue;
             }
+            stops.push(stop(ctx, id, false));
             let why = not_known(name);
             let state = closed_unclaimed((ctx, &left), (id, confirm), why, wiring.state).await;
             record_not_ours(records, id, at);
@@ -59,7 +62,12 @@ pub(in crate::seed::run) async fn put_back(
             part: &asked,
             restarts: &restarted,
         };
-        let state = match super::held(&asked).await {
+        let owner = super::held(&asked).await;
+        let open = matches!(owner, Ok(Owner::Open));
+        if open || (!held && super::claiming::unheld(&owner).is_some()) {
+            stops.push(stop(ctx, restarted.restarting.upstream(), open));
+        }
+        let state = match owner {
             Ok(Owner::Ours) => {
                 record_ours(records, (id, installed_at), at);
                 continue;
@@ -91,7 +99,17 @@ pub(in crate::seed::run) async fn put_back(
     }
     let shut = left.into_inner().unwrap_or_default();
     wirings.extend(shut.held);
-    (wirings, shut.left)
+    (wirings, shut.left, stops)
+}
+
+/// The stop of `part` a reset makes, only where claiming it back does not hold where it is
+/// claimed first, with each service stopped with it.
+fn stop(ctx: &Ctx, part: &str, unless_claimed: bool) -> ResetStop {
+    ResetStop {
+        part: part.to_owned(),
+        services: crate::app::engine::first::accompanying(ctx, &[part.to_owned()]),
+        unless_claimed,
+    }
 }
 
 /// `records` keeping the part `id` as lemonfiber's at `at`, under the install of its plugin

@@ -1,6 +1,6 @@
 //! What a full reset reverts, or would.
 
-use lemonfiber_core::model::ResetReport;
+use lemonfiber_core::model::{ResetReport, ResetStop};
 use lemonfiber_platform::shell::word;
 
 use super::super::Lines;
@@ -19,33 +19,67 @@ pub(in crate::render) fn reset(report: &ResetReport) -> Lines {
     lines
 }
 
-/// The edits and connections a reset reverts, or would.
+/// The edits and connections a reset reverts, the parts it stops and the files it writes, or
+/// would; and where answering its offer would change something, the command that does.
 fn reverting(report: &ResetReport) -> Lines {
     let mut lines = Lines::default();
-    if report.reverted.is_empty() && report.reverted_connections.is_empty() {
-        if report.not_put_back.is_empty() {
-            lines.put("Nothing to reset — the stack is already lemonfiber's own.");
-        }
+    let count = report.reverted.len() + report.reverted_connections.len();
+    let nothing = count == 0 && report.stops.is_empty() && report.writes.is_empty();
+    if nothing && !report.pending {
+        lines.put(if report.not_put_back.is_empty() {
+            "Nothing to reset — the stack is already lemonfiber's own."
+        } else {
+            "Nothing a reset would change. What it could not put back:"
+        });
         return lines;
     }
-    let count = report.reverted.len() + report.reverted_connections.len();
-    if report.confirmed {
-        lines.put(format!("Reverted {count} change(s) to lemonfiber's state:"));
-    } else {
+    if report.pending {
         lines.put(format!(
-            "A reset would revert these {count} change(s) to lemonfiber's state — run \
-             `lemonfiber reset --offer {}` to do it:",
+            "A reset would change what follows — run `lemonfiber reset --offer {}` to do it.",
             word(&report.offer)
         ));
     }
-    // The service connections whose category drifted, named as they read in a seed report.
+    if count > 0 {
+        lines.put(if report.confirmed {
+            format!("Reverted {count} change(s) to lemonfiber's state:")
+        } else {
+            format!("It would revert these {count} change(s) to lemonfiber's state:")
+        });
+    }
     for connection in &report.reverted_connections {
         lines.put(format!("  · {connection}"));
     }
-    // The hand-edited stack files, each with the diff of what is lost.
     for edit in &report.reverted {
         lines.spaced(format!("  {}", edit.path));
         lines.block(&edit.diff);
     }
+    for stop in &report.stops {
+        lines.put(stopping(stop, report.confirmed));
+    }
+    for path in &report.writes {
+        lines.put(if report.confirmed {
+            format!("Wrote the secrets file {path}")
+        } else {
+            format!("It would write the secrets file {path}")
+        });
+    }
     lines
+}
+
+/// What a reset, `confirmed` or only read, says of `stop`.
+fn stopping(stop: &ResetStop, confirmed: bool) -> String {
+    let ResetStop {
+        part,
+        services,
+        unless_claimed,
+    } = stop;
+    let services = services.join(", ");
+    match (confirmed, unless_claimed) {
+        (false, false) => {
+            format!("It would stop {services}, because nothing says who holds {part}")
+        }
+        (false, true) => format!("It would stop {services}, where it cannot claim {part} back"),
+        (true, false) => format!("Told to stop: {services}, because nothing says who holds {part}"),
+        (true, true) => format!("Told to stop where {part} could not be claimed back: {services}"),
+    }
 }

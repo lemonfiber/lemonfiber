@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "pending": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "rehearsed": {
       "type": [
         "boolean"
@@ -42,6 +48,12 @@
       ],
       "required": true
     },
+    "stops": {
+      "type": [
+        "array[ref:ResetStop]"
+      ],
+      "required": false
+    },
     "unsettled": {
       "type": [
         "array[ref:Unsettled]"
@@ -51,6 +63,12 @@
     "unstopped": {
       "type": [
         "array[ref:Unstopped]"
+      ],
+      "required": false
+    },
+    "writes": {
+      "type": [
+        "array[string]"
       ],
       "required": false
     }

@@ -19,6 +19,8 @@ fn a_reset(confirmed: bool) -> ResetReport {
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        pending: !confirmed,
+        ..ResetReport::default()
     }
 }
 

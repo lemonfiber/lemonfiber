@@ -49,6 +49,7 @@ fn reset(confirmed: bool, not_put_back: Vec<Wiring>, unstopped: Vec<Unstopped>) 
         confirmed,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        ..ResetReport::default()
     }
 }
 
@@ -85,19 +86,25 @@ fn a_confirmed_reset_that_could_not_claim_a_part_back_fails() {
     assert_eq!(shown(settled(&Outcome::Reset(left))), shown(running()));
 }
 
+/// A reading waits for a yes only where one would change something, and otherwise fails over
+/// what no yes puts back.
 #[test]
-fn a_reading_of_a_reset_that_could_not_claim_a_part_back_asks_to_be_confirmed() {
+fn a_reading_of_a_reset_waits_for_a_yes_only_where_it_would_change_something() {
     for state in [
         failed(),
         SeedState::Refused {
             reason: "somebody else holds it".to_owned(),
         },
     ] {
-        let read = reset(false, vec![unclaimed(state)], Vec::new());
+        let settled_as = |pending: bool| {
+            let read = ResetReport {
+                pending,
+                ..reset(false, vec![unclaimed(state.clone())], Vec::new())
+            };
+            shown(settled(&Outcome::Reset(read)))
+        };
 
-        assert_eq!(
-            shown(settled(&Outcome::Reset(read))),
-            shown(ExitCode::from(VALIDATION))
-        );
+        assert_eq!(settled_as(true), shown(ExitCode::from(VALIDATION)));
+        assert_eq!(settled_as(false), shown(ExitCode::from(FAILURE)));
     }
 }

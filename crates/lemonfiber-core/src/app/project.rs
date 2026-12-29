@@ -70,7 +70,7 @@ pub(crate) use preparing::prepared;
 pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
-pub(crate) use secrets::written as secrets_written;
+pub(crate) use secrets::{unwritten as secrets_unwritten, written as secrets_written};
 pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 

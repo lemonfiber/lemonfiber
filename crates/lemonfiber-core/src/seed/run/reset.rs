@@ -9,22 +9,28 @@ use super::{
 
 use crate::instant::Instant;
 
+/// What putting connections back came to: each connection, each service a stop left running,
+/// and each part stopped, or that a yes would stop.
+pub(crate) type PutBack = (
+    Vec<crate::seed::Wiring>,
+    Vec<crate::model::Unstopped>,
+    Vec<crate::model::ResetStop>,
+);
+
 /// Revert every drifted service connection to lemonfiber's own — or, unconfirmed, report
 /// which would be. The connection side of a full reset: for each curator, a download-client
 /// category the operator changed is written back through the update op (on confirm) or
 /// only listed (on preview). Read-only until confirmed, so a preview changes nothing. Beside
-/// them, each service a stop of a part the reset could not claim left running.
-pub(crate) async fn reset_connections(
-    ctx: &Ctx,
-    confirm: bool,
-) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
+/// them, each service a stop of a part the reset could not claim left running, and each part
+/// it stops.
+pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> PutBack {
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-        return (Vec::new(), Vec::new());
+        return PutBack::default();
     };
     // A register that is there and will not read is a machine that cannot say what fills
     // its asks, and a reset that went on would put back connections to a guess.
     let Ok(register) = crate::app::plugins::read(ctx) else {
-        return (Vec::new(), Vec::new());
+        return PutBack::default();
     };
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let (fillers, held) = reading(ctx, &manifest, register.installed(), project.as_deref()).await;
@@ -58,7 +64,7 @@ pub(crate) async fn reset_connections(
             .await,
         );
     }
-    let (claimed, unstopped) = super::owning::put_back(
+    let (claimed, unstopped, stops) = super::owning::put_back(
         ctx,
         (&fillers, register.installed()),
         (&baseline, &mut records, at),
@@ -72,13 +78,14 @@ pub(crate) async fn reset_connections(
     (
         crate::app::engine::first::withheld::wirings(ctx, wirings),
         unstopped,
+        stops,
     )
 }
 
 /// One curator's side of a connection reset: on confirm, revert each drifted
-/// download-client category in place and report only the reverts that landed; on a
+/// download-client category in place and report each revert, landed or not; on a
 /// preview, read the clients and report which categories would be reverted, writing
-/// nothing.
+/// nothing. A service whose clients cannot be read is reported with each it was asked for.
 pub(super) async fn reset_curator_connections(
     client: &dyn crate::ports::service::Client,
     curator: &str,
@@ -107,16 +114,26 @@ pub(super) async fn reset_curator_connections(
             at,
         )
         .await;
-        // A reset writes only its reverts, so a wired connection here is a drifted value
-        // put back to lemonfiber's — the only outcome the report names.
         reverted
             .into_iter()
-            .filter(|wiring| matches!(wiring.state, crate::seed::State::Wired))
+            .filter(|wiring| {
+                matches!(wiring.state, crate::seed::State::Wired)
+                    || crate::app::reset::standing(&wiring.state).is_some()
+            })
             .collect()
-    } else if let Ok(existing) = client.download_clients().await {
-        preview_reverts(&existing, wanted, curator, baseline)
     } else {
-        Vec::new()
+        match client.download_clients().await {
+            Ok(existing) => preview_reverts(&existing, wanted, curator, baseline),
+            Err(failure) => wanted
+                .iter()
+                .map(|want| {
+                    crate::seed::Wiring::settled(
+                        format!("{} into {curator}", want.name),
+                        crate::seed::unreached(&failure),
+                    )
+                })
+                .collect(),
+        }
     }
 }
 

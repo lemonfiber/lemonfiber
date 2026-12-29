@@ -334,6 +334,17 @@ pub struct StackEdit {
     pub diff: String,
 }
 
+/// A part a reset stops because nothing says lemonfiber or somebody else holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ResetStop {
+    /// The part.
+    pub part: String,
+    /// Every service stopped, the part among them.
+    pub services: Vec<String>,
+    /// Whether the reset claims the part back first, and stops it only where that does not hold.
+    pub unless_claimed: bool,
+}
+
 /// What a full reset did, or — until it is confirmed — would do: the operator edits it
 /// reverts back to lemonfiber's own state, and whether it was carried out or only shown.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -344,12 +355,25 @@ pub struct ResetReport {
     /// The service connections whose drifted value was reverted to lemonfiber's — or,
     /// unconfirmed, would be — each named as it reads in a seed report.
     pub reverted_connections: Vec<String>,
-    /// Each connection the reset could not put back, and how it stands: a part it could not
+    /// Each connection the reset could not put back, and how it stands: one whose service
+    /// refused it or did not answer, a part it could not
     /// claim back, which a confirmed reset stops again with each service started with it, a
     /// part whose adapter does not offer to say who holds it, and a service a claim started
     /// again beside which a sibling the one gate holds was left as it is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_put_back: Vec<crate::seed::Wiring>,
+    /// Each part a reset stops because it cannot tell who holds it, with every service stopped
+    /// with it: what the yes covers, on a reading and once it is carried out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stops: Vec<ResetStop>,
+    /// Each file the reset writes beside the edits it reverts, by its path: a service's secrets
+    /// file that does not hold what lemonfiber would write there. What lemonfiber records of its
+    /// own acts is left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub writes: Vec<String>,
+    /// Whether answering this reading's offer would change anything: an edit or a connection
+    /// reverted, a part stopped, a file written or a guard moved. Never on a reset carried out.
+    pub pending: bool,
     /// Each service a stop of a part the reset could not claim back left running, with why;
     /// none where every such part was stopped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -373,4 +397,16 @@ pub struct ResetReport {
     /// Said in a field of its own so that a rehearsal is never told from the real run by
     /// its wording alone.
     pub rehearsed: bool,
+}
+
+impl ResetReport {
+    /// Whether answering this reading's offer would change anything.
+    #[must_use]
+    pub(crate) fn would_change(&self) -> bool {
+        !self.reverted.is_empty()
+            || !self.reverted_connections.is_empty()
+            || !self.stops.is_empty()
+            || !self.writes.is_empty()
+            || self.guards.iter().any(|guard| guard.why.is_none())
+    }
 }

@@ -29,6 +29,16 @@ fn recorded_as(name: &str, http: std::sync::Arc<Fake>, holder: &str) -> Machine 
     machine
 }
 
+/// The stop of the part with its adapter, only where claiming it back does not hold where
+/// `unless_claimed` says so.
+fn stop(unless_claimed: bool) -> crate::model::ResetStop {
+    crate::model::ResetStop {
+        part: "answering".to_owned(),
+        services: vec!["answering".to_owned(), super::ADAPTER.to_owned()],
+        unless_claimed,
+    }
+}
+
 /// What a reset of `machine` answering `agreement` came to.
 async fn reset(
     machine: &Machine,
@@ -115,6 +125,8 @@ async fn a_part_whose_adapter_does_not_offer_to_say_who_holds_it_is_not_said_put
                 if reason.contains("does not offer this"))),
         "{read:?}"
     );
+    assert!(read.pending, "{read:?}");
+    assert_eq!(read.stops, [stop(false)]);
     assert!(read.reverted_connections.is_empty(), "{read:?}");
     let confirmed = reset(&machine, Some(read.offer)).await;
     let Ok(report) = confirmed else {
@@ -122,6 +134,8 @@ async fn a_part_whose_adapter_does_not_offer_to_say_who_holds_it_is_not_said_put
     };
     assert!(report.confirmed);
     assert_eq!(report.not_put_back.len(), 1, "{report:?}");
+    assert_eq!(report.stops, [stop(false)]);
+    assert!(!report.pending);
     assert_eq!(asked_at(&http, CLAIM), 0);
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -140,6 +154,7 @@ async fn a_reset_that_claims_a_part_back_says_it_put_it_back() {
 
     assert!(read.not_put_back.is_empty(), "{read:?}");
     assert!(claimed_back(&read.reverted_connections), "{read:?}");
+    assert_eq!(read.stops, [stop(true)]);
     assert_eq!(asked_at(&http, CLAIM), 0);
     let confirmed = reset(&machine, Some(read.offer)).await;
     let Ok(report) = confirmed else {
@@ -148,6 +163,29 @@ async fn a_reset_that_claims_a_part_back_says_it_put_it_back() {
     assert!(report.not_put_back.is_empty(), "{report:?}");
     assert!(claimed_back(&report.reverted_connections), "{report:?}");
     assert_eq!(asked_at(&http, CLAIM), 1);
+    let seen = machine.runner.seen();
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+/// A part somebody else holds is named and stopped by no yes, and once nothing is left to
+/// write the reading waits for none.
+#[tokio::test(start_paused = true)]
+async fn a_reading_no_yes_would_change_anything_in_waits_for_none() {
+    let http = answering(&[], &["theirs"]);
+    let machine = recorded("resetting-settled", http.clone());
+    let Ok(first) = reset(&machine, None).await else {
+        unreachable!("a reading of a reset is made")
+    };
+    assert!(first.stops.is_empty(), "{first:?}");
+    assert!(reset(&machine, Some(first.offer)).await.is_ok());
+
+    let Ok(read) = reset(&machine, None).await else {
+        unreachable!("a reading of a reset is made")
+    };
+
+    assert!(read.writes.is_empty(), "{read:?}");
+    assert!(read.stops.is_empty(), "{read:?}");
+    assert_eq!(read.pending, !read.guards.is_empty(), "{read:?}");
     let seen = machine.runner.seen();
     assert!(!stopped_the_part(&seen), "{seen:?}");
 }

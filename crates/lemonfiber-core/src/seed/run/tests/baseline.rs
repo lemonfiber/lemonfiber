@@ -331,7 +331,7 @@ async fn a_reset_puts_back_nothing_in_a_curator_declared_unmanaged() {
     );
     context.settings.unmanaged = vec![("sonarr".to_owned(), "mine to run".to_owned())];
 
-    let (put_back, _) = super::super::reset_connections(&context, true).await;
+    let (put_back, ..) = super::super::reset_connections(&context, true).await;
 
     assert!(
         !put_back
@@ -459,9 +459,7 @@ async fn a_reset_preview_names_a_client_whose_category_the_operator_changed() {
 }
 
 #[tokio::test]
-async fn a_reset_preview_reads_nothing_where_the_client_list_cannot_be_read() {
-    // The service will not answer its client list, so the preview has nothing to
-    // compare against and reports nothing rather than guessing.
+async fn a_reset_says_which_connections_it_could_not_read_where_the_client_list_cannot_be_read() {
     let dir = lemonfiber_fixtures::scratch::Scratch::named("reset-silent");
     let _ = std::fs::remove_dir_all(&dir);
     let ctx = reset_ctx(
@@ -469,10 +467,17 @@ async fn a_reset_preview_reads_nothing_where_the_client_list_cannot_be_read() {
         true,
         clients_answering(crate::test_support::curators::unavailable()),
     );
-    assert!(super::super::reset_connections(&ctx, false)
-        .await
-        .0
-        .is_empty());
+
+    for confirm in [false, true] {
+        let read = super::super::reset_connections(&ctx, confirm).await.0;
+        let torrent = read
+            .iter()
+            .find(|wiring| wiring.connection == "qBittorrent into Sonarr");
+        assert!(
+            torrent.is_some_and(|wiring| crate::app::reset::standing(&wiring.state).is_some()),
+            "{confirm}: {read:?}"
+        );
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -621,4 +626,42 @@ fn a_curator_wants_no_root_folder_for_a_media_type_outside_the_vocabulary() {
     ]);
 
     assert_eq!(wanted, vec![root("tv")]);
+}
+
+/// A revert the service refuses is told beside the rest rather than dropped.
+#[tokio::test]
+async fn a_revert_the_service_refuses_is_reported() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::named("reset-refused");
+    let _ = std::fs::remove_dir_all(&dir);
+    let held = crate::test_support::curators::answered(&[held_as_shows("2", "gluetun", 8081)]);
+    let refused = Answer::served(
+        500,
+        crate::ports::http::PROBLEM,
+        r#"{"type":"refused","detail":"the category is not one it knows"}"#,
+    );
+    let ctx = reset_ctx(
+        &dir,
+        true,
+        seeding_curated(vec![
+            (curated("download_clients"), held),
+            (curated("update_download_client"), refused),
+        ]),
+    );
+    let _ = crate::config::store::write(
+        &dir.join("baseline.json"),
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+    );
+
+    let confirmed = super::super::reset_connections(&ctx, true).await.0;
+
+    let torrent = confirmed
+        .iter()
+        .find(|wiring| wiring.connection == "qBittorrent into Sonarr")
+        .map(|wiring| &wiring.state);
+    assert!(
+        matches!(torrent, Some(crate::seed::State::Failed { detail })
+            if detail.contains("the category is not one it knows")),
+        "{confirmed:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

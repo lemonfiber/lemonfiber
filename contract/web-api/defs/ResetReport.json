@@ -15,7 +15,7 @@
       }
     },
     "not_put_back": {
-      "description": "Each connection the reset could not put back, and how it stands: a part it could not\nclaim back, which a confirmed reset stops again with each service started with it, a\npart whose adapter does not offer to say who holds it, and a service a claim started\nagain beside which a sibling the one gate holds was left as it is.",
+      "description": "Each connection the reset could not put back, and how it stands: one whose service\nrefused it or did not answer, a part it could not\nclaim back, which a confirmed reset stops again with each service started with it, a\npart whose adapter does not offer to say who holds it, and a service a claim started\nagain beside which a sibling the one gate holds was left as it is.",
       "type": "array",
       "items": {
         "$ref": "Wiring.json"
@@ -24,6 +24,10 @@
     "offer": {
       "description": "The name of this reading, which the reset takes as its yes.",
       "type": "string"
+    },
+    "pending": {
+      "description": "Whether answering this reading's offer would change anything: an edit or a connection\nreverted, a part stopped, a file written or a guard moved. Never on a reset carried out.",
+      "type": "boolean"
     },
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
@@ -43,6 +47,13 @@
         "type": "string"
       }
     },
+    "stops": {
+      "description": "Each part a reset stops because it cannot tell who holds it, with every service stopped\nwith it: what the yes covers, on a reading and once it is carried out.",
+      "type": "array",
+      "items": {
+        "$ref": "ResetStop.json"
+      }
+    },
     "unsettled": {
       "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
       "type": "array",
@@ -56,11 +67,19 @@
       "items": {
         "$ref": "Unstopped.json"
       }
+    },
+    "writes": {
+      "description": "Each file the reset writes beside the edits it reverts, by its path: a service's secrets\nfile that does not hold what lemonfiber would write there. What lemonfiber records of its\nown acts is left out.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [
     "reverted",
     "reverted_connections",
+    "pending",
     "confirmed",
     "offer",
     "rehearsed"

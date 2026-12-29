@@ -309,3 +309,34 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
     );
     assert_eq!(standing_back, [None, None]);
 }
+
+/// Each secrets file a reset would write is in the reading and in the offer it makes, and is
+/// written by the reset that answers it.
+#[tokio::test]
+async fn a_reading_names_each_secrets_file_a_reset_writes() {
+    let (into, env) = scratch("writes");
+    let _ = confirmed(&carried(&into, &env)).await;
+    let before = reset(&carried(&into, &env), None).await.unwrap_or_default();
+    assert!(before.writes.is_empty(), "{before:?}");
+    let ctx = carried(&into, &env);
+    let file = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.secrets_files())
+        .and_then(|at| std::fs::read_dir(at).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| unreachable!("a reset wrote the secrets files"));
+    let held = std::fs::read_to_string(&file).unwrap_or_default();
+    assert!(std::fs::write(&file, "CHANGED=1\n").is_ok());
+
+    let read = reset(&carried(&into, &env), None).await.unwrap_or_default();
+
+    assert_eq!(read.writes, [file.display().to_string()]);
+    assert!(read.pending);
+    assert_ne!(read.offer, before.offer);
+    let done = reset(&carried(&into, &env), Some(read.offer)).await;
+    assert_eq!(done.map(|done| done.writes).ok(), Some(read.writes));
+    assert_eq!(std::fs::read_to_string(&file).ok(), Some(held));
+}

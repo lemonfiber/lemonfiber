@@ -364,7 +364,7 @@ async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>
 
 /// `parts`, and each service of what is installed declared `with` one of them; `parts`
 /// alone where what is installed cannot be read.
-fn accompanying(ctx: &Ctx, parts: &[String]) -> Vec<String> {
+pub(crate) fn accompanying(ctx: &Ctx, parts: &[String]) -> Vec<String> {
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();

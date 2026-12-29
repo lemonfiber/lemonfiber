@@ -393,31 +393,25 @@ pub(crate) fn seed_exit(report: &lemonfiber_core::seed::Report) -> ExitCode {
     }
 }
 
-/// The exit code a reset earns. A reset without an offer that found edits to revert
-/// only previewed them — like a held quality choice, it needs the operator's say-so, so
-/// a script sees a non-zero result to act on. Both an edited stack file and a drifted
-/// connection are pending reverts, and so is a part it could not claim back, so any one
-/// left unconfirmed is a non-zero result.
+/// The exit code a reset earns. A reading whose offer would change something waits for the
+/// operator's say-so, so a script sees a non-zero result to act on. One that names only what
+/// no yes would put back fails as the reset would.
 /// A confirmed reset that left a part it could not claim back running fails as that
 /// refusal does, and one that could not put a connection back fails. Confirmed, with
 /// everything put back, or with nothing to revert, it succeeded.
 pub(crate) fn reset_exit(report: &ResetReport) -> ExitCode {
-    let pending = !report.reverted.is_empty()
-        || !report.reverted_connections.is_empty()
-        || !report.not_put_back.is_empty();
     if report.confirmed && !report.unstopped.is_empty() {
         return ExitCode::from(
             lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_RUNNING)
                 .exit(),
         );
     }
-    if report.confirmed && (!report.not_put_back.is_empty() || !report.unsettled.is_empty()) {
-        return ExitCode::from(FAILURE);
-    }
-    if !report.confirmed && pending {
+    if report.pending {
         ExitCode::from(VALIDATION)
-    } else {
+    } else if report.not_put_back.is_empty() && report.unsettled.is_empty() {
         ExitCode::SUCCESS
+    } else {
+        ExitCode::from(FAILURE)
     }
 }
 
