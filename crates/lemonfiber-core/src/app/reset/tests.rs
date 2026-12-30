@@ -384,3 +384,27 @@ async fn a_reading_names_each_secrets_file_a_reset_writes() {
     assert_eq!(done.map(|done| done.writes).ok(), Some(read.writes));
     assert_eq!(std::fs::read_to_string(&file).ok(), Some(held));
 }
+
+/// The offer names each part a reset stops and every service stopped with it, so a yes given
+/// before another service came to stop with the part is answered as moved.
+#[test]
+fn the_offer_of_a_reset_names_every_service_it_stops() {
+    let offered = |services: &[&str]| {
+        super::offer(&crate::model::ResetReport {
+            stops: vec![crate::model::ResetStop {
+                part: "answering".to_owned(),
+                services: services.iter().map(|one| (*one).to_owned()).collect(),
+                unless_claimed: false,
+            }],
+            ..crate::model::ResetReport::default()
+        })
+    };
+    let read = offered(&["answering"]);
+    let now = offered(&["answering", "answering-adapter"]);
+
+    assert_eq!(
+        crate::agreement::differs(&read, &now, &super::OFFERED),
+        ["the parts and services it stops"]
+    );
+    assert_eq!(read, offered(&["answering"]));
+}
