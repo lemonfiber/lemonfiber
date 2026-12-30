@@ -10,7 +10,7 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::super::{journalled, record_of};
 use super::cut_off::{stuck, untold};
-use super::keeping::{archived, database, held, kept, machine, root, updated, EARLIER};
+use super::keeping::{archived, database, held, kept, machine, updated, EARLIER};
 use crate::app::fixtures::{archiving, FakeArchive};
 use crate::app::plugins::aside;
 use crate::app::restore::{Consent, Kept, Restoration};
@@ -147,6 +147,8 @@ async fn a_restore_that_does_not_land_leaves_what_was_kept_where_it_is() {
 #[tokio::test(start_paused = true)]
 async fn what_a_whole_restore_cannot_move_away_is_said() {
     use std::os::unix::fs::PermissionsExt as _;
+
+    use super::keeping::root;
 
     let (ctx, archive) = stopped(stuck("restored-unmoved").await, |_| ());
     let mode =
