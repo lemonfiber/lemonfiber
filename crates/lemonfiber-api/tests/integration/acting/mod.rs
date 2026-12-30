@@ -148,11 +148,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         kind: takes(TAKES_WISH).then(|| WISHED_KIND.to_owned()),
         unit: None,
         found: takes(TAKES_WISH).then(|| FOUND.to_owned()),
-        seasons: if takes(TAKES_WISH) {
-            vec![SEASON]
-        } else {
-            Vec::new()
-        },
+        seasons: takes(TAKES_WISH).then_some(SEASON).into_iter().collect(),
         // Left as the plainer of the two answers; the sweep gives the other.
         ended: None,
         // Each names a request of its own beside the channel, the browser or the title
@@ -170,7 +166,6 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         forget: None,
         household_address: None,
         certificate: None,
-        // An errand of its own beside the offer, so the sweep gives it.
         agree_start_over: None,
         folder_there: takes(TAKES_FOLDER).then(|| "/media".to_owned()),
         server_password: takes(TAKES_SERVER_PASSWORD).then(|| Handed("a password".to_owned())),
