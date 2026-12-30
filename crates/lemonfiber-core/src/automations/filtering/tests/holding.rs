@@ -101,6 +101,22 @@ fn a_name_or_a_text_no_surface_shows_whole_is_refused_and_names_drawn_alike_are_
 }
 
 #[test]
+fn a_name_whose_letters_are_composed_another_way_is_the_same_name() {
+    let ctx = machine("filters-composed");
+    let held = holding(Vec::new());
+    assert!(saved(&ctx, &drafted("\u{e9}t\u{e9}"), None, Some(&held)).is_ok());
+    assert_eq!(
+        refusal(saved(
+            &ctx,
+            &drafted("e\u{301}te\u{301}"),
+            None,
+            Some(&held)
+        )),
+        Some((announce::FILTER_NAME_TAKEN, Some("name".to_owned())))
+    );
+}
+
+#[test]
 fn every_list_and_every_text_of_a_filter_has_an_end() {
     let ctx = machine("filters-bounded");
     let held = holding(Vec::new());
@@ -142,13 +158,12 @@ fn every_list_and_every_text_of_a_filter_has_an_end() {
             Some((announce::BAD_FILTER, Some(field.to_owned())))
         );
     }
-    let env = ctx.settings.env_file.clone().unwrap_or_default();
     for at in 0..200 {
         let rule = AnnounceRule {
             id: at.to_string(),
             ..crate::test_support::an_announce_rule(&format!("filter {at}"))
         };
-        assert!(refiltered(&env, &rule.id, Some(&rule), None).is_ok());
+        kept_as(&ctx, &rule);
     }
     assert_eq!(
         refusal(saved(&ctx, &drafted("films"), None, Some(&held))),

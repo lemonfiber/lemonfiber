@@ -309,11 +309,9 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
         }
         Action::PushEndpoint { name } => Ok(Step::BeyondReach(format!("the push endpoint {name}"))),
         Action::LetIn { member } => Ok(Step::BeyondReach(format!("the device {member} let in"))),
-        Action::Refilter { id, value, left } => {
-            crate::automations::refiltered(env_file, id, value.as_deref(), left.as_deref())
-                .map_err(Fault::Store)
-                .map(|name| name.map_or(Step::Done, Step::TheirsNow))
-        }
+        // A filter goes back with its own entry in the journal, by the reversal that puts back
+        // a named run.
+        Action::Refilter { .. } => Ok(Step::BeyondReach("an announce filter".to_owned())),
         Action::LeaveCleaned { path } => Ok(Step::BeyondReach(format!(
             "the file {path} library cleanup deleted"
         ))),

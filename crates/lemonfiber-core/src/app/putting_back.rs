@@ -27,7 +27,7 @@ use super::Ctx;
 
 // What a reversal that cannot go ahead says, and why.
 mod refused;
-use refused::{nowhere_to_look, unread};
+use refused::{cannot_succeed, nowhere_to_look, unread};
 #[cfg(test)]
 mod tests;
 
@@ -234,7 +234,7 @@ async fn named(
     let (paths, stack) = laid_out(ctx)?;
     let journal = super::recover::journal_at(&paths.journal())
         .map_err(|failure| Box::new(failure.problem()))?;
-    let changes = journal.changes();
+    let changes = &crate::automations::with_owed(ctx, journal.changes());
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
     let run: Vec<&Change> = together(changes, &operation, at);
@@ -399,7 +399,7 @@ async fn carried_out(
             returned.failed.iter().all(|(copy, _)| copy != kept)
         })
         .collect();
-    let put = put_back(ctx, (paths, stack), run, (&undos, deletes), leaving).await;
+    let put = put_back(ctx, (paths, stack), (run, at), (&undos, deletes), leaving).await;
     let left_out = |undo: &Undo| {
         matches!(&undo.action,
         crate::journal::Action::Resettle { name, .. }
@@ -418,7 +418,8 @@ async fn carried_out(
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and
 /// what did not, what became of the files `deletes` names, and each service whose secrets
-/// file was written.
+/// file was written. The announce filters go first, as one change that journals itself, so a
+/// run ending after it leaves none put back unrecorded.
 ///
 /// # Errors
 ///
@@ -426,15 +427,23 @@ async fn carried_out(
 async fn put_back(
     ctx: &Ctx,
     (paths, stack): (&crate::config::paths::Paths, &std::path::Path),
-    run: &[&Change],
+    (run, named): (&[&Change], &str),
     (undos, deletes): (&[Undo], Vec<Deleting>),
     leaving: Option<&str>,
 ) -> Result<(Reversal, Vec<String>), Box<Problem>> {
+    let stamp = ctx.stamp();
+    crate::automations::refiltered(ctx, run, stamp, &|target, why| {
+        cannot_succeed(named, target, why)
+    })?;
+    let (refiltered, undos): (Vec<Undo>, Vec<Undo>) = undos
+        .iter()
+        .cloned()
+        .partition(|undo| matches!(undo.action, crate::journal::Action::Refilter { .. }));
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
-    let reached = super::recover::reconfigured(ctx, undos, &manifest).await;
+    let reached = super::recover::reconfigured(ctx, &undos, &manifest).await;
     let deletes = deleting::settled(ctx, deletes, &reached.put_back).await;
     // A key goes back through the keys themselves, where the clock and the narrator a
     // revoke is heard through are; everything else on this machine goes back on disk.
@@ -470,6 +479,7 @@ async fn put_back(
     let reversed: Vec<Undo> = reached
         .put_back
         .iter()
+        .chain(refiltered.iter())
         .chain(revoking.iter())
         .chain(carried.done.iter())
         .chain(ran.iter())
@@ -480,8 +490,8 @@ async fn put_back(
     // Recorded before the report is built, so a reversal that is reported is a reversal
     // that is in the record. The changes it writes are the inverse of the ones it put
     // back, which is what makes this run answerable to the same command.
-    let mut record = recording(run, &reversed, ctx.stamp());
-    record.extend(deleted(&deletes, ctx.stamp()));
+    let mut record = recording(run, &reversed, stamp);
+    record.extend(deleted(&deletes, stamp));
     super::recover::journalled(&paths.journal(), &record)
         .map_err(|failure| Box::new(super::recover::unrecorded("The reversal", &failure)))?;
 

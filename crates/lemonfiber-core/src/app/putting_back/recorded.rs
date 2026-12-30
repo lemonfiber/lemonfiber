@@ -153,18 +153,9 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             service: service.clone(),
             running: !running,
         }),
-        Kind::Filtered {
-            id,
-            previous,
-            current,
-            ..
-        } => Some(Kind::Filtered {
-            id: id.clone(),
-            previous: current.clone(),
-            current: previous.clone(),
-            revision: None,
-        }),
-        Kind::Set { .. }
+        // A filter put back is journalled by the change that puts it back.
+        Kind::Filtered { .. }
+        | Kind::Set { .. }
         | Kind::Configured { .. }
         | Kind::Setting { .. }
         | Kind::Secret { .. }

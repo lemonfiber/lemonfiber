@@ -33,7 +33,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
     };
     let journal = super::recover::journal_at(&paths.journal())
         .map_err(|failure| Box::new(crate::error::Diagnose::problem(&failure)))?;
-    let changes = journal.changes();
+    let changes = &crate::automations::with_owed(ctx, journal.changes());
 
     // What the environment file holds now, for the drift question. Read once: asking per
     // change would read the same file as many times as there are entries.

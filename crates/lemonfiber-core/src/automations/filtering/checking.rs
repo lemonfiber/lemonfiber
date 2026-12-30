@@ -1,5 +1,7 @@
 //! What a filter is refused for, before anything of it is kept.
 
+use icu_normalizer::ComposingNormalizerBorrowed;
+
 use crate::error::codes::announce::{
     ALREADY_TAKEN_OVER, BAD_FILTER, BAD_LIMIT, FILTER_CHANGED, FILTER_NAME_TAKEN, NOT_OURS,
     NO_FILTER_LIMIT, NO_SUCH_DESTINATION, NO_SUCH_FILTER, NO_SUCH_TRACKER, WATCHER_UNANSWERED,
@@ -62,10 +64,15 @@ pub(super) fn per_word(per: CapPer) -> String {
         .unwrap_or_default()
 }
 
-/// `text` as a surface draws it: without what draws nothing, and every run of space one.
+/// `text` as a surface draws it: without what draws nothing, every run of space one, and each
+/// letter written the one way its marks compose to.
 fn drawn(text: &str) -> String {
     let shown: String = text.chars().filter(|letter| !hidden(*letter)).collect();
-    shown.split_whitespace().collect::<Vec<_>>().join(" ")
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(&shown)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Whether `letter` is one no surface shows as it is.
@@ -253,6 +260,32 @@ pub(super) fn room(filters: &Filters) -> Result<(), Box<Problem>> {
     Err(refused(BAD_FILTER, why))
 }
 
+/// Whether `rule` was made from the filter the watcher holds as `original`.
+fn made_from(rule: &AnnounceRule, original: &str) -> bool {
+    let from = rule.original.as_ref();
+    from.is_some_and(|from| from.id == original)
+}
+
+/// Why `filters` cannot stand together, or none where they can: two are drawn alike, or two
+/// were made from one original.
+pub(super) fn clash(filters: &Filters) -> Option<String> {
+    let rules: Vec<&AnnounceRule> = filters.iter().map(|kept| &kept.rule).collect();
+    rules.iter().enumerate().find_map(|(at, rule)| {
+        rules.iter().skip(at + 1).find_map(|other| {
+            if same(&rule.name, &other.name) {
+                return Some(format!("it would leave two filters named {}", rule.name));
+            }
+            let original = rule.original.as_ref()?;
+            made_from(other, &original.id).then(|| {
+                format!(
+                    "it would leave two filters made from {}, {} and {}",
+                    original.name, rule.name, other.name
+                )
+            })
+        })
+    })
+}
+
 /// Refuse to make a second filter from the one the watcher holds as `original`.
 ///
 /// # Errors
@@ -261,10 +294,7 @@ pub(super) fn room(filters: &Filters) -> Result<(), Box<Problem>> {
 pub(super) fn untaken(filters: &Filters, original: &str) -> Result<(), Box<Problem>> {
     filters
         .iter()
-        .find(|kept| {
-            let from = kept.rule.original.as_ref();
-            from.is_some_and(|from| from.id == original)
-        })
+        .find(|kept| made_from(&kept.rule, original))
         .map_or(Ok(()), |kept| {
             let why = format!("the filter {} was made from it", kept.rule.name);
             Err(refused(ALREADY_TAKEN_OVER, why))

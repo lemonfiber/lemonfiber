@@ -1,4 +1,9 @@
+use std::time::Duration;
+
 use super::*;
+
+/// How long a second caller is given to change what a first one is changing.
+const SECOND_CALLER: Duration = Duration::from_secs(1);
 
 #[test]
 fn a_change_the_journal_does_not_take_is_taken_back_and_made_again_is_journalled() {
@@ -23,7 +28,7 @@ fn a_change_whose_run_ended_before_its_journal_entry_is_journalled_by_what_comes
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
         .map(|mut record| {
             if let Some(fields) = record.as_object_mut() {
-                fields.insert("owed".to_owned(), json!(made.first()));
+                fields.insert("owed".to_owned(), json!(made));
             }
             record.to_string()
         })
@@ -41,40 +46,71 @@ fn a_change_whose_run_ended_before_its_journal_entry_is_journalled_by_what_comes
 }
 
 #[test]
-fn two_callers_changing_one_filter_at_once_are_each_answered_with_what_they_left() {
+fn a_caller_changing_a_filter_waits_for_the_one_changing_it_and_each_is_answered_its_own() {
     let ctx = machine("filters-at-once");
     let held = holding(Vec::new());
     assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
     let id = named(&ctx, "films").id;
-    let switching = |enabled: bool| {
-        let one = Named {
-            id: id.clone(),
-            revision: None,
-        };
-        (0..20)
-            .filter_map(|_| switched(&ctx, &one, enabled, Some(&held)).ok())
-            .map(|(revision, _)| (enabled, revision))
-            .collect::<Vec<_>>()
-    };
-    let answered = std::thread::scope(|scope| {
-        let on = scope.spawn(|| switching(true));
-        let off = scope.spawn(|| switching(false));
-        [on.join(), off.join()]
+    let (told, hears) = std::sync::mpsc::channel();
+    let mut waited = false;
+    let (first, second) = std::thread::scope(|scope| {
+        let mut later = None;
+        let first = changed(&ctx, &id, false, &mut |filters| {
+            let mut rule = filters.find(&id).map(|kept| kept.rule.clone());
+            let one = Named {
+                id: id.clone(),
+                revision: None,
+            };
+            let (told, ctx) = (told.clone(), &ctx);
+            later = Some(scope.spawn(move || {
+                let came_to = switched(ctx, &one, false, None);
+                let _ = told.send(());
+                came_to
+            }));
+            waited = hears.recv_timeout(SECOND_CALLER).is_err();
+            if let Some(rule) = rule.as_mut() {
+                rule.priority = 7;
+            }
+            Ok(rule)
+        });
+        (first.ok(), later.and_then(|later| later.join().ok()))
     });
-    let left: Vec<(bool, Option<String>)> = journal(&ctx)
+    assert!(waited, "the second caller changed it under the first");
+    let left: Vec<(i32, bool, Option<String>)> = journal(&ctx)
         .into_iter()
         .filter_map(|change| match change.kind {
             Kind::Filtered {
                 current: Some(rule),
                 revision,
                 ..
-            } => Some((rule.enabled, revision)),
+            } => Some((rule.priority, rule.enabled, revision)),
             _ => None,
         })
+        .skip(1)
         .collect();
-    let answered: Vec<_> = answered.into_iter().flatten().flatten().collect();
-    assert_eq!(answered.len(), 40);
-    assert!(answered.iter().all(|one| left.contains(one)));
+    let second = second.and_then(Result::ok).map(|(revision, _)| revision);
+    assert_eq!(
+        left,
+        [(7, true, first.flatten()), (7, false, second.flatten())]
+    );
+}
+
+#[test]
+fn a_change_the_journal_does_not_hold_yet_is_in_the_history_and_can_be_undone() {
+    let ctx = machine("filters-owed-read");
+    let held = holding(Vec::new());
+    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
+    let made = journal(&ctx);
+    let mut filters = kept(&ctx).unwrap_or_default();
+    filters.owe(made.clone());
+    assert!(crate::app::record::keep(Some(&kept_at(&ctx)), &filters).is_ok());
+    assert!(std::fs::remove_file(journal_of(&ctx)).is_ok());
+
+    let read = crate::app::history::history(&ctx).map(|read| read.changes.len());
+    assert_eq!(read.ok(), Some(1));
+    assert_eq!(crate::automations::with_owed(&ctx, &made), made);
+    assert!(std::fs::write(kept_at(&ctx), "{").is_ok());
+    assert!(crate::automations::with_owed(&ctx, &[]).is_empty());
 }
 
 #[test]
@@ -108,27 +144,6 @@ fn a_filter_with_nowhere_to_keep_it_or_its_journal_is_not_kept() {
 }
 
 #[test]
-fn a_record_of_the_filters_that_cannot_be_read_is_not_written_over_by_an_undo() {
-    let ctx = machine("filters-damaged");
-    let env = ctx.settings.env_file.clone().unwrap_or_default();
-    let at = env.with_file_name(crate::config::paths::ANNOUNCE_FILTERS);
-    assert!(std::fs::write(&at, "{").is_ok());
-    assert!(refiltered(&env, "a", None, None).is_err());
-    assert_eq!(std::fs::read_to_string(&at).ok().as_deref(), Some("{"));
-    assert!(std::fs::remove_file(&at).is_ok());
-    assert!(std::fs::create_dir(&at).is_ok());
-    assert!(refiltered(&env, "a", None, None).is_err());
-}
-
-#[test]
-fn an_undo_that_cannot_hold_the_record_puts_nothing_back() {
-    let ctx = machine("filters-unheld");
-    let file = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(std::fs::write(&file, "").is_ok());
-    assert!(refiltered(&file.join(".env"), "a", None, None).is_err());
-}
-
-#[test]
 fn a_record_or_a_journal_that_cannot_be_held_takes_no_change() {
     let held = holding(Vec::new());
     let mut unheld = machine("filters-record-unheld");
@@ -148,7 +163,7 @@ fn a_change_still_owed_to_a_journal_that_cannot_be_read_lets_no_other_be_made() 
     assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
     let record = std::fs::read_to_string(kept_at(&ctx)).unwrap_or_default();
     let entry = journal_entry();
-    let owed = record.replacen('{', &format!("{{\"owed\":{},", json!(entry.first())), 1);
+    let owed = record.replacen('{', &format!("{{\"owed\":{},", json!(entry)), 1);
     assert!(std::fs::write(kept_at(&ctx), &owed).is_ok());
     assert!(std::fs::remove_file(journal_of(&ctx)).is_ok());
     assert!(std::fs::create_dir(journal_of(&ctx)).is_ok());

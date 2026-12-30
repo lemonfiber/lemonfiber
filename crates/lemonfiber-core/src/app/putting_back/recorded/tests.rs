@@ -157,16 +157,15 @@ fn a_restart_put_back_records_nothing() {
 }
 
 #[test]
-fn putting_an_announce_filter_back_is_recorded_the_other_way_round() {
+fn an_announce_filter_put_back_is_recorded_by_what_puts_it_back() {
     let rule = || Some(Box::new(crate::test_support::an_announce_rule("films")));
-    let filtered = |previous, current| Kind::Filtered {
-        id: "a".to_owned(),
-        previous,
-        current,
-        revision: None,
-    };
     assert_eq!(
-        inverted(&filtered(None, rule())),
-        Some(filtered(rule(), None))
+        inverted(&Kind::Filtered {
+            id: "a".to_owned(),
+            previous: None,
+            current: rule(),
+            revision: None,
+        }),
+        None
     );
 }

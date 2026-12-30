@@ -13,14 +13,17 @@ mod undoing;
 use crate::app::Ctx;
 use crate::error::codes::announce;
 use crate::error::Problem;
+use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::ports::service::{AnnounceChoices, AnnounceOriginal, AnnounceRule, AnnounceWants};
 
 pub(crate) use command::commanded;
 pub use command::{Condition, FilterAction, FilterChange, Wanting, Which};
-pub(crate) use store::refiltered;
+#[cfg(test)]
+pub(crate) use store::kept_as;
+pub(crate) use store::with_owed;
 use store::Filters;
-pub(crate) use undoing::unfilterable;
+pub(crate) use undoing::{refiltered, unfilterable};
 
 /// The operation the journal names a change to a filter by.
 pub(crate) const OPERATION: &str = "announce filters";
@@ -265,15 +268,19 @@ fn changed(
         let current = decide(filters)?;
         let (previous, left) = filters.settle(id, current.clone());
         revision.clone_from(&left);
-        Ok((previous != current).then(|| entry(ctx, id, previous, current, left)))
+        Ok(if previous == current {
+            Vec::new()
+        } else {
+            vec![entry((ctx.stamp(), OPERATION), id, previous, current, left)]
+        })
     })?;
     Ok(revision)
 }
 
-/// The journal's entry of the filter `id` going from `previous` to `current`, leaving it at
-/// `revision`.
+/// The journal's entry of the filter `id` going from `previous` to `current`, `at` that moment
+/// by `operation`, leaving it at `revision`.
 fn entry(
-    ctx: &Ctx,
+    (at, operation): (Instant, &str),
     id: &str,
     previous: Option<AnnounceRule>,
     current: Option<AnnounceRule>,
@@ -285,8 +292,8 @@ fn entry(
         .map_or(id, |rule| rule.name.as_str())
         .to_owned();
     Change {
-        at: ctx.stamp(),
-        operation: OPERATION.to_owned(),
+        at,
+        operation: operation.to_owned(),
         target,
         kind: Kind::Filtered {
             id: id.to_owned(),
