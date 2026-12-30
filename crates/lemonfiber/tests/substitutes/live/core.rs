@@ -62,6 +62,16 @@ impl Drop for Core {
     }
 }
 
+/// A run of it that goes on until this is dropped.
+pub struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// What one run of it said, debugged as it is printed.
 pub struct Ran {
     /// Whether it exited zero.
@@ -280,7 +290,7 @@ impl Core {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .spawn()
-            .map(|child| Running(Some(child)))
+            .map(Running)
             .map_err(|why| format!("{args:?}: {why}"))
     }
 
