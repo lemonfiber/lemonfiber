@@ -128,6 +128,7 @@ pub(crate) async fn offer(
             rehearsed: true,
             standing,
             linked: Linked::NotTried,
+            entry: crate::model::InvitationEntry::default(),
             // Said in full on a rehearsal, because every part of it is known without
             // writing anything: the certificates are a read, and what would be written
             // has already been decided.
@@ -184,6 +185,7 @@ pub(crate) async fn offer(
         standing,
         linked,
         applied,
+        entry: crate::model::InvitationEntry::default(),
     })
 }
 
@@ -278,7 +280,7 @@ async fn made(
     allowed: Option<&Allowed>,
 ) -> Result<Member, Box<crate::error::Problem>> {
     let member = server
-        .invite(name)
+        .invite(name, None)
         .await
         .map_err(|failure| Box::new(crate::error::Diagnose::problem(&failure)))?;
     let finished = if offering::recorded_now(ctx, held, &member) {

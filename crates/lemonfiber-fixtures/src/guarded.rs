@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented};
+use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented, Tried};
 
 /// A guard keeping every envelope it is handed, enforcing nothing it is asked about, and
 /// refusing each envelope where built refusing.
@@ -47,6 +47,10 @@ impl Guarding for Kept {
         Ok(Presented {
             fingerprint: String::new(),
         })
+    }
+
+    async fn tried(&self) -> Result<Vec<Tried>, Failure> {
+        Ok(Vec::new())
     }
 }
 

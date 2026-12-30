@@ -101,6 +101,7 @@ async fn told_on_a_full_disk(
         ("/answers", Answer::reply(204, "")),
         ("/link_members", Answer::reply(204, "")),
         ("/requesting", asked_after),
+        ("/may_ask", Answer::reply(200, r#"{"taken": 32}"#)),
         ("/hold_requests", held),
     ]);
     let mut ctx = beside_contracted_requests(tag, true, http.clone()).with_filesystem(
@@ -171,7 +172,7 @@ async fn somebody_who_could_not_be_held_back_is_linked_all_the_same() {
 
         assert_eq!(said.linked, Linked::Made, "{tag}");
         assert_eq!(http.asked_for("/hold_requests"), asked_to_hold, "{tag}");
-        assert!(!kept_of(&ctx).contains("32"), "{tag}");
+        assert_eq!(kept_of(&ctx).contains("32"), asked_to_hold, "{tag}");
     }
 }
 

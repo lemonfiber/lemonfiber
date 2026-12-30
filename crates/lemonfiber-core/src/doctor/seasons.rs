@@ -18,6 +18,10 @@ pub(crate) const CHECK: &str = "services.seasons";
 /// The heading the summary is read under.
 const TITLE: &str = "Every series opens onto its seasons";
 
+/// What having a series read afresh may cost the operator, said before they agree to it.
+const REWRITTEN: &str = "The media server may write a small file next to your videos \
+     (season.nfo) again. A season title you changed by hand in that file is lost.";
+
 /// The media server, as the check finds it.
 enum Server {
     /// Nothing fills `media.serve`.
@@ -111,9 +115,10 @@ impl Mend for SeasonsCheck {
                     REFRESH.longest().as_secs()
                 ),
                 effects: vec![
-                    "The media server reads the series' files and details again, which takes \
-                     it a while on a large series"
+                    "The media server reads the series' files again, which takes it a while \
+                     on a large series"
                         .to_owned(),
+                    REWRITTEN.to_owned(),
                 ],
                 reversible: false,
             })

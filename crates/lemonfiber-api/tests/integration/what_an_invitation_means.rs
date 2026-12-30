@@ -147,6 +147,7 @@ fn an_invitation_reaches_a_browser_under_its_own_name() {
         rehearsed: false,
         standing: InvitationStanding::Made,
         linked: Linked::Made,
+        entry: lemonfiber_core::model::InvitationEntry::default(),
         applied: None,
     });
 
