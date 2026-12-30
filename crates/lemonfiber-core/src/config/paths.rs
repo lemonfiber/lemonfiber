@@ -42,7 +42,8 @@ pub(crate) const NONCONFORMING: &str = "nonconforming.json";
 /// run, named once for the reason the install record's is.
 pub(crate) const CONNECTED: &str = "connected.json";
 
-/// The directory kept for each installed plugin: its manifest and its run proofs' starting files.
+/// The directory kept for each installed plugin: its manifest and the files its services first
+/// start with.
 pub const STARTING_KEPT: &str = "plugin-starting";
 
 /// The file name of the verdicts the doctor keeps for installed plugins' run proofs.
