@@ -75,7 +75,7 @@ impl Held {
 }
 
 /// Nothing: here a process ends with the job it is in.
-pub fn told(_pid: u32, _what: Told, _same: impl Fn() -> bool) {}
+pub fn told(_pid: u32, _what: Told, _same: &dyn Fn() -> bool) {}
 
 #[cfg(test)]
 mod tests;

@@ -90,6 +90,24 @@ fn this_process_and_the_first_one_never_belong() {
     assert!(within(&listing, &BTreeMap::new()).is_empty());
 }
 
+/// What is left of the leader where every look at it says this.
+fn left_of(over: bool, listing: Option<&[Listed]>) -> Vec<Survivor> {
+    cleared(&leader(), Some(ME), &mut || Look {
+        over,
+        listing: listing.map(<[Listed]>::to_vec),
+    })
+}
+
+#[test]
+fn what_does_not_end_is_named_and_the_program_itself_where_nothing_is_listed() {
+    let stuck = one(u32::MAX, 1, 60, ME, Marked::Carries);
+    let another = one(300, 1, 60, ME, Marked::Without);
+    let named = left_of(false, Some(&[stuck.clone(), another]));
+    assert_eq!(named, [survivor(&stuck)]);
+    assert_eq!(left_of(false, None), unlisted(&leader()));
+    assert!(left_of(true, None).is_empty());
+}
+
 /// A shell running `script`, started as a program is.
 async fn running(script: &str) -> Option<Running> {
     let mut command = Command::new(shell().await);
@@ -139,11 +157,11 @@ async fn a_program_stopped_takes_what_it_started_with_it() {
         .map(|listed| survivor(&listed))
         .collect();
     assert_eq!(both.len(), 2, "{numbers}: {both:?}");
-    assert_eq!(standing(&both), both);
+    assert_eq!(Local.standing(&both).await, both);
 
     started.stop();
 
-    assert!(standing(&both).is_empty(), "{both:?}");
+    assert!(Local.standing(&both).await.is_empty(), "{both:?}");
     let listing = processes(&leader.mark).unwrap_or_default();
     let after = belonging(&listing, &leader, &BTreeMap::new(), us().as_deref());
     assert!(after.is_empty(), "{after:?}");
@@ -168,7 +186,7 @@ async fn what_a_program_that_ended_by_itself_left_running_goes_on() {
         .collect();
     assert!(!left.is_empty());
     for one in left.iter().filter(|one| one.marked == Marked::Carries) {
-        told(one.pid, Told::End, || same(one, &leader.mark));
+        told(one.pid, Told::End, &|| same(one, &leader.mark));
     }
 }
 

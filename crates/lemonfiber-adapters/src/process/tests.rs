@@ -310,3 +310,11 @@ mod bridging {
         ));
     }
 }
+
+#[tokio::test]
+async fn a_program_run_apart_that_goes_on_is_answered_as_having_succeeded() {
+    let asked = argv(&[&shell().await, "-c", "sleep 2"]);
+    tokio::time::pause();
+    let ran = Local.run_apart(&asked).await;
+    assert_eq!(ran.map(|output| output.status).ok(), Some(Some(0)));
+}

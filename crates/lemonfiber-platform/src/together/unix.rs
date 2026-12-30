@@ -69,7 +69,7 @@ impl Held {
 }
 
 /// Tell the process `pid` `what`, where it is the `same` process still.
-pub fn told(pid: u32, what: Told, same: impl Fn() -> bool) {
+pub fn told(pid: u32, what: Told, same: &dyn Fn() -> bool) {
     let signal = match what {
         Told::Still => Signal::STOP,
         Told::End => Signal::KILL,
@@ -79,32 +79,43 @@ pub fn told(pid: u32, what: Told, same: impl Fn() -> bool) {
     }
 }
 
-/// Send `signal` to `pid` through a handle taken before it is asked whether it is the `same`,
-/// or by its number on a kernel that gives none.
+/// Send `signal` to `pid` through a handle taken before it is asked whether it is the `same`.
 #[cfg(target_os = "linux")]
-fn sent(pid: Pid, signal: Signal, same: impl Fn() -> bool) {
-    use rustix::io::Errno;
-    use rustix::process::{pidfd_open, pidfd_send_signal, PidfdFlags};
-    match pidfd_open(pid, PidfdFlags::empty()) {
-        Ok(held) => {
-            if same() {
-                let _ = pidfd_send_signal(held, signal);
-            }
+fn sent(pid: Pid, signal: Signal, same: &dyn Fn() -> bool) {
+    let held = rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty());
+    through(held, (pid, signal), same);
+}
+
+/// Send `signal` through `held`, the handle on `pid`, or by its number on a kernel that gives
+/// none; a process that is gone is sent nothing.
+#[cfg(target_os = "linux")]
+fn through(
+    held: rustix::io::Result<std::os::fd::OwnedFd>,
+    (pid, signal): (Pid, Signal),
+    same: &dyn Fn() -> bool,
+) {
+    match held {
+        Ok(held) if same() => {
+            let _ = rustix::process::pidfd_send_signal(held, signal);
         }
-        Err(Errno::SRCH) => {}
+        Ok(_) | Err(rustix::io::Errno::SRCH) => {}
         Err(_) => numbered(pid, signal, same),
     }
 }
 
 /// Send `signal` to `pid` where it is the `same` process still.
 #[cfg(not(target_os = "linux"))]
-fn sent(pid: Pid, signal: Signal, same: impl Fn() -> bool) {
+fn sent(pid: Pid, signal: Signal, same: &dyn Fn() -> bool) {
     numbered(pid, signal, same);
 }
 
 /// Send `signal` to whatever has the number `pid`, asked first whether it is the `same`.
-fn numbered(pid: Pid, signal: Signal, same: impl Fn() -> bool) {
+fn numbered(pid: Pid, signal: Signal, same: &dyn Fn() -> bool) {
     if same() {
         let _ = kill_process(pid, signal);
     }
 }
+
+#[cfg(test)]
+#[cfg(target_os = "linux")]
+mod tests;

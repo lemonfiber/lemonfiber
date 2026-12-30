@@ -8,47 +8,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use lemonfiber_adapters::Local;
 use lemonfiber_core::app::{dispatch, Command, Ctx};
 use lemonfiber_core::config::Settings;
-use lemonfiber_core::ports::process::{Emitted, Failure, Output, Progress, Runner};
+use lemonfiber_core::ports::process::Runner as _;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::spoke;
+use lemonfiber_fixtures::stopping::Passing;
 
 /// How long anything here is waited for.
 const PATIENCE: Duration = Duration::from_secs(60);
 
 /// How long the program that was started goes on for.
 const GOES_ON: Duration = Duration::from_secs(3);
-
-/// A runner whose start of the stack is `start`, run for real, and which answers every
-/// other program without running it.
-struct Starting {
-    start: Vec<String>,
-    /// Whether what the start says is read as it says it.
-    streamed: bool,
-}
-
-#[async_trait]
-impl Runner for Starting {
-    async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        if argv.iter().any(|word| word == "up") {
-            return Local.run(&self.start).await;
-        }
-        Ok(spoke(""))
-    }
-
-    async fn stream(&self, argv: &[String]) -> Result<Emitted, Failure> {
-        if self.streamed && argv.iter().any(|word| word == "up") {
-            return Local.stream(&self.start).await;
-        }
-        let said = self.run(argv).await?;
-        let (sender, receiver) = tokio::sync::mpsc::channel(1);
-        let _ = sender.send(Progress::Ended(said.status)).await;
-        Ok(Emitted::of(receiver))
-    }
-}
 
 /// The shell itself, where `sh` names a launcher that starts it.
 async fn shell() -> String {
@@ -63,7 +34,12 @@ async fn shell() -> String {
 /// A machine keeping its settings in `dir`, whose start of the stack is `start`.
 fn machine(dir: &Path, start: Vec<String>, streamed: bool) -> Ctx {
     lemonfiber_testing::a_context()
-        .runner(Arc::new(Starting { start, streamed }))
+        .runner(Arc::new(Passing {
+            word: "up",
+            program: start,
+            streamed,
+            over: Arc::new(Local),
+        }))
         .images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
         .settings(Settings {
             env_file: Some(dir.join(".env")),

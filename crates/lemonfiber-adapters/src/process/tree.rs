@@ -208,27 +208,43 @@ fn us() -> Option<String> {
 /// How many of the last looks end what is there, whether or not more was started since.
 const LAST: usize = 10;
 
-/// End `held`, the program `leader`, and everything it started, and answer what may still run:
-/// at each look what is new is held still, and every one is ended once nothing new is found,
-/// until none is left or [`LOOKS`] are over.
+/// What one look at a program and what it started says.
+struct Look {
+    /// Whether the platform says that all of it has ended.
+    over: bool,
+    /// Every process on this machine, where it says.
+    listing: Option<Vec<Listed>>,
+}
+
+/// End `held`, the program `leader`, and everything it started, and answer what may still run.
 fn emptied(mut held: Held, leader: &Leader) -> Vec<Survivor> {
-    let us = us();
+    cleared(leader, us().as_deref(), &mut || {
+        let over = held.ended();
+        let listing = (!over).then(|| processes(&leader.mark)).flatten();
+        Look { over, listing }
+    })
+}
+
+/// End everything the program `leader` of the user `us` started and itself, and answer what may
+/// still run: at each `look` what is new is held still, and every one is ended once nothing new
+/// is found, until none is left or [`LOOKS`] are over.
+fn cleared(leader: &Leader, us: Option<&str>, look: &mut dyn FnMut() -> Look) -> Vec<Survivor> {
     let mut known = BTreeMap::new();
     let mut left = unlisted(leader);
-    for look in 0..LOOKS {
-        if held.ended() {
+    for nth in 0..LOOKS {
+        let Look { over, listing } = look();
+        let within = listing
+            .as_deref()
+            .map(|listing| belonging(listing, leader, &known, us));
+        let none = !Held::WHOLE && within.as_ref().is_some_and(Vec::is_empty);
+        if over || none {
             return Vec::new();
         }
-        if let Some(listing) = processes(&leader.mark) {
-            let within = belonging(&listing, leader, &known, us.as_deref());
-            if within.is_empty() && !Held::WHOLE {
-                return Vec::new();
-            }
-            if !within.is_empty() {
-                left = within.iter().map(|one| survivor(one)).collect();
-            }
-            end(&within, &mut known, look + LAST >= LOOKS, &leader.mark);
+        let within = within.unwrap_or_default();
+        if !within.is_empty() {
+            left = within.iter().map(|one| survivor(one)).collect();
         }
+        end(&within, &mut known, nth + LAST >= LOOKS, &leader.mark);
         std::thread::sleep(BETWEEN);
     }
     left
@@ -242,12 +258,12 @@ fn end(within: &[&Listed], known: &mut BTreeMap<u32, u64>, last: bool, mark: &st
         let before = known.insert(one.pid, one.started);
         if !before.is_some_and(|before| at_once(before, one.started)) {
             every_one_held = false;
-            told(one.pid, Told::Still, || same(one, mark));
+            told(one.pid, Told::Still, &|| same(one, mark));
         }
     }
     if every_one_held || last {
         for one in within {
-            told(one.pid, Told::End, || same(one, mark));
+            told(one.pid, Told::End, &|| same(one, mark));
         }
     }
 }

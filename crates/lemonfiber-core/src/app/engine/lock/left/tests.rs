@@ -1,42 +1,15 @@
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use async_trait::async_trait;
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::remembering::Remembering;
+use lemonfiber_fixtures::stopping::Leaving;
 
 use super::super::{claimed, left_running, released};
 use super::{listed, named, naming};
 use crate::app::Ctx;
-use crate::ports::process::{Failure, Output, Runner, Survivor};
+use crate::ports::process::Survivor;
 use crate::test_support::a_context;
-
-/// A runner that could not end `left`, of which what is in `standing` still runs.
-#[derive(Default)]
-struct Leaving {
-    left: Mutex<Vec<Survivor>>,
-}
-
-#[async_trait]
-impl Runner for Leaving {
-    async fn run(&self, _argv: &[String]) -> Result<Output, Failure> {
-        Err(Failure::NotFound {
-            program: "nothing".to_owned(),
-        })
-    }
-
-    async fn remaining(&self) -> Vec<Survivor> {
-        self.left
-            .lock()
-            .map(|left| left.clone())
-            .unwrap_or_default()
-    }
-
-    async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
-        let left = self.remaining().await;
-        let still = these.iter().filter(|one| left.contains(one));
-        still.cloned().collect()
-    }
-}
 
 /// A process called `name`.
 fn process(pid: u32, name: &str) -> Survivor {
@@ -49,22 +22,13 @@ fn process(pid: u32, name: &str) -> Survivor {
 
 /// A machine whose files are held in memory, a stop on it leaving `left`.
 fn machine(left: &[Survivor]) -> (Ctx, Arc<Leaving>) {
-    let runner = Arc::new(Leaving {
-        left: Mutex::new(left.to_vec()),
-    });
+    let runner = Arc::new(Leaving::these(left));
     let mut ctx = a_context()
-        .runner(Arc::clone(&runner) as Arc<dyn Runner>)
+        .runner(Arc::clone(&runner) as Arc<_>)
         .build()
         .with_filesystem(Arc::new(Remembering::default()));
     ctx.settings.env_file = Some(PathBuf::from("/config/.env"));
     (ctx, runner)
-}
-
-/// `runner` with nothing left running any more.
-fn all_ended(runner: &Leaving) {
-    if let Ok(mut left) = runner.left.lock() {
-        left.clear();
-    }
 }
 
 #[test]
@@ -100,7 +64,7 @@ async fn the_stack_is_not_given_back_while_something_of_a_stopped_operation_runs
         "{refused:?}"
     );
 
-    all_ended(&runner);
+    runner.all_ended();
     assert!(left_running(&ctx).await.is_empty());
     assert!(claimed(&ctx, "down").await.is_ok());
 }
@@ -114,7 +78,7 @@ async fn a_run_that_waits_takes_the_stack_once_everything_has_ended() {
     let waiting = claimed(&ctx, "up");
     let ending = async {
         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
-        all_ended(&runner);
+        runner.all_ended();
     };
     let began = tokio::time::Instant::now();
     let (taken, ()) = tokio::join!(waiting, ending);
@@ -130,4 +94,25 @@ async fn force_takes_the_stack_from_what_still_runs() {
     }
     ctx.force = true;
     assert!(claimed(&ctx, "up").await.is_ok());
+}
+
+#[tokio::test]
+async fn a_rehearsal_beside_what_still_runs_says_what_it_would_wait_for() {
+    let (mut ctx, _runner) = machine(&[process(41, "git")]);
+    if let Ok(claim) = claimed(&ctx, "update").await {
+        released(claim).await;
+    }
+    let heard = Arc::new(Heard::default());
+    ctx.dry_run = true;
+    let ctx = ctx.with_narrator(Arc::clone(&heard) as Arc<_>);
+
+    assert!(claimed(&ctx, "up").await.is_ok());
+
+    assert_eq!(
+        heard.said(),
+        [
+            "an operation on this stack (update) was stopped, and this may still run of it: git \
+             (process 41) — what this rehearses would wait for it to end"
+        ]
+    );
 }

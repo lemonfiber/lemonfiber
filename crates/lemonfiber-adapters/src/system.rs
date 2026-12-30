@@ -82,9 +82,13 @@ pub(crate) fn process(pid: u32, mark: &str) -> Option<Listed> {
 
 /// Those of `which` that have not ended.
 fn read(which: ProcessesToUpdate<'_>, mark: &str) -> Vec<Listed> {
-    let Ok(mut system) = System::new() else {
-        return Vec::new();
-    };
+    System::new()
+        .map(|system| running(system, which, mark))
+        .unwrap_or_default()
+}
+
+/// Those of `which` that `system` says have not ended.
+fn running(mut system: System, which: ProcessesToUpdate<'_>, mark: &str) -> Vec<Listed> {
     let what = ProcessRefreshKind::nothing()
         .without_tasks()
         .with_user(UpdateKind::Always)

@@ -192,24 +192,29 @@ struct Streaming {
 #[async_trait]
 impl Emitting for Streaming {
     async fn next(&mut self) -> Option<Progress> {
-        if self.over {
-            return None;
-        }
-        let going = async {
-            if let Some(line) = self.lines.recv().await {
-                return line;
-            }
-            let ended = self.child.wait().await;
-            Progress::Ended(ended.and_then(|exit| exit.code()))
-        };
-        let next = tokio::time::timeout_at(self.until, going).await;
-        let next = next.unwrap_or_else(|_overran| {
-            self.child.stop();
-            Progress::Ended(None)
-        });
-        self.over = matches!(next, Progress::Ended(_));
-        Some(next)
+        handed(self).await
     }
+}
+
+/// The next thing `streaming` hands over, or nothing once its exit was.
+async fn handed(streaming: &mut Streaming) -> Option<Progress> {
+    if streaming.over {
+        return None;
+    }
+    let going = async {
+        if let Some(line) = streaming.lines.recv().await {
+            return line;
+        }
+        let ended = streaming.child.wait().await;
+        Progress::Ended(ended.and_then(|exit| exit.code()))
+    };
+    let next = tokio::time::timeout_at(streaming.until, going).await;
+    let next = next.unwrap_or_else(|_overran| {
+        streaming.child.stop();
+        Progress::Ended(None)
+    });
+    streaming.over = matches!(next, Progress::Ended(_));
+    Some(next)
 }
 
 /// Start a program whose lines are read as they land, both of its outputs side by side, so
