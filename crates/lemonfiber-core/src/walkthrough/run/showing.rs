@@ -16,6 +16,9 @@ use crate::walkthrough::{Line, Reason, Step, Stopped};
 /// How often the media server is asked again, and the least its first answer is waited for.
 const AGAIN: Duration = Duration::from_secs(5);
 
+/// How long its first answer may take before the wait for it is said.
+const AT_ONCE: Duration = Duration::from_secs(1);
+
 /// The longest it is waited for.
 const LONGEST: Duration = Duration::from_secs(120);
 
@@ -43,7 +46,7 @@ impl Shown {
 
 /// Whether `server` shows anything matching `term`, of any of `kinds`, by the time the
 /// operator's patience or [`LONGEST`] is over, whichever comes first, saying that it is
-/// waited for where it does not show it at once.
+/// waited for where it does not show it at once, or does not answer at once.
 pub(super) async fn shown(
     walk: &mut Walk<'_>,
     server: &dyn Library,
@@ -53,11 +56,19 @@ pub(super) async fn shown(
     let within = walk.ctx.patience.min(LONGEST);
     let began = Instant::now();
     let deadline = began + within;
-    let mut until = began + within.max(AGAIN);
+    let least = within.max(AGAIN);
+    let mut until = began + least;
     let mut answered = None;
     loop {
-        let look = tokio::time::timeout_at(until, holds(server, kinds, term)).await;
-        answered = look.unwrap_or(answered);
+        let mut look = std::pin::pin!(holds(server, kinds, term));
+        let first = tokio::time::timeout_at(until.min(began + AT_ONCE), &mut look).await;
+        let looked = if let Ok(held) = first {
+            Ok(held)
+        } else {
+            walk.say_if_new(waiting(least));
+            tokio::time::timeout_at(until, look).await
+        };
+        answered = looked.unwrap_or(answered);
         if answered == Some(true) {
             return Shown::There;
         }
@@ -68,7 +79,7 @@ pub(super) async fn shown(
                 Some(_) => Shown::Absent(waited),
             };
         }
-        walk.say_if_new(waiting(within));
+        walk.say_if_new(waiting(least));
         until = deadline;
         tokio::time::sleep_until(deadline.min(Instant::now() + AGAIN)).await;
     }

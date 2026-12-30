@@ -5,7 +5,7 @@ use lemonfiber_fixtures::shelved::Shelf;
 
 use super::super::fixtures::{ctx_library_only, ctx_watching, Fake, Listening};
 use super::super::walk::Walk;
-use super::{holds, shown, Shown, AGAIN, LONGEST};
+use super::{holds, shown, Shown, AGAIN, AT_ONCE, LONGEST};
 use crate::app::Ctx;
 use crate::ports::media::TitleKind;
 use crate::ports::service::Library;
@@ -186,6 +186,24 @@ async fn an_answer_that_takes_too_long_ends_the_wait_where_it_was_to_end() {
     let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
     let (found, _, _) = waited(&ctx, &Shelf::holding(Some(true)).after(AGAIN), &kinds).await;
     assert_eq!(found, Shown::There);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_that_does_not_answer_is_said_to_be_waited_for_before_it_does() {
+    let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
+    let heard = Listening::default();
+    let mut walk = Walk::new(&ctx, &heard);
+    let slow = Shelf::holding(Some(true)).after(LONGEST * 3);
+    let looking = shown(&mut walk, &slow, &[TitleKind::Movies], "Sintel");
+
+    let given = tokio::time::timeout(AT_ONCE * 2, looking).await;
+
+    assert!(given.is_err(), "the server answered");
+    let said: Vec<String> = heard.lines().into_iter().map(|line| line.detail).collect();
+    assert_eq!(
+        said,
+        ["waiting up to 2m for the media server to show it; leaving now undoes nothing"]
+    );
 }
 
 #[test]
