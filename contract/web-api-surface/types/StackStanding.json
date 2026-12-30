@@ -42,6 +42,12 @@
       ],
       "required": true
     },
+    "unready": {
+      "type": [
+        "array[ref:Unready]"
+      ],
+      "required": false
+    },
     "waiting": {
       "type": [
         "boolean"

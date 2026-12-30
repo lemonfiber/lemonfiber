@@ -187,10 +187,13 @@ async fn told(ctx: &Ctx, fingerprint: &str) {
                 "{CONSEQUENCE} A phone paired from now on pins {}.",
                 comparable(fingerprint)
             ),
-            remedies: vec![format!(
-                "Pair each phone again: {PRODUCT} companion pair. If nobody here replaced it, \
-                 change the password: whoever did knows it"
-            )],
+            remedies: vec![
+                Remedy::new("Pair each phone again")
+                    .with_detail(format!("{PRODUCT} companion pair")),
+                Remedy::new(
+                    "If nobody here replaced it, change the password: whoever did knows it",
+                ),
+            ],
             affected: vec![CHECK.to_owned()],
             exit: None,
         },

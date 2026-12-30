@@ -1,6 +1,6 @@
 use super::{Outbox, KEPT};
 use crate::alert::{Alert, Moment};
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 
 /// An alert about one check.
 fn alert(check: &str, moment: Moment) -> Alert {
@@ -13,7 +13,7 @@ fn alert(check: &str, moment: Moment) -> Alert {
         severity: Severity::Warning,
         summary: "it broke".to_owned(),
         meaning: "nothing that needs it is working".to_owned(),
-        remedies: vec!["start it again".to_owned()],
+        remedies: vec![Remedy::new("start it again")],
         affected: vec![check.to_owned()],
         exit: None,
     }

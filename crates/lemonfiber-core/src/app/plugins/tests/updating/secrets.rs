@@ -26,7 +26,7 @@ fn unreadable(mut ctx: Ctx) -> (Ctx, Arc<Recording>) {
 }
 
 /// Neither an update nor an undo stops anything where the secret store cannot be read, and the
-/// undo names the version that still runs.
+/// undo says that nothing changed, names the file and says what to do with it.
 #[tokio::test]
 async fn a_store_that_cannot_be_read_leaves_the_version_installed_as_it_is() {
     let (ctx, runner) = unreadable(machine("secrets-update").await);
@@ -36,10 +36,24 @@ async fn a_store_that_cannot_be_read_leaves_the_version_installed_as_it_is() {
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
     assert!(kept(&ctx).is_empty());
 
-    let (ctx, runner) = unreadable(moved("secrets-undo").await);
-    let said = why(undo(&ctx, last(&ctx)).await.err());
-    assert!(said.contains("komga still runs 1.3.0"), "{said}");
-    assert!(said.contains("Nothing was changed"), "{said}");
+    let ctx = moved("secrets-undo").await;
+    let at = last(&ctx);
+    assert!(at.is_some());
+    let (ctx, runner) = unreadable(ctx);
+    let refused = undo(&ctx, at).await.err();
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(
+        refused.as_ref().is_some_and(|one| {
+            let mut ways = one.remedies.iter();
+            one.summary.contains(&secrets.display().to_string())
+                && one.meaning.starts_with("Nothing has been changed")
+                && ways.any(|way| {
+                    way.action.starts_with("Make the file readable again")
+                        && way.detail.as_deref() == Some("lemonfiber restore")
+                })
+        }),
+        "{refused:?}"
+    );
     assert!(!runner.ran("rm") && !runner.ran("up"));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));

@@ -14,6 +14,10 @@
         "type": "string"
       }
     },
+    "unreplaced": {
+      "description": "What can still be in the bundle, as every surface says it before one is made and once\nit is.",
+      "type": "string"
+    },
     "window": {
       "description": "How much of the logs was taken, said as it would be said aloud.",
       "type": "string"
@@ -22,6 +26,7 @@
   "required": [
     "window",
     "filenames",
-    "revealed"
+    "revealed",
+    "unreplaced"
   ]
 }

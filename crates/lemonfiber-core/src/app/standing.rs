@@ -5,8 +5,12 @@ use serde::Serialize;
 use super::Ctx;
 
 mod stalled;
+mod unready;
 
 pub use stalled::{stalled, Act};
+pub use unready::{Unready, Unserved};
+
+pub use crate::settings::own::BROWSER_PUSH;
 
 /// What the web API composes its routes and its answers from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -14,7 +18,8 @@ pub struct StackStanding {
     /// The stack's own identifier, the one pairing material carries; absent where this
     /// machine has nowhere to keep one.
     pub stack: Option<String>,
-    /// Each setting a command is refused without that is off on this machine.
+    /// Each setting that is off on this machine and without which a command is refused or
+    /// a household member's browser is not woken.
     pub switched_off: Vec<String>,
     /// Whether a way to be told is configured.
     pub told: bool,
@@ -31,6 +36,10 @@ pub struct StackStanding {
     /// Each of a household member's own acts a service carrying a mark stalls, by the core
     /// capability it fills, until the mark is cleared.
     pub stalled: Vec<Act>,
+    /// Each action this machine is not set up for, and why: read where the standing is
+    /// asked for with it, and empty otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unready: Vec<Unready>,
 }
 
 /// What the web API composes its routes and its answers from, on the machine `ctx` runs.
@@ -46,6 +55,15 @@ pub(crate) fn standing(ctx: &Ctx) -> StackStanding {
         stalled: super::plugins::read(ctx)
             .map(|register| stalled(register.installed()))
             .unwrap_or_default(),
+        unready: Vec::new(),
+    }
+}
+
+/// [`standing`], with each action this machine is not set up for.
+pub(crate) async fn weighed(ctx: &Ctx) -> StackStanding {
+    StackStanding {
+        unready: unready::unready(ctx).await,
+        ..standing(ctx)
     }
 }
 
