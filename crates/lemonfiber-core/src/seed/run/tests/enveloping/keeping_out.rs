@@ -247,3 +247,81 @@ async fn with_two_guards_and_none_chosen_the_seed_says_neither_was_handed_its_en
     );
     assert!(envelopes(&http).is_empty());
 }
+
+/// Two guards, the stack choosing the first, beside the media server.
+fn the_stack_choosing(project: &std::path::Path) -> crate::wiring::Fillers {
+    let guard = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
+    let installed: Vec<crate::plugin::Installed> = media::moved()
+        .into_iter()
+        .chain([
+            crate::test_support::a_stream_guard(1),
+            crate::test_support::contracted("another", "another-guard", guard),
+        ])
+        .collect();
+    crate::test_support::stack()
+        .manifest()
+        .map(|mut manifest| {
+            manifest.services = Vec::new();
+            manifest.wirings.push(lemonfiber_manifest::Wiring {
+                by: crate::PRODUCT.to_owned(),
+                asks: Some(guard.to_owned()),
+                each: false,
+                filled_by: Some(GUARD.to_owned()),
+                to: None,
+                why: Some("It is the one this stack brings".to_owned()),
+            });
+            crate::wiring::Fillers::of(
+                &manifest,
+                &installed,
+                &crate::wiring::Chosen::default(),
+                Some(project),
+            )
+        })
+        .unwrap_or_default()
+}
+
+/// A change of rules and a new key reach the guard the stack chose as they do where it
+/// stands alone, and nothing is asked of the one beside it.
+#[tokio::test]
+async fn a_guard_the_stack_chose_is_handed_every_change_with_another_beside_it() {
+    let held = first("guard-holding", 1).await;
+    let mut asked = Vec::new();
+    for (name, beside) in [("guard-alone", false), ("guard-chosen", true)] {
+        let rules = listing(
+            Some("one"),
+            &[Answer::reply(200, "null"), media::answered(&held)],
+        );
+        let (ctx, project) = machine(name, Arc::clone(&rules), false);
+        let fillers = if beside {
+            the_stack_choosing(&project)
+        } else {
+            at_minor(&project, 1)
+        };
+        let wirings = seed_envelope(
+            &ctx,
+            &fillers,
+            Some(&project),
+            &std::collections::BTreeSet::new(),
+        )
+        .await;
+        assert!(
+            state(&wirings, ENVELOPE).is_some_and(State::is_settled),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(envelopes(&rules).len(), 1, "{name}");
+
+        let keys = listing(Some("one"), &[media::answered(&held)]);
+        let (ctx, _) = machine(&format!("{name}-key"), Arc::clone(&keys), false);
+        let told = crate::app::keeping_out::kept_out(&ctx, &fillers, "two").await;
+        assert!(told.is_ok(), "{name}: {told:?}");
+        assert_eq!(envelopes(&keys).len(), 1, "{name}");
+        asked.push((
+            format!("{:?}", rules.requests()),
+            format!("{:?}", keys.requests()),
+        ));
+    }
+    assert!(
+        matches!(asked.as_slice(), [alone, beside] if alone == beside),
+        "{asked:?}"
+    );
+}

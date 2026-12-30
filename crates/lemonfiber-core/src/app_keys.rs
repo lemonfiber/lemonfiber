@@ -37,6 +37,29 @@ pub(crate) async fn withdrawn(keys: &dyn AppKeys, key: &str, why: &str) -> Strin
     }
 }
 
+/// What is said of a key the media server did not revoke.
+pub(crate) const OPEN: &str = "opens the media server still";
+
+/// Revoke each of `keys`, one the server refuses keeping none after it from being asked: how
+/// many it did not revoke, why and what revokes them, where it left any.
+pub(crate) async fn unrevoked<'a>(
+    client: &dyn AppKeys,
+    keys: impl IntoIterator<Item = &'a String>,
+) -> Option<String> {
+    let mut asked = 0_usize;
+    let mut left: Vec<Failure> = Vec::new();
+    for key in keys {
+        asked += 1;
+        left.extend(client.revoke(key).await.err());
+    }
+    let failure = left.first()?;
+    Some(format!(
+        "{} of the {asked} keys to take away could not be revoked, and each such key {OPEN}: \
+         {failure}. Run lemonfiber seed, which revokes what nothing holds",
+        left.len()
+    ))
+}
+
 /// Revoke the key filed under lemonfiber's own name, where there is one, and answer
 /// whether there was.
 ///

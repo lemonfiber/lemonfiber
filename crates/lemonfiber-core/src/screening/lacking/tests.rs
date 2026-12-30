@@ -177,3 +177,182 @@ async fn two_guards_and_none_chosen_are_named_by_the_status_until_one_is_chosen(
         "{settled:?}"
     );
 }
+
+/// Where the dashboard's panel of the media server leads.
+fn panel_of_the_server(
+    manifest: &lemonfiber_manifest::Manifest,
+    register: &crate::plugin::Register,
+    fillers: &crate::wiring::Fillers,
+) -> Option<String> {
+    use lemonfiber_contract::capabilities::media::serve;
+    let (served, _) = fillers.filling(serve::CAPABILITY)?;
+    let watched = fillers.fronted_by(served).unwrap_or(served);
+    let place = crate::door::Place {
+        named: None,
+        recorded: Some("192.168.1.20"),
+        domain: None,
+        environment: crate::platform::Environment::LinuxNative,
+    };
+    crate::app::showing::panels::panels(
+        &manifest.services,
+        register.installed(),
+        fillers,
+        &place,
+        "https://search.example/?q=",
+        None,
+    )
+    .groups
+    .into_iter()
+    .flat_map(|group| group.entries)
+    .find(|entry| entry.name == watched.name)
+    .map(|entry| entry.link)
+}
+
+/// Every answer a reader of the guard's place gives, by the reader: what fills it, what is
+/// undecided, where the project puts it and what it fixes for it, where the household asks,
+/// what it is offered to them as, where a browser plays and where the dashboard leads.
+async fn read_of_the_guard(ctx: &Ctx) -> Vec<(&'static str, String)> {
+    use lemonfiber_contract::capabilities::stream::guard;
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the stack does not read");
+    };
+    let register = crate::app::plugins::read(ctx).unwrap_or_default();
+    let fillers = crate::app::targets::fillers_here(ctx, &manifest);
+    let first_party = crate::door::candidates(&manifest.services, register.installed(), &fillers)
+        .into_iter()
+        .filter(|one| one.facing == Some(crate::door::Facing::Watching))
+        .map(|one| (one.id.to_owned(), one.name.to_owned()))
+        .collect::<Vec<_>>();
+    let topology = crate::app::project::topology(ctx, &manifest).ok();
+    let report = crate::app::engine::status(ctx, &[]).await.ok();
+    vec![
+        (
+            "fillers",
+            format!(
+                "{:?}",
+                fillers
+                    .filling(guard::CAPABILITY)
+                    .map(|(one, _)| one.id.clone())
+            ),
+        ),
+        (
+            "project",
+            format!(
+                "{:?}",
+                crate::project::placed_at(
+                    &manifest,
+                    register.installed(),
+                    &crate::app::targets::chosen_fillers(ctx),
+                    guard::CAPABILITY,
+                )
+            ),
+        ),
+        (
+            "address",
+            format!(
+                "{:?}",
+                topology
+                    .as_ref()
+                    .and_then(crate::topology::Topology::guard_on_media)
+            ),
+        ),
+        (
+            "pass",
+            format!(
+                "{:?}",
+                crate::app::project::passing::readied(ctx, &manifest).await
+            ),
+        ),
+        (
+            "undecided",
+            format!("{:?}", crate::app::keeping_out::undecided(&fillers)),
+        ),
+        (
+            "status",
+            format!("{:?}", report.map(|report| report.undecided)),
+        ),
+        (
+            "way in",
+            format!(
+                "{:?}",
+                crate::app::engine::way_in(ctx, &manifest, &[])
+                    .map(|way| way.asked_at().to_owned())
+            ),
+        ),
+        ("offered", format!("{first_party:?}")),
+        (
+            "panel",
+            format!("{:?}", panel_of_the_server(&manifest, &register, &fillers)),
+        ),
+        (
+            "browser",
+            format!("{:?}", crate::screening::door::routed(ctx)),
+        ),
+        ("lacking", format!("{:?}", lacking(ctx).await)),
+    ]
+}
+
+/// The stack this build carries, choosing its door to guard the streams.
+fn choosing_its_door() -> crate::stack::Source {
+    crate::stack::Source::Embedded(Box::leak(Box::new(crate::stack::Carried {
+        manifest: Box::leak(
+            format!(
+                "{}\n[[wiring]]\nby = \"lemonfiber\"\nasks = \"stream.guard\"\n\
+                 filled_by = \"door\"\nwhy = \"It is the one this stack brings\"\n",
+                crate::stack::BUNDLED.manifest
+            )
+            .into_boxed_str(),
+        ),
+        files: crate::stack::BUNDLED.files,
+    })))
+}
+
+/// A second guard beside the stack's own changes no reader's answer until it is chosen, and
+/// every reader's then.
+#[tokio::test]
+async fn a_second_guard_beside_the_stacks_choice_moves_no_reader_until_it_is_chosen() {
+    let mut ctx = household(
+        "stacks-choice",
+        Some("home.lan"),
+        true,
+        passing(Lifecycle::Running),
+    );
+    ctx.stack = choosing_its_door();
+    let alone = read_of_the_guard(&ctx).await;
+    let said = |read: &[(&'static str, String)], reader: &str| {
+        read.iter()
+            .find(|(one, _)| *one == reader)
+            .map(|(_, said)| said.clone())
+            .unwrap_or_default()
+    };
+    for reader in ["fillers", "project", "way in", "offered"] {
+        assert!(said(&alone, reader).contains("door"), "{alone:?}");
+    }
+    assert!(said(&alone, "address").starts_with("Some"), "{alone:?}");
+    assert!(said(&alone, "browser").starts_with("Ok"), "{alone:?}");
+    assert!(said(&alone, "panel").starts_with("Some"), "{alone:?}");
+
+    let mut register = crate::app::plugins::read(&ctx).unwrap_or_default();
+    assert!(register
+        .record(crate::test_support::a_stream_guard(1))
+        .is_ok());
+    let kept = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::write(
+        kept.with_file_name(crate::config::paths::PLUGINS),
+        register.to_json().unwrap_or_default()
+    )
+    .is_ok());
+    assert_eq!(read_of_the_guard(&ctx).await, alone);
+
+    assert!(crate::config::store::set(
+        &kept,
+        crate::wiring::FILLS_KEY,
+        "stream.guard=stream-guard"
+    )
+    .is_ok());
+    let chosen = read_of_the_guard(&ctx).await;
+    for reader in ["fillers", "project"] {
+        assert!(said(&chosen, reader).contains("stream-guard"), "{chosen:?}");
+    }
+    assert_eq!(said(&chosen, "undecided"), "None");
+}

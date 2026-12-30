@@ -182,6 +182,7 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
+    let guarding = crate::seed::run::guard_in_force(ctx);
     let overwrites = crate::app::plugins::writing::networked(
         ctx, &manifest, &installed, &chosen, resolved, overwrites,
     )
@@ -211,7 +212,10 @@ async fn substituting(
         .map_err(crate::app::plugins::diagnosed)?;
 
     let unran = carried_out(ctx, &stack, &substitution).await;
-    Ok(reading(true, unran, taken(ctx, &manifest).await))
+    let mut made = reading(true, unran, taken(ctx, &manifest).await);
+    made.unsettled
+        .extend(crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await);
+    Ok(made)
 }
 
 /// What `chosen`, a choice for `capability`, would mean for who signs in and who can be

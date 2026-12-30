@@ -126,3 +126,29 @@ fn only_a_media_server_that_could_be_chosen_stands_by() {
         )])
     );
 }
+
+/// What only lemonfiber asks of one is no different: the stack's guard goes on guarding, and
+/// the second is said to do nothing until it is chosen.
+#[test]
+fn a_second_stream_guard_stands_by_for_the_one_the_stack_chose_and_contests_nothing() {
+    let guard = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
+    let manifest = written(&format!(
+        "{}\n[[wiring]]\nby = \"lemonfiber\"\nasks = \"{guard}\"\nfilled_by = \"door\"\n\
+         why = \"It is the stack's\"\n",
+        service("door", &format!("\"{guard}\""))
+    ));
+    let adding = plugin_filling("another", "another-guard", guard);
+
+    assert_eq!(
+        beside(manifest.as_ref(), &[], Some(&adding), &Chosen::default()),
+        Some(vec![waiting(
+            guard,
+            ("another-guard", "Komga"),
+            ("door", "door")
+        )])
+    );
+    assert_eq!(
+        manifest.map(|manifest| contested_by(&manifest, (&[], &[]), &adding, &Chosen::default())),
+        Some(Vec::new())
+    );
+}

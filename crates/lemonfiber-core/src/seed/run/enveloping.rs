@@ -27,13 +27,20 @@ pub(super) const ENVELOPE: &str = "The stream guard's envelope";
 /// Why a stream guard was handed no envelope while it does not answer over its contract.
 const UNANSWERED: &str = "the stream guard does not answer over its contract yet";
 
+/// Why the guard's envelope is not said to be whole while a media server's key list cannot
+/// be read.
+const UNLISTED: &str = "a media server lemonfiber makes keys at did not list them, so the guard \
+                        refuses each one listed and each one it was told of before, and whether \
+                        that is every one is not known; run lemonfiber seed once it answers";
+
 /// What the report calls the pass service's live-stream paths.
 pub(super) const LIVE: &str = "The pass service's live-stream paths";
 
 /// Apply the stream guard the envelope it enforces where it speaks the contract, and write
 /// the pass service the media server's live-stream paths where it runs, each said as a
 /// connection of its own: one passing nothing where the media server is `kept_off` the
-/// household. Where several guard and none is chosen, that none was handed it.
+/// household. Where several guard and none is chosen, that none was handed it; and beside the
+/// one in force, each other one that still enforces an envelope.
 pub(super) async fn seed_envelope(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -47,7 +54,21 @@ pub(super) async fn seed_envelope(
             .into_iter()
             .collect();
     };
-    Box::pin(envelope_through(ctx, fillers, guarding, project, kept_off)).await
+    let mut wirings = Box::pin(envelope_through(ctx, fillers, guarding, project, kept_off)).await;
+    let others = Box::pin(keeping_out::beside(ctx, fillers)).await;
+    wirings.extend(others.into_iter().map(|one| {
+        let reason = format!(
+            "{}. Remove it, or choose it with lemonfiber wiring fill {} {}",
+            keeping_out::untold(one),
+            guard::CAPABILITY,
+            one.id
+        );
+        settled(
+            &format!("{ENVELOPE}, at {}", one.name),
+            State::Unmatched { reason },
+        )
+    }));
+    wirings
 }
 
 /// Apply `guarding` the envelope it enforces where it speaks the contract, and write the
@@ -85,8 +106,20 @@ async fn envelope_through(
     }
     if let Some(guard) = guard {
         let envelope = enveloped(fillers, served, declared);
-        let envelope = keeping_out::fitted(ctx, fillers, guarding, &guard, envelope).await;
-        wirings.push(settled(ENVELOPE, applied(ctx, &guard, envelope).await));
+        let state = match guard.guarding().await {
+            Ok(held) => {
+                let (envelope, whole) =
+                    keeping_out::fitted(ctx, fillers, guarding, held.as_ref(), envelope).await;
+                match applied(ctx, &guard, held, envelope).await {
+                    State::Wired | State::AlreadyWired if !whole => State::Skipped {
+                        reason: UNLISTED.to_owned(),
+                    },
+                    state => state,
+                }
+            }
+            Err(failure) => crate::seed::unreached(&failure),
+        };
+        wirings.push(settled(ENVELOPE, state));
     }
     wirings
 }
@@ -125,8 +158,33 @@ pub(crate) async fn guarding_installed(
         one.brought_by() == Some(installed.plugin.as_str())
             && one.provides.iter().any(|name| name == guard::CAPABILITY)
     })?;
+    Some(until_answered(ctx, &fillers, guarding, &kept_off, until).await)
+}
+
+/// How handing the stream guard in force the envelope it enforces came out, asked again as
+/// [`guarding_installed`] asks; nothing where none is in force, it speaks no contract, or no
+/// media server stands behind it.
+pub(super) async fn guarding_in_force(ctx: &Ctx, until: SystemTime) -> Option<State> {
+    let (_, _, fillers) = super::managed(ctx)?;
+    fillers.filling(serve::CAPABILITY)?;
+    let (guarding, _) = fillers
+        .filling(guard::CAPABILITY)
+        .filter(|(one, _)| one.contracted(guard::CAPABILITY, guard::MAJOR))?;
+    let kept_off = super::owning::kept_off_here(ctx, &fillers);
+    Some(until_answered(ctx, &fillers, guarding, &kept_off, until).await)
+}
+
+/// How applying `guarding` the envelope it enforces came out, asked again while it does not
+/// answer over its contract until `until`.
+async fn until_answered(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    guarding: &Filler,
+    kept_off: &BTreeSet<String>,
+    until: SystemTime,
+) -> State {
     loop {
-        let wirings = Box::pin(envelope_through(ctx, &fillers, guarding, None, &kept_off)).await;
+        let wirings = Box::pin(envelope_through(ctx, fillers, guarding, None, kept_off)).await;
         let state = wirings
             .into_iter()
             .find(|wiring| wiring.connection == ENVELOPE)
@@ -140,7 +198,7 @@ pub(crate) async fn guarding_installed(
             State::Skipped { reason } if reason == UNANSWERED && ctx.seams.clock.now() < until => {
                 tokio::time::sleep(POLL).await;
             }
-            _ => return Some(state),
+            _ => return state,
         }
     }
 }
@@ -194,13 +252,14 @@ pub(super) fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) 
     }
 }
 
-/// Hand the guard `envelope` where it does not already enforce it, and say where it then
-/// refuses fewer of the keys named there than it was handed.
-async fn applied(ctx: &Ctx, guarding: &dyn Guarding, envelope: Guarded) -> State {
-    let held = match guarding.guarding().await {
-        Ok(held) => held,
-        Err(failure) => return crate::seed::unreached(&failure),
-    };
+/// Hand the guard, which enforces `held`, `envelope` where that is another, and say where it
+/// then refuses fewer of the keys named there than it was handed.
+async fn applied(
+    ctx: &Ctx,
+    guarding: &dyn Guarding,
+    held: Option<Guarded>,
+    envelope: Guarded,
+) -> State {
     if held.as_ref() == Some(&envelope) {
         return State::AlreadyWired;
     }

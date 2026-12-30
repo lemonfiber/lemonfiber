@@ -6,8 +6,8 @@
 //! is handed over is the service's own step.
 
 use super::Ctx;
-use crate::app_keys::withdrawn;
-use crate::ports::service::{AppKeys, Failure};
+use crate::app_keys::{unrevoked, withdrawn, OPEN};
+use crate::ports::service::AppKeys;
 use crate::seed::{State, Wiring};
 
 /// Mint a key filed under `app`, refusing one that is not a single word.
@@ -42,26 +42,21 @@ pub(super) async fn unhanded(client: &dyn AppKeys, key: &str, state: State) -> S
     }
 }
 
-/// Revoke every key in `keys`, stopping at the first the server refuses.
-pub(super) async fn revoked<'a>(
-    client: &dyn AppKeys,
-    keys: impl IntoIterator<Item = &'a String>,
-) -> Result<(), Failure> {
-    for key in keys {
-        client.revoke(key).await?;
-    }
-    Ok(())
-}
-
-/// What revoking `keys` comes to, as a state: wired, or the failure that stopped it.
+/// What revoking each of `keys` comes to, as a state: wired, or how many were not revoked and
+/// open the media server still.
 pub(super) async fn revoking<'a>(
     client: &dyn AppKeys,
     keys: impl IntoIterator<Item = &'a String>,
 ) -> State {
-    match revoked(client, keys).await {
-        Ok(()) => State::Wired,
-        Err(failure) => crate::seed::unreached(&failure),
-    }
+    unrevoked(client, keys)
+        .await
+        .map_or(State::Wired, |detail| State::Failed { detail })
+}
+
+/// Whether `wiring` says of a key that the media server did not revoke it, which a later pass
+/// may since have had it do.
+pub(super) fn left_open(wiring: &Wiring) -> bool {
+    matches!(&wiring.state, State::Failed { detail } if detail.contains(OPEN))
 }
 
 /// How many keys are filed under `app`, said as a reader would.

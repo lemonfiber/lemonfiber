@@ -17,7 +17,7 @@ use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
-use crate::doctor::keeping_out::{holder, Guard, GuardedKeysCheck};
+use crate::doctor::keeping_out::{holder, Beside, Guard, GuardedKeysCheck};
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
@@ -193,12 +193,22 @@ async fn guard(
     };
     let keeps = crate::app::keeping_out::keeps(guarding);
     let plugin = guarding.brought_by().map(str::to_owned);
+    let beside = crate::app::keeping_out::beside(ctx, &fillers)
+        .await
+        .into_iter()
+        .map(|one| Beside {
+            said: crate::app::keeping_out::untold(one),
+            plugin: one.brought_by().map(str::to_owned),
+        })
+        .collect();
     if !keeps {
         return Ok(Some(Guard {
             plugin,
             keeps,
             service: None,
-            keys: None,
+            keys: Vec::new(),
+            whole: true,
+            beside,
         }));
     }
     let asked = crate::app::targets::spoken(ctx, guarding, contract::CAPABILITY, contract::MAJOR);
@@ -208,16 +218,18 @@ async fn guard(
         }
         crate::app::targets::Spoken::Unanswered | crate::app::targets::Spoken::Not => None,
     };
-    let keys = crate::app::keeping_out::filed(ctx, &fillers).await;
+    let filed = crate::app::keeping_out::filed(ctx, &fillers).await;
     Ok(Some(Guard {
         plugin,
         keeps,
         service,
-        keys: keys.map(|keys| {
-            keys.into_iter()
-                .map(|(app, key)| (holder(app), key))
-                .collect()
-        }),
+        keys: filed
+            .keys
+            .into_iter()
+            .map(|(app, key)| (holder(app), key))
+            .collect(),
+        whole: filed.whole,
+        beside,
     }))
 }
 

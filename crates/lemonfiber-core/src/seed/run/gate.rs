@@ -51,7 +51,8 @@ pub(super) async fn seed_gate_routes(
         }
         _ => {
             let mut wirings = curators_alone(ctx, services, fillers).await;
-            wirings.extend(withheld(ctx, server).await);
+            let gating = gating::runs(services, fillers);
+            wirings.extend(withheld(ctx, server, gating).await);
             wirings
         }
     }
@@ -59,11 +60,21 @@ pub(super) async fn seed_gate_routes(
 
 /// Every key filed under the gate's name in `server`, revoked: no gate routes the server,
 /// or the one filling `request.gate` may not be handed its credentials, so nothing holds
-/// them.
-async fn withheld(ctx: &Ctx, server: &MediaServer) -> Option<Wiring> {
+/// them. Where the server does not list them, that is said beside a gate that runs.
+async fn withheld(ctx: &Ctx, server: &MediaServer, gating: bool) -> Option<Wiring> {
     let client = server.administering(ctx).await?;
-    let filed = client.filed_as(GATE_APP).await.ok()?;
-    minted::retired(ctx, client.as_ref(), GATE_APP, CONNECTION, &filed).await
+    match client.filed_as(GATE_APP).await {
+        Ok(filed) => minted::retired(ctx, client.as_ref(), GATE_APP, CONNECTION, &filed).await,
+        Err(failure) => gating.then(|| {
+            settled(State::Failed {
+                detail: format!(
+                    "{} did not list the keys filed as {GATE_APP}: {failure}. One left there \
+                     opens it until lemonfiber seed revokes it",
+                    server.name()
+                ),
+            })
+        }),
+    }
 }
 
 /// The gate as the core asks it, and every route it admits now — or why there is neither.

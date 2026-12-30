@@ -241,24 +241,15 @@ pub(super) async fn finished(
     (held, landed): (&Held, &str),
     consumer: &str,
 ) -> Rotation {
-    let mut open: Vec<Failure> = Vec::new();
-    for other in filed {
-        open.extend(client.revoke(other).await.err());
-    }
+    let left = crate::app_keys::unrevoked(client, filed).await;
     let consumers = vec![Propagation {
         consumer: consumer.to_owned(),
         reach: Reach::Updated,
     }];
-    let Some(failure) = open.first() else {
-        return Rotation::landed(&held.name, landed, consumers);
-    };
-    let detail = format!(
-        "{landed}. {} of the {} it replaces could not be revoked and opens the media server \
-         still: {failure}. Run lemonfiber seed, which revokes what nothing holds",
-        open.len(),
-        filed.len()
-    );
-    Rotation::unreached(&held.name, &detail, consumers)
+    match left {
+        None => Rotation::landed(&held.name, landed, consumers),
+        Some(left) => Rotation::unreached(&held.name, &format!("{landed}. {left}"), consumers),
+    }
 }
 
 /// What a service said about a failure, with anything credential-shaped in it

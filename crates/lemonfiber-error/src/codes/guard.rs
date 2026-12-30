@@ -27,4 +27,16 @@ codes! {
             message gives, and find out what runs at the address the message gives.",
         household: fault,
     }
+    /// Raised when a guard beside the one in force still enforces what it was once handed.
+    BESIDE = "GUARD-3" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A guard that is not the one in force still runs and enforces what it was last \
+            handed. Nothing tells it of a change, so a key lemonfiber made at the media server \
+            since then is not one it refuses.",
+        remedy: "Remove its plugin, as the message says, or have it guard the media server with \
+            lemonfiber wiring fill.",
+        household: fault,
+    }
 }

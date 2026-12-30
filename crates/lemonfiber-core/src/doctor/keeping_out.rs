@@ -11,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
-use crate::error::codes::guard::{TRIED, UNREFUSED};
+use crate::error::codes::guard::{BESIDE, TRIED, UNREFUSED};
 use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::ports::service::{Guarding, Tried};
 
@@ -42,9 +42,21 @@ pub struct Guard {
     pub keeps: bool,
     /// The guard as the core asks it, absent where it cannot be asked.
     pub service: Option<Arc<dyn Guarding>>,
-    /// Each key the media server lists, by its SHA-256 and whom it was made for; absent
-    /// where the list cannot be read.
-    pub keys: Option<Vec<(Holder, String)>>,
+    /// Each key a media server here lists, by its SHA-256 and whom it was made for.
+    pub keys: Vec<(Holder, String)>,
+    /// Whether every media server a key can be at listed what it holds.
+    pub whole: bool,
+    /// Each other guard here that still enforces what it was once handed.
+    pub beside: Vec<Beside>,
+}
+
+/// A guard beside the one in force.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Beside {
+    /// What is said of it.
+    pub said: String,
+    /// The plugin that brought it.
+    pub plugin: Option<String>,
 }
 
 /// Reports a key the stream guard does not refuse, and each try to use one through it.
@@ -95,6 +107,13 @@ async fn ran(guard: &Result<Option<Guard>, String>) -> Vec<Verdict> {
                 .to_owned(),
         }];
     };
+    let mut said = asked(guard).await;
+    said.extend(guard.beside.iter().map(|one| Verdict::Warn(beside(one))));
+    said
+}
+
+/// What `guard`, the one in force, refuses, and who tried it.
+async fn asked(guard: &Guard) -> Vec<Verdict> {
     if !guard.keeps {
         return vec![Verdict::Warn(unkeeping(guard.plugin.as_deref()))];
     }
@@ -107,7 +126,7 @@ async fn ran(guard: &Result<Option<Guard>, String>) -> Vec<Verdict> {
             return vec![unread(&failure.problem().summary)];
         }
     };
-    let keys = guard.keys.as_deref().unwrap_or_default();
+    let keys = guard.keys.as_slice();
     let mut said: Vec<Verdict> = tried
         .iter()
         .map(|one| Verdict::Warn(attempted(one, keys)))
@@ -119,11 +138,12 @@ async fn ran(guard: &Result<Option<Guard>, String>) -> Vec<Verdict> {
                 .map(|(holder, _)| Verdict::Warn(unrefused(holder))),
         );
     }
-    if guard.keys.is_none() {
+    if !guard.whole {
         said.push(Verdict::Unverified {
-            reason: "the media server's key list could not be read, so whether the stream guard \
+            reason:
+                "the key list of a media server could not be read, so whether the stream guard \
                      refuses each of lemonfiber's own keys is not known"
-                .to_owned(),
+                    .to_owned(),
             remedy: Remedy::new("Check the media server is running")
                 .with_detail("lemonfiber status"),
         });
@@ -158,6 +178,21 @@ fn unkeeping(plugin: Option<&str>) -> Problem {
          so. Each administers the whole media server",
         match plugin {
             Some(plugin) => remedy.with_detail(format!("lemonfiber plugin update {plugin}")),
+            None => remedy,
+        },
+    )
+}
+
+/// Another guard that nothing is told of any more.
+fn beside(one: &Beside) -> Problem {
+    let remedy = Remedy::new("Remove it, or choose it with lemonfiber wiring fill");
+    Problem::new(
+        BESIDE,
+        one.said.clone(),
+        "Somebody holding a copy of such a key could use it through that guard where it reaches \
+         the media server, and nothing would say so",
+        match &one.plugin {
+            Some(plugin) => remedy.with_detail(format!("lemonfiber plugin remove {plugin}")),
             None => remedy,
         },
     )

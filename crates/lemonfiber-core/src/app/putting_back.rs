@@ -376,6 +376,7 @@ async fn put_back(
         .stack
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
+    let guarding = crate::seed::run::guard_in_force(ctx);
     let reached = super::recover::reconfigured(ctx, undos, &manifest).await;
     // A key goes back through the keys themselves, where the clock and the narrator a
     // revoke is heard through are; everything else on this machine goes back on disk.
@@ -400,7 +401,8 @@ async fn put_back(
         Vec::new(),
     )?;
     let readers = super::recover::reheld(ctx, &carried, leaving)?;
-    let (ran, unran) = running::ran(ctx, stack, &running).await;
+    let (ran, mut unran) = running::ran(ctx, stack, &running).await;
+    unran.extend(running::guarded_anew(ctx, guarding.as_deref()).await);
 
     // The account rather than the instruction, which is the division `told` exists to
     // make: what a reversal is carried out *with* holds the values it puts back, and

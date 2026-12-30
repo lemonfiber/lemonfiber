@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::guarded::Kept;
 
-use super::{holder, Guard, GuardedKeysCheck, TRIED, UNREFUSED};
+use super::{holder, Beside, Guard, GuardedKeysCheck, BESIDE, TRIED, UNREFUSED};
 use crate::app_keys::{DECLINE_APP, GATE_APP};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::Problem;
@@ -28,10 +28,12 @@ fn guard(answering: Kept) -> Guard {
         plugin: Some("door".to_owned()),
         keeps: true,
         service: Some(Arc::new(answering)),
-        keys: Some(vec![
+        keys: vec![
             (holder(DECLINE_APP), sha256("decline")),
             (holder(GATE_APP), sha256("gate")),
-        ]),
+        ],
+        whole: true,
+        beside: Vec::new(),
     }
 }
 
@@ -95,7 +97,9 @@ async fn a_guard_that_refuses_no_key_is_said_with_how_to_update_it() {
             plugin,
             keeps: false,
             service: None,
-            keys: None,
+            keys: Vec::new(),
+            whole: true,
+            beside: Vec::new(),
         }))
         .await;
         let warned = warned(&verdicts);
@@ -183,7 +187,7 @@ async fn a_guard_or_a_key_list_that_cannot_be_read_is_unverified() {
         ..guard(Kept::default())
     };
     let unlisted = Guard {
-        keys: None,
+        whole: false,
         ..guard(refusing(both(), Vec::new()))
     };
     let untold = guard(refusing(both(), Vec::new()).untold());
@@ -207,4 +211,41 @@ async fn several_guards_and_none_chosen_is_unverified_saying_how_to_choose() {
                 && remedy.detail.as_deref() == Some("lemonfiber wiring fill"))),
         "{found:?}"
     );
+}
+
+/// A list one media server did not give leaves the keys another gave judged, and says that
+/// more may be there.
+#[tokio::test]
+async fn a_key_is_judged_though_another_servers_list_cannot_be_read() {
+    let found = verdicts(Some(Guard {
+        whole: false,
+        ..guard(refusing(vec![sha256("decline")], Vec::new()))
+    }))
+    .await;
+    assert!(
+        matches!(found.as_slice(), [Verdict::Warn(one), Verdict::Unverified { .. }]
+            if one.code == UNREFUSED && said(one).contains("the request gate's")),
+        "{found:?}"
+    );
+}
+
+#[tokio::test]
+async fn another_guard_that_still_enforces_is_warned_of_with_what_takes_it_away() {
+    for plugin in [Some("another".to_owned()), None] {
+        let found = verdicts(Some(Guard {
+            beside: vec![Beside {
+                said: "Another still enforces".to_owned(),
+                plugin: plugin.clone(),
+            }],
+            ..guard(refusing(both(), Vec::new()))
+        }))
+        .await;
+        assert!(
+            matches!(found.as_slice(), [Verdict::Pass { .. }, Verdict::Warn(one)]
+                if one.code == BESIDE
+                    && said(one).contains("Another still enforces")
+                    && said(one).contains("lemonfiber plugin remove another") == plugin.is_some()),
+            "{found:?}"
+        );
+    }
 }
