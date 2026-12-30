@@ -218,6 +218,24 @@ fn work_still_coming_down_is_counted_and_says_both_ways_out() {
 }
 
 #[test]
+fn a_client_that_did_not_answer_is_named_with_both_ways_out() {
+    let found = Findings {
+        active_unread: vec![crate::app::Unread {
+            service: "qbittorrent".to_owned(),
+            protocol: crate::dashboard::Protocol::Torrent,
+            because: crate::app::Because::Silent,
+        }],
+        ..Findings::default()
+    };
+    let said = refusal(&found, None, false).unwrap_or_default();
+    assert!(said.contains("qbittorrent did not answer"), "{said}");
+    assert!(said.contains("--wait"), "{said}");
+    assert!(said.contains("--confirm"), "{said}");
+    assert!(found.any());
+    assert_eq!(refusal(&found, None, true), None);
+}
+
+#[test]
 fn a_change_that_found_nothing_is_refused_for_nothing() {
     assert_eq!(refusal(&Findings::default(), None, false), None);
 }

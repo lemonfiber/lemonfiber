@@ -25,7 +25,9 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         state: lemonfiber_core::update::state(&changes, &applied),
         changes,
         in_flight: Vec::new(),
+        in_flight_unread: Vec::new(),
         interrupted: Vec::new(),
+        interrupted_unread: Vec::new(),
         interrupts: Vec::new(),
         proxy: None,
         backs_up: false,
@@ -360,4 +362,32 @@ fn an_update_that_makes_no_backup_names_only_what_it_takes_the_place_of() {
 
     assert!(said.contains("Taking them stops these"), "{said}");
     assert!(!said.contains("backup"), "{said}");
+}
+
+/// A download client that did not answer is named before the update and in what it came to.
+#[test]
+fn a_client_that_did_not_answer_is_named_before_the_update_and_after() {
+    let silent = vec![lemonfiber_core::app::Unread {
+        service: "qbittorrent".to_owned(),
+        protocol: lemonfiber_core::dashboard::Protocol::Torrent,
+        because: lemonfiber_core::app::Because::Silent,
+    }];
+    let before = Report {
+        in_flight_unread: silent.clone(),
+        ..report(vec![change(Jump::Minor, false)], Vec::new(), false)
+    };
+    let after = Report {
+        interrupted_unread: silent,
+        ..report(vec![change(Jump::Minor, false)], Vec::new(), true)
+    };
+
+    let said = update(&before).text();
+    assert!(said.contains("qbittorrent did not answer, so"), "{said}");
+    assert!(said.contains("--wait"), "{said}");
+    assert!(!said.contains("Still coming down"), "{said}");
+    let said = update(&after).text();
+    assert!(
+        said.contains("Before the stop, qbittorrent did not answer, so it cannot be told"),
+        "{said}"
+    );
 }

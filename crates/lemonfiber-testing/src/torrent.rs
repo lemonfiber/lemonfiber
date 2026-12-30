@@ -118,14 +118,17 @@ pub fn theirs(forms: &[&str]) -> Option<Installed> {
     })
 }
 
-/// `ctx` with [`theirs`] installed joining `forms`, and its adapter running.
+/// `ctx` with [`theirs`] installed joining `forms`, the client and its adapter running.
 #[must_use]
 pub fn reaching_theirs(mut ctx: Ctx, forms: &[&str]) -> Ctx {
-    ctx.seams.engine =
-        Arc::new(
-            Reporting::holding(&[THEIRS.adapter], Lifecycle::Running, Health::Healthy)
-                .forwarding(&[(THEIRS.adapter, "127.0.0.1", THEIRS.port, MOVED.contract())]),
-        );
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(
+            &[THEIRS.adapter, THEIR_CLIENT],
+            Lifecycle::Running,
+            Health::Healthy,
+        )
+        .forwarding(&[(THEIRS.adapter, "127.0.0.1", THEIRS.port, MOVED.contract())]),
+    );
     if let Some(installed) = theirs(forms) {
         THEIRS.moved_in_as(&ctx, installed);
     }

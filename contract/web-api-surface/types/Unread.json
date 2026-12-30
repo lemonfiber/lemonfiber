@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "protocol": {
+      "type": [
+        "ref:DashboardProtocol"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

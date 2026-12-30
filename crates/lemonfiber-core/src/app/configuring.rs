@@ -281,11 +281,12 @@ async fn applying(
     // proposal then finds in flight is what is still in flight after the wait — and
     // only for a change that takes something away, since a wait asked of one that
     // does not would sit in front of every download on the machine for nothing.
-    if asked.waiting == Waiting::ForTheDownloads
-        && !ctx.dry_run
-        && super::reconfiguring::waits_for_downloads(ctx, key, value)
-    {
-        super::engine::drained(ctx, &[], &[]).await;
+    if asked.waiting == Waiting::ForTheDownloads && !ctx.dry_run {
+        let dropped = super::reconfiguring::dropped_protocols(ctx, key, value);
+        if !dropped.is_empty() {
+            let clients = super::engine::Clients::Moving(&dropped);
+            super::engine::drained(ctx, clients, &super::engine::GO_AHEAD).await?;
+        }
     }
 
     let review = weighed(ctx, &held, key, value, asked.confirmed).await;

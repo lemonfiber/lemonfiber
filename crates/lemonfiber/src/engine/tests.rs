@@ -7,13 +7,16 @@ use lemonfiber_core::ports::docker::{Engine, Health, Lifecycle, LogLine, LogQuer
 use lemonfiber_core::ports::process::Output;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::support::{Question, Reporting, Scripted};
+use lemonfiber_testing::torrent;
 
-use lemonfiber_core::app::{claimed, released};
+use lemonfiber_core::app::{claimed, released, Restarting};
 use lemonfiber_core::stack::compose::Action;
 
 use lemonfiber_core::model::kind;
 
-use super::{emit_line, pull, pull_showing, stream, Ctx};
+use super::{
+    emit_line, interrupted_by, pull, pull_showing, stopped_by, stream, Command, Ctx, Outcome,
+};
 
 /// An engine that answers nothing, which is all these paths ask of it.
 fn absent() -> Reporting {
@@ -210,4 +213,90 @@ async fn the_capabilities_these_reads_never_ask_for_answer_that_plainly() {
 async fn streaming_logs_from_a_stack_that_is_not_there_is_not_a_success() {
     let code = stream(&ctx(1, ""), &[], &[], false, 10, false).await;
     assert_ne!(shown(code), success());
+}
+
+/// The downloads carrying out `command` interrupts on a stack whose torrent client, in the
+/// `dl` form, is carrying one, by name.
+async fn named_beforehand(name: &str, command: Command) -> Vec<String> {
+    let env =
+        lemonfiber_fixtures::scratch::Scratch::unmade(&format!("interrupts-{name}")).within(".env");
+    let ctx = lemonfiber_testing::a_context()
+        .filesystem(lemonfiber_fixtures::files::Files::empty())
+        .images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
+        .settings(Settings {
+            env_file: Some(env.to_path_buf()),
+            ..Settings::default()
+        })
+        .holding(env)
+        .build()
+        .with_http(lemonfiber_fixtures::http::Fake::by_path(vec![
+            torrent::transfers(&[torrent::carrying()]),
+        ]))
+        .with_patience(std::time::Duration::ZERO);
+    let ctx = torrent::reaching_theirs(ctx, &["dl"]);
+
+    let read = interrupted_by(&ctx, &command).await;
+    read.downloads.into_iter().map(|one| one.name).collect()
+}
+
+/// A restart names what it interrupts, by the form it restarts and by the service, and no
+/// other command is asked about.
+#[tokio::test]
+async fn a_restart_names_each_download_it_interrupts() {
+    let restarting = |services: &[&str]| {
+        Command::Restart(Restarting {
+            forms: vec!["dl".to_owned()],
+            services: services.iter().map(|one| (*one).to_owned()).collect(),
+            offer: None,
+        })
+    };
+
+    let whole = named_beforehand("restart", restarting(&[])).await;
+    let client = named_beforehand("restart-one", restarting(&[torrent::THEIR_CLIENT])).await;
+    let another = named_beforehand("restart-other", restarting(&["sonarr"])).await;
+    let version = named_beforehand("version", Command::Version).await;
+
+    assert_eq!(whole, vec![torrent::CARRIED]);
+    assert_eq!(client, vec![torrent::CARRIED]);
+    assert!(another.is_empty(), "{another:?}");
+    assert!(version.is_empty(), "{version:?}");
+}
+
+/// A switch names what it interrupts in what it leaves behind, and nothing where it keeps
+/// the download client running.
+#[tokio::test]
+async fn a_switch_names_each_download_in_what_it_leaves_behind() {
+    let switching = |form: &str| Command::Switch {
+        forms: vec![form.to_owned()],
+        offer: None,
+    };
+
+    let leaving = named_beforehand("switch-off", switching("tv")).await;
+    let keeping = named_beforehand("switch-to", switching("dl")).await;
+
+    assert_eq!(leaving, vec![torrent::CARRIED]);
+    assert!(keeping.is_empty(), "{keeping:?}");
+}
+
+/// A switch only read stops what it would leave behind, and one carried out has stopped it.
+#[test]
+fn a_rehearsed_switch_would_stop_what_it_leaves_behind() {
+    let stopped = |rehearsed| {
+        let mut report = crate::render::fixtures::a_lifecycle(
+            "switch",
+            crate::render::fixtures::a_plan("tv", Vec::new()),
+        );
+        report.rehearsed = rehearsed;
+        report.restarts = vec!["gluetun".to_owned()];
+        report.switched = Some(lemonfiber_core::model::Switched {
+            stopped: vec!["qbittorrent".to_owned()],
+            started: vec!["sonarr".to_owned()],
+            kept: Vec::new(),
+            stop_command: None,
+        });
+        stopped_by(&Outcome::from(report))
+    };
+
+    assert_eq!(stopped(true), ["gluetun", "qbittorrent"]);
+    assert_eq!(stopped(false), ["gluetun"]);
 }

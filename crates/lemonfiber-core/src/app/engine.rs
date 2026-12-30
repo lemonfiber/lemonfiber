@@ -66,10 +66,9 @@ pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
-pub(crate) use inflight::drained;
-pub use inflight::InFlightReport;
+pub(crate) use inflight::{coming_down, drained, Clients, Ways, GO_AHEAD};
 pub(crate) use inflight::{halt, said_interrupting, teardown};
-pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
+pub use inflight::{in_flight, Because, InFlightReport, Unfinished, Unread, Waiting};
 #[cfg(test)]
 pub(crate) use installing::left_out;
 pub use installing::{

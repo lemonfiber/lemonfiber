@@ -590,6 +590,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 name: "A.Show.S01E01".to_owned(),
                 progress: 94,
             }],
+            coming_unread: Vec::new(),
             outside: vec![lemonfiber_core::uninstall::Outside {
                 what: "Docker itself".to_owned(),
                 why: "lemonfiber runs on it and did not install it".to_owned(),

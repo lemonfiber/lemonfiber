@@ -359,3 +359,19 @@ fn a_starting_files_placeholders_are_drawn_and_an_updates_changed_ones_set_side_
         .text()
         .contains("naming secrets differently"));
 }
+
+/// What an update would stop is its own services and each it starts again, once each, and
+/// one already carried out stops nothing more.
+#[test]
+fn an_update_only_read_names_each_service_it_would_stop_once() {
+    let stopped = |recorded| {
+        let mut report = moving(recorded, None, None);
+        if let Some(update) = report.update.as_mut() {
+            update.install.restarts = vec!["komga".to_owned(), "gluetun".to_owned()];
+        }
+        crate::engine::stopped_by(&lemonfiber_core::app::Outcome::Plugins(report))
+    };
+
+    assert_eq!(stopped(false), ["komga", "gluetun"]);
+    assert!(stopped(true).is_empty());
+}

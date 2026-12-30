@@ -9,6 +9,7 @@
 //! a port cannot reach up into the layer it serves, and the layer above is free to keep
 //! calling them by their old names.
 
+use lemonfiber_words::bytes::span;
 use serde::{Deserialize, Serialize};
 
 pub mod preset;
@@ -275,12 +276,12 @@ pub enum Format {
 /// What choosing a format practically costs: the format it targets, roughly how much
 /// disk an hour of it takes, and what to know about playing or finding it — the
 /// three things the choice actually decides.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Consequence {
     /// The audio format the choice targets, in plain terms.
     pub format: &'static str,
     /// Roughly how much disk an hour of music at this format takes.
-    pub size_per_hour: &'static str,
+    pub size_per_hour: String,
     /// What to know about playing it or finding it — the practical caveat beyond
     /// size, since a format the operator's devices cannot play, or that no release
     /// carries, is a cost too.
@@ -329,35 +330,45 @@ impl Format {
     /// What the format practically costs — the format targeted, size per hour, and the
     /// caveat worth knowing — so the choice is made knowing its consequence.
     #[must_use]
-    pub const fn consequence(self) -> Consequence {
-        match self {
-            Self::Compact => Consequence {
-                format: "MP3 or AAC at 320 kbps",
-                size_per_hour: "about 130–150 MB per hour",
-                note: "plays on anything and streams easily over a slow connection",
-            },
-            Self::Lossless => Consequence {
-                format: "FLAC or ALAC, CD quality (16-bit)",
-                size_per_hour: "about 300–600 MB per hour",
-                note: "identical to the CD; a remote device may transcode it to stream",
-            },
-            Self::HiRes => Consequence {
-                format: "FLAC 24-bit, the studio master where it exists",
-                size_per_hour: "about 1.5–2.5 GB per hour",
-                note: "audiophile quality, but often unavailable and several times the size",
-            },
+    pub fn consequence(self) -> Consequence {
+        let (format, note) = match self {
+            Self::Compact => (
+                "MP3 or AAC at 320 kbps",
+                "plays on anything and streams easily over a slow connection",
+            ),
+            Self::Lossless => (
+                "FLAC or ALAC, CD quality (16-bit)",
+                "identical to the CD; a remote device may transcode it to stream",
+            ),
+            Self::HiRes => (
+                "FLAC 24-bit, the studio master where it exists",
+                "audiophile quality, but often unavailable and several times the size",
+            ),
+        };
+        let (least, most) = self.range_per_hour();
+        Consequence {
+            format,
+            size_per_hour: format!("about {} per hour", span(least, most)),
+            note,
         }
     }
 
-    /// Roughly how many bytes an hour of music at this format takes: the midpoint of the
-    /// range [`Consequence::size_per_hour`] states in words.
+    /// The fewest and the most bytes an hour of music at this format roughly takes.
+    #[must_use]
+    pub const fn range_per_hour(self) -> (u64, u64) {
+        match self {
+            Self::Compact => (130_000_000, 150_000_000),
+            Self::Lossless => (300_000_000, 600_000_000),
+            Self::HiRes => (1_500_000_000, 2_500_000_000),
+        }
+    }
+
+    /// Roughly how many bytes an hour of music at this format takes: the midpoint of
+    /// [`Self::range_per_hour`].
     #[must_use]
     pub const fn bytes_per_hour(self) -> u64 {
-        match self {
-            Self::Compact => 140_000_000,
-            Self::Lossless => 450_000_000,
-            Self::HiRes => 2_000_000_000,
-        }
+        let (least, most) = self.range_per_hour();
+        u64::midpoint(least, most)
     }
 }
 

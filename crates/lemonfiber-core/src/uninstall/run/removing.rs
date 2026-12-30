@@ -17,7 +17,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::app::engine::Claim;
+use crate::app::engine::{drained, Claim, Clients, GO_AHEAD};
 use crate::app::hosting::jobs::{self, Job};
 use crate::app::{Ctx, Waiting};
 use crate::autostart::run::halted;
@@ -77,7 +77,7 @@ pub(super) async fn remove(
     waiting: Waiting,
 ) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
     if waiting == Waiting::ForTheDownloads {
-        crate::app::engine::drained(ctx, &[], &[]).await;
+        drained(ctx, Clients::EVERY, &GO_AHEAD).await?;
     }
 
     let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;

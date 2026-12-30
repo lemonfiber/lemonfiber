@@ -25,7 +25,7 @@ use super::Ctx;
 mod capability;
 mod library;
 
-pub(crate) use capability::waits_for_downloads;
+pub(crate) use capability::dropped_protocols;
 
 /// The service name the settings baseline is kept under.
 ///
@@ -91,6 +91,12 @@ fn refusal(findings: &Findings, unread: Option<String>, settled: bool) -> Option
             "{active} download{} still coming down, so nothing was written. Re-run with --wait \
              to let them finish first, or with --confirm to stop them where they are.",
             s(active)
+        ));
+    }
+    if let Some(said) = super::engine::Unread::said(&findings.active_unread) {
+        return Some(format!(
+            "{said} Nothing was written. Re-run with --wait to wait for it, or with --confirm to \
+             go ahead."
         ));
     }
     findings.edited.as_ref().map(|_| {
