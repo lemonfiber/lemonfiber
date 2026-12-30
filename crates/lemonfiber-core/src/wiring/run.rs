@@ -124,18 +124,14 @@ async fn substituting(
 
     let standing = offer(&substitution);
     let unvetted = crate::overlay::unvetted(ctx);
+    let chosen = held.recorded(&substitution.setting);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
         ctx,
         &manifest,
         (installed.installed(), installed.installed()),
-        (&held, &held.recorded(&substitution.setting)),
+        (&held, &chosen),
     );
-    let guarded_alone = if filling.capability == EGRESS_GUARD {
-        let after = held.recorded(&substitution.setting);
-        crate::app::project::guards_unruled(ctx, &manifest, installed.installed(), &after)
-    } else {
-        Vec::new()
-    };
+    let guarded_alone = unclosed(ctx, &manifest, &installed, (&filling.capability, &chosen));
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
@@ -159,7 +155,6 @@ async fn substituting(
             &standing,
         )));
     }
-    let chosen = held.recorded(&substitution.setting);
     let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
     let overwrites =
         crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
@@ -208,6 +203,21 @@ async fn substituting(
 
     let unran = carried_out(ctx, &stack, &substitution).await;
     Ok(reading(true, unran, taken(ctx, &manifest).await))
+}
+
+/// Each VPN guard services run inside once `chosen` settles who fills `capability`, whose network
+/// cannot be closed from its first moment, as it is said; nothing for any other capability.
+fn unclosed(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &crate::plugin::Register,
+    (capability, chosen): (&str, &super::Chosen),
+) -> Vec<String> {
+    if capability == EGRESS_GUARD {
+        crate::app::project::guards_unruled(ctx, manifest, installed.installed(), chosen)
+    } else {
+        Vec::new()
+    }
 }
 
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its

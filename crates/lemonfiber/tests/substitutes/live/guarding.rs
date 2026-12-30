@@ -385,6 +385,37 @@ fn entered(substitution: &Substitution, minted: &[String], peer: &Peer) -> Subst
     }
 }
 
+/// The arm's own resolver, in the place of this machine's.
+///
+/// # Panics
+///
+/// Where it could not take it.
+fn resolving() -> Option<Resolver> {
+    let resolver = outward()
+        .ok_or_else(|| "this machine has no address of its own".to_owned())
+        .and_then(|outward| Resolver::listening(&outward));
+    assert!(
+        resolver.is_ok(),
+        "the resolver: {:?}",
+        resolver.as_ref().err()
+    );
+    resolver.ok()
+}
+
+/// Whether `substitution`'s manifest lets the network of its `guard` be closed from its first
+/// moment.
+///
+/// # Panics
+///
+/// Where that manifest does not read.
+fn closes(substitution: &Substitution, guard: &str) -> bool {
+    let closed = substitution.tree.as_deref().map_or(Ok(false), |tree| {
+        super::closing::names_last_rules(tree, guard)
+    });
+    assert!(closed.is_ok(), "{guard}'s manifest: {closed:?}");
+    closed == Ok(true)
+}
+
 /// Run `substitution`, an egress guard, live through a stack this build sets up beneath
 /// `root`, torrenting what `asked` asks for, with each of `minted`, the secrets it waits
 /// for that the peer mints, entered as the key the peer minted for it.
@@ -397,15 +428,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         minted.len() == 1,
         "{substitution:?}: the peer mints the one key it knows the guard by, not {minted:?}"
     );
-    let resolver = outward()
-        .ok_or_else(|| "this machine has no address of its own".to_owned())
-        .and_then(|outward| Resolver::listening(&outward));
-    assert!(
-        resolver.is_ok(),
-        "the resolver: {:?}",
-        resolver.as_ref().err()
-    );
-    let Ok(resolver) = resolver else {
+    let Some(resolver) = resolving() else {
         return;
     };
     let peer = Peer::started();
@@ -472,16 +495,12 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         "{client} reached {outward} from {from:?}, not through the tunnel from {GUARD_ADDRESS}"
     );
 
-    let closed = substitution.tree.as_deref().map_or(Ok(false), |tree| {
-        super::closing::names_last_rules(tree, &guard)
-    });
-    assert!(closed.is_ok(), "{guard}'s manifest: {closed:?}");
     super::closing::held(
         &core,
         (&guard, &client),
         (&heard, &outward),
         &resolver,
-        closed == Ok(true),
+        closes(&substitution, &guard),
     );
     assert!(
         waited(UP_WITHIN, || read_up(&core)),

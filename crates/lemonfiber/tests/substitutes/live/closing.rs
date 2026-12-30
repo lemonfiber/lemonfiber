@@ -186,6 +186,94 @@ fn said_alone(up: &Ran, guard: &str) -> bool {
         .any(|said| said.contains(guard))
 }
 
+/// A container called `name` in the network of `guard`, running `script` with `handed` in its
+/// environment.
+///
+/// # Panics
+///
+/// Where the engine does not start it.
+fn beside(guard: &str, name: &str, handed: &[(&str, String)], script: &str) {
+    let network = format!("container:{}", container(guard));
+    let handed: Vec<String> = handed
+        .iter()
+        .map(|(name, value)| format!("--env={name}={value}"))
+        .collect();
+    let mut args = vec!["run", "-d", "--name", name, "--network", network.as_str()];
+    args.extend(handed.iter().map(String::as_str));
+    args.extend([TOOLS, "sh", "-c", script]);
+    let started = docker(&args);
+    assert!(started.is_ok(), "{name}: {started:?}");
+}
+
+/// `client` held to running no program of its own for as long as `guard`, which `began` to
+/// start then, is held up, while something in that network tries to get out; and what this
+/// machine answers there meanwhile, printed.
+///
+/// # Panics
+///
+/// Where it runs one, was never seen waiting, or nothing tried.
+fn waiting((guard, client): (&str, &str), began: Instant) {
+    let mut looked = 0;
+    while began.elapsed() < LOOKED {
+        let programs = running(client);
+        assert!(
+            programs.iter().all(|one| one.starts_with(WAITING)),
+            "{client} runs {programs:?} while {guard} has not closed its network"
+        );
+        looked += usize::from(!programs.is_empty());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(looked > 0, "{client} was never seen waiting");
+    let tried = docker(&["logs", ASKING]);
+    assert!(
+        matches!(&tried, Ok(said) if said.contains("tried")),
+        "nothing tried to get out while {guard} was held up: {tried:?}"
+    );
+    println!(
+        "what this machine answered from {guard}'s network while it was held up:\n{}",
+        docker(&["logs", LOOKING]).unwrap_or_else(|why| why)
+    );
+    let looked = docker(&["rm", "-fv", LOOKING]);
+    assert!(looked.is_ok(), "{looked:?}");
+}
+
+/// What got out of `guard`'s network, printed and then held to nothing at all where it is
+/// `closed`, and to something otherwise: `named` names asked on outside it, and `left` packets
+/// that left this machine.
+///
+/// # Panics
+///
+/// Where it is not so.
+fn got_out(guard: &str, (named, left): (usize, Result<u64, String>), closed: bool) {
+    let said = docker(&["logs", ASKING]);
+    let removed = docker(&["rm", "-fv", ASKING]);
+    assert!(removed.is_ok(), "{removed:?}");
+    let answered = said.map(|said| {
+        said.lines()
+            .filter(|one| one.starts_with("answered"))
+            .count()
+    });
+    println!(
+        "from {guard}'s network, closed: {closed}: names answered {answered:?}, names asked on \
+         outside it {named}, packets that left this machine {left:?}"
+    );
+    assert!(answered.is_ok(), "{answered:?}");
+    assert_eq!(
+        answered == Ok(0),
+        closed,
+        "names answered in {guard}'s network"
+    );
+    assert_eq!(
+        named == 0,
+        closed,
+        "names asked on outside {guard}'s network"
+    );
+    assert!(
+        matches!(left, Ok(packets) if (packets == 0) == closed),
+        "packets that left this machine from {guard}'s network"
+    );
+}
+
 /// `guard`, slowed and started again by the engine, and `client` held to waiting for it, while
 /// another container in that network tries to get out throughout: where `closed`, no packet of
 /// that network leaves this machine, and otherwise some do and lemonfiber keeps saying that it
@@ -224,94 +312,30 @@ pub(super) fn held(
     let again = docker(&["restart", "-t", "2", &container(guard)]);
     let began = Instant::now();
     assert!(again.is_ok(), "{again:?}");
-    let asking = docker(&[
-        "run",
-        "-d",
-        "--name",
-        ASKING,
-        "--network",
-        &format!("container:{}", container(guard)),
-        "-e",
-        &format!("AT={outward}"),
-        "-e",
-        &format!("PORT={}", heard.port()),
-        "-e",
-        &format!("FAR={ROUTED}"),
-        "-e",
-        &format!("NAMED={NAMED}.{BENEATH}"),
-        "-e",
-        &format!("ANSWER={ANSWERED}"),
-        TOOLS,
-        "sh",
-        "-c",
-        ASKS,
-    ]);
-    assert!(asking.is_ok(), "{asking:?}");
-    let looking = docker(&[
-        "run",
-        "-d",
-        "--name",
+    let asks = [
+        ("AT", outward.to_owned()),
+        ("PORT", heard.port().to_string()),
+        ("FAR", ROUTED.to_owned()),
+        ("NAMED", format!("{NAMED}.{BENEATH}")),
+        ("ANSWER", ANSWERED.to_string()),
+    ];
+    beside(guard, ASKING, &asks, ASKS);
+    beside(
+        guard,
         LOOKING,
-        "--network",
-        &format!("container:{}", container(guard)),
-        "-e",
-        &format!("AT={}", listened(outward).join(" ")),
-        TOOLS,
-        "sh",
-        "-c",
+        &[("AT", listened(outward).join(" "))],
         LOOKS,
-    ]);
-    assert!(looking.is_ok(), "{looking:?}");
+    );
     let behind = docker(&["restart", "-t", "2", &container(client)]);
     assert!(behind.is_ok(), "{behind:?}");
-    let mut looked = 0;
-    while began.elapsed() < LOOKED {
-        let programs = running(client);
-        assert!(
-            programs.iter().all(|one| one.starts_with(WAITING)),
-            "{client} runs {programs:?} while {guard} has not closed its network"
-        );
-        looked += usize::from(!programs.is_empty());
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    assert!(looked > 0, "{client} was never seen waiting");
-    let tried = docker(&["logs", ASKING]);
-    assert!(
-        matches!(&tried, Ok(said) if said.contains("tried")),
-        "nothing tried to get out while {guard} was held up: {tried:?}"
-    );
-    println!(
-        "what this machine answered from {guard}'s network while it was held up:\n{}",
-        docker(&["logs", LOOKING]).unwrap_or_else(|why| why)
-    );
-    let looked = docker(&["rm", "-fv", LOOKING]);
-    assert!(looked.is_ok(), "{looked:?}");
+    waiting((guard, client), began);
 
     let started = waited(STARTS_WITHIN, || {
         let programs = running(client);
         !programs.is_empty() && !programs.iter().any(|one| one.starts_with(WAITING))
     });
     assert!(started, "{client} never started: {:?}", running(client));
-    let said = docker(&["logs", ASKING]);
-    let removed = docker(&["rm", "-fv", ASKING]);
-    assert!(removed.is_ok(), "{removed:?}");
-    assert!(
-        matches!(&said, Ok(said) if !closed || !said.contains("answered")),
-        "a name was looked up outside {guard}'s tunnel: {said:?}"
-    );
-    let named = resolver.seen(NAMED);
-    assert_eq!(
-        named == 0,
-        closed,
-        "{named} names asked in {guard}'s network were asked on outside it, closed: {closed}"
-    );
-    println!("names asked on outside {guard}'s network: {named}, closed: {closed}");
-    let left = leaving.counted();
-    assert!(
-        matches!(left, Ok(packets) if (packets == 0) == closed),
-        "{left:?} packets left this machine from {guard}'s network, which is closed: {closed}"
-    );
-    println!("packets that left this machine from {guard}'s network: {left:?}, closed: {closed}");
+    got_out(guard, (resolver.seen(NAMED), leaving.counted()), closed);
     kept_saying(core, (guard, outward), closed);
 
     let gone = std::fs::remove_file(&overlay);
