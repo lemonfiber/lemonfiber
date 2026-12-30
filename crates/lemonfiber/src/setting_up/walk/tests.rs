@@ -23,7 +23,7 @@ use lemonfiber_core::wizard::Library;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::probing::Probing;
 
-use super::{ended, standing, walk, walked_to, Ended, Walked};
+use super::{ended, located, standing, walk, walked_to, Ended, Walked};
 use crate::setting_up::{CredentialChoice, Prompt, ProviderEntry};
 
 /// A validator answering each credential with the next of its outcomes, the last
@@ -325,6 +325,12 @@ async fn the_disk_the_data_location_is_on_is_said_before_the_plan_is_agreed_to()
         confirms: false,
         ..Scripted::workable(dir.join("media"))
     };
+
+    let Ok(Some(begun)) = standing(&ctx).await else {
+        unreachable!("setup stands at its beginning");
+    };
+    located(&ctx, &begun).await;
+    assert!(heard.said().is_empty(), "no location is given yet");
 
     assert_eq!(walked(&ctx, &declining).await, Some(Walked::Abandoned));
 

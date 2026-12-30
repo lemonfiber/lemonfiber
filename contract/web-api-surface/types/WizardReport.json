@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "disk": {
+      "type": [
+        "anyOf(null,ref:DataDisk)"
+      ],
+      "required": false
+    },
     "guard": {
       "type": [
         "array[ref:GuardQuestion]"
