@@ -156,3 +156,44 @@ fn each_music_format_costs_more_an_hour_than_the_one_before_it() {
     );
     assert_eq!(super::Format::Lossless.bytes_per_hour(), 450_000_000);
 }
+
+#[test]
+fn every_size_an_hour_is_stated_as_the_range_it_is_counted_from() {
+    let video: Vec<String> = super::preset::Preset::ALL
+        .iter()
+        .map(|preset| preset.consequence().size_per_hour)
+        .collect();
+    assert_eq!(
+        video,
+        [
+            "about 476.8–953.7 MiB per hour",
+            "about 1.9–2.8 GiB per hour",
+            "about 3.7–5.6 GiB per hour",
+            "about 9.3–23.3 GiB per hour",
+        ]
+    );
+    let music: Vec<String> = super::Format::ALL
+        .iter()
+        .map(|format| format.consequence().size_per_hour)
+        .collect();
+    assert_eq!(
+        music,
+        [
+            "about 124.0–143.1 MiB per hour",
+            "about 286.1–572.2 MiB per hour",
+            "about 1.4–2.3 GiB per hour",
+        ]
+    );
+}
+
+#[test]
+fn a_representative_hour_stands_in_the_middle_of_its_range() {
+    let hours: Vec<u64> = super::preset::Preset::ALL
+        .iter()
+        .map(|preset| preset.bytes_per_hour())
+        .collect();
+    assert_eq!(
+        hours,
+        [750_000_000, 2_500_000_000, 5_000_000_000, 17_500_000_000]
+    );
+}

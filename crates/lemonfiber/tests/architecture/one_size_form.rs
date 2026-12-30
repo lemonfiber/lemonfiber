@@ -6,12 +6,6 @@ use crate::source_tree::{crates_that_ship, in_a_crate_that_ships, shipped};
 /// The units of a count taken in steps of a thousand.
 const DECIMAL: &[&str] = &["kB", "KB", "MB", "GB", "TB", "PB"];
 
-/// The catalogues whose own words state a preset's size an hour as a range.
-const CATALOGUES: &[&str] = &[
-    "crates/lemonfiber-ports/src/media.rs",
-    "crates/lemonfiber-ports/src/media/preset.rs",
-];
-
 /// Whether `text` names a decimal unit, with or without its figure before it.
 fn names_a_decimal_unit(text: &str) -> bool {
     text.split(|each: char| !each.is_ascii_alphanumeric())
@@ -42,7 +36,6 @@ fn no_size_is_written_in_a_decimal_unit() {
     let written: Vec<String> = shipped()
         .iter()
         .filter(|(path, _)| in_a_crate_that_ships(path, &ships))
-        .filter(|(path, _)| !CATALOGUES.contains(&path.as_str()))
         .flat_map(|(path, source)| {
             decimal_units(source)
                 .into_iter()
@@ -66,16 +59,4 @@ fn a_decimal_unit_is_found_in_a_text_and_nowhere_else() {
         let c = "4.0 GiB of a GBP account";
     "#;
     assert_eq!(decimal_units(planted), [r#""{:.1} GB""#, r#""12MB/s""#]);
-}
-
-#[test]
-fn each_catalogue_still_states_a_size() {
-    let shipped = shipped();
-    for path in CATALOGUES {
-        let stated = shipped.get(*path).map(|source| decimal_units(source));
-        assert!(
-            stated.is_some_and(|found| !found.is_empty()),
-            "{path} states no size in a decimal unit, so it needs no exception"
-        );
-    }
 }

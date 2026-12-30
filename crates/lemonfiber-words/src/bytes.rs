@@ -82,5 +82,16 @@ pub fn humanize(bytes: u64) -> String {
     format!("{bytes} B")
 }
 
+/// A span of sizes as a person reads it: each end as [`humanize`] writes it, the unit
+/// once where both ends share it.
+#[must_use]
+pub fn span(least: u64, most: u64) -> String {
+    let (low, high) = (humanize(least), humanize(most));
+    match (low.split_once(' '), high.split_once(' ')) {
+        (Some((figure, unit)), Some((_, same))) if unit == same => format!("{figure}–{high}"),
+        _ => format!("{low}–{high}"),
+    }
+}
+
 #[cfg(test)]
 mod tests;
