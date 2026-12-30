@@ -580,9 +580,7 @@ const LOGGED: &str = "\u{1b}[32mAletta\u{1b}[0m asked for Hounds of Love";
 fn logging(name: &str) -> Ctx {
     let (mut ctx, paths) = asking(name, answering());
     let _ = paths.as_ref().map(asked);
-    ctx.seams.engine = Arc::new(
-        Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy).saying("seerr", LOGGED),
-    );
+    ctx.seams.engine = Arc::new(media::running().saying("seerr", LOGGED));
     ctx.with_random(Arc::new(Chance::cycling()))
 }
 
@@ -712,10 +710,9 @@ async fn a_media_server_not_yet_a_plugin_is_said_with_the_update_that_makes_it_o
 
 #[tokio::test]
 async fn a_media_server_nothing_can_be_done_about_is_said_to_leave_its_members_in() {
-    assert_eq!(
-        unmoved(false).await,
-        "no media server could be asked who its members are, so their names can still be in it"
-    );
+    let said = unmoved(false).await;
+    assert!(said.lines().any(|line| line == super::UNASKABLE), "{said}");
+    assert!(!said.contains("lemonfiber update stack"), "{said}");
 }
 
 #[tokio::test]

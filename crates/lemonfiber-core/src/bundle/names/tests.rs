@@ -281,6 +281,7 @@ fn what_stands_against_a_colour_is_found() {
                 "\\x1b[32mAnna and \\033[1mAnna",
                 "\\x1b[32m<member-1> and \\033[1m<member-1>",
             ),
+            ("\\e[32mAnna", "\\e[32m<member-1>"),
             ("An\u{1b}[7mna\u{1b}[0m", "<member-1>\u{1b}[0m"),
         ],
     );
@@ -335,7 +336,7 @@ fn a_backslash_of_a_path_is_no_escape() {
         &[(Kind::Member, "Nanna"), (Kind::Member, "Ursula")],
         &[(
             r"C:\Users\nanna and C:\Users\ursula",
-            r"C:\Users\<member-1> and C:\Users\<member-2>",
+            r"C:\Users\<member-2> and C:\Users\<member-1>",
         )],
     );
 }

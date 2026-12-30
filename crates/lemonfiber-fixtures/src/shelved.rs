@@ -1,5 +1,7 @@
 //! A media server's library, answering whether it holds a title as a test scripts it.
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 use lemonfiber_ports::media::TitleKind;
 use lemonfiber_ports::service::{Failure, Library};
@@ -9,6 +11,7 @@ use lemonfiber_ports::service::{Failure, Library};
 pub struct Shelf {
     holds: Option<bool>,
     only: Option<TitleKind>,
+    after: Option<Duration>,
 }
 
 impl Shelf {
@@ -16,7 +19,11 @@ impl Shelf {
     /// that is nothing.
     #[must_use]
     pub const fn holding(holds: Option<bool>) -> Self {
-        Self { holds, only: None }
+        Self {
+            holds,
+            only: None,
+            after: None,
+        }
     }
 
     /// A library holding titles of `kind` alone.
@@ -25,13 +32,24 @@ impl Shelf {
         Self {
             holds: Some(true),
             only: Some(kind),
+            after: None,
         }
+    }
+
+    /// The same library, taking this long over every question about what it holds.
+    #[must_use]
+    pub const fn after(mut self, after: Duration) -> Self {
+        self.after = Some(after);
+        self
     }
 }
 
 #[async_trait]
 impl Library for Shelf {
     async fn has_item(&self, kind: TitleKind, _term: &str) -> Result<bool, Failure> {
+        if let Some(after) = self.after {
+            tokio::time::sleep(after).await;
+        }
         self.holds
             .map(|holds| holds && self.only.is_none_or(|only| only == kind))
             .ok_or_else(|| Failure::Unavailable {

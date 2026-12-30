@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
@@ -9,7 +8,7 @@ use super::super::walk::Walk;
 use super::{holds, shown, Shown, AGAIN, LONGEST};
 use crate::app::Ctx;
 use crate::ports::media::TitleKind;
-use crate::ports::service::{Failure, Library};
+use crate::ports::service::Library;
 use crate::test_support::media;
 use crate::walkthrough::Step;
 
@@ -170,25 +169,10 @@ async fn a_server_serving_no_kind_of_title_is_found_holding_nothing() {
     );
 }
 
-/// A media server that takes this long over every answer, and then says the title is there.
-struct Slow(Duration);
-
-#[async_trait::async_trait]
-impl Library for Slow {
-    async fn has_item(&self, _kind: TitleKind, _term: &str) -> Result<bool, Failure> {
-        tokio::time::sleep(self.0).await;
-        Ok(true)
-    }
-
-    async fn rescan(&self) -> Result<(), Failure> {
-        Ok(())
-    }
-}
-
 #[tokio::test(start_paused = true)]
 async fn an_answer_that_takes_too_long_ends_the_wait_where_it_was_to_end() {
     let kinds = [TitleKind::Movies];
-    let slow = Slow(LONGEST * 3);
+    let slow = Shelf::holding(Some(true)).after(LONGEST * 3);
     for (patience, ends) in [
         (LONGEST * 2, LONGEST),
         (Duration::from_secs(20), Duration::from_secs(20)),
@@ -200,6 +184,6 @@ async fn an_answer_that_takes_too_long_ends_the_wait_where_it_was_to_end() {
         assert_eq!(slept, ends);
     }
     let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
-    let (found, _, _) = waited(&ctx, &Slow(AGAIN), &kinds).await;
+    let (found, _, _) = waited(&ctx, &Shelf::holding(Some(true)).after(AGAIN), &kinds).await;
     assert_eq!(found, Shown::There);
 }
