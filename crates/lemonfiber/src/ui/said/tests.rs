@@ -99,6 +99,15 @@ async fn a_browser_that_opens_is_reported_as_opened() {
     );
 }
 
+#[tokio::test]
+async fn a_browser_is_opened_as_a_program_that_is_never_stopped() {
+    let apart = lemonfiber_fixtures::stopping::Apart;
+    assert_eq!(
+        opening(&apart, HostOs::Linux, "http://127.0.0.1:8471").await,
+        Browser::Opened
+    );
+}
+
 #[test]
 fn a_browser_that_will_not_open_leaves_the_address_to_open_by_hand() {
     let said = said(Browser::Unopened);

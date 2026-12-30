@@ -12,7 +12,7 @@ const LEFT: &str = "left";
 pub(super) fn naming(written: &str, left: &[Survivor]) -> String {
     let lines = left.iter().map(|one| {
         let name: String = one.name.split_whitespace().collect::<Vec<_>>().join(" ");
-        format!("{LEFT} {} {} {name}", one.pid, one.started)
+        format!("{LEFT} {} {} {} {name}", one.pid, one.started, one.booted)
     });
     let claim = written.lines().take(3).map(str::to_owned);
     claim.chain(lines).collect::<Vec<_>>().join("\n")
@@ -25,11 +25,17 @@ pub(super) fn named(claim: &str) -> Vec<Survivor> {
 
 /// The process `line` names, where it names one.
 fn read(line: &str) -> Option<Survivor> {
-    let mut words = line.splitn(4, ' ');
+    let mut words = line.splitn(5, ' ');
     let ours = words.next()? == LEFT;
     let (pid, started) = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
+    let booted = words.next()?.parse().ok()?;
     let name = words.next().unwrap_or_default().to_owned();
-    ours.then_some(Survivor { pid, started, name })
+    ours.then_some(Survivor {
+        pid,
+        started,
+        name,
+        booted,
+    })
 }
 
 /// Each process the claim at `path` names that still runs.

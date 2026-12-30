@@ -140,6 +140,7 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
         return Ok(standing(ctx, &paths, Removal::Unconfirmed).await);
     }
     let claim = engine::claimed(ctx, FORGET).await?;
+    let ctx = &claim.working(ctx);
     let rested = match crate::app::scheduled::rested(ctx, &claim, FORGET, None).await {
         Ok(rested) => rested,
         Err(refused) => {

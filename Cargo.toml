@@ -76,6 +76,10 @@ libc = "0.2"
 # on the way between one step and the next is refused rather than followed; in
 # `lemonfiber-platform`, and in the adapter kit a plugin's own adapter writes through.
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "time"] }
+# Ending as a signal ends a process once what it started was ended, through a safe wrapper
+# since `unsafe_code = "forbid"` rules out calling the system directly; only in
+# `lemonfiber-platform`. Already in the tree via crossterm, so this adds no crate.
+signal-hook = { version = "0.3", default-features = false }
 # Asking Windows how it numbers a file, through a safe wrapper over windows-sys, since
 # `unsafe_code = "forbid"` rules out calling the system directly; only in
 # `lemonfiber-platform`.

@@ -44,7 +44,7 @@ sysinfo = { workspace = true }
 # What the engine hands over when a volume is copied out; confined to the filesystem
 # module, which writes it.
 tar = { workspace = true }
-tokio = { workspace = true, features = ["net"] }
+tokio = { workspace = true, features = ["net", "rt-multi-thread"] }
 tokio-stream = { workspace = true }
 
 [dev-dependencies]

@@ -5,7 +5,9 @@
 //! its own, which is why the same request behaves identically whether it arrived
 //! as a subcommand, a keypress or an HTTP route.
 
+use std::io::IsTerminal as _;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::Parser;
 use lemonfiber::cli::{
@@ -16,6 +18,9 @@ use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{
     dispatch, Command, Ctx, InstallsAgreed, Outcome, Restoring, SetupAction,
 };
+use lemonfiber_platform::ending::{Ending, Listening};
+use tokio::runtime::Builder;
+use tokio::sync::oneshot::{channel, Sender};
 
 mod acting;
 mod authoring;
@@ -201,7 +206,7 @@ async fn brought_up(ctx: &Ctx, up: RawUp, json: bool) -> ExitCode {
 /// Four arms of the table below wrote the same three lines around a translation that can
 /// come back a usage error, and the repetition is what put the table past what a
 /// function may be. A macro rather than a function because what it does on a refusal is
-/// leave `main`, which nothing `main` calls can do for it.
+/// leave [`carried_out`], which nothing it calls can do for it.
 macro_rules! taken {
     ($translated:expr) => {
         match $translated {
@@ -227,8 +232,62 @@ const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
     Command::Space(lemonfiber_core::app::Reclaiming { agreement, only })
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// How long what this run was doing is given to be stopped once it was told to end.
+const LET_GO: Duration = Duration::from_secs(10);
+
+/// Carry out what was asked, and where this process is told to end meanwhile, stop
+/// everything it started and give back the stack before it ends as it was told to.
+fn main() -> ExitCode {
+    let runtime = match Builder::new_multi_thread().enable_all().build() {
+        Ok(runtime) => runtime,
+        Err(why) => {
+            say::complained(&format!("lemonfiber could not start: {why}"));
+            return ExitCode::from(exit::FAILURE);
+        }
+    };
+    let (tell, told) = channel();
+    let entered = runtime.enter();
+    let listening = Listening::begun(std::io::stderr().is_terminal());
+    drop(entered);
+    runtime.spawn(heard(listening, tell));
+    let ended = runtime.block_on(async {
+        tokio::select! {
+            code = Box::pin(carried_out()) => Ok(code),
+            Ok(ending) = told => Err(ending),
+        }
+    });
+    match ended {
+        Ok(_) => drop(runtime),
+        Err(_) => runtime.shutdown_timeout(LET_GO),
+    }
+    if let Ok(closing) = Builder::new_current_thread().enable_all().build() {
+        closing.block_on(lemonfiber_core::app::given_back());
+    }
+    ended.unwrap_or_else(|ending: Ending| {
+        ending.take();
+        ExitCode::from(ending.code())
+    })
+}
+
+/// Pass on that this process is to end, and end it at once where it is told a second time or
+/// is waiting for somebody at its keyboard, which nothing else can end.
+async fn heard(mut listening: Listening, tell: Sender<Ending>) {
+    let ending = listening.told().await;
+    if keyboard::waiting() {
+        at_once(ending);
+    }
+    let _ = tell.send(ending);
+    at_once(listening.told().await);
+}
+
+/// End this process as it was told to.
+fn at_once(ending: Ending) -> ! {
+    ending.take();
+    std::process::exit(i32::from(ending.code()))
+}
+
+/// Carry out what the command line asks, and answer with the code it ends with.
+async fn carried_out() -> ExitCode {
     // Settled before anything is printed, because it decides how everything is.
     say::settle(locale().as_deref());
     let mut cli = Cli::parse();
@@ -472,7 +531,7 @@ async fn serving(ctx: Ctx, asked: RawUi) -> ExitCode {
 /// Say what a word means, or list what there is to ask about, and record what this
 /// operator has been told.
 ///
-/// Kept apart from the fall-through in [`main`] by the record it writes: an
+/// Kept apart from the fall-through in [`carried_out`] by the record it writes: an
 /// explanation a person read is recorded, and one a script fetched is not. A word
 /// with no entry is refused by the core through the same error model as everything
 /// else, so it carries a code and a way forward rather than being this one
