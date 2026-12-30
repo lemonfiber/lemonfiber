@@ -466,7 +466,7 @@
         "at": "/srv/lemonfiber/household-restored.json",
         "secret": true,
         "what": "what the last restore did with the household's accounts",
-        "why": "Who was kept out, who has to be invited again and what could not be told, by name and by the media server's id, so `lemonfiber household` can still say it. Removing it forgets that alone."
+        "why": "Who was kept out, who has to be invited again and what could not be told, by name and by the media server's id, so the household reading can still say it. Removing it forgets that alone."
       },
       {
         "at": "/srv/lemonfiber/removed.json",

@@ -47,9 +47,10 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// place on offer, a setting naming an address that is not one, the standing notice of the
 /// Plex link's `owner` mode, a credential of the operator's waiting for its grant, a service
 /// not let reach the core, one running outside its fence, one left behind on a network that
-/// went, a container left of a service nothing declares, what a restore moved out of the way
-/// and what it still owes are each said inside a diagnosis rather than refusing one.
-const ANSWERED_ELSEWHERE: [Code; 18] = [
+/// went, a container left of a service nothing declares, what a restore moved out of the way,
+/// what it still owes and whose passwords no plugin can try are each said inside a diagnosis
+/// rather than refusing one.
+const ANSWERED_ELSEWHERE: [Code; 19] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,

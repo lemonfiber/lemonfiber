@@ -17,6 +17,12 @@
         "string"
       ],
       "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

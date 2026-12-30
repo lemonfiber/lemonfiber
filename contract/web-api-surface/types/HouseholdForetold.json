@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "untried": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "why": {
       "type": [
         "null|string"

@@ -114,6 +114,9 @@
     "/lemonfiber/identity.source/v1/libraries": {
       "$ref": "operations/libraries.json"
     },
+    "/lemonfiber/identity.source/v1/opens_without_password": {
+      "$ref": "operations/opens_without_password.json"
+    },
     "/lemonfiber/identity.source/v1/ratings": {
       "$ref": "operations/ratings.json"
     },

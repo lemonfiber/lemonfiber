@@ -21,6 +21,13 @@
         "type": "string"
       }
     },
+    "untried": {
+      "description": "That whether an account has a password cannot be told, and what comes of it, where the\nmedia server's plugin offers no way to.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "why": {
       "description": "Why the media server is not asked, where it is not.",
       "type": [

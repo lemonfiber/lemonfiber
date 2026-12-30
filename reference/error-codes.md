@@ -645,7 +645,8 @@ that it is a fault of the stack.
 | `RESTORE-17` | `NOT_RECONCILED` | warning | 1 | 409 | 0.20.0 | Raised while a restore still owes a service its connections with the others, or a try of the credentials it put back. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-18` | `NOT_NAMED` | error | 1 | 404 | 0.20.0 | Raised when a choice for somebody a restore brought back names nobody it can be made for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-19` | `CHOICE_REFUSED` | error | 1 | 409 | 0.20.0 | Raised when a choice for somebody a restore brought back cannot be made for them. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `RESTORE-20` | `CHOICE_MOVED` | error | 1 | 409 | 0.20.0 | Raised when a choice for somebody a restore brought back answers an offer that has moved. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-20` | `CHOICE_MOVED` | error | 1 | 400 | 0.20.0 | Raised when a choice for somebody a restore brought back answers an offer that has moved. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-22` | `PASSWORDS_UNTOLD` | warning | 1 | 409 | 0.20.0 | Raised while the media server's plugin cannot tell which accounts have a password. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 

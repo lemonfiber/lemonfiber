@@ -129,8 +129,8 @@
         1
       ],
       "openapi": "identity.source/v1/openapi.json",
-      "operations": 21,
-      "sha256": "b1e11d5a68696e9723108e4daf0756fde37e69612e1c365cbd340ebaf87e93f4"
+      "operations": 22,
+      "sha256": "381d2f3cb7494e0371362f999bb3d5006d6236d7a38d5c2a85d8d9e4026f0d95"
     },
     {
       "capability": "media.serve",

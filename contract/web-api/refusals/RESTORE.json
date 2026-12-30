@@ -9,9 +9,19 @@
     "status": 409,
     "description": "Raised when an archive holds a service's files of a later release than the one this machine runs."
   },
+  "RESTORE-18": {
+    "name": "NOT_NAMED",
+    "status": 404,
+    "description": "Raised when a choice for somebody a restore brought back names nobody it can be made for."
+  },
+  "RESTORE-19": {
+    "name": "CHOICE_REFUSED",
+    "status": 409,
+    "description": "Raised when a choice for somebody a restore brought back cannot be made for them."
+  },
   "RESTORE-20": {
     "name": "CHOICE_MOVED",
-    "status": 409,
+    "status": 400,
     "description": "Raised when a choice for somebody a restore brought back answers an offer that has moved."
   }
 }

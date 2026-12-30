@@ -17,6 +17,13 @@
     "name": {
       "description": "Whose it is.",
       "type": "string"
+    },
+    "why": {
+      "description": "Why it could not be told whether it has a password, where it is switched off for that.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

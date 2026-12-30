@@ -11,6 +11,13 @@
       "description": "Whether that is done. Until its offer is answered nothing is.",
       "type": "boolean"
     },
+    "kept_out": {
+      "description": "Each account of the backup that is kept out, read beside those of `names`.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreKeptOut.json"
+      }
+    },
     "name": {
       "description": "Whose account it is, where it is about one.",
       "type": [
@@ -45,6 +52,7 @@
   "required": [
     "rehearsed",
     "names",
+    "kept_out",
     "choice",
     "done",
     "said",

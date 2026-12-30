@@ -87,7 +87,7 @@ async fn a_plugin_that_states_nothing_leaves_it_shut_over_the_last_administrator
 
     let done = machine.restored().await.household;
 
-    let shut = done.household_shut.unwrap_or_default();
+    let shut = done.household_shut.map(|one| one.why).unwrap_or_default();
     assert!(shut.contains("Ada administers"), "{shut}");
     assert!(machine.asked("opens_without_password").is_empty());
 }

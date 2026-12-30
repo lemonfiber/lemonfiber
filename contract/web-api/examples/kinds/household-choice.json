@@ -3,6 +3,7 @@
   "data": {
     "choice": "keep-out",
     "done": false,
+    "kept_out": [],
     "name": "ana",
     "names": [],
     "next": "lemonfiber up",

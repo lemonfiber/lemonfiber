@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "kept_out": {
+      "type": [
+        "array[ref:RestoreKeptOut]"
+      ],
+      "required": true
+    },
     "name": {
       "type": [
         "null|string"
