@@ -30,7 +30,7 @@ pub struct Along {
 /// other, by what people call them, each with its service beside it where both are called
 /// the same.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct Apart {
+pub struct SignedInApart {
     /// The one it watches through.
     pub watched: String,
     /// The one it signs in through.
@@ -98,7 +98,7 @@ pub(super) fn apart(
     (manifest, installed): (&Manifest, &[Installed]),
     after: &[Wired],
     capability: &str,
-) -> Option<Apart> {
+) -> Option<SignedInApart> {
     if ![serve::CAPABILITY, source::CAPABILITY].contains(&capability) {
         return None;
     }
@@ -113,10 +113,10 @@ pub(super) fn apart(
     }
     let [watched, signed_in] = [watching, signing].map(|one| name(manifest, installed, one));
     if watched == signed_in {
-        return Some(Apart {
+        return Some(SignedInApart {
             watched: format!("{watched} ({watching})"),
             signed_in: format!("{signed_in} ({signing})"),
         });
     }
-    Some(Apart { watched, signed_in })
+    Some(SignedInApart { watched, signed_in })
 }
