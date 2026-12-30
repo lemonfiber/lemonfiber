@@ -28,6 +28,7 @@ mod egressed;
 mod erasing;
 mod estimating;
 mod failing;
+mod falling;
 mod fenced;
 mod fetching;
 pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
@@ -125,6 +126,15 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
     }
     halted::before(ctx, action, addressed);
     Ok(())
+}
+
+/// What of `project` a start leaves unrendered; nothing for any other action.
+fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
+    if starts(action) {
+        super::project::unrendered(project)
+    } else {
+        Vec::new()
+    }
 }
 
 /// Whether this action brings services up, whichever way it was addressed.
@@ -253,6 +263,7 @@ async fn readied(
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -282,11 +293,7 @@ async fn readied(
         unegressed,
         waiting,
         rendering: beside.rendering,
-        unrendered: if starts(action) {
-            super::project::unrendered(&project)
-        } else {
-            Vec::new()
-        },
+        unrendered: unrendered(action, &project),
         forwarded: None,
         first: crate::model::FirstStart::default(),
     };

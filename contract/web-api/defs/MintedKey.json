@@ -17,6 +17,13 @@
         "null"
       ]
     },
+    "logs": {
+      "description": "What it reads of the services' logs, in one sentence. Absent for a member's key, which\nreads none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "name": {
       "description": "The name it was minted under.",
       "type": "string"

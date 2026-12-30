@@ -57,7 +57,7 @@ Options:
           Print machine-readable output
 
       --scope <SCOPE>
-          What it admits: read, act or `member:<account>`
+          What it admits: read, act or `member:<account>`. A read or an act key reads every line the services write to their logs too
 
       --dry-run
           Say what would happen, and change nothing

@@ -163,6 +163,7 @@ fn the_keys() -> Vec<Outcome> {
         Outcome::Minted(Minted {
             name: "ha".to_owned(),
             scope: "act".to_owned(),
+            logs: Some("It reads the logs.".to_owned()),
             purpose: Purpose::HomeAssistant,
             secret,
             address: Some("https://den.local:8443".to_owned()),
@@ -172,6 +173,7 @@ fn the_keys() -> Vec<Outcome> {
         Outcome::KeyClaim(Claimed {
             name: "camera".to_owned(),
             scope: "read".to_owned(),
+            logs: Some("It reads the logs.".to_owned()),
             purpose: Purpose::Other,
             link: format!("lemonfiber://key?claim=lfc_{}", "7".repeat(64)),
             lapses: Instant::from_seconds(1_791_180_600),
@@ -425,6 +427,7 @@ fn a_status() -> StatusReport {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     }
 }
 

@@ -443,3 +443,41 @@ fn the_category_of_a_line_decides_what_reclaiming_it_costs() {
         "there was a tree to check the rule against"
     );
 }
+
+/// **A low disk is named once**, the fullest first: apart where the services have one of
+/// their own, and as theirs where one disk holds both.
+#[test]
+fn each_low_disk_is_named_once_and_the_fullest_first() {
+    let at = |role: Role, point: &str, gib: u64| {
+        let facts = StorageFacts {
+            point: PathBuf::from(point),
+            kind: FsKind::classify("ext4"),
+            removable: false,
+            available: gib * 1024 * 1024 * 1024,
+            total: 1_000_000_000_000,
+        };
+        let within = PathBuf::from(point).join("files");
+        Volume::measured(role, &within, &facts, 0, Instant::from_seconds(1))
+    };
+    let named = |volumes: Vec<Volume>| -> Vec<Role> {
+        super::low(volumes).iter().map(|one| one.role).collect()
+    };
+
+    assert!(named(vec![
+        at(Role::Data, "/films", 500),
+        at(Role::Services, "/", 500)
+    ])
+    .is_empty());
+    assert_eq!(
+        named(vec![
+            at(Role::Data, "/films", 9),
+            at(Role::Services, "/", 1)
+        ]),
+        vec![Role::Services, Role::Data]
+    );
+    assert_eq!(
+        named(vec![at(Role::Data, "/", 9), at(Role::Services, "/", 9)]),
+        vec![Role::Services]
+    );
+    assert_eq!(named(vec![at(Role::Data, "/films", 9)]), vec![Role::Data]);
+}

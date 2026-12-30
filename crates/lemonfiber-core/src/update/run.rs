@@ -243,7 +243,7 @@ impl Report {
 
     /// What a run that changed nothing answers with.
     #[must_use]
-    fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
+    pub(crate) fn proposed(changes: Vec<Change>, in_flight: Vec<String>, confirmed: bool) -> Self {
         Self {
             rehearsed: false,
             state: update::state(&changes, &[]),

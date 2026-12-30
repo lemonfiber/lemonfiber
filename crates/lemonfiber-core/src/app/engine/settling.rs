@@ -16,10 +16,11 @@ use crate::docker::{condition, survey_beside, unsettled, Service};
 use crate::error::Problem;
 use crate::error::{Diagnose, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};
+use crate::plugin::Beside;
 use crate::ports::docker::{LogLine, LogQuery};
 
 /// How often the engine is asked whether anything has changed.
-const POLL: std::time::Duration = std::time::Duration::from_millis(500);
+pub(super) const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Wait until every service has settled, or until patience runs out.
 ///
@@ -54,23 +55,7 @@ async fn settle(
     let beside = crate::app::plugins::read_beside(ctx, manifest);
 
     loop {
-        let containers = ctx
-            .seams
-            .engine
-            .list(&ctx.settings.project)
-            .await
-            .map_err(|err| Box::new(err.problem()))?;
-        let services = started_here(
-            survey_beside(
-                manifest,
-                &beside,
-                profiles,
-                &containers,
-                &super::halted::load(ctx),
-                ctx.settings.supported(),
-            ),
-            (addressed, held, &beside.replaced),
-        );
+        let services = surveyed(ctx, manifest, profiles, (addressed, held), &beside).await?;
 
         let waiting: Vec<String> = unsettled(&services)
             .into_iter()
@@ -113,6 +98,38 @@ async fn settle(
 
         tokio::time::sleep(POLL).await;
     }
+}
+
+/// What every service in `profiles` is doing now, as [`started_here`] leaves them for a start
+/// that `addressed` some by name, with what is read `beside` the manifest.
+///
+/// # Errors
+///
+/// Where the engine cannot be asked.
+pub(super) async fn surveyed(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    profiles: &[String],
+    (addressed, held): (&[String], &[Waiting]),
+    beside: &Beside,
+) -> Result<Vec<Service>, Box<Problem>> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|err| Box::new(err.problem()))?;
+    Ok(started_here(
+        survey_beside(
+            manifest,
+            beside,
+            profiles,
+            &containers,
+            &super::halted::load(ctx),
+            ctx.settings.supported(),
+        ),
+        (addressed, held, &beside.replaced),
+    ))
 }
 
 /// `services` without each of `replaced`, which a choice of filler took out of its form, but
@@ -196,7 +213,7 @@ async fn never_settled(
         explanation.push(' ');
         explanation.push_str(&lost);
     }
-    explanation.push_str("\nWhatever went wrong is usually in their own output, which is below.");
+    explanation.push_str("\nWhatever went wrong is usually in their own output.");
 
     let problem = Problem::new(
         crate::app::NEVER_SETTLED,
@@ -226,8 +243,11 @@ async fn never_settled(
     problem.with_detail(said)
 }
 
-/// The last few lines these services wrote, or nothing where the engine will not
-/// say.
+/// The most characters of one line a service wrote that are said.
+pub(super) const LONGEST: usize = 500;
+
+/// The last few lines these services wrote, each with every value the secret store holds
+/// withheld and no longer than [`LONGEST`], or nothing where the engine will not say.
 ///
 /// Lines rather than text, so a caller decides how they read: a report about
 /// several services tags each line with the one that wrote it, and a report already
@@ -249,9 +269,14 @@ pub(crate) async fn lately(ctx: &Ctx, services: &[String]) -> Vec<LogLine> {
         .await
         .unwrap_or(silent);
 
+    let held = super::first::withheld::held(ctx);
     let mut said = Vec::new();
     while let Some(line) = lines.recv().await {
-        said.push(line);
+        let shown = super::first::withheld::text(held.as_deref(), &line.line);
+        said.push(LogLine {
+            line: crate::text::fitted(&shown, LONGEST),
+            ..line
+        });
     }
     said
 }
@@ -280,7 +305,7 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
     if said.is_empty() {
         format!("; {state}")
     } else {
-        format!("; {state}, and it last said: {}", said.join(" | "))
+        format!("; {state}{}{}", crate::error::QUOTED, said.join(" | "))
     }
 }
 
@@ -307,6 +332,16 @@ pub(crate) async fn settled_into(
         Ok(settled) => settled,
         Err(problem) => return Err(super::first::carried(problem, &first)),
     };
+    let (settled, down) = super::falling::over(
+        ctx,
+        manifest,
+        (&profiles, addressed, &report.waiting),
+        (settled, |id: &str| {
+            addressed.iter().any(|one| one == id) && !halted.contains(id)
+        }),
+    )
+    .await;
+    report.down = down;
     super::recreated::answered(ctx, manifest, before, &halted).await;
     report.first = first;
     report.condition = Some(condition(&settled));
@@ -345,22 +380,12 @@ pub(crate) async fn fell_short_into(
     report: &mut LifecycleReport,
     addressed: &[String],
 ) {
-    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
-        return;
-    };
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let beside = crate::app::plugins::read_beside(ctx, manifest);
-    let read = started_here(
-        survey_beside(
-            manifest,
-            &beside,
-            &profiles,
-            &containers,
-            &super::halted::load(ctx),
-            ctx.settings.supported(),
-        ),
-        (addressed, &report.waiting, &beside.replaced),
-    );
+    let among = (addressed, report.waiting.as_slice());
+    let Ok(read) = surveyed(ctx, manifest, &profiles, among, &beside).await else {
+        return;
+    };
     report.condition = Some(condition(&read));
     report.services = read;
 }

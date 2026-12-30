@@ -18,6 +18,9 @@ pub(super) fn minted(report: &Minted) -> Lines {
         report.scope,
         report.purpose.written()
     ));
+    if let Some(logs) = report.logs.as_deref() {
+        lines.put(logs);
+    }
     lines.spaced("Its secret, which is not shown again:");
     lines.put(format!("  {}", report.secret.as_str()));
     qr::labelled(
@@ -50,6 +53,9 @@ pub(super) fn claimed(report: &Claimed) -> Lines {
         report.scope,
         report.purpose.written()
     ));
+    if let Some(logs) = report.logs.as_deref() {
+        lines.put(logs);
+    }
     lines.spaced("Its link, which is not shown again:");
     lines.put(format!("  {}", report.link));
     qr::labelled(&mut lines, "The same link, for a camera:", &report.link);

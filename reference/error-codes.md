@@ -749,6 +749,8 @@ that it is a fault of the stack.
 | `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-25` | `LEFT_OVER` | warning | 1 | 409 | 0.20.0 | Raised where the engine holds a container of the project of a service nothing declares. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-27` | `SERVICE_DOWN` | error | 1 | 409 | 0.20.0 | Raised where a service keeps restarting, or failed and is not running. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-28` | `SERVICE_UNWELL` | warning | 1 | 409 | 0.20.0 | Raised where a service runs and its own check says it is not working. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 
@@ -764,6 +766,8 @@ that it is a fault of the stack.
 | `STORAGE-8` | `COPYING_SINCE_DEGRADED` | warning | 1 | 500 | 0.18.0 | Raised where a location that stopped hardlinking leaves the stack copying in a mode it was not set up for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STORAGE-9` | `ROOT_REFUSED` | error | 1 | 409 | 0.18.0 | Raised where `DATA_ROOT` names an NFS export lemonfiber cannot write into the mount options, so no project is written from it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STORAGE-10` | `FILES_OUT_OF_REACH` | error | 1 | 500 | 0.20.0 | Raised where a service runs as another user than the one owning its files, or lemonfiber as another than the services it keeps files for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STORAGE-11` | `SERVICES_SPACE_LOW` | warning | 1 | 500 | 0.20.0 | Raised when the volume the services keep their configuration and databases on is low. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STORAGE-12` | `SERVICES_SPACE_CRITICAL` | error | 1 | 500 | 0.20.0 | Raised when that volume has so little left that a service may not start again. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `TELLING` — what the household is told about
 

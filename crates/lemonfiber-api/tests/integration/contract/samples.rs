@@ -81,6 +81,7 @@ fn running() -> Vec<Outcome> {
             rehearsed: false,
             status: Some(0),
             compose_said: None,
+            down: Vec::new(),
             services: Vec::new(),
             condition: Some(lemonfiber_core::docker::Condition::Active),
             stack_edits: Vec::new(),
@@ -130,6 +131,7 @@ fn running() -> Vec<Outcome> {
             waiting: Vec::new(),
             marked: Vec::new(),
             nonconforming: Vec::new(),
+            low: Vec::new(),
             scheduled: vec![a_scheduled_service()],
         }),
         Outcome::Ran(RunReport {

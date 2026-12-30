@@ -248,6 +248,8 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
         }
     }
 
+    lines.extend(super::down::down(&report.down));
+
     // What narrowing moved. The kept list is the point of the verb — it is the
     // promise that a download in flight was not interrupted — so it is said even
     // though, by definition, nothing happened to it.
@@ -350,6 +352,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     for answered in &report.nonconforming {
         lines.put(plain(&answered.said()));
     }
+    lines.extend(super::low::low(&report.low));
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));
     lines

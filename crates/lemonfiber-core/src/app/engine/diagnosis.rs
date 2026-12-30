@@ -436,6 +436,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(moves),
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));
+    checks.extend(crate::doctor::standing::on_their_feet(ctx));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlaid(ctx)));
     checks.extend(reached_through_the_proxy(ctx, stack));

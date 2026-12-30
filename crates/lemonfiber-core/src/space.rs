@@ -404,5 +404,25 @@ fn naming(offered: &[Occupant]) -> String {
     crate::agreement::over(&words.iter().map(String::as_str).collect::<Vec<&str>>())
 }
 
+/// Each of `volumes` that is low, fullest first, one holding both the films and the services'
+/// own files once, as the services'.
+#[must_use]
+pub(crate) fn low(volumes: Vec<Volume>) -> Vec<Volume> {
+    let services: Vec<Volume> = volumes
+        .iter()
+        .filter(|volume| volume.role == Role::Services)
+        .cloned()
+        .collect();
+    let mut low: Vec<Volume> = volumes
+        .into_iter()
+        .filter(|volume| volume.level >= Level::Warning)
+        .filter(|volume| {
+            volume.role == Role::Services || !services.iter().any(|one| one.shares_with(volume))
+        })
+        .collect();
+    low.sort_by_key(|volume| std::cmp::Reverse(volume.level));
+    low
+}
+
 #[cfg(test)]
 mod tests;

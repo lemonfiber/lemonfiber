@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "because": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "how": {
+      "type": [
+        "ref:Fell"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
