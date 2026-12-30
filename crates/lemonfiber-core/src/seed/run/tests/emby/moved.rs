@@ -314,6 +314,12 @@ async fn a_password_owed_another_is_replaced_by_the_next_seed() {
         "{first:?}"
     );
     assert_eq!(owed(&ctx, &at), Some(Shown::Owed));
+    let named: Vec<Shown> =
+        crate::doctor::owed::Owes::owed(&crate::settings::run::Handed::of(&ctx))
+            .into_iter()
+            .map(|(_, owed)| owed)
+            .collect();
+    assert_eq!(named, [Shown::Owed]);
 
     let replacing = coming(requests::taken(), vec![media::taken()]);
     let ctx = crate::test_support::gated(ctx.with_http(replacing.clone()), &at, &gate);
@@ -411,14 +417,19 @@ async fn a_request_service_that_signs_nobody_in_through_the_chosen_server_fails_
 /// Emby chosen beside a media server answering in Jellyfin's API, with the request service
 /// signing a household in through Jellyfin alone.
 fn beside_one_that_fits(project: &std::path::Path) -> crate::wiring::Fillers {
+    let requests = signing_in_through(&["jellyfin"]);
+    beside_another(project, requests.into_iter().chain([emby_gate()]))
+}
+
+/// Emby chosen beside a media server answering in Jellyfin's API, with `rest` installed too.
+fn beside_another(
+    project: &std::path::Path,
+    rest: impl IntoIterator<Item = crate::plugin::Installed>,
+) -> crate::wiring::Fillers {
     let other = crate::test_support::a_contracted_media_server(Some(
         lemonfiber_manifest::ApiKind::Jellyfin.name(),
     ));
-    let installed: Vec<_> = embied()
-        .into_iter()
-        .chain(signing_in_through(&["jellyfin"]))
-        .chain([emby_gate(), other])
-        .collect();
+    let installed: Vec<_> = embied().into_iter().chain([other]).chain(rest).collect();
     let trusted: Vec<_> = beside_the_bundle(&GATE_TRUSTED)
         .into_iter()
         .chain(crate::test_support::first_party("contracted"))
@@ -431,6 +442,63 @@ fn beside_one_that_fits(project: &std::path::Path) -> crate::wiring::Fillers {
         (Some(project), &trusted),
         &chosen,
     )
+}
+
+/// Where no gate stands between them, a request service has moved only where it reaches a media
+/// server installed here: any other address may be the chosen server under another name.
+#[tokio::test]
+async fn without_a_gate_only_another_installed_media_server_is_one_the_household_left() {
+    for (name, elsewhere) in [("another", false), ("elsewhere", true)] {
+        let (at, env) = project(&format!("emby-moved-ungated-{name}"));
+        let fillers = beside_another(&at, REQUESTS.installed().map(saying_who_is_due));
+        let other = fillers
+            .services()
+            .filter_map(|filler| crate::app::targets::MediaServer::at(&fillers, filler))
+            .find(|one| one.id() != SERVER)
+            .and_then(|one| one.pairing);
+        let Some(other) = other else {
+            unreachable!("another media server is installed");
+        };
+        let host = if elsewhere {
+            "elsewhere".to_owned()
+        } else {
+            other.at.host.clone()
+        };
+        let from = Endpoint {
+            host,
+            port: other.at.port,
+            base: String::new(),
+        };
+        let http = but(
+            vec![
+                (
+                    requests::intake("minted_as"),
+                    vec![requests::answered(&"Seerr")],
+                ),
+                (media::serve("mint"), vec![media::answered(&KEY)]),
+            ],
+            (
+                requests::answered(&true),
+                from,
+                requests::taken(),
+                vec![media::taken()],
+            ),
+        );
+        let (ctx, _) = emby_ctx((&at, env), holding_emby(), http.clone());
+
+        let wirings = seeded_beside(&ctx, fillers).await;
+
+        let pointed: Vec<Endpoint> = requests::told(&http.requests(), "link_media_server", "at");
+        assert_eq!(
+            pointed
+                .iter()
+                .map(|at| at.host.as_str())
+                .collect::<Vec<_>>(),
+            if elsewhere { vec![] } else { vec![SERVER] },
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(password(&wirings), Some(&State::Wired), "{name}");
+    }
 }
 
 /// The failure offers the command that chooses each service that would let the household ask.
