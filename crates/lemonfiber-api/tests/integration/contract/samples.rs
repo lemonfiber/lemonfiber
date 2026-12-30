@@ -7,6 +7,7 @@ mod configured;
 mod dispatched;
 mod healing;
 mod installed;
+mod invited;
 mod keys;
 mod notifying;
 mod offered;
@@ -31,6 +32,7 @@ use built::{
 };
 use configured::the_configuration;
 use installed::what_is_installed;
+use invited::an_invitation;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
@@ -738,40 +740,6 @@ fn a_boot() -> lemonfiber_core::model::BootReport {
         declined: None,
         failing_since: Some(1_762_500_300),
         failed_boots: Some(1),
-    }
-}
-
-/// An invitation with every way in it carries.
-fn an_invitation() -> lemonfiber_core::model::Invitation {
-    lemonfiber_core::model::Invitation {
-        name: "ana".to_owned(),
-        address: "http://a-machine.local:8096".to_owned(),
-        decline: Some(
-            "http://a-machine.local:5056/decline/9f2c4e8a1b7d3f60a5e2c9b4d7f1a3e8".to_owned(),
-        ),
-        join: Some(
-            "lemonfiber://join?address=https%3A%2F%2Fa-machine.local%3A8443&fingerprint=\
-                     3b7c0e1d9a4f2b6c8e5d1a7f3c9b2e4d6a8f0c1e3b5d7f9a2c4e6b8d0f1a3c5e&stack=\
-                     000102030405060708090a0b0c0d0e0f&expires=1791417600&name=ana&claim=\
-                     4c8e2a6f1b9d3e7a5c0f8b2d6e4a1c9f"
-                .to_owned(),
-        ),
-        unjoinable: None,
-        caution: None,
-        hours: 48,
-        withdrawn: Vec::new(),
-        suspended: Vec::new(),
-        rehearsed: false,
-        standing: lemonfiber_core::model::InvitationStanding::Made,
-        linked: lemonfiber_core::model::Linked::Made,
-        applied: Some(lemonfiber_core::model::Applied {
-            limit: Some("nothing above about 12".to_owned()),
-            libraries: vec!["Films".to_owned()],
-            unrated: lemonfiber_core::ports::service::Unrated::HeldBack,
-            requesting: lemonfiber_core::model::Linked::Made,
-            asking: Some(lemonfiber_core::asking::Policy::EverythingWaits),
-            filtering: "These limits are a content filter, not a lock".to_owned(),
-        }),
     }
 }
 

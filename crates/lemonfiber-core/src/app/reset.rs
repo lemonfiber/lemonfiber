@@ -103,6 +103,7 @@ pub(crate) const fn standing(state: &crate::seed::State) -> Option<&'static str>
         State::Skipped { .. } => Some("skipped"),
         State::Unmatched { .. } => Some("unmatched"),
         State::NotGranted { .. } => Some("not granted"),
+        State::LeftOff { .. } => Some("left off"),
         State::Restarted { left: Some(_), .. } => Some("left as it is"),
         _ => None,
     }

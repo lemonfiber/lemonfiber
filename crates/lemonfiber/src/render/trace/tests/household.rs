@@ -72,6 +72,7 @@ fn the_household_view_names_each_member_and_links_what_it_can_trace() {
             claimed: true,
             standing: lemonfiber_core::model::MemberStanding::Active,
             asking: None,
+            entry: lemonfiber_core::model::MemberEntry::default(),
         }],
         available: true,
         findings: vec![lemonfiber_error::household::Obstacle::new(
@@ -223,6 +224,7 @@ fn a_household(
             last_seen: None,
             claimed: true,
             standing: lemonfiber_core::model::MemberStanding::Active,
+            entry: lemonfiber_core::model::MemberEntry::default(),
         }],
         available: true,
         findings: Vec::new(),

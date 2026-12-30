@@ -6,7 +6,7 @@
     "condition": null,
     "installing": [
       {
-        "offer": "fb4337ba32ae3c1da7f6c3614100c96a-b59aad79-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
+        "offer": "74002d11f8cb79884f64797f00a6b0f0-b59aad79-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
         "plugin": "caddy"
       },
       {
@@ -26,7 +26,7 @@
         "plugin": "navidrome"
       },
       {
-        "offer": "c7d6f6418515d1f0378af8b245939447-8ad139bd-90bd3b5a-e9b37cae-d202ef8d-90bd3b5a",
+        "offer": "6da3d9fa0ca51e801649b567cb9c7b89-8ad139bd-90bd3b5a-e9b37cae-d202ef8d-90bd3b5a",
         "plugin": "door"
       },
       {
@@ -38,7 +38,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "bf9dd807",
+    "offer": "1fa71099",
     "plan": {
       "dropped": [],
       "filtered": [],

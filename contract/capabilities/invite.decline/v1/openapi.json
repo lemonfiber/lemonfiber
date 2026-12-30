@@ -93,6 +93,12 @@
     "/lemonfiber/invite.decline/v1/apply_invitations": {
       "$ref": "operations/apply_invitations.json"
     },
+    "/lemonfiber/invite.decline/v1/claim": {
+      "$ref": "operations/claim.json"
+    },
+    "/lemonfiber/invite.decline/v1/claims": {
+      "$ref": "operations/claims.json"
+    },
     "/lemonfiber/invite.decline/v1/held": {
       "$ref": "operations/held.json"
     },
@@ -101,6 +107,9 @@
     },
     "/lemonfiber/invite.decline/v1/lapses": {
       "$ref": "operations/lapses.json"
+    },
+    "/lemonfiber/invite.decline/v1/locks": {
+      "$ref": "operations/locks.json"
     },
     "/lemonfiber/invite.decline/v1/page": {
       "$ref": "operations/page.json"

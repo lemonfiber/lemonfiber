@@ -413,6 +413,26 @@ fn a_member_removed() -> Outcome {
     })
 }
 
+/// An invitation with nothing applied and no link of any kind.
+fn an_invitation() -> Outcome {
+    Outcome::Invitation(lemonfiber_core::model::Invitation {
+        name: "ana".to_owned(),
+        address: "http://a-machine.local:8096".to_owned(),
+        decline: None,
+        join: None,
+        unjoinable: None,
+        caution: None,
+        hours: 48,
+        withdrawn: Vec::new(),
+        suspended: Vec::new(),
+        rehearsed: false,
+        standing: lemonfiber_core::model::InvitationStanding::Made,
+        linked: lemonfiber_core::model::Linked::Made,
+        entry: lemonfiber_core::model::InvitationEntry::default(),
+        applied: None,
+    })
+}
+
 /// The second half of the list above.
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
@@ -479,21 +499,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Archives(Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
         }),
-        Outcome::Invitation(lemonfiber_core::model::Invitation {
-            name: "ana".to_owned(),
-            address: "http://a-machine.local:8096".to_owned(),
-            decline: None,
-            join: None,
-            unjoinable: None,
-            caution: None,
-            hours: 48,
-            withdrawn: Vec::new(),
-            suspended: Vec::new(),
-            rehearsed: false,
-            standing: lemonfiber_core::model::InvitationStanding::Made,
-            linked: lemonfiber_core::model::Linked::Made,
-            applied: None,
-        }),
+        an_invitation(),
         a_handoff(),
         a_member_removed(),
         // Nothing measured and nothing taken, which is the answer with every

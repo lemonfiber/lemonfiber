@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether a reset signed somebody out of one place.",
+  "oneOf": [
+    {
+      "description": "Every device is signed out there.",
+      "type": "string",
+      "const": "signed-out"
+    },
+    {
+      "description": "A device that was signed in there still is.",
+      "type": "string",
+      "const": "still-signed-in"
+    },
+    {
+      "description": "It could not be told.",
+      "type": "string",
+      "const": "not-known"
+    }
+  ]
+}

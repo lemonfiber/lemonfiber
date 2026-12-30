@@ -278,6 +278,9 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
             credential: said("SONARR_API_KEY"),
             cure: said("lemonfiber grant"),
         },
+        State::LeftOff {
+            reason: said("switched off"),
+        },
         State::Restarted {
             service: said("upstream"),
             left: Some(said("held")),
@@ -303,6 +306,7 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
             Some("skipped"),
             Some("unmatched"),
             Some("not granted"),
+            Some("left off"),
             Some("left as it is"),
             Some("failed")
         ]
