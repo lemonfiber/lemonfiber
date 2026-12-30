@@ -606,7 +606,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
 async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is_not() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-unasked");
     let ctx = proxied_beside(&project, refusing(), installed(true));
-    crate::app::plugins::conformance::witness(&ctx, "routed", "proxy.front")
+    crate::app::plugins::conformance::witness(&ctx, "routed", "proxy.front", None)
         .nonconforming("routing", "the answer did not read");
     let mut stopped = ctx.clone();
     stopped.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
@@ -648,7 +648,7 @@ async fn an_act_whose_routes_did_not_follow_answers_with_them_and_holds() {
     ctx.settings.stack_dir = Some(project.join("data").join("stack"));
     let settled = |agreement: Option<String>| {
         Command::Settings(crate::app::Settling::Set {
-            values: [("domain".to_owned(), "home.example".to_owned())].into(),
+            values: [("domain".to_owned(), "home.example.org".to_owned())].into(),
             agreement,
         })
     };

@@ -38,7 +38,7 @@
     },
     "remedies": {
       "type": [
-        "array[string]"
+        "array[ref:Remedy]"
       ],
       "required": true
     },

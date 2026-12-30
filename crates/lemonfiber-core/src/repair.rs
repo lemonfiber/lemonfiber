@@ -63,6 +63,9 @@ impl Stance {
     }
 }
 
+/// What is said of a repair that cannot be undone, before it is agreed to.
+pub const IRREVERSIBLE: &str = "This one cannot be undone.";
+
 /// One repair lemonfiber could carry out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Repair {

@@ -165,6 +165,7 @@ that it is a fault of the stack.
 | `CRED-5` | `ASTRAY` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a key or account under one of the stack's services' names that lemonfiber did not make or no longer knows. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.2 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-8` | `ADMINISTRATOR_REFUSED` | error | 1 | 500 | 0.20.0 | Raised where the media server takes none of the passwords lemonfiber holds for its administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 
@@ -303,6 +304,7 @@ that it is a fault of the stack.
 | `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and lemonfiber takes back only the ones it wrote down — so an offer that could not be written down is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-10` | `UNGUARDED` | error | 1 | 500 | 0.17.0 | Said where the account could not be made one its person can claim: switched on, and bounded against guessing at its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-11` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.17.0 | Said where the name given is the account that administers the media server. This is the account lemonfiber signs in as, and offering it would put a household member's limits on it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-12` | `SIGNS_IN_ITSELF` | error | 1 | 409 | 0.20.0 | Said where the media server the household watches from holds none of the accounts lemonfiber makes. An invitation there would be an account in another media server, and the address of one the household does not reach. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
@@ -335,6 +337,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `LIBRARY-1` | `UNSEASONED` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a series' episodes and answers no seasons for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIBRARY-2` | `SHUT_OUT` | error | 1 | 500 | 0.20.0 | Raised where the household's requests do not reach the media server at the address they ask at, through the stream guard in front of it or at its own port. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `LIFE` — starting and stopping
 
@@ -493,6 +496,7 @@ that it is a fault of the stack.
 | `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.2 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-60` | `OUTSIDE_ITS_CONTRACT` | error | 1 | 500 | 0.20.0 | Raised where a plugin is asked nothing of a capability, since it answered outside that contract. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An action a surface offers only where the machine is set up for it.",
+  "oneOf": [
+    {
+      "description": "Playing a title in a browser.",
+      "type": "string",
+      "const": "play"
+    },
+    {
+      "description": "Inviting somebody.",
+      "type": "string",
+      "const": "invite"
+    }
+  ]
+}

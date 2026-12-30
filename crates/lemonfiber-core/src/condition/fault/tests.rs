@@ -1,5 +1,5 @@
 use super::Fault;
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 
 #[test]
 fn a_fault_cannot_be_built_without_something_to_do_about_it() {
@@ -12,7 +12,7 @@ fn a_fault_cannot_be_built_without_something_to_do_about_it() {
         "nothing can be written until something goes",
         "delete something",
     );
-    assert_eq!(fault.remedies, vec!["delete something".to_owned()]);
+    assert_eq!(fault.remedies, vec![Remedy::new("delete something")]);
     assert_eq!(fault.caused_by, None);
     assert_eq!(fault.kind, "storage.full");
 }
@@ -68,8 +68,8 @@ fn further_remedies_keep_the_order_they_were_offered() {
     assert_eq!(
         fault.remedies,
         vec![
-            "delete something".to_owned(),
-            "move the library to a larger volume".to_owned()
+            Remedy::new("delete something"),
+            Remedy::new("move the library to a larger volume")
         ]
     );
 }
@@ -120,12 +120,16 @@ fn a_remedy_is_redacted_on_the_same_rules_as_the_summary() {
         "the service will not answer until it is right",
         &quoted,
     )
-    .or_else(&quoted);
+    .or_else(Remedy {
+        action: "read the line that is wrong".to_owned(),
+        detail: Some(quoted),
+    });
     assert!(
         fault
             .remedies
             .iter()
-            .all(|remedy| !remedy.contains("hunter2")),
+            .all(|remedy| !remedy.action.contains("hunter2")
+                && !remedy.detail.iter().any(|named| named.contains("hunter2"))),
         "{:?}",
         fault.remedies
     );
@@ -160,5 +164,24 @@ fn wording_that_carries_no_credential_is_left_exactly_as_written() {
         "read its logs",
     );
     assert_eq!(fault.summary, plain);
-    assert_eq!(fault.remedies, vec!["read its logs".to_owned()]);
+    assert_eq!(fault.remedies, vec![Remedy::new("read its logs")]);
+}
+
+#[test]
+fn a_problem_becomes_a_fault_with_every_way_out_of_it_in_its_order() {
+    let problem = crate::error::Problem::new(
+        crate::error::codes::life::NO_DATA_LOCATION,
+        "the data location is not there",
+        "nothing can be written to it",
+        Remedy::new("connect the drive"),
+    )
+    .or_try(Remedy::new("start again").with_detail("lemonfiber up"));
+
+    let fault = Fault::of(&problem);
+
+    assert_eq!(fault.kind, problem.code.as_str());
+    assert_eq!(fault.severity, problem.severity);
+    assert_eq!(fault.summary, problem.summary);
+    assert_eq!(fault.meaning, problem.meaning);
+    assert_eq!(fault.remedies, problem.remedies);
 }

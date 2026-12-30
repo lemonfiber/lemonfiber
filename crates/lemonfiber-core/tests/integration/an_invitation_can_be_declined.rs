@@ -356,7 +356,10 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
             name: "ana".to_owned(),
             issued: 1,
             lapses: u64::MAX,
+            sealed: None,
+            code: false,
         }],
+        least: None,
     }))
 }
 

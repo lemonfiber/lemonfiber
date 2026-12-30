@@ -15,6 +15,7 @@
 //! See `.docs/architecture/module-layout.md`.
 
 pub mod acknowledged;
+pub(crate) mod administrator;
 pub(crate) mod answering;
 mod asking;
 pub mod astray;
@@ -42,9 +43,11 @@ pub(crate) mod left_over;
 pub(crate) mod listening;
 pub mod moving;
 pub mod narrowing;
+pub(crate) mod outside_contract;
 pub mod overlay;
 pub mod owned;
 pub mod permissions;
+pub(crate) mod playing;
 pub(crate) mod plex_link;
 pub(crate) mod proved;
 pub mod providers;
@@ -61,6 +64,7 @@ pub(crate) mod unfenced;
 pub mod vpn;
 pub mod waiting;
 pub(crate) mod waking;
+pub(crate) mod way_in;
 pub mod wiring;
 pub mod withheld;
 

@@ -42,6 +42,7 @@ pub mod program;
 pub mod random;
 pub mod registry;
 pub mod resolve;
+pub mod sealing;
 pub mod seams;
 pub mod service;
 pub mod serving;

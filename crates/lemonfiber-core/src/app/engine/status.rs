@@ -2,8 +2,9 @@
 
 use super::super::Ctx;
 use crate::docker::{
-    condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, State,
+    condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
 };
+use crate::doctor::way_in::{Shut, WayIn, AT_A_GLANCE};
 use crate::error::{Diagnose, Problem};
 use crate::model::StatusReport;
 use crate::stack::closure::resolve;
@@ -46,7 +47,8 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         .unwrap_or_default();
     let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
     let beside = crate::app::plugins::beside_waiting(ctx, &manifest, &installed, &waiting);
-    let everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    shut_out(ctx, &manifest, &mut everything).await;
     let brought = brought(&manifest, supported, &beside, &everything);
     let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
     let filtered = left_out(&manifest, &brought);
@@ -79,6 +81,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         filtered,
         waiting,
         marked,
+        nonconforming: crate::app::plugins::nonconforming(ctx),
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)
             .into_iter()
@@ -88,6 +91,37 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         scheduled,
         disturbs: crate::model::Disturbances::all(ctx.patience),
     })
+}
+
+/// The household's way in to the media server, each service on it standing as `surveyed` says.
+pub(crate) fn way_in(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    surveyed: &[Service],
+) -> Option<WayIn> {
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let installed = crate::app::plugins::read_or_empty(ctx);
+    let open = crate::door::open_library(&manifest.services, installed.installed(), &fillers);
+    WayIn::of(&fillers, open.is_some(), surveyed)
+}
+
+/// What the household asks for the media server at read as unhealthy among `surveyed` where
+/// they are known not to get in: the guard in front of it, or the media server
+/// itself. One that has not answered at a glance stands as the engine says.
+async fn shut_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, surveyed: &mut [Service]) {
+    let mut shut = None;
+    if let Some(way) = way_in(ctx, manifest, surveyed) {
+        let found = way.shut(ctx.seams.http.as_ref(), AT_A_GLANCE).await;
+        shut = found
+            .filter(Shut::is_definite)
+            .map(|_| way.asked_at().to_owned());
+    }
+    for asked in surveyed
+        .iter_mut()
+        .filter(|one| shut.as_ref() == Some(&one.id))
+    {
+        asked.state = State::Unhealthy;
+    }
 }
 
 /// The forms the services up now are there for, or none where it cannot be asked.

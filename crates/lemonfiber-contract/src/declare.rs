@@ -12,6 +12,9 @@
 //! | `refer name: &T as T` | `T` |
 //! | `value name: T` | `T` |
 //!
+//! An argument added after its operation carries, before its mark, the attributes that leave
+//! it out where there is none and say at which minor it was added.
+//!
 //! After its return type every operation says what its conformance case posts, as
 //! `where asks = Asked { … }`: a value of the request it crosses as, any string of which
 //! may be a [`crate::conformance::Placeholder`]. One added to its major after the major was
@@ -45,7 +48,7 @@ macro_rules! contract {
                 impl $Trait:path {
                     $(
                         $(#[$op_meta:meta])*
-                        fn $op:ident( $( $mark:ident $arg:ident : $param:ty $(as $wire:ty)? ),* $(,)? ) -> $ret:ty where $(since = $since:expr,)? $(largest = $largest:expr,)? $(deadline = $deadline:expr,)? $(secret = $secret:expr,)? $(refused = $refused:expr,)? asks = $asks:expr;
+                        fn $op:ident( $( $(#[$arg_meta:meta])* $mark:ident $arg:ident : $param:ty $(as $wire:ty)? ),* $(,)? ) -> $ret:ty where $(since = $since:expr,)? $(largest = $largest:expr,)? $(deadline = $deadline:expr,)? $(secret = $secret:expr,)? $(refused = $refused:expr,)? asks = $asks:expr;
                     )*
                 }
             )*
@@ -81,6 +84,7 @@ macro_rules! contract {
                     pub struct Asked {
                         $(
                             #[doc = concat!("The port's `", stringify!($arg), "`.")]
+                            $(#[$arg_meta])*
                             pub $arg: $crate::contract!(@wire $mark $param $(, $wire)?),
                         )*
                     }

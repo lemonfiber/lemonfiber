@@ -27,6 +27,10 @@ pub(crate) struct Kept {
     at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous: Option<String>,
+    /// When the service it is for refused it, in seconds: for a replacement, when it took
+    /// neither it nor the one it replaces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    refused: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +64,11 @@ impl Secrets {
 
     pub(crate) fn value(&self, name: &str) -> Option<&str> {
         self.held.get(name).map(|kept| kept.value.as_str())
+    }
+
+    /// The value the one held under `name` replaced, where it replaced one.
+    pub(crate) fn replaced(&self, name: &str) -> Option<&str> {
+        self.held.get(name)?.previous.as_deref()
     }
 
     /// The name of every secret held.
@@ -127,6 +136,22 @@ impl Secrets {
         }
     }
 
+    /// Whether `name` was marked refused, and what is held under `beside` was not
+    /// recorded after that.
+    pub(crate) fn refused_since(&self, name: &str, beside: &str) -> bool {
+        self.held
+            .get(name)
+            .and_then(|kept| kept.refused)
+            .is_some_and(|at| self.entered_at(beside).is_none_or(|entered| entered <= at))
+    }
+
+    /// Whether what is held under `name` was marked refused.
+    pub(crate) fn is_refused(&self, name: &str) -> bool {
+        self.held
+            .get(name)
+            .is_some_and(|kept| kept.refused.is_some())
+    }
+
     pub(crate) fn entered_at(&self, name: &str) -> Option<u64> {
         self.held.get(name).map(|kept| kept.at)
     }
@@ -140,6 +165,7 @@ impl Secrets {
                 from,
                 at,
                 previous,
+                refused: None,
             },
         );
     }
@@ -165,6 +191,7 @@ impl Secrets {
             Some(kept) if earlier.as_deref() == Some(previous) => {
                 let earlier = kept.previous.take().unwrap_or_default();
                 kept.previous = Some(std::mem::replace(&mut kept.value, earlier));
+                kept.refused = None;
                 Undone::Done
             }
             _ => Undone::Unkept,
@@ -286,6 +313,7 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
                 from: Source::Operator,
                 at,
                 previous: None,
+                refused: None,
             },
         );
         Ok(())
@@ -297,6 +325,34 @@ fn spans(path: &Path, name: &str) -> Failure {
         path: path.to_path_buf(),
         key: name.to_owned(),
     }
+}
+
+/// Mark what is held under `name` as refused at `at`, until it is recorded again.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn refused(path: &Path, name: &str, at: u64) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.refused = Some(at);
+        }
+        Ok(())
+    })
+}
+
+/// Take the mark [`refused`] left on what is held under `name` away.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn taken(path: &Path, name: &str) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.refused = None;
+        }
+        Ok(())
+    })
 }
 
 pub(crate) fn dropped(path: &Path, names: &[String]) -> Result<(), Failure> {

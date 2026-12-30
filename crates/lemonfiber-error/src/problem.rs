@@ -144,6 +144,18 @@ impl Remedy {
     }
 }
 
+impl From<&str> for Remedy {
+    fn from(action: &str) -> Self {
+        Self::new(action)
+    }
+}
+
+impl From<&String> for Remedy {
+    fn from(action: &String) -> Self {
+        Self::new(action.as_str())
+    }
+}
+
 /// The escalation offered when nothing better is known.
 ///
 /// Admitting ignorance costs the operator a support bundle. Confident wrong

@@ -31,6 +31,12 @@ pub struct SupervisionReport {
     pub reason: String,
     /// Whether stopping the services succeeded.
     pub stopped: bool,
+    /// Each service that ran and that the watch stopped.
+    pub services: Vec<String>,
+    /// Each service the watch could not stop, with why.
+    pub unstopped: Vec<super::Unstopped>,
+    /// Each service outside the forms that still mounts the lost data location, left running.
+    pub outside: Vec<Unguarded>,
     /// The watch this run would have kept, where it only said what it would do.
     ///
     /// A guard has no ending of its own, so a rehearsal of it cannot be the command with
@@ -43,6 +49,16 @@ pub struct SupervisionReport {
     /// Said in a field of its own so that a rehearsal is never told from the real run by
     /// its wording alone.
     pub rehearsed: bool,
+}
+
+/// A service a watch does not guard that still mounts the data location that was lost, so
+/// what it writes there lands where the drive was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Unguarded {
+    /// The service.
+    pub service: String,
+    /// The command that stops it.
+    pub command: Vec<String>,
 }
 
 /// The watch a run would keep, and what it would do at the end of it.
@@ -181,6 +197,10 @@ pub struct StatusReport {
     /// Beside the services, as what waits is, because a service stopped again may have no
     /// container to be listed by.
     pub marked: Vec<crate::plugin::Mark>,
+    /// Each capability a plugin is asked nothing of, since it answered outside that contract,
+    /// until a proof it passes clears it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nonconforming: Vec<crate::plugin::Nonconforming>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else
