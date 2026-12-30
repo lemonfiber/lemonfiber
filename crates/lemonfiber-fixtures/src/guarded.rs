@@ -5,17 +5,28 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented, Tried};
 
+/// What a guard does with an envelope it is handed.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Taking {
+    /// It takes it.
+    #[default]
+    Whole,
+    /// It takes it and leaves the keys it names out of what it enforces.
+    Keyless,
+    /// It refuses it.
+    Refusing,
+}
+
 /// A guard keeping every envelope it is handed, enforcing nothing it is asked about unless
 /// set to, and refusing each envelope where built refusing.
 #[derive(Default)]
 pub struct Kept {
     handed: Mutex<Vec<Guarded>>,
-    refusing: bool,
+    taking: Taking,
     enforced: Option<Guarded>,
     tries: Vec<Tried>,
     untold: bool,
     unlisted: bool,
-    keyless: bool,
 }
 
 impl Kept {
@@ -23,7 +34,7 @@ impl Kept {
     #[must_use]
     pub fn refusing() -> Self {
         Self {
-            refusing: true,
+            taking: Taking::Refusing,
             ..Self::default()
         }
     }
@@ -65,7 +76,7 @@ impl Kept {
     #[must_use]
     pub fn keyless(self) -> Self {
         Self {
-            keyless: true,
+            taking: Taking::Keyless,
             ..self
         }
     }
@@ -73,8 +84,10 @@ impl Kept {
     /// What it enforces: the last envelope it took, or the one it was set to.
     #[must_use]
     pub fn enforced(&self) -> Option<Guarded> {
-        let mut taken = (!self.refusing).then(|| self.handed().pop()).flatten();
-        if let Some(taken) = taken.as_mut().filter(|_| self.keyless) {
+        let mut taken = (self.taking != Taking::Refusing)
+            .then(|| self.handed().pop())
+            .flatten();
+        if let Some(taken) = taken.as_mut().filter(|_| self.taking == Taking::Keyless) {
             taken.kept_out.clear();
         }
         self.enforced.as_ref()?;
@@ -125,7 +138,7 @@ fn answered<T>(silent: bool, answer: T) -> Result<T, Failure> {
 /// How `Kept` answers `guard`.
 fn guard(fake: &Kept, guarded: &Guarded) -> Result<(), Failure> {
     crate::noted(&fake.handed, guarded.clone());
-    if fake.refusing {
+    if fake.taking == Taking::Refusing {
         return Err(Failure::Refused {
             service: "guard".to_owned(),
             detail: "no".to_owned(),
