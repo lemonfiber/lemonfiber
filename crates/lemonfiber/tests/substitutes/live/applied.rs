@@ -497,7 +497,7 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
 }
 
 /// The form the stack of [`WATCHED`] is switched to beside its own, and back from.
-const BESIDE: &str = "search";
+const BESIDE: &str = "dl";
 
 /// The service of the stack of [`WATCHED`] that is stopped alone.
 const ALONE: &str = "navidrome";
