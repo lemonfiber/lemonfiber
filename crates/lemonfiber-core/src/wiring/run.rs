@@ -10,7 +10,10 @@
 
 mod household;
 
+use lemonfiber_manifest::Manifest;
+
 use crate::error::{Problem, Remedy};
+use crate::plugin::Installed;
 use crate::settings::restarting::Unrestarted;
 
 use super::Refused;
@@ -38,10 +41,11 @@ pub(crate) async fn wiring(
 ) -> Result<crate::app::Outcome, Box<Problem>> {
     match asked {
         crate::app::Linking::Read => {
-            let mut report = listing(ctx)?;
+            let (manifest, installed, mut report) = listed(ctx)?;
+            let read = (&manifest, installed.as_slice());
             report
                 .unfilled
-                .extend(household::unsigned(ctx, &report.wired).await?);
+                .extend(household::unsigned(ctx, read, &report.wired).await);
             Ok(crate::app::Outcome::Wiring(report))
         }
         crate::app::Linking::Fill(filling) => substituting(ctx, filling)
@@ -57,6 +61,11 @@ pub(crate) async fn wiring(
 /// Returns the [`Problem`] a surface should render when the stack cannot be read, or
 /// when what it declares does not hold together. Boxed as the listings beside it are.
 pub fn listing(ctx: &Ctx) -> Result<WiringReport, Box<Problem>> {
+    listed(ctx).map(|(_, _, report)| report)
+}
+
+/// [`listing`], with the stack's manifest and what is installed that it was read from.
+fn listed(ctx: &Ctx) -> Result<(Manifest, Vec<Installed>, WiringReport), Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -73,10 +82,11 @@ pub fn listing(ctx: &Ctx) -> Result<WiringReport, Box<Problem>> {
         installed.installed(),
         &crate::app::targets::chosen_fillers(ctx),
     );
-    Ok(WiringReport {
+    let report = WiringReport {
         unfilled: super::unfilled(&wired),
         wired,
-    })
+    };
+    Ok((manifest, installed.installed().to_vec(), report))
 }
 
 /// The parts a choice's offer is named over, in the order it is built, as a refusal
