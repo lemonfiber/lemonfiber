@@ -45,6 +45,7 @@ pub mod moving;
 pub mod narrowing;
 pub(crate) mod open_accounts;
 pub mod overlay;
+pub(crate) mod owed_right;
 pub mod owned;
 pub mod permissions;
 pub(crate) mod plex_link;

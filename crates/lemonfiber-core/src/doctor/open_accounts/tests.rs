@@ -12,7 +12,7 @@ use crate::ports::service::Member;
 use crate::test_support::{a_context, media};
 
 /// A machine whose media server holds `accounts`, or does not answer.
-fn machine(tag: &str, accounts: Option<&[Member]>) -> Ctx {
+pub(in crate::doctor) fn machine(tag: &str, accounts: Option<&[Member]>) -> Ctx {
     let scratch = Scratch::named(&format!("open-accounts-{tag}"));
     let _ = std::fs::create_dir_all(&scratch);
     let household = accounts.map_or_else(media::refusing, |accounts| media::answered(&accounts));
@@ -46,7 +46,7 @@ async fn found(ctx: &Ctx) -> Vec<Finding> {
 }
 
 /// Each finding's name, and what the operator reads and is told to run.
-fn said(found: &[Finding]) -> Vec<(String, String)> {
+pub(in crate::doctor) fn said(found: &[Finding]) -> Vec<(String, String)> {
     let words = |finding: &Finding| match &finding.verdict {
         Verdict::Warn(problem) | Verdict::Fail(problem) => format!("warn {problem:?}"),
         Verdict::Unverified { reason, remedy } => format!("unknown {reason} {remedy:?}"),
