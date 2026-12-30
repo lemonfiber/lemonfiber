@@ -8,7 +8,7 @@
         "preset": "balanced",
         "resolution": "1080p, good encodes",
         "scope": "everything",
-        "size_per_hour": "about 2–3 GB per hour",
+        "size_per_hour": "about 1.9–2.8 GiB per hour",
         "transcoding": "plays directly on most devices"
       }
     ],

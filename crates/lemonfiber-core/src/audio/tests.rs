@@ -41,7 +41,7 @@ fn each_format_states_a_meaning_a_size_and_a_caveat() {
         let consequence = format.consequence();
         assert!(!consequence.format.is_empty());
         assert!(
-            consequence.size_per_hour.contains("MB") || consequence.size_per_hour.contains("GB"),
+            consequence.size_per_hour.contains("iB per hour"),
             "{} names no size",
             consequence.size_per_hour
         );

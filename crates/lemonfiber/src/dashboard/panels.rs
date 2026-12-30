@@ -34,7 +34,7 @@ use lemonfiber_core::health::Summary;
 use lemonfiber_core::household::State;
 use lemonfiber_core::model::{HouseholdReport, ScheduledService};
 use lemonfiber_core::queue::Stuck;
-use lemonfiber_words::bytes::decimal;
+use lemonfiber_words::bytes::{a_second, humanize};
 use lemonfiber_words::text::{fitted, plain};
 use lemonfiber_words::wait::spell_out;
 use ratatui::text::{Line, Span};
@@ -180,11 +180,11 @@ pub(super) fn transfers(panel: &Panel<Vec<Transfer>>, room: usize) -> Vec<Line<'
 /// A speed, with a zero and a silence told apart.
 fn speed(reading: &Reading<u64>) -> Span<'static> {
     match reading {
-        Reading::Known(bytes) => Span::raw(format!("{:>9}/s", decimal(*bytes))),
+        Reading::Known(bytes) => Span::raw(format!("{:>12}", a_second(*bytes))),
         // Worth showing and worth marking: the last speed says more than a blank,
         // as long as nobody reads it as current.
-        Reading::Stale(bytes) => Span::styled(format!("{:>9}/s ·", decimal(*bytes)), quiet()),
-        Reading::Unknown => Span::styled(format!("{:>11}", "not read"), quiet()),
+        Reading::Stale(bytes) => Span::styled(format!("{:>12} ·", a_second(*bytes)), quiet()),
+        Reading::Unknown => Span::styled(format!("{:>12}", "not read"), quiet()),
     }
 }
 
@@ -279,8 +279,8 @@ pub(super) fn storage(panel: &Panel<Storage>, room: usize) -> Vec<Line<'static>>
         Panel::Pending => return pending(),
     };
     let free = match &storage.free {
-        Reading::Known(bytes) => Span::raw(format!("{} free", decimal(*bytes))),
-        Reading::Stale(bytes) => Span::styled(format!("{} free ·", decimal(*bytes)), quiet()),
+        Reading::Known(bytes) => Span::raw(format!("{} free", humanize(*bytes))),
+        Reading::Stale(bytes) => Span::styled(format!("{} free ·", humanize(*bytes)), quiet()),
         // "The volume could not be read" and "the disk is full" are opposite
         // things to an operator and must never render alike.
         Reading::Unknown => Span::styled("free space could not be read".to_owned(), quiet()),
