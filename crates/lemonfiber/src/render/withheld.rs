@@ -64,6 +64,7 @@ const fn stays_out(kind: ReturnKind) -> &'static str {
         ReturnKind::Permissions => {
             "They do not have this today, so it stays away until you allow it again."
         }
+        ReturnKind::ApiKeys => "These were revoked since and stay revoked.",
         ReturnKind::Invitations => "These were withdrawn since and stay withdrawn.",
         ReturnKind::PushEndpoints => "Their address of then does not return.",
         _ => "This was taken away since and stays away.",

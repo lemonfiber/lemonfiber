@@ -32,7 +32,7 @@ fn each_kind_says_whether_it_stays_out_or_comes_back() {
             "of today stays",
         ),
         (ReturnKind::Permissions, Outcome::StaysOut, "stays away"),
-        (ReturnKind::ApiKeys, Outcome::StaysOut, "stays away"),
+        (ReturnKind::ApiKeys, Outcome::StaysOut, "stay revoked"),
         (ReturnKind::Invitations, Outcome::StaysOut, "stay withdrawn"),
         (
             ReturnKind::PushEndpoints,

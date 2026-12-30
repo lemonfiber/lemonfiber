@@ -246,6 +246,18 @@ const RECORDS: [Record; 10] = [
 /// Said where this machine has no such record of its own.
 const NO_RECORD: &str = "this machine has no record of its own to compare it with";
 
+/// `why` it cannot be told of `kind`, with what follows from going on where that is more than what it
+/// was comes back.
+fn following(kind: Kind, why: &str) -> String {
+    if kind != Kind::ApiKeys {
+        return why.to_owned();
+    }
+    format!(
+        "{why}, so each of these keys opens what it opened when the backup was made if you go on, \
+         also one you revoked since. Revoke it afterwards with lemonfiber key revoke <name>"
+    )
+}
+
 /// Each kind in which `then`, the backup's own files, differs from what the configuration
 /// directory `config` holds at `now`, or in which that cannot be told.
 pub(super) fn returning(config: &Path, then: &Files, now: Instant) -> Vec<Returning> {
@@ -316,7 +328,10 @@ impl Record {
             Ok(compared) => self.said(compared, None),
             Err(Unread::Now(why)) => match (self.compare)(None, then, now) {
                 Ok(held) if held.is_alike() => None,
-                held => self.said(held.unwrap_or_default(), Some(why)),
+                held => {
+                    let why = following(self.kind, &why);
+                    self.said(held.unwrap_or_default(), Some(why))
+                }
             },
             Err(Unread::Then(why)) => {
                 let why = format!("the backup's own record of it cannot be read: {why}");

@@ -172,3 +172,47 @@ fn a_copy_that_cannot_be_read_back_refuses_the_restore() {
     assert!(said.contains("plugins.json"), "{said}");
     assert!(held(&staged.join("nothing")).is_ok_and(|held| held.is_none()));
 }
+
+/// Where this machine holds no record of keys, the yes is asked over what follows: each works again,
+/// with the command that revokes it. With a record, one revoked since is said to stay out.
+#[test]
+fn a_key_that_works_again_is_said_with_how_it_is_revoked() {
+    let scratch = Scratch::new("withheld-keys");
+    let key = |revoked: Option<Instant>| {
+        let secret = crate::keys::Secret::mint(&lemonfiber_fixtures::ports::Chance::cycling());
+        let secret = secret.unwrap_or_else(|| unreachable!("a source of randomness is there"));
+        let mut record = crate::keys::Record::minted(
+            "house",
+            crate::keys::Scope::Read,
+            crate::keys::Purpose::Other,
+            &secret,
+            NOW,
+            crate::keys::Minter::Operator,
+        );
+        record.revoked = revoked;
+        let kept = crate::keys::Kept { keys: vec![record] };
+        serde_json::to_string(&kept).unwrap_or_default()
+    };
+    let then = backup(&[(crate::config::paths::KEYS, &key(None))]);
+
+    let [untold] = &returning(scratch.path(), &then, NOW)[..] else {
+        unreachable!("the key is one row")
+    };
+    assert_eq!(
+        (untold.kind, untold.outcome),
+        (Kind::ApiKeys, Outcome::ComesBack)
+    );
+    let why = untold.why.as_deref().unwrap_or_default();
+    assert!(why.contains(NO_RECORD), "{why}");
+    assert!(why.contains("lemonfiber key revoke <name>"), "{why}");
+    assert!(untold.words().contains(&why.to_owned()));
+
+    write(scratch.path(), crate::config::paths::KEYS, &key(Some(NOW)));
+    let [since] = &returning(scratch.path(), &then, NOW)[..] else {
+        unreachable!("the key is one row")
+    };
+    assert_eq!(
+        (since.outcome, since.why.as_deref()),
+        (Outcome::StaysOut, None)
+    );
+}
