@@ -29,9 +29,9 @@ Options:
           Say what would happen, and change nothing
 
       --lost
-          A device of theirs is lost, so sign everybody out of the request service too.
+          A device of theirs is lost, so ask the request service to sign everybody out too.
 
-          It can sign out nobody alone, so everybody in the household signs in there again. Without --confirm this says what it comes to and does nothing.
+          It can sign out nobody alone, so where it does, everybody in the household signs in there again. Without --confirm this says what it comes to and does nothing.
 
       --confirm
           Go ahead for a lost device

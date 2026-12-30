@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "music.curate/v1/openapi.json",
-      "sha256": "e8b8d96a2ca75455ad7793b0b0d68d09c37b8e064f47c4fc7e6e2773d70530dd"
+      "sha256": "86ae9bc8dd08ea02381e9e7bc30f044a6f8817505dc53c513b7608cba1aedc83"
     },
     {
       "path": "music.curate/v1/operations/lookup.json",
