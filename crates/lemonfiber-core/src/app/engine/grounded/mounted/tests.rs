@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::{waited, NO_DATA_LOCATION};
+use super::super::{came_up, waited, NO_DATA_LOCATION};
 use super::{forgotten, kept, point};
 use crate::app::Ctx;
 use crate::config::paths::Paths;
@@ -116,4 +116,43 @@ async fn a_machine_with_no_data_location_keeps_nothing() {
     ctx.settings.data_root = None;
     kept(&ctx).await;
     assert!(!paths.data_mount().exists());
+}
+
+/// A drive that goes while a start runs is said once the start came up, and where it was
+/// mounted stays kept, so no later start takes what it left behind for the drive.
+#[tokio::test]
+async fn a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept() {
+    let mounts = Arc::new(Mounts::default()).mounted("/Volumes/Media", Presence::On(7));
+    let (_held, paths, ctx) = machine("went", LIBRARY, &mounts);
+    assert!(came_up(&ctx).await.is_ok());
+    let before = std::fs::read_to_string(paths.data_mount()).ok();
+    assert!(before
+        .as_ref()
+        .is_some_and(|kept| kept.contains("/Volumes/Media")));
+
+    mounts.unmounted("/Volumes/Media");
+    let said = came_up(&ctx).await.err();
+    assert!(
+        said.as_ref().is_some_and(|one| one.code == NO_DATA_LOCATION
+            && one
+                .summary
+                .contains("went away while the stack was starting")),
+        "{said:?}"
+    );
+    kept(&ctx).await;
+    assert_eq!(std::fs::read_to_string(paths.data_mount()).ok(), before);
+    assert!(
+        starting(&ctx).await.is_err(),
+        "and the next start is refused"
+    );
+
+    let _ = mounts.mounted("/Volumes/Media", Presence::On(8));
+    assert!(came_up(&ctx).await.is_ok(), "back on the same mount");
+}
+
+#[tokio::test]
+async fn a_start_with_no_data_location_has_nothing_to_look_at_again() {
+    let (_held, _, mut ctx) = machine("came-up-none", LIBRARY, &Arc::new(Mounts::default()));
+    ctx.settings.data_root = None;
+    assert!(came_up(&ctx).await.is_ok());
 }

@@ -167,6 +167,13 @@ pub(super) fn asked_for_the_library(ctx: &Ctx) {
     asked(ctx, &returning);
 }
 
+/// A machine asked to bring back every form after a restart, each of them started before.
+pub(super) fn asked_for_every_form(ctx: &Ctx) {
+    let mut returning = Returning::default().answering(true);
+    returning.started(&[]);
+    asked(ctx, &returning);
+}
+
 /// What the next thing the operator types would be told about the last boot.
 ///
 /// Read out of the condition store rather than off the report, because the store
@@ -236,7 +243,7 @@ async fn a_laptop_on_its_battery_is_left_alone_unless_it_was_opted_in() {
         },
         awake(),
     );
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     assert_eq!(held(&run(&ctx).await), Some(on_battery_said()));
 }
@@ -258,7 +265,7 @@ async fn a_laptop_whose_operator_opted_in_is_started_on_its_battery() {
         awake(),
     )
     .holding(dir);
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     assert_eq!(held(&run(&ctx).await), None);
     assert!(
@@ -280,7 +287,7 @@ async fn a_machine_that_will_not_say_where_its_power_comes_from_is_not_on_batter
         },
         awake(),
     );
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     assert_eq!(held(&run(&ctx).await), None);
     assert!(tried_it(&ctx), "it got as far as trying to start");
@@ -292,7 +299,7 @@ async fn the_same_restart_is_not_acted_on_twice() {
     // operator running the command by hand must not each re-verify and re-report
     // the same boot.
     let ctx = ctx_at("twice", plugged_in(1_000), awake());
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     let first = run(&ctx).await;
     let second = run(&ctx).await;
@@ -305,7 +312,7 @@ async fn the_same_restart_is_not_acted_on_twice() {
 #[tokio::test]
 async fn a_restart_since_the_last_one_is_acted_on_again() {
     let ctx = ctx_at("again", plugged_in(1_000), awake());
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
     let _ = run(&ctx).await;
 
     let later = ctx.with_started(Arc::new(plugged_in(2_000)));
@@ -322,7 +329,7 @@ async fn an_engine_that_never_answers_is_waited_for_and_then_reported() {
     // Docker Desktop takes the better part of a minute after a login, so a run
     // that asked once would report every Mac in the world as having failed.
     let ctx = ctx_at("no-engine", plugged_in(1_000), never_there());
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     let said = held(&run(&ctx).await);
 
@@ -343,7 +350,7 @@ async fn an_engine_that_arrives_late_is_waited_for_rather_than_given_up_on() {
     // The whole of the retry budget's first half: a wired host can be ready to run
     // things before the engine behind them is.
     let ctx = ctx_at("late-engine", plugged_in(1_000), waking_after(1));
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     assert_eq!(held(&run(&ctx).await), None);
     assert!(tried_it(&ctx), "it got past the engine and on to the start");
@@ -661,7 +668,7 @@ async fn a_start_that_could_not_be_carried_out_is_a_refusal_rather_than_a_report
 #[tokio::test]
 async fn a_rehearsed_boot_records_neither_the_restart_nor_what_it_came_to() {
     let ctx = ctx_at("rehearsed-boot", plugged_in(1_000), awake()).rehearsing();
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     let first = run(&ctx).await;
     let second = run(&ctx).await;
@@ -755,7 +762,7 @@ async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
     let engine = Reporting::holding(&services, Lifecycle::Running, Health::Healthy);
     let ctx = ctx_answering(settings, plugged_in(1_000), Arc::new(engine), spoke("")).holding(dir);
     crate::test_support::every_part_has_run(&ctx);
-    asked(&ctx, &Returning::default().answering(true));
+    asked_for_every_form(&ctx);
 
     let started = |command: crate::app::Command, form: &'static str| {
         let ctx = &ctx;
@@ -785,4 +792,19 @@ async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
         Some(&named("auto")),
         "{outcome:?}"
     );
+}
+
+#[tokio::test]
+async fn a_machine_that_never_started_anything_starts_nothing_and_raises_nothing() {
+    let ctx = ctx_at("never-started", plugged_in(1_000), awake());
+    asked(&ctx, &Returning::default().answering(true));
+
+    let said = held(&run(&ctx).await);
+
+    assert!(
+        said.as_ref()
+            .is_some_and(|said| said.contains("nothing was ever started")),
+        "{said:?}"
+    );
+    assert!(!tried_it(&ctx));
 }

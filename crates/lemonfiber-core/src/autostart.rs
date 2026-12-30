@@ -100,6 +100,8 @@ pub enum Held {
     NotAsked,
     /// The stack was stopped on purpose, and a boot does not undo that.
     StoppedOnPurpose,
+    /// Nothing was ever started here, so there is nothing to bring back.
+    NeverStarted,
 }
 
 impl Held {
@@ -111,6 +113,10 @@ impl Held {
             Self::StoppedOnPurpose => {
                 "the stack was stopped on purpose before this machine \
                                        restarted, and a restart does not undo that"
+            }
+            Self::NeverStarted => {
+                "nothing was ever started on this machine, so there is nothing to bring back; \
+                 what lemonfiber up starts first is what comes back from then on"
             }
         }
     }
@@ -282,19 +288,22 @@ impl Returning {
     /// Which forms a boot would start, or why it would start none.
     ///
     /// The pinned forms stand ahead of the last-run ones, which is the whole of what
-    /// pinning means — and a machine that has run nothing yet asks for every form,
-    /// which is what naming none means everywhere else in this product.
+    /// pinning means. A machine that never started any starts none: a boot brings back
+    /// what ran, and nothing is started there for the first time without anybody asking.
     ///
     /// # Errors
     ///
-    /// Returns [`Held`] where autostart was not asked for, or where the stack was
-    /// stopped on purpose.
+    /// Returns [`Held`] where autostart was not asked for, where the stack was stopped on
+    /// purpose, or where nothing was ever started.
     pub fn at_boot(&self) -> Result<&[String], Held> {
         if !self.wanted.on_boot() {
             return Err(Held::NotAsked);
         }
         if self.halted {
             return Err(Held::StoppedOnPurpose);
+        }
+        if self.last_run.is_none() {
+            return Err(Held::NeverStarted);
         }
         Ok(self.forms())
     }

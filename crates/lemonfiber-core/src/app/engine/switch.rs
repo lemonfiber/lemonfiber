@@ -282,6 +282,8 @@ async fn moving(
         return Ok(report);
     }
 
+    super::grounded::came_up(ctx).await?;
+
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
     let settling = (&Action::Up, addressed.as_slice(), &held);

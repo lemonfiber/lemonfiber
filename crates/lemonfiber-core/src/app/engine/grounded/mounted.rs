@@ -16,12 +16,20 @@ use crate::ports::filesystem::{Presence, Volume};
 use super::super::super::{record, targets, Ctx};
 
 /// How long finding a mount point may take before it is taken for unknown.
-const WITHIN: Duration = Duration::from_secs(5);
+pub(super) const WITHIN: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
     location: PathBuf,
     point: PathBuf,
+}
+
+impl Kept {
+    /// Whether `location`, on a volume mounted at `now`, lost the mount kept for it: that lies
+    /// beneath where it is now.
+    fn lost(&self, location: &Path, now: &Path) -> bool {
+        self.location == location && self.point != now && self.point.starts_with(now)
+    }
 }
 
 /// A data location that is there on another mount than it was at the last good start.
@@ -56,18 +64,23 @@ fn at(ctx: &Ctx) -> Option<PathBuf> {
 }
 
 /// Keep where `ctx`'s data location is mounted, after a start over it that came up. What was
-/// kept stays where that cannot be told.
+/// kept stays where that cannot be told, and where the location lost that mount.
 pub(crate) async fn kept(ctx: &Ctx) {
     let Some(location) = ctx.settings.data_root.as_deref() else {
         return;
     };
-    if let Some(point) = found(ctx, location).await {
-        let kept = Kept {
-            location: location.to_path_buf(),
-            point,
-        };
-        let _ = record::keep(at(ctx).as_deref(), &kept);
+    let Some(point) = found(ctx, location).await else {
+        return;
+    };
+    let before: Kept = record::kept(at(ctx).as_deref());
+    if before.lost(location, &point) {
+        return;
     }
+    let kept = Kept {
+        location: location.to_path_buf(),
+        point,
+    };
+    let _ = record::keep(at(ctx).as_deref(), &kept);
 }
 
 /// Whether `location` lost the mount it was on: the volume it is on now is mounted above
@@ -78,7 +91,7 @@ pub(super) async fn strayed(ctx: &Ctx, location: &Path) -> Option<Strayed> {
         return None;
     }
     let now = found(ctx, location).await?;
-    (kept.point != now && kept.point.starts_with(&now)).then_some(Strayed {
+    kept.lost(location, &now).then_some(Strayed {
         was: kept.point,
         now,
     })

@@ -2,42 +2,120 @@
 
 use std::time::Duration;
 
-use super::{reachable, BOOT};
+use super::{kept, reachable, BOOT};
 use crate::app::engine::grounded::Standing;
-use crate::app::watch::over::{self, Halt, Over, Turned};
+use crate::app::watch::over::{self, Ended, Halt, Over, Turned};
 use crate::app::Ctx;
 use crate::error::{Problem, Remedy, State};
 
+/// How many times the engine is waited for before what runs over a missing drive is left
+/// alone.
+const WAITS: u32 = 2;
+
+/// What putting right what ran over the data drive came to.
+pub(super) enum Drive {
+    /// Nothing had to be stopped.
+    Settled,
+    /// The drive is missing: what was stopped, and what starts it again.
+    Missing(Box<Problem>),
+    /// The drive is missing and the engine never said what runs over it.
+    Unasked,
+}
+
 /// Put right what the engine brought back before the data drive was there: restart it where
-/// the drive turned up behind it, and stop it where the drive stays away, answering then what
-/// is missing and what was stopped. Nothing where nothing had to be stopped.
-pub(super) async fn over_a_missing_drive(
-    ctx: &Ctx,
-    looks: (u32, Duration),
-) -> Option<Box<Problem>> {
-    let root = ctx.settings.data_root.as_deref().filter(|_| !ctx.dry_run)?;
+/// the drive turned up behind it, and stop it where the drive stays away.
+pub(super) async fn over_a_missing_drive(ctx: &Ctx, (looks, again): (u32, Duration)) -> Drive {
+    let root = ctx.settings.data_root.as_deref().filter(|_| !ctx.dry_run);
+    let Some(root) = root else {
+        return Drive::Settled;
+    };
     let volume = ctx.seams.volume.as_ref();
     let forms = crate::app::autostart::load(ctx).forms().to_vec();
-    let turned = match over::looked(ctx, volume, root).await? {
-        Standing::Unsaid => return None,
-        Standing::On(_) => None,
-        Standing::Away(_) => Some(over::awaited(ctx, volume, root, looks).await),
+    let away = match over::looked(ctx, volume, root).await {
+        Some(Standing::Unsaid) => return Drive::Settled,
+        Some(Standing::On(_)) => {
+            Over::forms(ctx, root, &forms, BOOT)
+                .await
+                .restart_blind()
+                .await;
+            return Drive::Settled;
+        }
+        Some(Standing::Away(_)) => true,
+        None => false,
     };
-    let (tries, again) = looks;
-    if matches!(turned, Some(Turned::Away(_))) && !reachable(ctx, tries, again).await {
-        return None;
-    }
-    let ran = Over::forms(ctx, root, &forms, BOOT).await;
-    match turned {
-        None => ran.restart_blind().await,
-        Some(Turned::Up(_)) => ran.restart().await,
-        Some(Turned::Quiet) => {}
-        Some(Turned::Away(why)) => {
-            let halt = ran.stop(again).await;
-            return (!halt.found_nothing()).then(|| Box::new(missing(&why, &halt, &forms)));
+    let why = match over::awaited(ctx, volume, root, (looks, again)).await {
+        Turned::Quiet => return Drive::Settled,
+        Turned::Up { after_away, .. } => {
+            let ran = Over::forms(ctx, root, &forms, BOOT).await;
+            if away || after_away {
+                ran.restart().await;
+            } else {
+                ran.restart_blind().await;
+            }
+            return Drive::Settled;
+        }
+        Turned::Away(why) => why,
+    };
+    let mut answered = false;
+    for _ in 0..WAITS {
+        if !reachable(ctx, looks, again).await {
+            continue;
+        }
+        answered = true;
+        let ran = Over::forms(ctx, root, &forms, BOOT).await;
+        match ran.stop(volume, again).await {
+            Ended::Stopped(halt) if !halt.found_nothing() => {
+                return Drive::Missing(Box::new(missing(&why, &halt, &forms)));
+            }
+            Ended::Stopped(_) | Ended::Back(_) => return Drive::Settled,
+            Ended::Quiet => {}
         }
     }
-    None
+    if answered {
+        Drive::Settled
+    } else {
+        Drive::Unasked
+    }
+}
+
+/// Write down that the guard stops what runs over a data location that is gone.
+pub(crate) async fn guard_stops(ctx: &Ctx) {
+    kept::guarded(ctx).await;
+}
+
+/// Refuse a start nobody asks for of what the guard stopped at this restart: a drive that comes
+/// back by itself starts nothing. A start somebody asks for ends that.
+///
+/// # Errors
+///
+/// Where nobody asks for it and the guard stopped the stack since this machine started.
+pub(crate) async fn left_stopped(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    if !ctx.asker.is_nobody() {
+        if !ctx.dry_run {
+            kept::taken_up(ctx);
+        }
+        return Ok(());
+    }
+    if !kept::was_left_stopped(ctx).await {
+        return Ok(());
+    }
+    let forms = crate::app::autostart::load(ctx).forms().to_vec();
+    let root = ctx.settings.data_root.clone().unwrap_or_default();
+    Err(Box::new(
+        Problem::new(
+            crate::error::codes::life::NO_DATA_LOCATION,
+            format!(
+                "The data drive was missing after this machine started, so the guard stopped \
+                 what ran over {}",
+                root.display()
+            ),
+            "Nothing was started. A drive that comes back by itself starts nothing, since \
+             lemonfiber cannot tell whether what is on it can be trusted.",
+            Remedy::new("Check that the data drive is connected, then start the stack")
+                .with_detail(over::starts_again(&forms)),
+        )
+        .in_state(State::Guided),
+    ))
 }
 
 /// The problem of a data drive that stayed away after a restart while services ran over where

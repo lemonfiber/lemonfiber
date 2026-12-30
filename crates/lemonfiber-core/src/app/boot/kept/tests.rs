@@ -6,8 +6,8 @@ use crate::test_support::Holds as _;
 
 use super::super::kept_apart;
 use super::super::tests::{
-    asked, asked_for_the_library, awake, ctx_answering, ctx_at, ctx_coming_back, never_there,
-    plugged_in, run, settings_at, Machine,
+    asked_for_every_form, asked_for_the_library, awake, ctx_answering, ctx_at, ctx_coming_back,
+    never_there, plugged_in, run, settings_at, Machine,
 };
 use super::{booted, verified};
 
@@ -85,10 +85,7 @@ async fn a_stack_back_without_its_tunnel_is_read_as_failed_with_the_condition_co
 #[tokio::test]
 async fn a_start_compose_refused_is_read_as_failed_with_what_it_said() {
     let ctx = ctx_at("kept-refused", plugged_in(1_000), awake());
-    asked(
-        &ctx,
-        &crate::autostart::Returning::default().answering(true),
-    );
+    asked_for_every_form(&ctx);
     let _ = run(&ctx).await;
 
     let report = read(&ctx).await.unwrap_or_default();
@@ -113,10 +110,7 @@ async fn a_run_that_started_nothing_is_read_with_why_and_no_verification() {
     );
 
     let absent = ctx_at("kept-no-engine", plugged_in(1_000), never_there());
-    asked(
-        &absent,
-        &crate::autostart::Returning::default().answering(true),
-    );
+    asked_for_every_form(&absent);
     let _ = run(&absent).await;
     assert_eq!(
         read(&absent).await.ok().and_then(|report| report.declined),

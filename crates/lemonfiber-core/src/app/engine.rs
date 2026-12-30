@@ -488,7 +488,7 @@ async fn worked(
     // that failed is not waited on, and still says where what it addressed stands.
     if starts(action) {
         if output.succeeded() {
-            grounded::mounted::kept(ctx).await;
+            grounded::came_up(ctx).await?;
             settled_into(ctx, &manifest, &mut report, (action, &addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report, &addressed).await;

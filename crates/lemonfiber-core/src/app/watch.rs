@@ -34,7 +34,7 @@ mod recording;
 
 use asking::{Asking, PATIENCE};
 use held::{guarding, used, Halt, Held};
-use over::{Over, Turned};
+use over::{Ended, Over, Turned};
 
 /// How often a watch re-checks that the data root is still there.
 ///
@@ -367,39 +367,48 @@ enum Unbegun {
 /// The volume a watch over `root` begins on, `found` at the first look, once what the engine
 /// brought back before it is put right: restarted where the drive turned up behind it, and
 /// stopped where the drive stays away for as long as a start looks for it. A drive that does
-/// not answer stops and restarts nothing.
+/// not answer stops and restarts nothing, and an engine that does not is waited for.
 async fn begun(
     ctx: &Ctx,
     volume: &dyn Volume,
     root: &Path,
     (held, mut found): (&mut Held<'_>, Standing),
 ) -> Result<u64, Unbegun> {
+    let mut away = false;
     loop {
         match found {
             Standing::On(baseline) => {
-                ran_over(ctx, root, held).restart_blind().await;
+                let over = ran_over(ctx, root, held);
+                if away {
+                    over.restart().await;
+                } else {
+                    over.restart_blind().await;
+                }
                 return Ok(baseline);
             }
-            Standing::Unsaid => return Err(Unbegun::Refused),
-            Standing::Away(_) => {}
+            Standing::Unsaid if !away => return Err(Unbegun::Refused),
+            Standing::Unsaid => {}
+            Standing::Away(_) => away = true,
         }
         held.came_to(Some(ABSENT)).await;
         let looks = (grounded::LOOKS, grounded::AGAIN);
         match over::awaited(ctx, volume, root, looks).await {
-            Turned::Up(baseline) => {
+            Turned::Up { volume, .. } => {
                 ran_over(ctx, root, held).restart().await;
-                return Ok(baseline);
+                return Ok(volume);
             }
-            Turned::Quiet => {}
-            Turned::Away(why) => {
-                super::boot::engine_in_time(ctx).await;
-                let halt = ran_over(ctx, root, held).stop(grounded::AGAIN).await;
-                return Err(if halt.found_nothing() {
-                    Unbegun::Refused
-                } else {
-                    Unbegun::Missing(halt, why)
-                });
+            Turned::Away(why) if super::boot::engine_in_time(ctx).await => {
+                match ran_over(ctx, root, held)
+                    .stop(volume, grounded::AGAIN)
+                    .await
+                {
+                    Ended::Stopped(halt) if halt.found_nothing() => return Err(Unbegun::Refused),
+                    Ended::Stopped(halt) => return Err(Unbegun::Missing(halt, why)),
+                    Ended::Back(baseline) => return Ok(baseline),
+                    Ended::Quiet => {}
+                }
             }
+            Turned::Away(_) | Turned::Quiet => {}
         }
         found = first_look(ctx, volume, root).await;
     }

@@ -29,11 +29,27 @@ const PASSES: u32 = 2;
 /// What a location that was not there at the first look comes to.
 pub(in crate::app) enum Turned {
     /// It is there, on this volume.
-    Up(u64),
+    Up {
+        /// The volume.
+        volume: u64,
+        /// Whether any look before found it away, rather than only silent.
+        after_away: bool,
+    },
     /// It does not answer, or this machine does not say.
     Quiet,
     /// It is still not there, and why.
     Away(Box<Problem>),
+}
+
+/// What stopping what runs over a missing location ended in.
+pub(in crate::app) enum Ended {
+    /// What the stops came to, with the location away at each of them.
+    Stopped(Halt),
+    /// The location is there again, on this volume, before anything was stopped: what ran over
+    /// it was restarted.
+    Back(u64),
+    /// Nothing was stopped: the location does not answer, or the engine does not say what runs.
+    Quiet,
 }
 
 /// Look again at `root`, which was not there, up to `looks` times.
@@ -45,11 +61,15 @@ pub(in crate::app) async fn awaited(
 ) -> Turned {
     ctx.narrator.say(&grounded::waiting_for(root)).await;
     let mut turned = Turned::Quiet;
+    let mut after_away = false;
     for _ in 0..looks {
         tokio::time::sleep(again).await;
         turned = match looked(ctx, volume, root).await {
-            Some(Standing::On(volume)) => return Turned::Up(volume),
-            Some(Standing::Away(why)) => Turned::Away(why),
+            Some(Standing::On(volume)) => return Turned::Up { volume, after_away },
+            Some(Standing::Away(why)) => {
+                after_away = true;
+                Turned::Away(why)
+            }
             Some(Standing::Unsaid) | None => Turned::Quiet,
         };
     }
@@ -114,17 +134,36 @@ impl<'a> Over<'a> {
         }
     }
 
-    /// Stop each of them that runs over the location, which is not there.
-    pub(in crate::app) async fn stop(&self, again: Duration) -> Halt {
+    /// Stop each of them that runs over the location, which `volume` finds not to be there
+    /// right before each pass. One that is back has what still runs over it restarted instead,
+    /// and one that does not answer has nothing more stopped.
+    pub(in crate::app) async fn stop(&self, volume: &dyn Volume, again: Duration) -> Ended {
         let mut halt = Halt::default();
         let mut taken = BTreeSet::new();
+        let mut ended = Ended::Quiet;
         for pass in 0..PASSES {
             if pass > 0 {
                 tokio::time::sleep(again).await;
             }
+            match looked(self.ctx, volume, self.root).await {
+                Some(Standing::Away(_)) => {}
+                Some(Standing::On(volume)) => {
+                    self.restart().await;
+                    ended = Ended::Back(volume);
+                    break;
+                }
+                Some(Standing::Unsaid) | None => {
+                    ended = Ended::Quiet;
+                    break;
+                }
+            }
             let Some((theirs, beside)) = self.mounting().await else {
                 continue;
             };
+            ended = Ended::Stopped(Halt::default());
+            if self.by == recording::WATCH && !theirs.is_empty() {
+                recording::guarded(self.ctx).await;
+            }
             let stops = join_all(theirs.iter().map(|one| stopped(self.ctx, one))).await;
             halt.unstopped = stops.into_iter().filter_map(Result::err).collect();
             halt.stopped = halt.unstopped.is_empty();
@@ -138,8 +177,11 @@ impl<'a> Over<'a> {
                 .collect();
         }
         halt.services = taken.into_iter().collect();
+        if halt.found_nothing() {
+            return ended;
+        }
         recording::recorded(self.ctx, self.by, &halt.services).await;
-        halt
+        Ended::Stopped(halt)
     }
 
     /// Restart each of them that runs over the location, which turned up only after they were
