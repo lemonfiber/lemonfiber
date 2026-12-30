@@ -99,6 +99,33 @@ pub struct ConnectionLeaving {
     pub left: Vec<ConnectionLeft>,
 }
 
+/// Whether the operator's own server sees a media folder of the stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum FolderSight {
+    /// It sees a file that is in the folder.
+    Seen,
+    /// It sees no such file at the path it was asked about.
+    NotSeen,
+    /// The folder holds no file yet, so there is nothing to ask about.
+    Empty,
+    /// It was not asked, or did not answer.
+    NotAsked,
+}
+
+/// A media folder of the stack, and whether the operator's own server sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ConnectionFolder {
+    /// The folder on this machine.
+    pub path: String,
+    /// The path that server is asked about it under.
+    pub there: String,
+    /// Whether that server sees it.
+    pub seen: FolderSight,
+    /// The name of each library there reading it, where that server answered.
+    pub libraries: Vec<String>,
+}
+
 /// What connecting the operator's own media server came to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ConnectionReport {
@@ -110,6 +137,11 @@ pub struct ConnectionReport {
     pub server: Option<ConnectedServer>,
     /// Everything lemonfiber makes there.
     pub makes: Vec<ConnectionMaking>,
+    /// What lemonfiber asks there about the stack's media folders, in words, where the server
+    /// is offered.
+    pub reads: Vec<String>,
+    /// Each media folder of the stack, where this reads how a connected server stands.
+    pub folders: Vec<ConnectionFolder>,
     /// The media server lemonfiber runs that stops being used, where one is offered in its
     /// place: nobody watches through the stack from the yes until the offered one lets
     /// lemonfiber in.

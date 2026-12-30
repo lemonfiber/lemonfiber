@@ -161,6 +161,9 @@ pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 /// Whether each member's viewing history is kept where nothing is recorded.
 pub(crate) const DEFAULT_MEMBER_HISTORY: bool = true;
 
+/// The path the operator's own media server knows the stack's media folder under.
+pub(crate) const MEDIA_FOLDER_THERE: &str = "LEMONFIBER_MEDIA_FOLDER_THERE";
+
 /// What separates the entries of a setting holding a list.
 const LISTED: char = ',';
 
@@ -195,7 +198,7 @@ pub(crate) enum Unset {
     Number(u32),
     /// This switch.
     Switch(bool),
-    /// None of the entries a list of them holds.
+    /// No value, and of a list no entry.
     Nothing,
 }
 
@@ -253,6 +256,14 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     }
     if name == LOCALE {
         return crate::locale::Locale::read(value).err();
+    }
+    if name == MEDIA_FOLDER_THERE {
+        return (!crate::connecting::folders::is_whole(value)).then(|| {
+            format!(
+                "{name} is the path your own media server knows lemonfiber's media folder \
+                 under, a whole one, and {value:?} is not one"
+            )
+        });
     }
     if name == GUIDE_HOURS {
         return guide_hours(value).err();

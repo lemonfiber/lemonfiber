@@ -27,7 +27,7 @@ use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
 
 /// Each media type with the folder of the data root it is filed in.
-type Folders = BTreeSet<(String, String)>;
+pub(crate) type Folders = BTreeSet<(String, String)>;
 
 /// A media server to ask: the service speaking `media.serve`, the part it speaks for,
 /// and the media types it is handed.
@@ -78,6 +78,19 @@ fn filed(fillers: &Fillers) -> (Folders, Vec<Wiring>) {
         ));
     }
     (folders, refused)
+}
+
+/// Each media type the stack's curators file or a media server here serves, with the folder of
+/// the mounted data root it is filed in.
+pub(crate) fn media_folders(fillers: &Fillers) -> Folders {
+    let (mut folders, _) = filed(fillers);
+    for speaker in fillers
+        .services()
+        .filter(|one| one.contracted(serve::CAPABILITY, serve::MAJOR) && !fillers.passed_over(one))
+    {
+        let _ = foldered(&speaker.name, "serving", &speaker.media_types, &mut folders);
+    }
+    folders
 }
 
 /// Give every media server here that the operator's choices leave in its form a library

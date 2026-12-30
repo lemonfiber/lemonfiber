@@ -238,4 +238,26 @@ codes! {
         remedy: "Update Docker and that computer, then connect again.",
         household: fault,
     }
+    /// Said where what was given is no path a server could know a folder under.
+    NOT_A_FOLDER = "CONNECT-25" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "What was given is not a whole path your own server could know lemonfiber's \
+            media folder under. Nothing was changed.",
+        remedy: "Give the path your server itself shows for that folder, such as /media.",
+        household: fault,
+    }
+    /// Raised where the operator's own server does not see a media folder of the stack.
+    FOLDER_NOT_SEEN = "CONNECT-26" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Your own media server does not see a file that is in one of lemonfiber's media \
+            folders, at the path it was asked about. What lemonfiber puts there does not show up \
+            on that server.",
+        remedy: "Where your server knows the folder under another path, say which with \
+            lemonfiber media-server folder. Otherwise give your server the folder.",
+        household: fault,
+    }
 }

@@ -82,6 +82,27 @@ fn a_sign_in_there_names_both_halves_or_neither() {
 }
 
 #[test]
+fn a_folder_carries_its_path_as_given_and_is_refused_without_one() {
+    let given = |path: Option<&str>| Arguments {
+        folder_there: path.map(str::to_owned),
+        ..Arguments::default()
+    };
+    assert_eq!(
+        named("media-server-folder", given(Some(r"D:\Media"))),
+        Ok(owning(Owning::Folder(r"D:\Media".to_owned())))
+    );
+    for path in [None, Some("")] {
+        assert_eq!(
+            named("media-server-folder", given(path)),
+            Err(Refused::Missing {
+                action: "media-server-folder".to_owned(),
+                argument: "folder_there".to_owned(),
+            })
+        );
+    }
+}
+
+#[test]
 fn only_the_reading_is_answered_on_the_spot() {
     assert_eq!(answering(&owning(Owning::Read)), Answering::Now);
     for asked in [Owning::LetIn(None), Owning::Disconnect(Leaving::default())] {

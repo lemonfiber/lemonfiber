@@ -10,6 +10,7 @@ mod forming;
 pub(crate) mod kept;
 pub(crate) mod legacy;
 mod listing;
+mod noting;
 pub(crate) mod opening;
 pub(crate) mod own;
 pub(crate) mod readers;
@@ -25,6 +26,7 @@ mod view;
 pub(crate) mod waiting;
 
 pub(crate) use files::{text, written};
+pub(crate) use noting::noted;
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
 pub(crate) use restarting::{
     paused, restarted_where_running, resumed, running, starting, unknowing, unread, unrisen, unseen,
@@ -121,6 +123,15 @@ pub(crate) fn dashboard_search(ctx: &Ctx) -> Result<String, String> {
         return Ok(own::DEFAULT_SEARCH.to_owned());
     };
     own::refusal(own::DASHBOARD_SEARCH, value).map_or_else(|| Ok(value.to_owned()), Err)
+}
+
+/// The path the operator's own media server knows the stack's media folder under, where one is
+/// recorded that is a whole one.
+pub(crate) fn media_folder_there(ctx: &Ctx) -> Option<String> {
+    recorded::Recorded::of(ctx)
+        .value(own::MEDIA_FOLDER_THERE)
+        .filter(|value| own::refusal(own::MEDIA_FOLDER_THERE, value).is_none())
+        .map(str::to_owned)
 }
 
 /// How many hours from now the live TV guide answers across: the number recorded, or the

@@ -26,6 +26,13 @@ pub(in super::super) fn a_connection() -> lemonfiber_core::model::ConnectionRepo
             ConnectionMaking::People,
             ConnectionMaking::Library,
         ],
+        reads: vec!["whether that server sees one file".to_owned()],
+        folders: vec![lemonfiber_core::model::ConnectionFolder {
+            path: "/srv/media/movies".to_owned(),
+            there: "/media/movies".to_owned(),
+            seen: lemonfiber_core::model::FolderSight::Seen,
+            libraries: vec!["Films".to_owned()],
+        }],
         replaces: Some("Media server".to_owned()),
         guessing: Some(lemonfiber_core::ports::service::Guessing::LocksNone),
         guessing_said: Some("Use long passwords there.".to_owned()),

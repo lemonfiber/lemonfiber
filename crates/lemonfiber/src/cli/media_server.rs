@@ -52,6 +52,16 @@ pub enum MediaServerCommand {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Say under which path your server knows the folder lemonfiber keeps its media in.
+    ///
+    /// Needed where that is another path than here, for example where your server runs in a
+    /// container. Your server is asked whether it sees a file that is there already; nothing
+    /// is made or removed there or in the folder. `lemonfiber history` lists the change with
+    /// the run that `lemonfiber undo` takes back.
+    Folder {
+        /// The path your server knows it under, such as `/media`.
+        path: String,
+    },
     /// Leave the connected server, and go back to the one lemonfiber runs.
     ///
     /// Named on its own it lists what lemonfiber made there and whose accounts would stay,

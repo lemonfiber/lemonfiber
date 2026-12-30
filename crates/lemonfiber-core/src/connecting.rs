@@ -7,6 +7,7 @@
 //! nothing of lemonfiber's is sent.
 
 pub(crate) mod address;
+pub(crate) mod folders;
 pub(crate) mod proving;
 pub(crate) mod refusing;
 pub(crate) mod run;
@@ -19,7 +20,7 @@ use crate::error::Code;
 pub const EXAMPLE_ADDRESS: &str = "http://192.168.1.20:8096";
 
 /// Every refusal of connecting such a server, and of an act left to whoever runs it.
-pub const REFUSALS: [Code; 24] = [
+pub const REFUSALS: [Code; 25] = [
     seed::SERVICE_LEFT_TO_OPERATOR,
     connect::NOT_AN_ADDRESS,
     connect::THIS_COMPUTER_ALONE,
@@ -44,4 +45,5 @@ pub const REFUSALS: [Code; 24] = [
     connect::OUR_OWN,
     connect::REQUESTS_IN_USE,
     connect::ENGINE_REFUSES,
+    connect::NOT_A_FOLDER,
 ];

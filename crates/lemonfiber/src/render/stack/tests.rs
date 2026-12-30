@@ -706,6 +706,12 @@ fn a_server_the_operator_runs_is_shown_as_theirs_with_where_it_is_and_whether_it
             name: "Living room".to_owned(),
             address: "http://192.168.1.20:8096".to_owned(),
             answers,
+            folders: vec![lemonfiber_core::model::ConnectionFolder {
+                path: "/srv/media/movies".to_owned(),
+                there: "/media/movies".to_owned(),
+                seen: lemonfiber_core::model::FolderSight::Seen,
+                libraries: vec!["Films".to_owned()],
+            }],
         }),
         ..service("media", State::Running, None)
     };
@@ -714,6 +720,10 @@ fn a_server_the_operator_runs_is_shown_as_theirs_with_where_it_is_and_whether_it
     assert!(text.contains("yours, answers"), "{text}");
     assert!(
         text.contains("your own media server Living room at http://192.168.1.20:8096"),
+        "{text}"
+    );
+    assert!(
+        text.contains("/srv/media/movies: your server sees it, read by Films"),
         "{text}"
     );
     let text = show(&[own(false)]).text();

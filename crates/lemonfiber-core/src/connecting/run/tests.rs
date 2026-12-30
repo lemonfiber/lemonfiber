@@ -192,6 +192,8 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
         report.guessing_said.as_deref(),
         Some(guessing_said(Guessing::LocksNone))
     );
+    assert_eq!(report.reads, super::folders::READS);
+    assert!(report.folders.is_empty());
     assert!(report.replaces.is_some_and(|ours| !ours.is_empty()));
     assert!(report.server.is_some_and(|one| one.on_this_machine));
     assert_eq!(
@@ -582,6 +584,7 @@ async fn the_status_says_of_the_one_service_that_it_is_the_operators_own() {
             name: "Living room".to_owned(),
             address: LAN.to_owned(),
             answers: false,
+            folders: Vec::new(),
         }])
     );
 }

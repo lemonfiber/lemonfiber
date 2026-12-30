@@ -163,8 +163,10 @@ pub trait Connecting: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses.
     async fn let_in(&self, by: &LetInBy, account: &OwnAccount) -> Result<LetIn, Failure>;
 
-    /// Whether the folder the server knows as `folder` holds `entry`, the name of a file that
-    /// is in the stack's folder already. Nothing is put there to be asked about.
+    /// Whether the folder the server knows as `folder` holds `entry`, a file that is in the
+    /// stack's folder already, named by the steps to it joined with `/`. Nothing is put there
+    /// to be asked about, and of the server's libraries only those reading that folder are
+    /// answered.
     ///
     /// # Errors
     ///

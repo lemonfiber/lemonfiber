@@ -24,7 +24,7 @@ use lemonfiber_core::plugin::Source;
 use super::{filled, Arguments, Handed, Refused};
 
 /// Every act on what extends the stack.
-const ABOUT: [&str; 13] = [
+const ABOUT: [&str; 14] = [
     "plugin-install",
     "plugin-update",
     "plugin-remove",
@@ -37,6 +37,7 @@ const ABOUT: [&str; 13] = [
     "media-server-connect",
     "media-server-address",
     "media-server-let-in",
+    "media-server-folder",
     "media-server-disconnect",
 ];
 
@@ -71,6 +72,9 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
             (Some(_), None) => return Err(needs("server_password")),
             (None, Some(_)) => return Err(needs("name")),
         }),
+        "media-server-folder" => {
+            Owning::Folder(filled(given.folder_there).ok_or_else(|| needs("folder_there"))?)
+        }
         _ => Owning::Disconnect(Leaving {
             remove: given.names,
             forget: given.forget.unwrap_or(false),

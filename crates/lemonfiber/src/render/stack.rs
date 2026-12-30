@@ -478,6 +478,9 @@ pub(super) fn show(services: &[Service]) -> Lines {
             plain(&service.name),
             what_for(service)
         ));
+        for folder in service.own.iter().flat_map(|own| &own.folders) {
+            lines.put(format!("      {}", super::connection::folder(folder)));
+        }
     }
     lines
 }

@@ -18,8 +18,8 @@ pub use takers::{
     TAKES_ADDRESS, TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED,
     TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE,
     TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION,
-    TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING, TAKES_ITEM,
-    TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LEAVING, TAKES_LINE,
+    TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FOLDER, TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING,
+    TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LEAVING, TAKES_LINE,
     TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
     TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVER_PASSWORD, TAKES_SERVICE,
@@ -283,6 +283,8 @@ pub struct Arguments {
     /// The SHA-256 of that server's certificate the operator agreed to, where no public
     /// authority vouches for it.
     pub certificate: Option<String>,
+    /// The path a media server the operator runs knows the stack's media folder under.
+    pub folder_there: Option<String>,
     /// The password of the account named, at a media server the operator runs: used for one
     /// sign-in there and kept nowhere.
     #[schemars(with = "Option<String>", extend("default" = null))]

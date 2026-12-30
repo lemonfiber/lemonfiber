@@ -261,10 +261,16 @@ pub(crate) async fn shown(
         Some(server) => server.ready(ctx).await,
         None => false,
     };
+    let folders = if answers {
+        crate::connecting::run::folders(ctx, &connected).await
+    } else {
+        Vec::new()
+    };
     service.own = Some(crate::docker::OwnServer {
         name: connected.server.name,
         address: connected.household.unwrap_or(connected.address),
         answers,
+        folders,
     });
 }
 
