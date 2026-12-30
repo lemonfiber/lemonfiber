@@ -1,4 +1,6 @@
+#[cfg(unix)]
 use super::{begun, flushed};
+#[cfg(unix)]
 use crate::config::store::Failure;
 
 /// What cannot be flushed to the disk is not taken for kept, naming where.
