@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the lock on somebody's account stands.",
+  "oneOf": [
+    {
+      "description": "No password opens the account until the lock is over.",
+      "type": "string",
+      "const": "held"
+    },
+    {
+      "description": "Somebody switched the account off while it was locked, so it stays off.",
+      "type": "string",
+      "const": "left-off"
+    },
+    {
+      "description": "The account stays off, because who switched it off could not be told.",
+      "type": "string",
+      "const": "not-told"
+    }
+  ]
+}

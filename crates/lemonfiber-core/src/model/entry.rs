@@ -1,0 +1,159 @@
+//! How somebody gets in to the household: what an invitation hands out beside the address,
+//! and what the operator is told of each account.
+
+use serde::Serialize;
+
+use crate::instant::Instant;
+
+/// A place a reset signs somebody out of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SignedOutOf {
+    /// The media server.
+    MediaServer,
+    /// lemonfiber itself.
+    Lemonfiber,
+    /// The service the household asks for titles at.
+    RequestService,
+}
+
+/// Whether a reset signed somebody out of one place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SignedOutHow {
+    /// Every device is signed out there.
+    SignedOut,
+    /// A device that was signed in there still is.
+    StillSignedIn,
+    /// It could not be told.
+    NotKnown,
+}
+
+/// What a reset came to at one place somebody was signed in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ResetSignedOut {
+    /// Where.
+    pub place: SignedOutOf,
+    /// Whether they are signed out there.
+    pub how: SignedOutHow,
+    /// The same in words every surface can show.
+    pub said: String,
+}
+
+/// What an invitation hands out for its person to get in with, beside the address they sign
+/// in at afterwards.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct InvitationEntry {
+    /// The personal link: a page where they choose their password or decline. Whoever holds
+    /// it can. Absent on a rehearsal, and for somebody already in the household.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
+    pub link: Option<String>,
+    /// When the link stops being good. Absent where there is none.
+    pub link_until: Option<Instant>,
+    /// Whether a one-time code was asked for.
+    pub with_code: bool,
+    /// The one-time code, answered only to the act that asked for one.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
+    pub code: Option<String>,
+    /// Whether what is typed on the link's page is encrypted on its way. Absent where there
+    /// is no link.
+    pub encrypted: Option<bool>,
+    /// After a reset, where the person was signed out and where not. Empty otherwise.
+    pub signed_out: Vec<ResetSignedOut>,
+}
+
+impl std::fmt::Debug for InvitationEntry {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("InvitationEntry")
+            .field("link_until", &self.link_until)
+            .field("with_code", &self.with_code)
+            .field("encrypted", &self.encrypted)
+            .field("signed_out", &self.signed_out)
+            .finish_non_exhaustive()
+    }
+}
+
+/// How somebody gets in to their account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum WayIn {
+    /// Nobody got in yet.
+    Invited,
+    /// With a password of their own.
+    Password,
+    /// With a one-time code, no password being chosen.
+    Code,
+    /// With the name alone: the account opens without a password.
+    Open,
+    /// It could not be told.
+    NotKnown,
+}
+
+/// Where somebody chose their password.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChosenAt {
+    /// On the page their personal link opened.
+    Page,
+    /// In the app.
+    App,
+    /// At the media server.
+    MediaServer,
+}
+
+/// When and where somebody chose their password.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct PasswordChosen {
+    /// When.
+    pub at: Instant,
+    /// Where.
+    pub by: ChosenAt,
+}
+
+/// How the lock on somebody's account stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum LockedHow {
+    /// No password opens the account until the lock is over.
+    Held,
+    /// Somebody switched the account off while it was locked, so it stays off.
+    LeftOff,
+    /// The account stays off, because who switched it off could not be told.
+    NotTold,
+}
+
+/// A lock the media server put on somebody's account for wrong passwords.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct MemberLocked {
+    /// When it was locked.
+    pub at: Instant,
+    /// Until when no password opens it.
+    pub until: Instant,
+    /// How the lock stands.
+    pub standing: LockedHow,
+    /// The same in words every surface can show.
+    pub said: String,
+}
+
+/// How one member gets in, as only the operator is told it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct MemberEntry {
+    /// How they get in. Absent in a member's own reading.
+    pub way_in: Option<WayIn>,
+    /// The same in words every surface can show.
+    pub way_said: Option<String>,
+    /// When and where they chose their password, where that is recorded.
+    pub chosen: Option<PasswordChosen>,
+    /// When somebody signed in with their one-time code, where one was used.
+    pub code_used: Option<Instant>,
+    /// When they were invited or reset, while that stands open.
+    pub invited_at: Option<Instant>,
+    /// Until when their link is good, or was.
+    pub link_until: Option<Instant>,
+    /// The lock on their account, where it is locked or was left off.
+    pub locked: Option<MemberLocked>,
+}
+
+#[cfg(test)]
+mod tests;

@@ -137,6 +137,7 @@ fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
         standing: InvitationStanding::Made,
         applied: None,
         linked: Linked::Made,
+        entry: crate::model::InvitationEntry::default(),
     };
     let debugged = format!("{invitation:?}");
 

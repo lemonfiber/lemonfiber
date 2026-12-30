@@ -75,6 +75,8 @@ pub fn enforceable() -> Declared {
             shape: "^[0-9a-f]{32}$".to_owned(),
             parameters: vec!["key".to_owned()],
             headers: Vec::new(),
+            fields: Vec::new(),
+            known_at: None,
         },
         locations: Locations {
             stream: "{base}/media/{item}/bytes".to_owned(),

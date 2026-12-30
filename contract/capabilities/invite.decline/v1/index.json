@@ -3,19 +3,19 @@
   "files": [
     {
       "path": "invite.decline/v1/openapi.json",
-      "sha256": "21bf2ee259f5dbcc1d2ae344411de53e90cff00f8c62b06b5bd1796969ade4bd"
+      "sha256": "62f28e0159dd505a4079d085cc324284c1e1d7ceb5f1c972f544773ba382ca3b"
     },
     {
       "path": "invite.decline/v1/operations/hold.json",
-      "sha256": "35ece5365bdbd4a1ad196b39a8f656328e49f7adc8d30a286bf06e16f29bb815"
+      "sha256": "acc96ab8ca187a01674591a0f85a5fd515acddfb1309036d6629b5528b36fd5d"
     },
     {
       "path": "invite.decline/v1/operations/held.json",
-      "sha256": "faf1546c361f78a36ec2cacca27be372b99e08b8b909a6b38ca6d50e29c408ad"
+      "sha256": "8f1f8c2c948df65cdd05b99b44ef2ff28985154606e2f3defebba1f548864d07"
     },
     {
       "path": "invite.decline/v1/operations/apply_invitations.json",
-      "sha256": "e291c59a98e731eac0a55d46ca9d7b3c74452a4efafc3610211325b49ade4b43"
+      "sha256": "3bd4b76809589252f4b27e27067a930120ad72bd13653bc6fe999f4b65b6e7bb"
     },
     {
       "path": "invite.decline/v1/operations/refusals.json",
@@ -24,6 +24,18 @@
     {
       "path": "invite.decline/v1/operations/lapses.json",
       "sha256": "1a9e683081e7e32cc29e8dfdfc8aa2c1974d5e36da67e045cd24885204d018cc"
+    },
+    {
+      "path": "invite.decline/v1/operations/claim.json",
+      "sha256": "1bb43aa5189868ec2dc50f2762ead9572af2fa6ce52020b0e1b705ab7f368f74"
+    },
+    {
+      "path": "invite.decline/v1/operations/claims.json",
+      "sha256": "e466b362ab336c9997de2ee8071364aec85e1cad1bc9cae6e883cd54f2824ca6"
+    },
+    {
+      "path": "invite.decline/v1/operations/locks.json",
+      "sha256": "950ab9f3c08a4cf597af7c20b2cddcf8c30e9bb1df2160fd35ae783457fd5261"
     },
     {
       "path": "invite.decline/v1/operations/page.json",
@@ -35,7 +47,7 @@
     },
     {
       "path": "invite.decline/v1/conformance.json",
-      "sha256": "fdb7f305d7908f6bc16b41c757a7f9a936d1a231d44280fced49cac6a66f7f12"
+      "sha256": "7dcb835444d92c97d4c5adf69d55e9c28ef3b1538040411d17b769699be3e3e8"
     }
   ],
   "major": 1
