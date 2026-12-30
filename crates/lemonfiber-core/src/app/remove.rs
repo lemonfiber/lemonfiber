@@ -88,14 +88,41 @@ pub(crate) async fn remove(
     if server.withdraw(&member.id).await.is_err() {
         return Err(Box::new(would_not_remove(&member.name)));
     }
-    crate::screening::grants::forgotten(ctx, &member.id);
-    crate::push::telling::forgotten(ctx, &member.id);
-    crate::notify::fanning::forgotten(ctx, &member.id);
+    cost.findings.extend(still_kept(ctx, &member.id));
     ctx.narrator.removed(&member.id).await;
     let revoked =
         also_from_the_request_service(asking.as_ref(), &cost.held, &mut cost.findings).await;
 
     Ok(cost.into_report(member.name, true, revoked, standing))
+}
+
+/// Take what lemonfiber keeps of `member`, by their account's id, away, and say each part of it
+/// that could not be.
+fn still_kept(ctx: &Ctx, member: &str) -> Vec<String> {
+    [
+        (
+            crate::screening::grants::forgotten(ctx, member),
+            "the devices they signed in on",
+        ),
+        (
+            crate::push::telling::forgotten(ctx, member),
+            "the phones they registered for notices",
+        ),
+        (
+            crate::notify::fanning::forgotten(ctx, member),
+            "the notification services they are told on",
+        ),
+    ]
+    .into_iter()
+    .filter(|(gone, _)| !gone)
+    .map(|(_, what)| {
+        format!(
+            "their account is gone, but lemonfiber's own record of {what} could not be changed, \
+             so it still names them. Run lemonfiber doctor, which says which of its files \
+             cannot be read or written"
+        )
+    })
+    .collect()
 }
 
 /// The offer a reading of this removal makes: their account, their requests and the

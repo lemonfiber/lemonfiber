@@ -127,8 +127,7 @@ fn stagings(paths: &Paths) -> Vec<std::path::PathBuf> {
         paths.config_dir().to_path_buf(),
     ]
     .iter()
-    .map(|target| crate::archive::staging_for(target))
-    .filter(|staging| staging.symlink_metadata().is_ok())
+    .flat_map(|target| crate::archive::stagings(target))
     .collect()
 }
 

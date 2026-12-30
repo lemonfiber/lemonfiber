@@ -179,9 +179,9 @@ pub(crate) fn discarded(ctx: &Ctx, installed: &Installed) {
     };
     for placed in &installed.services {
         let file = super::resolved::file_in(&files, &placed.service);
-        let _ = std::fs::remove_file(copy_of(&file));
+        let _ = lemonfiber_platform::fs::remove_file(copy_of(&file));
     }
-    let _ = record_of(ctx, &installed.plugin).map(std::fs::remove_file);
+    let _ = record_of(ctx, &installed.plugin).map(lemonfiber_platform::fs::remove_file);
 }
 
 /// Take away each file kept here that no change on the record names: what an install kept
@@ -204,7 +204,7 @@ pub(crate) fn swept(ctx: &Ctx) {
         let at = kept.path();
         let ours = named(&at, HELD) || named(&at, INSTALLING);
         if ours && !standing.contains(at.display().to_string().as_str()) {
-            let _ = std::fs::remove_file(at);
+            let _ = lemonfiber_platform::fs::remove_file(at);
         }
     }
 }

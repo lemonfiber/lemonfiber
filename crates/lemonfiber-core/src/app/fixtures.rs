@@ -259,7 +259,7 @@ fn unpacked(
     }
     ready()?;
     if let Some(blocked) = &archive.blocking {
-        let _ = std::fs::remove_file(blocked);
+        let _ = lemonfiber_platform::fs::remove_file(blocked);
         let _ = std::fs::create_dir_all(blocked);
     }
     archive.commit.clone()?;
@@ -292,7 +292,7 @@ pub(crate) fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
 pub(crate) fn ctx_at(name: &str) -> crate::app::Ctx {
     let dir_scratch = scratch(name);
     let dir = dir_scratch.to_path_buf();
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = lemonfiber_platform::fs::remove_whole(&dir);
     let settings = crate::config::Settings {
         env_file: Some(dir.join(".env")),
         ..crate::config::Settings::default()

@@ -254,7 +254,7 @@ async fn moving(
         report.first = super::first::rehearsed(ctx, &addressed).await;
         return Ok(report);
     }
-    super::before(ctx, &Action::Up, &addressed)?;
+    super::before(ctx, &Action::Up, &addressed).await?;
 
     if let Some(stopping) = stopping {
         if !stopped(ctx, &stopping, &leaving_behind, &mut report).await? {

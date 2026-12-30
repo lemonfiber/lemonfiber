@@ -5,6 +5,7 @@
 //! needs. Kept apart from the packing side so the rules a hostile archive is held
 //! to read as one piece rather than as asides in the middle of writing one.
 
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
@@ -13,27 +14,55 @@ use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Fault, Found};
 
 use lemonfiber_core::copying::Meter;
-use lemonfiber_platform::fs::{created, shared_directory, OWNER_DIRECTORY};
+use lemonfiber_platform::beneath::{drawn, Unpacking};
+use lemonfiber_platform::fs::OWNER_DIRECTORY;
 
-use super::{Metered, MANIFEST, STAGING};
+use super::{Metered, MANIFEST, STAGED, STAGING};
 
-/// Remove a path whether it is a file, a directory, or a symlink — and treat its
-/// absence as already done.
-pub(super) fn remove_any(path: &Path) -> std::io::Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(_) => Ok(()),
+/// One area of a restore: what the archive names it, where it goes, and its unpacking once an
+/// entry of it is met.
+pub(super) struct Area<'a> {
+    /// The path its entries begin with.
+    name: &'a str,
+    /// The directory it is restored to.
+    target: &'a Path,
+    /// Its unpacking.
+    unpacking: Option<Unpacking>,
+}
+
+impl<'a> Area<'a> {
+    /// The area `name`, restored to `target`, with nothing of it unpacked.
+    pub(super) const fn of(name: &'a str, target: &'a Path) -> Self {
+        Self {
+            name,
+            target,
+            unpacking: None,
+        }
+    }
+
+    /// Take away what a restore of this area that stopped part-way staged.
+    pub(super) fn swept(&self) {
+        let _ = Unpacking::swept(self.target, STAGED);
+    }
+
+    /// Where it goes, and its unpacking, where an entry of it was met.
+    pub(super) fn begun(&self) -> Option<(&Path, &Unpacking)> {
+        self.unpacking.as_ref().map(|held| (self.target, held))
+    }
+
+    /// Its unpacking, begun where it was not.
+    fn begin(&mut self) -> Result<&Unpacking, Fault> {
+        let held = match self.unpacking.take() {
+            Some(held) => held,
+            None => Unpacking::begin(self.target, STAGED).map_err(unwritten(self.target))?,
+        };
+        Ok(self.unpacking.insert(held))
     }
 }
 
 /// Unpack every entry into its area's staging directory, refusing any that would
 /// escape its area or that is not a plain file or directory.
-pub(super) fn stage(
-    src: &Path,
-    plan: &[(&str, &Path, PathBuf)],
-    meter: &dyn Meter,
-) -> Result<(), Fault> {
+pub(super) fn stage(src: &Path, areas: &mut [Area<'_>], meter: &dyn Meter) -> Result<(), Fault> {
     let file = File::open(src).map_err(fault)?;
     let mut archive = tar::Archive::new(Metered {
         inner: GzDecoder::new(file),
@@ -67,9 +96,19 @@ pub(super) fn stage(
             // Nothing but `.`: the archive's own root marker, not a member.
             continue;
         };
-        let Some((_, target, staging)) = plan
-            .iter()
-            .find(|(within, _, _)| normalized.starts_with(within))
+        let rest: PathBuf = components.collect();
+        if in_another(areas, &normalized, &rest) {
+            return Err(Fault::refused(
+                &normalized,
+                format!(
+                    "the archive entry {} would be written where another area is restored",
+                    normalized.display()
+                ),
+            ));
+        }
+        let Some(area) = areas
+            .iter_mut()
+            .find(|area| normalized.starts_with(area.name))
         else {
             return Err(Fault::refused(
                 &normalized,
@@ -79,19 +118,6 @@ pub(super) fn stage(
                 ),
             ));
         };
-        let rest: PathBuf = components.collect();
-        let lands = target.join(&rest);
-        if plan.iter().any(|(_, other, _)| {
-            other != target && other.starts_with(target) && lands.starts_with(other)
-        }) {
-            return Err(Fault::refused(
-                &normalized,
-                format!(
-                    "the archive entry {} would be written where another area is restored",
-                    normalized.display()
-                ),
-            ));
-        }
         match entry.header().entry_type() {
             tar::EntryType::Regular | tar::EntryType::Directory => {}
             other => {
@@ -106,36 +132,54 @@ pub(super) fn stage(
         }
 
         meter.writing(&normalized.to_string_lossy());
-        let out = staging.join(&rest);
+        let into = area.begin()?;
+        let out = into.at().join(&rest);
+        let names: Vec<&OsStr> = rest.iter().collect();
         if entry.header().entry_type() == tar::EntryType::Directory {
-            shared_directory(&out).map_err(unwritten(&out))?;
+            into.directory(&names).map_err(unwritten(&out))?;
         } else {
-            // Statement-level rather than `if let`: a joined path always has a
-            // parent, so the absent arm would be a line no test could reach.
-            out.parent()
-                .map_or(Ok(()), shared_directory)
-                .map_err(unwritten(&out))?;
-            put(&mut entry, &out).map_err(unpacking)?;
+            put(&mut entry, into, &names).map_err(unpacking)?;
         }
     }
     std::io::copy(&mut archive.into_inner(), &mut std::io::sink()).map_err(fault)?;
     Ok(())
 }
 
-/// `entry` written as the file `out`, made new, with the time it was last changed where the
-/// machine can hold it.
+/// Whether an entry the archive names `normalized`, `rest` beneath its area, would land where
+/// another of `areas` is restored.
+fn in_another(areas: &[Area<'_>], normalized: &Path, rest: &Path) -> bool {
+    areas
+        .iter()
+        .find(|area| normalized.starts_with(area.name))
+        .is_some_and(|area| {
+            let lands = area.target.join(rest);
+            areas.iter().any(|other| {
+                other.target != area.target
+                    && other.target.starts_with(area.target)
+                    && lands.starts_with(other.target)
+            })
+        })
+}
+
+/// `entry` written as the file `names` lead to in the staging directory of `into`, made new,
+/// with the time it was last changed where the machine can hold it.
 ///
 /// Its owner's bits alone are kept of the mode the archive says, so nothing lands readable
 /// or writable by anybody else whatever the archive claimed: `config/.env` carries the VPN
 /// key and provider passwords.
+///
+/// # Errors
+///
+/// Where the archive cannot be read, the entry names its area itself, or the platform refuses.
 pub(super) fn put(
     entry: &mut tar::Entry<'_, impl std::io::Read>,
-    out: &Path,
+    into: &Unpacking,
+    names: &[&OsStr],
 ) -> std::io::Result<()> {
     let mode = entry.header().mode()? & OWNER_DIRECTORY;
     let changed = Duration::from_secs(entry.header().mtime()?);
-    let _ = fs::remove_file(out);
-    let mut file = created(out, mode)?;
+    let (last, above) = names.split_last().ok_or(std::io::ErrorKind::InvalidData)?;
+    let mut file = into.file(above, last, mode)?;
     std::io::copy(entry, &mut file)?;
     UNIX_EPOCH
         .checked_add(changed)
@@ -151,11 +195,13 @@ pub(super) fn contained(path: &Path) -> bool {
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
 }
 
-/// The directory a target area is unpacked into before it is swapped over the target —
-/// inside it, so the rename that swaps it stays on one filesystem wherever the target is
-/// mounted or linked to, and nothing is written beside a directory the operator keeps.
-pub(super) fn staging_for(target: &Path) -> PathBuf {
-    target.join(format!(".{STAGING}"))
+/// Each directory in `source` a restore of it that stopped part-way staged into.
+pub(super) fn stagings(source: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(source).into_iter().flatten().flatten();
+    entries
+        .filter(|entry| drawn(&entry.file_name(), STAGED))
+        .map(|entry| entry.path())
+        .collect()
 }
 
 /// A process-unique temporary name for an archive being written, beside its
@@ -194,26 +240,22 @@ fn unpacking(error: std::io::Error) -> Fault {
     }
 }
 
-/// Where a commit moves the child of a target at `landed` while it puts the new one in
-/// its place.
-pub(super) fn aside_of(landed: &Path) -> PathBuf {
-    let name = landed
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    landed.with_file_name(format!("{name}.replaced"))
+/// The name a commit moves the child `name` of a target to while it puts the new one in its
+/// place.
+pub(super) fn aside_of(name: &OsStr) -> OsString {
+    let mut aside = name.to_owned();
+    aside.push(".replaced");
+    aside
 }
 
-/// Refuse to commit `plan` where a child it would replace has an aside a stopped restore
+/// Refuse to commit `areas` where a child one would replace has an aside a stopped restore
 /// left, which may be the only copy of what that child held.
-pub(super) fn left_aside(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
-    for (_, target, staging) in plan {
-        let Ok(children) = fs::read_dir(staging) else {
-            continue;
-        };
-        for child in children.flatten() {
-            let aside = aside_of(&target.join(child.file_name()));
-            if aside.symlink_metadata().is_ok() {
+pub(super) fn left_aside(areas: &[Area<'_>]) -> Result<(), Fault> {
+    for (target, unpacking) in areas.iter().filter_map(Area::begun) {
+        for child in unpacking.staged().map_err(unwritten(unpacking.at()))? {
+            let name = aside_of(&child);
+            if unpacking.stands(&name) {
+                let aside = target.join(name);
                 return Err(Fault::left(
                     &aside,
                     format!(
@@ -229,9 +271,12 @@ pub(super) fn left_aside(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
 }
 
 /// Refuse an archive that staged no file at all.
-pub(super) fn something(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
-    for (_, _, staging) in plan {
-        if holds(staging, &[]).map_err(unwritten(staging))? == Found::Held {
+pub(super) fn something(areas: &[Area<'_>]) -> Result<(), Fault> {
+    for (_, unpacking) in areas.iter().filter_map(Area::begun) {
+        if unpacking
+            .holds_a_file()
+            .map_err(unwritten(unpacking.at()))?
+        {
             return Ok(());
         }
     }

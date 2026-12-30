@@ -460,3 +460,56 @@ async fn a_start_of_one_service_names_each_other_still_outside_its_fence() {
         "{found:?}"
     );
 }
+
+/// The one check before every start and restart refuses a rootless engine for each act that
+/// runs a container, and asks nothing for one that runs none.
+#[tokio::test]
+async fn each_act_that_runs_a_container_is_refused_on_a_rootless_engine() {
+    let mut machine = Machine::running("unheld-rootless-acts", &[PLAIN], &Proving::fencing());
+    machine.ctx.seams.engine = Arc::new(running(&[PLAIN]).saying_rootless(true));
+    let services = vec![PLAIN.to_owned()];
+    let refused = |action: Action| {
+        let (ctx, services) = (&machine.ctx, &services);
+        async move {
+            let answered = crate::app::engine::before(ctx, &action, services).await;
+            answered.err().map(|problem| problem.code)
+        }
+    };
+
+    for action in [
+        Action::Up,
+        Action::Start(services.clone()),
+        Action::Restart(services.clone()),
+        Action::Once(PLAIN.to_owned()),
+    ] {
+        assert_eq!(
+            refused(action.clone()).await,
+            Some(crate::error::codes::env::ENGINE_ROOTLESS),
+            "{action:?}"
+        );
+    }
+    for action in [Action::Down, Action::Stop(services.clone())] {
+        assert_eq!(refused(action.clone()).await, None, "{action:?}");
+    }
+    assert!(!machine.changed());
+}
+
+/// A restart named by hand is refused before anything is asked of the stack.
+#[tokio::test]
+async fn a_restart_changes_nothing_on_a_rootless_engine() {
+    let mut machine = Machine::running("unheld-rootless-restart", &[PLAIN], &Proving::fencing());
+    machine.ctx.seams.engine = Arc::new(running(&[PLAIN]).saying_rootless(true));
+    let restart = Command::Restart(crate::app::Restarting {
+        forms: Vec::new(),
+        services: vec![PLAIN.to_owned()],
+        offer: None,
+    });
+
+    let refused = asked(&machine.ctx, restart).await.err();
+
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::env::ENGINE_ROOTLESS)
+    );
+    assert!(!machine.changed());
+}

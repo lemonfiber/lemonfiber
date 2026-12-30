@@ -229,7 +229,7 @@ fn dated(path: &Path) -> Option<Date> {
 /// Remove the file of `day`.
 pub(super) fn forget_day(ctx: &Ctx, day: Date) {
     if let Some(path) = day_file(ctx, day) {
-        let _ = std::fs::remove_file(path);
+        let _ = lemonfiber_platform::fs::remove_file(path);
     }
 }
 

@@ -113,13 +113,13 @@ pub(super) fn days_between(
 pub(super) fn writable(store: &Path) -> bool {
     let probe = store.join(PROBE);
     let made = lemonfiber_platform::fs::private_directory(store, true);
-    let _ = std::fs::remove_file(&probe);
+    let _ = lemonfiber_platform::fs::remove_file(&probe);
     let written = made
         .and_then(|()| {
             lemonfiber_platform::fs::created(&probe, lemonfiber_platform::fs::OWNER_FILE)
         })
         .is_ok();
-    let _ = std::fs::remove_file(&probe);
+    let _ = lemonfiber_platform::fs::remove_file(&probe);
     written
 }
 
@@ -201,7 +201,9 @@ pub(super) fn forget_older(store: &Path, today: Date, keep: u32) {
     for directory in directories(store) {
         for (on, _) in days_in(&directory) {
             if on.days_until(today) >= i64::from(keep) {
-                let _ = std::fs::remove_file(directory.join(format!("{on}.{DAY_FILE}")));
+                let _ = lemonfiber_platform::fs::remove_file(
+                    directory.join(format!("{on}.{DAY_FILE}")),
+                );
             }
         }
     }
@@ -220,7 +222,7 @@ impl Open {
     ///
     /// # Errors
     ///
-    /// Where its directory or file cannot be written; the day is read from its file again at
+    /// Where its directory or file cannot be written, or the file has gone; the day is read from its file again at
     /// the next scrape, so nothing written after a block that was lost is read against it.
     pub(super) fn append(
         &mut self,
@@ -236,9 +238,8 @@ impl Open {
             _ => opened(&store.join(target), &path)?,
         };
         let (block, written) = day.block(at_ms, samples);
-        std::fs::OpenOptions::new()
-            .append(true)
-            .open(&path)
+        std::fs::symlink_metadata(&path)?;
+        lemonfiber_platform::fs::opened(&path, lemonfiber_platform::fs::OWNER_FILE, true)
             .and_then(|mut file| file.write_all(&block))?;
         self.days.insert(target.to_owned(), (on, day));
         Ok(written)
@@ -249,9 +250,10 @@ impl Open {
 /// cut back to its last whole block where one was cut short.
 fn opened(directory: &Path, path: &Path) -> std::io::Result<Day> {
     lemonfiber_platform::fs::private_directory(directory, true)?;
-    lemonfiber_platform::fs::prepared(path, lemonfiber_platform::fs::OWNER_FILE)?;
-    let file = std::fs::File::options().read(true).write(true).open(path)?;
-    let bytes = std::fs::read(path)?;
+    let mut file =
+        lemonfiber_platform::fs::opened(path, lemonfiber_platform::fs::OWNER_FILE, false)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut file, &mut bytes)?;
     let day = Day::read(&bytes);
     let whole = u64::try_from(day.whole()).unwrap_or(u64::MAX);
     if file.metadata()?.len() > whole {

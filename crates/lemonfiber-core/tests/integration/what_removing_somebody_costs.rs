@@ -8,6 +8,8 @@
 //! compiled twice — once with its in-crate tests and once as the library these binaries
 //! link — and a path exercised from only one leaves the other counted as never run.
 
+mod still_kept;
+
 use std::sync::Arc;
 
 use crate::common::household::{recorded_admin, stack_without};

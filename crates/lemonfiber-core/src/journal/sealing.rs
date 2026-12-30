@@ -65,7 +65,7 @@ impl Seal {
     /// Best effort: a key left behind opens only what was already written back opened.
     pub fn retired(journal: &Path) {
         if Self::kept(journal).key.is_some() {
-            let _ = std::fs::remove_file(beside(journal));
+            let _ = lemonfiber_platform::fs::remove_file(beside(journal));
         }
     }
 

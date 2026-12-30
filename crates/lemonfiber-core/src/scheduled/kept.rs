@@ -152,13 +152,12 @@ pub(crate) fn locked(directory: &Path, service: &str) -> std::io::Result<Option<
     let kept = locks(directory);
     lemonfiber_platform::fs::shared_directory(&kept)?;
     let at = kept.join(format!("{service}.lock"));
-    lemonfiber_platform::fs::prepared(&at, lemonfiber_platform::fs::SHARED_FILE)?;
-    let file = File::options().write(true).open(at)?;
+    let file = lemonfiber_platform::fs::opened(&at, lemonfiber_platform::fs::SHARED_FILE, false)?;
     match file.try_lock() {
         Err(TryLockError::WouldBlock) => Ok(None),
         locked => {
             locked.map_err(std::io::Error::from)?;
-            let _ = std::fs::remove_file(note(directory, service));
+            let _ = lemonfiber_platform::fs::remove_file(note(directory, service));
             Ok(Some(file))
         }
     }

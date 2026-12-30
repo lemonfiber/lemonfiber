@@ -50,6 +50,7 @@ mod what_a_source_file_may_not_say;
 mod what_a_verb_disturbs;
 mod what_makes_a_file;
 mod what_seeding_does_in_order;
+mod what_starts_a_container;
 mod what_the_build_forbids;
 mod what_the_coverage_report_can_see;
 mod what_the_gate_measures;

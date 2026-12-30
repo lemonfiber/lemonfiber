@@ -65,8 +65,8 @@ fn a_renewal_is_kept_beside_the_configuration_and_a_removal_forgets_it() {
         read(&ctx).get("a7f3").map(|grant| grant.signed_in_as.len()),
         Some(1)
     );
-    forgotten(&ctx, "a7f3");
-    forgotten(&ctx, "nobody");
+    assert!(forgotten(&ctx, "a7f3"));
+    assert!(forgotten(&ctx, "nobody"));
     assert!(read(&ctx).is_empty());
 }
 
@@ -211,4 +211,22 @@ fn grants_kept_as_days_alone_read_as_nothing_kept() {
     ctx.settings.env_file = Some(dir.join(".env"));
     let _ = std::fs::write(dir.join("grants.json"), r#"{"a7f3":"2026-10-09"}"#);
     assert!(read(&ctx).is_empty());
+}
+
+/// A grant is said forgotten only where what is kept could be read and written.
+#[test]
+fn a_grant_that_cannot_be_read_is_never_said_forgotten() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::named("grants-unread");
+    let mut ctx = crate::test_support::a_context().build();
+    ctx.settings.env_file = Some(dir.join(".env"));
+    let kept = crate::app::targets::beside_env(&ctx, super::KEPT).unwrap_or_default();
+    assert!(forgotten(&ctx, "a7f3"), "nothing was ever kept");
+
+    assert!(std::fs::create_dir_all(kept.parent().unwrap_or(&kept)).is_ok());
+    assert!(std::fs::write(&kept, "not a record").is_ok());
+    assert!(!forgotten(&ctx, "a7f3"));
+
+    assert!(std::fs::remove_file(&kept).is_ok());
+    assert!(std::fs::create_dir(&kept).is_ok());
+    assert!(!forgotten(&ctx, "a7f3"));
 }

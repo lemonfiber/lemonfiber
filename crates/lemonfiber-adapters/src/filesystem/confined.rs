@@ -83,12 +83,18 @@ impl Confined for Disk {
         faulted(beneath::removed(path, within), path, within)
     }
 
-    fn rooted(&self, path: &Path, within: &Path) -> bool {
-        beneath::rooted(path, within)
+    fn rooted(&self, path: &Path, within: &Path, record: &Path) -> bool {
+        beneath::rooted(path, within, record)
     }
 
-    fn handed(&self, path: &Path, within: &Path, (uid, gid): (u32, u32)) -> Result<(), Fault> {
-        faulted(beneath::handed(path, within, uid, gid), path, within)
+    fn handed(
+        &self,
+        path: &Path,
+        within: &Path,
+        record: &Path,
+        to: (u32, u32),
+    ) -> Result<(), Fault> {
+        faulted(beneath::handed(path, within, record, to), path, within)
     }
 }
 
@@ -110,7 +116,7 @@ enum Standing {
 
 /// Read `path`, a plain file beneath `within` no larger than [`READ_LIMIT`].
 pub(super) fn read(path: &Path, within: &Path) -> Beneath {
-    let Ok(file) = options(Use::Read).open(path) else {
+    let Ok(file) = options().open(path) else {
         return unopened(path);
     };
     match standing(&file, path, within) {
@@ -133,14 +139,11 @@ pub(super) fn read(path: &Path, within: &Path) -> Beneath {
 /// a plain file beneath `within`.
 ///
 /// Emptied only once it is known to be that file, through the handle that was checked,
-/// so nothing a link points at is ever truncated. A link to a directory on the way can
-/// still have the create leave a new, empty file where it leads; nothing is written into
-/// it, and the write is refused.
+/// so nothing a link points at is ever truncated.
 pub(super) fn overwrite(path: &Path, within: &Path, contents: &[u8]) -> Result<(), Fault> {
-    let _ = fs::prepared(path, fs::SHARED_FILE);
-    let file = match options(Use::Write).open(path) {
+    let file = match fs::opened(path, fs::SHARED_FILE, false) {
         Ok(file) => file,
-        Err(_) if unopened(path) == Beneath::Escaped => return Err(Fault::escaped(path, within)),
+        Err(_) if led(path) => return Err(Fault::escaped(path, within)),
         Err(error) => return Err(Fault::new(error.to_string())),
     };
     if standing(&file, path, within) != Standing::Plain {
@@ -208,30 +211,20 @@ pub(super) fn unopened(path: &Path) -> Beneath {
     }
 }
 
-/// What a file is opened for.
-#[derive(Debug, Clone, Copy)]
-enum Use {
-    /// Reading what is there.
-    Read,
-    /// Writing over it, or creating it where nothing is there.
-    Write,
+/// Whether something that is no plain file stands at `path`, a link included.
+fn led(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|found| !found.is_file())
 }
 
-/// Opening for `purpose`, refusing to follow a link at the last name of the path and
-/// refusing to wait, where the platform has flags for either; where it has none, a link at
-/// the last name is caught by the file it opened not being the one the name resolves to.
+/// Opening to read, refusing to follow a link at the last name of the path and refusing to
+/// wait, where the platform has flags for either; where it has none, a link at the last name is
+/// caught by the file it opened not being the one the name resolves to.
 ///
-/// Not waiting matters as much as not following: a pipe put where the file is expected
-/// would otherwise hold the open until something wrote to it, or read from it. A plain
-/// file opens the same either way, and creating one through a link at its name is refused
-/// with the rest.
-fn options(purpose: Use) -> std::fs::OpenOptions {
+/// Not waiting matters as much as not following: a pipe put where the file is expected would
+/// otherwise hold the open until something wrote to it.
+fn options() -> std::fs::OpenOptions {
     let mut options = std::fs::OpenOptions::new();
-    match purpose {
-        Use::Read => options.read(true),
-        Use::Write => options.write(true),
-    };
-    fs::unfollowed_unwaiting(&mut options);
+    fs::unfollowed_unwaiting(options.read(true));
     options
 }
 

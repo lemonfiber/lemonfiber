@@ -18,13 +18,15 @@ pub trait Answers: Send + Sync {
         None
     }
 
-    /// Whether `path` is root's to hand over, where this disk answers it.
-    fn rooted(&self, _path: &Path) -> Option<bool> {
+    /// Whether `path` is root's to hand over on the word of `_record`, where this disk
+    /// answers it.
+    fn rooted(&self, _path: &Path, _record: &Path) -> Option<bool> {
         None
     }
 
-    /// What handing `path` to `_to` comes to, where this disk answers it.
-    fn handed(&self, _path: &Path, _to: (u32, u32)) -> Option<Result<(), Fault>> {
+    /// What handing `path` to `_to` on the word of `_record` comes to, where this disk
+    /// answers it.
+    fn handed(&self, _path: &Path, _record: &Path, _to: (u32, u32)) -> Option<Result<(), Fault>> {
         None
     }
 }
@@ -98,15 +100,21 @@ impl<A: Answers> Confined for Over<A> {
         self.inner.removed(path, within)
     }
 
-    fn rooted(&self, path: &Path, within: &Path) -> bool {
+    fn rooted(&self, path: &Path, within: &Path, record: &Path) -> bool {
         self.answers
-            .rooted(path)
-            .unwrap_or_else(|| self.inner.rooted(path, within))
+            .rooted(path, record)
+            .unwrap_or_else(|| self.inner.rooted(path, within, record))
     }
 
-    fn handed(&self, path: &Path, within: &Path, to: (u32, u32)) -> Result<(), Fault> {
+    fn handed(
+        &self,
+        path: &Path,
+        within: &Path,
+        record: &Path,
+        to: (u32, u32),
+    ) -> Result<(), Fault> {
         self.answers
-            .handed(path, to)
-            .unwrap_or_else(|| self.inner.handed(path, within, to))
+            .handed(path, record, to)
+            .unwrap_or_else(|| self.inner.handed(path, within, record, to))
     }
 }

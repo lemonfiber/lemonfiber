@@ -11,6 +11,9 @@ use super::{
 };
 use crate::fs::PERMISSION_BITS;
 
+mod unpacking;
+pub use unpacking::Unpacking;
+
 /// Make `path` and every directory missing above it, one at a time from `within` down,
 /// each step that is already there looked at first and refused where it is not a
 /// directory of its own.
@@ -210,7 +213,7 @@ pub fn unpacked_file(
 
 /// Nothing: the platform names no root.
 #[must_use]
-pub fn rooted(_path: &Path, _within: &Path) -> bool {
+pub fn rooted(_path: &Path, _within: &Path, _record: &Path) -> bool {
     false
 }
 
@@ -219,6 +222,11 @@ pub fn rooted(_path: &Path, _within: &Path) -> bool {
 /// # Errors
 ///
 /// None.
-pub fn handed(_path: &Path, _within: &Path, _uid: u32, _gid: u32) -> Result<(), Refusal> {
+pub fn handed(
+    _path: &Path,
+    _within: &Path,
+    _record: &Path,
+    _to: (u32, u32),
+) -> Result<(), Refusal> {
     Ok(())
 }

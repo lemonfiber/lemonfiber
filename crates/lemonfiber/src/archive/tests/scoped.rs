@@ -122,7 +122,7 @@ async fn an_archive_staged_whole_is_not_committed_where_what_runs_before_it_fail
     assert!(!left.is_empty());
     assert!(
         left.iter()
-            .all(|one| !one.ends_with(crate::archive::STAGING)),
+            .all(|one| !one.starts_with(crate::archive::STAGED)),
         "{left:?}"
     );
 }

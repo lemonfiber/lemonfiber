@@ -2,7 +2,8 @@
 //! service runs as before it starts, where lemonfiber runs as root, which no service runs as.
 //!
 //! What lemonfiber made in such a directory goes with it, as the journal or [`WRITTEN`]
-//! names it, and nothing else in it does, so nothing a service wrote changes hands. What
+//! names it, and nothing else in it does, so nothing a service wrote changes hands. Nothing is
+//! given on the word of a record somebody but root can change, unless this run made it. What
 //! lemonfiber writes there afterwards is that user's from the start ([`Confined`]).
 //!
 //! [`Confined`]: crate::ports::filesystem::Confined
@@ -63,6 +64,7 @@ pub(crate) fn given(
         return Ok(());
     }
     let confined = ctx.seams.confined.as_ref();
+    let project = directory.join(crate::project::FILE);
     let otherwise = running_as(directory).unwrap_or(HANDED_TO);
     let roots: Vec<(PathBuf, (u32, u32))> = belonging(text, otherwise, &variables(ctx, bringing))
         .into_iter()
@@ -70,14 +72,19 @@ pub(crate) fn given(
             let beneath = source.strip_prefix("./").unwrap_or(&source);
             (directory.join(beneath), to)
         })
-        .filter(|(source, _)| sources.contains(source) && confined.rooted(source, directory))
+        .filter(|(source, _)| {
+            sources.contains(source) && confined.rooted(source, directory, &project)
+        })
         .collect();
+    let journal = crate::app::targets::layout(ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
     let data = ctx
         .settings
         .data_root
         .as_deref()
         .and_then(|data| Some((data, data.parent()?)))
-        .filter(|(data, within)| confined.rooted(data, within));
+        .filter(|(data, within)| confined.rooted(data, within, &journal));
     if roots.is_empty() && data.is_none() {
         return Ok(());
     }
@@ -87,20 +94,23 @@ pub(crate) fn given(
         let journalled = made
             .iter()
             .filter(|path| path.starts_with(source) && *path != source)
-            .cloned();
+            .map(|path| (path.clone(), &journal));
         let written = WRITTEN
             .into_iter()
             .chain(certificates.iter().map(String::as_str))
-            .flat_map(|file| to_file(source, file));
-        for path in journalled.chain(written).chain([source.clone()]) {
+            .flat_map(|file| to_file(source, file))
+            .chain([source.clone()])
+            .map(|path| (path, &project));
+        for (path, record) in journalled.chain(written) {
             confined
-                .handed(&path, directory, *to)
+                .handed(&path, directory, record, *to)
                 .map_err(|fault| ungiven(&path, fault.message))?;
         }
     }
     let ours = data.filter(|(data, _)| made.iter().any(|path| path == data));
     if let Some((data, within)) = ours {
-        let _ = confined.handed(data, within, operated(ctx).unwrap_or(otherwise));
+        let to = operated(ctx).unwrap_or(otherwise);
+        let _ = confined.handed(data, within, &journal, to);
     }
     Ok(())
 }

@@ -48,6 +48,5 @@ fn held_at(at: &Path) -> std::io::Result<File> {
 }
 
 fn opened(at: &Path) -> std::io::Result<File> {
-    fs::prepared(at, fs::OWNER_FILE)?;
-    fs::unfollowed_unwaiting(File::options().read(true).write(true)).open(at)
+    fs::opened(at, fs::OWNER_FILE, false)
 }

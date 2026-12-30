@@ -101,7 +101,7 @@ fn a_link_at_the_name_or_on_the_way_is_refused_and_not_handed_over() {
         handing(Path::new("/"), &root),
         Err(Refusal::Escaped)
     ));
-    assert!(!rooted(&link, &root));
+    assert!(!rooted(&link, &root, &root));
 }
 
 #[test]
@@ -146,8 +146,8 @@ fn what_is_roots_is_opened_and_only_root_hands_it_over() {
     } else {
         (usr, top)
     };
-    assert_eq!(handed_by(false, path, within, SERVICE), Ok(()));
-    let handed = handed_by(true, path, within, SERVICE);
+    assert_eq!(handed_by(false, (path, within, within), SERVICE), Ok(()));
+    let handed = handed_by(true, (path, within, path), SERVICE);
     if as_root {
         assert_eq!(handed, Ok(()));
         assert_eq!(owner(path), Some(SERVICE));
@@ -188,7 +188,7 @@ fn what_is_not_there_is_not_handed_over() {
         Ok(None)
     ));
     assert_eq!(
-        handed(&root.join("config/service/none"), &root, 1000, 1001),
+        handed(&root.join("config/service/none"), &root, &root, SERVICE),
         Ok(())
     );
 }
@@ -217,13 +217,13 @@ fn a_directory_handed_to_a_service_and_all_written_into_it_after_are_the_service
     let service = root.join("config/service");
     let link = service.join("planted");
     assert!(symlink(&outside, &link).is_ok());
-    assert_eq!(rooted(&service, &root), as_root);
+    assert_eq!(rooted(&service, &root, &root), as_root);
 
-    assert_eq!(handed(&service, &root, SERVICE.0, SERVICE.1), Ok(()));
+    assert_eq!(handed(&service, &root, &root, SERVICE), Ok(()));
 
     let theirs = if as_root { Some(SERVICE) } else { us };
     assert_eq!(owner(&service), theirs);
-    assert!(!rooted(&service, &root));
+    assert!(!rooted(&service, &root, &root));
     assert_eq!(owner(&service.join("kept")), us, "what is in it is left");
     assert_eq!(made(&service.join("one"), &root, Kept::SHARED), Ok(()));
     assert_eq!(make(&service.join("two/three"), &root), Ok(()));
@@ -259,4 +259,65 @@ fn a_directory_handed_to_a_service_and_all_written_into_it_after_are_the_service
         "a link leads no write outside"
     );
     assert_eq!(owner(&root.join("config")), us);
+}
+
+/// Run by root, what a record of the operator's names stays root's, whoever may read it there,
+/// and what this run made or a record of root's names is given.
+#[test]
+fn root_gives_nothing_away_on_the_word_of_a_record_somebody_else_can_change() {
+    let (dir, root, _) = stack();
+    if owner(&root).is_none_or(|(uid, _)| uid != 0) {
+        return;
+    }
+    let chowned =
+        |at: &Path| std::os::unix::fs::chown(at, Some(SERVICE.0), Some(SERVICE.1)).is_ok();
+    let theirs = dir.path().join("theirs");
+    assert!(std::fs::create_dir(&theirs).is_ok());
+    let (planted, among) = (theirs.join("journal"), theirs.join("roots-journal"));
+    let (open, roots) = (dir.path().join("open"), dir.path().join("journal"));
+    for record in [&planted, &among, &open, &roots] {
+        assert!(std::fs::write(record, "names it").is_ok());
+    }
+    assert!(chowned(&theirs) && chowned(&planted));
+    let everybodys = std::fs::Permissions::from_mode(0o666);
+    assert!(std::fs::set_permissions(&open, everybodys).is_ok());
+    let service = root.join("config/service");
+
+    for record in [&planted, &among, &open] {
+        assert!(!rooted(&service, &root, record), "{record:?}");
+        assert_eq!(handed(&service, &root, record, SERVICE), Ok(()));
+        assert_eq!(owner(&service), Some((0, 0)), "{record:?}");
+    }
+
+    let fresh = root.join("config/fresh");
+    assert_eq!(make(&fresh, &root), Ok(()));
+    assert!(rooted(&fresh, &root, &planted));
+    assert_eq!(handed(&fresh, &root, &planted, SERVICE), Ok(()));
+    assert_eq!(owner(&fresh), Some(SERVICE));
+    assert_eq!(handed(&service, &root, &roots, SERVICE), Ok(()));
+    assert_eq!(owner(&service), Some(SERVICE));
+}
+
+/// A file made where one of this run's was taken away is not taken for it, though the platform
+/// gives it the same inode.
+#[test]
+fn a_file_made_after_another_is_gone_is_not_taken_for_it() {
+    let (dir, _, _) = stack();
+    let seen = |at: &Path| {
+        std::fs::File::open(at)
+            .ok()
+            .and_then(|held| super::identity(held.as_fd()))
+    };
+    let at = dir.path().join("one");
+    assert!(std::fs::create_dir(&at).is_ok());
+    let first = seen(&at);
+    assert!(first.is_some(), "this volume keeps when a file was made");
+    assert_eq!(seen(&at), first);
+    let began = std::fs::metadata(&at).and_then(|found| found.created());
+    assert_eq!(first.map(|(_, _, began)| began), began.ok());
+    assert!(std::fs::remove_dir(&at).is_ok());
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert!(std::fs::create_dir(&at).is_ok());
+
+    assert_ne!(seen(&at), first);
 }

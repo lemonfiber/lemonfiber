@@ -556,3 +556,17 @@ fn the_first_page_says_what_was_not_replaced_before_it_lists_what_it_holds() {
     let (told, listed) = (page.find(super::UNREPLACED), page.find("Holds:"));
     assert!(told.is_some() && told < listed, "{page}");
 }
+
+/// A mark standing in a path whose name speaks of a credential is no credential, and a named one
+/// beside such a mark still is.
+#[test]
+fn a_mark_in_a_path_that_names_a_key_is_not_mistaken_for_one() {
+    let read = |line: &str| residual(&[("report".to_owned(), line.to_owned())], &Terms::default());
+
+    assert_eq!(read("/srv/private-<redacted:288c>-chrony.service"), None);
+    assert_eq!(read("keys/<redacted:288c>, keys/<redacted:19af>"), None);
+    assert_eq!(read("API_KEY=<redacted:288c>"), None);
+    assert!(read("/srv/<redacted:288c>/API_KEY=held").is_some());
+    assert!(read("/srv/private-<redacted:288c>:held").is_some());
+    assert!(read("password:held").is_some());
+}

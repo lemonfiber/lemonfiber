@@ -1,12 +1,12 @@
 //! Whether a file or directory of root's stands among lemonfiber's own, in a directory that
 //! belongs to somebody else, and what gives each back.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::Metadata;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use lemonfiber_platform::fs::{left_by_root, owned, Left, Owned};
+use lemonfiber_platform::fs::{left_by_root, owned, Left, Looked, Owned};
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::Ctx;
@@ -50,32 +50,59 @@ impl LeftByRootCheck {
         }
     }
 
-    /// Everything of root's found, by where it stands.
-    fn found(&self) -> BTreeMap<PathBuf, Left> {
-        self.own
+    /// Everything of root's found, by where it stands, and what could not be looked into.
+    fn found(&self) -> (BTreeMap<PathBuf, Left>, BTreeSet<PathBuf>) {
+        let looked: Vec<Looked> = self
+            .own
             .iter()
-            .flat_map(|own| left_by_root(own, &self.apart, self.whose))
-            .map(|left| (left.at.clone(), left))
-            .collect()
+            .map(|own| left_by_root(own, &self.apart, self.whose))
+            .collect();
+        let unread = looked.iter().flat_map(|one| one.unread.clone()).collect();
+        let left = looked.into_iter().flat_map(|one| one.left);
+        (left.map(|left| (left.at.clone(), left)).collect(), unread)
     }
 }
 
-/// What `found`, each with whoever it goes back to, comes to.
-fn verdict(found: &BTreeMap<PathBuf, Left>) -> Verdict {
+/// `paths` as one sentence names them.
+fn listed<'a>(paths: impl IntoIterator<Item = &'a PathBuf>) -> String {
+    let named: Vec<String> = paths
+        .into_iter()
+        .map(|at| at.display().to_string())
+        .collect();
+    named.join(", ")
+}
+
+/// What `found`, each with whoever it goes back to, and `unread`, which could not be looked
+/// into, come to.
+fn verdict(found: &BTreeMap<PathBuf, Left>, unread: &BTreeSet<PathBuf>) -> Verdict {
     if found.is_empty() {
-        return Verdict::Pass { note: None };
+        return if unread.is_empty() {
+            Verdict::Pass { note: None }
+        } else {
+            Verdict::Unverified {
+                reason: format!("these could not be looked into: {}", listed(unread)),
+                remedy: Remedy::new(
+                    "Look at whose they are, and open them to whoever runs lemonfiber",
+                ),
+            }
+        };
     }
-    let mut to: BTreeMap<(u32, u32), (Vec<String>, Vec<String>)> = BTreeMap::new();
+    let mut to: BTreeMap<(u32, u32), (Vec<PathBuf>, Vec<PathBuf>)> = BTreeMap::new();
     for left in found.values() {
         let (alone, whole) = to.entry((left.to.uid, left.to.gid)).or_default();
         let named = if left.whole { whole } else { alone };
-        named.push(left.at.display().to_string());
+        named.push(left.at.clone());
     }
-    let named: Vec<String> = found.keys().map(|at| at.display().to_string()).collect();
     let mut problem = Problem::declared(
         LEFT_BY_ROOT,
-        format!("These belong to root: {}", named.join(", ")),
+        format!("These belong to root: {}", listed(found.keys())),
     );
+    if !unread.is_empty() {
+        problem = problem.with_detail(format!(
+            "These could not be looked into: {}",
+            listed(unread)
+        ));
+    }
     for (owner, (alone, whole)) in &to {
         problem = problem.or_try(crate::config::store::given_back(*owner, alone, whole));
     }
@@ -94,11 +121,12 @@ impl Check for LeftByRootCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
+        let (found, unread) = self.found();
         vec![Finding::in_category(
             Category::Config,
             CHECK,
             TITLE,
-            verdict(&self.found()),
+            verdict(&found, &unread),
         )]
     }
 

@@ -61,7 +61,7 @@ fn held(root: &Path, under: &str, found: &mut Vec<String>) {
 /// What removing the recording at `fixture` beneath `root`, found through no link, came to.
 fn removed(root: &Path, fixture: &str) -> Took {
     let at = root.join(fixture);
-    std::fs::remove_file(&at).map_or_else(
+    lemonfiber_platform::fs::remove_file(&at).map_or_else(
         |why| Took::Unrecorded {
             why: format!("{} could not be removed: {why}", at.display()),
         },

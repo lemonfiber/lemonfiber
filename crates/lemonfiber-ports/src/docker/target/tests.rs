@@ -212,3 +212,26 @@ fn the_command_line_names_the_endpoint_only_where_one_was_chosen() {
         ["docker", "--host", "ssh://media@nas.local"]
     );
 }
+
+#[test]
+fn an_engine_somebody_elses_configuration_chose_for_root_is_named_with_it() {
+    let theirs = Origin::Theirs {
+        context: "desk".to_owned(),
+        kept: "/home/ana/.docker".to_owned(),
+    };
+    let target = Target::at("tcp://ana:hunter2@desk:2375", theirs.clone());
+    let missing = Target {
+        origin: theirs,
+        ..Target::missing("desk")
+    };
+
+    let said = target.chosen_for_root().unwrap_or_default();
+
+    assert_eq!(target.context(), Some("desk"));
+    assert!(said.contains("desk:2375") && said.contains("/home/ana/.docker"));
+    assert!(!said.contains("hunter2"), "{said}");
+    assert!(missing
+        .chosen_for_root()
+        .is_some_and(|said| said.contains("no engine it can find")));
+    assert_eq!(Target::local().chosen_for_root(), None);
+}

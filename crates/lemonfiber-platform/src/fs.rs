@@ -64,9 +64,13 @@ pub fn directory(at: &Path, parents: bool, mode: u32) -> io::Result<()> {
 ///
 /// # Errors
 ///
-/// Where the platform refuses the create.
+/// Where the platform refuses the create, or the directory of lemonfiber's it lies beneath has
+/// gone since this run began.
 #[cfg(not(unix))]
 pub fn directory(at: &Path, parents: bool, _mode: u32) -> io::Result<()> {
+    if vanished(at) {
+        return Err(io::ErrorKind::NotFound.into());
+    }
     std::fs::DirBuilder::new().recursive(parents).create(at)
 }
 
@@ -236,38 +240,57 @@ fn staged(at: &Path, staging: &OsStr, bytes: &[u8]) -> io::Result<()> {
     moved
 }
 
-/// Write `bytes` at `at`, anybody's to read, over what is there or in a file made as
-/// [`created`] makes one. Where the writer is root and the directory somebody else's, it is
-/// written over only a plain file no other name leads to.
+/// Write `bytes` at `at`, anybody's to read, over what is there or in a file made there, opened
+/// as [`opened`] opens it.
 ///
 /// # Errors
 ///
-/// Where the file cannot be made or written, or root is led elsewhere by it.
+/// Where the file cannot be made or written, or [`opened`] refuses it.
 pub fn write_shared(at: &Path, bytes: &[u8]) -> io::Result<()> {
-    prepared(at, SHARED_FILE)?;
-    over(at, bytes)
+    use std::io::Write as _;
+    let mut file = opened(at, SHARED_FILE, false)?;
+    file.set_len(0)?;
+    file.write_all(bytes)
 }
 
-#[cfg(unix)]
-use crate::beneath::over;
-
-/// `bytes` written over the file `at`, on a platform where no writer is root.
-#[cfg(not(unix))]
-fn over(at: &Path, bytes: &[u8]) -> io::Result<()> {
-    std::fs::write(at, bytes)
-}
-
-/// Make the file `at` with `mode` and nothing in it, as [`created`] makes one, where nothing
-/// is there; what is there is left as it is.
+/// The file `at`, opened to read and to write, each write at its end where `appending` says so;
+/// made with `mode` where nothing is there, belonging then to whoever its directory does where
+/// the writer is root.
 ///
 /// # Errors
 ///
-/// Where it is not there and cannot be made.
-pub fn prepared(at: &Path, mode: u32) -> io::Result<()> {
-    match created(at, mode) {
-        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
-        _ => Ok(()),
+/// Where a link or anything but a plain file stands at its name, where the writer is root and
+/// another name leads to it, or where the platform refuses.
+#[cfg(unix)]
+pub fn opened(at: &Path, mode: u32, appending: bool) -> io::Result<File> {
+    crate::beneath::opened(at, mode, appending)
+}
+
+/// The file `at`, opened to read and to write, each write at its end where `appending` says so;
+/// made where nothing is there.
+///
+/// # Errors
+///
+/// Where a link or anything but a plain file stands at its name, or the platform refuses.
+#[cfg(not(unix))]
+pub fn opened(at: &Path, _mode: u32, appending: bool) -> io::Result<File> {
+    let linked = || std::fs::symlink_metadata(at).is_ok_and(|found| !found.is_file());
+    let refused = || io::Error::other("a link or something other than a plain file is there");
+    if linked() {
+        return Err(refused());
     }
+    let mut options = OpenOptions::new();
+    options.read(true).create(true);
+    if appending {
+        options.append(true);
+    } else {
+        options.write(true).truncate(false);
+    }
+    let file = options.open(at)?;
+    if linked() {
+        return Err(refused());
+    }
+    Ok(file)
 }
 
 /// The file `at`, made new with `mode` from the moment it exists, refusing whatever stands
@@ -340,41 +363,26 @@ pub fn owned(_meta: &Metadata) -> Option<Owned> {
     None
 }
 
-/// Whether a file is a plain file this process's user owns that nobody else may read or write.
+/// Whether the file `at`, read as `meta`, is a plain file of whoever this process makes one for
+/// there, which nobody else may read or write: its own user, or, where that is root, whoever the
+/// directory it is in belongs to.
 #[cfg(unix)]
 #[must_use]
-pub fn owner_kept(meta: &Metadata) -> bool {
+pub fn owner_kept(at: &Path, meta: &Metadata) -> bool {
     use std::os::unix::fs::MetadataExt as _;
+    let writer = rustix::process::geteuid().as_raw();
+    let directory = at.parent().and_then(|above| std::fs::metadata(above).ok());
+    let made_for = writer == 0 && directory.is_some_and(|above| above.uid() == meta.uid());
     meta.is_file()
-        && meta.uid() == rustix::process::geteuid().as_raw()
+        && (meta.uid() == writer || made_for)
         && meta.mode() & PERMISSION_BITS & !OWNER_FILE == 0
 }
 
-/// Whether a file is a plain file this process's user owns that nobody else may read or write.
+/// Whether the file `at`, read as `meta`, is a plain file.
 #[cfg(not(unix))]
 #[must_use]
-pub fn owner_kept(meta: &Metadata) -> bool {
+pub fn owner_kept(_at: &Path, meta: &Metadata) -> bool {
     meta.is_file()
-}
-
-/// Give `at` to the user `uid` and the group `gid`, without following a link at it.
-///
-/// # Errors
-///
-/// Where the platform refuses the change.
-#[cfg(unix)]
-pub fn hand_over(at: &Path, uid: u32, gid: u32) -> io::Result<()> {
-    std::os::unix::fs::lchown(at, Some(uid), Some(gid))
-}
-
-/// Nothing to hand over, where the platform names no owner.
-///
-/// # Errors
-///
-/// None.
-#[cfg(not(unix))]
-pub fn hand_over(_at: &Path, _uid: u32, _gid: u32) -> io::Result<()> {
-    Ok(())
 }
 
 /// The volume the file at `at`, read as `meta`, sits on, as its device number: the number
@@ -516,7 +524,11 @@ pub fn plain_files(root: &Path, left_out: fn(&OsStr) -> bool) -> io::Result<Vec<
 }
 
 mod roots;
-pub use roots::{left_by_root, Left};
+pub(crate) mod settled;
+mod taking;
+pub use roots::{left_by_root, Left, Looked};
+pub use settled::{beneath_a_root, settle_root, vanished};
+pub use taking::{hand_over, remove_directory, remove_file, remove_whole, renamed};
 #[cfg(windows)]
 mod windows;
 

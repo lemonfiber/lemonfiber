@@ -104,8 +104,8 @@ async fn the_phones_of_somebody_removed_are_taken_away_and_nobody_elses() {
     ];
     let (ctx, path) = keeping(&ctx, Recognising::knowing_nobody(), &every);
 
-    forgotten(&ctx, "ada");
-    forgotten(&ctx, "ada");
+    assert!(forgotten(&ctx, "ada"));
+    assert!(forgotten(&ctx, "ada"));
 
     let left: Vec<String> = phones(&path).into_iter().map(|one| one.name).collect();
     assert_eq!(left, ["bos", "operators"]);

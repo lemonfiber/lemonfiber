@@ -70,7 +70,7 @@ impl FileSystem for Disk {
     }
 
     async fn remove(&self, path: &Path) {
-        let _ = tokio::fs::remove_file(path).await;
+        let _ = fs::remove_file(path);
     }
 
     async fn read(&self, path: &Path) -> Option<String> {
@@ -149,7 +149,7 @@ async fn filled(
     }
     drop(file);
     if let Err(error) = wrote {
-        let _ = tokio::fs::remove_file(path).await;
+        let _ = fs::remove_file(path);
         return Err(fault(&error));
     }
     Ok(true)
@@ -283,13 +283,9 @@ async fn listed(directory: &Path) -> std::io::Result<Vec<PathBuf>> {
 
 /// The reading and the removal that [`Eraser::erase`] is.
 async fn erased(path: &Path) -> Result<(), Fault> {
-    let removed = match tokio::fs::symlink_metadata(path).await {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(fault(&error)),
-        Ok(meta) if meta.is_dir() => tokio::fs::remove_dir_all(path).await,
-        Ok(_) => tokio::fs::remove_file(path).await,
-    };
-    gone(removed)
+    let path = path.to_path_buf();
+    let removed = tokio::task::spawn_blocking(move || fs::remove_whole(path)).await;
+    gone(removed.unwrap_or_else(|stopped| Err(std::io::Error::other(stopped))))
 }
 
 /// What a removal's answer means, once it has been given.

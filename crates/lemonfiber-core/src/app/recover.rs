@@ -496,7 +496,7 @@ fn moved_back(confined: &dyn Confined, from: &Path, to: &Path) -> Result<Step, F
 /// Remove a directory apply made, treating one already gone as already undone.
 ///
 /// Only ever an empty directory — apply records a directory the moment it makes
-/// it, before anything is put inside — so a plain [`std::fs::remove_dir`] is right:
+/// it, before anything is put inside — so a plain [`lemonfiber_platform::fs::remove_directory`] is right:
 /// it removes the empty directory and refuses to walk into a populated one, so an
 /// operator's own location is never emptied by a reversal. A directory a stop left
 /// unmade is not there, and needs nothing done.
@@ -506,9 +506,9 @@ fn remove(path: &Path) -> Result<Step, Fault> {
     // with *not a directory*, which would read to an operator as a reversal that could
     // not carry on rather than as a file that is still there.
     let taken = if path.is_dir() {
-        std::fs::remove_dir(path)
+        lemonfiber_platform::fs::remove_directory(path)
     } else {
-        std::fs::remove_file(path)
+        lemonfiber_platform::fs::remove_file(path)
     };
     match taken {
         Ok(()) => Ok(Step::Done),

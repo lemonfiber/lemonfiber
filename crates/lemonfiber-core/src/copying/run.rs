@@ -200,7 +200,7 @@ impl Meter for Recorder {
 impl Drop for Recorder {
     fn drop(&mut self) {
         if let (Some(at), Some(_)) = (&self.at, &self.lock) {
-            let _ = std::fs::remove_file(at);
+            let _ = lemonfiber_platform::fs::remove_file(at);
         }
     }
 }
