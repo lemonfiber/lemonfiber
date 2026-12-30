@@ -132,7 +132,7 @@ pub const WATCHED: Part = Part {
     forms: &["library"],
     connection: Connection::Named("The outside watcher's monitors"),
     serves: Serves::Watched,
-    beside: &[],
+    beside: &["uptime-kuma"],
     metered: [&[], &["gatus"]],
 };
 
@@ -178,6 +178,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         part.forms
     );
     if let Serves::Watched = part.serves {
+        step(&core.run(&["seed"], ""), "seed with the watcher");
         let followed = following(&core, &substitution.stands_in_for);
         assert!(
             followed.is_ok(),
