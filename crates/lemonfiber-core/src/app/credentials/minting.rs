@@ -204,7 +204,7 @@ async fn replaced(
             readers
                 .iter()
                 .filter(|service| !stopped.contains(service))
-                .map(|service| Propagation::failed(service, &crate::settings::unseen(service, why)))
+                .map(|service| Propagation::failed(service, crate::settings::unseen(service, why)))
         })
         .collect();
     consumers.extend(
@@ -513,7 +513,7 @@ async fn secured(ctx: &Ctx, installed: &Installed, amid: &Amid<'_>) -> Option<Pr
             "{service}, restarted to take it up"
         ))),
         crate::seed::run::Secured::Untaken { .. } => {
-            Some(Propagation::failed(GUARD_CONTROL, &secured.said()))
+            Some(Propagation::failed(GUARD_CONTROL, secured.said()))
         }
         crate::seed::run::Secured::Uncontrolled { .. } => None,
     }
@@ -528,7 +528,7 @@ fn hands_it(placed: &Placed, secret: &str) -> bool {
 fn reached(service: &str, failed: Option<String>) -> Propagation {
     match failed {
         None => Propagation::updated(service),
-        Some(why) => Propagation::failed(service, &why),
+        Some(why) => Propagation::failed(service, why),
     }
 }
 

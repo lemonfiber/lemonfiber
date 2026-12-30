@@ -132,12 +132,6 @@ impl From<String> for Reason {
     }
 }
 
-impl From<&String> for Reason {
-    fn from(why: &String) -> Self {
-        Self::from(why.clone())
-    }
-}
-
 impl From<&str> for Reason {
     fn from(why: &str) -> Self {
         Self::from(why.to_owned())

@@ -79,5 +79,4 @@ fn what_follows_a_reason_stands_before_the_lines_it_quotes() {
         quoting.to_the_operator(),
         "it fell; start it, and it last said: one"
     );
-    assert_eq!(Reason::from(&"why".to_owned()).why(), "why");
 }

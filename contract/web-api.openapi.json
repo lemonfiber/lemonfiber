@@ -16136,6 +16136,13 @@
           "proof": {
             "description": "The proof's id.",
             "type": "string"
+          },
+          "said": {
+            "description": "The last lines the service it asks wrote, where asking it established nothing; the\noperator's alone, and absent to every other credential.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -16527,6 +16534,13 @@
           "proof": {
             "description": "The proof's id, which its verdict is reported against.",
             "type": "string"
+          },
+          "said": {
+            "description": "The last lines the service it asks wrote, where asking it established nothing; the\noperator's alone, and absent to every other credential.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "why": {
             "description": "Why it is worth asserting.",
