@@ -7,7 +7,7 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
 use super::super::{document, on};
 use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
-use super::undoing::{describing, holding_accounts, last, moved, why};
+use super::undoing::{describing, holding_accounts, last, moved, older_while_closed, why};
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
 use crate::plugin::Installed;
@@ -119,7 +119,7 @@ fn standing(ctx: &Ctx) -> Machine {
 /// its password is set and what still leads to the earlier version.
 #[tokio::test(start_paused = true)]
 async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_was() {
-    let (mut ctx, _) = holding_accounts(moved("secrets-own").await);
+    let (mut ctx, seen) = holding_accounts(moved("secrets-own").await);
     media::moved_in(&ctx);
     ctx.seams.engine = Arc::new(
         Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
@@ -130,17 +130,15 @@ async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_wa
     assert!(server.is_some_and(|server| server.record_password(&ctx, "held-now").is_ok()));
     let mut ada = media::member("a7f3", "Ada", true);
     ada.access.administrator = true;
-    let now = media::answered(&[&ada]);
-    let http = Fake::by_path_in_turn(vec![
-        (
-            media::identity("household"),
-            vec![now.clone(), now, media::refusing()],
-        ),
+    let now = media::household(std::slice::from_ref(&ada), &ada, &[]);
+    let older = Fake::by_path_in_turn(vec![
+        (media::identity("household"), vec![media::refusing()]),
         (
             media::identity("whoever"),
             vec![media::answered(&None::<Member>)],
         ),
     ]);
+    let http = older_while_closed(&seen, Fake::by_path_in_turn(now), older);
     let ctx = ctx.with_http(http.clone());
     let before = standing(&ctx);
     let [data, further, about] = &before.2;
