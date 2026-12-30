@@ -12,7 +12,10 @@
     "moment": "onset",
     "notification": "problem",
     "remedies": [
-      "If nobody meant to mint it, revoke it: lemonfiber key revoke home"
+      {
+        "action": "If nobody meant to mint it, revoke it",
+        "detail": "lemonfiber key revoke home"
+      }
     ],
     "severity": "warning",
     "summary": "A key named home was minted, with the scope read"

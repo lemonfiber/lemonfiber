@@ -34,10 +34,10 @@
               "$defs": {
                 "SeriesHeld": {
                   "additionalProperties": false,
-                  "description": "One series, with how many seasons and episodes the server files under it.",
+                  "description": "One series, with how many seasons the server answers for it and how many episodes of\nit the server holds.",
                   "properties": {
                     "episodes": {
-                      "description": "How many episodes the server holds under it.",
+                      "description": "How many episodes of the series the server holds, whether or not filed under it.",
                       "format": "uint32",
                       "minimum": 0,
                       "type": "integer"

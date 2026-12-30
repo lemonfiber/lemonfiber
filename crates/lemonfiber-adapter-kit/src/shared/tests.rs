@@ -2,36 +2,34 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{symlink, PermissionsExt as _};
 use std::path::PathBuf;
 
+use lemonfiber_fixtures::scratch::Scratch;
+
 use super::{listed, Listing, Shared, SharedName, Unshared, LARGEST};
 
 /// A directory of its own, and one beside it the upstream would like written, both
 /// removed when dropped.
 struct Directories {
+    _root: Scratch,
     shared: PathBuf,
     outside: PathBuf,
 }
 
 impl Directories {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("kit-shared-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = Scratch::new(name);
         let shared = root.join("shared");
         let outside = root.join("outside");
         let _ = std::fs::create_dir_all(&shared);
         let _ = std::fs::create_dir_all(&outside);
-        Self { shared, outside }
+        Self {
+            _root: root,
+            shared,
+            outside,
+        }
     }
 
     fn outside(&self) -> String {
         std::fs::read_to_string(self.outside.join("target")).unwrap_or_default()
-    }
-}
-
-impl Drop for Directories {
-    fn drop(&mut self) {
-        if let Some(root) = self.shared.parent() {
-            let _ = std::fs::remove_dir_all(root);
-        }
     }
 }
 

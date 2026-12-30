@@ -157,28 +157,29 @@ impl Contracted {
         A: serde::Serialize + Sync,
         R: serde::de::DeserializeOwned,
     {
-        self.reaches((capability, major), described, serde_json::to_value(asked))?;
+        let both = serde_json::to_value(asked)
+            .and_then(|held| serde_json::to_string(asked).map(|written| (held, written)));
+        let written = self.reaches((capability, major), described, both)?;
         let path = crate::path(capability, major, operation);
-        let written = Some(serde_json::to_string(asked));
         let fetched = self
-            .exchange(Method::Post, &path, operation, written, bounds, true)
+            .exchange(Method::Post, &path, operation, Some(written), bounds, true)
             .await?;
         let answer = self.answer(operation, &fetched)?;
         serde_json::from_str(answer)
             .map_err(|why| self.outside(operation, &format!("the answer did not read: {why}")))
     }
 
-    /// Whether the adapter's declared minor of the contract reaches every field of what it is
-    /// to be asked, as `described` dates them.
+    /// What it is to be asked as it is written, where the adapter's declared minor of the
+    /// contract reaches every field of it, as `described` dates them.
     fn reaches(
         &self,
         (capability, major): (&str, u32),
         described: &serde_json::Value,
-        asked: serde_json::Result<serde_json::Value>,
-    ) -> Result<(), Failure> {
-        let asked = asked.map_err(|why| self.refused(&why.to_string()))?;
+        asked: serde_json::Result<(serde_json::Value, String)>,
+    ) -> Result<String, Failure> {
+        let (asked, written) = asked.map_err(|why| self.refused(&why.to_string()))?;
         let minor = crate::declared_minor(&self.speaks, capability, major).unwrap_or(0);
-        crate::ahead::ahead(&asked, described, minor).map_or(Ok(()), |ahead| {
+        crate::ahead::ahead(&asked, described, minor).map_or(Ok(written), |ahead| {
             Err(self.refused(&format!(
                 "it declares {capability}@{major} at minor {minor}, and {} came at minor {}, \
                  so it was not asked",
@@ -216,7 +217,7 @@ impl Contracted {
     /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
     /// reached; [`Failure::Refused`] where it took the call and did not answer in time.
     pub async fn unkeyed(&self, operation: &crate::Operation) -> Result<u16, Failure> {
-        let asked = Some(Ok(UNKEYED_ASKED.to_owned()));
+        let asked = Some(UNKEYED_ASKED.to_owned());
         self.exchange(
             Method::Post,
             &operation.path(),
@@ -253,13 +254,10 @@ impl Contracted {
         method: Method,
         path: &str,
         operation: &str,
-        written: Option<serde_json::Result<String>>,
+        body: Option<String>,
         bounds: Bounds,
         keyed: bool,
     ) -> Result<Fetched, Failure> {
-        let body = written
-            .transpose()
-            .map_err(|why| self.refused(&why.to_string()))?;
         let key = keyed.then(|| ("Authorization".to_owned(), format!("Bearer {}", self.key)));
         let request = Request {
             method,

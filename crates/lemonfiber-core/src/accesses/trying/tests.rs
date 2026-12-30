@@ -294,3 +294,16 @@ async fn a_try_nobody_answers_is_given_up_on() {
         "{kept:?}"
     );
 }
+
+/// Without a media server there is nobody to try.
+#[tokio::test]
+async fn nobody_is_tried_without_a_media_server() {
+    let accounts = [somebody("1", 10)];
+    let answer = media::answered(&Opening::Opens);
+    let (mut ctx, http) = machine("serverless", &accounts, &accounts, answer);
+    ctx.stack = crate::test_support::nowhere();
+
+    asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
+
+    assert!(tried(&http).is_empty());
+}

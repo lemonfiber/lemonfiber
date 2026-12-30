@@ -1,9 +1,9 @@
 //! What is said where a reset was not made.
 
 use crate::app::remove::becomes;
+use crate::commands::{reissue, remove};
 use crate::error::{codes, Problem, Remedy};
 use crate::ports::service::{Member, TakenOut};
-use crate::shell::{reissue, remove};
 
 /// Said where the media server will not say who holds an account.
 pub(super) fn unreadable() -> Problem {
@@ -179,7 +179,7 @@ pub(super) fn share_stays(
 
 /// The command that finishes a reset of `name` for a lost device.
 pub(super) fn again(name: &str) -> String {
-    crate::shell::reissue_lost(name, true)
+    crate::commands::reissue_lost(name, true)
 }
 
 /// Why an account was not switched off, and whether every device the media server names for it

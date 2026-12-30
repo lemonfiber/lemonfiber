@@ -13,6 +13,7 @@ mod entered;
 mod following;
 mod household;
 mod invited;
+mod signing_in;
 mod stuck;
 
 #[test]
