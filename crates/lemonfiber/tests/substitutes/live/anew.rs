@@ -39,7 +39,7 @@ fn total(port: u16, key: &str, path: &str) -> Result<u64, String> {
 
 /// The record of a connected media server that let lemonfiber in, for which the request
 /// service was agreed to start over.
-fn record() -> Value {
+pub(super) fn record() -> Value {
     let address = "http://192.0.2.1:8096";
     json!({
         "service": SERVED, "mark": "a1b2c3", "address": address,
@@ -139,7 +139,7 @@ fn disconnected(core: &Core, forms: &[&str]) {
 }
 
 /// `record` written where the record of the connection is kept.
-fn written(core: &Core, record: &Value) {
+pub(super) fn written(core: &Core, record: &Value) {
     let at = core.paths().env_file().with_file_name("connected.json");
     let written = std::fs::write(&at, record.to_string());
     assert!(written.is_ok(), "{}: {written:?}", at.display());

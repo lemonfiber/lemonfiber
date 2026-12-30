@@ -22,6 +22,7 @@ pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
+pub mod lined;
 mod member;
 pub mod metered;
 mod news;
@@ -51,6 +52,10 @@ const INDEXER_KEY: &str = "prowlarr:upstream-key";
 /// What setup answers once its answers are written. Its own start stops at the install a
 /// stack's first start offers, which `up` then agrees to, approving what each install asks.
 const APPLIED: &str = "applied";
+
+/// What setup is told to fetch over: nothing, which makes it a stack serving a library
+/// alone.
+const NOTHING_FETCHED: &str = "none";
 
 /// How a stack downloads what its curators grab, as setup is told and the indexer site
 /// serves it. Setup is given no Usenet provider: nothing in the run downloads from one,
