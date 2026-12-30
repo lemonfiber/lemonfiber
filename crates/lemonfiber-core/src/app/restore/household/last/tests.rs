@@ -29,7 +29,7 @@ fn a_name_stands_until_that_person_is_back() {
         said: Vec::new(),
         out: vec![(bea, Out::Removed), (cas.clone(), Out::Gone)],
         joined: vec![member("d", "Dirk", true)],
-        back: Vec::new(),
+        ..Kept::default()
     };
     assert_eq!(standing(&ctx, Some(&[])), None);
     kept(

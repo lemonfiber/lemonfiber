@@ -187,9 +187,10 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // has nothing there to read.
     let mut accounts = accounts;
     accounts.append(&mut invitations.removed);
-    let restored = member
-        .is_none()
-        .then(|| last_restore::reading(ctx, Some(&accounts)));
+    let restored = match member {
+        None => last_restore::told(ctx, server.as_ref(), &accounts).await,
+        Some(_) => None,
+    };
     let members_by_id: BTreeMap<String, String> = accounts
         .iter()
         .map(|account| (account.id.clone(), account.name.clone()))

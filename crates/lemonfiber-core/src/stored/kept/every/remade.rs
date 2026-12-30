@@ -83,7 +83,8 @@ pub(super) const REMADE: &[Entry] = &[
     Entry {
         accessor: "household_restored",
         what: "what the last restore did with the household's accounts",
-        why: "Who was kept out, who has to be invited again and what could not be told, by name \
+        why: "Who was kept out, who has to be invited again, whose older password works again and what \
+              could not be told, by name \
               and by the media server's id, so the household reading can still say it. Removing \
               it forgets that alone.",
         secret: true,

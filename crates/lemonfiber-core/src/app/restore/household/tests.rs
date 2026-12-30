@@ -56,6 +56,7 @@ fn answered(members: &[Member]) -> Answer {
 
 mod again;
 mod agreeing;
+mod older;
 mod own;
 mod unstated;
 
@@ -75,6 +76,11 @@ fn signed_in() -> (&'static str, Vec<Answer>) {
     (media::identity("sessions"), vec![nobody])
 }
 
+/// The media server's record of changed passwords, which reaches back and names nobody.
+fn unchanged() -> Answer {
+    media::answered(&serde_json::json!({ "reaches_back": true, "changed": [] }))
+}
+
 /// The minor of `identity.source` that offers trying an account without a password.
 const TRIED_FROM: u32 = 2;
 
@@ -92,11 +98,17 @@ struct Machine {
 
 impl Machine {
     fn answering(name: &str, told: Vec<Answer>, refuses: bool) -> Self {
+        Self::recording(name, told, (refuses, unchanged()))
+    }
+
+    /// The same, `changed` being what it says of the passwords changed.
+    fn recording(name: &str, told: Vec<Answer>, (refuses, changed): (bool, Answer)) -> Self {
         let env_file = crate::test_support::env_at(name, "a-password");
         let mut routes = media::household(&[], &bea(), &[]);
         routes.retain(|(path, _)| *path != media::identity("household"));
         routes.push((media::identity("household"), told));
         routes.extend([signing_in(), signed_in()]);
+        routes.push((media::identity("passwords_changed"), vec![changed]));
         let tried = media::identity("opens_without_password");
         routes.push((tried, vec![media::answered(&Opening::Asks)]));
         if refuses {

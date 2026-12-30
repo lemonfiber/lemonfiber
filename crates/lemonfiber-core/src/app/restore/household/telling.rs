@@ -151,6 +151,13 @@ pub(super) fn came(
         invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
         household_untold: untold,
         household_noted: kept.said.clone(),
+        older_password: kept
+            .older
+            .whose
+            .iter()
+            .map(|one| one.name.clone())
+            .collect(),
+        older_password_untold: kept.older.untold.clone(),
         household_back: Vec::new(),
         household_shut: None,
     }

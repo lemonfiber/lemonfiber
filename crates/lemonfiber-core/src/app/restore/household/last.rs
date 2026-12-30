@@ -1,6 +1,7 @@
 //! What the last restore did with the household's accounts, kept so it can be read after the
 //! answer is gone, for as long as somebody named in it is not back.
 
+use lemonfiber_contract::capabilities::identity::source;
 use serde::{Deserialize, Serialize};
 
 use super::{coming, loaded, stuck_in};
@@ -22,6 +23,12 @@ struct Last {
     /// What could not be told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     untold: Option<String>,
+    /// Each whose older password works again, by the media server's id for it and by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    older: Vec<(String, String)>,
+    /// What could not be told of that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    older_untold: Option<String>,
 }
 
 /// Write down what `kept` came to, `out` being everybody kept out, in place of what an earlier
@@ -44,6 +51,13 @@ pub(super) fn kept(
         kept_out: out,
         invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
         untold,
+        older: kept
+            .older
+            .whose
+            .iter()
+            .map(|one| (one.id.clone(), one.name.clone()))
+            .collect(),
+        older_untold: kept.older.untold.clone(),
     };
     let _ = std::fs::remove_file(&path);
     let _ = record::keep(Some(&path), &Some(last));
@@ -63,6 +77,8 @@ pub(crate) fn reading(ctx: &Ctx, members: Option<&[Member]>) -> Option<Household
             kept_out: Vec::new(),
             invite_again: Vec::new(),
             untold: owed.untold.clone(),
+            older_password: Vec::new(),
+            older_password_untold: None,
             back: Vec::new(),
             stuck: Vec::new(),
         },
@@ -75,6 +91,27 @@ pub(crate) fn reading(ctx: &Ctx, members: Option<&[Member]>) -> Option<Household
         }
     }
     Some(read)
+}
+
+/// [`reading`] of `members`, as `server` holds them now, without whoever chose another password
+/// since the restore: theirs is no older one any more.
+pub(crate) async fn told(
+    ctx: &Ctx,
+    server: &dyn source::Fills,
+    members: &[Member],
+) -> Option<HouseholdAfterRestore> {
+    let mut read = reading(ctx, Some(members))?;
+    if read.older_password.is_empty() {
+        return Some(read);
+    }
+    let changed = server.passwords_changed(read.at).await;
+    let changed = changed.map(|said| said.changed).unwrap_or_default();
+    let is_renewed = |name: &String| {
+        let mut theirs = members.iter().filter(|one| one.name == *name);
+        theirs.any(|one| changed.iter().any(|renewed| renewed.member == one.id))
+    };
+    read.older_password.retain(|name| !is_renewed(name));
+    (!read.is_over()).then_some(read)
 }
 
 /// What of it still stands, `members` being who the media server holds now, or all of it where
@@ -104,17 +141,23 @@ fn standing(ctx: &Ctx, members: Option<&[Member]>) -> Option<HouseholdAfterResto
         .collect();
     let mut invite_again = last.invite_again;
     invite_again.retain(|name| !is_here(name));
-    if kept_out.is_empty() && invite_again.is_empty() && last.untold.is_none() {
-        return None;
-    }
-    Some(HouseholdAfterRestore {
+    let has_one = |id: &str| {
+        let has = |all: &[Member]| all.iter().any(|one| one.id == id && one.claimed);
+        members.is_none_or(has)
+    };
+    let older = last.older.into_iter().filter(|(id, _)| has_one(id));
+    let older_password: Vec<String> = older.map(|(_, name)| name).collect();
+    let stands = HouseholdAfterRestore {
         at: last.at,
         kept_out,
         invite_again,
         untold: last.untold,
+        older_password,
+        older_password_untold: last.older_untold,
         back: Vec::new(),
         stuck: Vec::new(),
-    })
+    };
+    (!stands.is_over()).then_some(stands)
 }
 
 #[cfg(test)]

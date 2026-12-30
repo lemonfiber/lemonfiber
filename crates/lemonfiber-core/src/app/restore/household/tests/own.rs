@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
 use lemonfiber_fixtures::watching::Watching;
 
-use super::{answered, bea, is_alone, signed_in, stands, Household, Machine, AGAIN};
+use super::{answered, bea, is_alone, signed_in, stands, unchanged, Household, Machine, AGAIN};
 use crate::app::engine;
 use crate::app::targets::{hosted, record_secret, MediaServer};
 use crate::ports::http::{Http, Request};
@@ -56,6 +56,7 @@ fn machine(name: &str, taken: &[bool], set: Vec<Answer>) -> (Machine, Open) {
     ));
     routes.push((media::identity("replace_admin_password"), set));
     routes.push(signed_in());
+    routes.push((media::identity("passwords_changed"), vec![unchanged()]));
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Asks)]));
     machine.http = Fake::by_path_in_turn(routes);

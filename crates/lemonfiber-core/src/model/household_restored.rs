@@ -19,6 +19,13 @@ pub struct HouseholdRestored {
     /// What is said of each account that was kept out, or that stays though the backup or the
     /// media server says otherwise.
     pub household_noted: Vec<Noted>,
+    /// Each account whose password of today does not open it any more, by name: they changed it
+    /// since the backup was made, and the one they had then opens it again. The media server may
+    /// not remember every change.
+    pub older_password: Vec<String>,
+    /// Why there may be more of them, or why none can be named, where either is so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub older_password_untold: Option<String>,
     /// Each account that comes back switched on, those that administer the media server first,
     /// where who left the household could not be told. The media server stays stopped until the
     /// operator has said yes to them, and before that one is kept out by name.
@@ -161,11 +168,28 @@ pub struct HouseholdAfterRestore {
     /// What could not be told of who left the household.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untold: Option<String>,
+    /// Each account whose password of before the restore does not open it any more, by name, for
+    /// as long as they have not chosen another since.
+    pub older_password: Vec<String>,
+    /// Why there may be more of them, or why none can be named, where either is so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub older_password_untold: Option<String>,
     /// Each account that comes back switched on, for as long as the media server waits for the
     /// operator's yes to them.
     pub back: Vec<ComesBack>,
     /// Each account that could not be kept out, for which the media server stays stopped.
     pub stuck: Vec<StuckIn>,
+}
+
+impl HouseholdAfterRestore {
+    /// Whether nothing of it stands any more.
+    pub(crate) fn is_over(&self) -> bool {
+        let nobody = self.kept_out.is_empty()
+            && self.invite_again.is_empty()
+            && self.older_password.is_empty();
+        let nobody = nobody && self.back.is_empty() && self.stuck.is_empty();
+        nobody && self.untold.is_none() && self.older_password_untold.is_none()
+    }
 }
 
 /// How a restore will tell who left the household since the backup was made, said before it

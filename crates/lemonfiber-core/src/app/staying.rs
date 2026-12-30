@@ -122,8 +122,10 @@ impl Staying {
         self
     }
 
-    /// The same for another copy of that data, with each of `removed` taken out since as well.
+    /// The same for another copy of that data, with each of `removed` taken out since as well:
+    /// whose password was changed since that copy nobody was asked.
     pub(crate) fn since(mut self, removed: Vec<String>) -> Self {
+        self.changed = Some(Changes::Untold);
         for id in removed {
             if !self.removed.contains(&id) {
                 self.removed.push(id);

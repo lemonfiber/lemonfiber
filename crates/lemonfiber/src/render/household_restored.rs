@@ -72,7 +72,8 @@ pub(super) fn restored(household: &HouseholdRestored) -> Lines {
     }
     if household.household_shut.is_none() {
         lines.put(format!(
-            "{PASSWORDS} One changed since does not work any more."
+            "{PASSWORDS} One changed since does not work any more. The media server may not \
+             remember every change."
         ));
     }
     lines
@@ -88,6 +89,16 @@ pub(super) fn standing(household: Option<&HouseholdAfterRestore>) -> Lines {
     lines.extend(kept_out(&household.kept_out, &household.invite_again));
     if let Some(why) = &household.untold {
         lines.put(plain(why));
+    }
+    if !household.older_password.is_empty() {
+        lines.put(format!(
+            "The password of before the restore does not work any more, and the one of the backup \
+             does, for: {}. For a new one: lemonfiber reissue <name>.",
+            plain(&household.older_password.join(", "))
+        ));
+    }
+    if let Some(why) = &household.older_password_untold {
+        lines.put(format!("{}.", plain(why)));
     }
     if !household.stuck.is_empty() {
         lines.put("The media server stays stopped, because these could not be kept out:");

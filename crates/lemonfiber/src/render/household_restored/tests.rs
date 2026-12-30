@@ -86,8 +86,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
             target: "Ada".to_owned(),
             because: "she stays on".to_owned(),
         }],
-        household_back: Vec::new(),
-        household_shut: None,
+        ..HouseholdRestored::default()
     }));
     for part in [
         "Bea was removed again",
@@ -96,6 +95,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
         "Not all could be told.",
         "Ada: she stays on",
         "does not work any more",
+        "may not remember every change",
     ] {
         assert!(done.contains(part), "{part}: {done}");
     }
@@ -122,6 +122,8 @@ fn what_still_stands_of_the_last_restore_is_said_of_the_household() {
         kept_out: two(),
         invite_again: Vec::new(),
         untold: Some("Not all could be told.".to_owned()),
+        older_password: vec!["Ada".to_owned(), "Eva".to_owned()],
+        older_password_untold: Some("there may be more".to_owned()),
         back: Vec::new(),
         stuck: two_stuck(),
     })));
@@ -129,6 +131,11 @@ fn what_still_stands_of_the_last_restore_is_said_of_the_household() {
     assert!(after.contains("Cas is switched off"), "{after}");
     assert!(after.contains("Not all could be told."), "{after}");
     assert!(after.contains("could not be kept out: Bea"), "{after}");
+    assert!(
+        after.contains("does, for: Ada, Eva. For a new one"),
+        "{after}"
+    );
+    assert!(after.contains("there may be more."), "{after}");
 }
 
 /// Who comes back is named, with that nobody can sign in before the yes and what keeps one out.

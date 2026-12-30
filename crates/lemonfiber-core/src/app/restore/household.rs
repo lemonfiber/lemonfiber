@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::plugins::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck, Unkept};
-use crate::app::staying::{holds_accounts, removals, Staying};
+use crate::app::staying::{holds_accounts, removals, Changes, Staying};
 use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::config::paths::Paths;
 use crate::error::codes::restore::STILL_RUNNING;
@@ -41,7 +41,7 @@ use back::{coming, may_go, Back};
 pub(crate) use choosing::chosen;
 pub use choosing::REFUSALS;
 pub(super) use foretelling::{foretold, outside};
-pub(crate) use last::reading;
+pub(crate) use last::{reading, told};
 use telling::{
     all_out, came, giving, named_out, stays_shut, stuck_in, unagreed, unkept, unlocking, untold,
 };
@@ -155,10 +155,11 @@ pub(super) async fn asked(
     let still = earlier.as_ref().and_then(|earlier| earlier.untold.clone());
     let (staying, silent) = match (earlier, holding(&running)) {
         (Some(earlier), _) => (earlier.staying.since(removed), None),
-        (None, Some(running)) => now(ctx, running, removed).await?,
+        (None, Some(running)) => now(ctx, running, removed, made).await?,
         (None, None) => (
             Staying {
                 removed,
+                changed: Some(Changes::Untold),
                 ..Staying::default()
             },
             Some("none is installed here".to_owned()),
@@ -209,8 +210,8 @@ fn comes_back(would: &Installed, copy: &Copy) -> bool {
 }
 
 /// Who is in the household as `running`, the version installed, says once it is started alone,
-/// `removed` being whom lemonfiber took out since the backup; and why it did not say, where it
-/// did not.
+/// `removed` being whom lemonfiber took out since the backup was `made`, and whose password was
+/// changed since; and why it did not say who, where it did not.
 ///
 /// # Errors
 ///
@@ -219,11 +220,13 @@ async fn now(
     ctx: &Ctx,
     running: &Installed,
     removed: Vec<String>,
+    made: Instant,
 ) -> Result<(Staying, Option<String>), Box<Problem>> {
     let manifest = manifest(ctx)?;
     let silent = |removed: Vec<String>, why: String| {
         let staying = Staying {
             removed,
+            changed: Some(Changes::Untold),
             ..Staying::default()
         };
         (staying, Some(why))
@@ -231,7 +234,10 @@ async fn now(
     let told = if let Err(why) = opened(ctx, running, &manifest).await {
         silent(removed, why)
     } else {
-        let staying = Staying::asked(ctx, &manifest, removed).await;
+        let staying = Staying {
+            changed: Some(Changes::asked(ctx, &manifest, made).await),
+            ..Staying::asked(ctx, &manifest, removed).await
+        };
         if staying.now.is_some() {
             (staying.trying(ctx, &manifest, running).await, None)
         } else {
