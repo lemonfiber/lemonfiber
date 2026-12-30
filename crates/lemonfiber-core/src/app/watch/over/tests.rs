@@ -1,8 +1,10 @@
+use std::iter::once;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::{starts_again, Ended, Over};
+use crate::app::engine::grounded::LOOKS;
 use crate::app::watch::{recording, supervise, ALREADY_GONE};
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -74,7 +76,7 @@ fn told(runner: &Recording) -> Vec<String> {
         .seen()
         .into_iter()
         .map(|argv| argv.join(" "))
-        .filter(|argv| !argv.contains("compose"))
+        .filter(|argv| argv.starts_with("docker ") && !argv.contains("compose"))
         .collect()
 }
 
@@ -313,6 +315,54 @@ async fn a_drive_that_is_back_between_two_passes_is_not_stopped_over_again() {
         1,
         "{stops:?}"
     );
+}
+
+/// A drive that was away once and is there again, however the looks between went, has what ran
+/// over it restarted before the guard goes on.
+#[tokio::test(start_paused = true)]
+async fn a_drive_that_was_away_and_is_there_again_means_a_restart() {
+    let every = |found: Presence| (0..LOOKS).map(move |_| found);
+    let (gone, silent, there) = (Presence::Gone, Presence::Unknown, Presence::On(9));
+    let quiet: Vec<Presence> = once(gone).chain(every(silent)).collect();
+    let away: Vec<Presence> = once(gone).chain(every(gone)).collect();
+    for (named, looks) in [
+        ("over-quiet", [quiet.clone(), vec![there]].concat()),
+        ("over-still-quiet", [quiet, vec![silent, there]].concat()),
+        (
+            "over-back-at-the-stop",
+            [away.clone(), vec![there]].concat(),
+        ),
+        (
+            "over-quiet-at-the-stop",
+            [away, vec![silent, there]].concat(),
+        ),
+    ] {
+        let machine = machine(named, &["jellyfin"], spoke(""), None);
+
+        let report = guarding(&machine.ctx, &Drive::playing(looks)).await;
+
+        assert!(
+            report.is_ok_and(|one| one.reason.contains("no longer present")),
+            "{named}"
+        );
+        assert_eq!(
+            told(&machine.runner).first().map(String::as_str),
+            Some("docker restart id-jellyfin"),
+            "{named}"
+        );
+    }
+}
+
+/// An engine that does not say what runs over the missing drive has nothing stopped.
+#[tokio::test(start_paused = true)]
+async fn an_engine_that_says_nothing_at_the_stop_has_nothing_stopped() {
+    let mut machine = machine("over-unlisted", &[], spoke(""), None);
+    machine.ctx.seams.engine = Arc::new(Reporting::absent());
+
+    let ended = stopping(&machine, vec![Presence::Gone]).await;
+
+    assert!(matches!(ended, Ended::Quiet));
+    assert!(told(&machine.runner).is_empty());
 }
 
 /// One that stops answering right before the stop has nothing stopped over it.

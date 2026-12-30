@@ -195,6 +195,7 @@ fn listening(ctx: Ctx) -> (Ctx, Arc<Heard>) {
 }
 
 mod brought_back;
+mod never_started;
 
 #[tokio::test]
 async fn a_machine_nobody_asked_to_start_on_boot_starts_nothing_and_says_so() {
@@ -792,19 +793,4 @@ async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
         Some(&named("auto")),
         "{outcome:?}"
     );
-}
-
-#[tokio::test]
-async fn a_machine_that_never_started_anything_starts_nothing_and_raises_nothing() {
-    let ctx = ctx_at("never-started", plugged_in(1_000), awake());
-    asked(&ctx, &Returning::default().answering(true));
-
-    let said = held(&run(&ctx).await);
-
-    assert!(
-        said.as_ref()
-            .is_some_and(|said| said.contains("nothing was ever started")),
-        "{said:?}"
-    );
-    assert!(!tried_it(&ctx));
 }
