@@ -270,8 +270,8 @@ impl Home {
 
     /// The same house, everything it asks answered as `other` is from now on.
     pub fn answered_by(mut self, other: &Self) -> Self {
-        self.http = Arc::clone(&other.http);
-        self.ctx = self.ctx.with_http(Arc::clone(&other.http));
+        self.http = other.http.clone();
+        self.ctx = self.ctx.with_http(other.http.clone());
         self
     }
 
