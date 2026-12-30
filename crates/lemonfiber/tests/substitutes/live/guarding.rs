@@ -100,6 +100,7 @@ const STANDING_IN: &Told = &[
 
 /// What the bundle's guard is told, for a peer that is no provider it knows.
 const BUNDLED: &Told = &[
+    ("vpn-type", |_| "wireguard".to_owned()),
     ("provider", |_| "custom".to_owned()),
     ("addresses", |_| inside()),
     ("endpoint-ip", |peer| peer.host.clone()),
