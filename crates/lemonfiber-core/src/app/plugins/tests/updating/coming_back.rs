@@ -76,22 +76,27 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
     for words in [
         "Dora administers komga",
         "ends the same way",
-        "any update of komga replaces the version kept",
         "is on again, with its data",
     ] {
         assert!(said.contains(words), "{words}: {said}");
     }
-    assert!(
-        matches!(ways.as_slice(), [one] if one.contains("may not be able to read")),
-        "{ways:?}"
+    let way = ways.concat();
+    let at = |words: &str| way.find(words);
+    let (loss, step) = (
+        at("replaces the version kept and the older data"),
+        at("lemonfiber plugin update komga"),
     );
+    assert!(ways.len() == 1 && loss.is_some() && loss < step, "{way}");
+    assert!(way.contains("may not be able to read"), "{way}");
     assert!(
-        !said.contains("give") && !ways.concat().contains("role"),
-        "{said} {ways:?}"
+        !said.contains("give") && !way.contains("role"),
+        "{said} {way}"
     );
     let register = crate::app::plugins::read_or_empty(&ctx);
     let version = register.holds("komga").map(|one| one.version.as_str());
     assert_eq!(version, Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(kept(&ctx), vec!["komga"]);
+    let still = last(&ctx).and_then(|at| crate::app::plugins::aside::earlier(&ctx, "komga", at));
+    assert!(still.is_some_and(|(aside, _)| aside.was.version == "1.2.0"));
 }

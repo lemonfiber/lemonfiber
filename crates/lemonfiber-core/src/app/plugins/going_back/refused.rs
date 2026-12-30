@@ -47,6 +47,15 @@ pub(super) fn from_source(plugin: &str) -> String {
     )
 }
 
+/// [`from_source`] where the version before is kept still, what that costs said first.
+fn past_the_kept(plugin: &str) -> String {
+    format!(
+        "Any update of {plugin}, the one named here among them, replaces the version kept and the \
+         older data kept with it. {}",
+        from_source(plugin)
+    )
+}
+
 /// Refuse to put `was`, the version `change` replaced, back where it was `withdrawn` since.
 ///
 /// # Errors
@@ -142,7 +151,7 @@ pub(super) fn unheld(
         ),
     };
     let next = if is_lasting {
-        from_source(plugin)
+        past_the_kept(plugin)
     } else {
         "Read why it did not hold, fix that, then undo the update again".to_owned()
     };

@@ -162,9 +162,8 @@ pub(crate) fn unshut(name: &str, plugin: &str, why: &str) -> String {
     format!(
         "{name} administers {plugin} in the older data and must not come back that way, and \
          {plugin}'s adapter of that version does not take that from an account ({why}). That \
-         adapter comes back with the older data, so undoing this update again ends the same way. \
-         Updating {plugin} first does not change that: any update of {plugin} replaces the \
-         version kept, and this undo is gone with it"
+         adapter comes back with the older data, so undoing this update again ends the same way, \
+         also once {plugin} was updated"
     )
 }
 

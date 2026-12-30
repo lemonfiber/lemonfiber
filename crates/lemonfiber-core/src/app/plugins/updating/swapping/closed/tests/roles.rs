@@ -172,10 +172,9 @@ async fn a_refusal_to_switch_somebody_off_is_judged_by_what_is_read_back() {
     let kept = unshut("closed-role-on", still).await;
     assert!(
         kept.as_ref().is_some_and(|(came, out)| out.is_lasting
-            && came
-                .as_ref()
-                .is_err_and(|why| why.contains("Bea administers")
-                    && why.contains("replaces the version kept"))),
+            && came.as_ref().is_err_and(
+                |why| why.contains("Bea administers") && why.contains("ends the same way")
+            )),
         "{kept:?}"
     );
 }
