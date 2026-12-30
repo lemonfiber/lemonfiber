@@ -217,6 +217,22 @@ async fn the_start_at_boot_starts_nothing_when_it_is_placed() {
     );
 }
 
+/// A yes on a machine whose jobs cannot be looked for places nothing, and says why.
+#[tokio::test]
+async fn a_yes_that_cannot_look_whose_job_stands_there_places_nothing() {
+    let hidden = Fake::with(Manager::Systemd);
+    hidden.hide("the folder cannot be read");
+    let ctx = machine("background-hidden", &hidden);
+
+    let jobs = settled(&ctx, &answered(true, true)).await;
+
+    assert!(placed(&hidden).is_empty());
+    assert!(jobs.iter().all(|job| job
+        .why
+        .as_ref()
+        .is_some_and(|why| why.contains("the folder cannot be read"))));
+}
+
 /// A yes leaves the job of another installation as it is and says whose it is, as a no does.
 #[tokio::test]
 async fn a_yes_replaces_only_a_job_of_this_installation() {

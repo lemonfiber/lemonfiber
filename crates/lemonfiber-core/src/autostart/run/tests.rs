@@ -159,9 +159,9 @@ fn a_run_that_did_not_work_says_nothing_about_what_this_machine_is_for() {
     noted(&ctx, &Action::Up, &named(&["films"]), &ran(None, false));
 
     assert_eq!(
-        load(&ctx).at_boot().ok().map(<[String]>::to_vec),
-        Some(Vec::new()),
-        "nothing was recorded, so every form is what would come back"
+        load(&ctx).at_boot(),
+        Err(Held::NeverStarted),
+        "nothing was recorded, so nothing is what would come back"
     );
 }
 
@@ -185,8 +185,8 @@ fn a_rehearsal_writes_nothing_at_all() {
 
     for read in [load(&ctx), load(&rehearsing)] {
         assert_eq!(
-            read.at_boot().ok().map(<[String]>::to_vec),
-            Some(Vec::new()),
+            read.at_boot(),
+            Err(Held::NeverStarted),
             "a rehearsal left a record behind"
         );
     }

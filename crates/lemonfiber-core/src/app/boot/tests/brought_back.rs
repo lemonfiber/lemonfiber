@@ -99,6 +99,15 @@ async fn a_drive_that_is_there_or_does_not_say_leaves_what_came_back_alone() {
             "boot-turned-unsaid",
             vec![Presence::Gone, Presence::Unknown],
         ),
+        (
+            "boot-unsaid-at-the-stop",
+            vec![
+                Presence::Gone,
+                Presence::Gone,
+                Presence::Gone,
+                Presence::Unknown,
+            ],
+        ),
     ] {
         let (ctx, runner) = machine(name, &["jellyfin"], looks, spoke(""));
         let _ = run(&ctx).await;

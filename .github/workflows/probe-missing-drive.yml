@@ -189,7 +189,7 @@ jobs:
           git diff
       - name: Its tests fall
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --no-fail-fast -- a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing 2>&1 | tee told
           for test in a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing; do
             grep -E "^test .*$test \.\.\. FAILED" told || { echo "$test did not fall"; exit 1; }
@@ -229,14 +229,16 @@ jobs:
       - name: systemd starts nothing where setup placed the job
         if: runner.os == 'Linux'
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           sudo loginctl enable-linger "$USER"
           export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
           for _ in $(seq 30); do systemctl --user is-system-running && break; sleep 1; done
           placed() {
             local binary=$1 home=$HOME/$2
             mkdir -p "$home/media"
-            export XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data
+            docker ps -aq | xargs -r docker rm -f
+            rm -rf "$HOME/.config/lemonfiber" "$HOME/.local/share/lemonfiber" "$HOME/.local/state/lemonfiber" "$HOME"/.config/systemd/user/lemonfiber*
+            systemctl --user daemon-reload
             timeout 900 "$binary" setup --yes --json --protocols none --library docker --data-location "$home/media" \
               --household false --notifications problems --autostart true > "$home/setup.out" 2>&1 &
             local setup=$!
@@ -248,32 +250,37 @@ jobs:
               sleep 1
             done
             [ -n "$unit" ] || { cat "$home/setup.out"; echo "no job was placed"; return 2; }
-            sleep 45
-            echo "== $2: $unit"
+            for _ in $(seq 60); do
+              state=$(systemctl --user show "$unit" -p ActiveState --value)
+              began=$(systemctl --user show "$unit" -p ExecMainStartTimestamp --value)
+              [ -n "$began" ] && { [ "$state" = inactive ] || [ "$state" = failed ]; } && break
+              sleep 1
+            done
+            there=$(docker ps -a --format '{{.Names}} {{.Image}}')
+            echo "== $2: $unit, begun at ${began:-never}"
             systemctl --user status "$unit" --no-pager -l || true
             systemctl --user show "$unit" -p ActiveState -p ExecMainStartTimestamp -p ExecMainStatus
-            find "$home" -name 'boot*.log' -exec sh -c 'echo "-- $1"; cat "$1"' _ {} \;
-            state=$(systemctl --user show "$unit" -p ActiveState --value)
-            said=$(find "$home" -name 'boot*.log' -exec cat {} +)
+            find "$HOME/.config" "$HOME/.local" -name 'boot*.log' -exec sh -c 'echo "-- $1"; cat "$1"' _ {} \;
+            said=$(find "$HOME/.config" "$HOME/.local" -name 'boot*.log' -exec cat {} +)
             kill "$setup" 2>/dev/null; wait "$setup" 2>/dev/null
             systemctl --user stop "$unit"; systemctl --user disable "$unit"
-            docker ps -a --format '{{.Names}} {{.Image}}'
+            echo "$there"
           }
           placed "$HOME/bin/lemonfiber" cured || exit 1
           grep -q "has not restarted since" <<< "$said" || { echo "the job did not say it starts nothing"; exit 1; }
           [ "$state" = inactive ] || { echo "the job goes on: $state"; exit 1; }
-          [ -z "$(docker ps -aq)" ] || { echo "something was started"; exit 1; }
+          [ -z "$there" ] || { echo "something was started"; exit 1; }
           placed "$HOME/bin/uncured" uncured || exit 1
           if grep -qE "has not restarted since|nothing was ever started" <<< "$said"; then echo "the uncured one did not start"; exit 1; fi
-          [ "$state" != inactive ] || [ -n "$(docker ps -aq)" ] || { echo "the uncured one started nothing either"; exit 1; }
+          [ "$state" != inactive ] || [ -n "$there" ] || { echo "the uncured one started nothing either"; exit 1; }
       - name: launchd starts nothing where nothing was ever started
         if: runner.os == 'macOS'
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           for one in lemonfiber uncured; do
             export HOME_WAS=$HOME
             home=$RUNNER_TEMP/$one; mkdir -p "$home"
-            export XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data
+            rm -rf "$HOME/.config/lemonfiber" "$HOME/.local/share/lemonfiber" "$HOME/.local/state/lemonfiber"
             "$HOME/bin/$one" hosting install boot; echo "exit $?"
             sleep 30
             launchctl print "gui/$(id -u)" | grep -i lemonfiber || true

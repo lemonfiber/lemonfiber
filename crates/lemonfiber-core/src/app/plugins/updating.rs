@@ -238,10 +238,11 @@ async fn claimed(
     offer: String,
 ) -> Result<Installs, Box<Problem>> {
     let (manifest, stack) = (coming.manifest, coming.stack_manifest);
-    let ran = match super::guarding::journalled(ctx, stack, coming.would) {
-        Ok(()) => super::claimed::recorded(ctx, manifest, coming.would, stack).await,
-        Err(why) => Err(why),
-    };
+    let ran = async {
+        super::guarding::journalled(ctx, stack, coming.would)?;
+        super::claimed::recorded(ctx, manifest, coming.would, stack).await
+    }
+    .await;
     let ran = crate::seed::run::or_aloud(ctx, ran, followed.watched.as_deref()).await?;
     account.install.recipes_ran.extend(ran);
     Ok(Installs {
