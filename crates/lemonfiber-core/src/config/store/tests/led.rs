@@ -43,29 +43,40 @@ fn handed(at: &Path) -> bool {
         && std::fs::read_to_string(at).is_ok_and(|held| held.contains("not-the-operators"))
 }
 
-/// Run by root, a settings file the operator made a link to a file of root's, or a second name
-/// of one, is refused, and nothing it leads to reaches a file of the operator's.
-#[test]
-fn a_change_by_root_takes_nothing_from_what_the_settings_file_leads_to() {
-    for (name, lead) in [("symbolic", symbolic as Lead), ("hard", hard as Lead)] {
-        let dir = Scratch::unmade(name);
-        let (home, outside, as_root) = laid_out(&dir);
-        let env = home.join(".env");
-        assert!(lead(&outside, &env).is_ok());
-        if as_root && name == "symbolic" {
-            assert!(lchown(&env, Some(OPERATOR.0), Some(OPERATOR.1)).is_ok());
-        }
-
-        let looked = read(&env);
-        let changed = set(&env, "TZ", "UTC");
-
-        assert!(!handed(&env), "{name}: the operator was given root's file");
-        assert_eq!(looked.is_ok(), !as_root, "{name}: {looked:?}");
-        assert_eq!(changed.is_ok(), !as_root, "{name}: {changed:?}");
-        assert_eq!(
-            std::fs::read_to_string(&outside).ok().as_deref(),
-            Some("root:not-the-operators\n"),
-            "{name}"
-        );
+/// Read and change the settings file once `lead` made it lead to a file only the writer reads,
+/// and hold root to refusing both with nothing of that file handed to the operator.
+fn taken_from(name: &str, lead: Lead) {
+    let dir = Scratch::unmade(name);
+    let (home, outside, as_root) = laid_out(&dir);
+    let env = home.join(".env");
+    assert!(lead(&outside, &env).is_ok());
+    let link = std::fs::symlink_metadata(&env).is_ok_and(|found| found.is_symlink());
+    if as_root && link {
+        assert!(lchown(&env, Some(OPERATOR.0), Some(OPERATOR.1)).is_ok());
     }
+
+    let looked = read(&env);
+    let changed = set(&env, "TZ", "UTC");
+
+    assert!(!handed(&env), "the operator was given root's file");
+    assert_eq!(looked.is_ok(), !as_root, "{looked:?}");
+    assert_eq!(changed.is_ok(), !as_root, "{changed:?}");
+    assert_eq!(
+        std::fs::read_to_string(&outside).ok().as_deref(),
+        Some("root:not-the-operators\n")
+    );
+}
+
+/// Run by root, a settings file the operator made a link to a file of root's is refused, and
+/// nothing of that file reaches one of the operator's.
+#[test]
+fn a_change_by_root_takes_nothing_through_a_link_in_place_of_the_settings_file() {
+    taken_from("symbolic", symbolic);
+}
+
+/// Run by root, a settings file that is a second name of a file of root's is refused, and
+/// nothing of that file reaches one of the operator's.
+#[test]
+fn a_change_by_root_takes_nothing_through_a_second_name_of_a_file_of_roots() {
+    taken_from("hard", hard);
 }

@@ -87,8 +87,8 @@ pub(super) fn sole(
             return Ok(Some(file));
         }
         match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
-            Ok(named) if same(&named, &held) => {
-                let led = named.st_nlink != 1 && !(names == Names::Theirs && theirs(here, &named)?);
+            Ok(there) if same(&there, &held) => {
+                let led = there.st_nlink != 1 && !(names == Names::Theirs && theirs(here, &there)?);
                 return Ok((!led).then_some(file));
             }
             Ok(_) | Err(Errno::NOENT) => {}

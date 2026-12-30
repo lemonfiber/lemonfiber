@@ -254,3 +254,13 @@ fn a_detail_with_a_word_to_type_by_hand_is_no_line_to_copy() {
     let older = r#"{"action":"Run it","detail":"lemonfiber forget --confirm"}"#;
     assert!(serde_json::from_str::<Remedy>(older).is_ok_and(|read| read.by_hand));
 }
+
+/// A library, a person or a service may be called anything, a command of lemonfiber's among them,
+/// so names are never offered as a line to copy.
+#[test]
+fn names_somebody_chose_are_read_and_never_run() {
+    let named = Remedy::new("Name one that is here").with_names(&["lemonfiber uninstall", "Films"]);
+
+    assert_eq!(named.detail.as_deref(), Some("lemonfiber uninstall, Films"));
+    assert!(named.by_hand);
+}

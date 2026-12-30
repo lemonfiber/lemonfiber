@@ -38,31 +38,44 @@ fn held(at: &Path) -> Option<String> {
 }
 
 /// Run by root in a directory of the operator's, nothing is read through a link of theirs, on
-/// the way or at the name, or through a second name of a file that is not theirs; a file of
-/// their own is read whatever names it has.
+/// the way or at the name.
 #[test]
-fn root_reads_nothing_the_operator_leads_it_to() {
-    let (_dir, real) = scratch("root-reads");
+fn root_reads_nothing_through_a_link_of_the_operators() {
+    let (_dir, real) = scratch("root-reads-link");
     let at = |name: &str| real.join(name);
     for name in ["home", "outside"] {
         assert!(std::fs::create_dir(at(name)).is_ok());
     }
     assert!(std::fs::write(at("outside/secret"), "roots").is_ok());
-    assert!(std::fs::write(at("home/own"), "own").is_ok());
-    assert!(std::fs::hard_link(at("home/own"), at("home/again")).is_ok());
     assert!(symlink(at("outside"), at("home/way")).is_ok());
     assert!(symlink(at("outside/secret"), at("home/last")).is_ok());
-    assert!(std::fs::hard_link(at("outside/secret"), at("home/second")).is_ok());
     let as_root = given(&at("home"));
-    for name in ["home/own", "home/way", "home/last"] {
+    for name in ["home/way", "home/last"] {
         given(&at(name));
     }
 
-    for name in ["home/way/secret", "home/last", "home/second"] {
-        let read = held(&at(name));
-        assert_eq!(read.is_some(), !as_root, "{name}: {read:?}");
+    for name in ["home/way/secret", "home/last"] {
+        let got = held(&at(name));
+        assert_eq!(got.is_some(), !as_root, "{name}: {got:?}");
     }
     assert_eq!(names(&at("home/way")).is_ok(), !as_root);
+}
+
+/// Run by root in a directory of the operator's, a second name of a file that is not theirs is
+/// not read, and a file of their own is, whatever names it has.
+#[test]
+fn root_reads_no_second_name_the_operator_gave_a_file_of_roots() {
+    let (_dir, real) = scratch("root-reads-name");
+    let at = |name: &str| real.join(name);
+    assert!(std::fs::create_dir(at("home")).is_ok());
+    assert!(std::fs::write(at("secret"), "roots").is_ok());
+    assert!(std::fs::write(at("home/own"), "own").is_ok());
+    assert!(std::fs::hard_link(at("home/own"), at("home/again")).is_ok());
+    assert!(std::fs::hard_link(at("secret"), at("home/second")).is_ok());
+    let as_root = given(&at("home"));
+    given(&at("home/own"));
+
+    assert_eq!(held(&at("home/second")).is_some(), !as_root);
     for name in ["home/own", "home/again"] {
         assert_eq!(held(&at(name)).as_deref(), Some("own"), "{name}");
     }
@@ -83,8 +96,8 @@ fn root_reads_no_second_name_anybody_could_have_given() {
         let second = shared.join("second");
         assert!(std::fs::hard_link(real.join("secret"), &second).is_ok());
 
-        let read = held(&second).is_some();
-        assert_eq!(read, !as_root || name == "closed", "{name}");
+        let got = held(&second).is_some();
+        assert_eq!(got, !as_root || name == "closed", "{name}");
     }
 }
 
@@ -121,11 +134,11 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
         }
         file
     });
-    let mut read = String::new();
+    let mut got = String::new();
     if let Ok(Some(file)) = found {
-        let _ = std::fs::File::from(file).read_to_string(&mut read);
+        let _ = std::fs::File::from(file).read_to_string(&mut got);
     }
-    assert_eq!(read, "second");
+    assert_eq!(got, "second");
 
     let never = sole((&here, name), Names::Theirs, || {
         let file = open();
