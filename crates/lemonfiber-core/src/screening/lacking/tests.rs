@@ -186,7 +186,7 @@ fn panel_of_the_server(
 ) -> Option<String> {
     use lemonfiber_contract::capabilities::media::serve;
     let (served, _) = fillers.filling(serve::CAPABILITY)?;
-    let server = fillers.fronted_by(served).unwrap_or(served);
+    let watched = fillers.fronted_by(served).unwrap_or(served);
     let place = crate::door::Place {
         named: None,
         recorded: Some("192.168.1.20"),
@@ -204,7 +204,7 @@ fn panel_of_the_server(
     .groups
     .into_iter()
     .flat_map(|group| group.entries)
-    .find(|entry| entry.name == server.name)
+    .find(|entry| entry.name == watched.name)
     .map(|entry| entry.link)
 }
 

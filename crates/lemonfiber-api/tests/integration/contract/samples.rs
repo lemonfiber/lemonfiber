@@ -33,7 +33,7 @@ use invited::an_invitation;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
-use watched::{a_guard_that_stopped, a_subtitle_finder, a_watcher};
+use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
