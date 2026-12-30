@@ -540,8 +540,8 @@ async fn a_source_whose_accounts_are_held_elsewhere_offers_no_password() {
     }
 }
 
-/// A plugin may answer that it does not know an operation added after the minor it declares,
-/// and never one that minor holds; that it does not offer one, it may answer of any.
+/// A plugin knows every operation of the minor it declares and none added after it: it answers
+/// one of the first that it does not offer it, and one of the others that it does not know it.
 #[tokio::test]
 async fn an_adapter_knows_every_operation_of_the_minor_it_declares() {
     let contract = "identity.source@1";
@@ -558,6 +558,8 @@ async fn an_adapter_knows_every_operation_of_the_minor_it_declares() {
     };
 
     for (spoken, kind, passes) in [
+        ("identity.source@1", "unsupported", false),
+        ("identity.source@1.1", "unsupported", false),
         ("identity.source@1.1", "not-known", true),
         ("identity.source@1.2", "not-known", false),
         ("identity.source@1.2", "unsupported", true),

@@ -43,6 +43,11 @@ const OFFERED: &str = "did not answer unsupported, and the manifest says that a 
 /// that holds it.
 const UNKNOWN: &str = "answered that it does not know an operation of the minor it declares";
 
+/// Why an answer that an operation is not offered is refused where the adapter declares a minor
+/// from before that operation: it knows the operation, so it declares too low a minor.
+const UNDERSTATED: &str = "answered unsupported to an operation added after the minor it \
+     declares, and an adapter that knows the operation declares the minor it was added at";
+
 /// What a recording's name ends with.
 const RECORDED_AS: &str = ".json";
 
@@ -341,15 +346,15 @@ async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
             let mut faults = told.said();
             let is_offered = !matches!(answer, Err(Failure::Unsupported { .. }));
             faults.extend((one.unoffered && is_offered).then_some(OFFERED.to_owned()));
-            let is_known = !matches!(
-                answer,
-                Err(Failure::Unsupported {
-                    behind: Some(_),
-                    ..
-                })
-            );
             let is_declared = case.operation.since <= one.declared;
-            faults.extend((is_declared && !is_known).then_some(UNKNOWN.to_owned()));
+            let misdeclared = match &answer {
+                Err(Failure::Unsupported {
+                    behind: Some(_), ..
+                }) if is_declared => Some(UNKNOWN),
+                Err(Failure::Unsupported { behind: None, .. }) if !is_declared => Some(UNDERSTATED),
+                _ => None,
+            };
+            faults.extend(misdeclared.map(str::to_owned));
             verdict(faults)
         }
     }
