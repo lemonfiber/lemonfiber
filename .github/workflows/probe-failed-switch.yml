@@ -1,0 +1,159 @@
+name: probe-failed-switch
+on:
+  push:
+    branches: [probe/failed-switch]
+permissions:
+  contents: read
+concurrency:
+  group: probe-failed-switch-${{ github.ref_name }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  RUST_MIN_STACK: 33554432
+  CARGO_TERM_COLOR: never
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Clippy over every target
+        run: cargo clippy --all-targets --workspace --locked --keep-going -- -D warnings
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: The tests, and what is written from the code
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          set -uo pipefail
+          bad=0
+          cargo test --locked --workspace --no-fail-fast || bad=1
+          cargo run --locked --quiet --example extension_points -p lemonfiber-core > contract/extension-points.json
+          cargo run --locked --quiet --example codes -p lemonfiber -- json > contract/codes.json
+          cargo run --locked --quiet --example codes -p lemonfiber -- reference > reference/error-codes.md
+          cargo run --locked --quiet --example contract -p lemonfiber-api || bad=1
+          git diff --exit-code || bad=1
+          exit $bad
+      - name: Without the change, each test of it fails
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          set -uo pipefail
+          bad=0
+          seen() { grep -qE "^test $2 \.\.\. FAILED$" "$1" || { echo "not seen to fail: $2"; bad=1; }; }
+          python3 - <<'P'
+          def e(f, *pairs):
+              p = "crates/lemonfiber/src/render/" + f
+              s = open(p).read()
+              for a, b in pairs:
+                  assert s.count(a) == 1, (f, a)
+                  s = s.replace(a, b)
+              open(p, "w").write(s)
+          e("stack.rs", ("unsettled_before_failing(", "unsettled("), ("nothing was started, since stopping failed: ", ""), ("starting failed: ", ""))
+          e("booted.rs", ("unsettled_before_failing(", "unsettled("))
+          P
+          sed -i '/halfway::left(/d' crates/lemonfiber-core/src/app/engine/switch.rs
+          cargo test --locked -p lemonfiber --bin lemonfiber --no-run && cargo test --locked -p lemonfiber-core --lib --no-run || { git checkout HEAD -- crates; exit 1; }
+          cargo test --locked -p lemonfiber --bin lemonfiber -- render:: > without-cli.log 2>&1
+          cargo test --locked -p lemonfiber-core --lib -- app::engine::tests::halfway > without-core.log 2>&1
+          grep -hE '^test .*FAILED$' without-cli.log without-core.log
+          for one in start switch; do seen without-cli.log "render::stack::tests::a_${one}_that_failed_says_so_before_what_was_left_open"; done
+          seen without-cli.log render::booted::tests::a_boot_that_failed_says_so_before_what_was_left_open
+          seen without-cli.log render::stack::tests::a_switch_that_failed_names_its_half_and_what_runs_now
+          seen without-core.log app::engine::tests::halfway::a_switch_whose_stop_failed_says_so_and_what_still_runs_and_starts_nothing
+          seen without-core.log app::engine::tests::halfway::a_switch_whose_start_failed_says_so_and_what_it_had_stopped_and_what_did_not_come_up
+          git checkout HEAD -- crates
+          exit $bad
+      - name: Without the reset cures, each test of them fails
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          set -uo pipefail
+          python3 - <<'P'
+          def e(f, a, b):
+              p = "crates/" + f
+              s = open(p).read()
+              assert s.count(a) == 1, (f, a)
+              open(p, "w").write(s.replace(a, b))
+          e("lemonfiber-core/src/seed/run/reset.rs", "|| crate::app::reset::standing(&wiring.state).is_some()", "")
+          e("lemonfiber-core/src/model/running.rs", "            || !self.stops.is_empty()\n            || !self.writes.is_empty()\n", "")
+          e("lemonfiber/src/exit/reports.rs", "if report.pending {", "if report.pending || (!report.confirmed && !report.not_put_back.is_empty()) {")
+          P
+          cargo test --locked -p lemonfiber-core --lib -- reset revert_the_service > reset.log 2>&1
+          cargo test --locked -p lemonfiber --bin lemonfiber -- exit:: >> reset.log 2>&1
+          grep -hE '^test .*FAILED$|^error' reset.log
+          bad=0
+          for one in seed::run::tests::baseline::a_revert_the_service_refuses_is_reported \
+            app::reset::tests::a_reading_names_each_secrets_file_a_reset_writes \
+            settings::tests::claiming::resetting::a_part_whose_adapter_does_not_offer_to_say_who_holds_it_is_not_said_put_back \
+            exit::tests::unclaimed::a_reading_of_a_reset_waits_for_a_yes_only_where_it_would_change_something; do
+            grep -qE "^test $one \.\.\. FAILED$" reset.log || { echo "not seen to fail: $one"; bad=1; }
+          done
+          git checkout HEAD -- crates
+          exit $bad
+      - name: Without the quoting, each test of it fails
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          set -uo pipefail
+          bad=0
+          seen() { grep -qE "^test $2 \.\.\. FAILED$" "$1" || { echo "not seen to fail: $2"; bad=1; }; }
+          python3 - <<'P'
+          p = "crates/lemonfiber-platform/src/shell.rs"
+          s = open(p).read()
+          a = "fn typed(word: &str, shells: &[Shell]) -> Option<String> {\n"
+          assert s.count(a) == 1
+          open(p, "w").write(s.replace(a, a + "    if shells.len() < 9 {\n        return Some(word.to_owned());\n    }\n"))
+          p = "crates/lemonfiber-core/src/scheduled.rs"
+          s = open(p).read()
+          assert s.count("crate::shell::word(service)") == 1
+          open(p, "w").write(s.replace("crate::shell::word(service)", "service"))
+          P
+          cargo test --locked -p lemonfiber-platform --lib -- shell:: > raw.log 2>&1
+          cargo test --locked -p lemonfiber-core --lib -- one_word commands_own a_version_is_never of_its_own >> raw.log 2>&1
+          cargo test --locked -p lemonfiber --bin lemonfiber -- render:: >> raw.log 2>&1
+          cargo test --locked -p lemonfiber --test architecture -- every_value_in_a_command >> raw.log 2>&1
+          grep -hE '^test .*FAILED$|^error' raw.log
+          for one in \
+            shell::tests::a_posix_shell_is_handed_each_value_whole \
+            shell::tests::powershell_is_handed_each_value_whole \
+            shell::tests::the_command_prompt_is_handed_only_what_double_quotes_hold \
+            shell::tests::a_windows_line_is_safe_in_both_of_its_shells \
+            shell::tests::a_line_for_an_unknown_machine_is_safe_in_every_shell \
+            shell::tests::a_word_with_no_safe_form_is_shown_beside_the_command \
+            app::engine::stopping::tests::every_form_named_is_one_word_of_the_command \
+            app::accepted::tests::each_warning_that_could_be_answered_has_a_command_of_its_own \
+            asking::run::tests::allowances::a_persons_name_is_one_word_of_the_command_that_changes_theirs \
+            plugin::granted::tests::a_plugin_and_a_secret_are_each_one_word_of_the_command \
+            doctor::proved::tests::a_plugins_id_is_one_word_of_the_command_that_proves_it \
+            settings::tests::typing::a_service_and_a_setting_are_each_one_word_of_the_command \
+            self_update::upgrading::tests::a_version_is_never_read_by_the_shell \
+            render::marked::tests::a_services_id_is_one_word_of_the_command_that_stops_it \
+            render::trace::tests::following::a_title_is_one_word_of_the_command \
+            render::stack::tests::a_command_shown_keeps_an_argument_holding_a_space_whole \
+            every_value_in_a_command_is_one_word::a_value_in_a_command_is_a_constant_or_written_as_a_word
+          do seen raw.log "$one"; done
+          git checkout HEAD -- crates
+          exit $bad
