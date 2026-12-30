@@ -118,6 +118,79 @@ async fn naming_a_service_asks_that_client_alone() {
     assert_eq!(names, vec![torrent::CARRIED]);
 }
 
+/// What a stop of `services` is told it interrupts, by name, where a plugin of somebody
+/// else's joining `joins` is carrying a download.
+async fn interrupted_beside_theirs(tag: &str, joins: &[&str], services: &[&str]) -> Vec<String> {
+    let env = env_without_password(tag);
+    let settings = Settings {
+        protocols: Protocols::both(),
+        env_file: Some(env.to_path_buf()),
+        ..Settings::default()
+    };
+    let answering = Fake::by_path(vec![torrent::transfers(&[torrent::carrying()])]);
+    let ctx = torrent::reaching_theirs(
+        a_context()
+            .settings(settings)
+            .build()
+            .with_patience(Duration::ZERO)
+            .with_http(answering as Arc<dyn Http>),
+        joins,
+    );
+
+    let read = crate::app::dispatch(
+        crate::app::Command::InFlight {
+            forms: Vec::new(),
+            services: named(services),
+        },
+        &ctx,
+    )
+    .await;
+    match read {
+        Ok(crate::app::Outcome::InFlight(report)) => report
+            .downloads
+            .into_iter()
+            .map(|download| download.name)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// A plugin's own service is asked by its id, the client and the adapter in front of it
+/// alike, as the reading of its removal names them.
+#[tokio::test]
+async fn naming_a_plugins_own_service_names_what_it_is_carrying() {
+    for service in [torrent::THEIR_CLIENT, torrent::THEIRS.adapter] {
+        let found = interrupted_beside_theirs("in-flight-theirs", &["dl"], &[service]).await;
+
+        assert_eq!(found, vec![torrent::CARRIED], "{service}");
+    }
+}
+
+/// A plugin naming only forms the stack no longer declares joins no plan, and a stop of its
+/// services by name reaches them all the same.
+#[tokio::test]
+async fn a_plugin_whose_forms_are_gone_still_names_what_it_is_carrying() {
+    let found = interrupted_beside_theirs(
+        "in-flight-formless",
+        &["long-gone"],
+        &[torrent::THEIR_CLIENT],
+    )
+    .await;
+
+    assert_eq!(found, vec![torrent::CARRIED]);
+}
+
+/// A stop of the whole stack activates no profile of a plugin whose forms are gone, so
+/// it interrupts nothing there.
+#[tokio::test]
+async fn a_stop_of_everything_names_nothing_of_a_plugin_whose_forms_are_gone() {
+    let joining = interrupted_beside_theirs("in-flight-whole", &["dl"], &[]).await;
+    let formless = interrupted_beside_theirs("in-flight-whole-formless", &["long-gone"], &[]).await;
+
+    assert_eq!(joining, vec![torrent::CARRIED]);
+    assert!(formless.is_empty(), "{formless:?}");
+}
+
 /// Naming services none of which downloads asks nothing at all, as a form holding no
 /// client does.
 #[tokio::test]

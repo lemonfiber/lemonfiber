@@ -35,6 +35,17 @@
       }
     },
     {
+      "name": "agree_start_over",
+      "type": {
+        "default": null,
+        "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs names one that does.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    {
       "name": "offer",
       "type": {
         "default": null,

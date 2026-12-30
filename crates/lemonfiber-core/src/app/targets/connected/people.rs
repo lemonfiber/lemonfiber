@@ -15,6 +15,10 @@ use crate::ports::service::Member;
 pub(super) const THERE_BEFORE: &str =
     "this person had an account on that media server before lemonfiber, so it was left as it is";
 
+/// Said of an act that would make somebody an administrator there.
+pub(super) const NO_ADMINISTRATOR: &str =
+    "lemonfiber makes nobody an administrator of a media server it does not run";
+
 /// Which account an act is on, as every act on one names it.
 #[derive(Deserialize)]
 struct On {
@@ -37,6 +41,13 @@ impl Ledger {
             "claim" => {
                 let asked: source::claim::Asked = posted(call.asked)?;
                 self.one_of_ours(&|one| one.name == asked.name)
+            }
+            "reset" => {
+                let asked: source::reset::Asked = posted(call.asked)?;
+                if asked.owed {
+                    return Err(NO_ADMINISTRATOR.to_owned());
+                }
+                self.one_of_ours(&|one| one.id == asked.id)
             }
             _ => {
                 let on: On = posted(call.asked)?;

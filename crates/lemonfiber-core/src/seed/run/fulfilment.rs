@@ -215,7 +215,8 @@ async fn handed(
 
 /// Why a curator is handed to no request service in a stack without the request gate.
 const UNGATED: &str = "the request service reaches a curator only through the request gate, \
-                       and the stack runs none";
+                       and the stack runs none, so nothing the household asks for is sent on \
+                       to it";
 
 /// Hand the request service `wanted` as they are, each fetching at what its curator holds
 /// as `fetchable` says.

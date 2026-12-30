@@ -64,9 +64,12 @@ pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations 
                     name: member.name.clone(),
                     issued: offer.offered.seconds(),
                     lapses: offer.lapses.seconds(),
+                    sealed: None,
+                    code: false,
                 })
             })
             .collect(),
+        least: None,
     }
 }
 

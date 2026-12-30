@@ -228,6 +228,18 @@ pub trait Approving: Send + Sync {
     /// refuses.
     async fn decide(&self, request: i64, approve: bool) -> Result<(), Failure>;
 
+    /// What [`Approving::hold_requests`] would take from this member now, read and nothing
+    /// written.
+    ///
+    /// Nothing for an owner, for a member already held back and for an account this service
+    /// does not hold.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the service is unreachable or refuses, and
+    /// [`Failure::Unsupported`] where it cannot say.
+    async fn may_ask(&self, id: &str) -> Result<Holding, Failure>;
+
     /// Take away what lets this member ask for anything at all, and answer with what
     /// was taken.
     ///

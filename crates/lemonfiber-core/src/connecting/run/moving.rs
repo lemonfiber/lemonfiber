@@ -5,10 +5,12 @@ use super::{given, proved, reached, standing, started, Candidate};
 use crate::app::targets::connected::{recorded, Connected, Server};
 use crate::app::{record, Connecting, Ctx};
 use crate::config::paths::CONNECTED;
+use crate::connecting::address::Address;
 use crate::connecting::refusing;
-use crate::error::Problem;
+use crate::error::{Diagnose as _, Problem};
 use crate::line::Line;
 use crate::model::{ConnectionReport, ConnectionStanding};
+use crate::ports::docker::Lifecycle;
 
 /// Prove the connected server at the address in `asked`, and reach it there from now on
 /// where the operator agreed.
@@ -28,6 +30,9 @@ pub(super) async fn moved(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionRep
             &connected.server.name,
             given.address.as_str(),
         )));
+    }
+    if proved.this_machine.is_some() && answers_here(ctx, &given.address).await? {
+        return Err(Box::new(refusing::through_here(given.address.as_str())));
     }
     let next = Connected {
         address: given.address.as_str().to_owned(),
@@ -68,6 +73,21 @@ pub(super) async fn moved(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionRep
         return Err(why);
     }
     Ok(standing(&next))
+}
+
+/// Whether a container of this stack is what answers at the port of `address` on this machine.
+async fn answers_here(ctx: &Ctx, address: &Address) -> Result<bool, Box<Problem>> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|failure| Box::new(failure.problem()))?;
+    Ok(containers
+        .iter()
+        .filter(|one| one.lifecycle == Lifecycle::Running)
+        .flat_map(|one| &one.published)
+        .any(|one| Some(one.port) == address.port()))
 }
 
 /// Where the server is written down as `connected` says, and nothing else of the record

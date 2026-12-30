@@ -89,6 +89,21 @@
     "status": 400,
     "description": "Said where what was given is no path a server could know a folder under."
   },
+  "CONNECT-27": {
+    "name": "START_OVER_UNAGREED",
+    "status": 409,
+    "description": "Said where the request service starts over and that was not agreed to."
+  },
+  "CONNECT-28": {
+    "name": "NOTHING_STARTS_OVER",
+    "status": 400,
+    "description": "Said where a start over was agreed to and nothing starts over."
+  },
+  "CONNECT-29": {
+    "name": "NOT_STARTED_OVER",
+    "status": 409,
+    "description": "Said where the request service could not be backed up, emptied or started again."
+  },
   "CONNECT-3": {
     "name": "UNREACHED",
     "status": 409,

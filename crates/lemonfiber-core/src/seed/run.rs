@@ -15,6 +15,7 @@ use crate::listener::Drawing;
 mod again;
 mod aggregators;
 mod applications;
+mod arriving;
 mod automating;
 mod baseline;
 mod clients;
@@ -347,6 +348,7 @@ async fn seed_requests(
     taken_back::note_held(ctx, services, fillers, baseline).await;
     let mut wirings = seed_fulfilment_targets(ctx, services, fillers).await;
     wirings.extend(taken_back::seed_taken_back(ctx, services, fillers, baseline).await);
+    wirings.extend(arriving::seed_arrivals(ctx, fillers).await);
     wirings
 }
 

@@ -99,6 +99,7 @@ const fn standing(state: &crate::seed::State) -> Option<&'static str> {
         State::Unmatched { .. } => Some("unmatched"),
         State::NotGranted { .. } => Some("not granted"),
         State::LeftToOperator { .. } => Some("left to you"),
+        State::LeftOff { .. } => Some("left off"),
         State::Restarted { left: Some(_), .. } => Some("left as it is"),
         _ => None,
     }
