@@ -129,6 +129,8 @@ struct Fake {
     /// Absent by default, which is a household nobody has signed into the request
     /// service — the state the cases about joining and naming are written against.
     account: Option<&'static str>,
+    /// What a member may ask for, as the request service answers it.
+    may_ask: Answer,
     /// What taking a member's asking away answers, and what giving it back answers.
     holding: (Answer, Answer),
     /// What the request service's own record of a title answers, where a case names one.
@@ -162,6 +164,7 @@ impl Default for Fake {
             library: request_service::answered(&Vec::<FoundItem>::new()),
             asking: request_service::refusing(),
             account: None,
+            may_ask: request_service::answered(&Holding { taken: 32 }),
             holding: (
                 request_service::answered(&Holding { taken: 32 }),
                 request_service::taken(),
@@ -222,15 +225,22 @@ impl Fake {
                     request_service::intake("left"),
                     request_service::answered(&counts()),
                 ),
+                (request_service::intake("may_ask"), self.may_ask.clone()),
                 (
                     request_service::intake("hold_requests"),
                     self.holding.0.clone(),
                 ),
             ]),
-            None => routes.push((
-                request_service::intake("member_for"),
-                request_service::answered(&None::<String>),
-            )),
+            None => routes.extend([
+                (
+                    request_service::intake("member_for"),
+                    request_service::answered(&None::<String>),
+                ),
+                (
+                    request_service::intake("may_ask"),
+                    request_service::answered(&Holding { taken: 0 }),
+                ),
+            ]),
         }
         routes.push((
             request_service::intake("release_requests"),
@@ -252,6 +262,8 @@ fn account(name: &str, claimed: bool) -> Member {
         id: format!("id-{}", name.to_lowercase()),
         name: name.to_owned(),
         claimed,
+        tells_password: true,
+        last_signed_in: None,
         access: Access {
             every_library: true,
             ..Access::default()

@@ -151,7 +151,7 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         return unproven(held, UNWRITTEN);
     }
     let fingerprint = TokenHash::of(key);
-    if decline.hold(&minted, &pins).await.is_err() {
+    if decline.hold(&minted, &pins, None).await.is_err() {
         let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNWRITTEN).await;
         return unproven(held, why);
     }
@@ -197,7 +197,7 @@ async fn put_back(
     minted: &str,
     why: &'static str,
 ) -> &'static str {
-    let _ = decline.hold(old, pins).await;
+    let _ = decline.hold(old, pins, None).await;
     if !holds(decline.as_ref(), &TokenHash::of(old)).await {
         return EITHER;
     }

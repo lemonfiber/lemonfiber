@@ -4,6 +4,7 @@
 use base64::Engine as _;
 use lemonfiber_core::companion::served::Served;
 use lemonfiber_error::codes::serve::NOT_SERVING;
+use lemonfiber_testing::torrent;
 
 use crate::door::{
     chosen, housed, keeping, keeping_at, offered_from, offering, session, surface, Chance,
@@ -77,6 +78,38 @@ async fn what_a_stop_would_interrupt_is_answered_as_the_command_renders_it() {
     )
     .await;
     assert_eq!(seen, rendered.map(|body| (StatusCode::OK, body)));
+}
+
+/// What removing a plugin interrupts is answered by the id of its own service, whatever
+/// forms it joins: one of the stack's, or one the stack no longer declares.
+#[tokio::test]
+async fn what_a_plugins_own_service_is_carrying_is_answered_by_its_id() {
+    for forms in ["dl", "long-gone"] {
+        let at = Scratch::new(&format!("machine-in-flight-{forms}"));
+        let settings = Settings {
+            protocols: lemonfiber_core::config::Protocols::both(),
+            env_file: Some(at.join(".env")),
+            ..Settings::default()
+        };
+        let answering = lemonfiber_fixtures::http::Fake::by_path(vec![torrent::transfers(&[
+            torrent::carrying(),
+        ])]);
+        let ctx = torrent::reaching_theirs(
+            lemonfiber_testing::a_context()
+                .settings(settings)
+                .build()
+                .with_patience(std::time::Duration::ZERO)
+                .with_http(answering),
+            &[forms],
+        );
+        let path = format!("/api/in-flight?services={}", torrent::THEIR_CLIENT);
+        let names = asked(ctx, &path)
+            .await
+            .filter(|(status, _)| *status == StatusCode::OK)
+            .and_then(|(_, body)| serde_json::from_str::<serde_json::Value>(&body).ok())
+            .and_then(|read| read.pointer("/data/downloads/0/name").cloned());
+        assert_eq!(names, Some(torrent::CARRIED.into()), "{forms}");
+    }
 }
 
 /// A parameter the stop does not name is refused rather than dropped.

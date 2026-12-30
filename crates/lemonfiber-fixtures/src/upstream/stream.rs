@@ -1,7 +1,7 @@
 //! The upstream as a stream guard.
 
 use async_trait::async_trait;
-use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented};
+use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented, Tried};
 
 use super::media::declared;
 use super::Upstream;
@@ -15,6 +15,7 @@ pub fn guarded() -> Guarded {
         adapter: Some("http://media-adapter:8080".to_owned()),
         proxy: "10.80.96.3".to_owned(),
         pass: "http://10.80.96.1:9000/pass".to_owned(),
+        kept_out: vec!["ef".repeat(32)],
     }
 }
 
@@ -33,5 +34,15 @@ impl Guarding for Upstream {
         Ok(Presented {
             fingerprint: "ab".repeat(32),
         })
+    }
+    async fn tried(&self) -> Result<Vec<Tried>, Failure> {
+        self.tell("tried".to_owned());
+        Ok(vec![Tried {
+            key: "ef".repeat(32),
+            from: "192.168.1.20".to_owned(),
+            first: 1_799_000_000,
+            last: 1_799_000_060,
+            times: 3,
+        }])
     }
 }
