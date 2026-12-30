@@ -18,7 +18,7 @@ use crate::ports::service::{Allowed, Member};
 ///
 /// That it is being made is written down before the call that makes it. Where the answer to
 /// that call never comes, the account may be there all the same, and what is written down is
-/// what has the next reading of the household find it.
+/// what has the operator told of it.
 pub(super) async fn made(
     ctx: &Ctx,
     server: &dyn source::Fills,
@@ -56,7 +56,7 @@ impl Left {
 }
 
 /// Make an account called `name`, holding `password` where one is given: written down before the
-/// call that makes it, so one whose answer never comes is found again.
+/// call that makes it, so the operator is told of one whose answer never comes.
 ///
 /// # Errors
 ///
@@ -102,9 +102,10 @@ async fn readied(
 }
 
 /// What is said where the media server did not say that it made an account called `name`: the
-/// refusal, once the account is looked for and taken back where it was made all the same.
+/// refusal, and that the account may be there all the same unless the household holds none.
 ///
-/// Where that cannot be told, what was written down stays, and the refusal says so.
+/// One found by that name is not taken back: nothing says that this run made it, and somebody may
+/// have made it by hand. What was written down stays then, so it is named to the operator.
 async fn unanswered(
     ctx: &Ctx,
     server: &dyn source::Fills,
@@ -113,24 +114,22 @@ async fn unanswered(
     left: Left,
 ) -> crate::error::Problem {
     let asked = name.to_lowercase();
-    let found = server.household().await.map(|household| {
+    let gone = server.household().await.is_ok_and(|household| {
         household
-            .into_iter()
-            .find(|member| member.name.to_lowercase() == asked)
+            .iter()
+            .all(|member| member.name.to_lowercase() != asked)
     });
-    let gone = match found {
-        Ok(None) => true,
-        Ok(Some(member)) => server.withdraw(&member.id).await.is_ok(),
-        Err(_) => false,
-    };
     if gone && offering::making(ctx, name, false).is_ok() {
         return refusal;
     }
-    refusal.or_try(crate::error::Remedy::new(format!(
-        "An account called {name} may have been made all the same. {} Invite {name} again, or \
-         remove it in the media server's own settings",
+    refusal.or_try(
+        crate::error::Remedy::new(format!(
+        "An account called {name} may have been made all the same. {} Give its person a way in, \
+         or remove it in the media server's own settings",
         left.said()
-    )))
+    ))
+        .with_detail(crate::commands::reissue(name)),
+    )
 }
 
 /// Take back an account a refused offer made, saying so on the refusal.

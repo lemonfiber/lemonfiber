@@ -101,6 +101,9 @@ pub(super) async fn going(
                 InvitationStanding::Made
             };
             match stands(ctx, &member.id).await {
+                Stands::In if held.offers.cut_off(member) => {
+                    return Err(Box::new(not_told(&member.name)));
+                }
                 Stands::In if !member.claimed => again,
                 Stands::In => return Ok(Going::Joined(member.clone())),
                 Stands::OnlyInvited if member.last_seen.is_some() => again,

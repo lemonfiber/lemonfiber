@@ -129,27 +129,31 @@ async fn an_address_that_only_sends_browsers_on_is_not_handed_out() {
     assert!(media::asked(&sent, "invite").is_empty());
 }
 
-/// Where the media server never says whether it made the account, it is looked for and taken
-/// back, and where it cannot be looked for it stays on record until it can.
+/// Where the media server does not say that it made the account, one found by that name is left as
+/// it is: somebody may have made it by hand. It stays on record as being made, and the operator is
+/// told what settles it. Where the household holds none, nothing is left on record.
 #[tokio::test]
-async fn an_account_whose_making_was_never_answered_is_not_left_behind() {
-    for (tag, household, withdrawn, still_noted) in [
+async fn an_account_found_after_a_making_without_an_answer_is_named_and_never_removed() {
+    let nobody: [lemonfiber_core::ports::service::Member; 0] = [];
+    let none = || media::answered(&nobody);
+    let hers = || media::answered(&[media::member("9", "Ana", false)]);
+    for (tag, before, answer, after, named) in [
+        ("late-found", none(), Answer::Late, hers(), true),
+        ("late-unread", none(), Answer::Late, Answer::Silent, true),
+        ("late-unmade", none(), Answer::Late, none(), false),
+        ("refused-found", none(), media::refusing(), hers(), true),
         (
-            "quiet-found",
-            media::answered(&[media::member("9", "ana", false)]),
-            1,
-            false,
+            "unread-found",
+            Answer::Silent,
+            media::refusing(),
+            hers(),
+            true,
         ),
-        ("quiet-unread", Answer::Silent, 0, true),
     ] {
         let env = recorded_admin(tag);
-        let nobody: [lemonfiber_core::ports::service::Member; 0] = [];
         let mut routes = vec![
-            (
-                media::identity("household"),
-                vec![media::answered(&nobody), household],
-            ),
-            (media::identity("invite"), vec![Answer::Silent]),
+            (media::identity("household"), vec![before, after]),
+            (media::identity("invite"), vec![answer]),
         ];
         routes.extend(media::household(
             &[],
@@ -183,14 +187,19 @@ async fn an_account_whose_making_was_never_answered_is_not_left_behind() {
             std::fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
         let _ = std::fs::remove_dir_all(env.parent().unwrap_or(Path::new("/")));
 
-        assert!(said.is_err(), "{tag}");
-        assert_eq!(
-            media::asked_about(&http.requests(), "withdraw").len(),
-            withdrawn,
+        let told = said.err().is_some_and(|problem| {
+            problem
+                .remedies
+                .iter()
+                .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber reissue ana"))
+        });
+        assert_eq!(told, named, "{tag}");
+        assert!(
+            media::asked_about(&http.requests(), "withdraw").is_empty(),
             "{tag}"
         );
         let noted = serde_json::from_str::<serde_json::Value>(&kept)
             .is_ok_and(|record| record.pointer("/making/ana").is_some());
-        assert_eq!(noted, still_noted, "{kept}");
+        assert_eq!(noted, named, "{tag}: {kept}");
     }
 }

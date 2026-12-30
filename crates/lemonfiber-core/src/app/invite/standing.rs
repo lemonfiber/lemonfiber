@@ -8,9 +8,7 @@
 
 use crate::accesses::judging::judged;
 use crate::app::Ctx;
-use crate::invitation::{
-    offered, on_record, on_record_beside, run_out, Offered, Offers, Spent, HOURS_TO_CLAIM,
-};
+use crate::invitation::{offered, on_record, run_out, Offered, Offers, Spent, HOURS_TO_CLAIM};
 use crate::ports::service::Member;
 
 /// The account this invitation is for, where the household already holds one.
@@ -73,7 +71,6 @@ pub(crate) async fn held(
             offers,
         });
     };
-    let offers = on_record_beside(ctx, &household)?;
     let judged = judged(ctx, server, household, &offers).await;
     let waiting = offered(&judged, &offers);
     // A declined invitation is kept until the operator acts on it, so the sweep goes

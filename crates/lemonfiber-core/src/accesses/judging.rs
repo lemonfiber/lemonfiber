@@ -21,7 +21,8 @@ pub(crate) enum Stand {
     Out,
     /// Offered, and got in to with its one-time code, no password being chosen since.
     Code,
-    /// Offered, and whether somebody took it up could not be told.
+    /// Offered, and whether somebody took it up could not be told; or of the name of an account
+    /// that was being made when a run was cut off, and whether it is that one could not be.
     Unsure,
     /// Somebody's own, with when and how they chose its password where that is known.
     Theirs(Option<Chosen>),
@@ -213,7 +214,10 @@ fn stand(
         return if opens(account, access) {
             Stand::Open
         } else {
-            Stand::Theirs(access.and_then(chosen_since_reset))
+            match access.and_then(chosen_since_reset) {
+                None if offers.cut_off(account) => Stand::Unsure,
+                chosen => Stand::Theirs(chosen),
+            }
         };
     };
     if offer.unfinished {

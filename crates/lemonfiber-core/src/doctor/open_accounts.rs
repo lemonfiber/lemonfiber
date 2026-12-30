@@ -76,7 +76,7 @@ async fn found(ctx: &Ctx) -> Vec<(String, Verdict)> {
             Remedy::new("Check the media server is running").with_detail("lemonfiber status"),
         ));
     };
-    let offers = match invitation::on_record_beside(ctx, &accounts) {
+    let offers = match invitation::on_record(ctx) {
         Ok(offers) => offers,
         Err(problem) => return whole(unread(&problem)),
     };
@@ -102,6 +102,7 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
     let mut found = Vec::new();
     let mut unsure = Vec::new();
     let mut invited = true;
+    let mut cut_off = None;
     for account in judged.accounts.iter().filter(|one| !one.access.disabled) {
         let entry = way_in(account, judged, offers.get(&account.id), now);
         let tried = entry
@@ -114,14 +115,23 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
                 found.push((check, Verdict::Warn(open(account, &said))));
             }
             Some(WayIn::NotKnown) => {
-                invited &= offers.contains_key(&account.id);
+                if offers.cut_off(account) {
+                    cut_off = cut_off.or(Some(account.name.as_str()));
+                } else {
+                    invited &= offers.contains_key(&account.id);
+                }
                 unsure.push(format!("{}: {said}", account.name));
             }
             _ => {}
         }
     }
     if !unsure.is_empty() {
-        let remedy = if invited {
+        let remedy = if let Some(name) = cut_off {
+            Remedy::new(format!(
+                "Give {name}'s person a way in, or remove the account at the media server"
+            ))
+            .with_detail(crate::commands::reissue(name))
+        } else if invited {
             Remedy::new("Check the media server and the decline service are running")
                 .with_detail("lemonfiber status")
         } else {

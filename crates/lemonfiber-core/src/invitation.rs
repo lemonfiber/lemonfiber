@@ -122,22 +122,18 @@ impl std::ops::DerefMut for Offers {
 }
 
 impl Offers {
-    /// These, with each account of `household` that was being made when a run was cut off as
-    /// an offer that is unfinished: the media server made it, and nobody was handed anything
-    /// that opens it. One it holds no account for by that name is left, because the media
-    /// server may be about to make it.
+    /// Whether `account` has the name of one that was being made when a run was cut off, and
+    /// nothing says whose it is: no offer is on record of it, and nobody has been in it.
+    ///
+    /// The name is all there is to go by, and somebody may have made an account under it at the
+    /// media server since. So it is no offer of this program's: it is said to the operator, it
+    /// never runs out, and nothing is taken back or refused for it.
     #[must_use]
-    pub(crate) fn found_made(mut self, household: &[Member]) -> Self {
-        let named = |member: &Member| member.name.to_lowercase();
-        for member in household {
-            let Some(began) = self.making.remove(&named(member)) else {
-                continue;
-            };
-            self.out
-                .entry(member.id.clone())
-                .or_insert_with(|| Offer::begun(began));
-        }
-        self
+    pub(crate) fn cut_off(&self, account: &Member) -> bool {
+        self.making.contains_key(&account.name.to_lowercase())
+            && !self.out.contains_key(&account.id)
+            && account.last_seen.is_none()
+            && account.last_signed_in.is_none()
     }
 }
 
@@ -149,29 +145,6 @@ impl Offers {
 /// is taken back or called open on it.
 pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::error::Problem>> {
     crate::app::record::read(crate::app::targets::beside_env(ctx, RECORD).as_deref())
-}
-
-/// Every offer on record beside `household`, with each account that was being made when a run
-/// was cut off written down as an offer that is unfinished. A rehearsal writes nothing.
-///
-/// # Errors
-///
-/// Where the record cannot be read, or what was found cannot be written down.
-pub(crate) fn on_record_beside(
-    ctx: &crate::app::Ctx,
-    household: &[Member],
-) -> Result<Offers, Box<crate::error::Problem>> {
-    let offers = on_record(ctx)?;
-    if offers.making.is_empty() {
-        return Ok(offers);
-    }
-    let found = offers.clone().found_made(household);
-    if found != offers && !ctx.dry_run {
-        crate::app::record::changed(ctx, RECORD, &mut |held: &mut Offers| {
-            *held = std::mem::take(held).found_made(household);
-        })?;
-    }
-    Ok(found)
 }
 
 /// One offer, as this program recorded making it.
@@ -310,6 +283,9 @@ pub(crate) struct Seen<'a> {
 /// **In doubt an offer stays**, because one lost is an account left open that nothing takes
 /// back. So one recorded or changed since `seen` was read stays, and so does one recorded a
 /// moment before, whose account may not be as it was offered yet.
+///
+/// The note that an account was being made goes too, once the media server had the time to make
+/// it and holds none under that name, or one somebody has been in.
 pub(crate) fn closed(offers: &mut Offers, seen: &Seen<'_>, now: Instant) {
     offers.retain(|id, offer| {
         let as_seen = seen.offers.get(id) == Some(offer);
@@ -317,6 +293,15 @@ pub(crate) fn closed(offers: &mut Offers, seen: &Seen<'_>, now: Instant) {
         let still_out = |held: &Member| &held.id == id && (!held.claimed || lapsed(offer, now));
         !as_seen || settling || seen.household.iter().any(still_out)
     });
+    let unknown: Vec<String> = seen
+        .household
+        .iter()
+        .filter(|account| offers.cut_off(account))
+        .map(|account| account.name.to_lowercase())
+        .collect();
+    offers
+        .making
+        .retain(|name, began| now < began.later(SECONDS_TO_SETTLE) || unknown.contains(name));
 }
 
 /// Whether this account's offer ran out while it was still out.

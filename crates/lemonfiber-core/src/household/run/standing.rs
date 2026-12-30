@@ -53,7 +53,7 @@ pub(super) async fn invitations(
         .filter(|one| one.at.is_none())
         .map(|one| one.member.id.clone())
         .collect();
-    findings.extend(untold(judged));
+    findings.extend(untold(judged, offers));
     let declined = declined(ctx, server, (accounts, offers), findings).await;
     let removed = crate::app::invite::declining::removed_at_lapse(ctx, offers).await;
     close_taken_up(ctx, judged, offers, &removed);
@@ -127,11 +127,12 @@ fn listed_as_removed(accounts: &[Member], removed: BTreeMap<String, String>) -> 
 
 /// Said of the accounts whose invitation somebody may have taken up, where that could not be
 /// told.
-fn untold(judged: &Judged) -> Option<String> {
+fn untold(judged: &Judged, offers: &Offers) -> Option<String> {
     let names: Vec<&str> = judged
         .accounts
         .iter()
         .filter(|account| judged.stands.get(&account.id) == Some(&Stand::Unsure))
+        .filter(|account| offers.contains_key(&account.id))
         .map(|account| account.name.as_str())
         .collect();
     (!names.is_empty()).then(|| {
