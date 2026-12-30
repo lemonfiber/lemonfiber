@@ -371,12 +371,25 @@ codes! {
         status: 409,
         since: "0.20.0",
         meaning: "The network of this VPN guard is not closed from its first moment, but once \
-            the guard has closed it itself. Each service inside it is held back until then, so \
-            nothing goes past the tunnel. What is missing is the second lock, which holds even \
-            where the first would fail.",
+            the guard has closed it itself. Each service lemonfiber runs inside it is held back \
+            until then, so none of them goes past the tunnel. A container you put in that network \
+            yourself is not, and can reach the internet past the VPN until then.",
         remedy: "Nothing has to be done. An engine or a kernel that takes the second lock, or a \
             guard whose plugin names where it reads its last rules, adds it at the next \
             lemonfiber up.",
+        household: fault,
+    }
+    /// Raised where a resolver on this machine answers what a VPN guard's network can ask it.
+    GUARD_OVERHEARD = "STACK-32" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "While a VPN guard starts, nothing in its network reaches beyond this machine, but \
+            the machine itself can be reached. A resolver that runs on it, such as Pi-hole, answers \
+            there and asks the names on outside the VPN. The services lemonfiber runs in that \
+            network start only after the guard has closed it, so none of them asks it anything.",
+        remedy: "Nothing has to be done for the services lemonfiber runs. If you put a container of \
+            your own in that network, start it only once the guard is healthy.",
         household: fault,
     }
 }

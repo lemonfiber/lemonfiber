@@ -4,7 +4,7 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::{Asked, GuardedCheck};
 use crate::doctor::{Category, Check, Verdict};
-use crate::error::codes::stack::{GUARD_ALONE, GUARD_AWAITED};
+use crate::error::codes::stack::{GUARD_ALONE, GUARD_AWAITED, GUARD_OVERHEARD};
 use crate::fence::lasting::{Lifts, LIFTS_HELD};
 use crate::ports::docker::{Health, Lifecycle};
 
@@ -117,7 +117,7 @@ async fn a_guard_that_is_not_closed_from_its_first_moment_is_a_warning() {
 /// What the check of the guards finds on a machine whose guard reads its last rules from a
 /// file and is closed over both families, with what runs inside it where `sheltered` and nothing
 /// otherwise.
-async fn closed(name: &str, sheltered: bool) -> Option<Verdict> {
+async fn closed(name: &str, sheltered: bool, asked: Asked) -> Option<Verdict> {
     let ctx = crate::test_support::egress::sheltering(name, client(Lifecycle::Running));
     let mut manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     if !sheltered {
@@ -146,14 +146,51 @@ async fn closed(name: &str, sheltered: bool) -> Option<Verdict> {
         serde_json::to_string(&shown).ok()?,
     )
     .ok()?;
-    let check = GuardedCheck::new(ctx, manifest, Asked::Closed);
+    let check = GuardedCheck::new(ctx, manifest, asked);
     Some(check.run().await.pop()?.verdict)
 }
 
 #[tokio::test]
 async fn a_guard_closed_from_its_first_moment_passes_and_one_with_nothing_inside_is_skipped() {
-    let passed = closed("guarded-closed", true).await;
+    let passed = closed("guarded-closed", true, Asked::Closed).await;
     assert!(matches!(passed, Some(Verdict::Pass { .. })), "{passed:?}");
-    let empty = closed("guarded-empty", false).await;
-    assert!(matches!(empty, Some(Verdict::Skipped { .. })), "{empty:?}");
+    for asked in [Asked::Closed, Asked::Names] {
+        let empty = closed(&format!("guarded-empty-{asked:?}"), false, asked).await;
+        assert!(matches!(empty, Some(Verdict::Skipped { .. })), "{empty:?}");
+    }
+}
+
+/// What the check of the resolvers on this machine finds, where the fence image exits with
+/// `exit` having written `said`.
+async fn overheard(name: &str, exit: i64, said: &str) -> Option<Verdict> {
+    let program = lemonfiber_fixtures::proving::Proving::exiting(exit, said);
+    let ctx = crate::test_support::egress::sheltering(name, client(Lifecycle::Running))
+        .with_program(program);
+    let directory = crate::app::project::directory(&ctx)?;
+    std::fs::create_dir_all(&directory).ok()?;
+    let here = crate::fence::addresses(&["192.168.1.5".parse().ok()?]);
+    std::fs::write(directory.join(crate::fence::HELD), here).ok()?;
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    let check = GuardedCheck::new(ctx, manifest, Asked::Names);
+    Some(check.run().await.pop()?.verdict)
+}
+
+#[tokio::test]
+async fn a_resolver_on_this_machine_is_said_with_where_it_answers_and_whose_network_it_is() {
+    let verdict = overheard("overheard-warned", 0, "192.168.1.5\n").await;
+    let Some(Verdict::Warn(problem)) = verdict else {
+        unreachable!("a resolver answers here, and yet {verdict:?}");
+    };
+    assert_eq!(problem.code, GUARD_OVERHEARD);
+    for word in ["192.168.1.5", "gluetun", "outside the VPN"] {
+        assert!(problem.summary.contains(word), "{problem:?}");
+    }
+
+    let none = overheard("overheard-none", 0, "").await;
+    assert!(matches!(none, Some(Verdict::Pass { .. })), "{none:?}");
+    let unknown = overheard("overheard-unknown", 1, "").await;
+    assert!(
+        matches!(unknown, Some(Verdict::Unverified { .. })),
+        "{unknown:?}"
+    );
 }

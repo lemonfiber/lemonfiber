@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use lemonfiber_manifest::container::is_target;
 
 use super::{literal, Unit};
-use crate::fence::lasting::{source, Lifts};
+use crate::fence::lasting::{source, Lifts, RESOLVING};
 use crate::topology::Placed;
 
 /// Where `unit`'s image reads its last rules, where it is a guard that names a file lemonfiber
@@ -28,6 +28,16 @@ pub(in crate::project) fn lifts(
     } else {
         Lifts::default()
     }
+}
+
+/// Where the engine passes the names asked in the network of `unit`, placed as `placed` says, on
+/// to: inside that network alone where it is a guard handed last rules, and wherever the engine
+/// does otherwise.
+pub(super) fn resolving(unit: &Unit<'_>, placed: &Placed) -> Vec<&'static str> {
+    (read_at(unit).is_some() && matches!(placed, Placed::On(_)))
+        .then_some(RESOLVING)
+        .into_iter()
+        .collect()
 }
 
 /// The mount of the last rules `unit` is handed, where it reads them from a file.

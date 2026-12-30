@@ -17,6 +17,11 @@ pub const LIFTS_HELD: &str = "fence.lifts";
 /// The directory beneath the project directory holding each set of last rules, by its digest.
 pub const DIRECTORY: &str = "last-rules";
 
+/// Where the engine passes a name it does not hold itself on to, for a guard handed last rules:
+/// to a resolver inside the guard's own network, where none answers before the guard runs one.
+/// Left to itself, the engine asks from the machine, past every rule of that network.
+pub const RESOLVING: &str = "127.0.0.1";
+
 /// The rule refusing the engine's own resolver, which is always the last.
 const REFUSING: [&str; 7] = ["-I", "OUTPUT", "1", "-d", "127.0.0.11", "-j", "DROP"];
 

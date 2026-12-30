@@ -124,6 +124,20 @@ fn a_guards_network_is_closed_only_over_what_its_last_rules_open_again() {
     }
 }
 
+/// Whatever the engine takes, a name asked in the network of a guard handed last rules is asked
+/// nowhere but inside it, and no other service's names are.
+#[test]
+fn a_name_asked_in_a_guards_network_is_passed_on_inside_it_alone() {
+    let asked = |project: &Project, id: &str| sequence(&entry(project, id), "dns");
+    for lifts in Lifts::every() {
+        let project = written(&reading(Some(RULES)), lifts);
+        assert_eq!(asked(&project, "gluetun"), ["127.0.0.1"]);
+        assert!(asked(&project, "client").is_empty());
+    }
+    let unnamed = written(&reading(None), Lifts::default());
+    assert!(asked(&unnamed, "gluetun").is_empty());
+}
+
 #[test]
 fn a_guard_that_names_no_such_file_is_never_closed_for_good() {
     let every = Lifts {

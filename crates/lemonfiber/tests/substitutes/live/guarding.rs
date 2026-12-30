@@ -21,6 +21,7 @@ use lemonfiber_core::doctor::vpn::TUNNEL_UP;
 use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core};
+use super::overhearing::Resolver;
 use super::{
     bridged, carried, container, declared, provider, providing, started, step, undone, waited,
     Asked, Substitution, TORRENT,
@@ -396,6 +397,17 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         minted.len() == 1,
         "{substitution:?}: the peer mints the one key it knows the guard by, not {minted:?}"
     );
+    let resolver = outward()
+        .ok_or_else(|| "this machine has no address of its own".to_owned())
+        .and_then(|outward| Resolver::listening(&outward));
+    assert!(
+        resolver.is_ok(),
+        "the resolver: {:?}",
+        resolver.as_ref().err()
+    );
+    let Ok(resolver) = resolver else {
+        return;
+    };
     let peer = Peer::started();
     assert!(peer.is_ok(), "the peer: {:?}", peer.as_ref().err());
     let Ok(peer) = peer else {
@@ -468,6 +480,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         &core,
         (&guard, &client),
         (&heard, &outward),
+        &resolver,
         closed == Ok(true),
     );
     assert!(

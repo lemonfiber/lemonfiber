@@ -1,13 +1,14 @@
 //! Whether each service running inside another's network is up, or still waits for that network
-//! to be closed; and whether the network of each VPN guard is closed from its first moment.
+//! to be closed; whether the network of each VPN guard is closed from its first moment; and
+//! whether something on this machine answers name lookups a container in there could ask it.
 
 use async_trait::async_trait;
 use lemonfiber_manifest::Manifest;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::project::{awaiting, guards_alone, guards_here};
+use crate::app::project::{awaiting, guards_alone, guards_here, resolvers_here};
 use crate::app::Ctx;
-use crate::error::codes::stack::{GUARD_ALONE, GUARD_AWAITED};
+use crate::error::codes::stack::{GUARD_ALONE, GUARD_AWAITED, GUARD_OVERHEARD};
 use crate::error::{Problem, Remedy};
 use crate::ports::docker::{Container, Lifecycle};
 
@@ -18,6 +19,8 @@ pub(crate) enum Asked {
     Awaited,
     /// Whether the network of each VPN guard is closed from its first moment.
     Closed,
+    /// Whether a resolver on this machine answers a container in the network of a VPN guard.
+    Names,
 }
 
 impl Asked {
@@ -32,6 +35,10 @@ impl Asked {
             Self::Closed => (
                 "services.guard-closed",
                 "VPN guards closed from their first moment",
+            ),
+            Self::Names => (
+                "services.guard-names",
+                "Names asked beside the VPN while a guard starts",
             ),
         }
     }
@@ -63,6 +70,7 @@ impl GuardedCheck {
         match self.asked {
             Asked::Awaited => self.awaited().await,
             Asked::Closed => self.closed().await,
+            Asked::Names => self.overheard().await,
         }
     }
 
@@ -108,21 +116,66 @@ impl GuardedCheck {
         Verdict::Fail(Problem::declared(GUARD_AWAITED, said.join(". ")))
     }
 
+    /// Each VPN guard a service runs inside the network of.
+    fn sheltering(&self) -> Vec<String> {
+        guards_here(&self.ctx, &self.manifest)
+            .into_iter()
+            .filter(|guard| !guard.inside.is_empty())
+            .map(|guard| guard.service)
+            .collect()
+    }
+
+    /// Whether something at this machine's own addresses answers name lookups, which a container
+    /// in the network of a guard can ask while the guard starts.
+    async fn overheard(&self) -> Verdict {
+        let guards = self.sheltering();
+        if guards.is_empty() {
+            return empty();
+        }
+        let answering = match resolvers_here(&self.ctx).await {
+            Ok(answering) => answering,
+            Err(why) => {
+                return Verdict::Unverified {
+                    reason: format!(
+                        "whether this machine answers name lookups is not known: {why}"
+                    ),
+                    remedy: Remedy::new("Start the stack, then check again"),
+                }
+            }
+        };
+        if answering.is_empty() {
+            return Verdict::Pass { note: None };
+        }
+        let at: Vec<String> = answering.iter().map(ToString::to_string).collect();
+        let guard = guards.join(" or ");
+        Verdict::Warn(Problem::declared(
+            GUARD_OVERHEARD,
+            format!(
+                "Something on this machine answers name lookups at {}. A container you put in the \
+                 network of {guard} yourself can have names asked through it, outside the VPN, for \
+                 as long as {guard} is starting",
+                at.join(" and ")
+            ),
+        ))
+    }
+
     /// Whether the network of each VPN guard is closed from its first moment.
     async fn closed(&self) -> Verdict {
-        if guards_here(&self.ctx, &self.manifest)
-            .iter()
-            .all(|guard| guard.inside.is_empty())
-        {
-            return Verdict::Skipped {
-                reason: "no service runs in the network of a VPN guard".to_owned(),
-            };
+        if self.sheltering().is_empty() {
+            return empty();
         }
         let alone = guards_alone(&self.ctx, &self.manifest).await;
         if alone.is_empty() {
             return Verdict::Pass { note: None };
         }
         Verdict::Warn(Problem::declared(GUARD_ALONE, alone.join(". ")))
+    }
+}
+
+/// What is found where no service runs inside a VPN guard's network.
+fn empty() -> Verdict {
+    Verdict::Skipped {
+        reason: "no service runs in the network of a VPN guard".to_owned(),
     }
 }
 

@@ -111,6 +111,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(left_behind),
         Box::new(guarded(crate::doctor::guarded::Asked::Awaited)),
         Box::new(guarded(crate::doctor::guarded::Asked::Closed)),
+        Box::new(guarded(crate::doctor::guarded::Asked::Names)),
         Box::new(left_over),
         Box::new(listening),
         Box::new(undelivered),

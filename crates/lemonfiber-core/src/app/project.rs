@@ -20,6 +20,7 @@ mod moving;
 mod naming;
 mod networking;
 pub(crate) mod outside;
+mod overhearing;
 pub(crate) mod passing;
 pub(crate) mod picturing;
 mod preparing;
@@ -74,6 +75,7 @@ pub(crate) use moving::{beneath as moved_beneath, moved};
 pub(crate) use networking::{
     ensured as networks_ensured, taken_down as networks_taken_down, Networking,
 };
+pub(crate) use overhearing::resolvers as resolvers_here;
 pub(crate) use passing::readied as pass_readied;
 pub(crate) use preparing::prepared;
 pub(crate) use profiled::last as last_profiles;

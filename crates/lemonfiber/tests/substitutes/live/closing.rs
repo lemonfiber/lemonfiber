@@ -16,6 +16,7 @@ use lemonfiber_core::fence::WAITING;
 use super::core::{Core, Ran};
 use super::guarding::{docker, Heard, ROUTED, TOOLS};
 use super::leaving::Leaving;
+use super::overhearing::{Resolver, ANSWERED, BENEATH};
 use super::{container, step, waited};
 
 /// How long the guard's own program is held up.
@@ -33,7 +34,8 @@ const CLOSED: &str = "services.guard-closed";
 /// The container asking from inside the guard's network.
 const ASKING: &str = "lemonfiber-arm-asking";
 
-/// What asks, again and again: a name of the engine's own resolver, a connection to this
+/// What asks, again and again: a name nobody asked before of the engine's own resolver, a
+/// connection to this
 /// machine at `$AT` on `$PORT`, and beside those, saying each time that it tries, an address
 /// far off at `$FAR` in each way a program has.
 const ASKS: &str = r#"while :; do
@@ -44,8 +46,43 @@ ping -c 1 -W 1 "$FAR" >/dev/null 2>&1
 done &
 while :; do
 nc -z -w 1 "$AT" "$PORT" && echo "connected $(date +%s)"
-nslookup -timeout=1 example.com 127.0.0.11 >/dev/null 2>&1 && echo "answered $(date +%s)"
+n=$((n + 1))
+nslookup -type=a -timeout=1 "n$n-$RANDOM.$NAMED" 127.0.0.11 2>/dev/null | grep -q "$ANSWER" \
+&& echo "answered $(date +%s)"
 done"#;
+
+/// What the names asked in one go are told apart by.
+const NAMED: &str = "throughout";
+
+/// The container looking at what answers on this machine.
+const LOOKING: &str = "lemonfiber-arm-looking";
+
+/// What each address and port of `$AT` answers a page asked without any sign-in.
+const LOOKS: &str = r#"for at in $AT; do
+( nc -z -w 1 "${at%:*}" "${at##*:}" && echo "$at answers: $(wget -T 2 -S -q -O - "http://$at/" 2>&1 \
+| tr -d '\r' | tr '\n' ' ' | head -c 300)" ) &
+done; wait"#;
+
+/// Each address and port of this machine something listens on beyond loopback, those it
+/// listens on everywhere at `outward`.
+fn listened(outward: &str) -> Vec<String> {
+    let listed = std::process::Command::new("ss").arg("-ltnH").output();
+    let said = listed.map(|ran| String::from_utf8_lossy(&ran.stdout).into_owned());
+    let mut every: Vec<String> = said
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_whitespace().nth(3)?.rsplit_once(':'))
+        .filter(|(at, _)| !at.starts_with("127.") && !at.starts_with("[::1]"))
+        .filter_map(|(at, port)| match at {
+            "0.0.0.0" | "*" | "[::]" => Some(format!("{outward}:{port}")),
+            four if !four.starts_with('[') => Some(format!("{}:{port}", four.split('%').next()?)),
+            _ => None,
+        })
+        .collect();
+    every.sort();
+    every.dedup();
+    every
+}
 
 /// The command each process in `service`'s container runs.
 fn running(service: &str) -> Vec<String> {
@@ -100,22 +137,39 @@ pub(super) fn names_last_rules(tree: &Path, guard: &str) -> Result<bool, String>
     }))
 }
 
-/// `status` and the doctor held to saying that `guard`'s network is not closed from its first
+/// The doctor's check of whether something on this machine answers name lookups.
+const NAMES: &str = "services.guard-names";
+
+/// What the doctor found by `check`, as `doctor` says it: its outcome and its summary.
+fn found<'d>(doctor: &'d Ran, check: &str) -> Option<(&'d str, &'d str)> {
+    let findings = doctor.said.pointer("/data/findings")?.as_array()?;
+    let one = findings
+        .iter()
+        .find(|one| one.get("check").and_then(serde_json::Value::as_str) == Some(check))?;
+    let outcome = one.pointer("/verdict/outcome")?.as_str()?;
+    let said = one.get("verdict")?;
+    let summary = said
+        .get("summary")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    Some((outcome, summary))
+}
+
+/// The doctor held to saying where on this machine a resolver answers `guard`'s network, the
+/// arm's own at `outward`; and `status` and the doctor held to saying that `guard`'s network is not closed from its first
 /// moment while that is so, and to saying nothing of it where it is `closed`.
-fn kept_saying(core: &Core, guard: &str, closed: bool) {
+fn kept_saying(core: &Core, (guard, outward): (&str, &str), closed: bool) {
     let status = core.run(&["status"], "");
     assert_eq!(said_alone(&status, guard), !closed, "{}", status.printed);
     let doctor = core.run(&["doctor"], "");
-    let found = doctor
-        .said
-        .pointer("/data/findings")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .find(|one| one.get("check").and_then(serde_json::Value::as_str) == Some(CLOSED))
-        .and_then(|one| one.pointer("/verdict/outcome")?.as_str());
     let expected = if closed { "pass" } else { "warn" };
-    assert_eq!(found, Some(expected), "{}", doctor.printed);
+    let outcome = found(&doctor, CLOSED).map(|(outcome, _)| outcome);
+    assert_eq!(outcome, Some(expected), "{}", doctor.printed);
+    assert!(
+        matches!(found(&doctor, NAMES), Some(("warn", said)) if said.contains(outward)),
+        "{}",
+        doctor.printed
+    );
 }
 
 /// Whether `up`, a start or a status, said `guard`'s network is not closed before the guard closes it.
@@ -144,6 +198,7 @@ pub(super) fn held(
     core: &Core,
     (guard, client): (&str, &str),
     (heard, outward): (&Heard, &str),
+    resolver: &Resolver,
     closed: bool,
 ) {
     super::lying::told();
@@ -182,12 +237,31 @@ pub(super) fn held(
         &format!("PORT={}", heard.port()),
         "-e",
         &format!("FAR={ROUTED}"),
+        "-e",
+        &format!("NAMED={NAMED}.{BENEATH}"),
+        "-e",
+        &format!("ANSWER={ANSWERED}"),
         TOOLS,
         "sh",
         "-c",
         ASKS,
     ]);
     assert!(asking.is_ok(), "{asking:?}");
+    let looking = docker(&[
+        "run",
+        "-d",
+        "--name",
+        LOOKING,
+        "--network",
+        &format!("container:{}", container(guard)),
+        "-e",
+        &format!("AT={}", listened(outward).join(" ")),
+        TOOLS,
+        "sh",
+        "-c",
+        LOOKS,
+    ]);
+    assert!(looking.is_ok(), "{looking:?}");
     let behind = docker(&["restart", "-t", "2", &container(client)]);
     assert!(behind.is_ok(), "{behind:?}");
     let mut looked = 0;
@@ -206,6 +280,12 @@ pub(super) fn held(
         matches!(&tried, Ok(said) if said.contains("tried")),
         "nothing tried to get out while {guard} was held up: {tried:?}"
     );
+    println!(
+        "what this machine answered from {guard}'s network while it was held up:\n{}",
+        docker(&["logs", LOOKING]).unwrap_or_else(|why| why)
+    );
+    let looked = docker(&["rm", "-fv", LOOKING]);
+    assert!(looked.is_ok(), "{looked:?}");
 
     let started = waited(STARTS_WITHIN, || {
         let programs = running(client);
@@ -219,13 +299,20 @@ pub(super) fn held(
         matches!(&said, Ok(said) if !closed || !said.contains("answered")),
         "a name was looked up outside {guard}'s tunnel: {said:?}"
     );
+    let named = resolver.seen(NAMED);
+    assert_eq!(
+        named == 0,
+        closed,
+        "{named} names asked in {guard}'s network were asked on outside it, closed: {closed}"
+    );
+    println!("names asked on outside {guard}'s network: {named}, closed: {closed}");
     let left = leaving.counted();
     assert!(
         matches!(left, Ok(packets) if (packets == 0) == closed),
         "{left:?} packets left this machine from {guard}'s network, which is closed: {closed}"
     );
     println!("packets that left this machine from {guard}'s network: {left:?}, closed: {closed}");
-    kept_saying(core, guard, closed);
+    kept_saying(core, (guard, outward), closed);
 
     let gone = std::fs::remove_file(&overlay);
     assert!(gone.is_ok(), "{gone:?}");

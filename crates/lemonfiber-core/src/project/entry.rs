@@ -246,6 +246,9 @@ pub struct Entry {
     /// The DNS search domains it is written with, where not the engine's host's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     dns_search: Vec<String>,
+    /// Where the engine passes the names it does not hold on to, where not its host's own.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    dns: Vec<&'static str>,
     /// Its environment.
     environment: BTreeMap<String, String>,
     /// Its own secrets file, where it names a secret.
@@ -394,6 +397,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             .iter()
             .map(|domain| literal(domain))
             .collect(),
+        dns: lasting::resolving(unit, placed),
         environment: environment(unit, values),
         env_file: unit
             .secrets_file
