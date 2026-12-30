@@ -93,7 +93,10 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
+pub(crate) use following::{
+    aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
+    rewatched, Followed,
+};
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
@@ -107,11 +110,11 @@ pub(crate) use subtitles::television_at;
 pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
-pub(crate) use watching::{remonitored, unwatching};
+pub(crate) use watching::{joined, losing, remonitored, surplus_said, unwatching};
 use withholding::{acted_on, ActedOn};
 pub(crate) use withholding::{
     declared, filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
-    unmanaged_here, watched, Watched,
+    unmanaged_here, watched, watched_over, Watched,
 };
 
 /// Wire the stack, and try each connection the pass found not answering again after the

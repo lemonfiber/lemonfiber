@@ -19,6 +19,7 @@ fn a_reset_names_every_change_it_would_revert() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     let text = reset(&report).text();
     assert!(text.contains("would revert these 2 change(s)"));
@@ -42,6 +43,7 @@ fn a_reset_names_every_change_it_would_revert() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert!(reset(&clean).text().contains("already lemonfiber's own"));
 }
@@ -682,6 +684,7 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
         confirmed: true,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
 
     let text = reset(&report).text();

@@ -155,6 +155,7 @@ fn both_moved() -> Vec<Moved> {
             taken: true,
             why: None,
             unsettled: Vec::new(),
+            watched: None,
         })
         .collect()
 }

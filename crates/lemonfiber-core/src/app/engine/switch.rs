@@ -98,6 +98,10 @@ async fn answered(
     }
     let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    if !ctx.dry_run {
+        let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
+        report.watched = crate::seed::run::joined(earlier, report.watched.take());
+    }
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();

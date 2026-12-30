@@ -227,20 +227,25 @@ fn carried_across(change: &crate::journal::Change) -> bool {
 ///
 /// # Errors
 ///
-/// Where a guard's cannot be journalled, and the problem a claim recipe that did not hold is said as; the record stays as it is.
+/// Where a guard's cannot be journalled, and the problem a claim recipe that did not hold is
+/// said as; the record stays as it is, and what the outside watcher lost is said aloud.
 async fn claimed(
     ctx: &Ctx,
     coming: &Coming<'_>,
     mut account: Update,
-    (after, unsettled): (Register, Vec<crate::model::Unsettled>),
+    (after, followed): (Register, crate::seed::run::Followed),
     offer: String,
 ) -> Result<Installs, Box<Problem>> {
     let (manifest, stack) = (coming.manifest, coming.stack_manifest);
-    super::guarding::journalled(ctx, stack, coming.would)?;
-    let ran = super::claimed::recorded(ctx, manifest, coming.would, stack).await?;
+    let ran = match super::guarding::journalled(ctx, stack, coming.would) {
+        Ok(()) => super::claimed::recorded(ctx, manifest, coming.would, stack).await,
+        Err(why) => Err(why),
+    };
+    let ran = crate::seed::run::or_aloud(ctx, ran, followed.watched.as_deref()).await?;
     account.install.recipes_ran.extend(ran);
     Ok(Installs {
-        unsettled,
+        unsettled: followed.unsettled,
+        watched: followed.watched,
         ..answering(after.installed().to_vec(), account, offer)
     })
 }
@@ -508,6 +513,7 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         sources: Vec::new(),
         unvetted: None,
         unsettled: Vec::new(),
+        watched: None,
         guards: Vec::new(),
         unproxied: false,
     }

@@ -217,6 +217,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines.extend(parts(report));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));
+    lines.extend(super::left_over::watched(report.watched.as_deref()));
     lines.extend(super::left_over::unsettled(&report.unsettled));
     lines.extend(super::credentials::ended(&report.ended, report.applied, ""));
     if !report.applied {
