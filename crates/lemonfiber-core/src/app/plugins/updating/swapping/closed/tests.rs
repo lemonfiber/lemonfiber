@@ -15,6 +15,7 @@ use crate::ports::process::Failure;
 use crate::ports::service::Member;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
 
+mod answering;
 mod handing;
 mod roles;
 

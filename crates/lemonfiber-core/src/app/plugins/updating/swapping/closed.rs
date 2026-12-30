@@ -14,6 +14,7 @@ use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::
 use lemonfiber_manifest::Manifest;
 
 use super::super::super::aside::{self, Aside, Returning};
+use super::super::super::conformance::{lifted, Lifted};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
@@ -58,6 +59,8 @@ pub(in crate::app::plugins) struct KeptOut {
     pub(super) untold: Option<Unsettled>,
     /// Whether the older data itself is what stood in the way, so trying again ends the same.
     pub(in crate::app::plugins) is_lasting: bool,
+    /// What was held against the version undone, lifted since the one coming back answers.
+    pub(super) lifted: Option<Lifted>,
 }
 
 /// Why the older data may not be let in.
@@ -204,6 +207,8 @@ pub(super) async fn withdrawn(
         aside::shutting(ctx, coming, &out.shut).map_err(|why| why.meaning)?;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Stop).await?;
     }
+    let setting = crate::app::targets::hosted(ctx, manifest).map(|server| server.setting);
+    out.lifted = Some(lifted(ctx, &would.plugin, setting));
     let at = laid(stack, files.len());
     let removed = removed(
         ctx,

@@ -16,7 +16,7 @@ use crate::plugin::{Install, Installed, Register, Update};
 
 use super::super::aside::{Returning, Since};
 use super::super::writing::{carry_out, unwritable};
-use super::super::{aside, proving, verifying};
+use super::super::{aside, conformance, proving, verifying};
 use super::owing;
 use super::recording::recorded;
 use super::refused::stuck;
@@ -212,6 +212,9 @@ async fn moved(
     account.install.recorded = false;
     let (back, restored) = aside::put_back(ctx, aside, held, (stack, Since::Goes)).await;
     account.install.reversed = Some(back);
+    if let Some(lifted) = out.lifted.take() {
+        conformance::laid_again(ctx, lifted);
+    }
     if restored.placed {
         let unrisen = opened(ctx, &std::mem::take(&mut out.shut)).await;
         let said: Vec<String> = account.stopped.take().into_iter().chain(unrisen).collect();

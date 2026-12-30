@@ -9,6 +9,7 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 use super::super::{stack_of, PINNED, REPINNED};
 use super::keeping::{held, kept, NEWER};
 use super::undoing::{holding_accounts, last, moved, older_while_closed};
+use crate::app::plugins::conformance::{against, witness};
 use crate::app::putting_back::undo;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::Member;
@@ -64,6 +65,7 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
         holding(&[ada, administering]),
     );
     let ctx = ctx.with_http(older_while_closed(&seen, now, older));
+    witness(&ctx, "komga", "media.serve", None).nonconforming("playing", "the newer one");
 
     let refused = undo(&ctx, last(&ctx)).await.err();
 
@@ -95,6 +97,7 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
     let register = crate::app::plugins::read_or_empty(&ctx);
     let version = register.holds("komga").map(|one| one.version.as_str());
     assert_eq!(version, Some("1.3.0"));
+    assert!(against(&ctx, "komga", "media.serve").is_some_and(|why| why.contains("the newer one")));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(kept(&ctx), vec!["komga"]);
     let still = last(&ctx).and_then(|at| crate::app::plugins::aside::earlier(&ctx, "komga", at));
