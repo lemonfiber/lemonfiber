@@ -352,6 +352,16 @@ pub(crate) fn asking_every(named: &str, capability: &str) -> crate::plugin::Inst
     an_installed(named, vec![placed])
 }
 
+/// The mark a proof owed `service` leaves on it once it was asked and did not hold, the service
+/// being stopped again.
+pub(crate) fn a_mark(service: &str) -> crate::plugin::Mark {
+    crate::plugin::Mark {
+        service: service.to_owned(),
+        stands: crate::plugin::Stands::Stopped,
+        proofs: None,
+    }
+}
+
 /// An installed plugin holding these services.
 pub(crate) fn an_installed(
     plugin: &str,

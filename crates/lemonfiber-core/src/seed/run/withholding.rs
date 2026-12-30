@@ -126,8 +126,8 @@ pub(crate) fn unmanaged_here(ctx: &crate::app::Ctx) -> BTreeSet<String> {
 /// Take every service held back until the operator gives what it needs out of `services`
 /// and `installed`, the stack's and each plugin's, as who fills each ask is settled: it fills
 /// no capability while it waits, and status, the doctor and each rehearsal name it with what
-/// it waits for. So is every service a proof its plugin still owes is asked of, which is
-/// neither asked nor started again until that proof holds.
+/// it waits for. So is every service a proof its plugin still owes is asked of, which no pass
+/// asks or starts again until that proof holds.
 pub(super) fn held_out(
     services: &mut Vec<lemonfiber_manifest::Service>,
     installed: &mut [crate::plugin::Installed],

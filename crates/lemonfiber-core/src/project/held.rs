@@ -8,7 +8,8 @@ use crate::topology::Topology;
 
 /// Every service a project holds back, by why.
 pub(super) struct Held {
-    /// Each a proof its plugin still owes is asked of, and each held back with one.
+    /// Each a proof its plugin still owes was asked of and did not hold, and each held back
+    /// with one.
     pub(super) owing: Vec<String>,
     /// Each that stays stopped until whoever left the household is kept out of the accounts a
     /// restore brought back, and each held back with one.
@@ -38,14 +39,14 @@ impl Held {
     }
 }
 
-/// Each service of `installed` a proof its plugin still owes is asked of, and each held
-/// back with one, as `topology` and `installed` hold it: started only by the act that asks
-/// that proof, and kept from every other start until it holds.
+/// Each service of `installed` a proof its plugin still owes was asked of and did not hold,
+/// and each held back with one, as `topology` and `installed` hold it: started only by the act
+/// that asks that proof again, and kept from every other start until it holds.
 fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
     crate::settings::waiting::through(
         installed
             .iter()
-            .flat_map(Installed::owing)
+            .flat_map(Installed::failing)
             .map(|service| Waiting {
                 service,
                 wants: Vec::new(),

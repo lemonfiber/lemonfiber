@@ -4,10 +4,10 @@
 use super::{carried, entry, project, sequence};
 use crate::model::{Waiting, Wanted};
 use crate::plugin::Installed;
-use crate::test_support::{a_placed, an_installed};
+use crate::test_support::{a_mark, a_placed, an_installed};
 
-/// A plugin whose adapter speaks a contract, owing the proof that it speaks it where
-/// `owed`; a tracker declared `with` the adapter, joining a database only it names and a
+/// A plugin whose adapter speaks a contract, the proof that it speaks it asked and not held
+/// where `owed`; a tracker declared `with` the adapter, joining a database only it names and a
 /// cache the application names too; and the application, held back by nothing.
 fn tracklog(owed: bool) -> Installed {
     let mut adapter = a_placed("tracklog-adapter", &[], Some(18080));
@@ -29,6 +29,7 @@ fn tracklog(owed: bool) -> Installed {
     );
     if owed {
         one.owed = vec![crate::plugin::speaking("tracklog-adapter").proof];
+        one.marked = vec![a_mark("tracklog-adapter")];
     }
     one
 }

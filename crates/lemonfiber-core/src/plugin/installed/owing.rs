@@ -22,8 +22,7 @@ impl Installed {
             .collect()
     }
 
-    /// Each of its services a proof it still owes is asked of, held back until that proof
-    /// holds.
+    /// Each of its services a proof it still owes is asked of, whether or not it was asked yet.
     #[must_use]
     pub fn owing(&self) -> Vec<String> {
         let mut owing: Vec<String> = self
@@ -34,5 +33,15 @@ impl Installed {
         owing.sort();
         owing.dedup();
         owing
+    }
+
+    /// Each of [`Self::owing`] a proof was asked of and did not hold, which its mark says: held
+    /// back from every start but the act that asks that proof again. One not asked yet is
+    /// started by the next start, which asks it.
+    #[must_use]
+    pub fn failing(&self) -> Vec<String> {
+        let mut failing = self.owing();
+        failing.retain(|service| self.marked.iter().any(|mark| mark.service == *service));
+        failing
     }
 }

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::support::Keyed;
+use lemonfiber_fixtures::support::{Keyed, Reporting};
 use lemonfiber_ports::process::{Failure, Output};
 
 use super::changing::{asking, change, holding, running, Machine};
@@ -128,6 +128,62 @@ async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_t
     assert!(owed(&machine).is_empty());
     assert!(!machine.runner.ran("stop"));
     assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+}
+
+/// The key given on `machine` while nothing of the stack runs, which starts nothing, and what
+/// the next start of the service then asked and stopped again.
+async fn started_later(
+    machine: &mut Machine,
+) -> Option<(Vec<(String, Option<Verdict>)>, Vec<String>)> {
+    let runs = std::mem::replace(&mut machine.ctx.seams.engine, Arc::new(Reporting::absent()));
+    let given =
+        super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
+            .await
+            .ok()
+            .and_then(|report| report.entered)?;
+    assert_eq!(given.deferred, vec!["answering".to_owned()]);
+    assert!(given.starts.is_empty() && given.proved.is_empty());
+    machine.ctx.seams.engine = runs;
+    let start = Action::Start(vec!["answering".to_owned()]);
+    let report = crate::app::engine::lifecycle(&machine.ctx, &[], &start).await;
+    assert!(report.is_ok(), "{report:?}");
+    let first = report.ok()?.first;
+    let proved = first.proved.into_iter();
+    Some((
+        proved.map(|one| (one.proof, one.came_to)).collect(),
+        first.stopped,
+    ))
+}
+
+#[tokio::test]
+async fn the_next_start_of_a_service_never_asked_its_owed_proof_starts_it_and_asks_it() {
+    let mut machine = owing("later", 200);
+    assert_eq!(
+        started_later(&mut machine).await,
+        Some((
+            vec![("answers".to_owned(), Some(Verdict::Passed))],
+            Vec::new()
+        ))
+    );
+    assert!(owed(&machine).is_empty());
+    assert!(!machine.runner.ran("stop"));
+}
+
+#[tokio::test]
+async fn a_proof_the_next_start_asks_that_does_not_hold_stops_the_service_and_holds_it_back() {
+    let mut machine = owing("later-refused", 503);
+    let (proved, stopped) = started_later(&mut machine).await.unwrap_or_default();
+    assert!(
+        matches!(proved.as_slice(), [(proof, Some(Verdict::Failed { .. }))] if proof == "answers"),
+        "{proved:?}"
+    );
+    assert_eq!(stopped, vec!["answering".to_owned()]);
+    let start = Action::Start(vec!["answering".to_owned()]);
+    let again = crate::app::engine::lifecycle(&machine.ctx, &[], &start).await;
+    assert_eq!(
+        again.err().map(|problem| problem.code),
+        Some(crate::error::codes::stack::SERVICE_OWED)
+    );
 }
 
 /// A held-back service declaring egress, once the act giving it its key starts it, is

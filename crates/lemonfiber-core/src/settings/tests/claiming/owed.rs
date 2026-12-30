@@ -22,6 +22,11 @@ const PINNED: &str = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2
 /// `machine`'s record of what is installed, rewritten with the adapter owing the proof
 /// that it speaks what it says.
 fn owing_its_speaking_proof(machine: &Machine) {
+    owing(machine, false);
+}
+
+/// As [`owing_its_speaking_proof`], that proof asked and not held where `asked`.
+fn owing(machine: &Machine, asked: bool) {
     let at = machine.env.with_file_name(crate::config::paths::PLUGINS);
     let mut register = std::fs::read_to_string(&at)
         .ok()
@@ -29,6 +34,8 @@ fn owing_its_speaking_proof(machine: &Machine) {
         .unwrap_or_else(crate::plugin::Register::empty);
     register.changing("answering", |one| {
         one.owed = vec![crate::plugin::speaking(ADAPTER).proof];
+        one.marked
+            .extend(asked.then(|| crate::test_support::a_mark(ADAPTER)));
     });
     assert_eq!(
         register
@@ -68,11 +75,11 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refus
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_restart_a_seed_names_of_a_service_owed_a_proof_is_refused_and_one_a_proof_asks_is_not() {
+async fn a_restart_a_seed_names_after_a_proof_failed_is_refused_and_one_that_asks_it_is_not() {
     let mut machine = claiming("owed-named", answering(&["ours"], &["ours"]));
     machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
     assert!(entered(&machine).await.is_ok());
-    owing_its_speaking_proof(&machine);
+    owing(&machine, true);
     let restart = Action::Restart(vec![ADAPTER.to_owned()]);
     let admitted = |chooser| crate::app::engine::admitted(&machine.ctx, &restart, None, chooser);
 

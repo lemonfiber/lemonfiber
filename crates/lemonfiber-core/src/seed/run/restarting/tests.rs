@@ -229,6 +229,7 @@ fn sibling_owing(ctx: &Ctx) -> std::path::PathBuf {
         .unwrap_or_default();
     register.changing(&plugin, |one| {
         one.owed = vec![crate::plugin::speaking("jellyfin-adapter").proof];
+        one.marked = vec![crate::test_support::a_mark("jellyfin-adapter")];
     });
     assert!(std::fs::write(&at, register.to_json().unwrap_or_default()).is_ok());
     at

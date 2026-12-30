@@ -234,6 +234,7 @@ fn tracklog_owing() -> Vec<Installed> {
             }
         }
         one.owed = vec![crate::plugin::speaking("tracklog-tracker").proof];
+        one.marked = vec![crate::test_support::a_mark("tracklog-tracker")];
     }
     installed
 }
@@ -254,7 +255,7 @@ async fn a_named_start_never_carries_a_service_beside_it_that_waits_for_a_value(
 }
 
 #[tokio::test]
-async fn a_named_start_never_carries_a_service_beside_it_that_is_owed_a_proof() {
+async fn a_named_start_never_carries_a_service_beside_it_whose_owed_proof_did_not_hold() {
     let ctx = machine("owed", tracklog_owing());
 
     let command = starting_tracklog(&ctx).await;
