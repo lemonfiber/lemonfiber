@@ -1,0 +1,30 @@
+name: probe-far-ends
+on:
+  push:
+    branches: [probe/far-ends]
+permissions:
+  contents: read
+concurrency:
+  group: probe-far-ends
+  cancel-in-progress: true
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+jobs:
+  far:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt -p lemonfiber-far -p lemonfiber-pinned --check
+      - if: "!cancelled()"
+        run: cargo test -p lemonfiber-far -p lemonfiber-pinned
+      - if: "!cancelled()"
+        run: cargo clippy -p lemonfiber-far -p lemonfiber-pinned --all-targets -- -D warnings
+      - if: "!cancelled()"
+        run: git diff Cargo.lock | gzip -9 | base64 -w 180 | sed "s/^/LOCK /"

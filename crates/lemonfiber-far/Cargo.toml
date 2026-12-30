@@ -1,0 +1,29 @@
+[package]
+name = "lemonfiber-far"
+description = "Both ends of the connection a program beside a media server on another machine calls the stack with and holds open, encrypted, to have requests carried to that one server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish = false
+
+[dependencies]
+lemonfiber-pinned = { workspace = true }
+lemonfiber-platform = { workspace = true }
+lemonfiber-ports = { workspace = true }
+rustls = { workspace = true, features = ["std"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+tokio-rustls = { workspace = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+lemonfiber-random = { workspace = true }
+rcgen = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+
+[lints]
+workspace = true

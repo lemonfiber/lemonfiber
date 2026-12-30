@@ -30,6 +30,7 @@ lemonfiber-contract = { path = "crates/lemonfiber-contract" }
 lemonfiber-core = { path = "crates/lemonfiber-core" }
 lemonfiber-error = { path = "crates/lemonfiber-error" }
 lemonfiber-examples = { path = "crates/lemonfiber-examples" }
+lemonfiber-far = { path = "crates/lemonfiber-far" }
 lemonfiber-fixtures = { path = "crates/lemonfiber-fixtures" }
 lemonfiber-manifest = { path = "crates/lemonfiber-manifest" }
 lemonfiber-metrics = { path = "crates/lemonfiber-metrics" }
