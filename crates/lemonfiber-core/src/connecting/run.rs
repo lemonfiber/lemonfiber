@@ -7,10 +7,12 @@
 //! through it. One nobody let in is disconnected at once, which leaves nothing there and
 //! starts the server lemonfiber runs again.
 
+mod folders;
 mod leaving;
 mod letting_in;
 mod moving;
 
+pub(crate) use folders::folders;
 pub(crate) use leaving::resumed;
 
 use lemonfiber_contract::capabilities::server::connect;
@@ -39,17 +41,18 @@ const MARK: usize = 6;
 /// What a claim on the stack says it is held for.
 const DOING: &str = "connecting your media server";
 
-/// Read, connect, move, let in or disconnect the operator's own media server.
+/// Read, connect, move, let in, ask about the folders of or disconnect the operator's own media server.
 ///
 /// # Errors
 ///
 /// Why it is refused. Before the operator agreed, everything is as it was.
 pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Box<Problem>> {
     match asked {
-        Owning::Read => read(ctx),
+        Owning::Read => folders::reading(ctx).await,
         Owning::Connect(connecting) => connected(ctx, connecting).await,
         Owning::Move(moving) => moving::moved(ctx, moving).await,
         Owning::LetIn(signing_in) => letting_in::let_in(ctx, signing_in.as_ref()).await,
+        Owning::Folder(there) => folders::known_as(ctx, there).await,
         Owning::Disconnect(leaving) => leaving::disconnected(ctx, leaving).await,
     }
 }
@@ -82,6 +85,8 @@ const fn none() -> ConnectionReport {
         standing: ConnectionStanding::None,
         server: None,
         makes: Vec::new(),
+        reads: Vec::new(),
+        folders: Vec::new(),
         replaces: None,
         guessing: None,
         guessing_said: None,
@@ -222,6 +227,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     let offer = offer(&record, guessing);
     let offered = ConnectionReport {
         standing: ConnectionStanding::Offered,
+        reads: folders::READS.map(str::to_owned).to_vec(),
         replaces: Some(candidate.server.name().to_owned()),
         guessing: Some(guessing),
         guessing_said: Some(guessing_said(guessing).to_owned()),
@@ -302,6 +308,8 @@ fn offer(record: &Connected, guessing: Guessing) -> String {
             record.household.as_deref().unwrap_or_default(),
             certificate.unwrap_or_default(),
             guessing_said(guessing),
+            folders::READS[0],
+            folders::READS[1],
         ]),
     ])
 }

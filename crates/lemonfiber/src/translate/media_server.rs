@@ -35,6 +35,7 @@ fn media_server(action: Option<MediaServerCommand>, entered: &dyn Fn(&str) -> St
             name,
             password: entered(PASSWORD),
         })),
+        Some(MediaServerCommand::Folder { path }) => Owning::Folder(path),
         Some(MediaServerCommand::Disconnect {
             remove,
             forget,

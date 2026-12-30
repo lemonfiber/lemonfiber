@@ -1,7 +1,8 @@
 //! A media server the operator runs themselves, on a terminal.
 
 use lemonfiber_core::model::{
-    ConnectedServer, ConnectionLeaving, ConnectionMaking, ConnectionReport, ConnectionStanding,
+    ConnectedServer, ConnectionFolder, ConnectionLeaving, ConnectionMaking, ConnectionReport,
+    ConnectionStanding, FolderSight,
 };
 
 use super::Lines;
@@ -33,6 +34,18 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     });
     for making in &report.makes {
         lines.put(format!("  {}", made(making)));
+    }
+    if !report.reads.is_empty() {
+        lines.put("What lemonfiber asks there about its media folders:");
+    }
+    for read in &report.reads {
+        lines.put(format!("  {read}"));
+    }
+    if !report.folders.is_empty() {
+        lines.put("lemonfiber's media folders:");
+    }
+    for one in &report.folders {
+        lines.put(format!("  {}", folder(one)));
     }
     if let Some(ours) = &report.replaces {
         lines.put(format!(
@@ -104,6 +117,45 @@ fn made(making: &ConnectionMaking) -> String {
         }
         ConnectionMaking::People => "an account for each person, once you invite them".to_owned(),
         ConnectionMaking::Library => "a library, only when you ask for one".to_owned(),
+    }
+}
+
+/// What is added where no library was told to read a folder and paths were compared `exactly`.
+const fn as_written(exactly: bool) -> &'static str {
+    if exactly {
+        ". Your server doesn't say which system it runs on, so paths were compared exactly: capital \
+         letters and slashes count"
+    } else {
+        ""
+    }
+}
+
+/// Whether the server sees `folder`, and what to do where it does not.
+pub(super) fn folder(folder: &ConnectionFolder) -> String {
+    let path = &folder.path;
+    match folder.seen {
+        FolderSight::Seen if folder.libraries.is_empty() => {
+            format!(
+                "{path}: your server sees it, and no library there reads it{}",
+                as_written(folder.compared_exactly)
+            )
+        }
+        FolderSight::Seen => format!(
+            "{path}: your server sees it, read by {}",
+            folder.libraries.join(", ")
+        ),
+        FolderSight::NotSeen => format!(
+            "{path}: your server does not see it at {}. If it knows lemonfiber's media folder \
+             under another path, say which: lemonfiber media-server folder <path>",
+            folder.there
+        ),
+        FolderSight::Empty => format!(
+            "{path}: it holds no file yet, so it can't be told whether your server sees it. The \
+             first one can take up to 12 hours to show up there"
+        ),
+        FolderSight::NotAsked => {
+            format!("{path}: your server was not asked, or did not answer")
+        }
     }
 }
 

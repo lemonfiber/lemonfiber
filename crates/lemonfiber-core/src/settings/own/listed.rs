@@ -6,14 +6,14 @@ use super::{
     CODES_BY_ADDRESS, CODE_COUNTS, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_BROWSER_PUSH,
     DEFAULT_BY_ADDRESS, DEFAULT_DOMAIN, DEFAULT_GUIDE_HOURS, DEFAULT_MEMBER_HISTORY,
     DEFAULT_QUALITY_PRUNE, DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN,
-    GUIDE_HOURS, LOCALE, MEMBER_HISTORY, METRICS_KEEP, PLAYBACK_KEEP, PUBLISHED_FROM,
-    QUALITY_PRUNE, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS, SUBTITLE_SETTLE, UNLIMITED,
-    USENET_CONNECTIONS,
+    GUIDE_HOURS, LOCALE, MEDIA_FOLDER_THERE, MEMBER_HISTORY, METRICS_KEEP, PLAYBACK_KEEP,
+    PUBLISHED_FROM, QUALITY_PRUNE, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS, SUBTITLE_SETTLE,
+    UNLIMITED, USENET_CONNECTIONS,
 };
 
 /// The core's own settings, each with what it holds where nothing is recorded and what
 /// it is for, as a phrase [`described`] makes a sentence of.
-pub(crate) const CORE: [(&str, Unset, &str); 25] = [
+pub(crate) const CORE: [(&str, Unset, &str); 26] = [
     (
         DEVICE_KEY_APPS,
         Unset::Nothing,
@@ -136,6 +136,12 @@ pub(crate) const CORE: [(&str, Unset, &str); 25] = [
         DOMAIN,
         Unset::Text(DEFAULT_DOMAIN),
         "the domain the household's names for the services are under",
+    ),
+    (
+        MEDIA_FOLDER_THERE,
+        Unset::Nothing,
+        "the path your own media server knows lemonfiber's media folder under, where it is \
+         another than here",
     ),
     (
         LOCALE,

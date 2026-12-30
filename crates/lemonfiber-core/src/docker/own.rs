@@ -11,4 +11,6 @@ pub struct OwnServer {
     pub address: String,
     /// Whether it answers.
     pub answers: bool,
+    /// Each media folder of the stack, and whether it sees it.
+    pub folders: Vec<crate::model::ConnectionFolder>,
 }

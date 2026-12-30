@@ -28,6 +28,8 @@ pub enum Owning {
     Move(Connecting),
     /// Ask whether its owner approved the code, or sign in once in its place.
     LetIn(Option<SigningIn>),
+    /// Record the path it knows the stack's media folder under, and ask it there.
+    Folder(String),
     /// Take back out what lemonfiber made there and leave it, once the operator agreed; one
     /// that has not let lemonfiber in yet is left at once.
     Disconnect(Leaving),

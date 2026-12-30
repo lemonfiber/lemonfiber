@@ -1,6 +1,6 @@
 use lemonfiber_core::model::{
-    ConnectedServer, ConnectionLeaving, ConnectionLeft, ConnectionMaking, ConnectionPerson,
-    ConnectionReport, ConnectionStanding,
+    ConnectedServer, ConnectionFolder, ConnectionLeaving, ConnectionLeft, ConnectionMaking,
+    ConnectionPerson, ConnectionReport, ConnectionStanding, FolderSight,
 };
 use lemonfiber_core::ports::service::Guessing;
 
@@ -28,6 +28,8 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
             ConnectionMaking::People,
             ConnectionMaking::Library,
         ],
+        reads: Vec::new(),
+        folders: Vec::new(),
         replaces: None,
         guessing: None,
         guessing_said: None,
@@ -129,6 +131,59 @@ fn another_address_is_offered_before_it_is_used() {
 
     assert!(said.contains("answers at that address too"), "{said}");
     assert!(said.contains("--offer 00ff"), "{said}");
+}
+
+#[test]
+fn an_offer_says_what_is_asked_there_about_the_media_folders() {
+    let said = said(&ConnectionReport {
+        reads: vec!["the names and folders of every library".to_owned()],
+        ..report(ConnectionStanding::Offered)
+    });
+
+    assert!(said.contains("What lemonfiber asks there"), "{said}");
+    assert!(
+        said.contains("  the names and folders of every library"),
+        "{said}"
+    );
+}
+
+/// Only a folder the server was asked about and does not see reads as not seen.
+#[test]
+fn each_folder_says_which_of_the_four_it_is() {
+    let folder = |seen, libraries: &[&str]| ConnectionFolder {
+        path: "/srv/media/movies".to_owned(),
+        there: "/media/movies".to_owned(),
+        seen,
+        libraries: libraries.iter().map(|name| (*name).to_owned()).collect(),
+        compared_exactly: true,
+    };
+    for (one, part, unseen) in [
+        (
+            folder(FolderSight::Seen, &["Films"]),
+            "read by Films",
+            false,
+        ),
+        (folder(FolderSight::Seen, &[]), "compared exactly", false),
+        (
+            folder(FolderSight::NotSeen, &[]),
+            "at /media/movies. If it knows",
+            true,
+        ),
+        (folder(FolderSight::Empty, &[]), "no file yet", false),
+        (folder(FolderSight::NotAsked, &[]), "was not asked", false),
+    ] {
+        let said = said(&ConnectionReport {
+            folders: vec![one],
+            ..report(ConnectionStanding::Connected)
+        });
+        assert!(said.contains(part), "{said}");
+        assert_eq!(said.contains("does not see"), unseen, "{said}");
+    }
+}
+
+#[test]
+fn nothing_is_said_of_exact_paths_where_the_server_says_its_system() {
+    assert_eq!(super::as_written(false), "");
 }
 
 fn leaving() -> ConnectionLeaving {

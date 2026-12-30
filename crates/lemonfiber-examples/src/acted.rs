@@ -225,6 +225,11 @@ fn operating() -> Vec<(&'static str, About, Value)> {
             json!({ "address": "http://192.168.1.21:8096" }),
         ),
         ("media-server-let-in", Stack, json!({})),
+        (
+            "media-server-folder",
+            Stack,
+            json!({ "folder_there": "/media" }),
+        ),
         ("media-server-disconnect", Stack, json!({})),
         (
             "plugin-install",

@@ -367,14 +367,15 @@ async fn finished(
     })
 }
 
-/// Forget the connection and the password of the account lemonfiber had there, and start the
-/// server lemonfiber runs in its place.
+/// Forget the connection, the password of the account lemonfiber had there and the path the
+/// server knew the media folder under, and start the server lemonfiber runs in its place.
 async fn ended(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
     let _ = forget_secret(
         ctx,
         crate::config::CONNECTED_SERVER_PASSWORD_KEY,
         super::DOING,
     );
+    crate::settings::noted(ctx, crate::settings::own::MEDIA_FOLDER_THERE, None)?;
     left(ctx, candidate).await
 }
 

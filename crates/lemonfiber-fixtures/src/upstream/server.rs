@@ -54,6 +54,7 @@ impl Connecting for Upstream {
         Ok(FolderSeen {
             seen: true,
             read_by: vec!["Films".to_owned()],
+            exactly: true,
         })
     }
     async fn leave(&self, id: &str) -> Result<(), Failure> {

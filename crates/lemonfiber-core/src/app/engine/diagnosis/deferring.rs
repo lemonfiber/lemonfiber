@@ -16,6 +16,7 @@ use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
+use crate::doctor::own_folders::OwnFoldersCheck;
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
@@ -398,6 +399,27 @@ pub(super) fn seasons(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> De
             let service = crate::app::targets::served_by(&ctx, &manifest);
             let served = crate::app::targets::serving(&ctx, &manifest).await;
             Box::new(SeasonsCheck::new(service, served)) as Box<dyn Check>
+        }
+    })
+}
+
+/// Whether the operator's own media server sees the stack's media folders, asked when it runs.
+pub(super) fn own_folders(ctx: &Ctx) -> Deferred {
+    let ctx = ctx.clone();
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let ctx = ctx.clone();
+        async move {
+            let connected = crate::app::targets::connected::recorded(&ctx)
+                .ok()
+                .flatten();
+            let folders = match &connected {
+                Some(connected) => crate::connecting::run::folders(&ctx, connected).await,
+                None => Vec::new(),
+            };
+            Box::new(OwnFoldersCheck::new(
+                connected.map(|connected| connected.service),
+                folders,
+            )) as Box<dyn Check>
         }
     })
 }

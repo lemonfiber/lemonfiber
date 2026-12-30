@@ -161,6 +161,21 @@ pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 /// Whether each member's viewing history is kept where nothing is recorded.
 pub(crate) const DEFAULT_MEMBER_HISTORY: bool = true;
 
+/// The path the operator's own media server knows the stack's media folder under.
+pub(crate) const MEDIA_FOLDER_THERE: &str = "LEMONFIBER_MEDIA_FOLDER_THERE";
+
+/// Each other setting holding a whole number: what it counts, the range it takes, and what it
+/// is where nothing is recorded.
+pub(crate) const COUNTED: [(&str, &str, std::ops::RangeInclusive<u32>, u32); 7] = [
+    COPY_STALLED,
+    SUBTITLE_SETTLE,
+    ANNOUNCE_SILENCE,
+    PLAYBACK_KEEP,
+    CLEANUP_IDLE,
+    METRICS_KEEP,
+    USENET_CONNECTIONS,
+];
+
 /// What separates the entries of a setting holding a list.
 const LISTED: char = ',';
 
@@ -195,7 +210,7 @@ pub(crate) enum Unset {
     Number(u32),
     /// This switch.
     Switch(bool),
-    /// None of the entries a list of them holds.
+    /// No value, and of a list no entry.
     Nothing,
 }
 
@@ -213,7 +228,9 @@ impl Unset {
 }
 
 mod listed;
+mod takes;
 pub(crate) use listed::{described, unset, CORE};
+pub use takes::{core_settings, CoreSetting, CORE_SETTINGS_PATH};
 
 const OWN_PREFIX: &str = "LEMONFIBER_";
 
@@ -254,6 +271,14 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == LOCALE {
         return crate::locale::Locale::read(value).err();
     }
+    if name == MEDIA_FOLDER_THERE {
+        return (!crate::connecting::folders::is_whole(value)).then(|| {
+            format!(
+                "{name} is the path your own media server knows lemonfiber's media folder \
+                 under, a whole one, and {value:?} is not one"
+            )
+        });
+    }
     if name == GUIDE_HOURS {
         return guide_hours(value).err();
     }
@@ -283,18 +308,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == SUBTITLE_PROVIDERS {
         return subtitle_providers(value).err();
     }
-    if let Some(counted) = [
-        COPY_STALLED,
-        SUBTITLE_SETTLE,
-        ANNOUNCE_SILENCE,
-        PLAYBACK_KEEP,
-        CLEANUP_IDLE,
-        METRICS_KEEP,
-        USENET_CONNECTIONS,
-    ]
-    .iter()
-    .find(|(counted, ..)| *counted == name)
-    {
+    if let Some(counted) = COUNTED.iter().find(|(counted, ..)| *counted == name) {
         return code_count(counted, value).err();
     }
     if name == DEVICE_KEY_AUTHENTICATORS {

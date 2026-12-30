@@ -43,6 +43,7 @@ pub(crate) mod listening;
 pub mod moving;
 pub mod narrowing;
 pub mod overlay;
+pub mod own_folders;
 pub mod owned;
 pub mod permissions;
 pub(crate) mod playing;

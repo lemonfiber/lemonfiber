@@ -89,6 +89,23 @@ pub(crate) fn not_a_digest(given: &str) -> Problem {
     )
 }
 
+/// The refusal of a path that is no whole one.
+pub(crate) fn not_a_folder(given: &str) -> Problem {
+    Problem::new(
+        connect::NOT_A_FOLDER,
+        format!(
+            "{:?} is not a whole path your server could know a folder under",
+            cut(given, LONGEST_SAID)
+        ),
+        format!(
+            "One starts at the top, holds no step back and nothing that is not seen, and is at \
+             most 1024 characters. {UNCHANGED}"
+        ),
+        Remedy::new("Give the path your server itself shows for lemonfiber's media folder")
+            .with_detail("such as /media or D:\\Media"),
+    )
+}
+
 /// The refusal of an answer to another offer than `standing`, the one that stands now.
 pub(crate) fn offer_moved(standing: &str) -> Problem {
     Problem::new(

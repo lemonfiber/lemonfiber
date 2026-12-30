@@ -418,6 +418,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(releases),
         Box::new(wiring),
         Box::new(seasons),
+        Box::new(deferring::own_folders(ctx)),
         Box::new(telling),
         Box::new(crate::doctor::faulting::FaultingCheck::new(
             ctx.seams.filesystem.clone(),

@@ -41,6 +41,7 @@ jobs:
           cargo run --quiet --locked --example surface -p lemonfiber-api
           cargo run --quiet --locked --example contracts -p lemonfiber-contract
           cargo run --quiet --locked --example plugin_schema -p lemonfiber-core > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/plugin-manifest.schema.json
+          cargo run --quiet --locked --example core_settings -p lemonfiber-core > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/core-settings.json
           for which in root:stack-manifest service:stack-service; do
             cargo run --quiet --locked --example stack_schema -p lemonfiber-core -- "${which%%:*}" > "$RUNNER_TEMP/one"
             mv "$RUNNER_TEMP/one" "contract/${which#*:}.schema.json"
