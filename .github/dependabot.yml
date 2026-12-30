@@ -66,12 +66,15 @@ updates:
     # base64 stays on the line reqwest carries, because `deny.toml` refuses a second
     # copy of a crate beyond the one it names for bollard, and a bump of ours alone
     # would be one. windows-sys stays on the line clap, mio and etcetera carry,
-    # for the same reason.
+    # for the same reason. process-wrap stays on 11.0.0 until sysinfo carries the `windows`
+    # family its 11.1 asks for.
     ignore:
       - dependency-name: base64
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: windows-sys
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: process-wrap
+        versions: [">=11.1.0"]
     groups:
       cargo:
         patterns: ["*"]
