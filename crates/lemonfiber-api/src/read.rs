@@ -169,6 +169,7 @@ async fn answering(
 
 /// What a read the caller may have answers.
 async fn granted(serving: &Serving, caller: &Caller, command: Command) -> Response {
+    let ctx = Ctx::clone(&serving.ctx).by_itself();
     match command {
         // A member's household is the operator's whole reading narrowed to them,
         // so it is kept a few seconds rather than read again at every asking —
@@ -177,13 +178,13 @@ async fn granted(serving: &Serving, caller: &Caller, command: Command) -> Respon
             Some(id) => {
                 serving
                     .kept
-                    .read(serving.own.clock.now(), &serving.ctx, id, command)
+                    .read(serving.own.clock.now(), &ctx, id, command)
                     .await
             }
-            None => carried_out(&serving.ctx, command).await,
+            None => carried_out(&ctx, command).await,
         },
         command => {
-            let ctx = speaking(&serving.ctx, caller);
+            let ctx = speaking(&ctx, caller);
             rendered(&ctx, command, Audience::of(caller))
                 .await
                 .response()

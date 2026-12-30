@@ -41,10 +41,15 @@ pub(crate) async fn replace_admin_password(
         return Err(Replacing::Unproven(unrecorded(&failure)));
     }
     match client.replace_admin_password(&replacement).await {
-        Ok(()) => promoted(ctx, setting, &replacement)
-            .and_then(|()| server.hand_upstream(ctx, &replacement))
-            .map(|()| Replaced::Done)
-            .map_err(Replacing::Unkept),
+        Ok(()) => promoted(
+            ctx,
+            setting,
+            &replacement,
+            crate::app::credentials::OPERATION,
+        )
+        .and_then(|()| server.hand_upstream(ctx, &replacement))
+        .map(|()| Replaced::Done)
+        .map_err(Replacing::Unkept),
         Err(Failure::Unauthorised { .. }) => {
             forgotten(ctx, setting);
             Err(Replacing::Refused)

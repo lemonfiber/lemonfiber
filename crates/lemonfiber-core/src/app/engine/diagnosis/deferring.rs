@@ -32,6 +32,10 @@ use crate::ports::service::{Indexers, Ownership};
 
 use super::Stack;
 
+mod administering;
+
+pub(super) use administering::administrator;
+
 /// Whether what is meant to leave the house through the tunnel actually does, built
 /// when it runs.
 pub(super) fn tunnel(

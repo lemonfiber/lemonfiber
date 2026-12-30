@@ -16,12 +16,18 @@ fn an_absent_service_is_skipped_rather_than_failed() {
 }
 
 #[test]
-fn a_rejected_credential_is_something_lemonfiber_can_fix() {
+fn a_rejected_credential_is_answered_by_the_check_that_names_it_and_what_gives_one_that_works() {
     let problem = Failure::Unauthorised {
         service: "sonarr".to_owned(),
     }
     .problem();
-    assert_eq!(problem.state, State::Remediable);
+    assert_eq!(problem.state, State::Actionable);
+    let advised: Vec<_> = problem
+        .remedies
+        .iter()
+        .filter_map(|remedy| remedy.detail.as_deref())
+        .collect();
+    assert_eq!(advised, vec!["lemonfiber doctor"]);
 }
 
 #[test]

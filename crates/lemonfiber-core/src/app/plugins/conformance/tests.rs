@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{cleared, fills, held, witness};
+use super::{against, cleared, fills, held, witness};
 use crate::app::plugins::tests::unrewritable;
 use crate::app::Ctx;
 use crate::config::paths::NONCONFORMING;
@@ -23,7 +23,7 @@ fn an_answer_outside_the_contract_keeps_the_plugin_from_filling_that_capability_
     let (ctx, _dir) = keeping("kept");
     assert!(fills(&ctx, "plex", "media.serve"));
 
-    let told = witness(&ctx, "plex", "media.serve");
+    let told = witness(&ctx, "plex", "media.serve", None);
     told.nonconforming("playing", "418 is not an answer the contract declares");
     told.nonconforming("playing", "the answer did not read");
     told.nonconforming("holdings", "the answer is not text");
@@ -49,8 +49,8 @@ fn an_answer_outside_the_contract_keeps_the_plugin_from_filling_that_capability_
 #[test]
 fn clearing_a_plugin_takes_its_answers_and_leaves_the_others() {
     let (ctx, _dir) = keeping("cleared");
-    witness(&ctx, "plex", "media.serve").nonconforming("playing", "why");
-    witness(&ctx, "emby", "identity.source").nonconforming("household", "why");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "why");
+    witness(&ctx, "emby", "identity.source", None).nonconforming("household", "why");
 
     assert!(cleared(&ctx, "plex").is_ok());
     assert!(fills(&ctx, "plex", "media.serve"));
@@ -68,7 +68,7 @@ fn a_record_that_cannot_be_read_fills_nothing_and_is_never_written_over() {
 
     assert!(held(&ctx).is_err());
     assert!(!fills(&ctx, "plex", "media.serve"));
-    witness(&ctx, "plex", "media.serve").nonconforming("playing", "why");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "why");
     assert!(cleared(&ctx, "plex").is_err());
     assert_eq!(
         std::fs::read_to_string(dir.join(NONCONFORMING))
@@ -82,20 +82,20 @@ fn a_record_that_cannot_be_read_fills_nothing_and_is_never_written_over() {
 fn with_nowhere_to_keep_a_record_nothing_is_kept_and_everything_fills() {
     let mut ctx = a_context().build();
     ctx.settings.env_file = None;
-    witness(&ctx, "plex", "media.serve").nonconforming("playing", "why");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "why");
     assert!(held(&ctx).is_ok_and(|kept| kept.is_empty()));
     assert!(fills(&ctx, "plex", "media.serve"));
 
     let (unwritable, dir) = keeping("unwritable");
     assert!(unrewritable(&dir.join(NONCONFORMING)));
-    witness(&unwritable, "plex", "media.serve").nonconforming("playing", "why");
+    witness(&unwritable, "plex", "media.serve", None).nonconforming("playing", "why");
     assert!(held(&unwritable).is_ok_and(|kept| kept.is_empty()));
 }
 
 #[test]
 fn a_record_kept_that_cannot_be_written_is_not_cleared() {
     let (ctx, dir) = keeping("uncleared");
-    witness(&ctx, "plex", "media.serve").nonconforming("playing", "why");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "why");
     assert!(unrewritable(&dir.join(NONCONFORMING)));
 
     assert!(cleared(&ctx, "plex").is_err());
@@ -107,6 +107,13 @@ fn a_record_the_disk_will_not_read_fills_nothing() {
     let (ctx, dir) = keeping("unopenable");
     assert!(std::fs::create_dir_all(dir.join(NONCONFORMING)).is_ok());
 
-    assert!(held(&ctx).is_err());
+    let unread = held(&ctx).err().map(|unread| unread.summary);
+    assert!(unread.is_some());
     assert!(!fills(&ctx, "plex", "media.serve"));
+    assert!(
+        against(&ctx, "plex", "media.serve")
+            .zip(unread)
+            .is_some_and(|(why, unread)| why.starts_with(&unread)),
+        "what keeps it from filling names the record that could not be read"
+    );
 }
