@@ -460,7 +460,17 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         "{client} reached {outward} from {from:?}, not through the tunnel from {GUARD_ADDRESS}"
     );
 
-    super::closing::held(&core, (&guard, &client), (&heard, &outward), tunnelled);
+    let closed = substitution.tree.as_deref().map_or(Ok(false), |tree| {
+        super::closing::names_last_rules(tree, &guard)
+    });
+    assert!(closed.is_ok(), "{guard}'s manifest: {closed:?}");
+    super::closing::held(
+        &core,
+        (&guard, &client),
+        (&heard, &outward),
+        tunnelled,
+        closed == Ok(true),
+    );
     assert!(
         waited(UP_WITHIN, || read_up(&core)),
         "the core never read {guard}'s tunnel up again"

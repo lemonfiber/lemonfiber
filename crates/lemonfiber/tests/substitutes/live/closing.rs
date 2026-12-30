@@ -1,6 +1,7 @@
 //! An egress guard started slowly, as a busy machine starts one: held to letting nothing out as
-//! the household from the first moment its network is there, and the client behind it to
-//! starting no program of its own before the guard has closed that network.
+//! the household from the first moment its network is there, where its manifest says where it
+//! reads its last rules, and the client behind it to starting no program of its own before the
+//! guard has closed that network.
 //!
 //! The guard is slowed through the operator's own overlay, then started again by the engine
 //! alone, as after a crash or a restart of the machine, when no lemonfiber is there to order
@@ -8,11 +9,12 @@
 //! for a name and an address outside.
 
 use std::net::IpAddr;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use lemonfiber_core::fence::WAITING;
 
-use super::core::Core;
+use super::core::{Core, Ran};
 use super::guarding::{docker, Heard, TOOLS};
 use super::{container, step, waited};
 
@@ -71,8 +73,41 @@ fn slowing(guard: &str) -> Result<String, String> {
     Ok(written.to_string())
 }
 
-/// `guard`, slowed and started again by the engine, held to letting nothing out but through
-/// the tunnel, from `tunnelled`, and `client` to waiting for it: `heard` listens at `outward`.
+/// Whether the plugin checked out at `tree` says where its service `guard` reads its last
+/// rules, which lemonfiber closes its network from the first moment by.
+///
+/// # Errors
+///
+/// Where its manifest does not read.
+pub(super) fn names_last_rules(tree: &Path, guard: &str) -> Result<bool, String> {
+    let at = tree.join("plugin.toml");
+    let read = std::fs::read_to_string(&at).map_err(|why| format!("{}: {why}", at.display()))?;
+    let manifest: toml::Table = toml::from_str(&read).map_err(|why| why.to_string())?;
+    let services = manifest.get("service").and_then(toml::Value::as_array);
+    Ok(services.into_iter().flatten().any(|service| {
+        service.get("id").and_then(toml::Value::as_str) == Some(guard)
+            && service.get("last_rules").is_some()
+    }))
+}
+
+/// Whether the start `up` said `guard`'s network is not closed before the guard closes it.
+fn said_alone(up: &Ran, guard: &str) -> bool {
+    let documents = match &up.said {
+        serde_json::Value::Array(documents) => documents.as_slice(),
+        one => std::slice::from_ref(one),
+    };
+    documents
+        .iter()
+        .filter_map(|one| one.pointer("/data/guarded_alone")?.as_array())
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .any(|said| said.contains(guard))
+}
+
+/// `guard`, slowed and started again by the engine, and `client` held to waiting for it: where
+/// `closed`, the guard's network lets nothing out but through the tunnel, from `tunnelled`,
+/// from its first moment, and otherwise lemonfiber says that it does not close it. `heard`
+/// listens at `outward`.
 ///
 /// # Panics
 ///
@@ -82,6 +117,7 @@ pub(super) fn held(
     (guard, client): (&str, &str),
     (heard, outward): (&Heard, &str),
     tunnelled: Option<IpAddr>,
+    closed: bool,
 ) {
     super::lying::told();
     let overlay = lemonfiber_core::overlay::at(&core.paths().env_file());
@@ -89,7 +125,14 @@ pub(super) fn held(
         std::fs::write(&overlay, text).map_err(|why| format!("{}: {why}", overlay.display()))
     });
     assert!(slowed.is_ok(), "{slowed:?}");
-    step(&core.approved_installs(&["up"]), "up with the guard slowed");
+    let up = core.approved_installs(&["up"]);
+    step(&up, "up with the guard slowed");
+    assert_eq!(
+        said_alone(&up, guard),
+        !closed,
+        "what the start said of {guard}'s network:\n{}",
+        up.printed
+    );
 
     let again = docker(&["restart", "-t", "2", &container(guard)]);
     let began = Instant::now();
@@ -134,12 +177,12 @@ pub(super) fn held(
     let removed = docker(&["rm", "-fv", ASKING]);
     assert!(removed.is_ok(), "{removed:?}");
     assert!(
-        matches!(&said, Ok(said) if !said.contains("answered")),
+        matches!(&said, Ok(said) if !closed || !said.contains("answered")),
         "a name was looked up outside {guard}'s tunnel: {said:?}"
     );
     let from = heard.sources();
     assert!(
-        from.iter().all(|one| Some(*one) == tunnelled),
+        !closed || from.iter().all(|one| Some(*one) == tunnelled),
         "{outward} was reached from {from:?}, not through the tunnel alone"
     );
 
