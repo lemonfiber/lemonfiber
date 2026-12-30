@@ -76,7 +76,7 @@ pub use installing::{
 };
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub(crate) use invoking::{invocation, invocation_proving, started_alone};
-pub use lock::{claimed, given_back, released, Claim, LOCKFILE};
+pub use lock::{claimed, released, Claim, LOCKFILE};
 pub use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};

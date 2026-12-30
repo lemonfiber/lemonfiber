@@ -42,7 +42,7 @@ pub(crate) fn unless_told(work: impl Future<Output = ExitCode>) -> ExitCode {
         Err(_) => runtime.shutdown_timeout(LET_GO),
     }
     if let Ok(closing) = Builder::new_current_thread().enable_all().build() {
-        closing.block_on(lemonfiber_core::app::given_back());
+        closing.block_on(lemonfiber_core::app::Claim::all_given_back());
     }
     ended.unwrap_or_else(|ending: Ending| {
         ending.take();

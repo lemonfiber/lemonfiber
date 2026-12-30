@@ -5,7 +5,7 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::remembering::Remembering;
 use lemonfiber_fixtures::stopping::Leaving;
 
-use super::super::{claimed, given_back, left_running, released, Claim};
+use super::super::{claimed, left_running, released, Claim};
 use super::{listed, named, naming};
 use crate::app::Ctx;
 use crate::ports::process::{Runner as _, Survivor};
@@ -194,7 +194,7 @@ async fn a_claim_nothing_gave_back_is_given_back_as_this_process_ends() {
     let files = &ctx.seams.filesystem;
     assert!(files.read(&lock).await.is_some(), "nobody gave it back");
 
-    given_back().await;
+    Claim::all_given_back().await;
 
     assert!(files.read(&lock).await.is_none());
 }

@@ -126,6 +126,15 @@ impl Claim {
         }
         working
     }
+
+    /// Give back every claim whose operation was ended with what was to give it back, as
+    /// this process ends.
+    pub async fn all_given_back() {
+        let owed = std::mem::take(&mut *OWED.lock().unwrap_or_else(PoisonError::into_inner));
+        for held in owed {
+            held.given_back().await;
+        }
+    }
 }
 
 /// The claim file, and the filesystem it is removed through.
@@ -148,15 +157,6 @@ struct Held {
 /// Every claim an operation let go of that nothing gave back, since what was to do that was
 /// ended first.
 static OWED: Mutex<Vec<Held>> = Mutex::new(Vec::new());
-
-/// Give back every claim whose operation was ended with what was to give it back, as this
-/// process ends.
-pub async fn given_back() {
-    let owed = std::mem::take(&mut *OWED.lock().unwrap_or_else(PoisonError::into_inner));
-    for held in owed {
-        held.given_back().await;
-    }
-}
 
 impl Drop for Held {
     fn drop(&mut self) {
@@ -200,7 +200,7 @@ impl Held {
 impl Drop for Claim {
     /// Dropping cannot wait, so the removal is handed to the runtime the work was
     /// running on. Outside a runtime there is nothing to hand it to, and the claim is owed
-    /// until [`given_back`] is asked for.
+    /// until [`Claim::all_given_back`] is asked for.
     fn drop(&mut self) {
         if let (Some(held), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
             runtime.spawn(async move { held.given_back().await });

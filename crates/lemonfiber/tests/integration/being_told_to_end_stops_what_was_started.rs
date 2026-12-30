@@ -102,7 +102,7 @@ fn told(run: &Child, name: &str) -> bool {
 fn ends_by(name: &str, number: i32) {
     let root = machine(name);
     let (begun, went_on) = (root.join("begun"), root.join("went-on"));
-    let lock: PathBuf = root.join("config").join("lifecycle.lock");
+    let lock: PathBuf = root.join("config/lemonfiber/lifecycle.lock");
     let run = pulling(&root);
     assert!(run.is_ok(), "{run:?}");
     let Ok(mut run) = run else { return };
