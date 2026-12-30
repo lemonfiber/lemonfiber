@@ -89,7 +89,7 @@ pub(crate) async fn lent(ctx: &Ctx, borrowing: &Borrowing<'_>) -> Result<Lent, S
         ..super::recording::settled_as(adapter, &held, None, &operator)
     };
     let served = super::recording::started(ctx.seams.serving.as_ref(), &serve).await?;
-    match ready(ctx, adapter, &served, key).await {
+    match ready(ctx, (&borrowing.installed.plugin, adapter), &served, key).await {
         Ok(adapter) => Ok(Lent {
             served,
             _held: held,
@@ -102,11 +102,11 @@ pub(crate) async fn lent(ctx: &Ctx, borrowing: &Borrowing<'_>) -> Result<Lent, S
     }
 }
 
-/// The adapter `served`, asked under `key` on the loopback interface, once it says its
+/// The `adapter` of `plugin` that is `served`, asked under `key` on the loopback interface, once it says its
 /// upstream answers; or why it did not.
 async fn ready(
     ctx: &Ctx,
-    adapter: &Placed,
+    (plugin, adapter): (&str, &Placed),
     served: &Served,
     key: String,
 ) -> Result<Contracted, String> {
@@ -121,7 +121,8 @@ async fn ready(
             )
         })?;
     let asked = Contracted::new(ctx.seams.http.clone(), base, &adapter.service, key)
-        .declaring(&adapter.speaks);
+        .declaring(&adapter.speaks)
+        .brought_by(Some(plugin));
     super::recording::answering(ctx.seams.serving.as_ref(), &asked, served, ctx.patience).await?;
     Ok(asked)
 }

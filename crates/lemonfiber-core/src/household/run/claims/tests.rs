@@ -131,6 +131,33 @@ fn an_open_invitation_says_until_when_its_link_is_good_or_that_it_ran_out() {
     assert_eq!(over.link_until, Some(day(3)));
 }
 
+/// An invitation that was cut off handed nobody a link, so none is said to be good.
+#[test]
+fn an_invitation_that_was_cut_off_is_said_to_have_no_link() {
+    let judged = judged(Stand::Out, Access::default());
+    let begun = Offer::begun(day(4));
+
+    let cut_off = entry(&ana(true), &judged, Some(&begun), day(5));
+
+    let (way, line) = said(&cut_off);
+    assert_eq!(way, Some(WayIn::Invited));
+    assert!(line.contains("lemonfiber reissue ana gives one"), "{line}");
+    assert!(!line.contains("good still"), "{line}");
+    assert_eq!(
+        (cut_off.invited_at, cut_off.link_until),
+        (Some(day(4)), None)
+    );
+}
+
+/// An account no offer is on record of is said to be invited and nothing of a link.
+#[test]
+fn an_invitation_with_no_offer_on_record_says_nothing_of_a_link() {
+    let entry = told(Stand::Out, Access::default(), true, None);
+    let (way, line) = said(&entry);
+    assert_eq!(way, Some(WayIn::Invited));
+    assert!(!line.contains("link"), "{line}");
+}
+
 #[test]
 fn a_code_and_no_password_says_when_and_how_they_get_a_password() {
     let used = Access {

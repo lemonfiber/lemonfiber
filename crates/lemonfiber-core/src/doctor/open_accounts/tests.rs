@@ -4,10 +4,11 @@ use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{OpenAccountsCheck, CHECK};
-use crate::accesses::{Accesses, Answered, Tried};
+use crate::accesses::{Accesses, Answered, Chosen, Tried, Way};
 use crate::app::Ctx;
 use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Check as _, Finding, Verdict};
+use crate::invitation::{Offer, Offers};
 use crate::ports::service::Member;
 use crate::test_support::{a_context, media};
 
@@ -114,6 +115,55 @@ async fn an_account_of_which_it_is_not_known_is_never_called_closed() {
 
     let after = said(&found(&ctx).await);
     assert_eq!(after, [(CHECK.to_owned(), "pass".to_owned())]);
+}
+
+/// An account with an invitation out is never tried, so where it is not known whether its person
+/// chose a password the doctor does not send anybody to a try that would tell nothing.
+#[tokio::test]
+async fn an_invited_account_of_which_it_is_not_known_is_not_sent_to_a_try() {
+    let ctx = machine("invited", Some(&[account("1", None)]));
+    let offered = ctx.hours_ago(2);
+    let offer = Offer {
+        unfinished: false,
+        ..Offer::begun(offered)
+    };
+    crate::app::record::keep_beside(
+        &ctx,
+        INVITATIONS,
+        &Offers::from_iter([("1".to_owned(), offer)]),
+    );
+    let mut held = Accesses::default();
+    held.accounts.entry("1".to_owned()).or_default().chosen = Some(Chosen {
+        at: ctx.hours_ago(1),
+        by: Way::Page,
+        finished: false,
+    });
+    crate::app::record::keep_beside(&ctx, ACCESSES, &held);
+
+    let said = said(&found(&ctx).await);
+
+    let [(check, words)] = said.as_slice() else {
+        unreachable!("it is said once: {said:?}")
+    };
+    assert_eq!(check, CHECK);
+    assert!(words.starts_with("unknown"), "{words}");
+    assert!(words.contains("lemonfiber status"), "{words}");
+    assert!(!words.contains("--only services"), "{words}");
+}
+
+/// An account whose making was cut off is one nobody holds, and none anybody has to look at.
+#[tokio::test]
+async fn an_account_whose_making_was_cut_off_is_not_one_nobody_knows_of() {
+    let ctx = machine("cut-off", Some(&[account("1", None)]));
+    let mut offers = Offers::default();
+    offers
+        .making
+        .insert("somebody-1".to_owned(), ctx.hours_ago(1));
+    crate::app::record::keep_beside(&ctx, INVITATIONS, &offers);
+
+    let said = said(&found(&ctx).await);
+
+    assert_eq!(said, [(CHECK.to_owned(), "pass".to_owned())]);
 }
 
 /// A media server that does not answer, or a record that cannot be read, leaves it not known.

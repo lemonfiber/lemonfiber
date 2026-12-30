@@ -35,7 +35,7 @@ pub(crate) const HOURS_TO_CLAIM: i64 = 48;
 pub(crate) const SECONDS_TO_CLAIM: u64 = HOURS_TO_CLAIM.unsigned_abs() * 60 * 60;
 
 /// How long after an offer is written down its account may still be changing, in seconds: a
-/// reset is written down first and takes the password off after.
+/// reset is written down first and replaces the password after.
 const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
@@ -291,12 +291,12 @@ pub(crate) fn run_out(offered: &[Offered], cutoff: Instant) -> Spent {
     spent
 }
 
-/// A household as the media server answered it, beside what this program had on record just
-/// before it asked.
+/// A household as the media server answered it, beside what this program had on record as it
+/// asked.
 pub(crate) struct Seen<'a> {
     /// Every account it answered.
     pub(crate) household: &'a [Member],
-    /// The record as it stood before.
+    /// The record as it stood then.
     pub(crate) offers: &'a Offers,
 }
 

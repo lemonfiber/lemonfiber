@@ -41,7 +41,11 @@ async fn tried(ctx: &Ctx) {
     let Some(server) = members::household(ctx).await else {
         return;
     };
-    let (Ok(offers), Ok(accounts)) = (invitation::on_record(ctx), server.household().await) else {
+    let read = server.household().await.map(|accounts| {
+        let offers = invitation::on_record_beside(ctx, &accounts);
+        (offers, accounts)
+    });
+    let Ok((Ok(offers), accounts)) = read else {
         return;
     };
     let judged = judged(ctx, server.as_ref(), accounts, &offers).await;

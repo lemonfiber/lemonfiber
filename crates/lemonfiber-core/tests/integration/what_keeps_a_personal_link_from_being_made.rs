@@ -1,9 +1,9 @@
 //! What keeps an account from being offered with a personal link, each with nothing left behind
 //! that somebody could get in with and a refusal that says what to do.
 
-use lemonfiber_core::app::{Command, Reissuing};
+use lemonfiber_core::app::{Command, Outcome, Reissuing};
 use lemonfiber_core::error::Problem;
-use lemonfiber_core::model::Invitation;
+use lemonfiber_core::model::{Invitation, WayIn};
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts, Member};
 use lemonfiber_fixtures::http::Answer;
@@ -25,7 +25,8 @@ fn times(home: &Home, operation: &str) -> usize {
     media::asked(&home.http.requests(), operation).len()
 }
 
-/// A plugin whose contract is from before personal links makes and resets nothing.
+/// A plugin whose contract is from before personal links makes and resets nothing, and is the
+/// one the command that updates it names.
 #[tokio::test]
 async fn a_plugin_from_before_personal_links_makes_and_resets_nothing() {
     for (tag, plugin, spoken) in [
@@ -33,7 +34,16 @@ async fn a_plugin_from_before_personal_links_makes_and_resets_nothing() {
         ("before-password", media::MOVED, "identity.source@1"),
     ] {
         let nobody = Home::of(tag, Lifecycle::Running, Vec::new(), &[]).speaking(plugin, spoken);
-        assert_eq!(code(nobody.invite().await), "INVITE-14", "{tag}");
+        let refused = nobody.invite().await;
+        let updating = format!("lemonfiber plugin update {}", plugin.plugin);
+        assert!(
+            refused.as_ref().is_err_and(|problem| problem
+                .remedies
+                .iter()
+                .any(|remedy| remedy.detail.as_ref() == Some(&updating))),
+            "{tag}: {refused:?}"
+        );
+        assert_eq!(code(refused), "INVITE-14", "{tag}");
         assert_eq!(times(&nobody, "invite"), 0, "{tag}");
 
         let tag = format!("{tag}-reset");
@@ -179,6 +189,31 @@ async fn an_account_whose_making_was_cut_off_is_put_on_record() {
             "{tag}"
         );
     }
+}
+
+/// An account whose making was cut off is listed as one with no link, and as nobody's own: nobody
+/// was told the password it holds.
+#[tokio::test]
+async fn an_account_whose_making_was_cut_off_is_listed_as_nobodys_own() {
+    let home = Home::new("cut-off-listed", Lifecycle::Running, Vec::new());
+    let making = serde_json::json!({ "ana": moment(-HOUR) });
+    let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
+    home.offers(&held.to_string());
+
+    let listed = home.run(Command::Household { member: None }).await;
+
+    let Ok(Outcome::Household(report)) = listed else {
+        unreachable!("the household is listed: {listed:?}")
+    };
+    let entry = report.members.first().map(|member| member.entry.clone());
+    let entry = entry.unwrap_or_default();
+    assert_eq!(
+        (entry.way_in, entry.link_until),
+        (Some(WayIn::Invited), None)
+    );
+    let said = entry.way_said.unwrap_or_default();
+    assert!(said.contains("lemonfiber reissue ana gives one"), "{said}");
+    assert!(home.offered());
 }
 
 /// A request service that cannot end sessions is said to keep a lost device signed in, before it

@@ -205,7 +205,7 @@ pub(super) async fn page(
     let unserved = || Box::new(unanswerable());
     let (filler, _) = fillers.filling(decline::CAPABILITY).ok_or_else(unserved)?;
     if from_before_links(filler) {
-        return Err(Box::new(before_links(&filler.name)));
+        return Err(Box::new(before_links(filler)));
     }
     let silent = || Box::new(unanswered(filler));
     let declining = asked(ctx, &fillers).await.ok_or_else(silent)?;
@@ -318,8 +318,10 @@ fn unanswerable() -> Problem {
     )
 }
 
-/// Said where the plugin of the service `name` is from before personal links.
-pub(super) fn before_links(name: &str) -> Problem {
+/// Said where the plugin that brought `filler` is from before personal links.
+pub(super) fn before_links(filler: &crate::wiring::Filler) -> Problem {
+    let name = &filler.name;
+    let plugin = filler.brought_by().unwrap_or(&filler.id);
     Problem::new(
         codes::invite::BEFORE_LINKS,
         format!(
@@ -328,7 +330,7 @@ pub(super) fn before_links(name: &str) -> Problem {
         "An invited account starts with a password nobody is told, and this version of the \
          plugin cannot give or carry one",
         Remedy::new(format!("Update {name}'s plugin, then run this again"))
-            .with_detail("lemonfiber plugin update <plugin>"),
+            .with_detail(format!("lemonfiber plugin update {plugin}")),
     )
 }
 

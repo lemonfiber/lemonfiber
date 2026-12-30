@@ -1,6 +1,7 @@
 //! What the command line asks the core for itself: whether a walkthrough is worth taking,
 //! the logs read, what is still coming down, how the web surface is served, a new
-//! password for it, another administrator's new password, and a rehearsed wake of the hourly upkeep.
+//! password for it, another administrator's new password, and a rehearsed wake of the hourly
+//! upkeep.
 
 use lemonfiber_core::app::{dispatch, Command, ReadingLogs, Reissuing};
 use lemonfiber_core::companion::served::Served;

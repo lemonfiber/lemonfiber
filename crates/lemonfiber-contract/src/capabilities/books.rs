@@ -10,7 +10,8 @@
 //! unit, such as an author from the books found, rather than the curator holding it as
 //! itself.
 //!
-//! From minor `3` it answers where the files are that removing a candidate would delete, and is shown wanting the first candidate its lookup finds and forgetting it again.
+//! From minor `3` it answers where the files are that removing a candidate would delete, and is
+//! shown wanting the first candidate its lookup finds and forgetting it again.
 
 use lemonfiber_ports::service::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, Candidates,

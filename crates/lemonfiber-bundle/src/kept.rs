@@ -8,13 +8,13 @@ use crate::{Held, Stage};
 
 /// The fields of an installed part's service its stack service does not carry: the API its
 /// adapter speaks to it in, which only the plugin's adapter reads, the contracts it speaks
-/// itself, what it offers of them and the port it speaks them on, which only the plugin's install reaches, the
-/// upstream image it is built on, which only the plugin's install holds its provenance to,
-/// the sibling it runs beside, the siblings it joins, those keeping its accounts, the host
-/// outside that holds them and the one it stands in front of, which only the plugin runs, where its page's pictures are served
-/// from, which only the plugin's dashboard is given, and what only a recording of it reads:
-/// what stands in for the hosts it asks, the certificates it trusts them by, what it is
-/// given, sends and answers there.
+/// itself, what it offers of them and the port it speaks them on, which only the plugin's
+/// install reaches, the upstream image it is built on, which only the plugin's install holds
+/// its provenance to, the sibling it runs beside, the siblings it joins, those keeping its
+/// accounts, the host outside that holds them and the one it stands in front of, which only
+/// the plugin runs, where its page's pictures are served from, which only the plugin's
+/// dashboard is given, and what only a recording of it reads: what stands in for the hosts it
+/// asks, the certificates it trusts them by, what it is given, sends and answers there.
 pub const PLUGIN_ONLY: [&str; 18] = [
     "native",
     "speaks",

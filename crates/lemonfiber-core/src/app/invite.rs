@@ -269,7 +269,7 @@ fn speaks_passwords(
                 .is_some_and(|minor| minor < PASSWORDS_FROM)
         });
     older.map_or(Ok(()), |filler| {
-        Err(Box::new(declining::before_links(&filler.name)))
+        Err(Box::new(declining::before_links(filler)))
     })
 }
 

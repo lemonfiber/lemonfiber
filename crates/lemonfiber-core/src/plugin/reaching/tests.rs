@@ -341,6 +341,36 @@ async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publish
         .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/")));
 }
 
+/// What only an update brings names the plugin to update, never the service of it that is asked.
+#[tokio::test]
+async fn a_service_that_is_behind_is_named_by_the_plugin_that_brought_it() {
+    use crate::ports::service::{ActedOn, Declining as _, Failure};
+    let (stack, ctx, _) = keyed("behind", Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+    let filled = crate::wiring::Filler {
+        contracts: vec!["invite.decline@1".to_owned()],
+        ..filler(Some(&stack))
+    };
+    let adapter = match filling(&ctx, &filled).await {
+        Ok(adapter) => lemonfiber_contract::capabilities::invite::decline::Adapter(adapter),
+        Err(why) => unreachable!("{why}"),
+    };
+    let server = ActedOn {
+        native: "native".to_owned(),
+        address: "https://media:8920".to_owned(),
+    };
+
+    let refused = adapter.hold("k", &[], Some(server)).await;
+
+    assert!(
+        matches!(
+            &refused,
+            Err(Failure::Unsupported { service, behind: Some(plugin), .. })
+                if service == ADAPTER && plugin == "plex"
+        ),
+        "{refused:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_service_is_asked_at_the_minors_its_manifest_declares() {
     use crate::ports::service::{ActedOn, Declining as _};

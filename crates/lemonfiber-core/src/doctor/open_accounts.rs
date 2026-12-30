@@ -76,7 +76,7 @@ async fn found(ctx: &Ctx) -> Vec<(String, Verdict)> {
             Remedy::new("Check the media server is running").with_detail("lemonfiber status"),
         ));
     };
-    let offers = match invitation::on_record(ctx) {
+    let offers = match invitation::on_record_beside(ctx, &accounts) {
         Ok(offers) => offers,
         Err(problem) => return whole(unread(&problem)),
     };
@@ -101,6 +101,7 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
     let now = ctx.stamp();
     let mut found = Vec::new();
     let mut unsure = Vec::new();
+    let mut invited = true;
     for account in judged.accounts.iter().filter(|one| !one.access.disabled) {
         let entry = way_in(account, judged, offers.get(&account.id), now);
         let tried = entry
@@ -112,13 +113,21 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
                 let check = format!("services.open-accounts.{}", account.id);
                 found.push((check, Verdict::Warn(open(account, &said))));
             }
-            Some(WayIn::NotKnown) => unsure.push(format!("{}: {said}", account.name)),
+            Some(WayIn::NotKnown) => {
+                invited &= offers.contains_key(&account.id);
+                unsure.push(format!("{}: {said}", account.name));
+            }
             _ => {}
         }
     }
     if !unsure.is_empty() {
-        let remedy = Remedy::new("Have each tried once without a password")
-            .with_detail("lemonfiber doctor --only services");
+        let remedy = if invited {
+            Remedy::new("Check the media server and the decline service are running")
+                .with_detail("lemonfiber status")
+        } else {
+            Remedy::new("Have each that was not invited tried once without a password")
+                .with_detail("lemonfiber doctor --only services")
+        };
         found.push((CHECK.to_owned(), unknown(&unsure.join(". "), remedy)));
     }
     if found.is_empty() {

@@ -103,10 +103,11 @@ pub(crate) fn entry(
     let told = match stand.unwrap_or(Stand::Unsure) {
         _ if passwordless => open(None),
         Stand::Open => open(counting(access)),
-        Stand::Out => invited(offer, now),
+        Stand::Out => invited(account, offer, now),
         Stand::Code => coded(account, offer, now),
         Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
-        Stand::Unsure | Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
+        Stand::Unsure => untold(),
+        Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
     };
     MemberEntry {
@@ -122,7 +123,9 @@ pub(crate) fn entry(
         }),
         code_used: access.code_used,
         invited_at,
-        link_until: out.map(|offer| offer.lapses),
+        link_until: out
+            .filter(|offer| !offer.unfinished)
+            .map(|offer| offer.lapses),
         tried_at: told.tried_at,
         locked: None,
         own_account: None,
@@ -210,14 +213,16 @@ fn open(tried: Option<Tried>) -> Told {
     }
 }
 
-fn invited(offer: Option<&Offer>, now: Instant) -> Told {
-    let link = offer.map_or("", |offer| {
-        if offer.lapses > now {
-            "; the link is good still"
-        } else {
-            "; the link ran out"
-        }
-    });
+fn invited(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
+    let link = match offer {
+        None => String::new(),
+        Some(offer) if offer.unfinished => format!(
+            "; no link was handed out, because making it was cut off, and {} gives one",
+            crate::commands::reissue(&account.name)
+        ),
+        Some(offer) if offer.lapses > now => "; the link is good still".to_owned(),
+        Some(_) => "; the link ran out".to_owned(),
+    };
     let said = format!("invited, and nobody has got in yet{link}");
     Told::plain(WayIn::Invited, said)
 }
@@ -234,6 +239,13 @@ fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
     let said =
         format!("signed in with the one-time code and has no password of their own yet; {link}");
     Told::plain(WayIn::Code, said)
+}
+
+/// What is said of an account whose person was invited, where whether they chose a password is
+/// not known. The account holds one either way.
+fn untold() -> Told {
+    let said = "whether somebody chose a password with their invitation is not known".to_owned();
+    Told::plain(WayIn::NotKnown, said)
 }
 
 fn not_known(tried: Option<Tried>) -> Told {

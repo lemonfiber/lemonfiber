@@ -39,8 +39,8 @@ pub(crate) async fn reached(
     .await
 }
 
-/// The service filling a capability, asked over the contracts it speaks, or why it
-/// cannot be reached.
+/// The service filling a capability, asked over the contracts it speaks and named by the plugin
+/// that brought it, or why it cannot be reached.
 ///
 /// # Errors
 ///
@@ -60,6 +60,7 @@ pub(crate) async fn filling(ctx: &Ctx, filler: &Filler) -> Result<Contracted, St
         &key,
     )
     .await
+    .map(|adapter| adapter.brought_by(filler.brought_by()))
 }
 
 /// `service`, running inside `inside` where it names one, speaking the contracts `speaks`

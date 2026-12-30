@@ -1,7 +1,7 @@
 //! Where the household's own records are kept: why a request was turned down, the asks
 //! for music and books the core keeps, the requests filed as the request service's owner,
-//! when a code was first handed over, when an invitation was offered, how each account is got in to, and what the
-//! household agreed about the requests nobody rules on.
+//! when a code was first handed over, when an invitation was offered, how each account is got
+//! in to, and what the household agreed about the requests nobody rules on.
 
 use std::path::PathBuf;
 
