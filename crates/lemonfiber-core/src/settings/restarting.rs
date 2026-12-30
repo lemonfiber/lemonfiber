@@ -222,7 +222,7 @@ pub(crate) async fn brought_up(
 }
 
 /// [`brought_up`], and where `claiming`, the first start of `services` run once they are
-/// started and before any is waited on.
+/// started and before any is waited on: none where there are no services, since nothing starts.
 async fn brought(
     ctx: &Ctx,
     services: &[String],
@@ -238,7 +238,8 @@ async fn brought(
         .cloned()
         .partition(|service| scheduled.iter().any(|one| one.service == *service));
     crate::app::scheduled::owe(ctx, &installed, Some(&owed));
-    if kept.is_empty() && started.is_empty() && !claiming {
+    let is_claiming = claiming && !services.is_empty();
+    if kept.is_empty() && started.is_empty() && !is_claiming {
         return (Ok(()), FirstStart::default());
     }
     let before = crate::app::engine::Containers::read(ctx).await;

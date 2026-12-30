@@ -125,15 +125,7 @@ async fn asking(ctx: &Ctx, started: &[String], upstream: proving::Upstream) -> O
     if kept {
         owing.unasked = paid(ctx, &register).err();
     } else if marked {
-        owing.unasked = super::super::record::keep(super::kept_at(ctx).as_deref(), &register)
-            .err()
-            .map(|problem| {
-                format!(
-                    "what the proofs came to could not be kept in the record of what is \
-                     installed: {}",
-                    problem.summary
-                )
-            });
+        owing.unasked = held_back(ctx, &register).err();
     }
     owing
 }
@@ -169,17 +161,40 @@ fn paid(ctx: &Ctx, register: &crate::plugin::Register) -> Result<(), String> {
     };
     super::super::record::keep(super::kept_at(ctx).as_deref(), register)
         .map_err(|problem| unkept("the record of what is installed", problem))?;
-    super::writing::stack_manifest(ctx)
-        .and_then(|manifest| {
-            super::super::project::rewritten(
-                ctx,
-                &manifest,
-                register.installed(),
-                crate::settings::OPERATION,
-                ctx.stamp(),
-            )
-        })
-        .map_err(|problem| unkept("the project", problem))
+    projected(ctx, register).map_err(|problem| unkept("the project", problem))
+}
+
+/// `register`, each service a proof did not hold for marked, kept, and the project it comes to
+/// written, so each of them is held back there too; why not, where either could not be.
+fn held_back(ctx: &Ctx, register: &crate::plugin::Register) -> Result<(), String> {
+    let unkept = |place: &str, problem: Box<crate::error::Problem>| {
+        format!(
+            "what the proofs came to could not be kept in {place}: {}",
+            problem.summary
+        )
+    };
+    super::super::record::keep(super::kept_at(ctx).as_deref(), register)
+        .map_err(|problem| unkept("the record of what is installed", problem))?;
+    projected(ctx, register).map_err(|problem| unkept("the project", problem))
+}
+
+/// The project `register` comes to, written.
+///
+/// # Errors
+///
+/// Where the stack cannot be read or the project cannot be written.
+fn projected(
+    ctx: &Ctx,
+    register: &crate::plugin::Register,
+) -> Result<(), Box<crate::error::Problem>> {
+    let manifest = super::writing::stack_manifest(ctx)?;
+    super::super::project::rewritten(
+        ctx,
+        &manifest,
+        register.installed(),
+        crate::settings::OPERATION,
+        ctx.stamp(),
+    )
 }
 
 /// `services` of `one` stopped; why not, where the engine did not stop them.
