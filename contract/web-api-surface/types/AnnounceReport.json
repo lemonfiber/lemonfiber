@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "filtered": {
+      "type": [
+        "anyOf(null,ref:AnnounceFiltered)"
+      ],
+      "required": false
+    },
     "filters": {
       "type": [
         "array[ref:FilterRead]"

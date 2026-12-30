@@ -22,7 +22,10 @@ mod extending;
 mod filing;
 mod setting;
 mod watching;
-pub use automating::{TAKES_FILTER, TAKES_HIDDEN, TAKES_LINE, TAKES_TRACKER};
+pub use automating::{
+    TAKES_ANNOUNCE_FILTER, TAKES_ENABLED, TAKES_FILTER, TAKES_HIDDEN, TAKES_LINE, TAKES_REVISION,
+    TAKES_TRACKER,
+};
 pub use choosing::{TAKES_ITEM_ID, TAKES_MEDIA_TYPE, TAKES_PRESET};
 pub use extending::{
     TAKES_APPROVALS, TAKES_APPROVED, TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_PLUGIN, TAKES_RECIPE,
@@ -141,6 +144,7 @@ pub const TAKES_FORMS: &[&str] = &[
 /// one of them: it stops what it named, and its yes is the offer that named it — see
 /// [`TAKES_CONSENT`].
 pub const TAKES_AGREEMENT: &[&str] = &[
+    "announce-filter-remove",
     "config-set",
     "forget",
     "invite",

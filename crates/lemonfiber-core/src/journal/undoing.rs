@@ -1,6 +1,7 @@
 //! The one action that reverses each kind of change.
 
 use super::{Action, Change, Kind, Undo};
+use crate::ports::service::AnnounceRule;
 
 impl Action {
     /// Write `key` back to `value` where it still holds `wrote`.
@@ -168,6 +169,36 @@ impl Action {
         }
     }
 
+    /// Put the announce filter `id` back to `value`, where what is kept is what was `left`.
+    fn refilter(id: &str, value: Option<&AnnounceRule>, left: Option<&AnnounceRule>) -> Self {
+        Self::Refilter {
+            id: id.to_owned(),
+            value: value.cloned().map(Box::new),
+            left: left.cloned().map(Box::new),
+        }
+    }
+
+    /// Put the setting `name` back to `value`, where it holds what was `recorded`.
+    fn resettle(name: &str, [value, recorded, filed]: [Option<&str>; 3]) -> Self {
+        Self::Resettle {
+            name: name.to_owned(),
+            value: value.map(str::to_owned),
+            recorded: recorded.map(str::to_owned),
+            filed: filed.map(str::to_owned),
+        }
+    }
+
+    /// Hold what the secret `name` held `earlier` again, where what is `kept` is still what
+    /// the change left.
+    fn rehold(name: &str, [earlier, kept, filed]: [Option<&str>; 3]) -> Self {
+        Self::Rehold {
+            name: name.to_owned(),
+            earlier: earlier.map(str::to_owned),
+            kept: kept.map(str::to_owned),
+            filed: filed.map(str::to_owned),
+        }
+    }
+
     /// Give `grant` to `plugin` again where `give`, and end it otherwise.
     fn regrant(plugin: &str, grant: &crate::plugin::Grant, give: bool) -> Self {
         Self::Regrant {
@@ -259,33 +290,19 @@ impl Change {
                 current,
                 filed,
                 ..
-            } => Action::Resettle {
-                name: name.clone(),
-                value: previous.clone(),
-                recorded: current.clone(),
-                filed: filed.clone(),
-            },
+            } => Action::resettle(name, [previous, current, filed].map(Option::as_deref)),
             Kind::Secret {
                 name,
                 previous,
                 current,
                 filed,
                 ..
-            } => Action::Rehold {
-                name: name.clone(),
-                earlier: previous.clone(),
-                kept: current.clone(),
-                filed: filed.clone(),
-            },
+            } => Action::rehold(name, [previous, current, filed].map(Option::as_deref)),
             Kind::Filtered {
                 id,
                 previous,
                 current,
-            } => Action::Refilter {
-                id: id.clone(),
-                value: previous.clone(),
-                left: current.clone(),
-            },
+            } => Action::refilter(id, previous.as_deref(), current.as_deref()),
             Kind::Granted {
                 plugin,
                 grant,

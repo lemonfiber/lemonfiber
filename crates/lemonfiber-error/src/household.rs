@@ -74,6 +74,7 @@ pub fn spoken(problem: &Problem) -> Problem {
     spoken.severity = problem.severity;
     spoken.state = problem.state;
     spoken.retry_after = problem.retry_after;
+    spoken.field.clone_from(&problem.field);
     spoken
 }
 

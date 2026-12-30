@@ -139,6 +139,12 @@
         "why": "When each of the announce watcher's filters was loaded, so a filter that has matched nothing since is told apart from one loaded a moment ago; and what the last proof came to, so a read shows it without proving again."
       },
       {
+        "at": "/srv/lemonfiber/announce-filters.json",
+        "secret": false,
+        "what": "the announce filters you made",
+        "why": "Each filter you made for the announce watcher, whole, with its limit: what the watcher is handed, and what a change in its own screen is put back to."
+      },
+      {
         "at": "/srv/lemonfiber/notifications.json",
         "secret": false,
         "what": "the notification choice",

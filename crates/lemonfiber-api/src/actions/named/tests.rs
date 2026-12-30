@@ -6,6 +6,8 @@ use super::{carried, KEY_CALLABLE, OFFERED};
 use crate::actions::{Arguments, Handed, TAKES_AGREEMENT};
 use crate::entitled::callable_by_a_key;
 
+mod filtering;
+
 /// A carrier holding something for every argument any action reads, agreed to or not.
 ///
 /// Full on purpose, and only for the one question below: whether an action's command
@@ -89,6 +91,9 @@ fn everything(confirm: bool) -> Arguments {
         tracker: Some("IPTorrents".to_owned()),
         filter: Some("films".to_owned()),
         hidden: Some(true),
+        announce_filter: Arguments::naming_everything().announce_filter,
+        revision: Some("7".to_owned()),
+        enabled: Some(true),
         cap: Some("1TiB".to_owned()),
         exceeded: Some("pause".to_owned()),
         unrestricted_for: Some(37),

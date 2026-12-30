@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The most grabs a filter makes inside its window.",
+  "type": "object",
+  "properties": {
+    "grabs": {
+      "description": "The grabs, one or more.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "per": {
+      "description": "What they are counted over.",
+      "$ref": "CapPer.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "grabs",
+    "per"
+  ]
+}

@@ -344,3 +344,41 @@ fn a_cross_seed_or_announce_answer_is_said_through_its_own_lines() {
         announce(&announced).text()
     );
 }
+
+#[test]
+fn what_a_change_to_a_filter_came_to_is_said_in_words() {
+    use lemonfiber_core::model::AnnounceFiltered;
+    let kept = |takes_everything| AnnounceFiltered::Kept {
+        id: "a".to_owned(),
+        revision: None,
+        takes_everything,
+    };
+    let (id, name) = ("a".to_owned(), "films".to_owned());
+    let removed = AnnounceFiltered::Removed {
+        id: id.clone(),
+        name: name.clone(),
+    };
+    for (filtered, rehearsed, words) in [
+        (kept(false), false, "The filter is kept."),
+        (
+            kept(true),
+            true,
+            "The filter would be kept. It takes everything its trackers announce.",
+        ),
+        (removed.clone(), false, "The filter films is removed."),
+        (removed, true, "The filter films would be removed."),
+        (
+            AnnounceFiltered::Unconfirmed { id, name },
+            false,
+            "The filter films is kept. Add --confirm to remove it.",
+        ),
+    ] {
+        let report = AnnounceReport {
+            filtered: Some(filtered),
+            rehearsed,
+            ..announcing(AnnounceState::Ready)
+        };
+        let said = announce(&report).text();
+        assert!(said.contains(words), "{words} in {said}");
+    }
+}

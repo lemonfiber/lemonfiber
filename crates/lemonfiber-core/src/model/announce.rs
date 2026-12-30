@@ -34,8 +34,41 @@ pub struct AnnounceReport {
     /// The decision a replay came to; absent where none was asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replayed: Option<Replayed>,
+    /// What a change to a filter came to; absent where none was asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filtered: Option<AnnounceFiltered>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     pub rehearsed: bool,
+}
+
+/// What a change to a filter came to; on a rehearsal, what it would come to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case", tag = "state")]
+pub enum AnnounceFiltered {
+    /// It is kept.
+    Kept {
+        /// The id it is kept under.
+        id: String,
+        /// The revision it is kept at; absent on the rehearsal of a new one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<String>,
+        /// Whether it takes everything its trackers announce, wanting nothing of a release.
+        takes_everything: bool,
+    },
+    /// It is removed.
+    Removed {
+        /// The id it was kept under.
+        id: String,
+        /// Its name.
+        name: String,
+    },
+    /// Its removal was not agreed to, so it is kept.
+    Unconfirmed {
+        /// The id it is kept under.
+        id: String,
+        /// Its name.
+        name: String,
+    },
 }
 
 /// One filter, as the operator reads it.

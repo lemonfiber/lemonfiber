@@ -1,0 +1,29 @@
+{
+  "arguments": {
+    "announce_filter": {
+      "destination": "Films",
+      "enabled": true,
+      "limit": {
+        "grabs": 5,
+        "per": "day"
+      },
+      "name": "films",
+      "trackers": [
+        "tracker"
+      ],
+      "wants": {
+        "resolutions": [
+          "1080p"
+        ]
+      }
+    }
+  },
+  "answered": {
+    "api_version": 1,
+    "data": {
+      "action": "announce-filter-save",
+      "job": "6162636465666768"
+    },
+    "kind": "job"
+  }
+}

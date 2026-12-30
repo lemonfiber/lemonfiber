@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "cap": {
+      "type": [
+        "ref:RuleCap"
+      ],
+      "required": true
+    },
+    "destination": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "enabled": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "priority": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    },
+    "trackers": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "wants": {
+      "type": [
+        "ref:AnnounceWants"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

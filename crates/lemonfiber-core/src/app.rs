@@ -114,8 +114,9 @@ pub mod watch;
 pub(crate) mod watcher;
 
 pub use crate::automations::{
-    history_deletions, AnnounceAction, Automating, CleanupAction, CrossSeedAction, MetricsAction,
-    PlaybackStatsAction, WatchedAction,
+    history_deletions, AnnounceAction, Automating, CleanupAction, CrossSeedAction, DraftedFilter,
+    DraftedLimit, FilterAction, FilterChange, MetricsAction, PlaybackStatsAction, Wanting,
+    WatchedAction, Which,
 };
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, AskedWhere, Asking, BandwidthAsked, Chosen, Command,

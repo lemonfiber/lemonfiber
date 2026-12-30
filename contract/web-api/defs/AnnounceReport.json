@@ -17,6 +17,17 @@
         "$ref": "AnnounceDestination.json"
       }
     },
+    "filtered": {
+      "description": "What a change to a filter came to; absent where none was asked.",
+      "anyOf": [
+        {
+          "$ref": "AnnounceFiltered.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "filters": {
       "description": "Each filter, and whether it is silent.",
       "type": "array",

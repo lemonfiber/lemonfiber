@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "revision": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "const:\"kept\"",
+        "const:\"removed\"",
+        "const:\"unconfirmed\""
+      ],
+      "required": true
+    },
+    "takes_everything": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"kept\"",
+    "\"removed\"",
+    "\"unconfirmed\""
+  ]
+}

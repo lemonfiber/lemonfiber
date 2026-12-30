@@ -1,0 +1,83 @@
+{
+  "fields": {
+    "categories": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "codecs": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "freeleech": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "groups": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "largest": {
+      "type": [
+        "integer|null/uint64"
+      ],
+      "required": false
+    },
+    "resolutions": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "smallest": {
+      "type": [
+        "integer|null/uint64"
+      ],
+      "required": false
+    },
+    "sources": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "titles": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "without": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "without_groups": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "words": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "years": {
+      "type": [
+        "array[integer/uint16]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

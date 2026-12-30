@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "grabs": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "per": {
+      "type": [
+        "ref:CapPer"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

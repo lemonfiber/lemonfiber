@@ -193,6 +193,14 @@ pub(super) const CHOSEN: &[Entry] = &[
         at: Paths::announce,
     },
     Entry {
+        accessor: "announce_filters",
+        what: "the announce filters you made",
+        why: "Each filter you made for the announce watcher, whole, with its limit: what the \
+              watcher is handed, and what a change in its own screen is put back to.",
+        secret: false,
+        at: Paths::announce_filters,
+    },
+    Entry {
         accessor: "notifications",
         what: "the notification choice",
         why: "How much you asked to be told about, and the individual events you set apart from \

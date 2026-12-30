@@ -4,9 +4,64 @@
     "status": 400,
     "description": "Raised where a replay named no announce line, or one longer than a line can be."
   },
+  "ANNOUNCE-10": {
+    "name": "WATCHER_UNANSWERED",
+    "status": 503,
+    "description": "Raised where a filter is saved while the announce watcher cannot be asked what it holds."
+  },
+  "ANNOUNCE-11": {
+    "name": "SET_IN_WATCHER",
+    "status": 409,
+    "description": "Raised where a filter lemonfiber did not make holds settings lemonfiber has no field for."
+  },
+  "ANNOUNCE-12": {
+    "name": "NOT_OURS",
+    "status": 409,
+    "description": "Raised where a filter lemonfiber did not make is switched or removed."
+  },
+  "ANNOUNCE-13": {
+    "name": "NO_FILTER_ID",
+    "status": 500,
+    "description": "Raised where this machine will not supply the randomness a new filter's id is made of."
+  },
   "ANNOUNCE-2": {
     "name": "NO_SUCH_FILTER",
     "status": 404,
-    "description": "Raised where a replay named a filter the announce watcher has not loaded."
+    "description": "Raised where a request names a filter the announce watcher does not hold."
+  },
+  "ANNOUNCE-3": {
+    "name": "NO_FILTER_LIMIT",
+    "status": 400,
+    "description": "Raised where a filter is saved or switched on without a limit on its grabs."
+  },
+  "ANNOUNCE-4": {
+    "name": "BAD_LIMIT",
+    "status": 400,
+    "description": "Raised where a filter's limit is not a whole number from 1 per hour, day or week."
+  },
+  "ANNOUNCE-5": {
+    "name": "BAD_FILTER",
+    "status": 400,
+    "description": "Raised where a filter names something it cannot hold; the refusal names the field."
+  },
+  "ANNOUNCE-6": {
+    "name": "FILTER_NAME_TAKEN",
+    "status": 409,
+    "description": "Raised where a filter is saved under a name another filter has."
+  },
+  "ANNOUNCE-7": {
+    "name": "NO_SUCH_TRACKER",
+    "status": 404,
+    "description": "Raised where a filter names a tracker the announce watcher does not hold."
+  },
+  "ANNOUNCE-8": {
+    "name": "NO_SUCH_DESTINATION",
+    "status": 404,
+    "description": "Raised where a filter delivers to a destination the announce watcher was not handed."
+  },
+  "ANNOUNCE-9": {
+    "name": "FILTER_CHANGED",
+    "status": 409,
+    "description": "Raised where a filter changed since the caller read it."
   }
 }

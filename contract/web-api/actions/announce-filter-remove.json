@@ -1,0 +1,39 @@
+{
+  "action": "announce-filter-remove",
+  "arguments": [
+    {
+      "name": "id",
+      "type": {
+        "default": null,
+        "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "confirm",
+      "type": {
+        "default": false,
+        "description": "Whether a cost the action would incur was agreed to in advance.",
+        "type": "boolean"
+      }
+    },
+    {
+      "name": "revision",
+      "type": {
+        "default": null,
+        "description": "The revision an announce filter was read at, as the announce read gives it.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [
+    "confirm"
+  ],
+  "rehearsal": true
+}

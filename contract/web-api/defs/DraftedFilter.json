@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A filter as it was given, not checked yet.",
+  "type": "object",
+  "properties": {
+    "destination": {
+      "description": "The one destination it delivers to.",
+      "type": "string"
+    },
+    "enabled": {
+      "description": "Whether it is on.",
+      "type": "boolean"
+    },
+    "limit": {
+      "description": "The most it grabs inside a window. A filter without one is refused.",
+      "anyOf": [
+        {
+          "$ref": "DraftedLimit.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "name": {
+      "description": "Its name.",
+      "type": "string"
+    },
+    "priority": {
+      "description": "The order it is asked in, the highest first.",
+      "type": "integer",
+      "format": "int32",
+      "default": 0
+    },
+    "trackers": {
+      "description": "Each tracker it is held against, one or more, by the names the watcher gives them.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "wants": {
+      "description": "What it wants of a release; nothing is everything.",
+      "$ref": "AnnounceWants.json",
+      "default": {
+        "categories": [],
+        "codecs": [],
+        "freeleech": false,
+        "groups": [],
+        "largest": null,
+        "resolutions": [],
+        "smallest": null,
+        "sources": [],
+        "titles": [],
+        "without": [],
+        "without_groups": [],
+        "words": [],
+        "years": []
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "enabled",
+    "trackers",
+    "destination"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "arguments": {
+    "enabled": false,
+    "id": "9f86d081884c7d65",
+    "revision": "3"
+  },
+  "answered": {
+    "api_version": 1,
+    "data": {
+      "action": "announce-filter-switch",
+      "job": "6162636465666768"
+    },
+    "kind": "job"
+  }
+}

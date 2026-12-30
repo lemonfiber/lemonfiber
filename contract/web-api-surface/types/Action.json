@@ -23,6 +23,7 @@
         "const:\"move-back\"",
         "const:\"push-endpoint\"",
         "const:\"reconfigure\"",
+        "const:\"refilter\"",
         "const:\"regrab\"",
         "const:\"regrant\"",
         "const:\"rehold\"",
@@ -108,6 +109,12 @@
         "ref:VideoKind"
       ],
       "required": true
+    },
+    "left": {
+      "type": [
+        "anyOf(null,ref:AnnounceRule)"
+      ],
+      "required": false
     },
     "member": {
       "type": [
@@ -213,6 +220,7 @@
     },
     "value": {
       "type": [
+        "anyOf(null,ref:AnnounceRule)",
         "null|string"
       ],
       "required": false
@@ -252,6 +260,7 @@
     "\"move-back\"",
     "\"push-endpoint\"",
     "\"reconfigure\"",
+    "\"refilter\"",
     "\"regrab\"",
     "\"regrant\"",
     "\"rehold\"",

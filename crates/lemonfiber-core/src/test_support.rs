@@ -539,3 +539,20 @@ pub(crate) fn a_project(text: &str) -> crate::project::Project {
         waiting: Vec::new(),
     }
 }
+
+/// An announce filter lemonfiber keeps, named `name`.
+pub(crate) fn an_announce_rule(name: &str) -> crate::ports::service::AnnounceRule {
+    crate::ports::service::AnnounceRule {
+        id: "a".to_owned(),
+        name: name.to_owned(),
+        enabled: true,
+        trackers: vec!["tracker".to_owned()],
+        destination: "Films".to_owned(),
+        cap: crate::ports::service::RuleCap {
+            grabs: 5,
+            per: crate::ports::service::CapPer::Day,
+        },
+        wants: crate::ports::service::AnnounceWants::default(),
+        priority: 0,
+    }
+}

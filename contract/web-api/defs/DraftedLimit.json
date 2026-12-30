@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A limit as it was given, not checked yet.",
+  "type": "object",
+  "properties": {
+    "grabs": {
+      "description": "The most grabs, a whole number from 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "per": {
+      "description": "What they are counted over: `hour`, `day` or `week`.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "grabs",
+    "per"
+  ]
+}

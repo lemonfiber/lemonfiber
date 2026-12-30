@@ -16,16 +16,17 @@ mod unwanted;
 mod words;
 
 pub use takers::{
-    TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
-    TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT,
-    TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER,
-    TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT,
-    TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_LOST, TAKES_MEDIA_TYPE, TAKES_NAME,
-    TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
-    TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
-    TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
-    TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN,
-    TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
+    TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_ANNOUNCE_FILTER, TAKES_APPROVALS,
+    TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK,
+    TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION,
+    TAKES_DOWNLOAD, TAKES_ENABLED, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING,
+    TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_LOST,
+    TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
+    TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
+    TAKES_REQUEST, TAKES_REVISION, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
+    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
+    TAKES_WISH, TAKES_WITH_CODE,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 pub use words::{Coded, Device, Disturbing, Running, Timing};
@@ -264,7 +265,7 @@ pub struct Arguments {
     /// The thing an action is about, by its id: the title or episode a player's progress
     /// is on or a subtitle is flagged on, by the identifier the shelf lists it under, the
     /// title a member asks for, by the identifier their search listed it under, the wake a
-    /// phone confirms, or the cleanup plan the operator applies, by the id drawing it answered.
+    /// phone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.
     pub id: Option<String>,
     /// How far into it the member is, in whole seconds.
     pub position: Option<u64>,
@@ -276,6 +277,12 @@ pub struct Arguments {
     pub stream: Option<String>,
     /// Whether to close the live stream named rather than renew its passes.
     pub stop: Option<bool>,
+    /// An announce filter, whole.
+    pub announce_filter: Option<lemonfiber_core::app::DraftedFilter>,
+    /// The revision an announce filter was read at, as the announce read gives it.
+    pub revision: Option<String>,
+    /// Whether an announce filter is to be on.
+    pub enabled: Option<bool>,
     /// Whether a member's own viewing history is to be hidden, or shown again.
     pub hidden: Option<bool>,
     /// The pass a browser holds, handed back for a new one around the same session.
@@ -384,6 +391,17 @@ impl Arguments {
             tracker: Some("tracker".to_owned()),
             filter: Some("filter".to_owned()),
             hidden: Some(true),
+            announce_filter: Some(lemonfiber_core::app::DraftedFilter {
+                name: "films".to_owned(),
+                enabled: true,
+                trackers: vec!["tracker".to_owned()],
+                destination: "Films".to_owned(),
+                limit: None,
+                wants: lemonfiber_core::ports::service::AnnounceWants::default(),
+                priority: 0,
+            }),
+            revision: Some("1".to_owned()),
+            enabled: Some(true),
             cap: Some("1TiB".to_owned()),
             exceeded: Some("pause".to_owned()),
             unrestricted_for: Some(1),

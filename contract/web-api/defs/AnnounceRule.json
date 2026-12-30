@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One filter lemonfiber keeps, whole.",
+  "type": "object",
+  "properties": {
+    "cap": {
+      "description": "Its cap.",
+      "$ref": "RuleCap.json"
+    },
+    "destination": {
+      "description": "The one destination it delivers to, by the name the watcher was handed it by.",
+      "type": "string"
+    },
+    "enabled": {
+      "description": "Whether it is on.",
+      "type": "boolean"
+    },
+    "id": {
+      "description": "The id lemonfiber gave it, which never changes.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Its name.",
+      "type": "string"
+    },
+    "priority": {
+      "description": "The order it is asked in, the highest first.",
+      "type": "integer",
+      "format": "int32"
+    },
+    "trackers": {
+      "description": "Each tracker it is held against, one or more, as the watcher names it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "wants": {
+      "description": "What it wants of a release.",
+      "$ref": "AnnounceWants.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "enabled",
+    "trackers",
+    "destination",
+    "cap",
+    "wants",
+    "priority"
+  ]
+}

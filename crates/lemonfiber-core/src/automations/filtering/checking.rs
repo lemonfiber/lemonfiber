@@ -1,8 +1,8 @@
 //! What a filter is refused for, before anything of it is kept.
 
 use crate::error::codes::announce::{
-    BAD_FILTER, BAD_LIMIT, FILTER_CHANGED, NAME_TAKEN, NOT_OURS, NO_LIMIT, NO_SUCH_DESTINATION,
-    NO_SUCH_FILTER, NO_SUCH_TRACKER, SET_IN_WATCHER,
+    BAD_FILTER, BAD_LIMIT, FILTER_CHANGED, FILTER_NAME_TAKEN, NOT_OURS, NO_FILTER_LIMIT,
+    NO_SUCH_DESTINATION, NO_SUCH_FILTER, NO_SUCH_TRACKER, SET_IN_WATCHER,
 };
 use crate::error::{Code, Problem};
 use crate::ports::service::{AnnounceChoices, AnnounceRule, CapPer, RuleCap};
@@ -33,7 +33,7 @@ fn bad(field: &str, why: String) -> Box<Problem> {
 /// Where there is none, or it is not a whole number from 1 in an hour, a day or a week.
 pub(super) fn cap(limit: Option<&DraftedLimit>) -> Result<RuleCap, Box<Problem>> {
     let limit = limit.ok_or_else(|| {
-        Box::new(refused(NO_LIMIT, "the filter has no limit".to_owned()).about("limit"))
+        Box::new(refused(NO_FILTER_LIMIT, "the filter has no limit".to_owned()).about("limit"))
     })?;
     limit
         .grabs
@@ -78,21 +78,25 @@ pub(super) fn fields(
     }
     let wants = &drafted.wants;
     for (field, given, known) in [
-        ("resolutions", &wants.resolutions, &choices.resolutions),
-        ("sources", &wants.sources, &choices.sources),
-        ("codecs", &wants.codecs, &choices.codecs),
+        (
+            "wants.resolutions",
+            &wants.resolutions,
+            &choices.resolutions,
+        ),
+        ("wants.sources", &wants.sources, &choices.sources),
+        ("wants.codecs", &wants.codecs, &choices.codecs),
     ] {
         if let Some(value) = absent(given, known) {
-            return Err(bad(field, format!("it knows no {value} among its {field}")));
+            return Err(bad(field, format!("it knows no {value} for {field}")));
         }
     }
     for (field, given) in [
-        ("words", &wants.words),
-        ("without", &wants.without),
-        ("titles", &wants.titles),
-        ("groups", &wants.groups),
-        ("without_groups", &wants.without_groups),
-        ("categories", &wants.categories),
+        ("wants.words", &wants.words),
+        ("wants.without", &wants.without),
+        ("wants.titles", &wants.titles),
+        ("wants.groups", &wants.groups),
+        ("wants.without_groups", &wants.without_groups),
+        ("wants.categories", &wants.categories),
     ] {
         if let Some(value) = given.iter().find(|value| !holds_as_one(value)) {
             return Err(bad(
@@ -103,7 +107,7 @@ pub(super) fn fields(
     }
     match (wants.smallest, wants.largest) {
         (Some(smallest), Some(largest)) if smallest > largest => Err(bad(
-            "smallest",
+            "wants.smallest",
             format!("{smallest} bytes at least is more than {largest} at most"),
         )),
         _ => Ok(()),
@@ -138,27 +142,29 @@ fn holds_as_one(value: &str) -> bool {
     !value.trim().is_empty() && !value.contains(APART) && !value.chars().any(char::is_control)
 }
 
-/// Refuse `rule` where another filter has its name: one kept, or one the watcher holds that
-/// lemonfiber did not make, but for the one taken over, `instead_of`.
+/// Refuse `name` where another filter has it: one kept, but for the one saved again, `own`,
+/// or one the watcher holds that lemonfiber did not make, but for the one taken over,
+/// `instead_of`.
 ///
 /// # Errors
 ///
 /// Where the name is taken.
 pub(super) fn name_free(
-    rule: &AnnounceRule,
+    name: &str,
+    own: Option<&str>,
     filters: &Filters,
     seen: &[Seen],
     instead_of: Option<&str>,
 ) -> Result<(), Box<Problem>> {
     let kept = filters
         .iter()
-        .any(|kept| kept.rule.id != rule.id && kept.rule.name == rule.name);
+        .any(|kept| Some(kept.rule.id.as_str()) != own && kept.rule.name == name);
     let held = seen
         .iter()
-        .any(|one| !one.ours && Some(one.id.as_str()) != instead_of && one.name == rule.name);
+        .any(|one| !one.ours && Some(one.id.as_str()) != instead_of && one.drafted.name == name);
     if kept || held {
-        let why = format!("a filter named {} is there already", rule.name);
-        return Err(Box::new(refused(NAME_TAKEN, why).about("name")));
+        let why = format!("a filter named {name} is there already");
+        return Err(Box::new(refused(FILTER_NAME_TAKEN, why).about("name")));
     }
     Ok(())
 }
@@ -170,7 +176,7 @@ pub(super) fn name_free(
 /// Where it is not kept, or was changed since.
 pub(super) fn unchanged(filters: &Filters, named: &Named) -> Result<AnnounceRule, Box<Problem>> {
     let kept = filters.find(&named.id).ok_or_else(gone)?;
-    if kept.revision == named.revision {
+    if read_at(named, &kept.revision) {
         Ok(kept.rule.clone())
     } else {
         Err(stale(&kept.rule.name))
@@ -194,7 +200,7 @@ pub(super) fn ours(
             .iter()
             .find(|seen| !seen.ours && seen.id == named.id)
     }) {
-        let why = format!("lemonfiber did not make the filter {}", theirs.name);
+        let why = format!("lemonfiber did not make the filter {}", theirs.drafted.name);
         return Err(refused(NOT_OURS, why));
     }
     unchanged(filters, named)
@@ -207,22 +213,39 @@ pub(super) fn ours(
 ///
 /// Which of the two it is.
 pub(super) fn taken_over(named: &Named, seen: &Seen) -> Result<(), Box<Problem>> {
-    if seen.revision != named.revision {
-        return Err(stale(&seen.name));
+    if !read_at(named, &seen.revision) {
+        return Err(stale(&seen.drafted.name));
     }
     if seen.beyond > 0 {
         let why = format!(
             "the filter {} holds settings only its own screen has, {} of them",
-            seen.name, seen.beyond
+            seen.drafted.name, seen.beyond
         );
         return Err(refused(SET_IN_WATCHER, why));
     }
     Ok(())
 }
 
+/// Whether a caller read what it `named` as it stands now, at `revision`, or acts on it as
+/// it stands.
+fn read_at(named: &Named, revision: &str) -> bool {
+    named
+        .revision
+        .as_deref()
+        .is_none_or(|read| read == revision)
+}
+
 /// The refusal of a filter that is not there.
-fn gone() -> Box<Problem> {
+pub(super) fn gone() -> Box<Problem> {
     refused(NO_SUCH_FILTER, "there is no such filter".to_owned())
+}
+
+/// The refusal of a filter named `name` where the watcher holds more than one of that name.
+pub(super) fn ambiguous(name: &str) -> Box<Problem> {
+    bad(
+        "name",
+        format!("it holds more than one filter named {name}, so which is meant cannot be told"),
+    )
 }
 
 /// The refusal of a change to the filter `name`, read before another change to it.

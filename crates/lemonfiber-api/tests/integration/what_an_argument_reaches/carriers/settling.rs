@@ -4,6 +4,7 @@
 use super::super::acting::OFFER;
 use lemonfiber_api::actions::{Arguments, Handed};
 use lemonfiber_core::app::{Command, Setting, Settling};
+use lemonfiber_core::repair::run::Consent;
 
 /// The value given, apart from what an action is handed by default.
 const VALUE: &str = "/media";
@@ -77,5 +78,17 @@ pub(super) fn agreed(settling: &Settling) -> bool {
             agreement.as_deref() == Some(OFFER)
         }
         Settling::Read | Settling::Secret { .. } => false,
+    }
+}
+
+/// Whether a repairing run was told yes, in either of the two ways of saying it.
+///
+/// A repair carries the agreement inside the consent rather than beside it, because
+/// what was agreed to and whether anything was are one decision. An offer is the
+/// only shape that carries no yes, which is what makes it the offer.
+pub(super) fn carries_a_yes(command: &Command) -> bool {
+    match command {
+        Command::Repair { consent, .. } => !matches!(consent, Consent::Offer),
+        _ => false,
     }
 }

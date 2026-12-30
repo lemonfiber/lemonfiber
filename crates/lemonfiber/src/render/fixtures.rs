@@ -368,6 +368,24 @@ pub(crate) fn announcing(state: AnnounceState) -> AnnounceReport {
         destinations: Vec::new(),
         reloaded: None,
         replayed: None,
+        filtered: None,
         rehearsed: false,
+    }
+}
+
+/// An announce filter lemonfiber keeps.
+pub(crate) fn announce_rule() -> lemonfiber_core::ports::service::AnnounceRule {
+    lemonfiber_core::ports::service::AnnounceRule {
+        id: "a".to_owned(),
+        name: "films".to_owned(),
+        enabled: true,
+        trackers: vec!["tracker".to_owned()],
+        destination: "Films".to_owned(),
+        cap: lemonfiber_core::ports::service::RuleCap {
+            grabs: 5,
+            per: lemonfiber_core::ports::service::CapPer::Day,
+        },
+        wants: lemonfiber_core::ports::service::AnnounceWants::default(),
+        priority: 0,
     }
 }

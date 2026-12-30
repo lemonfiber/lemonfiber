@@ -61,9 +61,12 @@ pub(crate) async fn answered(ctx: &Ctx, action: AnnounceAction) -> Result<Outcom
         .filling(announce::CAPABILITY)
         .ok_or_else(|| super::not_run(AUTOMATION, announce::CAPABILITY))?;
     let watcher = asked(ctx, filler).await;
-    let (mut reloaded, mut replayed) = (None, None);
+    let (mut reloaded, mut replayed, mut filtered) = (None, None, None);
     match (action, watcher.as_ref()) {
         (AnnounceAction::Show, _) => {}
+        (AnnounceAction::Filter(action), _) => {
+            filtered = Some(super::filtering::commanded(ctx, action, None)?);
+        }
         (AnnounceAction::Prove | AnnounceAction::Reload, _) if ctx.dry_run => {}
         (AnnounceAction::Prove, _) => proving::prove(ctx, filler, watcher.as_ref()).await,
         (AnnounceAction::Reload, Some(watcher)) => reloaded = Some(reload(ctx, watcher).await),
@@ -98,6 +101,7 @@ pub(crate) async fn answered(ctx: &Ctx, action: AnnounceAction) -> Result<Outcom
     let mut report = report(ctx, filler, watcher.as_ref()).await;
     report.reloaded = reloaded;
     report.replayed = replayed;
+    report.filtered = filtered;
     Ok(Outcome::Announce(report))
 }
 
@@ -241,6 +245,7 @@ async fn report(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>)
         destinations,
         reloaded: None,
         replayed: None,
+        filtered: None,
         rehearsed: ctx.dry_run,
     }
 }

@@ -13,9 +13,12 @@ pub const TAKES_DEVICE: &[&str] = &["grant", "play", "tune"];
 pub const TAKES_PROGRESS: &[&str] = &["watched"];
 
 /// The actions whose command carries one thing by its id: a title, a channel, a wake a
-/// phone confirms, or a cleanup plan the operator applies.
+/// phone confirms, an announce filter, or a cleanup plan the operator applies.
 pub const TAKES_TITLE: &[&str] = &[
     "cleanup-apply",
+    "announce-filter-save",
+    "announce-filter-switch",
+    "announce-filter-remove",
     "watched",
     "ask",
     "push-woken",

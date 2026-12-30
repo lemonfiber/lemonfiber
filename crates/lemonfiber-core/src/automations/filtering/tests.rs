@@ -46,7 +46,10 @@ fn holding(filters: Vec<Seen>) -> Holds {
 fn theirs(beyond: usize) -> Seen {
     Seen {
         id: "7".to_owned(),
-        name: "by hand".to_owned(),
+        drafted: DraftedFilter {
+            limit: None,
+            ..drafted("by hand")
+        },
         revision: "read".to_owned(),
         ours: false,
         beyond,
@@ -90,12 +93,12 @@ fn named(ctx: &Ctx, name: &str) -> Named {
                 .find(|one| one.rule.name == name)
                 .map(|one| Named {
                     id: one.rule.id.clone(),
-                    revision: one.revision.clone(),
+                    revision: Some(one.revision.clone()),
                 })
         })
         .unwrap_or_else(|| Named {
             id: String::new(),
-            revision: String::new(),
+            revision: None,
         })
 }
 
@@ -146,7 +149,7 @@ fn a_rehearsal_refuses_as_a_save_does_and_keeps_nothing() {
     unlimited.limit = None;
     assert_eq!(
         refusal(saved(&ctx, &unlimited, None, Some(&held))),
-        Some((announce::NO_LIMIT, Some("limit".to_owned())))
+        Some((announce::NO_FILTER_LIMIT, Some("limit".to_owned())))
     );
 }
 
@@ -186,25 +189,28 @@ fn a_field_no_filter_can_hold_is_refused_by_its_name() {
         (untracked, "trackers"),
         (
             wanting(|wants| wants.resolutions = one("8K")),
-            "resolutions",
+            "wants.resolutions",
         ),
-        (wanting(|wants| wants.sources = one("CAM")), "sources"),
-        (wanting(|wants| wants.codecs = one("mpeg")), "codecs"),
-        (wanting(|wants| wants.words = one("a,b")), "words"),
-        (wanting(|wants| wants.without = one(" ")), "without"),
-        (wanting(|wants| wants.titles = one("a\tb")), "titles"),
-        (wanting(|wants| wants.groups = one("a,b")), "groups"),
+        (wanting(|wants| wants.sources = one("CAM")), "wants.sources"),
+        (wanting(|wants| wants.codecs = one("mpeg")), "wants.codecs"),
+        (wanting(|wants| wants.words = one("a,b")), "wants.words"),
+        (wanting(|wants| wants.without = one(" ")), "wants.without"),
+        (wanting(|wants| wants.titles = one("a\tb")), "wants.titles"),
+        (wanting(|wants| wants.groups = one("a,b")), "wants.groups"),
         (
             wanting(|wants| wants.without_groups = one("")),
-            "without_groups",
+            "wants.without_groups",
         ),
-        (wanting(|wants| wants.categories = one("a,b")), "categories"),
+        (
+            wanting(|wants| wants.categories = one("a,b")),
+            "wants.categories",
+        ),
         (
             wanting(|wants| {
                 wants.smallest = Some(2);
                 wants.largest = Some(1);
             }),
-            "smallest",
+            "wants.smallest",
         ),
     ] {
         assert_eq!(
@@ -242,7 +248,7 @@ fn a_name_another_filter_has_is_refused_whoever_made_it() {
     for name in ["films", "by hand"] {
         assert_eq!(
             refusal(saved(&ctx, &drafted(name), None, Some(&held))),
-            Some((announce::NAME_TAKEN, Some("name".to_owned())))
+            Some((announce::FILTER_NAME_TAKEN, Some("name".to_owned())))
         );
     }
     let again = named(&ctx, "films");
@@ -289,7 +295,7 @@ fn a_filter_lemonfiber_did_not_make_is_neither_switched_nor_removed() {
     let held = holding(vec![theirs(0)]);
     let one = Named {
         id: "7".to_owned(),
-        revision: "read".to_owned(),
+        revision: Some("read".to_owned()),
     };
     let theirs_to_change = Some((announce::NOT_OURS, None));
     assert_eq!(
@@ -308,7 +314,7 @@ fn a_filter_is_taken_over_as_it_was_read_and_only_where_nothing_of_it_would_be_l
     let ctx = machine("filters-taken-over");
     let one = |revision: &str| Named {
         id: "7".to_owned(),
-        revision: revision.to_owned(),
+        revision: Some(revision.to_owned()),
     };
     let draft = drafted("by hand");
     let held = holding(vec![theirs(2)]);
@@ -361,6 +367,245 @@ fn a_change_is_undone_only_while_what_it_left_is_what_is_kept() {
 #[test]
 fn a_machine_with_no_randomness_makes_no_filter() {
     let ctx = machine("filters-unrandom").with_random(Arc::new(Chance::exactly(None)));
-    assert!(saved(&ctx, &drafted("films"), None, Some(&holding(Vec::new()))).is_err());
+    assert_eq!(
+        refusal(saved(
+            &ctx,
+            &drafted("films"),
+            None,
+            Some(&holding(Vec::new()))
+        )),
+        Some((announce::NO_FILTER_ID, None))
+    );
     assert!(rules(&ctx).is_empty());
+}
+
+fn asked(
+    ctx: &Ctx,
+    action: FilterAction,
+    held: &Holds,
+) -> Result<crate::model::AnnounceFiltered, Box<Problem>> {
+    commanded(ctx, action, Some(held))
+}
+
+fn removing(which: Which, confirm: bool) -> FilterAction {
+    FilterAction::Remove {
+        which,
+        revision: None,
+        confirm,
+    }
+}
+
+#[test]
+fn a_filter_is_saved_changed_in_part_switched_and_removed_only_once_agreed_to() {
+    use crate::model::AnnounceFiltered;
+    let ctx = machine("filters-commanded");
+    let held = holding(Vec::new());
+    let films = || Which::Name("films".to_owned());
+    let save = FilterAction::Save {
+        drafted: Box::new(drafted("films")),
+        replaces: None,
+    };
+    assert!(matches!(
+        asked(&ctx, save, &held),
+        Ok(AnnounceFiltered::Kept {
+            revision: Some(_),
+            takes_everything: true,
+            ..
+        })
+    ));
+    let amend = FilterAction::Amend {
+        name: "films".to_owned(),
+        change: Box::new(FilterChange {
+            wants: Wanting {
+                freeleech: Some(true),
+                ..Wanting::default()
+            },
+            ..FilterChange::default()
+        }),
+    };
+    assert!(matches!(
+        asked(&ctx, amend, &held),
+        Ok(AnnounceFiltered::Kept {
+            takes_everything: false,
+            ..
+        })
+    ));
+    let switch = FilterAction::Switch {
+        which: films(),
+        revision: None,
+        enabled: false,
+    };
+    assert!(asked(&ctx, switch, &held).is_ok());
+    assert!(rules(&ctx)
+        .iter()
+        .all(|rule| !rule.enabled && rule.wants.freeleech && rule.cap.grabs == 5));
+    let named = named(&ctx, "films");
+    assert!(matches!(
+        asked(&ctx, removing(films(), false), &held),
+        Ok(AnnounceFiltered::Unconfirmed { name, .. }) if name == "films"
+    ));
+    assert_eq!(rules(&ctx).len(), 1);
+    assert!(matches!(
+        asked(&ctx, removing(Which::Id(named.id), true), &held),
+        Ok(AnnounceFiltered::Removed { .. })
+    ));
+    assert!(rules(&ctx).is_empty());
+    assert_eq!(
+        refusal(asked(&ctx, removing(films(), true), &held)),
+        Some((announce::NO_SUCH_FILTER, None))
+    );
+}
+
+#[test]
+fn a_filter_made_by_hand_is_taken_over_by_its_name_once_it_is_given_a_limit() {
+    let ctx = machine("filters-amended-theirs");
+    let held = holding(vec![theirs(0)]);
+    let amend = |limit: Option<DraftedLimit>| FilterAction::Amend {
+        name: "by hand".to_owned(),
+        change: Box::new(FilterChange {
+            limit,
+            ..FilterChange::default()
+        }),
+    };
+    assert_eq!(
+        refusal(asked(&ctx, amend(None), &held)),
+        Some((announce::NO_FILTER_LIMIT, Some("limit".to_owned())))
+    );
+    let limited = drafted("by hand").limit;
+    assert!(asked(&ctx, amend(limited), &held).is_ok());
+    assert_eq!(rules(&ctx).len(), 1);
+}
+
+#[test]
+fn a_removal_not_agreed_to_is_refused_for_what_would_refuse_it_agreed_to() {
+    let ctx = machine("filters-unconfirmed");
+    let held = holding(vec![theirs(0)]);
+    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
+    let stale = FilterAction::Remove {
+        which: Which::Name("films".to_owned()),
+        revision: Some("older".to_owned()),
+        confirm: false,
+    };
+    assert_eq!(
+        refusal(asked(&ctx, stale, &held)),
+        Some((announce::FILTER_CHANGED, None))
+    );
+    let not_ours = removing(Which::Name("by hand".to_owned()), false);
+    assert_eq!(
+        refusal(asked(&ctx, not_ours, &held)),
+        Some((announce::NOT_OURS, None))
+    );
+}
+
+#[test]
+fn a_name_two_filters_made_by_hand_share_names_neither() {
+    let ctx = machine("filters-ambiguous");
+    let second = Seen {
+        id: "8".to_owned(),
+        ..theirs(0)
+    };
+    let held = holding(vec![theirs(0), second]);
+    let amend = FilterAction::Amend {
+        name: "by hand".to_owned(),
+        change: Box::new(FilterChange {
+            limit: drafted("by hand").limit,
+            ..FilterChange::default()
+        }),
+    };
+    assert_eq!(
+        refusal(asked(&ctx, amend, &held)),
+        Some((announce::BAD_FILTER, Some("name".to_owned())))
+    );
+    assert!(rules(&ctx).is_empty());
+}
+
+#[test]
+fn switching_on_a_filter_that_wants_nothing_says_it_takes_everything() {
+    let ctx = machine("filters-switched-wide");
+    let held = holding(Vec::new());
+    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
+    let switch = FilterAction::Switch {
+        which: Which::Name("films".to_owned()),
+        revision: None,
+        enabled: true,
+    };
+    assert!(matches!(
+        asked(&ctx, switch, &held),
+        Ok(crate::model::AnnounceFiltered::Kept {
+            takes_everything: true,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn a_new_filter_whose_id_another_has_is_refused_and_the_other_is_left_as_it_is() {
+    let ctx = machine("filters-same-id");
+    let held = holding(Vec::new());
+    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
+    let before = rules(&ctx);
+    assert_eq!(
+        refusal(saved(&ctx, &drafted("series"), None, Some(&held))),
+        Some((announce::NO_FILTER_ID, None))
+    );
+    assert_eq!(rules(&ctx), before);
+}
+
+#[test]
+fn a_record_of_the_filters_that_cannot_be_read_is_not_written_over_by_an_undo() {
+    let ctx = machine("filters-damaged");
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let at = env.with_file_name(crate::config::paths::ANNOUNCE_FILTERS);
+    assert!(std::fs::write(&at, "{").is_ok());
+    assert!(refiltered(&env, "a", None, None).is_err());
+    assert_eq!(std::fs::read_to_string(&at).ok().as_deref(), Some("{"));
+    assert!(std::fs::remove_file(&at).is_ok());
+    assert!(std::fs::create_dir(&at).is_ok());
+    assert!(refiltered(&env, "a", None, None).is_err());
+}
+
+#[test]
+fn a_filter_saved_again_as_it_was_read_is_kept_under_the_id_it_had() {
+    let ctx = machine("filters-saved-again");
+    let held = holding(Vec::new());
+    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
+    let read = named(&ctx, "films");
+    let again = |revision: &str| FilterAction::Save {
+        drafted: Box::new(drafted("movies")),
+        replaces: Some((read.id.clone(), revision.to_owned())),
+    };
+    assert_eq!(
+        refusal(asked(&ctx, again("older"), &held)),
+        Some((announce::FILTER_CHANGED, None))
+    );
+    let revision = read.revision.clone().unwrap_or_default();
+    assert!(asked(&ctx, again(&revision), &held).is_ok());
+    let kept = rules(&ctx);
+    assert_eq!(kept.len(), 1);
+    assert!(kept
+        .iter()
+        .all(|rule| rule.id == read.id && rule.name == "movies"));
+}
+
+#[test]
+fn a_filter_with_nowhere_to_keep_it_or_to_record_it_is_not_said_to_be_saved() {
+    let held = holding(Vec::new());
+    let mut nowhere = machine("filters-nowhere");
+    nowhere.settings.env_file = None;
+    assert!(saved(&nowhere, &drafted("films"), None, Some(&held)).is_err());
+    let mut unrecorded = machine("filters-unrecorded");
+    unrecorded.settings.stack_dir = None;
+    assert_eq!(
+        refusal(saved(&unrecorded, &drafted("films"), None, Some(&held))),
+        Some((crate::error::codes::undo::CANNOT_SUCCEED, None))
+    );
+    assert_eq!(rules(&unrecorded).len(), 1);
+}
+
+#[test]
+fn an_undo_that_cannot_hold_the_record_puts_nothing_back() {
+    let ctx = machine("filters-unheld");
+    let file = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::write(&file, "").is_ok());
+    assert!(refiltered(&file.join(".env"), "a", None, None).is_err());
 }

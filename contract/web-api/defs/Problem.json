@@ -25,6 +25,13 @@
         "null"
       ]
     },
+    "field": {
+      "description": "The argument that was refused, spelled as the request spells it, where one was.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "meaning": {
       "description": "What it means for the operator.",
       "type": "string"

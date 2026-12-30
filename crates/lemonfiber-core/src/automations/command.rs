@@ -67,6 +67,8 @@ pub enum AnnounceAction {
         /// The one filter to hold it against, or every filter where absent.
         filter: Option<String>,
     },
+    /// Make, change, switch or remove a filter lemonfiber keeps.
+    Filter(super::FilterAction),
     /// Prove the wiring: the destinations' credentials, and a known announce line of each
     /// tracker caught by a filter of the test's own.
     Prove,
