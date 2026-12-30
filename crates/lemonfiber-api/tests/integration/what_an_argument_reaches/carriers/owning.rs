@@ -87,8 +87,18 @@ fn give_server_password(given: &mut Arguments) {
     given.server_password = Some(Handed(PASSWORD.to_owned()));
 }
 
-/// Every argument such a server is connected, let in, moved or left with.
-pub(super) const SWEEPS: [super::Sweep; 6] = [
+fn carries_folder_there(command: &Command) -> bool {
+    matches!(command, Command::Wiring(Linking::Own(Owning::Folder(there))) if there == "/media")
+}
+
+fn give_folder_there(given: &mut Arguments) {
+    given.folder_there = Some("/media".to_owned());
+}
+
+/// Every argument such a server is connected, let in, moved, asked about its folders or left
+/// with.
+pub(super) const SWEEPS: [super::Sweep; 7] = [
+    ("folder_there", give_folder_there, carries_folder_there),
     ("names", give_names, carries_names),
     ("forget", give_forget, carries_forget),
     ("address", give_address, carries_address),

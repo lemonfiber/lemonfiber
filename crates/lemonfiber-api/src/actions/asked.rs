@@ -403,6 +403,7 @@ impl Arguments {
             language: Some("en".to_owned()),
             code: Some(Handed("123456".to_owned())),
             address: Some(lemonfiber_core::connecting::EXAMPLE_ADDRESS.to_owned()),
+            folder_there: Some("/media".to_owned()),
             server_password: Some(Handed("a-password".to_owned())),
             ..Self::default()
         }

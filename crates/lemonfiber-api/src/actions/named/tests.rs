@@ -16,6 +16,7 @@ fn everything(confirm: bool) -> Arguments {
         address: Some("http://192.168.1.20:8096".to_owned()),
         household_address: Some("https://films.example.org".to_owned()),
         certificate: Some("ab".repeat(32)),
+        folder_there: Some("/media".to_owned()),
         server_password: Some(Handed("a password".to_owned())),
         names: vec!["ana".to_owned()],
         forget: Some(true),
@@ -165,6 +166,27 @@ fn what_a_key_may_call_is_exactly_what_is_published() {
     published.sort_unstable();
     reached.sort_unstable();
     assert_eq!(reached, published);
+}
+
+/// Everything about the operator's own media server is asked by the operator signed in, and so
+/// is the setting one of its actions records.
+#[test]
+fn no_key_acts_on_the_operators_own_media_server() {
+    for action in [
+        "media-server-connect",
+        "media-server-address",
+        "media-server-let-in",
+        "media-server-folder",
+        "media-server-disconnect",
+        "settings-set",
+        "settings-clear",
+    ] {
+        let command = carried(action, everything(true));
+        assert!(
+            command.is_ok_and(|command| !callable_by_a_key(&command)),
+            "{action}"
+        );
+    }
 }
 
 /// A key may not accept a disturbing check's offer: only the operator says yes to
