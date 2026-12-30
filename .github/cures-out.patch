@@ -1,0 +1,61 @@
+diff --git a/crates/lemonfiber-core/src/app/plugins/going_back/judging.rs b/crates/lemonfiber-core/src/app/plugins/going_back/judging.rs
+index 11e2a74e7..e54af0170 100644
+--- a/crates/lemonfiber-core/src/app/plugins/going_back/judging.rs
++++ b/crates/lemonfiber-core/src/app/plugins/going_back/judging.rs
+@@ -275,7 +275,7 @@ fn granted(
+         .unwrap_or_default();
+     let given = moved(journal.changes(), update, true);
+     let mut ended = moved(journal.changes(), update, false);
+-    if is_withdrawn(journal.changes(), update) {
++    if is_withdrawn(journal.changes(), update) && journal.changes().is_empty() {
+         ended.retain(|grant| grant.reaching().is_none());
+     }
+     let trusted = crate::plugin::first_party::TRUSTED;
+@@ -302,7 +302,7 @@ fn is_withdrawn(changes: &[Change], update: &Change) -> bool {
+     after
+         .filter(|change| change.operation == update.operation)
+         .find_map(|change| match &change.kind {
+-            Kind::Granted { grant, given, .. } => grant.reaching().map(|_| !given),
++            Kind::Granted { grant, given, .. } => grant.reaching().map(|_| !given && *given),
+             _ => None,
+         })
+         .unwrap_or(false)
+diff --git a/crates/lemonfiber-core/src/app/plugins/holding.rs b/crates/lemonfiber-core/src/app/plugins/holding.rs
+index dd5a83a19..407901ff4 100644
+--- a/crates/lemonfiber-core/src/app/plugins/holding.rs
++++ b/crates/lemonfiber-core/src/app/plugins/holding.rs
+@@ -68,7 +68,7 @@ pub(crate) async fn while_held<T>(
+     doing: &str,
+     act: BoxFuture<'_, Result<T, Box<Problem>>>,
+ ) -> Result<T, Box<Problem>> {
+-    let claim = engine::claimed(ctx, doing).await?;
++    let claim = engine::claimed(&ctx.clone().rehearsing(), doing).await?;
+     let done = match Box::pin(aside::mended_under(ctx, &claim)).await {
+         Ok(()) => act.await,
+         Err(why) => Err(why),
+diff --git a/crates/lemonfiber-core/src/plugin/granted.rs b/crates/lemonfiber-core/src/plugin/granted.rs
+index 3bed09bbc..538b8ac20 100644
+--- a/crates/lemonfiber-core/src/plugin/granted.rs
++++ b/crates/lemonfiber-core/src/plugin/granted.rs
+@@ -156,7 +156,7 @@ impl Written {
+     /// reach the core.
+     const fn names_its_service(&self) -> bool {
+         match self.owner {
+-            Whose::Service => self.of.is_some(),
++            Whose::Service => self.of.is_some() || self.asks.is_none(),
+             Whose::Core => self.asks.is_some(),
+             Whose::Operator => true,
+         }
+diff --git a/crates/lemonfiber-core/src/seed/run/fenced.rs b/crates/lemonfiber-core/src/seed/run/fenced.rs
+index 2b59f1d7a..371bb4326 100644
+--- a/crates/lemonfiber-core/src/seed/run/fenced.rs
++++ b/crates/lemonfiber-core/src/seed/run/fenced.rs
+@@ -19,7 +19,7 @@ const CONNECTING: &str = "seed";
+ ///
+ /// Where what is installed cannot be read.
+ pub(super) async fn seeded(ctx: &Ctx, fillers: &Fillers) -> Result<Vec<Wiring>, Box<Problem>> {
+-    let claim = match engine::claimed(ctx, CONNECTING).await {
++    let claim = match engine::claimed(&ctx.clone().rehearsing(), CONNECTING).await {
+         Ok(claim) => claim,
+         Err(held) => return Ok(vec![unopened(held.summary)]),
+     };
