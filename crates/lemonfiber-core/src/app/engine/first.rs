@@ -53,7 +53,7 @@ pub(crate) async fn halting(
     before: &Containers,
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
-    let mut opened = Box::pin(owning::shut(ctx)).await;
+    let mut opened = Box::pin(owning::shut(ctx, &|part| before.installed(part))).await;
     let unopened = owning::unopened_now(ctx);
     let (mut first, halted) = judged(ctx, before, addressed).await;
     opened.append(&mut first.opened);
@@ -63,11 +63,12 @@ pub(crate) async fn halting(
     (withheld::first_start(held.as_deref(), first), halted)
 }
 
-/// `first` once everything started has settled: each part that says now that nobody owns it
+/// `first`, `before` holding what the engine held before the start, once everything it started has
+/// settled: each part that says now that nobody owns it
 /// closed to the household, each lemonfiber holds now opened to it, and how each it does not
 /// hold for certain stands then.
-pub(crate) async fn answered(ctx: &Ctx, mut first: FirstStart) -> FirstStart {
-    let closed = Box::pin(owning::shut(ctx)).await;
+pub(crate) async fn answered(ctx: &Ctx, before: &Containers, mut first: FirstStart) -> FirstStart {
+    let closed = Box::pin(owning::shut(ctx, &|part| before.installed(part))).await;
     let unopened = owning::unopened_now(ctx);
     let opened = Box::pin(owning::settled(ctx, &unopened)).await;
     first.opened = owning::joined(owning::joined(first.opened, closed), opened);

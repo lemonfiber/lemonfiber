@@ -141,7 +141,7 @@ async fn a_part_a_seed_stopped_open_is_claimed_by_the_next_start_of_it() {
 
 #[tokio::test(start_paused = true)]
 async fn a_part_the_record_says_is_lemonfibers_that_answers_open_is_claimed_by_a_start_of_it() {
-    let http = answering(&["ours"], &["open", "open", "ours"]);
+    let http = answering(&["ours"], &["open", "open", "open", "ours"]);
     let machine = claiming_from("unheld-recorded", http.clone(), &needing_nothing());
     let mut baseline = crate::baseline::Baseline::new();
     baseline.record(
@@ -179,7 +179,7 @@ async fn a_part_the_record_says_is_lemonfibers_that_answers_open_is_claimed_by_a
 #[tokio::test(start_paused = true)]
 async fn a_part_recorded_as_lemonfibers_a_seed_finds_open_is_stopped_and_claimed_by_the_next_start()
 {
-    let http = answering(&["ours"], &["open", "open", "open", "ours"]);
+    let http = answering(&["ours"], &["open", "open", "open", "open", "ours"]);
     let machine = claiming_from("unheld-drifted", http.clone(), &needing_nothing());
     let mut baseline = crate::baseline::Baseline::new();
     baseline.record(

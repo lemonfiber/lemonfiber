@@ -124,21 +124,22 @@ pub(crate) async fn recorded_held(ctx: &Ctx, fillers: &Fillers, baseline: &mut B
     held
 }
 
-/// Each part the household reaches, among `among` or speaking for one of them where that is
-/// given, that `baseline` recorded as lemonfiber's and that says itself nobody owns it, by its
+/// Whether a part is asked who owns it, by its id and that of the service speaking for it.
+type Judging<'a> = &'a (dyn Fn(&str, &str) -> bool + Sync);
+
+/// Each part the household reaches that is `judged`, that `baseline` recorded as lemonfiber's and that says itself nobody owns it, by its
 /// id, recorded in `baseline` as not held. One whose key is refused, that somebody else owns or
 /// that does not answer is left as it is recorded.
 async fn recorded_lost(
     ctx: &Ctx,
     (services, installed, fillers): (&[Service], &[Installed], &Fillers),
     baseline: &mut Baseline,
-    among: Option<&[String]>,
+    judged: Judging<'_>,
 ) -> Vec<String> {
     let reached = household(services, installed);
     let mut lost = Vec::new();
     for (part, speaker) in first_come(fillers).filter(|(part, speaker)| {
-        reached.contains(part.id.as_str())
-            && among.is_none_or(|among| among.contains(&part.id) || among.contains(&speaker.id))
+        reached.contains(part.id.as_str()) && judged(&part.id, &speaker.id)
     }) {
         if ours(baseline, &part.id, speaker.installed_at) && nobodys(ctx, speaker).await {
             record_not_ours(baseline, &part.id, ctx.stamp());
@@ -148,9 +149,9 @@ async fn recorded_lost(
     lost
 }
 
-/// Whether the record was changed, each part [`recorded_lost`] finds `among` those given written
+/// Whether the record was changed, each part [`recorded_lost`] finds among those `judged` written
 /// down as not held; and, where that could not be written down, each such part, still open.
-async fn disowned(ctx: &Ctx, among: Option<&[String]>) -> (bool, Vec<Wiring>) {
+async fn disowned(ctx: &Ctx, judged: Judging<'_>) -> (bool, Vec<Wiring>) {
     let Some((services, installed, fillers)) = crate::seed::run::managed(ctx) else {
         return (false, Vec::new());
     };
@@ -159,7 +160,7 @@ async fn disowned(ctx: &Ctx, among: Option<&[String]>) -> (bool, Vec<Wiring>) {
         return (false, Vec::new());
     }
     let stack = (services.as_slice(), installed.as_slice(), &fillers);
-    let lost = recorded_lost(ctx, stack, &mut baseline, among).await;
+    let lost = recorded_lost(ctx, stack, &mut baseline, judged).await;
     if lost.is_empty() {
         return (false, Vec::new());
     }
@@ -176,13 +177,14 @@ async fn disowned(ctx: &Ctx, among: Option<&[String]>) -> (bool, Vec<Wiring>) {
 
 /// Close to the household each part nobody owns any more, before anything else is asked of it,
 /// and take from it each way it still has to one that was closed before; how that came out. A
-/// way to one closed before that is not taken yet is left to [`settled`], which says it.
-pub(crate) async fn shut(ctx: &Ctx) -> Vec<Wiring> {
+/// way to one closed before that is not taken yet is left to [`settled`], which says it. A part
+/// that is `spared` is asked nothing, as one the command running this installed itself.
+pub(crate) async fn shut(ctx: &Ctx, spared: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Wiring> {
     if ctx.dry_run {
         return Vec::new();
     }
     let before = unopened_now(ctx);
-    let (changed, mut unkept) = disowned(ctx, None).await;
+    let (changed, mut unkept) = disowned(ctx, &|part, _| !spared(part)).await;
     let mut said = Box::pin(turned(ctx, &before, false)).await;
     if !changed {
         said.retain(|one| one.state == State::Wired);
@@ -198,7 +200,8 @@ pub(crate) async fn shut_among(
     among: &[String],
 ) -> (Vec<Wiring>, Option<BTreeSet<String>>) {
     let before = unopened_now(ctx);
-    let (changed, unkept) = disowned(ctx, Some(among)).await;
+    let judged = |part: &str, speaker: &str| among.iter().any(|one| one == part || one == speaker);
+    let (changed, unkept) = disowned(ctx, &judged).await;
     if !changed {
         return (unkept, None);
     }

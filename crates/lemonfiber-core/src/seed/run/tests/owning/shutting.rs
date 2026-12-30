@@ -382,7 +382,7 @@ async fn a_part_that_lost_its_owner_has_no_port_and_no_name_until_it_has_one_aga
     let machine = Machine::asking("turned").await;
     make(&machine.answering.owned, false);
 
-    let closed = shut(&machine.ctx).await;
+    let closed = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
     assert_eq!(turned(&closed, "closed to"), [&State::Wired]);
@@ -564,7 +564,7 @@ async fn a_part_whose_loss_cannot_be_written_down_is_said_to_be_open() {
         |mode| std::fs::set_permissions(&beside, std::fs::Permissions::from_mode(mode)).is_ok();
     assert!(allow(0o500));
 
-    let said = shut(&machine.ctx).await;
+    let said = shut(&machine.ctx, &|_| false).await;
 
     assert!(allow(0o700));
     assert!(
@@ -596,5 +596,5 @@ async fn a_part_the_household_does_not_reach_is_named_where_nobody_owns_it() {
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
     assert_eq!(machine.stands().await, Some(Ownerless::Lost));
-    assert!(shut(&machine.ctx).await.is_empty());
+    assert!(shut(&machine.ctx, &|_| false).await.is_empty());
 }

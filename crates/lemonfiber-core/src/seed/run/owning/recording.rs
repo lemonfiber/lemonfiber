@@ -3,6 +3,7 @@
 //! speaks for another.
 
 use crate::baseline::Baseline;
+use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner};
@@ -88,11 +89,8 @@ pub(crate) fn reread(
 ///
 /// # Errors
 ///
-/// Returns the store's failure where the baseline could not be written.
-pub(crate) fn forgotten(
-    ctx: &Ctx,
-    installed: &Installed,
-) -> Result<(), crate::config::store::Failure> {
+/// Returns the refusal where the baseline could not be written.
+pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Problem>> {
     if ctx.dry_run {
         return Ok(());
     }
@@ -113,7 +111,7 @@ pub(crate) fn forgotten(
         baseline.forget(id, FIELD);
         baseline.forget(id, UNDER);
     }
-    super::super::written_baseline(ctx, &baseline)
+    super::super::written_baseline(ctx, &baseline).map_err(|why| Box::new(why.problem()))
 }
 
 /// Forget, in the baseline, every record that lemonfiber holds a service of `installed`
