@@ -87,6 +87,10 @@ fn described() -> Vec<Outcome> {
             reaches: vec!["media.serve@1/approve_code".to_owned()],
             plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
             stalled: vec![lemonfiber_core::app::standing::Act::Play],
+            unready: vec![lemonfiber_core::app::standing::Unready {
+                action: lemonfiber_core::app::standing::Unserved::Invite,
+                said: "Nobody can be invited here.".to_owned(),
+            }],
         })),
         Outcome::Surfaced(Surfaced::Heard(Heard {
             service: "sonarr".to_owned(),
@@ -100,6 +104,7 @@ fn described() -> Vec<Outcome> {
         Outcome::Surfaced(Surfaced::Exported(Exported {
             path: "lemonfiber-logs-1791223200-1.txt".to_owned(),
             rehearsed: false,
+            unreplaced: lemonfiber_core::app::exporting::UNREPLACED.to_owned(),
         })),
         Outcome::Admitting(Answer::Admission(Admitted {
             token: "5e55".repeat(16),

@@ -6,6 +6,22 @@
 
 use std::path::PathBuf;
 
+/// What setup does, as its help says it whole.
+pub(super) const ABOUT: &str = "\
+Set up the stack by answering a few questions.
+
+Interactive by default. Given the flags below, it runs unattended: each answers a \
+question the wizard would otherwise ask, and `--yes` stands in for the confirmation. A \
+non-interactive run missing a flag it needs is told which, rather than left waiting on \
+input that will not come.
+
+`--yes` installs nothing. Where the stack's first start would install a part this \
+machine has never run and nobody says yes to it, the settings are saved, nothing is \
+started and setup exits 1, naming the `lemonfiber up` that installs and starts and the \
+`lemonfiber seed` that connects the services after it. With `--json` it asks nothing, at \
+a terminal either, and then prints the answer `lemonfiber up` gives, with its `offer` \
+and each install's `approvals`.";
+
 /// The setup flags exactly as the command line gives them, before they are typed
 /// and checked — a plain carrier so the parse is one argument, not a dozen.
 ///

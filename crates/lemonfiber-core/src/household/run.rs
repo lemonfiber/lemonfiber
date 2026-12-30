@@ -59,11 +59,25 @@ pub(crate) async fn household(
     ctx: &Ctx,
     member: Option<&Whom>,
 ) -> Result<HouseholdReport, Box<Problem>> {
+    let signs_in_itself = signing_in(ctx, member).await;
     match member {
-        None => everybody(ctx, None).await,
+        None => everybody(ctx, None).await.map(|report| HouseholdReport {
+            signs_in_itself,
+            ..report
+        }),
         Some(Whom::Named(member)) => everybody(ctx, Some(member)).await,
         Some(Whom::Defaults) => defaults::as_the_defaults(ctx).await,
     }
+}
+
+/// Where people make their account, where the media server chosen signs them in itself and
+/// `member` narrows the reading to nobody.
+async fn signing_in(ctx: &Ctx, member: Option<&Whom>) -> Option<crate::model::SignsInItself> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    if member.is_some() {
+        return None;
+    }
+    crate::app::invite::itself::signs_in_itself(ctx, &manifest).await
 }
 
 /// The household as the media server holds it, narrowed to one member where one is
@@ -439,6 +453,7 @@ fn assemble(
 
     HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         policy: naming.asked.household.as_ref().map(Policy::of),
         allows: naming
             .asked
@@ -459,6 +474,7 @@ fn assemble(
 fn unavailable(reason: Obstacle) -> HouseholdReport {
     HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         members: Vec::new(),
         findings: vec![reason],
         noted: Vec::new(),

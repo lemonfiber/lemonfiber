@@ -18,7 +18,7 @@ fn an_alert(check: &str, recurrence: u32, moment: Moment) -> Alert {
         severity: Severity::Critical,
         summary: format!("{check} stopped"),
         meaning: "nothing is downloading".to_owned(),
-        remedies: vec!["start it again".to_owned()],
+        remedies: vec![Remedy::new("start it again")],
         affected: vec![check.to_owned()],
         exit: None,
     }

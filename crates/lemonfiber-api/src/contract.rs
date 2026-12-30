@@ -307,6 +307,7 @@ pub(crate) const CORE_REFUSALS: [&[Code]; 34] = [
     &lemonfiber_core::app::SCHEDULED_REFUSALS,
     &lemonfiber_core::app::authoring::REFUSALS,
     &lemonfiber_core::app::INSTALL_REFUSALS,
+    &lemonfiber_core::app::INVITE_REFUSALS,
     &lemonfiber_core::app::plugins::REFUSALS,
     &lemonfiber_core::app::putting_back::REFUSALS,
     &lemonfiber_core::app::rehearsal::REFUSALS,

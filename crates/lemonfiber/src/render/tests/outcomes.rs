@@ -444,11 +444,15 @@ fn bytes_are_shown_as_they_are_and_an_export_says_where_it_went() {
         lemonfiber_core::app::exporting::Exported {
             path: "lemonfiber-logs-1-1.txt".to_owned(),
             rehearsed: false,
+            unreplaced: lemonfiber_core::app::exporting::UNREPLACED.to_owned(),
         },
     ));
     assert_eq!(
         super::super::shaped(&exported).text(),
-        "written to lemonfiber-logs-1-1.txt"
+        format!(
+            "written to lemonfiber-logs-1-1.txt. {}",
+            lemonfiber_core::app::exporting::UNREPLACED
+        )
     );
 }
 

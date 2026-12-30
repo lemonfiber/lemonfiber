@@ -39,7 +39,7 @@
       "description": "What to do about it, most likely first.",
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "Remedy.json"
       }
     },
     "severity": {

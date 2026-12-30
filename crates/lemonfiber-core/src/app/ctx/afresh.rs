@@ -159,7 +159,13 @@ impl<'a> Wakes<'a> {
     /// wake is then left out, which is kept as one that came to nothing and said once for
     /// as long as the reason stays the same.
     pub(crate) async fn next(&mut self) -> Option<Arc<Ctx>> {
-        match self.ctx.as_it_stands(true).await {
+        let read = self.ctx.as_it_stands(true).await;
+        self.taken(read).await
+    }
+
+    /// What `read` holds, or nothing where a wake is left out for it.
+    pub(crate) async fn taken<T>(&mut self, read: Result<T, Box<Problem>>) -> Option<T> {
+        match read {
             Ok(now) => {
                 self.unread = None;
                 Some(now)

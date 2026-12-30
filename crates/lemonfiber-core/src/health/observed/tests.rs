@@ -106,6 +106,7 @@ fn how_a_service_failed_changes_what_to_try_first() {
             .into_iter()
             .filter_map(|(_, fault)| fault)
             .flat_map(|fault| fault.remedies.into_iter().take(1))
+            .map(|remedy| remedy.action)
             .collect::<Vec<String>>();
         assert!(
             first.iter().any(|remedy| remedy.contains(expected)),

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::notification::Notification;
 use crate::condition::Condition;
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 
 /// Which way a condition went.
 ///
@@ -68,7 +68,8 @@ pub struct Alert {
     pub meaning: String,
     /// What to do about it, most likely first. An alert that says what happened
     /// and not what to do is a notification, which is a different and worse thing.
-    pub remedies: Vec<String>,
+    #[serde(deserialize_with = "crate::condition::fault::kept")]
+    pub remedies: Vec<Remedy>,
     /// Every check this alert speaks for, the first being [`Self::check`]. More
     /// than one where the same event was grouped across several services.
     pub affected: Vec<String>,
@@ -123,7 +124,7 @@ impl Alert {
             severity: Severity::Advisory,
             summary: format!("{}: {title}", crate::notify::fanning::READY),
             meaning: "It is in the library now.".to_owned(),
-            remedies: vec!["Open it from the library.".to_owned()],
+            remedies: vec![Remedy::new("Open it from the library.")],
             affected: Vec::new(),
             exit: None,
         }
