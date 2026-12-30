@@ -10,8 +10,8 @@ use lemonfiber_fixtures::http::Answer;
 
 use super::super::context::a_context;
 use super::{
-    answered, asked, asked_about, household, identity, key_at, keyed_in, member, moved,
-    remembering, served, speaking, tried_in, ADAPTER, KEY, PLUGIN,
+    answered, asked, asked_about, identity, key_at, keyed_in, member, moved, remembering, served,
+    speaking, tried_in, ADAPTER, KEY, PLUGIN,
 };
 
 fn sent(url: &str, body: Option<&str>) -> Request {
