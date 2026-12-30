@@ -93,7 +93,10 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
 }
 
 /// Whether the newer image was named and what the plugin held, at each start.
-type Starts = Arc<std::sync::Mutex<Vec<(bool, Option<String>)>>>;
+type Started = Vec<(bool, Option<String>)>;
+
+/// Each start so far.
+type Starts = Arc<std::sync::Mutex<Started>>;
 
 /// What the plugin holds each time a container of it starts from here on, and on which image.
 fn starting(ctx: &mut Ctx) -> Starts {
@@ -147,6 +150,51 @@ async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
 
     assert_eq!(seen.lock().map(|seen| seen.len()).ok(), Some(0));
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
+}
+
+/// The stack's own service beside the plugin's.
+const STACKS: &str = "navidrome";
+
+/// What `name`'s newer version is taken off to, its service having moved in place of
+/// `replaced`: what was left undone, whether the version put back runs, and each start.
+async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Started)> {
+    let mut ctx = archived(stuck(name).await, |_| ());
+    std::fs::write(database(&ctx), NEWER).ok()?;
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["komga", STACKS, "audiobookshelf"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    let about = std::fs::read_to_string(root(&ctx).join("komga.coming/about.json")).ok()?;
+    let mut aside: Aside = serde_json::from_str(&about).ok()?;
+    for placed in &mut aside.to.services {
+        replaced.clone_into(&mut placed.service);
+        placed.replaces = Some(replaced.to_owned());
+    }
+    let seen = starting(&mut ctx);
+    let names = crate::app::plugins::read_or_empty(&ctx);
+    let (back, restored) = aside::put_back(&ctx, &aside, &names, &stack_of(&ctx)).await;
+    let left = back.left.into_iter().map(|one| one.because).collect();
+    let seen = seen.lock().ok()?.clone();
+    Some((left, restored.running, seen))
+}
+
+/// A version taken off in the place of the stack's own service starts nothing before the data is
+/// back: the version put back starts its own service, and the stack's comes on after that where
+/// that version has none of its name.
+#[tokio::test]
+async fn a_service_replaced_by_a_version_taken_off_starts_after_the_data_is_back() {
+    for (name, replaced, starts) in [("kept-replacing", "komga", 1), ("kept-replaced", STACKS, 2)] {
+        assert_eq!(
+            taken_off(name, replaced).await,
+            Some((
+                Vec::new(),
+                true,
+                vec![(false, Some(EARLIER.to_owned())); starts]
+            )),
+            "{name}"
+        );
+    }
 }
 
 /// A machine that restarted in the middle of an update has it put back by the start of its

@@ -384,7 +384,7 @@ pub(super) fn put_back<'a>(
     Box::pin(on_again(ctx, aside, names, stack))
 }
 
-/// [`put_back`], step by step.
+/// [`put_back`], step by step. No service starts before what it keeps is back.
 async fn on_again(
     ctx: &Ctx,
     aside: &Aside,
@@ -405,11 +405,16 @@ async fn on_again(
     };
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
+    let restored = if whole {
+        super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await
+    } else {
+        missing(was)
+    };
+    back.left
+        .extend(super::bringing_back::brought_back(ctx, &aside.to, Some(was)).await);
     if !whole {
-        return (back, missing(was));
+        return (back, restored);
     }
-    let restored =
-        super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
     if restored.placed {
         dropped(ctx, &was.plugin);
     } else {
