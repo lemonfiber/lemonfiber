@@ -3,13 +3,18 @@
 
 use lemonfiber_fixtures::http::Answer;
 
-use super::agreeing::is_open;
+use super::agreeing::{is_open, started};
 use super::{
-    answered, media, names, reading, stands, telling, unchanged, Household, KeptOutHow, Machine,
-    TRIED_FROM,
+    accepting, answered, engine, media, names, reading, shut, stands, telling, unchanged,
+    Household, KeptOutHow, Machine, TRIED_FROM,
 };
 use crate::model::{HouseholdRestored, RoleEnded};
 use crate::ports::service::Member;
+use crate::test_support::{a_placed, an_installed};
+
+/// What leads the household to the media server, and what takes its requests.
+const DOOR: &str = "door";
+const REQUESTS: &str = "requests";
 
 /// Eve as she is now, a member.
 fn eve() -> Member {
@@ -126,6 +131,101 @@ async fn a_role_that_stays_on_an_account_that_is_off_keeps_her_out() {
     assert!(machine.asked("claimable").is_empty());
     let read = reading(&machine.ctx, None).map(|one| one.role_ended);
     assert_eq!(read, Some(ended(true)));
+}
+
+/// An older plugin that cannot take the role leaves the media server stopped, with the update that
+/// goes on; once that is done the next start takes the role first, and only then opens.
+#[tokio::test(start_paused = true)]
+async fn an_older_plugin_that_cannot_take_the_role_names_its_update_and_the_next_start_goes_on() {
+    let mut machine = machine("restored-role-older", None, (true, true));
+
+    let done = machine.restored().await.household;
+
+    let Some(why) = done.household_shut else {
+        unreachable!("it stays stopped")
+    };
+    assert_eq!(
+        why.why,
+        "Eve administers the media server in this backup and must not come back that way. The \
+         jellyfin plugin installed here cannot take that from an account, so the media server and \
+         what leads there stay stopped"
+    );
+    assert_eq!(
+        why.remedy,
+        "Run lemonfiber plugin update jellyfin jellyfin, then lemonfiber up"
+    );
+    assert!(machine.is_stopped());
+    started(&machine, false).await;
+    assert!(!is_open(&machine), "{:?}", machine.starts());
+    assert!(stands(&machine.ctx));
+
+    installed(&machine, "");
+    machine.http = accepting(&[ada(), ruling()]);
+    machine.ctx = machine.ctx.with_http(machine.http.clone());
+    let came = machine.next_start().await.unwrap_or_default();
+
+    assert_eq!(came.household_shut, None);
+    assert_eq!(came.role_ended, ended(false));
+    assert!(!is_open(&machine) && !stands(&machine.ctx));
+    started(&machine, false).await;
+    assert!(is_open(&machine), "{:?}", machine.starts());
+}
+
+/// Where this build carries no other copy of the plugin, the media server runs where only this
+/// machine reaches it and what to change there is said. Nothing that leads the household to it or
+/// takes its requests starts, and nobody signs in to lemonfiber on those accounts, until a start
+/// reads back that the role is gone.
+#[tokio::test(start_paused = true)]
+async fn without_another_copy_the_role_is_taken_on_the_server_while_nobody_else_reaches_it() {
+    let mut machine = machine("restored-role-by-hand", None, (true, false));
+    let mut register = crate::app::plugins::read_or_empty(&machine.ctx);
+    for (plugin, fills) in [(DOOR, "stream.guard"), (REQUESTS, "request.intake")] {
+        let placed = a_placed(plugin, &[fills], Some(8096));
+        assert!(register.record(an_installed(plugin, vec![placed])).is_ok());
+    }
+    let at = crate::app::plugins::kept_at(&machine.ctx);
+    assert!(crate::app::record::keep(at.as_deref(), &register).is_ok());
+
+    let done = machine.restored().await.household;
+
+    let Some(why) = done.household_shut else {
+        unreachable!("the household does not reach it")
+    };
+    assert!(
+        why.why.starts_with("Eve administers the media server"),
+        "{why:?}"
+    );
+    for part in [
+        "where only this computer reaches it: open http://127.0.0.1:",
+        "sign in as admin, take the administrator's role from Eve, then run lemonfiber up",
+    ] {
+        assert!(why.remedy.contains(part), "{part}: {}", why.remedy);
+    }
+    assert!(!machine.is_stopped());
+    assert!(!is_open(&machine), "{:?}", machine.starts());
+    let Ok(manifest) = machine.ctx.stack.manifest() else {
+        unreachable!("the carried stack reads")
+    };
+    let held = shut(&machine.ctx, &manifest, register.installed());
+    for service in [DOOR, REQUESTS, media::PLUGIN, media::ADAPTER] {
+        assert!(held.contains(&service.to_owned()), "{service}: {held:?}");
+        let start = crate::stack::compose::Action::Start(vec![service.to_owned()]);
+        let refused = engine::invocation(&machine.ctx, &[], &start).await;
+        assert_eq!(
+            refused.err().map(|why| why.code),
+            Some(crate::error::codes::stack::SERVICE_SHUT),
+            "{service}"
+        );
+    }
+    assert!(stands(&machine.ctx), "nobody signs in on those accounts");
+
+    machine.http = accepting(&[ada(), eve()]);
+    machine.ctx = machine.ctx.with_http(machine.http.clone());
+    let came = machine.next_start().await.unwrap_or_default();
+
+    assert_eq!(came.household_shut, None);
+    assert!(machine.asked("suspend").is_empty());
+    assert!(!stands(&machine.ctx));
 }
 
 /// An answer that she is switched off is not believed: where that cannot be read back, nothing

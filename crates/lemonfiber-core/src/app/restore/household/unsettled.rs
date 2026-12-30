@@ -44,3 +44,8 @@ impl From<Unrighted> for Unsettled {
         }
     }
 }
+
+/// Whether one of `stuck` could not be kept out while they administer the media server.
+pub(super) fn is_ruled(stuck: &[Stuck]) -> bool {
+    stuck.iter().any(|one| one.is_administrator)
+}

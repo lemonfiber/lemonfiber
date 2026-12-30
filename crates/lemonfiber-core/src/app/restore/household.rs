@@ -24,7 +24,7 @@ use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
 use crate::model::{HouseholdRestored, HouseholdShut, KeptOut, RoleEnded};
-use crate::plugin::{Installed, Register};
+use crate::plugin::{first_party, Installed, Register};
 
 use super::copy::Copy;
 use super::RESTORE;
@@ -43,10 +43,10 @@ pub use choosing::REFUSALS;
 pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::{reading, told};
 use telling::{
-    all_ended, all_out, came, giving, named_out, stays_shut, stuck_in, unagreed, unkept, unlocking,
-    untold,
+    all_ended, all_out, came, giving, named_out, ruling, stays_shut, stuck_in, unagreed, unkept,
+    unlocking, untold,
 };
-use unsettled::Unsettled;
+use unsettled::{is_ruled, Unsettled};
 
 /// What brought the older data back, as what is said of whoever is kept out names it.
 const RESTORED: Came = Came {
@@ -344,7 +344,8 @@ fn is_here(ctx: &Ctx, owed: &Owed) -> bool {
 }
 
 /// Each service that does not start before whoever left is kept out, of `manifest` and
-/// `installed`: those that hold the accounts, and those that lead the household to them.
+/// `installed`: those that hold the accounts, those that lead the household to them, and those that
+/// take its requests on them.
 pub(crate) fn shut(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
     let mut shut = match loaded(ctx) {
         Ok(Some(owed)) if is_here(ctx, &owed) => owed.services,
@@ -356,6 +357,7 @@ pub(crate) fn shut(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -> V
         }
     };
     shut.extend(alone::leading(manifest, installed));
+    shut.extend(alone::requesting(manifest, installed));
     shut.sort();
     shut.dedup();
     shut
@@ -380,8 +382,8 @@ pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
 /// Keep out whom the last restore has to, with the stack held, and say what that came to;
 /// nothing where it has nobody to keep out, or what holds the accounts is not installed now,
 /// which leaves it to be done once it is. The media server is stopped afterwards, but where
-/// the account that administers it has to be given a password first: then it stays on where only
-/// this machine reaches it.
+/// the account that administers it has to be given a password first, or somebody's role has to be
+/// taken on the server itself: then it stays on where only this machine reaches it.
 ///
 /// Where who left could not be told, or somebody is out since the plugin cannot try accounts,
 /// everybody who comes back is named, and beside them everybody who is kept out, and what holds the
@@ -400,7 +402,12 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
         return Some(asked);
     }
     let kept = kept(ctx, would, &owed.staying).await;
-    if !matches!(kept, Err(Unsettled::Unlocked(_) | Unsettled::Bare { .. })) {
+    let is_by_hand = match &kept {
+        Err(Unsettled::Unlocked(_) | Unsettled::Bare { .. }) => true,
+        Err(Unsettled::Accounts(stuck)) => is_ruled(stuck) && first_party::behind(would).is_none(),
+        _ => false,
+    };
+    if !is_by_hand {
         closed(ctx, would).await;
     }
     Some(match kept {
@@ -437,7 +444,11 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
         }
         Err(Unsettled::Somebody(why)) => unkept(&why, &[]),
         Err(Unsettled::Accounts(stuck)) => {
-            let shut = unkept(&said_of(&stuck), &stuck);
+            let shut = if is_ruled(&stuck) {
+                ruling(ctx, would, &stuck, is_by_hand)
+            } else {
+                unkept(&said_of(&stuck), &stuck)
+            };
             remembered(ctx, Owed { stuck, ..owed });
             shut
         }

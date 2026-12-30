@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::guard};
+use lemonfiber_contract::capabilities::{
+    identity::source, proxy::front, request::gate, request::intake, stream::guard,
+};
 use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +41,9 @@ const POLL: Duration = Duration::from_millis(500);
 
 /// What a service that leads the household to another fills.
 const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
+
+/// What a service that takes the household's requests, on the accounts of another, fills.
+const REQUESTING: [&str; 2] = [intake::CAPABILITY, gate::CAPABILITY];
 
 /// What brought the older data back, as what is said of whoever is kept out names it.
 #[derive(Debug, Clone, Copy)]
@@ -157,6 +162,11 @@ pub(crate) fn unlaid(stack: &Path) {
 /// of a plugin one of whose services does, each once.
 pub(crate) fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
     filling(&LEADING, manifest, installed)
+}
+
+/// The same of each service that takes the household's requests.
+pub(crate) fn requesting(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
+    filling(&REQUESTING, manifest, installed)
 }
 
 /// Each service that fills one of `asks`: of the stack's own, and every service of a plugin one

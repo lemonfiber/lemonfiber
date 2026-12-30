@@ -84,6 +84,53 @@ pub(super) fn giving(ctx: &Ctx, would: &Installed, held_as: &str) -> String {
     )
 }
 
+/// What is said where somebody of `stuck` administers `would` in the restored data and could not be
+/// kept out of it: that the update of the plugin goes on where this build carries another copy of
+/// it, or, where it `is_by_hand`, what to change on the server itself while only this machine
+/// reaches it.
+pub(super) fn ruling(
+    ctx: &Ctx,
+    would: &Installed,
+    stuck: &[Stuck],
+    is_by_hand: bool,
+) -> HouseholdRestored {
+    let plugin = &would.plugin;
+    let ruling = stuck.iter().filter(|one| one.is_administrator);
+    let names: Vec<&str> = ruling.map(|one| one.name.as_str()).collect();
+    let verbs = if names.len() == 1 {
+        "administers"
+    } else {
+        "administer"
+    };
+    let names = names.join(", ");
+    let (here, then, remedy) = if is_by_hand {
+        (
+            "",
+            "",
+            format!(
+                "The media server runs where only this computer reaches it: open {} here, sign in \
+                 as {MEDIA_SERVER_ADMIN_USER}, take the administrator's role from {names}, then \
+                 run {AGAIN}",
+                address(ctx, would)
+            ),
+        )
+    } else {
+        (
+            " installed here",
+            ", so the media server and what leads there stay stopped",
+            format!("Run lemonfiber plugin update {plugin} {plugin}, then {AGAIN}"),
+        )
+    };
+    stays_shut(HouseholdShut {
+        why: format!(
+            "{names} {verbs} the media server in this backup and must not come back that way. The \
+             {plugin} plugin{here} cannot take that from an account{then}"
+        ),
+        remedy,
+        stuck: stuck_in(stuck),
+    })
+}
+
 /// Where this machine reaches `would` while nobody else does.
 fn address(ctx: &Ctx, would: &Installed) -> String {
     let moved = ctx.settings.env_file.as_deref();
