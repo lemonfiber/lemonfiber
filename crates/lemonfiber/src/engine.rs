@@ -202,7 +202,7 @@ async fn coming_down(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<Un
 /// Name each download the install, the update or the start `outcome` read would interrupt,
 /// before the offer it is agreed to.
 pub(crate) async fn name_interrupted(ctx: &Ctx, outcome: &Outcome) {
-    name_coming_down(ctx, &started_again(outcome)).await;
+    name_coming_down(ctx, started_again(outcome)).await;
 }
 
 /// Name each download coming down in `services`, which are about to start again: nothing where
@@ -217,26 +217,18 @@ pub(crate) async fn name_coming_down(ctx: &Ctx, services: &[String]) {
     }
 }
 
-/// The services the install, the update, the start or the choice `outcome` read would start
-/// again while they run; none where it acted or is none of them.
-fn started_again(outcome: &Outcome) -> Vec<String> {
-    let running = |created: &[lemonfiber_core::model::CreatedAgain]| {
-        let running = created.iter().filter(|one| one.running);
-        running.map(|one| one.service.clone()).collect::<Vec<_>>()
-    };
+/// The services the install, the update or the start `outcome` read would start again; none
+/// where it acted or is none of them.
+fn started_again(outcome: &Outcome) -> &[String] {
     let report = match outcome {
         Outcome::Plugins(report) => report,
-        Outcome::Lifecycle(report) if report.rehearsed => {
-            return [report.restarts.clone(), running(&report.created_again)].concat()
-        }
-        Outcome::Lifecycle(report) => return report.restarts.clone(),
-        Outcome::Substitution(report) if !report.applied => return running(&report.created_again),
-        _ => return Vec::new(),
+        Outcome::Lifecycle(report) => return &report.restarts,
+        _ => return &[],
     };
     let updating = report.update.as_deref().map(|one| &one.install);
     match report.install.as_deref().or(updating) {
-        Some(one) if !one.recorded && one.reversed.is_none() => one.restarts.clone(),
-        _ => Vec::new(),
+        Some(one) if !one.recorded && one.reversed.is_none() => &one.restarts,
+        _ => &[],
     }
 }
 

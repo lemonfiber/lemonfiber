@@ -84,9 +84,18 @@ fn up(containers: &[Container], service: &str) -> bool {
         .any(|container| container.service == service && !stopped(container))
 }
 
+/// What is said of `service`, which runs without the network it was in and is started again
+/// for it, after `lost`, how it lost that. It is not asked what it is doing: it has no
+/// network to be asked over, and that is no fault of its own.
+pub(in crate::app::project) fn unasked(service: &str, lost: &str) -> String {
+    format!(
+        "{lost}, so {service} is started again. Without that network it could not be asked what \
+         it is doing, so it cannot be told whether anything downloading there is interrupted"
+    )
+}
+
 /// Say each of `going` that still runs inside the network of a service that does not, which
-/// the engine took from it when that one stopped, with how many downloads starting it again
-/// interrupts.
+/// the engine took from it when that one stopped.
 pub(super) async fn said(ctx: &Ctx, going: &[String]) {
     let placed = placed_inside(ctx);
     if !placed.iter().any(|one| going.contains(&one.service)) {
@@ -97,14 +106,11 @@ pub(super) async fn said(ctx: &Ctx, going: &[String]) {
     for one in placed.iter().filter(|one| {
         going.contains(&one.service) && up(&containers, &one.service) && !up(&containers, &one.root)
     }) {
-        let again = format!(
-            "{service} runs in the network of {root}, which is gone, so {service} is started \
-             again",
-            service = one.service,
-            root = one.root,
+        let lost = format!(
+            "{} runs in the network of {}, which is gone",
+            one.service, one.root
         );
-        let cut = std::slice::from_ref(&one.service);
-        crate::app::engine::said_interrupting(ctx, &again, cut).await;
+        ctx.narrator.say(&unasked(&one.service, &lost)).await;
     }
 }
 

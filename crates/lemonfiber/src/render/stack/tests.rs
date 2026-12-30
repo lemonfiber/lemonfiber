@@ -737,6 +737,10 @@ fn a_container_created_again_is_named_with_why_and_what_stays() {
     assert!(!made.contains("would be created"), "{made}");
     assert!(made.contains("interrupted by this: qbittorrent."), "{made}");
     assert!(
+        made.contains("it could not be asked what it is doing"),
+        "{made}"
+    );
+    assert!(
         rehearsed.contains("would be created again before starting"),
         "{rehearsed}"
     );

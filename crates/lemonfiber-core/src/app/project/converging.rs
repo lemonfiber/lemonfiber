@@ -41,6 +41,7 @@ pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
+pub(super) use severed::unasked;
 pub(crate) use severed::{created_anew, let_go, loose};
 
 /// What the project as written wants of one service.

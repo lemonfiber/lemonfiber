@@ -155,6 +155,11 @@ async fn behind(
     (ctx, runner, heard)
 }
 
+/// What is said of the one still running inside.
+const SAID: &str = "crawler runs in the network of fence, which is gone, so crawler is started \
+                    again. Without that network it could not be asked what it is doing, so it \
+                    cannot be told whether anything downloading there is interrupted";
+
 /// The engine takes the network from what runs inside a container when that one stops, and
 /// does not give it back when it starts again.
 #[tokio::test]
@@ -171,10 +176,26 @@ async fn one_running_inside_the_network_of_one_created_again_goes_with_it_and_is
     };
     assert_eq!(named, [one("crawler", true), one("fence", false)]);
     assert_eq!(ran, [["rm", "crawler", "fence"]]);
-    assert_eq!(
-        heard.said(),
-        ["crawler runs in the network of fence, which is gone, so crawler is started again"]
-    );
+    assert_eq!(heard.said(), [SAID]);
+}
+
+/// The engine takes nothing away here, so what is said was said before it was asked to.
+#[tokio::test]
+async fn one_running_inside_is_said_before_anything_is_taken_away() {
+    let (mut ctx, _, heard) = behind("before", "lemonfiber_gone").await;
+    let refusing = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        lemonfiber_fixtures::support::refused("in use"),
+    )));
+    ctx.seams.runner = refusing.clone();
+
+    let came_to = super::super::renewed(&ctx, &["fence".to_owned()], &[], |gone| {
+        std::iter::once("rm".to_owned()).chain(gone).collect()
+    })
+    .await;
+
+    assert!(came_to.is_err(), "{came_to:?}");
+    assert_eq!(refusing.seen(), [["rm", "crawler", "fence"]]);
+    assert_eq!(heard.said(), [SAID]);
 }
 
 #[tokio::test]

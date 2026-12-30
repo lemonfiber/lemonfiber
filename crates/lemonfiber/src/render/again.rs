@@ -27,7 +27,8 @@ pub(super) fn said(created: &[CreatedAgain], rehearsed: bool) -> Lines {
     if !running.is_empty() {
         lines.put(format!(
             "still running, without a network since the service it runs inside stopped, and \
-             interrupted by this: {running}."
+             interrupted by this: {running}. Without that network it could not be asked what it \
+             is doing, so it cannot be told whether anything is downloading there."
         ));
     }
     lines

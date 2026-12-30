@@ -13,7 +13,7 @@ use std::net::IpAddr;
 use futures_util::future::BoxFuture;
 use lemonfiber_ports::docker::{Container, Health};
 
-use super::converging::{fetched, placed_inside, running, Placing};
+use super::converging::{fetched, placed_inside, running, unasked, Placing};
 use super::handing;
 use crate::app::Ctx;
 use crate::fence::asking::{within, Engine};
@@ -155,11 +155,9 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
         }
         again.push(service.clone());
         let lost = format!(
-            "{host} was started again under {service}, which runs in its network and lost it, \
-             so {service} is started again"
+            "{host} was started again under {service}, which runs in its network and lost it"
         );
-        let cut = std::slice::from_ref(service);
-        crate::app::engine::said_interrupting(ctx, &lost, cut).await;
+        ctx.narrator.say(&unasked(service, &lost)).await;
     }
     if again.is_empty() {
         return;
