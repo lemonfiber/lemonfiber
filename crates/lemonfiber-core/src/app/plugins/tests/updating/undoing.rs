@@ -344,6 +344,21 @@ fn starts(runner: &Recording) -> Vec<bool> {
         .collect()
 }
 
+/// A media server answering as `now` while the project runs as it lies, and as `older` from
+/// a start of the closed project until the next other one, `seen` having heard each.
+pub(super) fn older_while_closed(
+    seen: &Arc<Recording>,
+    now: Arc<Fake>,
+    older: Arc<Fake>,
+) -> Arc<Fake> {
+    let seen = Arc::clone(seen);
+    Fake::handing(move |request| {
+        let is_closed = starts(&seen).last() == Some(&true);
+        let answering = Arc::clone(if is_closed { &older } else { &now });
+        Box::pin(async move { crate::ports::http::Http::send(&*answering, &request).await })
+    })
+}
+
 /// Nobody answers for the accounts, so the undo goes back to the newer version, which is
 /// the only one the household can reach.
 #[tokio::test(start_paused = true)]
@@ -375,17 +390,13 @@ async fn an_undo_that_removes_somebody_again_goes_through() {
     let mut ada = media::member("a7f3", "Ada", true);
     ada.access.administrator = true;
     let bea = media::member("b8e4", "Bea", true);
-    let mut routes = vec![(
-        media::identity("household"),
-        vec![
-            media::answered(&[&ada]),
-            media::answered(&[&ada]),
-            media::answered(&[&ada, &bea]),
-        ],
-    )];
-    routes.extend(media::household(&[], &bea, &[]));
-    routes.push(("/api/v1/libraries", vec![Answer::reply(200, "[]")]));
-    let http = Fake::by_path_in_turn(routes);
+    let holding = |members: &[crate::ports::service::Member]| {
+        let mut routes = media::household(members, &bea, &[]);
+        routes.push(("/api/v1/libraries", vec![Answer::reply(200, "[]")]));
+        Fake::by_path_in_turn(routes)
+    };
+    let now = holding(std::slice::from_ref(&ada));
+    let http = older_while_closed(&seen, now, holding(&[ada.clone(), bea.clone()]));
     let ctx = ctx.with_http(http.clone());
 
     let undone = undo(&ctx, last(&ctx)).await;
