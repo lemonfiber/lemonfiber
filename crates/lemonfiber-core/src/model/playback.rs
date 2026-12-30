@@ -28,6 +28,9 @@ pub struct PlaybackStatsReport {
     pub days: Vec<PlaybackDay>,
     /// Whether the figures are the last known while the media server does not answer.
     pub stale: bool,
+    /// Why members' viewing history counts as off, where whether it is on cannot be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_unread: Option<String>,
     /// What deleting the viewing history kept per member came to; absent where that was not
     /// asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -44,6 +47,10 @@ pub struct HistoryForgetting {
     pub state: Forgetting,
     /// How many plays kept per member went, or would go.
     pub plays: u64,
+    /// From when library cleanup can draw a plan again once they are gone; absent where it can
+    /// at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cleanup_from: Option<Instant>,
 }
 
 /// Whether the viewing history kept per member was deleted.

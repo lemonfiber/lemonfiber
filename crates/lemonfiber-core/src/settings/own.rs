@@ -162,6 +162,11 @@ pub(crate) const USENET_CONNECTIONS: (&str, &str, std::ops::RangeInclusive<u32>,
 /// Whether each member's viewing history is kept.
 pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 
+/// What turning members' history off costs library cleanup, said beside the change.
+pub(crate) const MEMBER_HISTORY_NOTE: &str = "While members' history is off, library cleanup \
+    draws no plan. Once it is on again, it still draws none until every play counted without \
+    its title is older than LEMONFIBER_CLEANUP_IDLE_DAYS.";
+
 /// Whether each member's viewing history is kept where nothing is recorded.
 pub(crate) const DEFAULT_MEMBER_HISTORY: bool = true;
 

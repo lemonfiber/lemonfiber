@@ -92,11 +92,12 @@ impl Refusal {
         )
     }
 
-    /// The failure the core reads this refusal as, for the service `service`.
+    /// The failure the core reads this refusal as, for the service `service`, with no
+    /// credential its words may carry.
     #[must_use]
     pub fn failure(&self, service: &str) -> Failure {
         let service = service.to_owned();
-        let detail = self.detail.clone();
+        let detail = lemonfiber_ports::service::told(&self.detail);
         match self.kind {
             Kind::Unavailable => Failure::Unavailable { service },
             Kind::Unauthorised => Failure::Unauthorised { service },

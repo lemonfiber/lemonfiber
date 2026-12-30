@@ -27,50 +27,43 @@ const SILENT: &str = "the media server did not answer what is playing";
 
 /// What the proof comes to against `sessions`, the media server's answer now: the play the
 /// recorder recorded last, read back from the record and held against what the server said
-/// of it when it was recorded and, where it still plays, against what it says now.
+/// of it when it was recorded and, where it still plays, against what it says now. One kept
+/// under nobody is read back from the totals it was counted into.
 pub(super) fn held(ctx: &Ctx, recorder: &Recorder, sessions: &[Streaming]) -> Came {
-    let Some(last) = &recorder.recorded else {
-        return Came::Unproven {
-            why: NONE_RECORDED.to_owned(),
-        };
+    let unproven = |why: &str| Came::Unproven {
+        why: why.to_owned(),
     };
-    let Some(on) = last.filed.day() else {
-        return Came::Unproven {
-            why: NOT_READ_BACK.to_owned(),
-        };
+    let Some(last) = &recorder.recorded else {
+        return unproven(NONE_RECORDED);
+    };
+    let Some(on) = last.counted.day() else {
+        return unproven(NOT_READ_BACK);
     };
     let Ok(day) = record::day(ctx, on) else {
         return Came::Unknown {
             why: UNREADABLE.to_owned(),
         };
     };
-    let Some(play) = day.plays.get(&last.session) else {
-        return Came::Unproven {
-            why: NOT_READ_BACK.to_owned(),
+    let Some(said) = &last.named else {
+        return if day.totals.plays > 0 {
+            Came::Working
+        } else {
+            unproven(NOT_READ_BACK)
         };
     };
+    let Some(play) = day.plays.get(&said.row) else {
+        return unproven(NOT_READ_BACK);
+    };
+    let agrees = |account: &str, item: &str| play.account == account && play.item.id == item;
     let now = sessions
         .iter()
-        .find(|session| session.session == last.session);
-    let agrees = |account: Option<&str>, item: Option<&str>| {
-        same(play.account.as_deref(), account)
-            && same(play.item.as_ref().map(|held| held.id.as_str()), item)
-    };
-    let held_then = agrees(last.account.as_deref(), last.item.as_deref());
-    let held_now =
-        now.is_none_or(|said| agrees(Some(said.account.as_str()), Some(said.item.id.as_str())));
-    if held_then && held_now {
+        .find(|session| session.session == said.session);
+    if agrees(&said.account, &said.item) && now.is_none_or(|now| agrees(&now.account, &now.item.id))
+    {
         Came::Working
     } else {
-        Came::Unproven {
-            why: DISAGREES.to_owned(),
-        }
+        unproven(DISAGREES)
     }
-}
-
-/// Whether what is kept is what was said, where both are.
-fn same(kept: Option<&str>, said: Option<&str>) -> bool {
-    kept.zip(said).is_none_or(|(kept, said)| kept == said)
 }
 
 /// Keep what the proof came to, run now.

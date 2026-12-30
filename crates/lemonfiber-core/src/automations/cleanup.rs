@@ -64,7 +64,9 @@ enum Answered {
     Drawn(Option<CleanupPlan>),
 }
 
+pub(crate) use gathering::unplaceable_until;
 pub(crate) use pressing::pressed;
+pub(crate) use store::forget as forgotten;
 
 /// Whether this stack runs library cleanup.
 pub(crate) fn runs(fillers: &Fillers) -> bool {
@@ -119,8 +121,9 @@ pub(crate) async fn answered(ctx: &Ctx, action: CleanupAction) -> Result<Outcome
 /// Where what the household watched and asked cannot be read, or what cleanup keeps cannot
 /// be read or written.
 async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Box<Problem>> {
+    let drawn = drawn(ctx, fillers).await;
     let mut kept = store::kept(ctx)?;
-    match drawn(ctx, fillers).await {
+    match drawn {
         Ok(plan) => {
             kept.drew(plan.clone());
             store::keep(ctx, &kept)?;
@@ -138,6 +141,9 @@ async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Bo
 /// matches.
 async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, gathering::Gap> {
     let read = gathering::read(ctx, fillers).await?;
+    if super::playback::deleted(ctx) != read.deleted {
+        return Err(gathering::Gap::short(DELETED_MEANWHILE.to_owned()));
+    }
     let titles = choosing::chosen(
         &choosing::Weighed {
             now: ctx.stamp(),
@@ -233,6 +239,9 @@ fn report(ctx: &Ctx, drawn: Answered) -> Result<CleanupReport, Box<Problem>> {
         rehearsed: ctx.dry_run,
     })
 }
+
+/// Why no plan is drawn from a history deleted while it was read.
+const DELETED_MEANWHILE: &str = "the viewing history was deleted while the plan was drawn";
 
 /// The refusal of an apply while cleanup is held.
 fn held() -> Box<Problem> {

@@ -24,13 +24,13 @@ pub(crate) fn watched(ctx: &Ctx, member: &str) -> Result<ViewingHistoryReport, B
     };
     let mut plays = Vec::new();
     if state == HistoryState::Kept {
-        for on in record::days(ctx) {
+        for on in record::days(ctx)? {
             plays.extend(
                 record::day(ctx, on)?
                     .plays
                     .values()
-                    .filter(|play| play.account.as_deref() == Some(member))
-                    .filter_map(watched_play),
+                    .filter(|play| play.account == member)
+                    .map(watched_play),
             );
         }
         plays.sort_by_key(|play| std::cmp::Reverse(play.watched));
@@ -68,17 +68,16 @@ pub(crate) fn hidden(
     watched(ctx, member)
 }
 
-/// One play as its member reads it, where it holds what it was of.
-fn watched_play(play: &Play) -> Option<WatchedPlay> {
-    let item = play.item.as_ref()?;
-    Some(WatchedPlay {
-        title: item.title.clone(),
-        series: item.series.clone(),
-        episode: item.episode,
-        medium: item.medium,
+/// One play as its member reads it.
+fn watched_play(play: &Play) -> WatchedPlay {
+    WatchedPlay {
+        title: play.item.title.clone(),
+        series: play.item.series.clone(),
+        episode: play.item.episode,
+        medium: play.item.medium,
         watched: play.started,
         completion: completion(play.furthest, play.runtime),
-    })
+    }
 }
 
 /// How far through a play got, from the furthest position heard over the runtime.

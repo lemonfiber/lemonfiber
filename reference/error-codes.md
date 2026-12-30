@@ -97,6 +97,7 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `AUTOMATION-1` | `NOT_RUN` | error | 1 | 404 | 0.20.0 | Raised where an automation the stack does not run was asked about or asked to act. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `AUTOMATION-2` | `QUERY_REFUSED` | error | 1 | 401 | 0.20.0 | Raised when a metrics query arrives without the key the core minted for the renderer. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `AUTOMATION-3` | `HISTORY_LEFT` | error | 1 | 500 | 0.20.0 | Raised where deleting the viewing history left a day of it that cannot be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `BACKUP` — capturing your configuration
 
@@ -137,7 +138,7 @@ that it is a fault of the stack.
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
-| `CLEANUP-1` | `NO_WATCH_DATA` | error | 1 | 409 | 0.20.0 | Raised where a cleanup plan was asked while the record of playback cannot be read, its proof is not working, or members' history is off. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CLEANUP-1` | `NO_WATCH_DATA` | error | 1 | 409 | 0.20.0 | Raised where a cleanup plan was asked while the record of playback cannot be read, its proof is not working, members' history is off, or a play that names no title was heard within the idle days. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CLEANUP-2` | `PLAN_CHANGED` | error | 1 | 409 | 0.20.0 | Raised where a plan asked to be applied no longer matches what the library holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CLEANUP-3` | `NO_SUCH_PLAN` | error | 1 | 404 | 0.20.0 | Raised where a plan asked to be applied was never drawn or has been applied already. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CLEANUP-4` | `HELD` | error | 1 | 409 | 0.20.0 | Raised where a plan was asked to be applied while the operator holds cleanup. | A fault of the stack: not working right now, with whoever runs the house told. |

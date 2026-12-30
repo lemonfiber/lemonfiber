@@ -769,7 +769,7 @@ async fn the_indexers_kept_out_of_cross_seeding_are_recorded_where_nothing_cross
     assert_eq!(recorded(&machine, named).as_deref(), Some("A Source"));
     assert_eq!(
         crate::settings::cross_seed_excluded(&machine.ctx),
-        ["A Source"]
+        Ok(vec!["A Source".to_owned()])
     );
 }
 

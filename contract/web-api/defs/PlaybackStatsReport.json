@@ -25,6 +25,13 @@
         }
       ]
     },
+    "history_unread": {
+      "description": "Why members' viewing history counts as off, where whether it is on cannot be read.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "hosted": {
       "description": "Whether this machine runs the recorder.",
       "type": "boolean"
