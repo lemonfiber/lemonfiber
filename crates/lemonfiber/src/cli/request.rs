@@ -191,11 +191,9 @@ pub enum Request {
     /// Show what one member can actually watch.
     ///
     /// The household word says what has been *asked for*. This says what is already
-    /// here — read from the media server as that member, so it is their age limit,
-    /// their blocked kinds and the libraries their account reaches that decide what
-    /// comes back. Nothing in lemonfiber narrows it afterwards, which is why this is
-    /// the only place a restriction can be seen as the list it comes to rather than
-    /// as the setting it was typed in as.
+    /// here — read from the media server as that member, so their age limit, their
+    /// blocked kinds and the libraries their account reaches decide what comes back,
+    /// and nothing in lemonfiber narrows it afterwards.
     ///
     /// One person at a time, because no two accounts need have the same shelf — or
     /// nobody in particular: the household's defaults, which are every library and no
@@ -400,13 +398,15 @@ pub enum Request {
     },
     /// Remove everything lemonfiber keeps on this machine.
     ///
-    /// The two directories and everything under them, the services' own files and the
-    /// backups too. Your library, your downloads and the containers stay. It makes no backup,
-    /// is refused while a service runs, and only lists what would go until `--confirm`.
+    /// The services' own files and the backups too, making no backup. Your library, downloads
+    /// and containers stay. Refused while a service runs; only listed until `--confirm`.
     Forget {
-        /// Go ahead and remove it, having seen what would go.
+        /// Go ahead and remove it.
         #[arg(long)]
         confirm: bool,
+        /// Go ahead though Docker does not answer, by the name the listing gives.
+        #[arg(long, value_name = "NAME")]
+        unseen: Option<String>,
     },
     /// Take lemonfiber off this machine, at one of four removals.
     ///
