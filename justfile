@@ -230,6 +230,13 @@ extension-points:
     cargo run --quiet --example extension_points -p lemonfiber-core > contract/extension-points.json.next
     mv contract/extension-points.json.next contract/extension-points.json
 
+# Rewrite the list of the core's own settings from their declarations.
+core-settings:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo run --quiet --example core_settings -p lemonfiber-core > contract/core-settings.json.next
+    mv contract/core-settings.json.next contract/core-settings.json
+
 # Rewrite the privileged shapes from the ones the manifest reads.
 shapes:
     #!/usr/bin/env bash

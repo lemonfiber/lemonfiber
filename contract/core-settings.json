@@ -1,0 +1,176 @@
+[
+  {
+    "name": "LEMONFIBER_DEVICE_KEY_APPS",
+    "takes": [],
+    "unset": null
+  },
+  {
+    "name": "LEMONFIBER_DEVICE_KEY_AUTHENTICATORS",
+    "takes": [],
+    "unset": null
+  },
+  {
+    "name": "LEMONFIBER_DASHBOARD_SEARCH",
+    "takes": [],
+    "unset": "https://duckduckgo.com/?q="
+  },
+  {
+    "name": "LEMONFIBER_GUIDE_HOURS",
+    "takes": [
+      "1 to 168"
+    ],
+    "unset": "12"
+  },
+  {
+    "name": "LEMONFIBER_SIGN_IN_CODES_WAITING",
+    "takes": [
+      "1 to 100"
+    ],
+    "unset": "3"
+  },
+  {
+    "name": "LEMONFIBER_SIGN_IN_CODES_PER_PERIOD",
+    "takes": [
+      "1 to 1000"
+    ],
+    "unset": "10"
+  },
+  {
+    "name": "LEMONFIBER_SIGN_IN_CODES_PERIOD",
+    "takes": [
+      "1 to 1440"
+    ],
+    "unset": "15"
+  },
+  {
+    "name": "LEMONFIBER_SIGN_IN_CODES_BY_ADDRESS",
+    "takes": [
+      "on",
+      "off"
+    ],
+    "unset": "off"
+  },
+  {
+    "name": "LEMONFIBER_QUALITY_PRUNE",
+    "takes": [
+      "on",
+      "off"
+    ],
+    "unset": "off"
+  },
+  {
+    "name": "LEMONFIBER_BROWSER_PUSH",
+    "takes": [
+      "on",
+      "off"
+    ],
+    "unset": "off"
+  },
+  {
+    "name": "LEMONFIBER_SUBTITLE_LANGUAGES",
+    "takes": [],
+    "unset": null
+  },
+  {
+    "name": "LEMONFIBER_SUBTITLE_PROVIDERS",
+    "takes": [],
+    "unset": null
+  },
+  {
+    "name": "LEMONFIBER_SUBTITLE_SETTLE_MINUTES",
+    "takes": [
+      "15 to 10080"
+    ],
+    "unset": "60"
+  },
+  {
+    "name": "LEMONFIBER_ANNOUNCE_SILENCE_DAYS",
+    "takes": [
+      "1 to 90"
+    ],
+    "unset": "7"
+  },
+  {
+    "name": "LEMONFIBER_PLAYBACK_KEEP_DAYS",
+    "takes": [
+      "1 to 3650"
+    ],
+    "unset": "365"
+  },
+  {
+    "name": "LEMONFIBER_METRICS_KEEP_DAYS",
+    "takes": [
+      "1 to 365"
+    ],
+    "unset": "30"
+  },
+  {
+    "name": "LEMONFIBER_USENET_CONNECTIONS",
+    "takes": [
+      "1 to 500"
+    ],
+    "unset": "8"
+  },
+  {
+    "name": "LEMONFIBER_MEMBER_HISTORY",
+    "takes": [
+      "on",
+      "off"
+    ],
+    "unset": "on"
+  },
+  {
+    "name": "LEMONFIBER_CLEANUP_IDLE_DAYS",
+    "takes": [
+      "30 to 3650"
+    ],
+    "unset": "180"
+  },
+  {
+    "name": "LEMONFIBER_CLEANUP",
+    "takes": [
+      "on",
+      "held"
+    ],
+    "unset": "on"
+  },
+  {
+    "name": "LEMONFIBER_BACKUP_LIMIT",
+    "takes": [
+      "off",
+      "1 to 100000"
+    ],
+    "unset": "off"
+  },
+  {
+    "name": "LEMONFIBER_COPY_STALLED_MINUTES",
+    "takes": [
+      "1 to 1440"
+    ],
+    "unset": "5"
+  },
+  {
+    "name": "domain",
+    "takes": [],
+    "unset": "home.local"
+  },
+  {
+    "name": "LEMONFIBER_MEDIA_FOLDER_THERE",
+    "takes": [],
+    "unset": null
+  },
+  {
+    "name": "LEMONFIBER_LOCALE",
+    "takes": [],
+    "unset": "en-US"
+  },
+  {
+    "name": "PLEX_LINK_MODE",
+    "takes": [
+      "managed",
+      "owner",
+      "fronted"
+    ],
+    "unset": "managed"
+  }
+]

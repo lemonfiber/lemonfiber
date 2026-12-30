@@ -628,3 +628,56 @@ fn the_usenet_connections_are_a_core_setting_from_one_to_five_hundred() {
         assert_eq!(refusal(USENET_CONNECTIONS.0, sane), None, "{sane}");
     }
 }
+
+/// What is published of each setting is what a value given for it is held to: every word and
+/// both ends of the numbers are taken, and a number past either end and another word are not.
+#[test]
+fn what_is_published_of_a_core_setting_is_what_a_value_is_held_to() {
+    use crate::settings::own::{core_settings, refusal};
+
+    let mut bounded = 0;
+    for setting in core_settings().iter().filter(|one| !one.takes.is_empty()) {
+        bounded += 1;
+        let taken = |value: &str| refusal(setting.name, value).is_none();
+        assert!(!taken("another-word"), "{setting:?}");
+        for takes in &setting.takes {
+            let Some((from, to)) = takes.split_once(" to ") else {
+                assert!(taken(takes), "{setting:?}");
+                continue;
+            };
+            let (from, to) = (
+                from.parse::<u32>().unwrap_or_default(),
+                to.parse::<u32>().unwrap_or_default(),
+            );
+            assert!(
+                taken(&from.to_string()) && taken(&to.to_string()),
+                "{setting:?}"
+            );
+            assert!(
+                !taken(&(i64::from(from) - 1).to_string())
+                    && !taken(&(i64::from(to) + 1).to_string()),
+                "{setting:?}"
+            );
+        }
+        assert!(setting.unset.as_deref().is_some_and(taken), "{setting:?}");
+    }
+    assert!(bounded > 10, "{bounded}");
+}
+
+#[test]
+fn the_committed_list_of_core_settings_is_the_one_declared() {
+    use crate::settings::own::{core_settings, CORE_SETTINGS_PATH};
+
+    let at = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(CORE_SETTINGS_PATH);
+    let committed: serde_json::Value = std::fs::read_to_string(at)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    assert_eq!(
+        Some(committed),
+        serde_json::to_value(core_settings()).ok(),
+        "{CORE_SETTINGS_PATH} is out of date: regenerate it with `just core-settings`"
+    );
+}
