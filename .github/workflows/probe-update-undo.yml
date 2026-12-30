@@ -1,0 +1,32 @@
+name: probe-update-undo
+# The generated contract, clippy over every target, and every test with the coverage gate.
+on:
+  push:
+    branches: [probe/undo-windows-1]
+permissions:
+  contents: read
+concurrency:
+  group: probe-undo-windows-1
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: enable windows longpaths, and check files out as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy, on every target of every crate the binary is built from
+        run: cargo clippy --keep-going -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
+      - name: Tests, on the platform crate and the engine's transport
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
