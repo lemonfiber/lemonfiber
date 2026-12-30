@@ -111,9 +111,7 @@ async fn copied(ctx: &Ctx, aside: &Aside, stack: &Path, into: &Path) -> Result<b
     let mut held = false;
     for placed in aside.state.keys().filter_map(named) {
         let copy = copy_of(into, &placed.service);
-        held |= !state::out(ctx, stack, placed, (&copy, ctx.stamp()))
-            .await?
-            .is_empty();
+        held |= !state::out(ctx, stack, placed, &copy).await?.is_empty();
     }
     Ok(held)
 }

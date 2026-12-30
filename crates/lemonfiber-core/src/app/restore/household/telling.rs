@@ -95,12 +95,12 @@ pub(super) fn ruling(
     is_by_hand: bool,
 ) -> HouseholdRestored {
     let plugin = &would.plugin;
-    let named = |is_untold: bool| -> Vec<&str> {
+    let ruled_by = |is_untold: bool| -> Vec<&str> {
         let ruling = stuck.iter().filter(|one| one.is_administrator);
         let ruling = ruling.filter(|one| one.is_untold == is_untold);
         ruling.map(|one| one.name.as_str()).collect()
     };
-    let (known, untold) = (named(false), named(true));
+    let (known, untold) = (ruled_by(false), ruled_by(true));
     let names = [&known[..], &untold[..]].concat().join(", ");
     let mut why: Vec<String> = Vec::new();
     if !known.is_empty() {
