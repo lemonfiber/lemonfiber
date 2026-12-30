@@ -1,0 +1,192 @@
+name: probe-core-approval
+# Clippy of the whole workspace first; then the program, the live arm, the generated files and the tests.
+on:
+  push:
+    branches: [probe/core-approval]
+permissions:
+  contents: read
+concurrency:
+  group: probe-core-approval
+  cancel-in-progress: true
+
+jobs:
+  clippy:
+    name: clippy of the whole workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - name: Clippy
+        run: cargo clippy --all-targets --workspace --keep-going --message-format=short -- -D warnings
+
+  generated:
+    name: the generated files
+    needs: clippy
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Generated files
+        run: |
+          just codes
+          just contract
+          just surface
+          just extension-points
+          just plugin-schema
+          just shapes
+          just capabilities
+          git add -A contract reference
+          git diff --cached --binary > generated.patch
+          git reset -q
+          wc -c generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: generated.patch
+
+  probe:
+    name: tests and coverage
+    needs: clippy
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        run: |
+          cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: "!cancelled()"
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
+            exit 1
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "failure() && hashFiles('report.json') != ''"
+        with:
+          name: coverage-report
+          path: report.json
+          retention-days: 3
+
+  program:
+    name: the program, for the live proofs
+    needs: clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The bundle that offers Grafana, in this program alone
+        run: |
+          set -euo pipefail
+          git -C assets/plugins fetch --depth 1 https://github.com/lemonfiber/lemonfiber-plugins.git 4afeb14603937eabd9f9a51ea706e1ee83701ac4
+          git -C assets/plugins checkout --detach 4afeb14603937eabd9f9a51ea706e1ee83701ac4
+      - name: Build
+        run: cargo build --locked --release -p lemonfiber
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lemonfiber-linux-x86_64
+          path: target/release/lemonfiber
+          retention-days: 3
+
+  let-through:
+    name: let-a-plugin-reach-the-core
+    needs: clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUNS: 'true'
+    steps:
+      - name: Why the arm does not run
+        if: env.RUNS != 'true'
+        run: echo "::notice title=The arm is skipped::Nothing it reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: A plugin whose adapter tells the core what happened
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/navidrome
+          ref: eae0779a32cb780144e6ff913b8e898a201a57d6
+          path: .let-through
+          persist-credentials: false
+      # The build carries this plugin and runs it in the same stack, so the checkout is given
+      # ids and a port of its own, and its adapter is held inside the stack, behind a fence.
+      - name: Ids and a port no plugin this build carries has, its adapter behind a fence
+        if: env.RUNS == 'true'
+        run: |
+          set -euo pipefail
+          manifest=.let-through/plugin.toml
+          sed --in-place --regexp-extended \
+            --expression 's/"navidrome(-adapter)?"/"songs\1"/' \
+            --expression '/^replaces +=/d' \
+            --expression 's/^(port +=) 4533$/\1 4534\nlistens = 4533/' \
+            --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://songs:4533"]\nnetwork = { internal = true }|' "${manifest}"
+          test "$(grep --count --extended-regexp '^id += "songs(-adapter)?"$' "${manifest}")" = 3
+          grep --extended-regexp '^port += 4534$' "${manifest}"
+          grep --fixed-strings 'args = ["--upstream", "http://songs:4533"]' "${manifest}"
+          test "$(grep --count --fixed-strings 'network = { internal = true }' "${manifest}")" = 1
+          mv .let-through/config/navidrome .let-through/config/songs
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The arm
+        if: env.RUNS == 'true'
+        env:
+          LET_THROUGH: ${{ github.workspace }}/.let-through
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the arm failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
