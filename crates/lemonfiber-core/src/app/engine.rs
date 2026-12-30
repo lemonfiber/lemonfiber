@@ -70,7 +70,7 @@ pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
 pub(crate) use inflight::{halt, said_interrupting, teardown};
 pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
-pub(crate) use installing::plugins as plugins_of;
+pub(crate) use installing::{held_back, plugins as plugins_of};
 pub use installing::{
     offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
 };

@@ -454,8 +454,8 @@ fn unheld(plugin: &str, held_back: &[String]) -> Problem {
 }
 
 /// Every proof among `proofs` that failed or could not be run, and every check `verified`
-/// says the install broke.
-fn held_back(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
+/// says was broken.
+pub(crate) fn held_back(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
     let proofs = proofs.iter().filter_map(|one| match &one.came_to {
         Some(ProofVerdict::Failed { faults }) => {
             Some(format!("{}: {}", one.proof, faults.join(", ")))
