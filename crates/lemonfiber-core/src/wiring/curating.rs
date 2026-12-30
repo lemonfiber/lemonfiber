@@ -61,7 +61,7 @@ pub(super) fn passed_over(
 ) -> Vec<String> {
     let Some(chosen) = chose
         .filter(|_| capability == curate::CAPABILITY)
-        .and_then(|chose| super::settling::answering(installed, trusted, names, chose))
+        .and_then(|chose| super::choosing::answering(installed, trusted, names, chose))
     else {
         return Vec::new();
     };

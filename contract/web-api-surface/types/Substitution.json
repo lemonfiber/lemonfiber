@@ -1,5 +1,11 @@
 {
   "fields": {
+    "along": {
+      "type": [
+        "array[ref:Along]"
+      ],
+      "required": true
+    },
     "asked_by": {
       "type": [
         "array[string]"

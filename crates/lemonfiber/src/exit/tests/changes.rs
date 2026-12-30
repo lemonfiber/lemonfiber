@@ -473,6 +473,7 @@ fn installed(
             reversed,
             asks: Vec::new(),
             contests: Vec::new(),
+            standing_by: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
             ended: Vec::new(),
@@ -654,6 +655,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     reversed: None,
                     asks: Vec::new(),
                     contests: Vec::new(),
+                    standing_by: Vec::new(),
                     recipes_ran: Vec::new(),
                     awaits: Vec::new(),
                     ended: Vec::new(),
@@ -704,22 +706,8 @@ fn reading_what_is_installed_always_succeeds() {
     assert_eq!(
         shown(settled(&Outcome::Plugins(
             lemonfiber_core::plugin::Installs {
-                demand: None,
-                nonconforming: Vec::new(),
-                proof: None,
-                rehearsed: false,
-                agreement: None,
-                removal: None,
                 installed: vec![komga()],
-                install: None,
-                update: None,
-                substituted: Vec::new(),
-                sources: Vec::new(),
-                unvetted: None,
-                guards: Vec::new(),
-                unsettled: Vec::new(),
-                watched: None,
-                unproxied: false,
+                ..lemonfiber_core::plugin::Installs::default()
             }
         ))),
         success()

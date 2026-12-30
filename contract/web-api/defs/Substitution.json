@@ -3,6 +3,13 @@
   "description": "One service standing in for another, worked out before anything is written.",
   "type": "object",
   "properties": {
+    "along": {
+      "description": "Each capability `now` fills from then on as well, in the same act.",
+      "type": "array",
+      "items": {
+        "$ref": "Along.json"
+      }
+    },
     "asked_by": {
       "description": "Every service that asks for it, so the reach of the change is visible.",
       "type": "array",
@@ -83,6 +90,7 @@
     "capability",
     "now",
     "asked_by",
+    "along",
     "leaves_unfilled",
     "leaves_behind",
     "stops",
