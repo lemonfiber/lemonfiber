@@ -264,7 +264,10 @@ async fn a_dispatched_reversal_serialises_under_its_own_kind() {
         ..Settings::default()
     };
     let json = dispatch(
-        Command::Undo { run: None },
+        Command::Undo {
+            run: None,
+            agreed: crate::app::putting_back::Agreed::Unasked,
+        },
         &a_context().holding(dir_scratch).settings(settings).build(),
     )
     .await

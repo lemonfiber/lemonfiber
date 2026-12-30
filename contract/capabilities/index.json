@@ -273,8 +273,8 @@
         1
       ],
       "openapi": "music.curate/v1/openapi.json",
-      "operations": 5,
-      "sha256": "538214a5e49aaeb58424bde0fcf123f890959cefb8f9f12aa36c39d3b05d95cc"
+      "operations": 6,
+      "sha256": "0ecdbe3877f3537b724135c5574b6945be8926d72fe2a9bd3bb7b86d03436439"
     },
     {
       "capability": "books.curate",
@@ -285,8 +285,8 @@
         1
       ],
       "openapi": "books.curate/v1/openapi.json",
-      "operations": 5,
-      "sha256": "838e0de77c084b7ba91685b7d118a48c95220bc57d0d7f2e9a1f680e12421eae"
+      "operations": 6,
+      "sha256": "4a5431ab74227b20253b358e039c8527a3a0a9aea94dbc5d40549ed95a8750d3"
     },
     {
       "capability": "owner.claim",

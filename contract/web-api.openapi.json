@@ -3182,6 +3182,21 @@
               "null"
             ]
           },
+          "deleted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoDeleting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The files an undo had a curator delete, and what became of them, where this is that."
+          },
+          "deletes_files": {
+            "description": "Whether putting it back deletes the files a curator holds, which takes a yes of its own.",
+            "type": "boolean"
+          },
           "did": {
             "description": "What it did, in the operator's terms.",
             "type": "string"
@@ -3212,7 +3227,8 @@
           "target",
           "did",
           "reversal",
-          "alongside"
+          "alongside",
+          "deletes_files"
         ],
         "type": "object"
       },
@@ -9991,6 +10007,13 @@
             "description": "Where its recording is, beneath the plugin's source.",
             "type": "string"
           },
+          "unshown": {
+            "description": "Why no recording shows its operation answered, where the plugin says that it offers it\nall the same.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "verdict": {
             "$ref": "#/components/schemas/Verdict",
             "description": "What it came to."
@@ -13512,6 +13535,31 @@
         ],
         "type": "object"
       },
+      "OfferedOperations": {
+        "additionalProperties": false,
+        "description": "What a service offers of one contract.",
+        "properties": {
+          "operations": {
+            "description": "Each operation it offers.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "unshown": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each of them that every recording of answers as refused, to why.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "operations"
+        ],
+        "type": "object"
+      },
       "OnBehalf": {
         "description": "A request lemonfiber makes on an installed plugin's behalf, attributed to it.",
         "properties": {
@@ -16594,6 +16642,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "offers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OfferedOperations"
+            },
+            "description": "What it offers of each of them, as its manifest says; empty where it says nothing.",
+            "type": "object"
           },
           "provides": {
             "default": [],
@@ -27604,6 +27659,133 @@
         ],
         "type": "object"
       },
+      "UndoDeleted": {
+        "description": "What became of the files a curator was asked to delete.",
+        "oneOf": [
+          {
+            "description": "None stands where they were.",
+            "properties": {
+              "outcome": {
+                "const": "gone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Some still stand where they were.",
+            "properties": {
+              "bytes": {
+                "description": "How large they are together, in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "files": {
+                "description": "How many.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outcome": {
+                "const": "kept",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "files",
+              "bytes"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Whether they are gone could not be read.",
+            "properties": {
+              "outcome": {
+                "const": "unread",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why not.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "UndoDeleting": {
+        "description": "One title whose files putting a run back deletes.",
+        "properties": {
+          "became": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoDeleted"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of them, once the curator was asked; left out before that."
+          },
+          "bytes": {
+            "description": "How large they were together, in bytes, or null where that is not known.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "files": {
+            "description": "How many files stood for it before, or null where that is not known.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "The curator's reference for it.",
+            "type": "string"
+          },
+          "target": {
+            "description": "The curator asked to delete them.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "uncounted": {
+            "description": "Why there is no number of files; left out where there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "What the title is."
+          }
+        },
+        "required": [
+          "target",
+          "unit",
+          "title",
+          "reference"
+        ],
+        "type": "object"
+      },
       "UndoLeft": {
         "description": "One change a reversal did not put back, and why it did not.",
         "properties": {
@@ -27643,6 +27825,13 @@
       "UndoReversal": {
         "description": "What putting a run back came to.\n\nA report rather than a bare list, because it is what an envelope carries and an\nenvelope carries a document. Two lists, and the second is the one that matters when\nit is not empty: what went back, and what did not with the reason it did not.",
         "properties": {
+          "deletes": {
+            "description": "Every title whose files a curator would be asked to delete, or was, with how many stood\nbefore and what became of them.",
+            "items": {
+              "$ref": "#/components/schemas/UndoDeleting"
+            },
+            "type": "array"
+          },
           "ended": {
             "description": "Every grant to a third-party plugin putting these changes back ended, or would end;\neach says the plugin may still hold the credential.",
             "items": {
@@ -27671,6 +27860,13 @@
               "$ref": "#/components/schemas/UndoNoted"
             },
             "type": "array"
+          },
+          "offer": {
+            "description": "The name of what this rehearsal said would be deleted, to be carried back with the\nyes; left out where nothing would be, and where the run is no rehearsal.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "rehearsed": {
             "description": "Whether this run only said what it would put back.\n\nA flag rather than a second shape, because the two lists mean the same thing\neither way and a caller reading them should read one document. What changes is\nthe tense a surface says them in.",
@@ -41882,6 +42078,14 @@
                     ],
                     "default": null,
                     "description": "When the run to put back was made, as the history writes it."
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"

@@ -55,7 +55,13 @@ async fn a_choice_stops_the_part_it_passes_over_journalled_before_the_choice() {
     ));
 
     let stamp = changes.first().map(|change| change.at).unwrap_or_default();
-    let back = crate::app::putting_back::undo(&ctx, Some(stamp)).await.ok();
+    let back = crate::app::putting_back::undo(
+        &ctx,
+        Some(stamp),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await
+    .ok();
 
     assert!(
         back.is_some_and(|back| back.reversed.iter().any(|undo| matches!(
@@ -207,7 +213,13 @@ async fn a_part_the_reversal_may_not_start_is_left_named() {
     .and_then(|journal| journal.changes().first().map(|change| change.at))
     .unwrap_or_default();
 
-    let back = crate::app::putting_back::undo(&ctx, Some(stamp)).await.ok();
+    let back = crate::app::putting_back::undo(
+        &ctx,
+        Some(stamp),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await
+    .ok();
 
     assert!(back.is_some_and(|back| back.left.iter().any(|left| left.target == "prowlarr")));
     assert!(!handed(&runner, "up", "prowlarr"));

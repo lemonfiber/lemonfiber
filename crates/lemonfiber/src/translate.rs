@@ -47,6 +47,7 @@ mod extending;
 mod notifying;
 mod people;
 mod settling;
+mod undoing;
 
 pub(crate) use beside::beside;
 
@@ -55,6 +56,7 @@ pub(crate) use extending::plugin;
 pub(crate) use notifying::notifying;
 pub(crate) use people::{held, household, invitation, reissued, watching};
 pub(crate) use settling::settings;
+pub(crate) use undoing::undoing;
 
 /// What a support bundle was asked to hold, and where it goes.
 ///

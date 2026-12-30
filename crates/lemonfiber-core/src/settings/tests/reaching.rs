@@ -497,7 +497,12 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
             .ok()
             .and_then(|journal| journal.changes().last().map(|change| change.at))
             .unwrap_or_default();
-    let undone = crate::app::putting_back::undo(&machine.ctx, Some(last)).await;
+    let undone = crate::app::putting_back::undo(
+        &machine.ctx,
+        Some(last),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
 
     assert!(undone.is_ok(), "{undone:?}");
     assert!(holds("recipe-key"));
@@ -635,9 +640,13 @@ async fn a_service_credential_typed_by_hand_is_not_put_back_where_what_runs_cann
             .and_then(|journal| journal.changes().last().map(|change| change.at));
     machine.ctx.seams.engine = Arc::new(Reporting::absent());
 
-    let refused = crate::app::putting_back::undo(&machine.ctx, last)
-        .await
-        .err();
+    let refused = crate::app::putting_back::undo(
+        &machine.ctx,
+        last,
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await
+    .err();
 
     assert!(
         refused

@@ -66,6 +66,19 @@ impl Collector {
         }
     }
 
+    /// Where the files are that removing the candidate of `unit` `reference` names deletes.
+    ///
+    /// # Errors
+    ///
+    /// The [`Failure`] the curator answered with, and one for a unit of the other medium.
+    pub(crate) async fn files(&self, unit: Unit, reference: &str) -> Result<Vec<String>, Failure> {
+        match (self, unit) {
+            (Self::Music(curator), Unit::Music(unit)) => curator.files(unit, reference).await,
+            (Self::Books(curator), Unit::Books(unit)) => curator.files(unit, reference).await,
+            _ => Err(other_medium()),
+        }
+    }
+
     /// The units of its medium the curator answers for as it is configured now.
     ///
     /// # Errors

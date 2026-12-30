@@ -7,6 +7,11 @@
     {"asked":{"reference":"conformance","unit":"album"},"case":"candidate-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"candidate","since":0},
     {"asked":{"ask":{"metadata_profile":1,"quality_profile":1,"reference":"conformance","root_folder":"/data/conformance","search":false,"unit":"album"}},"case":"request-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"request","since":0},
     {"asked":{},"case":"profiles-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"profiles","since":0},
-    {"asked":{"reference":"conformance","unit":"album"},"case":"remove-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"remove","since":1}
+    {"asked":{"reference":"conformance","unit":"album"},"case":"remove-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"remove","since":1},
+    {"asked":{"reference":"conformance","unit":"album"},"case":"files-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"files","since":3},
+    {"asked":{"ask":{"metadata_profile":1,"quality_profile":1,"reference":"{music.curate@1/lookup-answers#/found/0/reference}","root_folder":"/data/conformance","search":false,"unit":"album"}},"case":"request-wants","expect":{"conforms":true},"keyed":true,"live":false,"operation":"request","since":3,"step":true},
+    {"asked":{"reference":"{music.curate@1/lookup-answers#/found/0/reference}","unit":"album"},"case":"candidate-wanted","expect":{"conforms":true},"keyed":true,"live":false,"operation":"candidate","shows":{"once":"request-wants","pointer":"/state","value":"asked"},"since":3,"step":true},
+    {"asked":{"reference":"{music.curate@1/lookup-answers#/found/0/reference}","unit":"album"},"case":"remove-forgets","expect":{"conforms":true},"keyed":true,"live":false,"operation":"remove","since":3,"step":true},
+    {"asked":{"reference":"{music.curate@1/lookup-answers#/found/0/reference}","unit":"album"},"case":"candidate-forgotten","expect":{"conforms":true},"keyed":true,"live":false,"operation":"candidate","shows":{"once":"remove-forgets","pointer":"/state","value":"may-ask"},"since":3,"step":true}
   ]
 }

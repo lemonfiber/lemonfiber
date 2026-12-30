@@ -132,6 +132,8 @@ fn taking(
                 rehearsed: !removed,
                 ended: Vec::new(),
                 given: Vec::new(),
+                deletes: Vec::new(),
+                offer: None,
             },
         }),
         update: None,
@@ -304,6 +306,8 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
                 rehearsed: false,
                 ended: Vec::new(),
                 given: Vec::new(),
+                deletes: Vec::new(),
+                offer: None,
             }),
             ..install(one, false)
         })),
@@ -364,6 +368,8 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
                 rehearsed: false,
                 ended: Vec::new(),
                 given: Vec::new(),
+                deletes: Vec::new(),
+                offer: None,
             }),
             ..install(one, false)
         })),
@@ -603,7 +609,7 @@ fn a_device_key_put_back_is_said_by_its_name() {
             kept: "music-1".to_owned(),
             whole: true,
         }),
-        "asked the curator to remove the album mbid-kind-of-blue"
+        "asked the curator to remove the album mbid-kind-of-blue and to delete every file held for it"
     );
     for (running, said) in [
         (true, "started prowlarr again"),

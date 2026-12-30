@@ -187,7 +187,9 @@ fn every_action_this_screen_offers_is_published_for_the_parity_table() {
 /// is undone by resuming, and its offer is there for a caller that asked somebody
 /// first; one pressed on this screen is the operator asking now.
 ///
-/// Nor is one that only a reset for a lost device takes: this screen asks for none.
+/// Nor is one that only a reset for a lost device takes: this screen asks for none. Nor is
+/// an undo, whose yes is to the files a run a member's ask made deletes: this screen names no
+/// run and puts back the last repair, which asks no curator for a title.
 #[test]
 fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
     let optional = |action: &str| {
@@ -197,8 +199,11 @@ fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
     };
     for errand in every() {
         let lost_alone = TAKES_LOST.contains(&errand.action);
+        let repair_alone = matches!(errand.sent(&typed("")), Ok(Command::Undo { run: None, .. }));
         let takes = (TAKES_AGREEMENT.contains(&errand.action) && !lost_alone)
-            || (TAKES_CONSENT.contains(&errand.action) && !optional(errand.action));
+            || (TAKES_CONSENT.contains(&errand.action)
+                && !optional(errand.action)
+                && !repair_alone);
         let says = errand.would(&typed("a-backup.tar.gz")).is_some();
         assert_eq!(says, takes, "{}", errand.name);
     }
@@ -645,7 +650,10 @@ fn an_errand_carrying_no_agreement_is_sent_as_it_stands() {
             Ok(Command::Seed),
             Ok(Command::Adopt),
             Ok(Command::Backup { service: None }),
-            Ok(Command::Undo { run: None }),
+            Ok(Command::Undo {
+                run: None,
+                agreed: lemonfiber_core::app::putting_back::Agreed::Unasked
+            }),
         ]
     );
 }

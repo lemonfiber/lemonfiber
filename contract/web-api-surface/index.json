@@ -417,6 +417,8 @@
     "STACK-9": 500,
     "STORAGE-9": 409,
     "UNDO-5": 409,
+    "UNDO-6": 409,
+    "UNDO-7": 400,
     "UPDATE-2": 404,
     "UPDATE-3": 409,
     "UPDATE-5": 400,

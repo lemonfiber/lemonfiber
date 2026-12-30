@@ -325,7 +325,7 @@ async fn main() -> ExitCode {
         Request::Held { whom, shelf } => taken!(translate::held(whom, shelf)),
         Request::Watching(asked) => taken!(translate::watching(asked)),
         Request::History => Command::History,
-        Request::Undo { at } => Command::Undo { run: Some(at) },
+        Request::Undo { at, yes } => keyed(&mut ctx, translate::undoing(at, yes), cli.json),
         Request::Stuck => Command::Stuck,
         Request::Boot => Command::Boot,
         Request::Beside(asked) => translate::beside(asked),
@@ -439,13 +439,14 @@ pub(crate) const EMBEDDED_APP: Option<lemonfiber_core::frontend::Source> = Some(
     lemonfiber_core::frontend::Source::Embedded(&lemonfiber::carried::APP),
 );
 
-/// A plugin verb's command, its run able to ask the operator at this keyboard for a
-/// value only they have.
+/// A command whose run is able to ask the operator at this keyboard for a value only they
+/// have, or for a yes.
 ///
-/// A recipe's input missing from the command line is asked for at a terminal, and a run
-/// whose answer is a JSON document is a script's, with nobody to ask. Set for the plugin
-/// verbs alone: the web interface is served from a context too, and a request it
-/// carries is never answered from the keyboard of whoever started it.
+/// A recipe's input missing from the command line is asked for at a terminal, as is the yes
+/// to the files an undo deletes, and a run whose answer is a JSON document is a script's,
+/// with nobody to ask. Set for the plugin verbs and an undo alone: the web interface is
+/// served from a context too, and a request it carries is never answered from the keyboard
+/// of whoever started it.
 fn keyed(ctx: &mut Ctx, command: Command, json: bool) -> Command {
     if !json {
         ctx.asking = std::sync::Arc::new(Keyboard);

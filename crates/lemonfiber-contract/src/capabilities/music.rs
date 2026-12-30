@@ -10,8 +10,7 @@
 //! unit, such as an artist from the albums found, rather than the curator holding it as
 //! itself.
 //!
-//! From minor `3` it is shown wanting the first candidate its lookup finds and forgetting it
-//! again.
+//! From minor `3` it answers where the files are that removing a candidate would delete, and is shown wanting the first candidate its lookup finds and forgetting it again.
 
 use lemonfiber_ports::service::{
     AskedWith, Candidate, Candidates, MusicAsk, MusicCurating, MusicUnit,
@@ -54,6 +53,12 @@ crate::contract! {
             /// Remove one candidate it holds, by its unit and the curator's reference for it,
             /// with its files.
             fn remove(value unit: MusicUnit, str reference: &str) -> () where since = 1, asks = Asked {
+                unit: MusicUnit::Album,
+                reference: NAMED.to_owned(),
+            };
+            /// Where the files are that removing one candidate would delete, each a file or a
+            /// folder that goes whole, by its path as the curator sees it.
+            fn files(value unit: MusicUnit, str reference: &str) -> Vec<String> where since = 3, asks = Asked {
                 unit: MusicUnit::Album,
                 reference: NAMED.to_owned(),
             };

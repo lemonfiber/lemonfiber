@@ -68,6 +68,27 @@ fn a_device_key_change_is_reversed_by_name() {
             path: "/data/film.mkv".to_owned()
         }
     );
+    assert_eq!(
+        undone(Kind::Deleted {
+            files: Box::new(crate::app::putting_back::Deleting {
+                target: "lidarr".to_owned(),
+                unit: crate::collected::Unit::Music(crate::ports::service::MusicUnit::Album),
+                title: "Kind of Blue".to_owned(),
+                reference: "mbid-kind-of-blue".to_owned(),
+                files: Some(12),
+                bytes: Some(1),
+                uncounted: None,
+                became: None,
+                at: Vec::new(),
+            }),
+        }),
+        Action::Unask {
+            unit: crate::collected::Unit::Music(crate::ports::service::MusicUnit::Album),
+            reference: "mbid-kind-of-blue".to_owned(),
+            kept: "Kind of Blue".to_owned(),
+            whole: false,
+        }
+    );
     for kind in [
         Kind::PushEndpointRegistered {
             name: "pixel".to_owned(),

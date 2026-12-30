@@ -538,7 +538,12 @@ async fn undoing_a_move_is_refused_naming_the_release() {
     let at = moved_at(&ctx, GATE);
 
     for asking in [ctx.clone().rehearsing(), ctx.clone()] {
-        let undone = crate::app::putting_back::undo(&asking, Some(at)).await;
+        let undone = crate::app::putting_back::undo(
+            &asking,
+            Some(at),
+            &crate::app::putting_back::Agreed::Unasked,
+        )
+        .await;
 
         let said = refused(&undone);
         assert_eq!(

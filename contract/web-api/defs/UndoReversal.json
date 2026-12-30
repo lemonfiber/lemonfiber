@@ -3,6 +3,13 @@
   "description": "What putting a run back came to.\n\nA report rather than a bare list, because it is what an envelope carries and an\nenvelope carries a document. Two lists, and the second is the one that matters when\nit is not empty: what went back, and what did not with the reason it did not.",
   "type": "object",
   "properties": {
+    "deletes": {
+      "description": "Every title whose files a curator would be asked to delete, or was, with how many stood\nbefore and what became of them.",
+      "type": "array",
+      "items": {
+        "$ref": "UndoDeleting.json"
+      }
+    },
     "ended": {
       "description": "Every grant to a third-party plugin putting these changes back ended, or would end;\neach says the plugin may still hold the credential.",
       "type": "array",
@@ -31,6 +38,13 @@
       "items": {
         "$ref": "UndoNoted.json"
       }
+    },
+    "offer": {
+      "description": "The name of what this rehearsal said would be deleted, to be carried back with the\nyes; left out where nothing would be, and where the run is no rehearsal.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "rehearsed": {
       "description": "Whether this run only said what it would put back.\n\nA flag rather than a second shape, because the two lists mean the same thing\neither way and a caller reading them should read one document. What changes is\nthe tense a surface says them in.",

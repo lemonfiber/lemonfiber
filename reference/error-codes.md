@@ -819,6 +819,8 @@ that it is a fault of the stack.
 | `UNDO-3` | `CANNOT_SUCCEED` | error | 1 | 500 | 0.14.0 | Raised when a run cannot be put back, carrying the reason it cannot. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UNDO-4` | `NOWHERE_TO_LOOK` | error | 1 | 500 | 0.14.0 | Raised when a run cannot say where lemonfiber's own files are. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UNDO-5` | `MOVED_FOR_GOOD` | error | 1 | 409 | 0.18.0 | Raised when a run moved one of lemonfiber's own guards onto its plugin, which no undo or removal puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UNDO-6` | `DELETES_FILES` | error | 1 | 409 | 0.20.0 | Raised when putting a run back deletes files and nobody said yes to that. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UNDO-7` | `DELETION_MOVED` | error | 1 | 400 | 0.20.0 | Raised when the yes to the files an undo deletes was given for what has since changed. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `UPDATE` — moving the stack onto newer versions
 

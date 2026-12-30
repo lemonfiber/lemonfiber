@@ -422,7 +422,9 @@ async fn putting_back_the_run_that_minted_a_key_revokes_it_and_records_the_revok
     else {
         unreachable!("a mint is journaled")
     };
-    let reversed = crate::app::putting_back::undo(&ctx, Some(at)).await;
+    let reversed =
+        crate::app::putting_back::undo(&ctx, Some(at), &crate::app::putting_back::Agreed::Unasked)
+            .await;
     assert!(
         reversed.is_ok(),
         "{:?}",
@@ -521,7 +523,9 @@ async fn keys_that_cannot_be_written_are_not_put_back() {
     };
     assert!(std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).is_ok());
     let undone_now = undone(&ctx, "ha").await;
-    let put_back = crate::app::putting_back::undo(&ctx, Some(at)).await;
+    let put_back =
+        crate::app::putting_back::undo(&ctx, Some(at), &crate::app::putting_back::Agreed::Unasked)
+            .await;
     let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755));
     assert!(undone_now.is_err());
     assert!(put_back.is_err());

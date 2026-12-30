@@ -98,6 +98,9 @@
     "/lemonfiber/music.curate/v1/candidate": {
       "$ref": "operations/candidate.json"
     },
+    "/lemonfiber/music.curate/v1/files": {
+      "$ref": "operations/files.json"
+    },
     "/lemonfiber/music.curate/v1/lookup": {
       "$ref": "operations/lookup.json"
     },

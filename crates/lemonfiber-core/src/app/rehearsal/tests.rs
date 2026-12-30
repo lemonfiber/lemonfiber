@@ -491,7 +491,10 @@ fn taught_to_report() -> Vec<Command> {
         )),
         examining_accepting(),
         Command::Watch { forms: Vec::new() },
-        Command::Undo { run: None },
+        Command::Undo {
+            run: None,
+            agreed: crate::app::putting_back::Agreed::Unasked,
+        },
         Command::Credentials(Asking::Rotate {
             credential: "qbittorrent".to_owned(),
             agreement: None,

@@ -67,7 +67,12 @@ async fn a_guard_that_is_behind_is_updated_for_good_by_the_next_act() {
         vec![DECLINE.to_owned(), GATE.to_owned()]
     );
     assert_eq!(moves_journalled(&ctx).len(), 4);
-    let undone = crate::app::putting_back::undo(&ctx, Some(moved_at(&ctx, GATE))).await;
+    let undone = crate::app::putting_back::undo(
+        &ctx,
+        Some(moved_at(&ctx, GATE)),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
     assert_eq!(
         refused(&undone).map(|(code, _)| code),
         Some(crate::error::codes::undo::MOVED_FOR_GOOD)

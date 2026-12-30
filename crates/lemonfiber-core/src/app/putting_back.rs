@@ -31,6 +31,8 @@ use refused::{nowhere_to_look, unread};
 #[cfg(test)]
 mod tests;
 
+mod deleting;
+pub use deleting::{Agreed, Became, Deleting, EVERYTHING};
 mod judging;
 use judging::judged;
 mod leaving;
@@ -40,8 +42,10 @@ use naming::{made, moved_at, operation_at};
 mod pausing;
 use pausing::{brought_back, halted};
 mod recorded;
-use recorded::recording;
+use recorded::{deleted, recording};
 mod running;
+mod standing;
+use standing::standing_after;
 
 /// What putting a run back came to.
 ///
@@ -91,6 +95,14 @@ pub struct Reversal {
     /// give again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<crate::credential::Granted>,
+    /// Every title whose files a curator would be asked to delete, or was, with how many stood
+    /// before and what became of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deletes: Vec<Deleting>,
+    /// The name of what this rehearsal said would be deleted, to be carried back with the
+    /// yes; left out where nothing would be, and where the run is no rehearsal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<String>,
 }
 
 impl Reversal {
@@ -145,8 +157,12 @@ pub struct Noted {
 }
 
 /// Every refusal of putting a change back that a request is answered with for what it
-/// asked: a guard moved onto its plugin for good, whether by an undo or a removal.
-pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::undo::MOVED_FOR_GOOD];
+/// asked: a guard moved onto its plugin for good, whether by an undo or a removal, and files
+/// an undo deletes that nobody said yes to.
+pub const REFUSALS: [crate::error::Code; 2] = [
+    crate::error::codes::undo::MOVED_FOR_GOOD,
+    crate::error::codes::undo::DELETES_FILES,
+];
 
 /// Why a directory a run made stays where something else was put in it since.
 pub(crate) const STILL_HOLDING: &str = "it still holds something this run did not put there";
@@ -163,13 +179,30 @@ const NEEDS_THE_SERVICE: &str = "it goes back through the service that made it, 
 /// # Errors
 ///
 /// Returns a [`Problem`] where the run cannot be found, where the stamp names more than
-/// one, where the judgement says the run cannot be put back, or for any reason the
-/// executor underneath gives.
-pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Problem>> {
+/// one, where the judgement says the run cannot be put back, where it deletes files nobody
+/// `agreed` to, or for any reason the executor underneath gives.
+pub async fn undo(
+    ctx: &Ctx,
+    run: Option<Instant>,
+    agreed: &Agreed,
+) -> Result<Reversal, Box<Problem>> {
     match run {
         None => super::repair::reversing(ctx).await,
-        Some(at) => named(ctx, at, Containers::Standing).await,
+        Some(at) => named(ctx, at, Containers::Standing, agreed).await,
     }
+}
+
+/// [`undo`], as what a command came to.
+///
+/// # Errors
+///
+/// As [`undo`].
+pub(super) async fn undone(
+    ctx: &Ctx,
+    run: Option<Instant>,
+    agreed: &Agreed,
+) -> Result<super::Outcome, Box<Problem>> {
+    undo(ctx, run, agreed).await.map(super::Outcome::Undo)
 }
 
 /// Put back the run stamped `at`, whose plugin's containers were taken off already.
@@ -181,7 +214,7 @@ pub(crate) fn unwound(
     ctx: &Ctx,
     at: Instant,
 ) -> futures_util::future::BoxFuture<'_, Result<Reversal, Box<Problem>>> {
-    Box::pin(named(ctx, at, Containers::Off))
+    Box::pin(named(ctx, at, Containers::Off, &Agreed::Unasked))
 }
 
 /// Where the journal and the project are, or the refusal of a machine with neither.
@@ -192,7 +225,12 @@ fn laid_out(ctx: &Ctx) -> Result<(crate::config::paths::Paths, std::path::PathBu
 }
 
 /// Put back the run stamped `at`.
-async fn named(ctx: &Ctx, at: Instant, containers: Containers) -> Result<Reversal, Box<Problem>> {
+async fn named(
+    ctx: &Ctx,
+    at: Instant,
+    containers: Containers,
+    agreed: &Agreed,
+) -> Result<Reversal, Box<Problem>> {
     let (paths, stack) = laid_out(ctx)?;
     let journal = super::recover::journal_at(&paths.journal())
         .map_err(|failure| Box::new(failure.problem()))?;
@@ -207,6 +245,7 @@ async fn named(ctx: &Ctx, at: Instant, containers: Containers) -> Result<Reversa
         changes,
         &run,
         (&at.to_string(), leaving, containers),
+        agreed,
     )
     .await
 }
@@ -243,6 +282,7 @@ pub(crate) async fn everything(
         changes,
         &run,
         (at, leaving, Containers::Removed),
+        &Agreed::Unasked,
     )
     .await
 }
@@ -283,13 +323,14 @@ pub(crate) fn admitted(
 /// sentence and never looked up by, which is what lets one path serve both. `leaving` is
 /// the plugin being removed, or whose secrets are put back to never having been minted, none
 /// of whose files is given a value again; `containers` whether its containers stand, which
-/// come off before its secrets go back.
+/// come off before its secrets go back. `agreed` is what was said to the files it deletes.
 async fn carried_out(
     ctx: &Ctx,
     (paths, stack): (&crate::config::paths::Paths, &std::path::Path),
     changes: &[Change],
     run: &[&Change],
     (at, leaving, containers): (&str, Option<&str>, Containers),
+    agreed: &Agreed,
 ) -> Result<Reversal, Box<Problem>> {
     let noted = judged(ctx, changes, run, at)?;
 
@@ -311,6 +352,7 @@ async fn carried_out(
     // what it did. What it reports is that judgement — every change of the run, split by
     // whether putting it back needs something to be answering.
     let read = leaving::read(ctx, run, (leaving, containers)).await;
+    let deletes = deleting::read(ctx, &undos).await;
     if ctx.dry_run {
         let mut noted = noted;
         noted.extend(read.as_ref().err().map(|unread| Noted {
@@ -332,6 +374,8 @@ async fn carried_out(
         }));
         return Ok(Reversal {
             noted,
+            offer: deleting::offer(at, &deletes),
+            deletes,
             ..would_reverse(undos)
         });
     }
@@ -339,6 +383,7 @@ async fn carried_out(
         let starting = crate::stack::compose::Action::Start(Vec::new());
         super::engine::grounded::grounded(ctx, &starting).await?;
     }
+    deleting::allowed(ctx, at, agreed, &deletes)?;
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
     let stopping = &reading.stopping;
     if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
@@ -354,13 +399,14 @@ async fn carried_out(
             returned.failed.iter().all(|(copy, _)| copy != kept)
         })
         .collect();
-    let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
+    let put = put_back(ctx, (paths, stack), run, (&undos, deletes), leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
     leaving::settled(ctx, &reading, off, &returned, reversal)
 }
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and
-/// what did not, and each service whose secrets file was written.
+/// what did not, what became of the files `deletes` names, and each service whose secrets
+/// file was written.
 ///
 /// # Errors
 ///
@@ -369,7 +415,7 @@ async fn put_back(
     ctx: &Ctx,
     (paths, stack): (&crate::config::paths::Paths, &std::path::Path),
     run: &[&Change],
-    undos: &[Undo],
+    (undos, deletes): (&[Undo], Vec<Deleting>),
     leaving: Option<&str>,
 ) -> Result<(Reversal, Vec<String>), Box<Problem>> {
     let manifest = ctx
@@ -377,6 +423,7 @@ async fn put_back(
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
     let reached = super::recover::reconfigured(ctx, undos, &manifest).await;
+    let deletes = deleting::settled(ctx, deletes, &reached.put_back).await;
     // A key goes back through the keys themselves, where the clock and the narrator a
     // revoke is heard through are; everything else on this machine goes back on disk.
     let (running, left) = running::parted(&reached.left);
@@ -421,7 +468,9 @@ async fn put_back(
     // Recorded before the report is built, so a reversal that is reported is a reversal
     // that is in the record. The changes it writes are the inverse of the ones it put
     // back, which is what makes this run answerable to the same command.
-    super::recover::journalled(&paths.journal(), &recording(run, &reversed, ctx.stamp()))
+    let mut record = recording(run, &reversed, ctx.stamp());
+    record.extend(deleted(&deletes, ctx.stamp()));
+    super::recover::journalled(&paths.journal(), &record)
         .map_err(|failure| Box::new(super::recover::unrecorded("The reversal", &failure)))?;
 
     let mut left = standing_after(&reached.unreached, &carried);
@@ -429,6 +478,7 @@ async fn put_back(
     let reversal = Reversal {
         reversed,
         left,
+        deletes,
         rehearsed: false,
         ..Reversal::default()
     }
@@ -470,50 +520,4 @@ pub(crate) fn would_reverse(undos: Vec<Undo>) -> Reversal {
         ..Reversal::default()
     }
     .crossing()
-}
-
-/// What a reversal left standing, as the report says it.
-///
-/// Six lists and five reasons, walked as one: a change only a service can undo where
-/// that service did not answer, a setting somebody has chosen since, a sealed record that
-/// would not open, a directory still holding something this run did not put there, and a
-/// secret whose earlier value was not kept. The second and third cannot arise on this
-/// path for an environment setting — the judgement above refuses a run holding either
-/// before anything is touched — but they are carried rather than dropped, because the
-/// executor can still meet one and a report that silently lost it would be the thing this
-/// field exists to prevent.
-///
-/// A directory still holding something is what a plugin removal meets in the ordinary
-/// course of things: two plugins keep their documents in one directory, the first of
-/// them made it, and the first to leave finds the second's still inside.
-fn standing_after(unreached: &[String], carried: &super::recover::Carried) -> Vec<Left> {
-    [
-        (unreached, "the service that made it did not answer"),
-        (
-            carried.beyond_reach.as_slice(),
-            "the service that made it did not answer",
-        ),
-        (
-            carried.theirs.as_slice(),
-            "it holds something chosen since, which putting this back would discard",
-        ),
-        (
-            carried.unread.as_slice(),
-            "the record of what it held is sealed under a key this machine no longer has",
-        ),
-        (carried.still_holding.as_slice(), STILL_HOLDING),
-        (
-            carried.to_replace.as_slice(),
-            "it is a secret that must be replaced at the terminal: it holds something other \
-             than the change left, or its earlier value is not kept",
-        ),
-    ]
-    .into_iter()
-    .flat_map(|(targets, because)| {
-        targets.iter().map(move |target| Left {
-            target: target.clone(),
-            because: because.to_owned(),
-        })
-    })
-    .collect()
 }

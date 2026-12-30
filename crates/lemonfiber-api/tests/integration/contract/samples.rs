@@ -193,6 +193,8 @@ fn diagnosing() -> Vec<Outcome> {
             rehearsed: false,
             ended: Vec::new(),
             given: Vec::new(),
+            deletes: Vec::new(),
+            offer: None,
         }),
         Outcome::Seed(lemonfiber_core::seed::Report::default()),
         Outcome::Reset(ResetReport::default()),

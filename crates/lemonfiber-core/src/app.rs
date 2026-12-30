@@ -217,13 +217,6 @@ fn guided(ctx: &Ctx) -> Outcome {
     Outcome::Clients(crate::clients::guidance(quality::straining(ctx)))
 }
 
-/// Put back the last repair, or the run a stamp names.
-///
-/// Beside the table for the reason [`down`] is.
-async fn undone(ctx: &Ctx, run: Option<crate::instant::Instant>) -> Result<Outcome, Box<Problem>> {
-    putting_back::undo(ctx, run).await.map(Outcome::Undo)
-}
-
 /// Read, reveal or rotate what the stack holds as credentials.
 ///
 /// Beside the table for the reason [`down`] is.
@@ -491,7 +484,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             consent,
             disruptive,
         } => mended(ctx, &consent, disruptive).await,
-        Command::Undo { run } => undone(ctx, run).await,
+        Command::Undo { run, agreed } => putting_back::undone(ctx, run, &agreed).await,
         Command::Credentials(asked) => inventoried(ctx, asked).await,
         Command::Stored => stored::listing(ctx).await.map(Outcome::Stored),
         Command::Plugins(_) | Command::PluginCatalogue => plugins::routed(ctx, command).await,

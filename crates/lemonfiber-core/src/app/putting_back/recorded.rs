@@ -4,7 +4,7 @@
 use crate::instant::Instant;
 use crate::journal::{Change, Undo};
 
-use super::OPERATION;
+use super::{Deleting, OPERATION};
 
 /// The record a reversal keeps of itself, so it can be put back in turn.
 ///
@@ -28,6 +28,23 @@ pub(super) fn recording(run: &[&Change], reversed: &[Undo], at: Instant) -> Vec<
                 target: change.target.clone(),
                 kind,
             })
+        })
+        .collect()
+}
+
+/// The record of each title `deletes` names whose curator was asked to delete its files, with
+/// what became of them.
+pub(super) fn deleted(deletes: &[Deleting], at: Instant) -> Vec<Change> {
+    deletes
+        .iter()
+        .filter(|one| one.became.is_some())
+        .map(|one| Change {
+            at,
+            operation: OPERATION.to_owned(),
+            target: one.target.clone(),
+            kind: crate::journal::Kind::Deleted {
+                files: Box::new(one.clone()),
+            },
         })
         .collect()
 }
@@ -161,7 +178,8 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::QualitySynced { .. }
         | Kind::Unqueued { .. }
         | Kind::Cleaned { .. }
-        | Kind::Asked { .. } => None,
+        | Kind::Asked { .. }
+        | Kind::Deleted { .. } => None,
     }
 }
 

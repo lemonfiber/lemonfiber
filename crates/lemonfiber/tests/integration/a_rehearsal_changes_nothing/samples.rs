@@ -279,7 +279,13 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
             },
         ),
         ("history", Command::History),
-        ("undo", Command::Undo { run: None }),
+        (
+            "undo",
+            Command::Undo {
+                run: None,
+                agreed: lemonfiber_core::app::putting_back::Agreed::Unasked,
+            },
+        ),
         ("stuck", Command::Stuck),
         ("boot", Command::Boot),
         ("copying", Command::Copying),
@@ -529,6 +535,7 @@ pub(super) fn beyond_the_command_line() -> Vec<(&'static str, Command)> {
             "undo-a-named-run",
             Command::Undo {
                 run: Some(Instant::from_seconds(1_785_369_600)),
+                agreed: lemonfiber_core::app::putting_back::Agreed::Unasked,
             },
         ),
         // The read half of a support bundle, which is what a rehearsal of the writing

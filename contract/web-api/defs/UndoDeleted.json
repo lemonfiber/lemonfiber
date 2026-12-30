@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of the files a curator was asked to delete.",
+  "oneOf": [
+    {
+      "description": "None stands where they were.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "gone"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    {
+      "description": "Some still stand where they were.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "description": "How large they are together, in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "files": {
+          "description": "How many.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "outcome": {
+          "type": "string",
+          "const": "kept"
+        }
+      },
+      "required": [
+        "outcome",
+        "files",
+        "bytes"
+      ]
+    },
+    {
+      "description": "Whether they are gone could not be read.",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "const": "unread"
+        },
+        "why": {
+          "description": "Why not.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "why"
+      ]
+    }
+  ]
+}

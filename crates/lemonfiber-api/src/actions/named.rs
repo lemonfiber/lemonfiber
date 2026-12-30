@@ -21,6 +21,7 @@
 
 use std::ops::ControlFlow;
 
+use lemonfiber_core::app::putting_back::Agreed;
 use lemonfiber_core::app::restore::Kept;
 use lemonfiber_core::app::{
     Command, Diagnosing, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring, Waiting,
@@ -328,7 +329,12 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // for the last repair, which is what this action meant before a run could be
         // named and what the dashboard's errand still sends. What reversing a run takes
         // and which of its changes need a service to reach stay the core's to decide.
-        "undo" => Ok(Command::Undo { run: at }),
+        // An offer is the yes to the files a named run deletes, so it says nothing alone.
+        "undo" if at.is_none() && offer.is_some() => Err(missing(action, "at")),
+        "undo" => Ok(Command::Undo {
+            run: at,
+            agreed: filled(offer).map_or(Agreed::Unasked, Agreed::Offer),
+        }),
         "accept" => accepting(check, disruptive),
         // By the name it was written under, never by a path. The server runs as the
         // operator, so a path it accepted would be a path it could read; a name is

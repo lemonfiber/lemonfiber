@@ -84,6 +84,10 @@ impl MusicCurating for Upstream {
     async fn remove(&self, _: MusicUnit, reference: &str) -> Result<(), Failure> {
         removed(self, reference)
     }
+    async fn files(&self, unit: MusicUnit, reference: &str) -> Result<Vec<String>, Failure> {
+        self.tell(format!("files {unit:?} {reference}"));
+        Ok(held(reference))
+    }
 }
 
 /// How `Upstream` answers a music `request`.
@@ -130,6 +134,10 @@ impl BookCurating for Upstream {
     async fn remove(&self, _: BookUnit, reference: &str) -> Result<(), Failure> {
         removed(self, reference)
     }
+    async fn files(&self, unit: BookUnit, reference: &str) -> Result<Vec<String>, Failure> {
+        self.tell(format!("files {unit:?} {reference}"));
+        Ok(held(reference))
+    }
 }
 
 /// How `Upstream` answers a book `request`.
@@ -142,6 +150,15 @@ fn book_request(fake: &Upstream, ask: &BookAsk) -> Result<Candidate, Failure> {
         state: CandidateState::Here,
         ..found(&format!("{:?}", ask.unit), Some("ebook"))
     })
+}
+
+/// Where `Upstream` holds the files of a reference of either medium.
+fn held(reference: &str) -> Vec<String> {
+    if reference == UNHELD {
+        Vec::new()
+    } else {
+        vec!["/data/media/The Lanterns/Harbour Lights".to_owned()]
+    }
 }
 
 /// How `Upstream` answers a `remove` of either medium.

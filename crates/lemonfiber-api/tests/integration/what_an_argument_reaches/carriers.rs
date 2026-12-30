@@ -222,6 +222,10 @@ fn carries_offer(command: &Command) -> bool {
         Command::Repair {
             consent: Consent::Given { offer, .. },
             ..
+        }
+        | Command::Undo {
+            agreed: lemonfiber_core::app::putting_back::Agreed::Offer(offer),
+            ..
         } => offer == OFFER,
         Command::Restore(Restoring {
             consent: RestoreConsent::Given { listing },

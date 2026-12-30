@@ -247,6 +247,10 @@ pub enum Request {
     Undo {
         /// When the run to put back was made, copied from `lemonfiber history`.
         at: lemonfiber_core::instant::Instant,
+        /// Say yes, without being asked, to every file it deletes. Undoing what a member
+        /// asked for deletes every file held for it; `--dry-run` says how many.
+        #[arg(long)]
+        yes: bool,
     },
     /// List the items whose downloads are stuck — the landing point for "N stuck", each
     /// named so `lemonfiber trace` follows it on its own.

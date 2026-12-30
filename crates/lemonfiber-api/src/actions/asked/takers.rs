@@ -192,6 +192,9 @@ pub const TAKES_AGREEMENT: &[&str] = &[
 /// program on a schedule calls them without one and is answered as before, and one that
 /// asked somebody first carries back the offer they read, refused where it has moved.
 ///
+/// An undo takes one where the run it names deletes files, which its rehearsal says, and is
+/// refused without it there.
+///
 /// Everywhere else the reply is the answer.
 pub const TAKES_CONSENT: &[&str] = &[
     "up",
@@ -220,6 +223,7 @@ pub const TAKES_CONSENT: &[&str] = &[
     "companion-certificate",
     "settings-set",
     "settings-clear",
+    "undo",
 ];
 
 /// The action whose command carries the operator password, given again with its yes.

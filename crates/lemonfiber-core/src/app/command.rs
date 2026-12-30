@@ -182,6 +182,8 @@ pub enum Command {
     Undo {
         /// When the run to put back was made, or `None` for the last repair.
         run: Option<crate::instant::Instant>,
+        /// What was said to the files it deletes, where it deletes any.
+        agreed: crate::app::putting_back::Agreed,
     },
     /// Show or change the quality preset — how good media should look, and how
     /// much disk it should cost — in plain language.

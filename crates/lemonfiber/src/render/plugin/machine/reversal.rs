@@ -114,7 +114,7 @@ pub(super) fn undone(undo: &Undo) -> String {
         Action::Unask {
             unit, reference, ..
         } => format!(
-            "asked the curator to remove the {} {reference}",
+            "asked the curator to remove the {} {reference} and to delete every file held for it",
             unit.noun()
         ),
         Action::Run {

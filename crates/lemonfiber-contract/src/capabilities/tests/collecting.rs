@@ -41,6 +41,8 @@ async fn listening<C: MusicCurating>(curator: &C) -> Vec<String> {
         said(curator.profiles().await),
         said(curator.remove(MusicUnit::Album, "album-0d1e").await),
         said(curator.remove(MusicUnit::Artist, UNHELD).await),
+        said(curator.files(MusicUnit::Album, "album-0d1e").await),
+        said(curator.files(MusicUnit::Artist, UNHELD).await),
     ]
 }
 
@@ -63,6 +65,8 @@ async fn reading<C: BookCurating>(curator: &C) -> Vec<String> {
         said(curator.profiles().await),
         said(curator.remove(BookUnit::Series, "series-0d1e").await),
         said(curator.remove(BookUnit::Book, UNHELD).await),
+        said(curator.files(BookUnit::Series, "series-0d1e").await),
+        said(curator.files(BookUnit::Book, UNHELD).await),
     ]
 }
 
@@ -80,7 +84,9 @@ async fn a_curator_of_music_answers_and_is_told_through_its_contract_as_it_is_in
             "request",
             "profiles",
             "remove",
-            "remove"
+            "remove",
+            "files",
+            "files"
         ]
     );
 }
@@ -99,7 +105,9 @@ async fn a_curator_of_books_answers_and_is_told_through_its_contract_as_it_is_in
             "request",
             "profiles",
             "remove",
-            "remove"
+            "remove",
+            "files",
+            "files"
         ]
     );
 }
