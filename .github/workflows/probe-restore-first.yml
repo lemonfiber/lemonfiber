@@ -2,7 +2,7 @@ name: probe-restore-first
 # Clippy over every target, and every test with the coverage gate, on the branch that asks.
 on:
   push:
-    branches: [probe/restore-first]
+    branches: [probe/restore-round]
 permissions:
   contents: read
 concurrency:
@@ -10,6 +10,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows:
+    name: clippy on Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Long paths, and files as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --keep-going --locked -- -D warnings
+
   clippy:
     name: clippy and generated files
     runs-on: ubuntu-latest
@@ -33,7 +52,7 @@ jobs:
       - name: Generated files
         if: always()
         run: |
-          just contract; just surface; just codes; just reference; just plugin-schema; just extension-points
+          just capability-contracts; just contract; just surface; just codes; just reference; just plugin-schema; just extension-points
           git add -A -N .; git diff --binary > generated.patch; git diff --stat
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
