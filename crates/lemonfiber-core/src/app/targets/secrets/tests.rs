@@ -67,9 +67,16 @@ fn a_password_recorded_again_as_it_was_is_still_owed_another() {
     assert!(record_secret(&ctx, key, &seen, "seed").is_ok());
     assert!(note_owed(&ctx, key, Shown::Refused).is_ok());
 
-    assert!(record_secret(&ctx, key, &seen, "seed").is_ok());
-    assert_eq!(owed_secret(&ctx, key), Some(Shown::Owed));
-
-    assert!(record_secret(&ctx, key, &new, "seed").is_ok());
-    assert_eq!(owed_secret(&ctx, key), None);
+    for (value, owed) in [(&seen, Some(Shown::Owed)), (&new, None)] {
+        let entered = crate::settings::Keeping {
+            name: &crate::settings::legacy::held_as(key).unwrap_or_default(),
+            value,
+            from: crate::settings::Source::Operator,
+            at: 2,
+        };
+        let at = crate::settings::secrets_at(&ctx).unwrap_or_default();
+        let chance = lemonfiber_fixtures::ports::Chance::cycling();
+        assert!(crate::settings::kept(&at, &[entered], &chance, &|_| Ok(())).is_ok());
+        assert_eq!(owed_secret(&ctx, key), owed);
+    }
 }

@@ -188,7 +188,7 @@ impl Secrets {
         let previous_shown = before.as_ref().is_some_and(|kept| kept.shown.is_some());
         let shown = before
             .as_ref()
-            .filter(|kept| kept.value == value && kept.shown.is_some())
+            .filter(|kept| from == Source::Operator && kept.value == value && kept.shown.is_some())
             .map(|_| Shown::Owed);
         let previous = before.map(|kept| kept.value);
         self.held.insert(
@@ -361,7 +361,7 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
 }
 
 /// The secret `name` in the store at `path` noted as `owed`; the note goes with the value, so a
-/// replacement carries none, and the same value recorded again keeps it.
+/// replacement carries none, and the same value the operator records again keeps it.
 ///
 /// # Errors
 ///

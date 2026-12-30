@@ -128,7 +128,7 @@ pub(crate) use withholding::{
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
-    let closed = Box::pin(owning::shut(ctx)).await;
+    let closed = Box::pin(owning::shut(ctx, &|_| false)).await;
     let before = owning::unopened_now(ctx);
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;

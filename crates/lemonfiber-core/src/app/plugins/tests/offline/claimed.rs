@@ -84,11 +84,8 @@ async fn a_part_an_up_installs_is_claimed_by_the_install_and_left_on_its_record_
             .filter(|service| claimed || *service != CLAIMED)
             .chain([CLAIMING])
             .collect();
-        Reporting::holding(&running, Lifecycle::Running, Health::Healthy).publishing(&[(
-            CLAIMING,
-            "127.0.0.1",
-            8080,
-        )])
+        Reporting::holding(&running, Lifecycle::Running, Health::Healthy)
+            .publishing(&[(CLAIMING, "127.0.0.1", 8080), (CLAIMED, "127.0.0.1", 4533)])
     };
     let said = |text: &str| Answer::reply(200, format!("\"{text}\""));
     let http = claimed_over(vec![

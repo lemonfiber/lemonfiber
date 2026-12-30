@@ -147,7 +147,7 @@ async fn a_held_request_service_closes_again_only_where_it_says_itself_that_nobo
         let ctx = running(&project, saying(owned, answers), true);
         assert!(!closed(&ctx), "{name}: it is recorded as held");
 
-        let said = shut(&ctx).await;
+        let said = shut(&ctx, &|_| false).await;
 
         assert_eq!(closed(&ctx), closes, "{name}");
         assert_eq!(
@@ -170,7 +170,7 @@ async fn a_request_service_that_cannot_be_asked_is_neither_opened_nor_closed() {
 
         recorded_held(&ctx, &fillers, &mut baseline).await;
         crate::seed::run::save_baseline(&ctx, &baseline);
-        let said = shut(&ctx).await;
+        let said = shut(&ctx, &|_| false).await;
 
         assert_eq!(closed(&ctx), !recorded);
         assert!(said.is_empty(), "{said:?}");
@@ -310,7 +310,7 @@ async fn a_rehearsal_closes_nothing_and_asks_nothing() {
     let http = saying(Answer::reply(200, "false"), refused());
     let ctx = running(&project, http.clone(), true).rehearsing();
 
-    assert!(shut(&ctx).await.is_empty());
+    assert!(shut(&ctx, &|_| false).await.is_empty());
 
     assert!(!closed(&ctx));
     assert!(http.requests().is_empty());
