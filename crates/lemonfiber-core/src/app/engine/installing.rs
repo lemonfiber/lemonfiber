@@ -338,7 +338,7 @@ pub(crate) async fn answer(
             ))
             .await;
     }
-    Ok(Answered::Installed(brought))
+    Ok(Answered::Installed(Box::new(brought)))
 }
 
 /// What answering the installs a start offers came to.
@@ -347,7 +347,7 @@ pub(crate) enum Answered {
     /// Nothing named the offer standing, which is handed back still on offer.
     Unanswered(Offline),
     /// What was installed.
-    Installed(Brought),
+    Installed(Box<Brought>),
 }
 
 /// What a start installed before it ran.

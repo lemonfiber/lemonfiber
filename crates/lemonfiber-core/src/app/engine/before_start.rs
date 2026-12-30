@@ -51,7 +51,7 @@ pub(super) async fn installed(
                 let unstarted = installing::unstarted(action.name(), report.plan, offline);
                 return Ok(ControlFlow::Break(unstarted));
             }
-            installing::Answered::Installed(brought) => installed = brought,
+            installing::Answered::Installed(brought) => installed = *brought,
         }
     }
     if installed.services.is_empty() {

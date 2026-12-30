@@ -98,7 +98,7 @@ async fn answered(
                         offline,
                     ));
                 }
-                super::installing::Answered::Installed(brought) => installed = brought,
+                super::installing::Answered::Installed(brought) => installed = *brought,
             }
         }
     }
