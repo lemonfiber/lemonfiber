@@ -345,9 +345,7 @@ pub(super) async fn conforming(
             }
             (Err(why), _) if ctx.seams.clock.now() >= deadline => {
                 return Err(Verdict::Unproven {
-                    why: crate::app::engine::standing(ctx, &placed.service, &why)
-                        .await
-                        .why(),
+                    why: crate::app::engine::stands(ctx, &placed.service, &why).await,
                 })
             }
             (_, Err(why)) if ctx.seams.clock.now() >= deadline => {

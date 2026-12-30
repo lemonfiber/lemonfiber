@@ -435,9 +435,11 @@ impl Refusal {
 /// A caller who proved who they are, refused what is not theirs, saying `why` where there
 /// is more to say than that.
 pub(crate) fn not_yours(why: Option<&str>) -> Response<Body> {
-    let refused = *lemonfiber_core::app::admitting::Caller::not_yours();
-    let summary = why.map_or(refused.summary.clone(), str::to_owned);
-    crate::read::went_wrong(&Problem { summary, ..refused })
+    let mut refused = *lemonfiber_core::app::admitting::Caller::not_yours();
+    if let Some(why) = why {
+        why.clone_into(&mut refused.summary);
+    }
+    crate::read::went_wrong(&refused)
 }
 
 /// A caller whose standing the media server could not be asked about.

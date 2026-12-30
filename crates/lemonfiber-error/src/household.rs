@@ -65,17 +65,16 @@ impl Words {
 #[must_use]
 pub fn spoken(problem: &Problem) -> Problem {
     let words = Words::of(problem.code);
-    Problem {
-        severity: problem.severity,
-        state: problem.state,
-        retry_after: problem.retry_after,
-        ..Problem::new(
-            problem.code,
-            words.said,
-            words.said,
-            Remedy::new(words.remedy),
-        )
-    }
+    let mut spoken = Problem::new(
+        problem.code,
+        words.said,
+        words.said,
+        Remedy::new(words.remedy),
+    );
+    spoken.severity = problem.severity;
+    spoken.state = problem.state;
+    spoken.retry_after = problem.retry_after;
+    spoken
 }
 
 /// Something in the way of one part of an answer, said by its code.

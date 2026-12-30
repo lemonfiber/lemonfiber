@@ -39,6 +39,7 @@ pub struct BootVerification {
     /// What it came to.
     pub outcome: BootOutcome,
     /// Each service that did not come back.
+    #[serde(default)]
     pub not_back: Vec<String>,
     /// Whether the tunnel came back with the stack.
     pub tunnel: BootTunnel,

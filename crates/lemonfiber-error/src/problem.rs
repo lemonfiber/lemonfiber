@@ -191,10 +191,10 @@ pub struct Problem {
     ///
     /// Data beside the detail rather than in it, so a client reads what changed
     /// somewhere going back cannot reach without parsing a sentence written for a person.
-    #[schemars(default)]
+    #[schemars(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<Stepped>,
     /// How many whole seconds to wait before asking again, where the refusal says.
-    #[schemars(default)]
+    #[schemars(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
     /// The lines of a service it quotes, which only the operator is handed.
     #[schemars(skip)]

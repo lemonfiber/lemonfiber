@@ -272,6 +272,13 @@ pub(crate) async fn lately(ctx: &Ctx, services: &[String]) -> Vec<LogLine> {
 /// `why` something could not be asked of `service`, with where its container stands, quoting
 /// the last lines it wrote.
 pub(crate) async fn standing(ctx: &Ctx, service: &str, why: &str) -> Reason {
+    let stands = stands(ctx, service, why).await;
+    let said = lately(ctx, &[service.to_owned()]).await;
+    Reason::quoting(stands, said.into_iter().map(|line| line.line).collect())
+}
+
+/// `why` something could not be asked of `service`, with where its container stands.
+pub(crate) async fn stands(ctx: &Ctx, service: &str, why: &str) -> String {
     let containers = ctx
         .seams
         .engine
@@ -285,11 +292,7 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str, why: &str) -> Reason {
             || "it has no container".to_owned(),
             |container| format!("its container is {:?}", container.lifecycle).to_lowercase(),
         );
-    let said = lately(ctx, &[service.to_owned()]).await;
-    Reason::quoting(
-        format!("{why}; {state}"),
-        said.into_iter().map(|line| line.line).collect(),
-    )
+    format!("{why}; {state}")
 }
 
 /// Wait for what was started to be usable, and record what it came to.
