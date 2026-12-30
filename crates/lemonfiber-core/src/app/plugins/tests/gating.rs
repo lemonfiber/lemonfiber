@@ -97,10 +97,12 @@ async fn an_upstream_whose_directory_is_reached_through_a_link_is_not_started_ag
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
-/// The plugin restarts its upstream to claim it: one stopped whose network went meanwhile is
-/// created again first, its volumes kept.
-#[tokio::test(start_paused = true)]
-async fn a_stopped_upstream_whose_network_went_is_created_again_before_the_plugin_restarts_it() {
+/// What restarting an upstream that is stopped and whose network went comes to, `runner`
+/// answering every command.
+async fn restarting_severed(
+    name: &str,
+    runner: &Arc<Recording>,
+) -> Result<(), crate::ports::service::Failure> {
     use crate::seed::run::owning::Restarts as _;
     let installed = crate::test_support::an_installed(
         "series",
@@ -115,9 +117,8 @@ async fn a_stopped_upstream_whose_network_went_is_created_again_before_the_plugi
         "sonarr".to_owned(),
         "the-key".to_owned(),
     );
-    let env = crate::test_support::env_without_password("claim-restart-severed");
+    let env = crate::test_support::env_without_password(name);
     let project = env.with_file_name("stack");
-    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let mut ctx = a_context()
         .over(crate::test_support::embedded())
         .runner(runner.clone())
@@ -146,7 +147,16 @@ async fn a_stopped_upstream_whose_network_went_is_created_again_before_the_plugi
         adapter: &adapter,
     };
 
-    let done = restarted.restarted().await;
+    restarted.restarted().await
+}
+
+/// The plugin restarts its upstream to claim it: one stopped whose network went meanwhile is
+/// created again first, its volumes kept.
+#[tokio::test(start_paused = true)]
+async fn a_stopped_upstream_whose_network_went_is_created_again_before_the_plugin_restarts_it() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+
+    let done = restarting_severed("claim-restart-severed", &runner).await;
 
     assert!(done.is_ok(), "{done:?}");
     let ran = runner.seen();
@@ -165,4 +175,22 @@ async fn a_stopped_upstream_whose_network_went_is_created_again_before_the_plugi
             .any(|word| word == "-v" || word == "--volumes"),
         "{ran:?}"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upstream_that_cannot_be_created_again_is_not_restarted_and_that_is_said() {
+    let runner = Arc::new(
+        Recording::answering(Ok(spoke("")))
+            .but("rm", lemonfiber_fixtures::support::refused("in use")),
+    );
+
+    let failed = restarting_severed("claim-restart-stuck", &runner).await;
+
+    assert!(
+        matches!(&failed, Err(crate::ports::service::Failure::Refused { service, .. })
+            if service == "sonarr"),
+        "{failed:?}"
+    );
+    assert!(runner.ran("rm"), "{:?}", runner.seen());
+    assert!(!runner.ran("restart"), "{:?}", runner.seen());
 }

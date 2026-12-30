@@ -225,3 +225,14 @@ async fn one_running_inside_is_not_taken_away_before_a_part_is_started_alone() {
         "{ran:?}"
     );
 }
+
+/// An engine that does not say which networks it holds has none of them called gone.
+#[tokio::test]
+async fn nothing_is_named_where_the_engine_does_not_say_which_networks_it_holds() {
+    let (mut ctx, _, _) = behind("unlisted", "lemonfiber_gone").await;
+    ctx.seams.networks = Networked::unlisting();
+
+    let named = super::super::loose(&ctx, &["fence".to_owned()], &[]).await;
+
+    assert!(named.is_empty(), "{named:?}");
+}
