@@ -8,7 +8,7 @@ use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::container::{Fields, Mount, Rehearsal, UserMode, Value};
 
 use super::recording::{ours, record_ours, record_unknown, unstamped};
-use super::{Ctx, FIELD};
+use super::Ctx;
 use crate::plugin::{Installed, Placed, Proving, Verdict};
 
 /// What an adapter claiming a part keeps that reaches the part: what it is called, each

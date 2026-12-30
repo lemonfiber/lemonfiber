@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use futures_util::future::BoxFuture;
+
 use crate::app::{Ctx, Entered, Settling};
 use crate::error::Remedy;
 use crate::model::Unsettled;
@@ -46,7 +48,15 @@ pub(super) async fn stopped(ctx: &Ctx, would: &Installed, proofs: &[Proving]) ->
 /// Each code that one of `among` waits for asked of the operator, where there is one to ask, and
 /// entered where they give it, which starts and claims its part where a form that holds it runs;
 /// each that could not be entered.
-pub(crate) async fn asked(ctx: &Ctx, among: &(dyn Fn(&Awaited) -> bool + Sync)) -> Vec<Unsettled> {
+pub(crate) fn asked<'a>(
+    ctx: &'a Ctx,
+    among: &'a (dyn Fn(&Awaited) -> bool + Sync),
+) -> BoxFuture<'a, Vec<Unsettled>> {
+    Box::pin(asking(ctx, among))
+}
+
+/// What [`asked`] comes to, which entering a code may come round to again.
+async fn asking(ctx: &Ctx, among: &(dyn Fn(&Awaited) -> bool + Sync)) -> Vec<Unsettled> {
     let mut unsettled = Vec::new();
     if ctx.dry_run || !ctx.asking.present() {
         return unsettled;

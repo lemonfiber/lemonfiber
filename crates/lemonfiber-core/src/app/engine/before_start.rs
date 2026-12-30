@@ -80,6 +80,6 @@ pub(super) async fn coded(ctx: &Ctx, forms: &[String], action: &Action, installe
             .iter()
             .any(|service| services.contains(service))
     };
-    let unsettled = Box::pin(crate::app::plugins::uncoded::asked(ctx, &among)).await;
+    let unsettled = crate::app::plugins::uncoded::asked(ctx, &among).await;
     installed.unsettled.extend(unsettled);
 }
