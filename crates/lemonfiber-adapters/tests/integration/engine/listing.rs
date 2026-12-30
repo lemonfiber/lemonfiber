@@ -2,6 +2,7 @@
 
 #[cfg(unix)]
 use super::{fake, LISTING};
+#[cfg(unix)]
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::docker::{Engine as _, Failure};
 #[cfg(unix)]
@@ -232,8 +233,7 @@ async fn the_engine_is_asked_only_about_this_project_s_containers() {
 
 #[tokio::test]
 async fn an_engine_that_is_not_listening_is_reported_as_unreachable() {
-    let nowhere = std::path::PathBuf::from("/tmp/lemonfiber-no-such-engine.sock");
-    let outcome = Daemon::at(&nowhere).list("lemonfiber").await;
+    let outcome = super::nobody().list("lemonfiber").await;
     assert!(
         matches!(outcome, Err(Failure::Unreachable { .. })),
         "{outcome:?}"
