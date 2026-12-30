@@ -60,6 +60,9 @@ pub struct Substitution {
     /// forms did not install it: not where that plugin would only wait for what nobody
     /// gives it.
     pub after_what_it_stands_in_for: bool,
+    /// Whether it is chosen to fill its capability: not where it is the bundle's own filler,
+    /// which fills it once installed and is put in force by starting the stack again.
+    pub chosen: bool,
 }
 
 impl std::fmt::Debug for Substitution {
@@ -84,6 +87,7 @@ impl std::fmt::Debug for Substitution {
                 "after_what_it_stands_in_for",
                 &self.after_what_it_stands_in_for,
             )
+            .field("chosen", &self.chosen)
             .finish()
     }
 }
@@ -107,7 +111,8 @@ impl Substitution {
 
     /// Set each of [`Self::configured`], install the plugin it stands in for where
     /// [`Self::after_what_it_stands_in_for`] says and then it, each where the stack's own
-    /// forms did not, choose it for its capability and each of [`Self::also`], grant it each
+    /// forms did not, choose it for its capability and each of [`Self::also`] or, where it is
+    /// not [`Self::chosen`], start the stack again, grant it each
     /// credential it then waits for, and give it what [`Self::given`] gives, each step held
     /// to succeeding. Where it waits for a secret, it is given that before it is chosen: a
     /// choice starts what fills the capability, and a service held back for a value cannot
@@ -144,8 +149,12 @@ impl Substitution {
         if waiting {
             self.given(core)?;
         }
-        for capability in std::iter::once(&self.capability).chain(&self.also) {
-            self.chosen_for(core, capability)?;
+        if self.chosen {
+            for capability in std::iter::once(&self.capability).chain(&self.also) {
+                self.chosen_for(core, capability)?;
+            }
+        } else {
+            held(&core.approved_installs(&["up"]), "starting the stack again")?;
         }
         self.granted_what_it_waits_for(core)?;
         if !waiting {

@@ -406,6 +406,7 @@ fn bundled(substitution: &Substitution) -> Substitution {
         )],
         settings: Vec::new(),
         tree: None,
+        chosen: false,
         ..substitution.clone()
     }
 }
