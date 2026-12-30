@@ -20,10 +20,11 @@
 //! bounded, so the moment the budget expires is never a moment the tunnel is down.
 //!
 //! The device is discovered rather than named. An egress guard may run `OpenVPN` over
-//! `tun0`, `WireGuard` over `wg0`, or neither; what they all share is that the tunnel
-//! carries the default route, so that is what is read and that is what is dropped. A route
-//! that names the device goes with it, so where it is not back with the device it is put
-//! back as it was read.
+//! `tun0`, `WireGuard` over `wg0`, or neither; what they all share is that traffic to the
+//! internet leaves by the tunnel, so the route such traffic takes is what is read. The
+//! default route is not: a guard may keep the machine's own there and lead everything into
+//! the tunnel by a rule and a table of its own. Every route through the device goes with it,
+//! and so does its IPv6 address, so each is put back as it was read.
 
 use std::time::Duration;
 
@@ -81,30 +82,43 @@ pub(super) enum Held {
     NotRestored,
 }
 
-/// The command that reads which device carries the default route.
+/// An address out on the internet that no host has, set aside for documentation.
+const FAR: &str = "192.0.2.1";
+
+/// Each family routes are read and put back in.
+const FAMILIES: [&str; 2] = ["-4", "-6"];
+
+/// What the kernel marks a route with that it brings back with the device itself.
+const KERNELS_OWN: &str = "proto kernel";
+
+/// `words`, as a command an engine is handed.
+fn command<'w>(words: impl IntoIterator<Item = &'w str>) -> Vec<String> {
+    words.into_iter().map(str::to_owned).collect()
+}
+
+/// The command that reads which way traffic to the internet takes.
 pub(super) fn read_route() -> Vec<String> {
-    vec![
-        "ip".to_owned(),
-        "route".to_owned(),
-        "show".to_owned(),
-        "default".to_owned(),
-    ]
+    command(["ip", "route", "get", FAR])
+}
+
+/// The command that lists every route of `family`.
+pub(super) fn read_routes(family: &str) -> Vec<String> {
+    command(["ip", family, "route", "show", "table", "all"])
+}
+
+/// The command that lists the IPv6 addresses of `device`.
+pub(super) fn read_addresses(device: &str) -> Vec<String> {
+    command(["ip", "-6", "address", "show", "dev", device])
 }
 
 /// The command that takes `device` down, and the one that puts it back.
 pub(super) fn set_link(device: &str, up: bool) -> Vec<String> {
-    vec![
-        "ip".to_owned(),
-        "link".to_owned(),
-        "set".to_owned(),
-        device.to_owned(),
-        if up { "up" } else { "down" }.to_owned(),
-    ]
+    command(["ip", "link", "set", device, if up { "up" } else { "down" }])
 }
 
-/// The device carrying the default route, as `ip route show default` reports it.
+/// The device `route` leads through, as `ip route` writes it.
 ///
-/// The line reads `default via 10.8.0.1 dev tun0 ...`; the device is the word
+/// A line reads `192.0.2.1 via 10.8.0.1 dev tun0 ...`; the device is the word
 /// after `dev`. Nothing is assumed about its name — that is the whole reason
 /// this is read rather than hard-coded.
 pub(super) fn tunnel_device(route: &str) -> Option<String> {
@@ -115,18 +129,42 @@ pub(super) fn tunnel_device(route: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The first line of `routes` that names a device, as `ip route show default` lists them.
-pub(super) fn tunnel_route(routes: &str) -> Option<&str> {
-    routes.lines().find(|route| tunnel_device(route).is_some())
+/// The commands that put back each route of `family` among `listed` that leads through
+/// `device`, as it was read, but for those the kernel brings back itself.
+pub(super) fn put_routes(family: &str, listed: &str, device: &str) -> Vec<Vec<String>> {
+    listed
+        .lines()
+        .filter(|route| tunnel_device(route).as_deref() == Some(device))
+        .filter(|route| !route.contains(KERNELS_OWN))
+        .map(|route| {
+            command(
+                ["ip", family, "route", "replace"]
+                    .into_iter()
+                    .chain(route.split_whitespace()),
+            )
+        })
+        .collect()
 }
 
-/// The command that puts `route` back as it was read.
-pub(super) fn put_route(route: &str) -> Vec<String> {
-    ["ip", "route", "replace"]
-        .into_iter()
-        .chain(route.split_whitespace())
-        .map(str::to_owned)
+/// The commands that put back each IPv6 address of `device` among `listed`, but for the one
+/// the kernel gives it itself.
+pub(super) fn put_addresses(listed: &str, device: &str) -> Vec<Vec<String>> {
+    listed
+        .lines()
+        .filter(|line| !line.contains("scope link"))
+        .filter_map(|line| line.trim_start().strip_prefix("inet6 "))
+        .filter_map(|line| line.split_whitespace().next())
+        .map(|address| command(["ip", "-6", "address", "replace", address, "dev", device]))
         .collect()
+}
+
+/// The tunnel as it stood before it was taken away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Carrying {
+    /// The device traffic to the internet leaves by.
+    device: String,
+    /// The commands that put back what goes with that device, in the order they are run.
+    back: Vec<Vec<String>>,
 }
 
 /// What the client's answer means once the tunnel is down.
@@ -307,10 +345,10 @@ impl super::VpnCheck {
                  would prove nothing",
             );
         }
-        let Some((route, device)) = self.routed(gateway).await else {
+        let Some(carrying) = self.carrying(gateway).await else {
             return not_attempted(
                 true,
-                "the tunnel container carries no default route to drop",
+                "the tunnel container carries no route to the internet to drop",
             );
         };
         // Everything above this only read. Below it the stack is disturbed, and the
@@ -323,7 +361,7 @@ impl super::VpnCheck {
                  putting it back",
             );
         }
-        if !self.set_link(gateway, &device, false).await {
+        if !self.set_link(gateway, &carrying.device, false).await {
             return not_attempted(true, "the tunnel device could not be taken down");
         }
 
@@ -341,7 +379,7 @@ impl super::VpnCheck {
             .await
             .unwrap_or(Reach::Unknown);
         let held = held_from(&reached);
-        if self.restored(gateway, &route, &device).await {
+        if self.restored(gateway, &carrying).await {
             held
         } else {
             Held::NotRestored
@@ -354,23 +392,42 @@ impl super::VpnCheck {
     /// this would hold the run open for as long as it stayed silent. A tunnel that
     /// cannot be confirmed back inside that bound is reported as the emergency it is,
     /// which reaches the operator; waiting on it does not.
-    async fn restored(&self, gateway: &Container, route: &str, device: &str) -> bool {
+    async fn restored(&self, gateway: &Container, carrying: &Carrying) -> bool {
         timeout(RESTORE_BUDGET, async {
-            self.set_link(gateway, device, true).await
-                && (self.routed(gateway).await.is_some()
-                    || self.carried_out(gateway, &put_route(route)).await
-                        && self.routed(gateway).await.is_some())
+            let mut back = self.set_link(gateway, &carrying.device, true).await;
+            for command in &carrying.back {
+                back &= self.carried_out(gateway, command).await;
+            }
+            back && self.routed(gateway).await.as_ref() == Some(&carrying.device)
         })
         .await
         .unwrap_or(false)
     }
 
-    /// The gateway's default route, and the device that carries it — the tunnel, whatever
-    /// it is called.
-    async fn routed(&self, gateway: &Container) -> Option<(String, String)> {
-        let output = self.engine.exec(&gateway.id, &read_route()).await.ok()?;
-        let route = tunnel_route(&output.stdout)?;
-        Some((route.to_owned(), tunnel_device(route)?))
+    /// The device the gateway sends traffic to the internet by, and what goes with it; nothing
+    /// where no IPv4 route through it is read, since it could then not be put back.
+    async fn carrying(&self, gateway: &Container) -> Option<Carrying> {
+        let device = self.routed(gateway).await?;
+        let addresses = self.printed(gateway, &read_addresses(&device)).await;
+        let mut back = put_addresses(&addresses.unwrap_or_default(), &device);
+        for family in FAMILIES {
+            let listed = self.printed(gateway, &read_routes(family)).await;
+            back.extend(put_routes(family, &listed.unwrap_or_default(), &device));
+        }
+        let four = back.iter().any(|one| one.iter().any(|word| word == "-4"));
+        four.then_some(Carrying { device, back })
+    }
+
+    /// The device the gateway sends traffic to the internet by — the tunnel, whatever it is
+    /// called.
+    async fn routed(&self, gateway: &Container) -> Option<String> {
+        tunnel_device(&self.printed(gateway, &read_route()).await?)
+    }
+
+    /// What `command` printed in the gateway, where the engine ran it.
+    async fn printed(&self, gateway: &Container, command: &[String]) -> Option<String> {
+        let output = self.engine.exec(&gateway.id, command).await.ok()?;
+        Some(output.stdout)
     }
 
     /// Take the gateway's tunnel device down, or put it back. Whether the engine

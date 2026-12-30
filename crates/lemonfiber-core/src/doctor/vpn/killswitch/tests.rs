@@ -1,16 +1,16 @@
 use super::super::leak::Reach;
 use super::super::Verdict;
 use super::{
-    held_from, not_asked_for, not_attempted, put_route, read_route, set_link, tunnel_device,
-    tunnel_route, verdict, Held,
+    held_from, not_asked_for, not_attempted, put_addresses, put_routes, read_addresses, read_route,
+    read_routes, set_link, tunnel_device, verdict, Held,
 };
 
 #[test]
 fn the_device_is_read_from_the_route_rather_than_assumed() {
     // OpenVPN and WireGuard name it differently and a fork could name it
-    // anything; what they share is carrying the default route.
+    // anything; what they share is that traffic to the internet leaves by it.
     assert_eq!(
-        tunnel_device("default via 10.8.0.1 dev tun0 proto static").as_deref(),
+        tunnel_device("192.0.2.1 dev tun0 table 51820 src 10.64.0.2 uid 0 \n    cache ").as_deref(),
         Some("tun0")
     );
     assert_eq!(
@@ -26,20 +26,47 @@ fn a_route_naming_no_device_yields_none_rather_than_a_guess() {
     assert_eq!(tunnel_device("dev"), None, "the word with nothing after it");
 }
 
+/// The routes Gluetun's network holds, as `ip` lists them: the machine's own way out is the
+/// default one, and the tunnel's is in a table of its own.
+const GLUETUNS: &str = "default dev tun0 table 51820 \n\
+     unreachable default table 51820 scope nowhere metric 2147483647 \n\
+     default via 172.18.0.1 dev eth0 table 200 \n\
+     default via 172.18.0.1 dev eth0 \n\
+     172.18.0.0/16 dev eth0 proto kernel scope link src 172.18.0.2 \n\
+     local 10.64.0.2 dev tun0 table local proto kernel scope host src 10.64.0.2 \n";
+
 #[test]
-fn the_route_put_back_is_the_first_that_names_a_device() {
-    let listed = "default via 10.8.0.1\ndefault dev wg0 scope link\ndefault dev eth0\n";
-    assert_eq!(tunnel_route(listed), Some("default dev wg0 scope link"));
-    assert_eq!(tunnel_route("default via 10.8.0.1"), None);
+fn only_what_goes_with_the_tunnel_is_put_back_and_in_the_table_it_stood_in() {
+    let joined = |every: Vec<Vec<String>>| -> Vec<String> {
+        every.iter().map(|words| words.join(" ")).collect()
+    };
     assert_eq!(
-        put_route("default dev wg0 scope link").join(" "),
-        "ip route replace default dev wg0 scope link"
+        joined(put_routes("-4", GLUETUNS, "tun0")),
+        ["ip -4 route replace default dev tun0 table 51820"]
+    );
+    assert_eq!(
+        joined(put_routes("-4", "default dev wg0 scope link \n", "wg0")),
+        ["ip -4 route replace default dev wg0 scope link"]
+    );
+    assert!(put_routes("-4", GLUETUNS, "wg0").is_empty());
+
+    let listed = "3: wg0: <POINTOPOINT,NOARP,UP> mtu 1420\n    \
+                  inet6 fd00::2/128 scope global \n       valid_lft forever\n    \
+                  inet6 fe80::1/64 scope link \n";
+    assert_eq!(
+        joined(put_addresses(listed, "wg0")),
+        ["ip -6 address replace fd00::2/128 dev wg0"]
     );
 }
 
 #[test]
 fn the_commands_read_and_move_the_link() {
-    assert_eq!(read_route().last().map(String::as_str), Some("default"));
+    assert_eq!(read_route().join(" "), "ip route get 192.0.2.1");
+    assert_eq!(read_routes("-6").join(" "), "ip -6 route show table all");
+    assert_eq!(
+        read_addresses("wg0").join(" "),
+        "ip -6 address show dev wg0"
+    );
     assert_eq!(
         set_link("tun0", false).last().map(String::as_str),
         Some("down")

@@ -13,22 +13,25 @@ async fn an_unheld_container_refuses_an_exec_and_its_stats_end_at_once() {
     assert!(stats.is_ok_and(|mut receiver| receiver.try_recv().is_err()));
 }
 
-/// A dropped device answers the route read with no default route, and names its device
-/// again once it is back up.
+/// A dropped device answers the route read with none, and names its device again once it is
+/// back up, beside the machine's own way out, which stays the default one.
 #[test]
-fn a_dropped_device_carries_no_default_route_until_it_is_back_up() {
+fn a_dropped_device_carries_no_route_until_it_is_back_up() {
     let fake = Fake::linked(vec![Behavior::up("vpn", Some("10.8.0.2"))], Link::holding());
     let ip =
         |args: &[&str]| fake.answer_ip(&args.iter().map(ToString::to_string).collect::<Vec<_>>());
 
     assert_eq!(ip(&["ip", "link", "set", "tun0", "down"]).status, Some(0));
     assert!(fake.is_dropped());
-    assert_eq!(ip(&["ip", "route"]).stdout, "");
+    assert_eq!(ip(&["ip", "route", "get", "192.0.2.1"]).stdout, "");
 
     assert_eq!(ip(&["ip", "link", "set", "tun0", "up"]).status, Some(0));
-    assert_eq!(
-        ip(&["ip", "route"]).stdout,
-        "default via 10.8.0.1 dev tun0 proto static"
+    let read = ip(&["ip", "route", "get", "192.0.2.1"]).stdout;
+    assert!(read.contains("dev tun0"), "{read}");
+    let listed = ip(&["ip", "-4", "route", "show", "table", "all"]).stdout;
+    assert!(
+        listed.contains("default via 172.18.0.1 dev eth0"),
+        "{listed}"
     );
 }
 
@@ -46,11 +49,13 @@ fn a_route_that_goes_with_its_device_is_back_once_it_is_put_back() {
     let replaced = ["ip", "route", "replace", "default", "dev", "tun0"];
 
     assert_eq!(ip(&["ip", "link", "set", "tun0", "down"]).status, Some(0));
-    assert_eq!(ip(&replaced).stdout, "");
+    assert_eq!(ip(&replaced).status, Some(2));
     assert_eq!(ip(&["ip", "link", "set", "tun0", "up"]).status, Some(0));
-    assert_eq!(ip(&["ip", "route"]).stdout, "");
+    assert_eq!(ip(&["ip", "route", "get", "192.0.2.1"]).stdout, "");
     assert_eq!(ip(&replaced).status, Some(0));
-    assert!(ip(&["ip", "route"]).stdout.contains("dev tun0"));
+    assert!(ip(&["ip", "route", "get", "192.0.2.1"])
+        .stdout
+        .contains("dev tun0"));
 }
 
 /// An image with no `ip` answers as a missing program, a device that will not move refuses

@@ -58,14 +58,14 @@ pub enum Restore {
 /// sees while the tunnel is down.
 #[derive(Debug, Clone, Copy)]
 pub struct Link {
-    /// The device the default route names, or nothing where there is no route.
+    /// The device traffic to the internet leaves by, or nothing where there is no route.
     pub device: Option<&'static str>,
     /// Whether `ip link set` succeeds.
     pub movable: bool,
     /// How putting the device back up is answered.
     pub restore: Restore,
-    /// Whether the default route is back once the device is, rather than only once it is put
-    /// back.
+    /// Whether the routes through the device are back once it is, rather than only once they
+    /// are put back.
     pub keeps_route: bool,
     /// What the client's address probe answers while the tunnel is down. `None`
     /// is traffic that stopped, which is the killswitch holding.
@@ -108,7 +108,7 @@ pub struct Fake {
     pub link: Option<Link>,
     /// Whether the tunnel device is down right now.
     pub dropped: std::sync::atomic::AtomicBool,
-    /// Whether the default route went with the device and was not put back.
+    /// Whether the routes went with the device and were not put back.
     pub unrouted: std::sync::atomic::AtomicBool,
     /// Whether the tunnel device has been taken down at any point in this run.
     ///
@@ -177,22 +177,9 @@ impl Fake {
                 stdout: String::new(),
             };
         };
-        if argv.get(1).is_some_and(|arg| arg == "route") {
-            if argv.get(2).is_some_and(|arg| arg == "replace") && !self.is_dropped() {
-                self.unrouted
-                    .store(false, std::sync::atomic::Ordering::Relaxed);
-            }
-            // A dropped device carries no default route, which is also how the
-            // check confirms the restore took.
-            let gone =
-                self.is_dropped() || self.unrouted.load(std::sync::atomic::Ordering::Relaxed);
-            let device = if gone { None } else { link.device };
-            return ExecOutput {
-                status: Some(0),
-                stdout: device.map_or_else(String::new, |device| {
-                    format!("default via 10.8.0.1 dev {device} proto static")
-                }),
-            };
+        let asks = |word: &str| argv.iter().any(|arg| arg == word);
+        if asks("route") || asks("address") {
+            return self.answer_read(link, asks);
         }
         let up = argv.last().is_some_and(|arg| arg == "up");
         if !link.movable || (up && link.restore != Restore::Works) {
@@ -212,6 +199,41 @@ impl Fake {
         ExecOutput {
             status: Some(0),
             stdout: String::new(),
+        }
+    }
+
+    /// The tunnel container's answer to an `ip` command over routes or addresses, whose words
+    /// `asks` holds: the machine's own way out is its default route, and the tunnel's stands in
+    /// a table of its own. Nothing through a device is held or put back while it is down.
+    fn answer_read(&self, link: Link, asks: impl Fn(&str) -> bool) -> ExecOutput {
+        let (dropped, relaxed) = (self.is_dropped(), std::sync::atomic::Ordering::Relaxed);
+        if asks("replace") {
+            if asks("route") && !dropped {
+                self.unrouted.store(false, relaxed);
+            }
+            return ExecOutput {
+                status: Some(if dropped { 2 } else { 0 }),
+                stdout: String::new(),
+            };
+        }
+        let device = link
+            .device
+            .filter(|_| !dropped && !self.unrouted.load(relaxed));
+        let stdout = match device {
+            Some(device) if asks("get") => {
+                format!("192.0.2.1 dev {device} table 51820 src 10.8.0.2 uid 0 \n    cache \n")
+            }
+            Some(_) if asks("address") => "    inet6 fd00::2/128 scope global \n".to_owned(),
+            Some(device) if asks("-6") => format!("default dev {device} metric 1024 pref medium\n"),
+            Some(device) => format!(
+                "default dev {device} table 51820 \ndefault via 172.18.0.1 dev eth0 \n\
+                 local 10.8.0.2 dev {device} table local proto kernel scope host src 10.8.0.2 \n"
+            ),
+            None => String::new(),
+        };
+        ExecOutput {
+            status: Some(0),
+            stdout,
         }
     }
 }

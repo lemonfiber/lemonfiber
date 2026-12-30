@@ -241,7 +241,7 @@ async fn a_tunnel_container_that_will_not_take_a_command_is_left_alone() {
     .run()
     .await;
     assert!(unverified_reason(&findings, "vpn.killswitch")
-        .is_some_and(|reason| reason.contains("no default route")));
+        .is_some_and(|reason| reason.contains("no route to the internet")));
 }
 
 #[tokio::test]
