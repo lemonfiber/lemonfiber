@@ -114,6 +114,12 @@
       ],
       "required": false
     },
+    "offers": {
+      "type": [
+        "object{ref:OfferedOperations}"
+      ],
+      "required": false
+    },
     "provides": {
       "type": [
         "array[string]"

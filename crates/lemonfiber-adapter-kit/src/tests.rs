@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
-use lemonfiber_contract::adapter::{About, Release, KEY_FILE, UPSTREAM_FILE};
+use lemonfiber_contract::adapter::{About, Release, Statement, KEY_FILE, UPSTREAM_FILE};
 use lemonfiber_contract::capabilities::subtitles::fetch;
-use lemonfiber_contract::wire;
+use lemonfiber_contract::{wire, Reasoned, Served, Spoken};
 use lemonfiber_fixtures::upstream::subtitles::WatchingNothing;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{Failure, Subtitles as _};
@@ -14,10 +14,13 @@ use super::{key_in, same_secret, serve, serving, upstream_in, Kit, UPSTREAM_MOST
 
 pub(crate) const KEY: &str = "the-plugins-key";
 
-pub(crate) fn about() -> About {
-    About {
-        speaks: vec!["subtitles.fetch@1".to_owned()],
-        upstream: "a solver".to_owned(),
+/// What the adapter of these tests speaks.
+const SPEAKS: [Spoken; 1] = [fetch::speaking(0)];
+
+pub(crate) fn statement() -> Statement {
+    Statement {
+        speaks: &SPEAKS,
+        upstream: "a solver",
         releases: vec![Release {
             version: "3.4".to_owned(),
             digest: "sha256:abc".to_owned(),
@@ -25,8 +28,12 @@ pub(crate) fn about() -> About {
     }
 }
 
+pub(crate) fn about() -> About {
+    statement().about()
+}
+
 pub(crate) fn kit() -> Kit {
-    Kit::new(KEY, about()).serving(fetch::served(Arc::new(WatchingNothing)))
+    Kit::new(KEY, statement()).serving(fetch::served(Arc::new(WatchingNothing)))
 }
 
 /// What the kit answers `method` at `path`, carrying `key`, as its status, its type and
@@ -100,7 +107,7 @@ async fn nothing_is_answered_without_the_plugins_key() {
         }
     }
     let (status, _, _) = asked(
-        Kit::new("", about()),
+        Kit::new("", statement()),
         "GET",
         "/lemonfiber/adapter/v1/about",
         Some(""),
@@ -139,6 +146,55 @@ async fn an_operation_it_does_not_know_of_a_major_it_speaks_is_answered_not_know
             .map(|refusal| refusal.kind),
         Some(wire::Kind::NotKnown),
         "{body}"
+    );
+}
+
+/// An operation the adapter withholds is refused by the kit with why, whatever is asked and
+/// without the adapter being asked; every other reaches it.
+#[tokio::test]
+async fn an_operation_the_adapter_withholds_is_refused_without_asking_it() {
+    const WITHHOLDING: [Spoken; 1] = [fetch::speaking(0).without(&[Reasoned {
+        operation: fetch::watch::OPERATION,
+        why: "it watches nothing",
+    }])];
+    let withholding = Statement {
+        speaks: &WITHHOLDING,
+        ..statement()
+    };
+    let asked_of = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let told = Arc::clone(&asked_of);
+    let served = Served::new(fetch::CAPABILITY, fetch::MAJOR, move |operation, _| {
+        if let Ok(mut told) = told.lock() {
+            told.push(operation);
+        }
+        Box::pin(async { Ok(wire::Answer::Json(b"true".to_vec())) })
+    });
+    let kit = Kit::new(KEY, withholding).serving(served);
+
+    let (status, _, body) = asked(
+        kit.clone(),
+        "POST",
+        "/lemonfiber/subtitles.fetch/v1/watch",
+        Some(KEY),
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        body,
+        r#"{"type":"unsupported","detail":"it watches nothing"}"#
+    );
+
+    let (status, _, _) = asked(
+        kit,
+        "POST",
+        "/lemonfiber/subtitles.fetch/v1/watching",
+        Some(KEY),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        asked_of.lock().map(|asked| asked.clone()).ok(),
+        Some(vec!["watching".to_owned()])
     );
 }
 
@@ -253,7 +309,7 @@ async fn what_is_in_force_once_the_upstream_restarts_is_answered_205_with_nothin
         Box::pin(async { Ok(lemonfiber_contract::wire::Answer::Reset) })
     });
     let (status, sort, body) = asked(
-        Kit::new(KEY, about()).serving(restarting),
+        Kit::new(KEY, statement()).serving(restarting),
         "POST",
         "/lemonfiber/media.serve/v1/serve_tls",
         Some(KEY),
@@ -276,7 +332,7 @@ async fn what_an_operation_never_does_is_refused_at_400_as_disallowed() {
         })
     });
     let (status, sort, body) = asked(
-        Kit::new(KEY, about()).serving(refusing),
+        Kit::new(KEY, statement()).serving(refusing),
         "POST",
         "/lemonfiber/indexer.proxy/v1/solve",
         Some(KEY),

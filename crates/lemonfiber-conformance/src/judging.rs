@@ -1,5 +1,6 @@
 //! Each case of each contract a plugin's adapters speak, as its recording answers it.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -7,7 +8,7 @@ use async_trait::async_trait;
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::client::Witness;
 use lemonfiber_contract::conformance::{filed, Case, Expect, UNKEYED};
-use lemonfiber_contract::{Capability, Contracted};
+use lemonfiber_contract::{Capability, Contracted, Offers};
 use lemonfiber_ports::http::{Http, Request, Response, Unreachable, JSON};
 use lemonfiber_ports::service::Failure;
 
@@ -42,6 +43,17 @@ const OFFERED: &str = "did not answer unsupported, and the manifest says that a 
 /// Why an answer that an operation is not known is refused where the adapter declares a minor
 /// that holds it.
 const UNKNOWN: &str = "answered that it does not know an operation of the minor it declares";
+
+/// Why an answer to an operation the manifest does not say is offered is refused.
+const UNOFFERED: &str = "answered an operation the manifest does not say it offers";
+
+/// Why a refusal of an operation the manifest says is offered is refused, where no recording
+/// of it is anything else.
+const REFUSED: &str = "answered that it does not offer an operation the manifest says it offers, \
+     and no recording of it answers otherwise";
+
+/// Why an answer to an operation the manifest says no recording shows is refused.
+const SHOWN: &str = "answered an operation the manifest says no recording shows answered";
 
 /// What a recording's name ends with.
 const RECORDED_AS: &str = ".json";
@@ -79,6 +91,10 @@ pub struct Judged {
     pub recording: String,
     /// What it came to.
     pub verdict: Verdict,
+    /// Why no recording shows its operation answered, where the plugin says that it offers it
+    /// all the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unshown: Option<String>,
 }
 
 impl std::fmt::Display for Verdict {
@@ -94,7 +110,11 @@ impl std::fmt::Display for Verdict {
 
 impl std::fmt::Display for Judged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}/{} — {}", self.contract, self.case, self.verdict)
+        write!(f, "{}/{} — {}", self.contract, self.case, self.verdict)?;
+        match &self.unshown {
+            Some(why) => write!(f, "; offered, and no recording shows it: {why}"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -106,12 +126,58 @@ pub struct Speaker {
     pub service: String,
     /// Each contract it speaks, as `capability@major` or `capability@major.minor`.
     pub speaks: Vec<String>,
+    /// What it says it offers of each of them; empty where it says nothing of it.
+    pub offers: Offers,
     /// The image of the upstream it answers for, as `image@digest`, where it has one.
     pub pinned: Option<String>,
     /// The media types that upstream files.
     pub files: Vec<String>,
     /// Whether a host outside the stack holds the accounts it answers for.
     pub accounts_elsewhere: bool,
+}
+
+/// What an adapter's manifest says of whether it offers one operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stated {
+    /// Nothing: the manifest says nothing of what the adapter offers.
+    Nothing,
+    /// That it does not offer it, which leaving it out says.
+    Unoffered,
+    /// That it offers it.
+    Offered,
+    /// That it offers it and no recording shows it answered.
+    Unshown {
+        /// Why none does.
+        why: String,
+    },
+}
+
+impl Stated {
+    /// What `offers` says of `operation` of `contract`.
+    fn of(offers: &Offers, contract: &str, operation: &str) -> Self {
+        if offers.is_empty() {
+            return Self::Nothing;
+        }
+        let Some(offered) = offers
+            .get(contract)
+            .filter(|offered| offered.operations.contains(operation))
+        else {
+            return Self::Unoffered;
+        };
+        offered
+            .unshown
+            .get(operation)
+            .map_or(Self::Offered, |why| Self::Unshown { why: why.clone() })
+    }
+
+    /// Why an answer that is not a refusal to offer the operation is outside it, where it is.
+    const fn against_an_answer(&self) -> Option<&'static str> {
+        match self {
+            Self::Nothing | Self::Offered => None,
+            Self::Unoffered => Some(UNOFFERED),
+            Self::Unshown { .. } => Some(SHOWN),
+        }
+    }
 }
 
 /// One recording a plugin owes: a case of a contract one of its adapters speaks.
@@ -132,6 +198,8 @@ pub struct Owed<'c> {
     /// Whether its answer has to be that it is not offered, since a host outside the stack
     /// holds the accounts it asks for.
     pub unoffered: bool,
+    /// What the manifest says of whether its operation is offered.
+    pub stated: Stated,
 }
 
 /// Every recording `speakers` owe: each case of each contract `published` that one of them
@@ -160,6 +228,7 @@ pub fn owed<'c>(speakers: &[Speaker], published: &'c [Capability]) -> Vec<Owed<'
                 unoffered: speaker.accounts_elsewhere
                     && (spoken.name, spoken.major) == (source::CAPABILITY, source::MAJOR)
                     && case.case == BY_PASSWORD,
+                stated: Stated::of(&speaker.offers, &contract, case.operation.name),
                 case,
                 pinned: speaker.pinned.clone(),
             }));
@@ -172,27 +241,96 @@ pub fn owed<'c>(speakers: &[Speaker], published: &'c [Capability]) -> Vec<Owed<'
 /// file beneath its recordings that answers none of them, unproven.
 pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability]) -> Vec<Judged> {
     let owed = owed(speakers, published);
-    let mut judged = Vec::new();
+    let mut read = Vec::new();
     for one in &owed {
-        let verdict = if root.join(&one.recording).exists() {
+        read.push(if root.join(&one.recording).exists() {
             match recording::read(root, &one.recording) {
                 Ok(recorded) => verdict_of(one, &recorded).await,
-                Err(unrunnable) => unproven(&unrunnable.0),
+                Err(unrunnable) => Read::unasked(unproven(&unrunnable.0)),
             }
         } else if one.case.since > recorded_minor(root, &owed, one).max(one.declared) {
-            Verdict::Passed
+            Read::unasked(Verdict::Passed)
         } else {
-            Verdict::Unrecorded
-        };
-        judged.push(Judged {
+            Read::unasked(Verdict::Unrecorded)
+        });
+    }
+    let refused = offered_and_refused(&owed, &read);
+    let mut judged: Vec<Judged> = owed
+        .iter()
+        .zip(read)
+        .zip(refused)
+        .map(|((one, read), refused)| Judged {
             contract: one.contract.clone(),
             case: one.case.case.clone(),
             recording: one.recording.clone(),
-            verdict,
-        });
-    }
+            unshown: match &one.stated {
+                Stated::Unshown { why } if read.answers == Some(false) => Some(why.clone()),
+                _ => None,
+            },
+            verdict: if refused {
+                faulted(read.verdict, REFUSED)
+            } else {
+                read.verdict
+            },
+        })
+        .collect();
     judged.extend(unowed(root, &owed));
     judged
+}
+
+/// What reading one recording came to.
+struct Read {
+    /// What its case came to.
+    verdict: Verdict,
+    /// Whether it answers its operation, or refuses to offer it; none where it was not read as
+    /// an answer to it.
+    answers: Option<bool>,
+}
+
+impl Read {
+    /// `verdict`, reached without an answer to the operation.
+    const fn unasked(verdict: Verdict) -> Self {
+        Self {
+            verdict,
+            answers: None,
+        }
+    }
+}
+
+/// Of each case in `owed`, whether its recording in `read` refuses an operation its manifest
+/// says is offered, and no case of that operation answers it.
+fn offered_and_refused(owed: &[Owed<'_>], read: &[Read]) -> Vec<bool> {
+    let asked = |one: &Owed<'_>| {
+        (
+            one.service.clone(),
+            one.contract.clone(),
+            one.case.operation.name,
+        )
+    };
+    let answered: BTreeSet<_> = owed
+        .iter()
+        .zip(read)
+        .filter(|(_, read)| read.answers == Some(true))
+        .map(|(one, _)| asked(one))
+        .collect();
+    owed.iter()
+        .zip(read)
+        .map(|(one, read)| {
+            one.stated == Stated::Offered
+                && read.answers == Some(false)
+                && !answered.contains(&asked(one))
+        })
+        .collect()
+}
+
+/// `verdict` with `fault` beside whatever failed it already.
+fn faulted(verdict: Verdict, fault: &str) -> Verdict {
+    let mut faults = match verdict {
+        Verdict::Failed { faults } => faults,
+        _ => Vec::new(),
+    };
+    faults.push(fault.to_owned());
+    Verdict::Failed { faults }
 }
 
 /// [`judged`] driven to its end where nothing else awaits: a build script, which has no
@@ -234,6 +372,7 @@ fn unowed(root: &Path, owed: &[Owed<'_>]) -> Vec<Judged> {
                 case: file.strip_suffix(RECORDED_AS).unwrap_or(file).to_owned(),
                 recording,
                 verdict: unproven(UNOWED),
+                unshown: None,
             }
         })
         .collect()
@@ -285,13 +424,24 @@ fn recorded_minor(root: &Path, owed: &[Owed<'_>], one: &Owed<'_>) -> u32 {
 }
 
 /// What `recording` comes to for the case `one` owes.
-async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
+async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Read {
+    match answer_in(one, recording) {
+        Err(why) => Read::unasked(unproven(&why)),
+        Ok(response) => read_of(one, response).await,
+    }
+}
+
+/// The answer `recording` holds to the case `one` owes, or why it establishes nothing.
+fn answer_in<'r>(
+    one: &Owed<'_>,
+    recording: &'r Recording,
+) -> Result<&'r recording::Answer, String> {
     let case = &one.case;
     let Some(pinned) = one.pinned.as_deref() else {
-        return unproven("the adapter names no upstream it was recorded against");
+        return Err("the adapter names no upstream it was recorded against".to_owned());
     };
     if recording.recorded_from != pinned {
-        return unproven(&format!(
+        return Err(format!(
             "was recorded from {}, and the upstream it fronts is pinned at {pinned}",
             recording.recorded_from
         ));
@@ -301,33 +451,44 @@ async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
         response,
     } = &recording.of
     else {
-        return unproven(&format!(
+        return Err(format!(
             "records a run, {}, and a contract's case is asked over a request",
             recording::of(recording)
         ));
     };
     let path = case.operation.path();
     if asked.method != ASKED_WITH || asked.path != path || asked.accept.as_deref() != Some(JSON) {
-        return unproven(&format!(
+        return Err(format!(
             "records {}, and the case asks {}",
             recording::said(&asked.method, &asked.path, asked.accept.as_deref()),
             recording::said(ASKED_WITH, &path, Some(JSON))
         ));
     }
     if recording::authored(&recording.note).is_empty() {
-        return unproven(UNNOTED);
+        return Err(UNNOTED.to_owned());
     }
+    Ok(response)
+}
+
+/// What `response`, recorded for the case `one` owes, comes to.
+async fn read_of(one: &Owed<'_>, response: &recording::Answer) -> Read {
+    let case = &one.case;
     match case.expect {
-        Expect::Status(statuses) if statuses.contains(&response.status) => Verdict::Passed,
-        Expect::Status(statuses) => Verdict::Failed {
+        Expect::Status(statuses) if statuses.contains(&response.status) && case.keyed => {
+            answering(one, Vec::new(), true)
+        }
+        Expect::Status(statuses) if statuses.contains(&response.status) => {
+            Read::unasked(Verdict::Passed)
+        }
+        Expect::Status(statuses) => Read::unasked(Verdict::Failed {
             faults: vec![format!(
                 "answered {}, and a call without the key is refused with {statuses:?}",
                 response.status
             )],
-        },
-        Expect::Conforms if UNKEYED.contains(&response.status) => Verdict::Failed {
+        }),
+        Expect::Conforms if UNKEYED.contains(&response.status) => Read::unasked(Verdict::Failed {
             faults: vec!["refused the plugin's own key".to_owned()],
-        },
+        }),
         Expect::Conforms => {
             let told = Arc::new(Told::default());
             let client = Contracted::new(
@@ -350,8 +511,19 @@ async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
             );
             let is_declared = case.operation.since <= one.declared;
             faults.extend((is_declared && !is_known).then_some(UNKNOWN.to_owned()));
-            verdict(faults)
+            answering(one, faults, is_offered)
         }
+    }
+}
+
+/// What the case `one` owes comes to where its recording `answers` its operation, or refuses
+/// to offer it, and reading it found `faults`.
+fn answering(one: &Owed<'_>, mut faults: Vec<String>, answers: bool) -> Read {
+    let against = one.stated.against_an_answer().filter(|_| answers);
+    faults.extend(against.map(str::to_owned));
+    Read {
+        verdict: verdict(faults),
+        answers: Some(answers),
     }
 }
 

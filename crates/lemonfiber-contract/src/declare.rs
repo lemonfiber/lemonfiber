@@ -96,6 +96,14 @@ macro_rules! contract {
                             $crate::marked_for(CAPABILITY, ::schemars::schema_for!(Asked)).into()
                         });
 
+                    /// The operation, by name.
+                    pub const OPERATION: $crate::Named = $crate::Named {
+                        capability: CAPABILITY,
+                        major: MAJOR,
+                        operation: stringify!($op),
+                        since: $crate::contract!(@since $($since)?),
+                    };
+
                     /// What its conformance case posts.
                     #[must_use]
                     pub fn asks() -> Asked {
@@ -103,6 +111,23 @@ macro_rules! contract {
                     }
                 }
             )*)*
+
+            /// Every operation, in the order they are declared.
+            pub const OPERATIONS: &[$crate::Named] = &[$($($op::OPERATION,)*)*];
+
+            /// This contract as an adapter declaring `minor` speaks it, offering every
+            /// operation at or below it.
+            #[must_use]
+            pub const fn speaking(minor: u32) -> $crate::Spoken {
+                $crate::Spoken {
+                    capability: CAPABILITY,
+                    major: MAJOR,
+                    minor,
+                    operations: OPERATIONS,
+                    withheld: &[],
+                    unshown: &[],
+                }
+            }
 
             /// Whatever fills this capability: every port its contract carries.
             pub trait Fills: Send + Sync $( + $Trait )* {}

@@ -369,10 +369,7 @@ async fn departing(
     (installed, placed): (&Installed, &crate::plugin::Placed),
     about: &lemonfiber_contract::adapter::About,
 ) -> Vec<String> {
-    let mut faults: Vec<String> =
-        lemonfiber_plugin::conformance::departs(&placed.speaks, &about.speaks)
-            .into_iter()
-            .collect();
+    let mut faults = lemonfiber_plugin::conformance::departs(&placed.speaks, &placed.offers, about);
     let upstream = installed.upstream_of(placed);
     if let Some(upstream) = upstream.filter(|upstream| {
         placed.fronts.is_some()

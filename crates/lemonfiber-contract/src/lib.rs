@@ -22,6 +22,7 @@ mod dated;
 mod declare;
 pub mod documents;
 pub mod instants;
+pub mod offering;
 pub mod released;
 mod schema;
 
@@ -34,6 +35,7 @@ pub mod wire;
 pub use adapter::Served;
 pub use client::{Bounds, Contracted};
 pub use lemonfiber_ports::service::Failure;
+pub use offering::{Named, Offered, Offers, Reasoned, Spoken};
 pub use wire::Refusal;
 
 /// The path every operation sits under: `/lemonfiber/<capability>/v<major>/<operation>`.

@@ -18,6 +18,7 @@ impl Manifest {
                 Speaker {
                     service: service.id.clone(),
                     speaks: service.speaks.clone(),
+                    offers: service.offers.clone(),
                     pinned: upstream.map(|one| format!("{}@{}", one.image, one.digest)),
                     files: upstream
                         .map(|one| one.media_types.clone())

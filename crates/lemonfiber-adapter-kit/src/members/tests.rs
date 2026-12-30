@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use lemonfiber_contract::adapter::About;
+use lemonfiber_contract::adapter::Statement;
 use lemonfiber_ports::service::{Answered, Failure, Presentation};
 use tower::ServiceExt as _;
 
@@ -44,14 +44,14 @@ fn upstream(heard: &Heard) -> Asking {
 
 /// A kit asking that upstream, the token presented as `presented`.
 fn kit(presented: Presentation, heard: &Heard) -> Kit {
-    Kit::new(KEY, about_nothing()).asked_by_members(presented, upstream(heard))
+    Kit::new(KEY, stating_nothing()).asked_by_members(presented, upstream(heard))
 }
 
 /// An adapter saying it speaks nothing in front of nothing.
-fn about_nothing() -> About {
-    About {
-        speaks: Vec::new(),
-        upstream: String::new(),
+fn stating_nothing() -> Statement {
+    Statement {
+        speaks: &[],
+        upstream: "",
         releases: Vec::new(),
     }
 }
@@ -212,7 +212,7 @@ async fn a_question_naming_no_item_one_twice_or_one_out_of_shape_is_answered_may
 #[tokio::test]
 async fn an_adapter_nobody_asks_about_members_answers_no_question() {
     let said = asked(
-        Kit::new(KEY, about_nothing()),
+        Kit::new(KEY, stating_nothing()),
         &about("7"),
         &[("x-plex-token", MEMBER)],
     )

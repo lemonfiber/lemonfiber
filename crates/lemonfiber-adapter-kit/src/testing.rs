@@ -7,6 +7,10 @@ use axum::Router;
 use lemonfiber_contract::adapter::{about_path, ready_path, About};
 use tower::ServiceExt as _;
 
+mod offering;
+
+pub use offering::unborne;
+
 /// The plugin's key an adapter is served under in a test.
 pub const KEY: &str = "the-plugin-s-key-in-a-test";
 

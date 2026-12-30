@@ -72,6 +72,22 @@ pub enum Failure {
     },
 }
 
+/// What an operation answers that its adapter states it refuses whatever is asked. The
+/// adapter kit answers such an operation itself, with why, and never asks for this.
+const WITHHELD: &str = "the adapter states that it does not offer this";
+
+impl Failure {
+    /// The body of an operation an adapter states it refuses whatever is asked.
+    #[must_use]
+    pub fn withheld() -> Self {
+        Self::Unsupported {
+            service: String::new(),
+            detail: WITHHELD.to_owned(),
+            behind: None,
+        }
+    }
+}
+
 /// What is said of the installed `plugin` where it was made before what is asked of it.
 #[must_use]
 pub fn not_yet(plugin: &str) -> String {

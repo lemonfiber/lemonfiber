@@ -711,6 +711,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
             reaches: None,
             asks_for: None,
             memory_mib: None,
+            offers: std::collections::BTreeMap::new(),
             starting: None,
         }],
         provides: vec![capability.to_owned()],

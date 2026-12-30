@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use lemonfiber_contract::conformance::{cases, filed};
-use lemonfiber_contract::Capability;
+use lemonfiber_contract::{Capability, Offered, Offers};
 
 use super::{judged, judged_now, owed, recording_of, Judged, Speaker, Verdict};
 
@@ -25,6 +25,7 @@ fn speaker(pinned: Option<&str>) -> Vec<Speaker> {
             "nothing.published@1".to_owned(),
             "no contract".to_owned(),
         ],
+        offers: Offers::new(),
         pinned: pinned.map(str::to_owned),
         files: Vec::new(),
         accounts_elsewhere: false,
@@ -277,6 +278,7 @@ fn a_case_is_named_with_its_contract_and_what_it_came_to() {
             case: "watch-answers".to_owned(),
             recording: String::new(),
             verdict,
+            unshown: None,
         }
         .to_string()
     };
@@ -325,6 +327,7 @@ async fn a_media_type_added_at_a_later_minor_is_owed_only_by_an_adapter_recorded
     let curator = vec![Speaker {
         service: "lidarr-adapter".to_owned(),
         speaks: vec!["library.curate@1".to_owned()],
+        offers: Offers::new(),
         pinned: Some(PINNED.to_owned()),
         files: vec!["music".to_owned()],
         accounts_elsewhere: false,
@@ -575,4 +578,202 @@ async fn an_adapter_knows_every_operation_of_the_minor_it_declares() {
             "{spoken} {kind}: {asked:?}"
         );
     }
+}
+
+/// What an adapter speaking `contract` says it offers of it: each of `operations`, and each of
+/// `unshown` as one no recording shows.
+fn offering(contract: &str, operations: &[&str], unshown: &[&str]) -> Offers {
+    Offers::from([(
+        contract.to_owned(),
+        Offered {
+            operations: operations
+                .iter()
+                .chain(unshown)
+                .map(ToString::to_string)
+                .collect(),
+            unshown: unshown
+                .iter()
+                .map(|one| ((*one).to_owned(), "it needs a licence".to_owned()))
+                .collect(),
+        },
+    )])
+}
+
+/// A refusal to offer an operation, as an adapter answers it.
+const NOT_OFFERED: &str = r#"{"status": 500, "headers": {"content-type": "application/problem+json"}, "json": {"type": "unsupported", "detail": "no"}}"#;
+
+/// Each operation recorded as answered is one the manifest offers, each it offers is recorded
+/// as answered in some case, and one it says no recording shows is recorded as refused.
+#[tokio::test]
+async fn what_the_manifest_offers_is_what_its_recordings_answer() {
+    let refusing: Vec<(&str, String)> = conforming()
+        .into_iter()
+        .map(|(case, text)| match case {
+            "watch-answers" => (case, recording(PINNED, WATCH, NOT_OFFERED)),
+            _ => (case, text),
+        })
+        .collect();
+    let answers = source("offers-answered", &conforming());
+    let refuses = source("offers-refused", &refusing);
+    let both = offering(CONTRACT, &["watching", "watch"], &[]);
+    let one = offering(CONTRACT, &["watching"], &[]);
+    let unshown = offering(CONTRACT, &["watching"], &["watch"]);
+    let other = offering("other@1", &["watch"], &[]);
+
+    for (root, offers, fault) in [
+        (&answers, &Offers::new(), None),
+        (&answers, &both, None),
+        (&answers, &one, Some(super::UNOFFERED)),
+        (&answers, &other, Some(super::UNOFFERED)),
+        (&answers, &unshown, Some(super::SHOWN)),
+        (&refuses, &Offers::new(), None),
+        (&refuses, &both, Some(super::REFUSED)),
+        (&refuses, &one, None),
+        (&refuses, &unshown, None),
+    ] {
+        let speakers = vec![Speaker {
+            offers: offers.clone(),
+            ..speaker(Some(PINNED)).remove(0)
+        }];
+        let judged = judged(root, &speakers, &fetch_adding(&[])).await;
+        let expected = fault.map_or(Verdict::Passed, |fault| Verdict::Failed {
+            faults: vec![fault.to_owned()],
+        });
+        assert_eq!(of(&judged, "watch-answers"), Some(&expected), "{offers:?}");
+        assert_eq!(
+            of(&judged, "refuses-without-the-key"),
+            Some(&Verdict::Passed),
+            "{offers:?}"
+        );
+    }
+}
+
+/// An operation offered and shown by no recording passes, and says so with why wherever its
+/// case is named.
+#[tokio::test]
+async fn an_operation_no_recording_shows_is_named_with_why() {
+    let recorded = vec![("watch-answers", recording(PINNED, WATCH, NOT_OFFERED))];
+    let speakers = vec![Speaker {
+        offers: offering(CONTRACT, &["watching"], &["watch"]),
+        ..speaker(Some(PINNED)).remove(0)
+    }];
+
+    let judged = judged(&source("unshown", &recorded), &speakers, &fetch_adding(&[])).await;
+
+    let named: Vec<String> = judged
+        .iter()
+        .filter(|one| one.unshown.is_some())
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "subtitles.fetch@1/watch-answers — passed; offered, and no recording shows it: it \
+             needs a licence"
+        ]
+    );
+}
+
+/// An operation asked once for each kind of media is offered where one kind is answered.
+#[tokio::test]
+async fn one_answered_case_shows_an_operation_offered() {
+    let contract = "library.curate@1";
+    let published = vec![lemonfiber_contract::capabilities::library::curate::capability()];
+    let root = source("offered-by-kind", &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
+    let path = "/lemonfiber/library.curate/v1/search_upgrades";
+    let speakers = vec![Speaker {
+        speaks: vec![contract.to_owned()],
+        offers: offering(contract, &["search_upgrades"], &[]),
+        files: vec!["tv".to_owned(), "movies".to_owned()],
+        ..speaker(Some(PINNED)).remove(0)
+    }];
+    let (tv, movies) = (
+        "search_upgrades-answers-tv",
+        "search_upgrades-answers-movies",
+    );
+
+    for (films, passes) in [(r#"{"status": 204}"#, true), (NOT_OFFERED, false)] {
+        for (case, response) in [(tv, NOT_OFFERED), (movies, films)] {
+            let at = root.join(recording_of(contract, case));
+            assert!(std::fs::write(at, recording(PINNED, path, response)).is_ok());
+        }
+        let judged = judged(&root, &speakers, &published).await;
+        for case in [tv, movies] {
+            assert_eq!(
+                of(&judged, case) == Some(&Verdict::Passed),
+                passes,
+                "{case}: {judged:?}"
+            );
+        }
+    }
+}
+
+/// An answered operation the manifest leaves out is refused whatever minor it came at, one
+/// newer than the declared minor included.
+#[tokio::test]
+async fn an_answer_newer_than_the_declared_minor_and_not_offered_is_refused() {
+    for (offers, passes) in [
+        (Offers::new(), true),
+        (offering(CONTRACT, &["watching"], &[]), false),
+    ] {
+        let speakers = vec![Speaker {
+            offers,
+            ..speaker(Some(PINNED)).remove(0)
+        }];
+        let judged = judged(
+            &source("newer-unoffered", &conforming()),
+            &speakers,
+            &fetch_adding(&["watch"]),
+        )
+        .await;
+        assert_eq!(
+            of(&judged, "watch-answers") == Some(&Verdict::Passed),
+            passes,
+            "{judged:?}"
+        );
+    }
+}
+
+/// One answered case does not excuse another that says the operation is not known at the minor
+/// the adapter declares.
+#[tokio::test]
+async fn a_case_not_known_is_refused_beside_one_that_is_answered() {
+    let contract = "library.curate@1";
+    let published = vec![lemonfiber_contract::capabilities::library::curate::capability()];
+    let root = source("not-known-by-kind", &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
+    let path = "/lemonfiber/library.curate/v1/search_upgrades";
+    let speakers = vec![Speaker {
+        speaks: vec![contract.to_owned()],
+        offers: offering(contract, &["search_upgrades"], &[]),
+        files: vec!["tv".to_owned(), "movies".to_owned()],
+        ..speaker(Some(PINNED)).remove(0)
+    }];
+    for (case, response) in [
+        (
+            "search_upgrades-answers-tv",
+            NOT_OFFERED.replace("unsupported", "not-known"),
+        ),
+        (
+            "search_upgrades-answers-movies",
+            r#"{"status": 204}"#.to_owned(),
+        ),
+    ] {
+        let at = root.join(recording_of(contract, case));
+        assert!(std::fs::write(at, recording(PINNED, path, &response)).is_ok());
+    }
+
+    let judged = judged(&root, &speakers, &published).await;
+
+    assert_eq!(
+        of(&judged, "search_upgrades-answers-tv"),
+        Some(&Verdict::Failed {
+            faults: vec![super::UNKNOWN.to_owned()]
+        })
+    );
+    assert_eq!(
+        of(&judged, "search_upgrades-answers-movies"),
+        Some(&Verdict::Passed)
+    );
 }

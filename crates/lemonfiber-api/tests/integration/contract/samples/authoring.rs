@@ -84,6 +84,7 @@ fn conformed() -> Conformed {
             verdict: CaseVerdict::Failed {
                 faults: vec!["answered 200; unkeyed".to_owned()],
             },
+            unshown: None,
         }],
         conforms: false,
     }

@@ -52,6 +52,7 @@ pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
             reaches: None,
             asks_for: None,
             memory_mib: None,
+            offers: std::collections::BTreeMap::new(),
             starting: None,
         }],
         provides: Vec::new(),

@@ -244,6 +244,10 @@ pub struct Service {
     /// adapter, and lemonfiber asks it over those contracts.
     #[serde(default)]
     pub speaks: Vec<String>,
+    /// What it offers of each contract it speaks, by `capability@major`, exactly as the adapter
+    /// says of itself: each operation it answers, and why no recording shows one it does.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub offers: lemonfiber_contract::Offers,
     /// The plugin's own service this adapter stands in front of: the upstream it answers
     /// its contracts for, whose pinned digest its conformance recordings are taken
     /// against. Where a service that speaks names none, it is its own upstream.
