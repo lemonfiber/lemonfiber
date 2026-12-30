@@ -2,6 +2,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
 use crate::fixtures::{echoing, offered, Calling, Directory, Stack, Tested, ONCE};
+use crate::meeting::known::Met;
 
 #[tokio::test]
 async fn a_new_command_replaces_the_far_end_and_what_the_old_one_carries() -> Tested {
@@ -34,6 +35,6 @@ async fn a_caller_that_does_not_speak_so_is_told_nothing() -> Tested {
     let _ = stream.read_to_end(&mut said).await;
     let said = String::from_utf8_lossy(&said).into_owned();
     assert!(!said.contains("HTTP"), "{said}");
-    assert_eq!(stack.met(), Default::default());
+    assert_eq!(stack.met(), Met::default());
     Ok(())
 }

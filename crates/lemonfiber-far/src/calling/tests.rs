@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use crate::fixtures::{echoing, listening, offered, until, Calling, Directory, Stack, Tested};
 use crate::fixtures::{ONCE, UNTIL};
 use crate::kept::Keeping;
-use crate::meeting::known::Why;
+use crate::meeting::known::{Met, Why};
 
 #[tokio::test]
 async fn what_is_asked_is_carried_to_the_one_server_and_its_answer_back() -> Tested {
@@ -43,7 +43,7 @@ async fn nothing_is_said_to_whoever_presents_another_certificate() -> Tested {
     let far = Calling::with(&code, &home.0)?;
 
     assert!(far.says("not reached").await);
-    assert_eq!(stack.met(), Default::default());
+    assert_eq!(stack.met(), Met::default());
     Ok(())
 }
 

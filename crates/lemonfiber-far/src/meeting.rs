@@ -190,12 +190,11 @@ impl Meeting {
                     let _ = self.waiting.0.try_send(waiting);
                     return Ok(());
                 }
-                Ok(None) => return Ok(()),
                 Err(_) if ours => {
                     let answers = answered(&mut call, ANSWERS).await?;
                     self.book.heard(answers);
                 }
-                Err(_) => return Ok(()),
+                Ok(None) | Err(_) => return Ok(()),
             }
         }
     }
