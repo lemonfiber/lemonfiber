@@ -12,7 +12,7 @@ use common::tunnel::*;
 
 use crate::common;
 use lemonfiber_core::config::{PortForward, Protocols, Supported};
-use lemonfiber_core::doctor::vpn::{Guard, Up, VpnCheck, CLIENT_ISOLATED, TUNNEL_UP};
+use lemonfiber_core::doctor::vpn::{Guard, Pair, Up, VpnCheck, CLIENT_ISOLATED, TUNNEL_UP};
 use lemonfiber_core::doctor::{examine, Category, Check, Narrowing, Verdict};
 use lemonfiber_core::error::codes::vpn::VPN_CONTAINER_DOWN;
 use lemonfiber_core::error::codes::vpn::{LEAKING, TUNNEL_DOWN};
