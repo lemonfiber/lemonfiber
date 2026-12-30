@@ -192,12 +192,12 @@ impl Fake {
         };
         let asks = |word: &str| argv.iter().any(|arg| arg == word);
         if asks("route") || asks("address") || asks("show") {
-            return self.answer_read(link, asks);
+            return self.answer_read(link, argv);
         }
-        if !link.device.is_some_and(asks) {
-            self.misplaced
-                .store(true, std::sync::atomic::Ordering::Relaxed);
-        }
+        self.misplaced.fetch_or(
+            !link.device.is_some_and(asks),
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let up = argv.last().is_some_and(|arg| arg == "up");
         if !link.movable || (up && link.restore != Restore::Works) {
             return ExecOutput {
@@ -222,10 +222,11 @@ impl Fake {
     }
 
     /// The tunnel container's answer to an `ip` command that reads, or puts back a route or an
-    /// address, whose words `asks` holds: the machine's own way out is the default route of the
+    /// address: the machine's own way out is the default route of the
     /// main table, and the tunnel's stands in a table of its own. Nothing through a device is
     /// held or put back while it is down.
-    fn answer_read(&self, link: Link, asks: impl Fn(&str) -> bool) -> ExecOutput {
+    fn answer_read(&self, link: Link, argv: &[String]) -> ExecOutput {
+        let asks = |word: &str| argv.iter().any(|arg| arg == word);
         let (dropped, relaxed) = (self.is_dropped(), std::sync::atomic::Ordering::Relaxed);
         if asks("replace") {
             if asks("route") && !dropped {
