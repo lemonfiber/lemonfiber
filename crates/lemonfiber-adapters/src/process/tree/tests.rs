@@ -120,19 +120,30 @@ fn carrying(leader: &Leader) -> usize {
         .count()
 }
 
+/// Two programs started from a shell, whose numbers it writes as the platform counts them.
+const STARTS_TWO: &str = "sleep 300 & one=$!; sleep 300 & other=$!; sleep 1; \
+     for each in $one $other; do \
+     { read number < /proc/$each/winpid; } 2>/dev/null || number=$each; \
+     printf '%s ' $number; done; echo; wait";
+
 #[tokio::test]
 async fn a_program_stopped_takes_what_it_started_with_it() {
-    let started = running("sleep 300 & sleep 300 & echo ready; wait").await;
+    let started = running(STARTS_TWO).await;
     assert!(started.is_some());
     let Some(mut started) = started else { return };
-    assert_eq!(said(&mut started).await, "ready");
+    let numbers = said(&mut started).await;
     let leader = started.leader.clone();
-    let listing = processes(&leader.mark).unwrap_or_default();
-    let before = belonging(&listing, &leader, &BTreeMap::new(), us().as_deref()).len();
-    assert!(before >= 3, "{before}");
+    let both: Vec<Survivor> = numbers
+        .split_whitespace()
+        .filter_map(|number| process(number.parse().ok()?, ""))
+        .map(|listed| survivor(&listed))
+        .collect();
+    assert_eq!(both.len(), 2, "{numbers}: {both:?}");
+    assert_eq!(standing(&both), both);
 
     started.stop();
 
+    assert!(standing(&both).is_empty(), "{both:?}");
     let listing = processes(&leader.mark).unwrap_or_default();
     let after = belonging(&listing, &leader, &BTreeMap::new(), us().as_deref());
     assert!(after.is_empty(), "{after:?}");
