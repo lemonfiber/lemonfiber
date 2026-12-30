@@ -11,7 +11,25 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_INCREMENTAL: "0"
 jobs:
+  builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: It is written as the house writes it, and it builds
+        run: |
+          cargo fmt --all --check || wrong=1
+          cargo check --workspace --all-targets --locked --keep-going || exit 1
+          cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+          exit "${wrong:-0}"
   judged:
+    needs: builds
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -21,12 +39,6 @@ jobs:
           submodules: recursive
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with:
-          components: clippy, rustfmt
-      - name: Format and clippy
-        run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
       - name: Every test
         if: "!cancelled()"
         run: |
@@ -65,6 +77,7 @@ jobs:
           git -C "$RUNNER_TEMP/spec" rev-parse HEAD
           python3 scripts/settings_match_the_contract.py --spec "$RUNNER_TEMP/spec"
   cures:
+    needs: builds
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
@@ -198,6 +211,7 @@ jobs:
           python3 "$RUNNER_TEMP/cures.py"
           git diff --exit-code --stat
   anew:
+    needs: builds
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

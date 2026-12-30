@@ -1,7 +1,7 @@
 //! Why the operator's own server cannot be left, or the one lemonfiber runs does not take its
 //! place again yet.
 
-use super::{cut, LONGEST_SAID, UNCHANGED};
+use super::UNCHANGED;
 use crate::error::codes::connect;
 use crate::error::{Problem, Remedy};
 

@@ -213,7 +213,7 @@ pub(crate) fn nothing_starts_over() -> Problem {
     Problem::new(
         connect::NOTHING_STARTS_OVER,
         "nothing starts over, and you agreed to it",
-        format!("The request service was never set up, or there is none. {UNCHANGED}"),
+        format!("No request service here knows the people of another media server. {UNCHANGED}"),
         Remedy::new("Read the offer again, and answer it as it stands"),
     )
     .in_state(crate::error::State::Guided)
