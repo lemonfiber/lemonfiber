@@ -4,6 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::handing::Handing;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::hosting::Hosting;
+use lemonfiber_fixtures::support::Reporting;
 
 use super::super::forgetting::Wrote;
 use super::{mended, put_right, switched, Landed, Record, Revoked, Stage};
@@ -13,8 +14,10 @@ use crate::app::{Command, Ctx};
 use crate::backup::SCHEMA;
 use crate::config::paths::Paths;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
+use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NOT_RESTORED};
 use crate::held::switching::{switch, Before, Place, Unswitched};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::hosting::{Manager, Standing};
 use crate::ports::{Host, Narrator};
 use crate::seed::run::owning::Replaced;
@@ -251,6 +254,29 @@ async fn a_record_that_cannot_be_read_refuses_everything_but_stopping() {
     assert!(stopped.is_ok());
     let said = machine.heard.said().join(" ");
     assert!(said.contains("could not be settled"), "{said}");
+}
+
+/// What a restore that was cut off left is not touched while a run of a service on its schedule
+/// may be writing there, and the next command settles it once that run has ended.
+#[tokio::test(start_paused = true)]
+async fn a_run_that_does_not_end_leaves_a_cut_off_restore_for_the_next_command() {
+    let mut machine = Machine::staged();
+    machine.recorded(Stage::Switching, &machine.baseline());
+    machine.cut_off_after(1);
+    let idle = Arc::clone(&machine.ctx.seams.engine);
+    machine.ctx.seams.engine = Arc::new(
+        Reporting::holding(&["recyclarr"], Lifecycle::Running, Health::None).running_once(),
+    );
+
+    let refused = mended(&acting(), &machine.ctx).await.err();
+
+    assert_eq!(refused.map(|problem| problem.code), Some(RUN_STILL_GOING));
+    assert_eq!(machine.holds(), some(["restored", "", "old"]));
+    assert!(machine.paths.restoring().exists());
+
+    machine.ctx.seams.engine = idle;
+    assert!(mended(&acting(), &machine.ctx).await.is_ok());
+    assert_eq!(machine.holds(), some(["old", "", "old"]));
 }
 
 #[tokio::test]
