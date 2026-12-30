@@ -3,7 +3,7 @@
 
 use super::{comes_back, holding, restored};
 use crate::app::restore::copy::Copy;
-use crate::app::staying::{elsewhere, held_elsewhere, removals};
+use crate::app::staying::{elsewhere, held_elsewhere, is_offered, removals, untold};
 use crate::app::Ctx;
 use crate::backup::Scope;
 use crate::config::paths::Paths;
@@ -53,7 +53,26 @@ pub(in crate::app::restore) fn foretold(
         noted: noted.since(made).map(|one| one.name.clone()).collect(),
         why,
         administrator: matches!(scope, Scope::Service { .. }).then(|| ADMINISTRATOR.to_owned()),
+        untried: (!is_offered(would))
+            .then(|| untried(&would.plugin, matches!(scope, Scope::Service { .. }))),
     })
+}
+
+/// Said where `plugin`, as it comes back, offers no way to tell which accounts have a password,
+/// `is_alone` being whether the media server alone comes back, under the plugin installed now.
+fn untried(plugin: &str, is_alone: bool) -> String {
+    let first = if is_alone {
+        format!("Update {plugin} first and they can come back, or let each in by name afterwards")
+    } else {
+        "Let each in by name afterwards".to_owned()
+    };
+    format!(
+        "{}. Who that is can be named only once the restored accounts can be read, so the answer \
+         of the restore names them. {first} with lemonfiber reissue and the name. Where somebody \
+         else alone administers the media server, only this machine reaches it until they have a \
+         new password",
+        untold(plugin)
+    )
 }
 
 /// Said of a restore of the media server alone, whose data takes the password lemonfiber's own

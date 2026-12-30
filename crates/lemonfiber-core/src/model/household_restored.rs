@@ -179,6 +179,10 @@ pub struct HouseholdForetold {
     /// passwords of that day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub administrator: Option<String>,
+    /// That whether an account has a password cannot be told, and what comes of it, where the
+    /// media server's plugin offers no way to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untried: Option<String>,
 }
 
 /// What tells a restore who left the household.

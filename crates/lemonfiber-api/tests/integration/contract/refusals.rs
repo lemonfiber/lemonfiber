@@ -66,6 +66,7 @@ const ANSWERED_ELSEWHERE: [Code; 18] = [
     stack::LEFT_BEHIND,
     restore::SET_ASIDE_KEPT,
     restore::NOT_RECONCILED,
+    restore::PASSWORDS_UNTOLD,
     serve::CORE_UNREACHED,
     notify::ALERTS_WAITING,
 ];

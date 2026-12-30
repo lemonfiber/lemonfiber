@@ -29,6 +29,7 @@ pub(super) fn foretold() -> HouseholdForetold {
         noted: vec!["Bea".to_owned()],
         why: None,
         administrator: None,
+        untried: None,
     }
 }
 

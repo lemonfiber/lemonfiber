@@ -13,7 +13,7 @@ use super::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::{Member, Untried};
-pub(crate) use opening::Openings;
+pub(crate) use opening::{is_offered, untold, Openings};
 pub(crate) use own::{given_where_none, held_or_made, own_secured, withheld, Unsecured};
 
 pub(crate) mod alone;

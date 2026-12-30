@@ -1,0 +1,123 @@
+//! A restore where the media server's plugin does not say that an account can be tried without a
+//! password.
+
+use super::{answered, bea, foretold, media, names, removals, Household, KeptOutHow, Machine};
+use crate::backup::Scope;
+use crate::instant::Instant;
+use crate::ports::service::Member;
+
+/// A machine whose media server says of everybody that they have a password, and whose plugin
+/// offers no try; Bea is taken away by lemonfiber.
+fn machine(name: &str, now: &[Member], then: &[Member]) -> Machine {
+    let told = vec![answered(now), answered(now), answered(then)];
+    let machine = Machine::answering(name, told, false);
+    match media::speaking(super::TRIED_FROM - 1) {
+        Some(installed) => media::MOVED.moved_in_as(&machine.ctx, installed),
+        None => unreachable!("the bundle pins it"),
+    }
+    assert_eq!(removals::leaving(&machine.ctx, &bea()), None);
+    machine
+}
+
+/// Whoever left is kept out as ever. Of whoever stayed nobody can tell whether their account opens
+/// without a password, so each is switched off and named, whatever the server reports of it, and
+/// none is tried. Lemonfiber's own stays.
+#[tokio::test(start_paused = true)]
+async fn a_plugin_that_states_nothing_lets_nobody_in_and_keeps_out_who_left() {
+    let mut house = Household::new();
+    let mut own = media::member("own", crate::config::MEDIA_SERVER_ADMIN_USER, true);
+    own.access.administrator = true;
+    house.now.push(own.clone());
+    house.then.push(own);
+    house.then.push(media::member("d1d1", "Dirk", true));
+    let machine = machine("restored-unstated", &house.now, &house.then);
+
+    let alone = Scope::Service {
+        name: media::PLUGIN.to_owned(),
+    };
+    for (scope, updates) in [(Scope::WholeStack, false), (alone, true)] {
+        let before = foretold(&machine.ctx, &scope, None, Instant::from_seconds(1));
+        let before = before.and_then(|one| one.untried).unwrap_or_default();
+        assert!(before.contains("every account that comes back is switched off"));
+        assert!(before.contains("the answer of the restore names them"));
+        assert!(before.contains("lemonfiber reissue"), "{before}");
+        assert_eq!(before.contains("Update jellyfin first"), updates);
+    }
+
+    let done = machine.restored().await.household;
+
+    assert_eq!(done.household_shut, None);
+    let mut kept = names(&done.kept_out);
+    kept.sort_by_key(|(name, _)| *name);
+    let off = KeptOutHow::SwitchedOff;
+    assert_eq!(
+        kept,
+        [
+            ("Ada", off),
+            ("Bea", KeptOutHow::Removed),
+            ("Cas", off),
+            ("Dirk", off)
+        ]
+    );
+    assert_eq!(machine.asked("withdraw"), ["b8e4"]);
+    let mut suspended = machine.asked("suspend");
+    suspended.sort();
+    assert_eq!(suspended, ["a7f3", "c0c0", "d1d1"]);
+    assert!(machine.asked("opens_without_password").is_empty());
+    let mut noted = done.household_noted.iter();
+    let dirk = noted.find(|one| one.target == "Dirk");
+    assert!(
+        dirk.is_some_and(|one| one.because.contains("the jellyfin plugin cannot try")
+            && one.because.contains("lemonfiber reissue Dirk")),
+        "{:?}",
+        done.household_noted
+    );
+}
+
+/// The last who administers the media server is not switched off, so while nobody can tell whether
+/// their account opens without a password, only this machine reaches it.
+#[tokio::test(start_paused = true)]
+async fn a_plugin_that_states_nothing_leaves_it_shut_over_the_last_administrator() {
+    let house = Household::new();
+    let machine = machine("restored-unstated-last", &house.now, &house.then);
+
+    let done = machine.restored().await.household;
+
+    let shut = done.household_shut.unwrap_or_default();
+    assert!(shut.contains("Ada administers"), "{shut}");
+    assert!(machine.asked("opens_without_password").is_empty());
+}
+
+/// Accounts a host outside the stack holds are not in the data, so nobody is tried or kept out,
+/// though the plugin offers no try, and the restore says where they are.
+#[tokio::test(start_paused = true)]
+async fn nobody_whose_account_is_held_at_an_outside_host_is_kept_out() {
+    let house = Household::new();
+    let machine = machine("restored-outside", &house.now, &house.then);
+    let mut register = crate::app::plugins::read_or_empty(&machine.ctx);
+    let held = register.holds(media::PLUGIN).cloned();
+    let mut held = held.unwrap_or_else(|| unreachable!("the media server is installed"));
+    for service in &mut held.services {
+        if service.service == media::ADAPTER {
+            service.fields.accounts_at = Some("plex.tv".to_owned());
+        }
+    }
+    register.forget(media::PLUGIN);
+    assert!(register.record(held).is_ok());
+    let kept = crate::app::plugins::kept_at(&machine.ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    let since = Instant::from_seconds(1);
+    assert_eq!(
+        foretold(&machine.ctx, &Scope::WholeStack, None, since),
+        None
+    );
+
+    let done = machine.restored().await.household;
+
+    assert!(done.kept_out.is_empty() && done.household_shut.is_none());
+    for operation in ["household", "opens_without_password", "suspend", "withdraw"] {
+        assert!(machine.asked(operation).is_empty(), "{operation}");
+    }
+    let mut noted = done.household_noted.iter();
+    assert!(noted.any(|one| one.because.contains("held at plex.tv")));
+}

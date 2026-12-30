@@ -16,7 +16,7 @@ use crate::ports::service::{Member, Opening, Untried};
 const TRIED_FROM: u32 = 2;
 
 /// Whether the service of `installed` that answers for the accounts can be asked it.
-fn is_offered(installed: &Installed) -> bool {
+pub(crate) fn is_offered(installed: &Installed) -> bool {
     let answering = installed
         .services
         .iter()
@@ -28,6 +28,15 @@ fn is_offered(installed: &Installed) -> bool {
         .is_some_and(|minor| minor >= TRIED_FROM)
 }
 
+/// What comes of it where `plugin` offers no such try, said before its older data comes back.
+pub(crate) fn untold(plugin: &str) -> String {
+    format!(
+        "The {plugin} plugin cannot tell whether an account has a password, so every account \
+         that comes back is switched off, but lemonfiber's own and an invitation nobody took up \
+         yet"
+    )
+}
+
 /// What trying accounts without a password told, by their identity.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Openings(BTreeMap<String, Opening>);
@@ -36,16 +45,14 @@ impl Openings {
     /// Each of `accounts` that is switched on tried once, but lemonfiber's own, which it signs
     /// in with, and one whose invitation nobody took up yet, which a try would mark as seen.
     ///
-    /// Nothing is held where `running`, the version that answers, offers no such try: what
-    /// that version's service reports is then taken.
+    /// Where `running`, the version that answers, offers no such try, none of them is told: what
+    /// its service reports of a password is not taken for it.
     pub(crate) async fn tried(
         ctx: &Ctx,
         (running, server): (&Installed, &dyn source::Fills),
         accounts: impl Iterator<Item = &Member> + Send,
     ) -> Self {
-        if !is_offered(running) {
-            return Self::default();
-        }
+        let is_offered = is_offered(running);
         let offers: Offers = crate::app::record::beside(ctx, RECORD);
         let mut told = BTreeMap::new();
         for one in accounts {
@@ -53,11 +60,17 @@ impl Openings {
             if one.access.disabled || is_own(one) || is_invited {
                 continue;
             }
-            let opening = server.opens_without_password(&one.id).await;
-            let opening = opening.unwrap_or_else(|why| Opening::Untried {
-                because: Untried::Unclear {
-                    why: why.to_string(),
-                },
+            let tried = if is_offered {
+                let tried = server.opens_without_password(&one.id).await;
+                tried.map_err(|why| why.to_string())
+            } else {
+                Err(format!(
+                    "the {} plugin cannot try whether an account opens without a password",
+                    running.plugin
+                ))
+            };
+            let opening = tried.unwrap_or_else(|why| Opening::Untried {
+                because: Untried::Unclear { why },
             });
             told.insert(one.id.clone(), opening);
         }

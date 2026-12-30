@@ -57,6 +57,7 @@ fn answered(members: &[Member]) -> Answer {
 mod again;
 mod agreeing;
 mod own;
+mod unstated;
 
 /// The media server signing lemonfiber's own account in, whatever password it is asked with.
 fn signing_in() -> (&'static str, Vec<Answer>) {
@@ -445,6 +446,7 @@ fn how_who_left_will_be_told_is_said_before_the_yes() {
     assert_eq!(removals::leaving(ctx, &bea()), None);
 
     let asked = foretold(ctx, &of(media::PLUGIN), None, long_ago);
+    assert!(asked.as_ref().is_some_and(|one| one.untried.is_none()));
     let asked = asked.map(|one| (one.kept_out, one.noted, one.why));
     assert_eq!(
         asked,

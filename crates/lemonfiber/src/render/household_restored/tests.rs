@@ -54,12 +54,14 @@ fn how_a_restore_tells_who_left_is_said_before_it_begins() {
             noted: noted.iter().map(|one| (*one).to_owned()).collect(),
             why: why.map(str::to_owned),
             administrator: Some("It may stay stopped".to_owned()),
+            untried: Some("Everybody comes back switched off".to_owned()),
         })))
     };
     let asked = before(HouseholdToldBy::Asked, &["Bea"], None);
     assert!(asked.contains("first asked who is in the household now"));
     assert!(asked.contains("removed again: Bea."), "{asked}");
     assert!(asked.contains("It may stay stopped."), "{asked}");
+    assert!(asked.contains("comes back switched off."), "{asked}");
     assert!(asked.contains("the password they had when"), "{asked}");
     let noted = before(HouseholdToldBy::Untold, &[], Some("nobody can say"));
     assert!(noted.contains("only whom lemonfiber removed itself"));

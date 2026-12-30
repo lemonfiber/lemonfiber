@@ -53,7 +53,8 @@ fn the_try_is_offered_from_the_minor_that_declares_it() {
 }
 
 /// Lemonfiber's own account, one switched off and one whose invitation nobody took up are
-/// left alone, and so is everybody where the adapter does not offer the try.
+/// left alone. Where the adapter does not offer the try nobody is asked after, and nobody the
+/// server says has a password is taken to have one.
 #[tokio::test]
 async fn only_accounts_a_try_says_something_of_are_tried() {
     let (ctx, http) = house("opening-whom", &Opening::Opens);
@@ -70,7 +71,9 @@ async fn only_accounts_a_try_says_something_of_are_tried() {
 
     let none = tried(&ctx, TRIED_FROM - 1, &all).await;
 
-    assert_eq!(none, Openings::default());
+    assert!(none.asks(&ada).is_err());
+    assert!(!none.opened(&ada));
+    assert_eq!(none.asks(&invited), Ok(false));
     assert!(http.requests().is_empty());
 
     let told = tried(&ctx, TRIED_FROM, &all).await;

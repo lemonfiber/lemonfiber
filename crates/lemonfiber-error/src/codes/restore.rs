@@ -213,4 +213,15 @@ codes! {
             prints.",
         household: fault,
     }
+    /// Raised while the media server's plugin cannot tell which accounts have a password.
+    PASSWORDS_UNTOLD = "RESTORE-22" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The media server's plugin offers no way to try whether an account opens without \
+            a password. A restore of the household's accounts would switch every one of them off \
+            but lemonfiber's own, since nobody could tell which of them lets anybody in.",
+        remedy: "Update the plugin the message names.",
+        household: fault,
+    }
 }

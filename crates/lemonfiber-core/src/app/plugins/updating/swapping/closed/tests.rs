@@ -42,7 +42,7 @@ fn house(name: &str, withdraws: bool) -> (Ctx, Arc<Fake>) {
         .build()
         .with_http(http.clone())
         .with_patience(std::time::Duration::ZERO);
-    media::moved_in(&ctx);
+    media::tried_in(&ctx);
     (ctx, http)
 }
 
