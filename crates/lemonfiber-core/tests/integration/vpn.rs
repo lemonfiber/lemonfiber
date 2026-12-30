@@ -96,6 +96,34 @@ async fn a_killswitch_that_holds_is_proven_by_taking_the_tunnel_away() {
 }
 
 #[tokio::test]
+async fn a_guard_standing_in_is_compared_and_its_route_put_back() {
+    let behaviors = vec![
+        Behavior::up("wireguard", Some("185.65.1.1")),
+        Behavior::up("qbittorrent", Some("185.65.1.1")),
+    ];
+    let link = Link {
+        keeps_route: false,
+        ..Link::holding()
+    };
+    let findings = asking(Fake::linked(behaviors, link))
+        .standing(Pair {
+            gateway: "wireguard".to_owned(),
+            client: "qbittorrent".to_owned(),
+            gateway_name: "WireGuard".to_owned(),
+            client_name: "qBittorrent".to_owned(),
+        })
+        .disruptive()
+        .check()
+        .run()
+        .await;
+    for check in ["vpn.tunnel", "vpn.egress-match", "vpn.killswitch"] {
+        let said = verdict(&findings, check);
+        assert!(matches!(said, Some(Verdict::Pass { .. })), "{said:?}");
+    }
+    assert!(finding(&findings, "vpn.tunnel-restored").is_none());
+}
+
+#[tokio::test]
 async fn traffic_that_survives_the_tunnel_is_the_leak_this_check_exists_for() {
     // A stack whose killswitch is a comfortable assumption: the tunnel goes away
     // and the torrents carry on, in the open, from the operator's own address.

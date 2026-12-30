@@ -1,6 +1,6 @@
 use lemonfiber_manifest::container::Network;
 
-use super::{guard, inside, up};
+use super::{guard, inside, standing, up};
 use crate::doctor::vpn::Up;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -83,6 +83,43 @@ async fn a_torrent_adapter_is_inside_the_guard_its_upstream_takes() {
         .map(|one| one.service)
         .collect();
     assert_eq!(found, vec!["qbittorrent".to_owned(), "front".to_owned()]);
+}
+
+/// The guard and the client in force among the stack's services and `installed`, those of the
+/// stack that provide one of `gone` left out.
+fn in_force(gone: &[&str], installed: &[crate::plugin::Installed]) -> Option<(String, String)> {
+    let mut manifest = stack().manifest().ok()?;
+    manifest.services.retain(|service| {
+        !service
+            .provides
+            .iter()
+            .any(|named| gone.contains(&named.as_str()))
+    });
+    let fillers = Fillers::of(&manifest, installed, &Chosen::default(), None);
+    standing(&fillers).map(|pair| (pair.gateway, pair.client))
+}
+
+#[test]
+fn the_pair_compared_is_the_guard_in_force_and_the_client_inside_it() {
+    let guard = || an_installed("wireguard", vec![a_placed("wireguard", &[GUARD], None)]);
+    let mut adapter = torrent("front", false);
+    adapter.fronts = Some("back".to_owned());
+    let mut upstream = torrent("back", true);
+    upstream.provides.clear();
+    let fronted = an_installed("fronted", vec![adapter, upstream]);
+    let named = |guard: &str, client: &str| Some((guard.to_owned(), client.to_owned()));
+
+    assert_eq!(in_force(&[], &[]), named("gluetun", "qbittorrent"));
+    assert_eq!(
+        in_force(&[GUARD], &[guard()]),
+        named("wireguard", "qbittorrent")
+    );
+    assert_eq!(
+        in_force(&[GUARD, "download.torrent"], &[guard(), fronted]),
+        named("wireguard", "back")
+    );
+    assert_eq!(in_force(&[GUARD], &[]), None);
+    assert_eq!(in_force(&[GUARD, "download.torrent"], &[guard()]), None);
 }
 
 #[tokio::test]

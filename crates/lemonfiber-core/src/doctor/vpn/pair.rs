@@ -13,9 +13,9 @@
 use lemonfiber_manifest::{Manifest, Protocol};
 
 /// The two containers the check compares: the tunnel and the client contained
-/// by it.
+/// by it. The stack declares one pair, and a service standing in for either makes another.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Pair {
+pub struct Pair {
     /// The service that provides the tunnel.
     pub gateway: String,
     /// The download client whose traffic must traverse it.

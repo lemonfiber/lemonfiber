@@ -356,6 +356,20 @@ fn read_up(core: &Core) -> bool {
     checks.iter().any(|check| check == TUNNEL) && !checks.iter().any(|check| check == TUNNEL_UP)
 }
 
+/// The guard standing in held to being the one compared: the doctor finds its tunnel up and
+/// the client's traffic in it, takes that tunnel away, sees the traffic stop, and puts it back.
+///
+/// # Panics
+///
+/// Where a check of it does not pass.
+fn compared(core: &Core) {
+    let doctor = core.run(&["doctor", "--only", "vpn", "--disruptive"], "");
+    for check in [TUNNEL, "vpn.egress-match", "vpn.killswitch"] {
+        let outcome = super::closing::found(&doctor, check).map(|(outcome, _)| outcome);
+        assert_eq!(outcome, Some("pass"), "{check}: {}", doctor.printed);
+    }
+}
+
 /// `substitution` with what `peer` answers entered for it: where it dials the peer, and the
 /// key the peer minted for it under each of `minted`.
 fn entered(substitution: &Substitution, minted: &[String], peer: &Peer) -> Substitution {
@@ -495,17 +509,20 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         "{client} reached {outward} from {from:?}, not through the tunnel from {GUARD_ADDRESS}"
     );
 
+    compared(&core);
+    let closed = closes(&substitution, &guard);
     super::closing::held(
         &core,
         (&guard, &client),
         (&heard, &outward),
         &resolver,
-        closes(&substitution, &guard),
+        closed,
     );
     assert!(
         waited(UP_WITHIN, || read_up(&core)),
         "the core never read {guard}'s tunnel up again"
     );
+    super::closing::kept_saying(&core, (&guard, &outward), closed);
     let from = heard.sources();
 
     let gone = Peer::gone();

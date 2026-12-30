@@ -140,7 +140,7 @@ pub(super) fn names_last_rules(tree: &Path, guard: &str) -> Result<bool, String>
 const NAMES: &str = "services.guard-names";
 
 /// What the doctor found by `check`, as `doctor` says it: its outcome and its summary.
-fn found<'d>(doctor: &'d Ran, check: &str) -> Option<(&'d str, &'d str)> {
+pub(super) fn found<'d>(doctor: &'d Ran, check: &str) -> Option<(&'d str, &'d str)> {
     let findings = doctor.said.pointer("/data/findings")?.as_array()?;
     let one = findings
         .iter()
@@ -158,7 +158,7 @@ fn found<'d>(doctor: &'d Ran, check: &str) -> Option<(&'d str, &'d str)> {
 /// arm's own at `outward`; and `status` and the doctor held to saying that `guard`'s network is
 /// not closed from its first moment while that is so, and to saying nothing of it where it is
 /// `closed`.
-fn kept_saying(core: &Core, (guard, outward): (&str, &str), closed: bool) {
+pub(super) fn kept_saying(core: &Core, (guard, outward): (&str, &str), closed: bool) {
     let status = core.run(&["status"], "");
     assert_eq!(said_alone(&status, guard), !closed, "{}", status.printed);
     let doctor = core.run(&["doctor"], "");
@@ -277,8 +277,8 @@ fn got_out(guard: &str, (named, left): (usize, Result<u64, String>), closed: boo
 
 /// `guard`, slowed and started again by the engine, and `client` held to waiting for it, while
 /// another container in that network tries to get out throughout: where `closed`, no packet of
-/// that network leaves this machine, and otherwise some do and lemonfiber keeps saying that it
-/// does not close it. `heard` listens at `outward`, this machine's own address.
+/// that network leaves this machine, and otherwise some do. `heard` listens at `outward`, this
+/// machine's own address.
 ///
 /// # Panics
 ///
@@ -337,7 +337,6 @@ pub(super) fn held(
     });
     assert!(started, "{client} never started: {:?}", running(client));
     got_out(guard, (resolver.seen(NAMED), leaving.counted()), closed);
-    kept_saying(core, (guard, outward), closed);
 
     let gone = std::fs::remove_file(&overlay);
     assert!(gone.is_ok(), "{gone:?}");

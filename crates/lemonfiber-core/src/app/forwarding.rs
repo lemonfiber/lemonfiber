@@ -176,6 +176,16 @@ pub(crate) async fn up(
     reaching::up(ctx, &host_fillers(ctx, manifest, project)).await
 }
 
+/// The egress guard in force and the torrent client running inside it; nothing where no one
+/// guard is settled on or nothing runs inside it.
+pub(crate) fn standing(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    project: Option<&Path>,
+) -> Option<crate::doctor::vpn::Pair> {
+    reaching::standing(&host_fillers(ctx, manifest, project))
+}
+
 /// What the guard among `fillers` answers its `forwarded`.
 async fn asked(ctx: &Ctx, fillers: &crate::wiring::Fillers) -> Option<Option<u16>> {
     reaching::guard(ctx, fillers).await?.forwarded().await.ok()

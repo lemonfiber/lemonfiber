@@ -579,6 +579,8 @@ async fn what_a_plugin_contributed_goes_with_it_when_the_plugin_does() {
             let directory = super::stack_of(&ctx);
             assert!(std::fs::create_dir_all(&directory).is_ok());
             crate::test_support::fencing::programmed(&ctx, &directory, &manifest, &[]);
+            let held = directory.join(crate::fence::HELD);
+            assert!(std::fs::write(held, "192.168.1.20\n").is_ok());
             crate::app::project::current(&ctx, &manifest, &[]).text
         })
         .unwrap_or_default();

@@ -5,7 +5,7 @@ use lemonfiber_contract::capabilities::network::egress;
 
 use crate::app::targets::{declared_downloads, spoken, DownloadTarget, Spoken};
 use crate::app::Ctx;
-use crate::doctor::vpn::{Guard, Up};
+use crate::doctor::vpn::{Guard, Pair, Up};
 use crate::error::Diagnose as _;
 use crate::wiring::{Filler, Fillers};
 
@@ -85,6 +85,26 @@ pub(crate) async fn inside(ctx: &Ctx, fillers: &Fillers) -> Vec<Inside> {
         .collect()
 }
 
+/// The guard among `fillers` that holds the tunnel, and the torrent client whose container
+/// runs in its network: the one that fills `download.torrent` where it does, and otherwise
+/// the first declared.
+pub(crate) fn standing(fillers: &Fillers) -> Option<Pair> {
+    let (guard, _) = fillers.filling(egress::CAPABILITY)?;
+    let gateway = fillers.fronted_by(guard).unwrap_or(guard);
+    let client = fillers
+        .filling(torrent::CAPABILITY)
+        .map(|(filler, _)| filler)
+        .into_iter()
+        .chain(fillers.services().filter(|filler| fills_torrent(filler)))
+        .find_map(|filler| within(fillers, filler))?;
+    Some(Pair {
+        gateway: gateway.id.clone(),
+        client: client.id.clone(),
+        gateway_name: gateway.name.clone(),
+        client_name: client.name.clone(),
+    })
+}
+
 fn fills_torrent(filler: &Filler) -> bool {
     filler
         .provides
@@ -93,9 +113,16 @@ fn fills_torrent(filler: &Filler) -> bool {
 }
 
 fn takes_guard(fillers: &Fillers, filler: &Filler) -> bool {
-    std::iter::once(filler)
-        .chain(fillers.fronted_by(filler))
-        .any(|one| one.via.as_deref() == Some(egress::CAPABILITY))
+    within(fillers, filler).is_some()
+}
+
+/// The service that takes `network.via` the guard: the upstream `filler` fronts, or `filler`.
+fn within<'f>(fillers: &'f Fillers, filler: &'f Filler) -> Option<&'f Filler> {
+    fillers
+        .fronted_by(filler)
+        .into_iter()
+        .chain(std::iter::once(filler))
+        .find(|one| one.via.as_deref() == Some(egress::CAPABILITY))
 }
 
 #[cfg(test)]

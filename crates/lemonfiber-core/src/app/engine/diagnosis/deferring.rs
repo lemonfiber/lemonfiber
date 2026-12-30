@@ -383,6 +383,7 @@ async fn tunnelled(
             listening,
             granted: crate::doctor::vpn::Grant::of(forwarded),
             up,
+            standing: crate::app::forwarding::standing(ctx, manifest, project),
             port_forward: ctx.settings.port_forward.clone(),
             disruptive,
         },

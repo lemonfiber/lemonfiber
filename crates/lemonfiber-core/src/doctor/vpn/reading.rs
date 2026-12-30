@@ -69,7 +69,7 @@ pub(crate) async fn read_vpn(
     if !supported.tunnelled() {
         return VpnReading::NotApplicable;
     }
-    let Some(pair) = resolve_pair(manifest) else {
+    let Some(pair) = told.standing.or_else(|| resolve_pair(manifest)) else {
         return VpnReading::NotApplicable;
     };
     let unasked = match told.up {
@@ -95,6 +95,8 @@ pub(crate) struct Told {
     pub up: Option<Up>,
     /// The port it forwards, where forwarding is on and it granted one.
     pub forwarded: Option<u16>,
+    /// The guard and the client in force; nothing where the ones the stack declares are.
+    pub standing: Option<Pair>,
 }
 
 /// The tunnel's exit, read from the containers, or why it could not be.

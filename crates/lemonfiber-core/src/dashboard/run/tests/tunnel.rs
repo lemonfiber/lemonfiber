@@ -322,6 +322,7 @@ async fn a_torrent_stack_with_no_vpn_pair_does_not_apply() {
         Told {
             up: Some(Up::Up),
             forwarded: Some(51413),
+            standing: None,
         },
     )
     .await;

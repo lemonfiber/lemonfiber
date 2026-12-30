@@ -40,8 +40,9 @@ use findings::{
 };
 pub use forwarding::{Answer, Forwarding};
 use leak::{labelled, Reach};
+pub(crate) use pair::resolve_pair;
 use pair::torrent_client;
-pub(crate) use pair::{resolve_pair, Pair};
+pub use pair::Pair;
 pub use port_forward::Grant;
 use probe::{addresses, exit_country, find, public_address};
 
@@ -97,6 +98,9 @@ pub struct Asked {
     /// over `network.egress-guard` before anything else it asks; nothing where it was not
     /// asked, as where torrents run without a VPN.
     pub up: Option<Up>,
+    /// The guard and the client in force, read by the caller; nothing where the ones the
+    /// stack declares are.
+    pub standing: Option<Pair>,
     /// What was asked for around port forwarding.
     pub port_forward: PortForward,
     /// Whether the killswitch may be proven by breaking the tunnel.
@@ -137,6 +141,7 @@ impl VpnCheck {
             listening,
             granted,
             up,
+            standing,
             port_forward,
             disruptive,
         } = asked;
@@ -150,7 +155,7 @@ impl VpnCheck {
             // found nothing to look at, while what it found is traffic leaving
             // under the operator's own address. A stack with no torrent client at
             // all has nothing to protect, whatever the setting says.
-            resolve_pair(manifest).map_or_else(
+            standing.or_else(|| resolve_pair(manifest)).map_or_else(
                 || {
                     if torrent_client(manifest) {
                         Target::Unprotected

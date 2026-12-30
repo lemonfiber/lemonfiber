@@ -1,7 +1,8 @@
 use super::super::leak::Reach;
 use super::super::Verdict;
 use super::{
-    held_from, not_asked_for, not_attempted, read_route, set_link, tunnel_device, verdict, Held,
+    held_from, not_asked_for, not_attempted, put_route, read_route, set_link, tunnel_device,
+    tunnel_route, verdict, Held,
 };
 
 #[test]
@@ -23,6 +24,17 @@ fn a_route_naming_no_device_yields_none_rather_than_a_guess() {
     assert_eq!(tunnel_device(""), None);
     assert_eq!(tunnel_device("default via 10.8.0.1"), None);
     assert_eq!(tunnel_device("dev"), None, "the word with nothing after it");
+}
+
+#[test]
+fn the_route_put_back_is_the_first_that_names_a_device() {
+    let listed = "default via 10.8.0.1\ndefault dev wg0 scope link\ndefault dev eth0\n";
+    assert_eq!(tunnel_route(listed), Some("default dev wg0 scope link"));
+    assert_eq!(tunnel_route("default via 10.8.0.1"), None);
+    assert_eq!(
+        put_route("default dev wg0 scope link").join(" "),
+        "ip route replace default dev wg0 scope link"
+    );
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use lemonfiber_core::config::{PortForward, Protocols, Supported};
 use lemonfiber_core::doctor::vpn::VpnCheck;
-use lemonfiber_core::doctor::vpn::{Asked, Grant, Up};
+use lemonfiber_core::doctor::vpn::{Asked, Grant, Pair, Up};
 use lemonfiber_core::doctor::{Finding, Verdict};
 use lemonfiber_core::error::Problem;
 pub use lemonfiber_fixtures::tunnelled::{Behavior, Fake, Link, Restore};
@@ -66,6 +66,7 @@ pub fn asking_engine(engine: Arc<Fake>) -> Asking {
             listening: None,
             granted: Grant::Unreadable,
             up: Some(Up::Up),
+            standing: None,
             port_forward: PortForward::default(),
             disruptive: false,
         },
@@ -134,6 +135,13 @@ impl Asking {
     #[must_use]
     pub const fn disruptive(mut self) -> Self {
         self.asked.disruptive = true;
+        self
+    }
+
+    /// The guard and the client in force, in place of the ones the stack declares.
+    #[must_use]
+    pub fn standing(mut self, pair: Pair) -> Self {
+        self.asked.standing = Some(pair);
         self
     }
 

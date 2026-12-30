@@ -32,6 +32,27 @@ fn a_dropped_device_carries_no_default_route_until_it_is_back_up() {
     );
 }
 
+/// A route that goes with its device is back only once it is put back, and not while the
+/// device is down.
+#[test]
+fn a_route_that_goes_with_its_device_is_back_once_it_is_put_back() {
+    let link = Link {
+        keeps_route: false,
+        ..Link::holding()
+    };
+    let fake = Fake::linked(vec![Behavior::up("vpn", Some("10.8.0.2"))], link);
+    let ip =
+        |args: &[&str]| fake.answer_ip(&args.iter().map(ToString::to_string).collect::<Vec<_>>());
+    let replaced = ["ip", "route", "replace", "default", "dev", "tun0"];
+
+    assert_eq!(ip(&["ip", "link", "set", "tun0", "down"]).status, Some(0));
+    assert_eq!(ip(&replaced).stdout, "");
+    assert_eq!(ip(&["ip", "link", "set", "tun0", "up"]).status, Some(0));
+    assert_eq!(ip(&["ip", "route"]).stdout, "");
+    assert_eq!(ip(&replaced).status, Some(0));
+    assert!(ip(&["ip", "route"]).stdout.contains("dev tun0"));
+}
+
 /// An image with no `ip` answers as a missing program, a device that will not move refuses
 /// to go down, and a restore that fails refuses to come back up.
 #[test]

@@ -286,7 +286,11 @@ pub(super) async fn vpn(
         manifest,
         supported,
         ctx.settings.ip_echo.clone(),
-        Told { up, forwarded },
+        Told {
+            up,
+            forwarded,
+            standing: crate::app::forwarding::standing(ctx, manifest, project),
+        },
     )
     .await;
     match reading {

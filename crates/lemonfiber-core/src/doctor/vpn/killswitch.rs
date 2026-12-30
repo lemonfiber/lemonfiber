@@ -21,7 +21,9 @@
 //!
 //! The device is discovered rather than named. An egress guard may run `OpenVPN` over
 //! `tun0`, `WireGuard` over `wg0`, or neither; what they all share is that the tunnel
-//! carries the default route, so that is what is read and that is what is dropped.
+//! carries the default route, so that is what is read and that is what is dropped. A route
+//! that names the device goes with it, so where it is not back with the device it is put
+//! back as it was read.
 
 use std::time::Duration;
 
@@ -111,6 +113,20 @@ pub(super) fn tunnel_device(route: &str) -> Option<String> {
         .skip_while(|word| *word != "dev")
         .nth(1)
         .map(str::to_owned)
+}
+
+/// The first line of `routes` that names a device, as `ip route show default` lists them.
+pub(super) fn tunnel_route(routes: &str) -> Option<&str> {
+    routes.lines().find(|route| tunnel_device(route).is_some())
+}
+
+/// The command that puts `route` back as it was read.
+pub(super) fn put_route(route: &str) -> Vec<String> {
+    ["ip", "route", "replace"]
+        .into_iter()
+        .chain(route.split_whitespace())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// What the client's answer means once the tunnel is down.
@@ -291,7 +307,7 @@ impl super::VpnCheck {
                  would prove nothing",
             );
         }
-        let Some(device) = self.tunnel_device(gateway).await else {
+        let Some((route, device)) = self.routed(gateway).await else {
             return not_attempted(
                 true,
                 "the tunnel container carries no default route to drop",
@@ -325,7 +341,7 @@ impl super::VpnCheck {
             .await
             .unwrap_or(Reach::Unknown);
         let held = held_from(&reached);
-        if self.restored(gateway, &device).await {
+        if self.restored(gateway, &route, &device).await {
             held
         } else {
             Held::NotRestored
@@ -338,27 +354,35 @@ impl super::VpnCheck {
     /// this would hold the run open for as long as it stayed silent. A tunnel that
     /// cannot be confirmed back inside that bound is reported as the emergency it is,
     /// which reaches the operator; waiting on it does not.
-    async fn restored(&self, gateway: &Container, device: &str) -> bool {
+    async fn restored(&self, gateway: &Container, route: &str, device: &str) -> bool {
         timeout(RESTORE_BUDGET, async {
             self.set_link(gateway, device, true).await
-                && self.tunnel_device(gateway).await.is_some()
+                && (self.routed(gateway).await.is_some()
+                    || self.carried_out(gateway, &put_route(route)).await
+                        && self.routed(gateway).await.is_some())
         })
         .await
         .unwrap_or(false)
     }
 
-    /// Which device carries the gateway's default route — the tunnel, whatever it
-    /// is called.
-    async fn tunnel_device(&self, gateway: &Container) -> Option<String> {
+    /// The gateway's default route, and the device that carries it — the tunnel, whatever
+    /// it is called.
+    async fn routed(&self, gateway: &Container) -> Option<(String, String)> {
         let output = self.engine.exec(&gateway.id, &read_route()).await.ok()?;
-        tunnel_device(&output.stdout)
+        let route = tunnel_route(&output.stdout)?;
+        Some((route.to_owned(), tunnel_device(route)?))
     }
 
     /// Take the gateway's tunnel device down, or put it back. Whether the engine
     /// carried the command out at all.
     async fn set_link(&self, gateway: &Container, device: &str, up: bool) -> bool {
+        self.carried_out(gateway, &set_link(device, up)).await
+    }
+
+    /// Whether the engine ran `command` in the gateway and it succeeded.
+    async fn carried_out(&self, gateway: &Container, command: &[String]) -> bool {
         self.engine
-            .exec(&gateway.id, &set_link(device, up))
+            .exec(&gateway.id, command)
             .await
             .is_ok_and(|output| output.status == Some(0))
     }

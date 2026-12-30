@@ -1,4 +1,3 @@
-use std::net::IpAddr;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
@@ -17,12 +16,8 @@ fn machine(name: &str, addresses: &[&str], program: &Arc<Proving>) -> Ctx {
     let ctx =
         sheltering(name, Reporting::absent()).with_program(Arc::clone(program) as Arc<dyn Program>);
     let directory = crate::app::project::directory(&ctx).unwrap_or_default();
-    let addresses: Vec<IpAddr> = addresses
-        .iter()
-        .filter_map(|one| one.parse().ok())
-        .collect();
     assert!(std::fs::create_dir_all(&directory).is_ok());
-    let held = crate::fence::addresses(&addresses);
+    let held = addresses.join("\n");
     assert!(std::fs::write(directory.join(crate::fence::HELD), held).is_ok());
     ctx
 }

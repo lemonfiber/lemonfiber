@@ -64,6 +64,9 @@ pub struct Link {
     pub movable: bool,
     /// How putting the device back up is answered.
     pub restore: Restore,
+    /// Whether the default route is back once the device is, rather than only once it is put
+    /// back.
+    pub keeps_route: bool,
     /// What the client's address probe answers while the tunnel is down. `None`
     /// is traffic that stopped, which is the killswitch holding.
     pub leaks_as: Option<&'static str>,
@@ -86,6 +89,7 @@ impl Link {
             device: Some("tun0"),
             movable: true,
             restore: Restore::Works,
+            keeps_route: true,
             leaks_as: None,
             probe_hangs: false,
             route_takes: 0,
@@ -104,6 +108,8 @@ pub struct Fake {
     pub link: Option<Link>,
     /// Whether the tunnel device is down right now.
     pub dropped: std::sync::atomic::AtomicBool,
+    /// Whether the default route went with the device and was not put back.
+    pub unrouted: std::sync::atomic::AtomicBool,
     /// Whether the tunnel device has been taken down at any point in this run.
     ///
     /// Apart from `dropped` because the two answer different questions. A check
@@ -123,6 +129,7 @@ impl Fake {
             behaviors,
             link: None,
             dropped: std::sync::atomic::AtomicBool::new(false),
+            unrouted: std::sync::atomic::AtomicBool::new(false),
             disturbed: std::sync::atomic::AtomicBool::new(false),
         }
     }
@@ -171,9 +178,15 @@ impl Fake {
             };
         };
         if argv.get(1).is_some_and(|arg| arg == "route") {
+            if argv.get(2).is_some_and(|arg| arg == "replace") && !self.is_dropped() {
+                self.unrouted
+                    .store(false, std::sync::atomic::Ordering::Relaxed);
+            }
             // A dropped device carries no default route, which is also how the
             // check confirms the restore took.
-            let device = if self.is_dropped() { None } else { link.device };
+            let gone =
+                self.is_dropped() || self.unrouted.load(std::sync::atomic::Ordering::Relaxed);
+            let device = if gone { None } else { link.device };
             return ExecOutput {
                 status: Some(0),
                 stdout: device.map_or_else(String::new, |device| {
@@ -193,6 +206,8 @@ impl Fake {
         if !up {
             self.disturbed
                 .store(true, std::sync::atomic::Ordering::Relaxed);
+            self.unrouted
+                .store(!link.keeps_route, std::sync::atomic::Ordering::Relaxed);
         }
         ExecOutput {
             status: Some(0),
