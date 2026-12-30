@@ -2,6 +2,7 @@
 //! runs it: held to the memory, the kernel's settings and the guard the core names, healthy,
 //! and carrying what the guard asks to the server it leads to and to nobody else's.
 
+use std::process::Command;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -79,6 +80,20 @@ fn inspected(container: &str) -> Value {
         .unwrap_or_default()
 }
 
+/// The last lines `container` wrote, on either of its streams.
+fn logged(container: &str) -> String {
+    let ran = Command::new("docker")
+        .args(["logs", "--tail", "40", container])
+        .output();
+    ran.map_or_else(
+        |why| why.to_string(),
+        |ran| {
+            let [out, err] = [ran.stdout, ran.stderr];
+            String::from_utf8_lossy(&[out, err].concat()).into_owned()
+        },
+    )
+}
+
 /// Put the line in the place of the media server of a stack beneath `root`.
 ///
 /// # Panics
@@ -126,8 +141,7 @@ pub fn run(root: &std::path::Path) {
         inspected(&line).pointer("/State/Health/Status") == Some(&json!("healthy"))
     });
     let stands = inspected(&line);
-    let said = docker(&["logs", "--tail", "40", &line]);
-    assert!(healthy, "{said:?}\n{stands}\n{}", up.printed);
+    assert!(healthy, "{}\n{stands}\n{}", logged(&line), up.printed);
     step(&up, "up with the line");
     assert_eq!(stands.pointer("/Config/Cmd"), Some(&json!(["line"])));
     assert_eq!(stands.pointer("/HostConfig/Memory"), Some(&json!(MEMORY)));
