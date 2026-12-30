@@ -90,7 +90,8 @@ impl Staying {
             .iter()
             .filter_map(|member| Some((member, telling.out(member)?)))
             .collect();
-        let last = last_administering(older, &out);
+        let rules_now = |one: &Member| telling.found(one).is_some_and(administers);
+        let last = last_administering(older, &out, rules_now);
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
         let only = {
             let mut left = older
@@ -114,6 +115,12 @@ impl Staying {
             unlocked,
             is_told: telling.now.is_some(),
         }
+    }
+
+    /// `member` as the service said they are now, where it named them.
+    fn found(&self, member: &Member) -> Option<&Member> {
+        let now = self.now.as_ref()?;
+        now.iter().find(|one| one.id == member.id)
     }
 
     /// Whether `member` of the older data administers the service there and is in the household
@@ -168,29 +175,34 @@ fn is_among(out: &[(&Member, Out)], member: &Member) -> bool {
     out.iter().any(|(gone, _)| gone.id == member.id)
 }
 
-/// Whoever of `out` has to stay for one of `older` to be left who administers the service:
+/// Whoever of `out` has to stay for one of `older` to be left who administers the service, first
+/// one who administers it now as `rules_now` says:
 /// nobody where another does, and somebody lemonfiber removed only where nobody else is.
-fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option<&'a Member> {
+fn last_administering<'a>(
+    older: &[Member],
+    out: &[(&'a Member, Out)],
+    rules_now: impl Fn(&Member) -> bool,
+) -> Option<&'a Member> {
     if older
         .iter()
         .any(|one| administers(one) && !is_among(out, one))
     {
         return None;
     }
-    [
-        Out::Demoted,
-        Out::Off,
-        Out::Gone,
-        Out::Reset,
-        Out::Open,
-        Out::Removed,
-    ]
-    .into_iter()
-    .find_map(|why| {
-        out.iter()
-            .find(|(one, said)| *said == why && administers(one))
-    })
-    .map(|(one, _)| *one)
+    out.iter()
+        .filter(|(one, _)| administers(one))
+        .min_by_key(|(one, why)| {
+            let order = match why {
+                Out::Demoted => 0,
+                Out::Off | Out::Shut => 1,
+                Out::Gone => 2,
+                Out::Reset => 3,
+                Out::Open => 4,
+                Out::Removed => 5,
+            };
+            (!rules_now(one), order)
+        })
+        .map(|(one, _)| *one)
 }
 
 /// What is said beside it where `member` administered `plugin`, whose account is switched off.
