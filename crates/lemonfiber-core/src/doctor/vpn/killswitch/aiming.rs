@@ -8,16 +8,18 @@
 use std::net::IpAddr;
 
 use super::command;
+use crate::doctor::vpn::VpnCheck;
+use crate::ports::docker::Container;
 
 /// Seconds one connection is given: two of them, one of each family, fit in what the client
 /// is asked within.
 const CONNECTS_SECONDS: u8 = 2;
 
 /// Each family a host's addresses are looked up in.
-pub(super) const DATABASES: [&str; 2] = ["ahostsv4", "ahostsv6"];
+const DATABASES: [&str; 2] = ["ahostsv4", "ahostsv6"];
 
 /// The host and the port the address service `echo` is asked at.
-pub(super) fn host_of(echo: &str) -> Option<(&str, u16)> {
+fn host_of(echo: &str) -> Option<(&str, u16)> {
     let (scheme, rest) = echo.split_once("://")?;
     let default = if scheme == "http" { 80 } else { 443 };
     let authority = rest.split(['/', '?', '#']).next()?;
@@ -29,13 +31,13 @@ pub(super) fn host_of(echo: &str) -> Option<(&str, u16)> {
 }
 
 /// The command that lists the addresses of `host` in `database`.
-pub(super) fn look_up(database: &str, host: &str) -> Vec<String> {
+fn look_up(database: &str, host: &str) -> Vec<String> {
     command(["getent", database, host])
 }
 
 /// The first address of `listed`, as [`look_up`] lists them, one of the older family written
 /// as one of the newer passed over.
-pub(super) fn first_of(listed: &str) -> Option<IpAddr> {
+fn first_of(listed: &str) -> Option<IpAddr> {
     listed
         .split_whitespace()
         .next()?
@@ -45,7 +47,7 @@ pub(super) fn first_of(listed: &str) -> Option<IpAddr> {
 }
 
 /// The command that connects to `address` at `port` and sends nothing.
-pub(super) fn connect(address: IpAddr, port: u16) -> Vec<String> {
+fn connect(address: IpAddr, port: u16) -> Vec<String> {
     command([
         "nc",
         "-z",
@@ -65,6 +67,38 @@ pub(super) enum Left {
     To(IpAddr),
     /// It was not asked, or did not answer.
     Unasked,
+}
+
+impl VpnCheck {
+    /// The addresses of the address service `echo`, one of each family at most, that `client`
+    /// reaches now, each with the port.
+    pub(super) async fn aims(&self, client: &Container, echo: &str) -> Vec<(IpAddr, u16)> {
+        let mut aims = Vec::new();
+        let Some((host, port)) = host_of(echo) else {
+            return aims;
+        };
+        for database in DATABASES {
+            let listed = self.printed(client, &look_up(database, host)).await;
+            let found = first_of(&listed.unwrap_or_default()).map(|address| (address, port));
+            if let Left::To(address) = self.left(client, found.as_slice()).await {
+                aims.push((address, port));
+            }
+        }
+        aims
+    }
+
+    /// What comes of asking `client` to reach each of `aims` in turn.
+    pub(super) async fn left(&self, client: &Container, aims: &[(IpAddr, u16)]) -> Left {
+        for (address, port) in aims {
+            let asked = self.engine.exec(&client.id, &connect(*address, *port));
+            match asked.await.map(|output| output.status == Some(0)) {
+                Ok(true) => return Left::To(*address),
+                Ok(false) => {}
+                Err(_) => return Left::Unasked,
+            }
+        }
+        Left::Nothing
+    }
 }
 
 #[cfg(test)]

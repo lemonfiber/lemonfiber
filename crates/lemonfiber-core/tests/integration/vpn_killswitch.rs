@@ -79,6 +79,17 @@ async fn a_killswitch_is_not_proven_where_the_tunnel_was_not_seen_to_be_away() {
         .is_some_and(|reason| reason.contains("not seen to stay down")));
 }
 
+#[tokio::test]
+async fn a_client_that_cannot_be_asked_with_the_tunnel_away_proves_nothing() {
+    let refusing = Link {
+        probe: Probe::Refuses,
+        ..Link::holding()
+    };
+    let findings = checking(Fake::linked(contained(), refusing)).run().await;
+    assert!(unverified_reason(&findings, "vpn.killswitch")
+        .is_some_and(|reason| reason.contains("could not be asked")));
+}
+
 /// The client is asked by address: with none it reaches, its traffic stopping could not be told
 /// from a name that was not looked up, so the tunnel is left alone.
 #[tokio::test]
@@ -290,7 +301,7 @@ async fn a_probe_that_outlasts_the_budget_leaves_the_tunnel_up_all_the_same() {
     let engine = Arc::new(Fake::linked(
         contained(),
         Link {
-            probe_hangs: true,
+            probe: Probe::Hangs,
             ..Link::holding()
         },
     ));

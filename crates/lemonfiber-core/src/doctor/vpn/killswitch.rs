@@ -456,43 +456,6 @@ impl super::VpnCheck {
         }
     }
 
-    /// The addresses of the address service `echo`, one of each family at most, that `client`
-    /// reaches now, each with the port.
-    async fn aims(&self, client: &Container, echo: &str) -> Vec<(IpAddr, u16)> {
-        let mut aims = Vec::new();
-        let Some((host, port)) = aiming::host_of(echo) else {
-            return aims;
-        };
-        for database in aiming::DATABASES {
-            let listed = self
-                .printed(client, &aiming::look_up(database, host))
-                .await
-                .unwrap_or_default();
-            if let Some(address) = aiming::first_of(&listed) {
-                if self
-                    .carried_out(client, &aiming::connect(address, port))
-                    .await
-                {
-                    aims.push((address, port));
-                }
-            }
-        }
-        aims
-    }
-
-    /// Whether `client` still reaches one of `aims`.
-    async fn left(&self, client: &Container, aims: &[(IpAddr, u16)]) -> Left {
-        for (address, port) in aims {
-            let asked = aiming::connect(*address, *port);
-            match self.engine.exec(&client.id, &asked).await {
-                Ok(output) if output.status == Some(0) => return Left::To(*address),
-                Ok(_) => {}
-                Err(_) => return Left::Unasked,
-            }
-        }
-        Left::Nothing
-    }
-
     /// Put the tunnel back, and confirm it came back.
     ///
     /// Bounded like the probe, and for a sharper reason: an engine that never answers

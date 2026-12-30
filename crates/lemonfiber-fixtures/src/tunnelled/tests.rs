@@ -47,6 +47,25 @@ fn a_dropped_device_carries_no_route_until_it_is_back_up() {
     assert!(fake.misplaced.load(std::sync::atomic::Ordering::Relaxed));
 }
 
+/// The IPv6 route and address of the tunnel's device are read as the IPv4 ones are, and a
+/// device that is the machine's own is marked as one that is no tunnel's.
+#[test]
+fn both_families_are_read_and_a_device_that_is_no_tunnels_is_told_apart() {
+    let machines = Link {
+        device: Some("eth0"),
+        ..Link::holding()
+    };
+    let read = |link: Link, args: &[&str]| {
+        let fake = Fake::linked(vec![Behavior::up("vpn", Some("10.8.0.2"))], link);
+        let args = args.iter().map(ToString::to_string).collect::<Vec<_>>();
+        fake.answer_ip(&args).stdout
+    };
+    let tunnel = Link::holding();
+    assert!(read(tunnel, &["ip", "-6", "route", "show", "table", "all"]).contains("dev tun0"));
+    assert!(read(tunnel, &["ip", "-6", "address", "show", "dev", "tun0"]).contains("fd00::2"));
+    assert!(read(machines, &["ip", "link", "show", "dev", "eth0"]).contains("BROADCAST"));
+}
+
 /// A route that goes with its device is back only once it is put back, and not while the
 /// device is down.
 #[test]

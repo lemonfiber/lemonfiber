@@ -54,6 +54,17 @@ pub enum Returning {
     Unasked,
 }
 
+/// How the client takes a command while the tunnel is down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Probe {
+    /// It runs it and answers.
+    Answers,
+    /// It never answers.
+    Hangs,
+    /// It cannot be asked at all.
+    Refuses,
+}
+
 /// How the tunnel container answers being asked to put the device back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Restore {
@@ -80,11 +91,11 @@ pub struct Link {
     /// What the client's address probe answers while the tunnel is down. `None`
     /// is traffic that stopped, which is the killswitch holding.
     pub leaks_as: Option<&'static str>,
-    /// Whether the client's probe never answers at all while the tunnel is down.
+    /// How the client takes a command while the tunnel is down.
     ///
     /// A container whose network went away with the tunnel can leave an exec waiting
     /// with nothing to answer it, which is the shape of hang that outlasts a budget.
-    pub probe_hangs: bool,
+    pub probe: Probe,
     /// How many seconds the route read takes, so a test can spend the budget before
     /// the tunnel is touched.
     pub route_takes: u64,
@@ -101,7 +112,7 @@ impl Link {
             restore: Restore::Works,
             returning: Returning::Whole,
             leaks_as: None,
-            probe_hangs: false,
+            probe: Probe::Answers,
             route_takes: 0,
         }
     }
@@ -222,9 +233,9 @@ impl Fake {
     }
 
     /// The tunnel container's answer to an `ip` command that reads, or puts back a route or an
-    /// address: the machine's own way out is the default route of the
-    /// main table, and the tunnel's stands in a table of its own. Nothing through a device is
-    /// held or put back while it is down.
+    /// address: the machine's own way out is the default route of the main table, and the
+    /// tunnel's stands in a table of its own. Nothing through a device is held or put back
+    /// while it is down.
     fn answer_read(&self, link: Link, argv: &[String]) -> ExecOutput {
         let asks = |word: &str| argv.iter().any(|arg| arg == word);
         let (dropped, relaxed) = (self.is_dropped(), std::sync::atomic::Ordering::Relaxed);
@@ -383,16 +394,21 @@ async fn exec(fake: &Fake, container: &str, argv: &[String]) -> Result<ExecOutpu
         .is_some_and(|arg| arg.contains("second.example"));
     // A client cut off with the tunnel can leave the exec waiting rather than
     // answering, where the test asks for that.
-    if fake.is_dropped()
-        && behavior.service != "gluetun"
-        && fake.link.is_some_and(|link| link.probe_hangs)
-    {
-        std::future::pending::<()>().await;
+    let away = fake.link.filter(|_| fake.is_dropped());
+    let away = away.filter(|_| behavior.service != "gluetun");
+    match away.map_or(Probe::Answers, |link| link.probe) {
+        Probe::Answers => {}
+        Probe::Hangs => std::future::pending::<()>().await,
+        Probe::Refuses => {
+            return Err(Failure::NoSuchContainer {
+                name: container.to_owned(),
+            })
+        }
     }
     // While the tunnel is down the client answers with whatever the test says
     // still gets out — nothing at all, where the killswitch holds.
-    let address = if fake.is_dropped() && behavior.service != "gluetun" {
-        fake.link.and_then(|link| link.leaks_as)
+    let address = if let Some(link) = away {
+        link.leaks_as
     } else if asked_second {
         behavior.second_opinion.or(behavior.address)
     } else {
