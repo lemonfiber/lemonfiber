@@ -25203,6 +25203,13 @@
       "Stored": {
         "description": "Everything lemonfiber keeps on this machine, and what became of it.",
         "properties": {
+          "agreement": {
+            "description": "What this listing names itself, where a removal was asked for and the container engine did\nnot say whether a service still runs: given back as `unseen`, exactly this goes all the\nsame.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "backup": {
             "description": "That a removal makes no backup, and how to keep what it takes.",
             "type": "string"
@@ -38423,6 +38430,14 @@
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",
                     "type": "boolean"
+                  },
+                  "unseen": {
+                    "default": null,
+                    "description": "The listing of everything lemonfiber keeps, as it named itself, that is agreed to be\nremoved though Docker does not say whether a service still runs. An answer of its own that\nno other stands for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
