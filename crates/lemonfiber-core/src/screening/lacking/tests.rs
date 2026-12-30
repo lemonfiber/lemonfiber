@@ -93,7 +93,7 @@ async fn the_first_part_missing_is_what_is_lacking() {
         ),
     ] {
         let ctx = household(tag, domain, keyed, engine);
-        assert_eq!(lacking(&ctx).await, Some(said), "{tag}");
+        assert_eq!(lacking(&ctx).await.as_ref(), Some(&said), "{tag}");
         assert!(!said.said().is_empty());
     }
 }
