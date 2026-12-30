@@ -6,9 +6,24 @@
       "description": "It is kept.",
       "type": "object",
       "properties": {
+        "handed_over": {
+          "description": "Whether the watcher holds it so already; where not, it is kept and handed over\nonce the watcher takes it.",
+          "type": "boolean"
+        },
         "id": {
           "description": "The id it is kept under.",
           "type": "string"
+        },
+        "original": {
+          "description": "The filter in the watcher's own screen it was made from; absent where it was not.",
+          "anyOf": [
+            {
+              "$ref": "AnnounceOriginal.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "revision": {
           "description": "The revision it is kept at; absent on the rehearsal of a new one.",
@@ -29,6 +44,37 @@
       "required": [
         "state",
         "id",
+        "takes_everything",
+        "handed_over"
+      ]
+    },
+    {
+      "description": "It was made in the watcher's own screen, and taking it over was not agreed to, so\nnothing is changed. Agreed to, a copy that is lemonfiber's own is made, and the\noriginal is switched off and stays in the watcher's own screen as it is.",
+      "type": "object",
+      "properties": {
+        "left_behind": {
+          "description": "How many of its settings do not come along.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "original": {
+          "description": "The filter in the watcher's own screen.",
+          "$ref": "AnnounceOriginal.json"
+        },
+        "state": {
+          "type": "string",
+          "const": "takes-over"
+        },
+        "takes_everything": {
+          "description": "Whether the copy takes everything its trackers announce.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "original",
+        "left_behind",
         "takes_everything"
       ]
     },
@@ -36,6 +82,10 @@
       "description": "It is removed.",
       "type": "object",
       "properties": {
+        "handed_over": {
+          "description": "Whether the watcher let it go already; where not, it does once it answers.",
+          "type": "boolean"
+        },
         "id": {
           "description": "The id it was kept under.",
           "type": "string"
@@ -52,7 +102,8 @@
       "required": [
         "state",
         "id",
-        "name"
+        "name",
+        "handed_over"
       ]
     },
     {

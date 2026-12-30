@@ -10,6 +10,7 @@
 //! returns what a reversal would come to, so every arrangement can be exercised without a
 //! disk.
 
+use crate::app::putting_back::OPERATION as UNDOING;
 use crate::config::store::is_secret;
 use crate::instant::Instant;
 use crate::journal::{is_sealed, Change, Kind};
@@ -330,8 +331,9 @@ fn resettled(
     holds: &dyn Fn(&str) -> Option<String>,
 ) -> Option<Standing> {
     if let Kind::Filtered { id, .. } = &change.kind {
-        return later
+        return outstanding(later)
             .iter()
+            .filter(|one| (&one.operation, one.at) != (&change.operation, change.at))
             .any(|one| matches!(&one.kind, Kind::Filtered { id: later, .. } if later == id))
             .then(|| {
                 Standing::refused(
@@ -360,7 +362,7 @@ fn resettled(
             Some("set it yourself if the older value is the one you want"),
         ));
     }
-    later
+    outstanding(later)
         .iter()
         .any(|one| matches!(&one.kind, Kind::Setting { name: later, .. } if later == name))
         .then(|| {
@@ -443,6 +445,59 @@ fn drifted(change: &Change, holds: &dyn Fn(&str) -> Option<String>) -> Option<St
     let (key, left, _) = touched(change)?;
     let now = holds(key)?;
     (now != left).then_some(now)
+}
+
+/// The changes of `later` still standing: one that was put back since, and the record of
+/// putting it back, leave nothing that would be undone with an earlier change.
+fn outstanding(later: &[Change]) -> Vec<&Change> {
+    let mut standing: Vec<&Change> = Vec::new();
+    for change in later {
+        let undone = standing
+            .iter()
+            .rposition(|one| change.operation == UNDOING && undoes(&change.kind, &one.kind));
+        match undone {
+            Some(at) => {
+                standing.remove(at);
+            }
+            None => standing.push(change),
+        }
+    }
+    standing
+}
+
+/// Whether `reversal` puts back exactly what `change` did to a setting or a filter.
+fn undoes(reversal: &Kind, change: &Kind) -> bool {
+    match (reversal, change) {
+        (
+            Kind::Setting {
+                name,
+                previous,
+                current,
+                ..
+            },
+            Kind::Setting {
+                name: named,
+                previous: before,
+                current: after,
+                ..
+            },
+        ) => name == named && previous == after && current == before,
+        (
+            Kind::Filtered {
+                id,
+                previous,
+                current,
+                ..
+            },
+            Kind::Filtered {
+                id: of,
+                previous: before,
+                current: after,
+                ..
+            },
+        ) => id == of && previous == after && current == before,
+        _ => false,
+    }
 }
 
 /// Whether a later change touched the same setting.

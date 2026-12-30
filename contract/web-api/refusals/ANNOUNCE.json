@@ -10,9 +10,9 @@
     "description": "Raised where a filter is saved while the announce watcher cannot be asked what it holds."
   },
   "ANNOUNCE-11": {
-    "name": "SET_IN_WATCHER",
+    "name": "ALREADY_TAKEN_OVER",
     "status": 409,
-    "description": "Raised where a filter lemonfiber did not make holds settings lemonfiber has no field for."
+    "description": "Raised where a filter made in the announce watcher's own screen is taken over twice."
   },
   "ANNOUNCE-12": {
     "name": "NOT_OURS",
@@ -27,7 +27,7 @@
   "ANNOUNCE-2": {
     "name": "NO_SUCH_FILTER",
     "status": 404,
-    "description": "Raised where a request names a filter the announce watcher does not hold."
+    "description": "Raised where a request names a filter that is not there."
   },
   "ANNOUNCE-3": {
     "name": "NO_FILTER_LIMIT",

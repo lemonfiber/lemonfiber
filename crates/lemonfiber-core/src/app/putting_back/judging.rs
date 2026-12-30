@@ -98,5 +98,8 @@ pub(super) fn judged(
             }));
         }
     }
+    if let Some((target, why)) = crate::automations::unfilterable(ctx, run) {
+        return Err(Box::new(cannot_succeed(at, &target, &why)));
+    }
     Ok(noted)
 }

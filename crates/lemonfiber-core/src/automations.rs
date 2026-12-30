@@ -34,8 +34,10 @@ mod tests;
 pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
-pub(crate) use filtering::{refiltered, OPERATION as FILTERING};
-pub use filtering::{DraftedFilter, DraftedLimit, FilterAction, FilterChange, Wanting, Which};
+pub(crate) use filtering::{refiltered, unfilterable, OPERATION as FILTERING};
+pub use filtering::{
+    Condition, DraftedFilter, DraftedLimit, FilterAction, FilterChange, Wanting, Which,
+};
 use kept::{Came, Proved};
 pub use metrics::querying as metrics_query;
 pub(crate) use metrics::rendering_seeded;
@@ -62,7 +64,7 @@ pub const REFUSALS: [Code; 23] = [
     codes::announce::NO_SUCH_DESTINATION,
     codes::announce::FILTER_CHANGED,
     codes::announce::WATCHER_UNANSWERED,
-    codes::announce::SET_IN_WATCHER,
+    codes::announce::ALREADY_TAKEN_OVER,
     codes::announce::NOT_OURS,
     codes::announce::NO_FILTER_ID,
     codes::xseed::HALTED,

@@ -346,27 +346,59 @@ fn a_cross_seed_or_announce_answer_is_said_through_its_own_lines() {
 #[test]
 fn what_a_change_to_a_filter_came_to_is_said_in_words() {
     use lemonfiber_core::model::AnnounceFiltered;
-    let kept = |takes_everything| AnnounceFiltered::Kept {
+    let kept = |takes_everything, handed_over| AnnounceFiltered::Kept {
         id: "a".to_owned(),
         revision: None,
         takes_everything,
+        original: None,
+        handed_over,
     };
     let (id, name) = ("a".to_owned(), "films".to_owned());
-    let removed = AnnounceFiltered::Removed {
+    let removed = |handed_over| AnnounceFiltered::Removed {
+        id: id.clone(),
+        name: name.clone(),
+        handed_over,
+    };
+    let takes_over = AnnounceFiltered::TakesOver {
+        original: lemonfiber_core::ports::service::AnnounceOriginal {
+            id: "7".to_owned(),
+            name: name.clone(),
+            was_on: true,
+        },
+        left_behind: 2,
+        takes_everything: false,
+    };
+    let unconfirmed = AnnounceFiltered::Unconfirmed {
         id: id.clone(),
         name: name.clone(),
     };
     for (filtered, rehearsed, words) in [
-        (kept(false), false, "The filter is kept."),
+        (kept(false, true), false, "The filter is kept.\n"),
         (
-            kept(true),
-            true,
-            "The filter would be kept. It takes everything its trackers announce.",
+            kept(false, false),
+            false,
+            "The filter is kept. The announce watcher does not have the change yet.",
         ),
-        (removed.clone(), false, "The filter films is removed."),
-        (removed, true, "The filter films would be removed."),
         (
-            AnnounceFiltered::Unconfirmed { id, name },
+            kept(true, false),
+            true,
+            "The filter would be kept. It takes everything its trackers announce.\n",
+        ),
+        (removed(true), false, "The filter films is removed.\n"),
+        (
+            removed(false),
+            false,
+            "The filter films is removed. The announce watcher does not have the change yet.",
+        ),
+        (removed(false), true, "The filter films would be removed.\n"),
+        (
+            takes_over,
+            false,
+            "switch the original off; it stays in that screen as it is. 2 of its settings do \
+             not come along. Add --confirm to go ahead.",
+        ),
+        (
+            unconfirmed,
             false,
             "The filter films is kept. Add --confirm to remove it.",
         ),

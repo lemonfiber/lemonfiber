@@ -7,7 +7,7 @@
       "description": "The grabs, one or more.",
       "type": "integer",
       "format": "uint32",
-      "minimum": 0
+      "minimum": 1
     },
     "per": {
       "description": "What they are counted over.",

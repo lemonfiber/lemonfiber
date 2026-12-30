@@ -23,6 +23,17 @@
       "description": "Its name.",
       "type": "string"
     },
+    "original": {
+      "description": "The filter it was made from, where it took one over.",
+      "anyOf": [
+        {
+          "$ref": "AnnounceOriginal.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "priority": {
       "description": "The order it is asked in, the highest first.",
       "type": "integer",

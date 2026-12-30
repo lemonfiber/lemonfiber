@@ -679,3 +679,26 @@ async fn a_filter_lemonfiber_keeps_is_switched_and_the_report_says_what_that_cam
         "{report:?}"
     );
 }
+
+#[tokio::test]
+async fn a_filter_made_while_the_watcher_did_not_say_what_it_holds_is_refused_as_unanswered() {
+    let project = Scratch::new("announce-filter-unasked");
+    let ctx = machine(&project, watcher(None, caught(FILTER)));
+    let save = AnnounceAction::Filter(crate::app::FilterAction::Save {
+        drafted: Box::new(crate::app::DraftedFilter {
+            name: FILTER.to_owned(),
+            enabled: true,
+            trackers: vec!["tracker".to_owned()],
+            destination: "Films".to_owned(),
+            limit: Some(crate::app::DraftedLimit {
+                grabs: 5.into(),
+                per: "day".to_owned(),
+            }),
+            wants: crate::ports::service::AnnounceWants::default(),
+            priority: 0,
+        }),
+        replaces: None,
+        confirm: false,
+    });
+    assert_eq!(asked(&ctx, save).await, Err(announce::WATCHER_UNANSWERED));
+}

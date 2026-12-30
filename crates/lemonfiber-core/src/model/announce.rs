@@ -6,7 +6,8 @@ use serde::Serialize;
 
 use super::Proof;
 use crate::ports::service::{
-    AnnounceChannel, AnnounceDestination, AnnounceFilter, AnnounceUncaught, HeldMatch,
+    AnnounceChannel, AnnounceDestination, AnnounceFilter, AnnounceOriginal, AnnounceUncaught,
+    HeldMatch,
 };
 
 /// Announce-driven grabbing, and what an announce command did with it.
@@ -54,6 +55,23 @@ pub enum AnnounceFiltered {
         revision: Option<String>,
         /// Whether it takes everything its trackers announce, wanting nothing of a release.
         takes_everything: bool,
+        /// The filter in the watcher's own screen it was made from; absent where it was not.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        original: Option<AnnounceOriginal>,
+        /// Whether the watcher holds it so already; where not, it is kept and handed over
+        /// once the watcher takes it.
+        handed_over: bool,
+    },
+    /// It was made in the watcher's own screen, and taking it over was not agreed to, so
+    /// nothing is changed. Agreed to, a copy that is lemonfiber's own is made, and the
+    /// original is switched off and stays in the watcher's own screen as it is.
+    TakesOver {
+        /// The filter in the watcher's own screen.
+        original: AnnounceOriginal,
+        /// How many of its settings do not come along.
+        left_behind: usize,
+        /// Whether the copy takes everything its trackers announce.
+        takes_everything: bool,
     },
     /// It is removed.
     Removed {
@@ -61,6 +79,8 @@ pub enum AnnounceFiltered {
         id: String,
         /// Its name.
         name: String,
+        /// Whether the watcher let it go already; where not, it does once it answers.
+        handed_over: bool,
     },
     /// Its removal was not agreed to, so it is kept.
     Unconfirmed {

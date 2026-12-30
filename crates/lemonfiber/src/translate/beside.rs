@@ -3,10 +3,10 @@
 
 use lemonfiber::cli::{
     AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, FilterCommand, MetricsCommand,
-    PlaybackStatsCommand, RawFilter,
+    PlaybackStatsCommand, RawCondition, RawFilter,
 };
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, DraftedFilter,
+    AnnounceAction, Automating, CleanupAction, Command, Condition, CrossSeedAction, DraftedFilter,
     DraftedLimit, FilterAction, FilterChange, MetricsAction, PlaybackStatsAction, Wanting, Which,
 };
 use lemonfiber_core::ports::service::AnnounceWants;
@@ -92,7 +92,7 @@ fn filter(asked: FilterCommand) -> AnnounceAction {
             off,
             about,
         } => {
-            let change = changed(None, None, about);
+            let change = changed(None, None, Vec::new(), about);
             FilterAction::Save {
                 drafted: Box::new(DraftedFilter {
                     name,
@@ -104,16 +104,20 @@ fn filter(asked: FilterCommand) -> AnnounceAction {
                     priority: change.priority.unwrap_or_default(),
                 }),
                 replaces: None,
+                confirm: false,
             }
         }
         FilterCommand::Edit {
             name,
             rename,
             destination,
+            clear,
+            confirm,
             about,
         } => FilterAction::Amend {
             name,
-            change: Box::new(changed(rename, destination, about)),
+            change: Box::new(changed(rename, destination, clear, about)),
+            confirm,
         },
         FilterCommand::On { name } => switch(name, true),
         FilterCommand::Off { name } => switch(name, false),
@@ -126,13 +130,19 @@ fn filter(asked: FilterCommand) -> AnnounceAction {
 }
 
 /// What is changed of a filter, a list nobody named left as it is.
-fn changed(name: Option<String>, destination: Option<String>, about: RawFilter) -> FilterChange {
+fn changed(
+    name: Option<String>,
+    destination: Option<String>,
+    clear: Vec<RawCondition>,
+    about: RawFilter,
+) -> FilterChange {
     FilterChange {
         name,
         trackers: named(about.tracker),
         destination,
         limit: about.limit.map(|(grabs, per)| DraftedLimit { grabs, per }),
         wants: Wanting {
+            cleared: clear.into_iter().map(condition).collect(),
             words: named(about.word),
             without: named(about.without),
             titles: named(about.title),
@@ -148,6 +158,25 @@ fn changed(name: Option<String>, destination: Option<String>, about: RawFilter) 
             freeleech: about.freeleech,
         },
         priority: about.priority,
+    }
+}
+
+/// The condition `raw` names.
+const fn condition(raw: RawCondition) -> Condition {
+    match raw {
+        RawCondition::Word => Condition::Words,
+        RawCondition::Without => Condition::Without,
+        RawCondition::Title => Condition::Titles,
+        RawCondition::Year => Condition::Years,
+        RawCondition::Resolution => Condition::Resolutions,
+        RawCondition::Source => Condition::Sources,
+        RawCondition::Codec => Condition::Codecs,
+        RawCondition::Group => Condition::Groups,
+        RawCondition::WithoutGroup => Condition::WithoutGroups,
+        RawCondition::Category => Condition::Categories,
+        RawCondition::Smallest => Condition::Smallest,
+        RawCondition::Largest => Condition::Largest,
+        RawCondition::Freeleech => Condition::Freeleech,
     }
 }
 

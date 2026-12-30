@@ -573,6 +573,7 @@ fn a_change_to_an_announce_filter_reads_as_what_became_of_it() {
         id: "a".to_owned(),
         previous,
         current,
+        revision: None,
     };
     for (kind, words) in [
         (

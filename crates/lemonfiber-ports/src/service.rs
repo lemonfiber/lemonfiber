@@ -72,7 +72,8 @@ mod upkeep;
 pub use addressing::{Address, Addressing};
 pub use aggregators::{Aggregator, AggregatorAt, Aggregators, KnownAggregator, PullsIndexers};
 pub use announce_rules::{
-    AnnounceChoices, AnnounceRule, AnnounceWants, CapPer, ChoiceDestination, RuleCap,
+    AnnounceChoices, AnnounceOriginal, AnnounceRule, AnnounceWants, CapPer, ChoiceDestination,
+    RuleCap,
 };
 pub use announcing::{
     AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,

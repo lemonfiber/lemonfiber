@@ -617,6 +617,7 @@ fn a_change_to_an_announce_filter_is_named_by_the_filter() {
             id: "a".to_owned(),
             previous: None,
             current: None,
+            revision: None,
         },
     };
     assert_eq!(described(&filtered), "the announce filter films");

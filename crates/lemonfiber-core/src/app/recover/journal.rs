@@ -88,6 +88,8 @@ pub fn journal_at(path: &Path) -> Result<Journal, store::Failure> {
 /// before it changed, and a record of an operator's configuration is not something to
 /// leave world-readable because this one caller wrote it a different way.
 ///
+/// Held from the reading to the writing, so two changes recorded at once are both in it.
+///
 /// Every change goes out with each credential's value replaced by its fingerprints, the
 /// ones read back included, which is what takes the values out of a journal an earlier
 /// release wrote, on the first change recorded after the upgrade.
@@ -102,6 +104,11 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
     if changes.is_empty() {
         return Ok(());
     }
+    let _hold =
+        crate::config::held::Hold::taken(path).map_err(|why| store::Failure::NotWritten {
+            path: path.to_path_buf(),
+            reason: why.to_string(),
+        })?;
     let mut held: Vec<Change> = journal_at(path)?.changes().to_vec();
     held.extend(changes.iter().cloned());
     let store = store_of(path)?;

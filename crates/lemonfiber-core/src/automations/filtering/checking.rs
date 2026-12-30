@@ -1,17 +1,18 @@
 //! What a filter is refused for, before anything of it is kept.
 
 use crate::error::codes::announce::{
-    BAD_FILTER, BAD_LIMIT, FILTER_CHANGED, FILTER_NAME_TAKEN, NOT_OURS, NO_FILTER_LIMIT,
-    NO_SUCH_DESTINATION, NO_SUCH_FILTER, NO_SUCH_TRACKER, SET_IN_WATCHER,
+    ALREADY_TAKEN_OVER, BAD_FILTER, BAD_LIMIT, FILTER_CHANGED, FILTER_NAME_TAKEN, NOT_OURS,
+    NO_FILTER_LIMIT, NO_SUCH_DESTINATION, NO_SUCH_FILTER, NO_SUCH_TRACKER, WATCHER_UNANSWERED,
 };
 use crate::error::{Code, Problem};
-use crate::ports::service::{AnnounceChoices, AnnounceRule, CapPer, RuleCap};
+use crate::ports::service::{AnnounceChoices, AnnounceRule, AnnounceWants, CapPer, RuleCap};
 
+use super::super::announcing::AUTOMATION;
 use super::store::Filters;
-use super::{DraftedFilter, DraftedLimit, Holds, Named, Seen, AUTOMATION};
+use super::{DraftedFilter, DraftedLimit, Holds, Named, Seen};
 
-/// The most characters a filter's name holds.
-const LONGEST_NAME: usize = 100;
+/// The most filters lemonfiber keeps.
+const MOST_KEPT: usize = 200;
 
 /// What a watcher keeps several values of one field apart by, which no value may hold.
 const APART: char = ',';
@@ -40,12 +41,41 @@ pub(super) fn cap(limit: Option<&DraftedLimit>) -> Result<RuleCap, Box<Problem>>
         .as_u64()
         .and_then(|grabs| u32::try_from(grabs).ok())
         .filter(|grabs| *grabs > 0)
-        .zip(CapPer::named(&limit.per))
+        .zip(per_named(&limit.per))
         .map(|(grabs, per)| RuleCap { grabs, per })
         .ok_or_else(|| {
             let why = format!("{} a {} is not a limit", limit.grabs, limit.per);
             Box::new(refused(BAD_LIMIT, why).about("limit"))
         })
+}
+
+/// The window `word` names, or none.
+fn per_named(word: &str) -> Option<CapPer> {
+    serde_json::from_value(serde_json::Value::from(word)).ok()
+}
+
+/// The word `per` is written as.
+pub(super) fn per_word(per: CapPer) -> String {
+    serde_json::to_value(per)
+        .ok()
+        .and_then(|word| word.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// `text` as a surface draws it: without what draws nothing, and every run of space one.
+fn drawn(text: &str) -> String {
+    let shown: String = text.chars().filter(|letter| !hidden(*letter)).collect();
+    shown.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether `letter` is one no surface shows as it is.
+fn hidden(letter: char) -> bool {
+    letter.is_control() || lemonfiber_manifest::container::draws_nothing(letter)
+}
+
+/// Whether two names are drawn alike.
+pub(super) fn same(one: &str, other: &str) -> bool {
+    drawn(one) == drawn(other)
 }
 
 /// Refuse `drafted` where a field of it holds what no filter can, or what `choices` does
@@ -77,6 +107,12 @@ pub(super) fn fields(
         ));
     }
     let wants = &drafted.wants;
+    for (field, count) in counted(drafted) {
+        if count > AnnounceWants::MOST_VALUES {
+            let most = AnnounceWants::MOST_VALUES;
+            return Err(bad(field, format!("{count} values are more than {most}")));
+        }
+    }
     for (field, given, known) in [
         (
             "wants.resolutions",
@@ -101,7 +137,11 @@ pub(super) fn fields(
         if let Some(value) = given.iter().find(|value| !holds_as_one(value)) {
             return Err(bad(
                 field,
-                format!("{value:?} cannot be held as one value: it is empty, or holds a comma"),
+                format!(
+                    "{value:?} cannot be held as one value: it is empty, longer than {} \
+                     characters, or holds a comma or a character that is not shown",
+                    AnnounceWants::LONGEST_VALUE
+                ),
             ));
         }
     }
@@ -114,22 +154,50 @@ pub(super) fn fields(
     }
 }
 
-/// Refuse a filter's `name` that is empty, too long, or holds a control character.
+/// Each list of `drafted`, by the field it is given as, with how many values it holds.
+fn counted(drafted: &DraftedFilter) -> [(&'static str, usize); 11] {
+    let wants = &drafted.wants;
+    [
+        ("trackers", drafted.trackers.len()),
+        ("wants.words", wants.words.len()),
+        ("wants.without", wants.without.len()),
+        ("wants.titles", wants.titles.len()),
+        ("wants.years", wants.years.len()),
+        ("wants.resolutions", wants.resolutions.len()),
+        ("wants.sources", wants.sources.len()),
+        ("wants.codecs", wants.codecs.len()),
+        ("wants.groups", wants.groups.len()),
+        ("wants.without_groups", wants.without_groups.len()),
+        ("wants.categories", wants.categories.len()),
+    ]
+}
+
+/// Refuse a filter's `name` that is empty, too long, or holds a character no surface shows.
 fn named(name: &str) -> Result<(), Box<Problem>> {
     let name = name.trim();
     if name.is_empty() {
         return Err(bad("name", "the filter has no name".to_owned()));
     }
-    if name.chars().count() > LONGEST_NAME {
+    if name.chars().count() > AnnounceRule::LONGEST_NAME {
         return Err(bad(
             "name",
-            format!("the name is longer than {LONGEST_NAME} characters"),
+            format!(
+                "the name is longer than {} characters",
+                AnnounceRule::LONGEST_NAME
+            ),
         ));
     }
-    if name.chars().any(char::is_control) {
-        return Err(bad("name", "the name holds a control character".to_owned()));
-    }
-    Ok(())
+    name.chars()
+        .find(|letter| hidden(*letter))
+        .map_or(Ok(()), |letter| {
+            Err(bad(
+                "name",
+                format!(
+                    "the name holds U+{:04X}, which is not shown",
+                    u32::from(letter)
+                ),
+            ))
+        })
 }
 
 /// The first of `given` that `known` does not hold.
@@ -139,12 +207,15 @@ fn absent<'a>(given: &'a [String], known: &[String]) -> Option<&'a String> {
 
 /// Whether a watcher can hold `value` as one value of a field.
 fn holds_as_one(value: &str) -> bool {
-    !value.trim().is_empty() && !value.contains(APART) && !value.chars().any(char::is_control)
+    !value.trim().is_empty()
+        && value.chars().count() <= AnnounceWants::LONGEST_VALUE
+        && !value.contains(APART)
+        && !value.chars().any(hidden)
 }
 
-/// Refuse `name` where another filter has it: one kept, but for the one saved again, `own`,
-/// or one the watcher holds that lemonfiber did not make, but for the one taken over,
-/// `instead_of`.
+/// Refuse `name` where another filter is drawn alike: one kept, but for the one saved again,
+/// `own`, or one the watcher holds that lemonfiber did not make, but for the `original` the
+/// filter was made from.
 ///
 /// # Errors
 ///
@@ -154,19 +225,50 @@ pub(super) fn name_free(
     own: Option<&str>,
     filters: &Filters,
     seen: &[Seen],
-    instead_of: Option<&str>,
+    original: Option<&str>,
 ) -> Result<(), Box<Problem>> {
     let kept = filters
         .iter()
-        .any(|kept| Some(kept.rule.id.as_str()) != own && kept.rule.name == name);
+        .any(|kept| Some(kept.rule.id.as_str()) != own && same(&kept.rule.name, name));
     let held = seen
         .iter()
-        .any(|one| !one.ours && Some(one.id.as_str()) != instead_of && one.drafted.name == name);
+        .any(|one| !one.ours && Some(one.id.as_str()) != original && same(&one.drafted.name, name));
     if kept || held {
         let why = format!("a filter named {name} is there already");
         return Err(Box::new(refused(FILTER_NAME_TAKEN, why).about("name")));
     }
     Ok(())
+}
+
+/// Refuse one filter more than lemonfiber keeps.
+///
+/// # Errors
+///
+/// Where as many are kept as there can be.
+pub(super) fn room(filters: &Filters) -> Result<(), Box<Problem>> {
+    if filters.iter().count() < MOST_KEPT {
+        return Ok(());
+    }
+    let why = format!("{MOST_KEPT} filters are kept already, which is as many as there can be");
+    Err(refused(BAD_FILTER, why))
+}
+
+/// Refuse to make a second filter from the one the watcher holds as `original`.
+///
+/// # Errors
+///
+/// Where one kept was made from it.
+pub(super) fn untaken(filters: &Filters, original: &str) -> Result<(), Box<Problem>> {
+    filters
+        .iter()
+        .find(|kept| {
+            let from = kept.rule.original.as_ref();
+            from.is_some_and(|from| from.id == original)
+        })
+        .map_or(Ok(()), |kept| {
+            let why = format!("the filter {} was made from it", kept.rule.name);
+            Err(refused(ALREADY_TAKEN_OVER, why))
+        })
 }
 
 /// Refuse a caller whose reading of `named` is not what is kept now.
@@ -187,43 +289,46 @@ pub(super) fn unchanged(filters: &Filters, named: &Named) -> Result<AnnounceRule
 ///
 /// # Errors
 ///
-/// Where the watcher `holds` it and lemonfiber did not make it, it is not kept, or it was
-/// changed since it was read.
+/// Where the watcher `holds` it and lemonfiber did not make it, it is not kept, it was
+/// changed since it was read, or it is not kept and the watcher was not asked whose it is.
 pub(super) fn ours(
     filters: &Filters,
     named: &Named,
     holds: Option<&Holds>,
 ) -> Result<AnnounceRule, Box<Problem>> {
-    if let Some(theirs) = holds.and_then(|holds| {
-        holds
-            .filters
-            .iter()
-            .find(|seen| !seen.ours && seen.id == named.id)
-    }) {
-        let why = format!("lemonfiber did not make the filter {}", theirs.drafted.name);
-        return Err(refused(NOT_OURS, why));
+    if filters.find(&named.id).is_some() {
+        return unchanged(filters, named);
     }
-    unchanged(filters, named)
+    let holds = holds.ok_or_else(unasked)?;
+    let theirs = holds
+        .filters
+        .iter()
+        .find(|seen| !seen.ours && seen.id == named.id);
+    Err(theirs.map_or_else(gone, |theirs| {
+        let why = format!("lemonfiber did not make the filter {}", theirs.drafted.name);
+        refused(NOT_OURS, why)
+    }))
 }
 
-/// Refuse to take over `seen`, read as `named`, where it changed since or holds settings
-/// lemonfiber has no field for.
+/// Refuse to take over `seen`, read as `named`, where it changed since.
 ///
 /// # Errors
 ///
-/// Which of the two it is.
+/// Where it did.
 pub(super) fn taken_over(named: &Named, seen: &Seen) -> Result<(), Box<Problem>> {
-    if !read_at(named, &seen.revision) {
-        return Err(stale(&seen.drafted.name));
+    if read_at(named, &seen.revision) {
+        Ok(())
+    } else {
+        Err(stale(&seen.drafted.name))
     }
-    if seen.beyond > 0 {
-        let why = format!(
-            "the filter {} holds settings only its own screen has, {} of them",
-            seen.drafted.name, seen.beyond
-        );
-        return Err(refused(SET_IN_WATCHER, why));
-    }
-    Ok(())
+}
+
+/// The refusal of what cannot be answered without asking the watcher what it holds.
+pub(super) fn unasked() -> Box<Problem> {
+    refused(
+        WATCHER_UNANSWERED,
+        "it did not say what it holds".to_owned(),
+    )
 }
 
 /// Whether a caller read what it `named` as it stands now, at `revision`, or acts on it as
@@ -240,11 +345,11 @@ pub(super) fn gone() -> Box<Problem> {
     refused(NO_SUCH_FILTER, "there is no such filter".to_owned())
 }
 
-/// The refusal of a filter named `name` where the watcher holds more than one of that name.
+/// The refusal of a filter named `name` where more than one is drawn that way.
 pub(super) fn ambiguous(name: &str) -> Box<Problem> {
     bad(
         "name",
-        format!("it holds more than one filter named {name}, so which is meant cannot be told"),
+        format!("more than one filter is named {name}, so which is meant cannot be told"),
     )
 }
 

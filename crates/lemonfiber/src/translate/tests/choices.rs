@@ -698,6 +698,7 @@ fn a_filter_is_made_from_the_command_line_with_everything_named_of_it() {
         Some(AnnounceAction::Filter(FilterAction::Save {
             drafted: Box::new(expected),
             replaces: None,
+            confirm: false,
         }))
     );
     for unread in [["--limit", "five"], ["--smallest", "big"]] {
@@ -730,6 +731,7 @@ fn a_filter_is_shown_changed_in_part_switched_and_removed_from_the_command_line(
             },
             ..FilterChange::default()
         }),
+        confirm: false,
     };
     assert_eq!(filter_asked(&["show"]), Some(AnnounceAction::Show));
     for (line, action) in [
@@ -744,4 +746,38 @@ fn a_filter_is_shown_changed_in_part_switched_and_removed_from_the_command_line(
     ] {
         assert_eq!(filter_asked(&line), Some(AnnounceAction::Filter(action)));
     }
+}
+
+#[test]
+fn every_condition_of_a_filter_is_taken_away_from_the_command_line() {
+    use lemonfiber_core::app::{AnnounceAction, Condition, FilterAction, FilterChange, Wanting};
+    let conditions = [
+        ("word", Condition::Words),
+        ("without", Condition::Without),
+        ("title", Condition::Titles),
+        ("year", Condition::Years),
+        ("resolution", Condition::Resolutions),
+        ("source", Condition::Sources),
+        ("codec", Condition::Codecs),
+        ("group", Condition::Groups),
+        ("without-group", Condition::WithoutGroups),
+        ("category", Condition::Categories),
+        ("smallest", Condition::Smallest),
+        ("largest", Condition::Largest),
+        ("freeleech", Condition::Freeleech),
+    ];
+    let mut line = vec!["edit", "films", "--confirm"];
+    line.extend(conditions.iter().flat_map(|(word, _)| ["--clear", *word]));
+    let expected = FilterAction::Amend {
+        name: "films".to_owned(),
+        change: Box::new(FilterChange {
+            wants: Wanting {
+                cleared: conditions.iter().map(|(_, condition)| *condition).collect(),
+                ..Wanting::default()
+            },
+            ..FilterChange::default()
+        }),
+        confirm: true,
+    };
+    assert_eq!(filter_asked(&line), Some(AnnounceAction::Filter(expected)));
 }

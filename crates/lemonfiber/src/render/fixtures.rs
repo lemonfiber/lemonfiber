@@ -386,5 +386,6 @@ pub(crate) fn announce_rule() -> lemonfiber_core::ports::service::AnnounceRule {
         },
         wants: lemonfiber_core::ports::service::AnnounceWants::default(),
         priority: 0,
+        original: None,
     }
 }

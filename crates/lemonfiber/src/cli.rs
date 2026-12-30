@@ -74,7 +74,7 @@ pub use whom::RawWhom;
 pub use beside::{
     AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, MetricsCommand, PlaybackStatsCommand,
 };
-pub use filtering::{FilterCommand, RawFilter};
+pub use filtering::{FilterCommand, RawCondition, RawFilter};
 pub use request::Request;
 pub use settings::SettingsCommand;
 pub use shelf::RawShelf;
