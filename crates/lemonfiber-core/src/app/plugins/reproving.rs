@@ -6,11 +6,12 @@
 //! owed it did not hold for is asked it again, started for that where it is held back.
 
 use crate::error::codes::plugin::NOTHING_TO_PROVE;
-use crate::error::Problem;
+use crate::error::{Diagnose as _, Problem};
 use crate::model::FirstStart;
 use crate::plugin::program::Starting;
 use crate::plugin::{Installed, Installs, Proving, Register, Reproof, Verdict};
-use crate::settings::restarting::{first_started, listed};
+use crate::ports::docker::{Container, Lifecycle};
+use crate::settings::restarting::first_started;
 use crate::stack::compose::Action;
 
 use super::super::Ctx;
@@ -59,7 +60,7 @@ pub(crate) async fn prove(
 async fn first_asked(ctx: &Ctx, plugin: &str, consent: &Consent) -> Result<Installs, Box<Problem>> {
     let reading = Reading::of(ctx, &super::read(ctx)?, plugin, consent).await?;
     let mut proof = reading.proof;
-    let owing = super::owing::asked(ctx, &proof.runs).await;
+    let owing = super::owing::asked_as_they_run(ctx, &proof.runs).await;
     if owing.unstopped.is_empty() && !proof.starts.is_empty() {
         (proof.unstarted, proof.first) = first_started(ctx, &proof.starts).await;
     } else if !proof.starts.is_empty() {
@@ -144,7 +145,8 @@ fn speaking(installed: &Installed) -> impl Iterator<Item = &crate::plugin::Place
 ///
 /// # Errors
 ///
-/// The refusal of a start naming one to start that anything but its proofs holds back.
+/// The refusal of a start naming one to start that anything but its proofs holds back, or that the
+/// engine did not say which of them run, so nothing that runs is taken for stopped.
 async fn parted(
     ctx: &Ctx,
     failing: Vec<String>,
@@ -152,10 +154,22 @@ async fn parted(
     if failing.is_empty() {
         return Ok((Vec::new(), Vec::new()));
     }
-    let running = listed(ctx).await;
+    let held = ctx.seams.engine.list(&ctx.settings.project).await;
+    let held = held.map_err(|why| Box::new(why.problem()))?;
+    let is_live = |one: &&Container| {
+        matches!(
+            one.lifecycle,
+            Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+        )
+    };
+    let running: Vec<&String> = held
+        .iter()
+        .filter(is_live)
+        .map(|one| &one.service)
+        .collect();
     let (runs, starts): (Vec<String>, Vec<String>) = failing
         .into_iter()
-        .partition(|service| running.contains(service));
+        .partition(|service| running.contains(&service));
     if !starts.is_empty() {
         let rehearsing = ctx.clone().rehearsing();
         let start = Action::Start(starts.clone());
@@ -175,11 +189,16 @@ async fn asked(ctx: &Ctx, proved: &Installed, mut proof: Reproof) -> Result<Repr
         .ok_or_else(|| Box::new(super::writing::nowhere_to_write(&proof.plugin)))?;
     let deadline = ctx.seams.clock.now() + ctx.patience;
     let first = &proof.first;
+    let upstream = if proof.runs.is_empty() {
+        proving::Upstream::MayRestart
+    } else {
+        proving::Upstream::StaysAsItRuns
+    };
     let count = speaking(proved).count();
     for (placed, stated) in speaking(proved).zip(proof.proofs.iter_mut()) {
         stated.came_to = Some(match known(first, stated) {
             Some(came_to) => came_to,
-            None => proving::spoken(ctx, stack, proved, placed, deadline).await,
+            None => proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await,
         });
     }
     let reran = proof.proofs.iter_mut().skip(count);

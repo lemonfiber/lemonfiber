@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Chance;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{spoke, Question, Recording};
 
 use super::changing::{running, Machine};
 use super::owing::{owing, SECRET};
@@ -135,6 +135,18 @@ async fn a_service_left_running_is_asked_as_it_runs() {
         assert_eq!(machine.runner.ran("stop"), status != 200);
         assert_eq!(is_owing(&machine), status != 200);
     }
+}
+
+/// Where the engine does not say what runs, one that may run is not started.
+#[tokio::test]
+async fn nothing_is_started_where_the_engine_does_not_say_what_runs() {
+    let stands = Stands::Running { because: None };
+    let mut machine = marked("unlisted", stands, (true, 200));
+    let engine = running(&[SERVICE]).refusing(&[Question::List]);
+    machine.ctx.seams.engine = Arc::new(engine);
+
+    assert!(proved(&machine, None).await.is_err());
+    assert!(!machine.runner.ran("up") && is_owing(&machine));
 }
 
 /// Whatever else holds it back refuses it, and nothing starts.

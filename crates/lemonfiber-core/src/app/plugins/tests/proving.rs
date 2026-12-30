@@ -662,6 +662,22 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
     }
 }
 
+/// One left as it runs is not started again for a claim it takes only then.
+#[tokio::test]
+async fn an_upstream_left_as_it_runs_is_not_started_again_for_its_claim() {
+    use crate::seed::run::owning::Restarts as _;
+
+    let failed = super::super::proving::Left { service: "komga" }
+        .restarted()
+        .await;
+
+    assert!(
+        matches!(&failed, Err(crate::ports::service::Failure::Refused { service, detail })
+            if service == "komga" && detail.contains("asked as it runs")),
+        "{failed:?}"
+    );
+}
+
 /// A service is installed and started under whichever posture its manifest declares,
 /// confined or standard: the posture is written, and never a reason to refuse.
 #[tokio::test]

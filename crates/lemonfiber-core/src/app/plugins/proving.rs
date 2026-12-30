@@ -51,7 +51,7 @@ use crate::instant::Instant;
 use crate::plugin::{Evidence, Installed, Proving, Verdict};
 use crate::stack::closure::Plan;
 use crate::stack::compose::{build, Action};
-pub(in crate::app::plugins) use restarting::Restarted;
+pub(in crate::app::plugins) use restarting::{Left, Restarted, Upstream};
 pub(crate) use waiting::waiting;
 
 use super::super::putting_back::Reversal;
@@ -207,7 +207,16 @@ pub(crate) async fn asked(
         .filter(|placed| !placed.speaks.is_empty());
     for (placed, stated) in speaking.zip(stated.iter_mut().skip(manifest.proofs.len())) {
         if !held.contains(&placed.service) {
-            stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
+            stated.came_to = Some(
+                spoken(
+                    ctx,
+                    stack,
+                    (installed, Upstream::MayRestart),
+                    placed,
+                    deadline,
+                )
+                .await,
+            );
         }
     }
     let reached = crate::plugin::answering(
@@ -251,7 +260,7 @@ pub(crate) async fn asked(
 pub(super) async fn spoken(
     ctx: &Ctx,
     stack: &Path,
-    installed: &Installed,
+    (installed, upstream): (&Installed, Upstream),
     placed: &crate::plugin::Placed,
     deadline: std::time::SystemTime,
 ) -> Verdict {
@@ -266,11 +275,18 @@ pub(super) async fn spoken(
         placed,
         adapter: &adapter,
     };
+    let left = Left {
+        service: &installed.upstream_of(placed).unwrap_or(placed).service,
+    };
+    let restarts: &dyn crate::seed::run::owning::Restarts = match upstream {
+        Upstream::MayRestart => &restarted,
+        Upstream::StaysAsItRuns => &left,
+    };
     claiming(
         ctx,
         (stack, &adapter, deadline),
         (installed, placed),
-        &restarted,
+        restarts,
     )
     .await
 }

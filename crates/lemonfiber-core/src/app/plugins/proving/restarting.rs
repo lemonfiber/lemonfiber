@@ -53,3 +53,31 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
         Ok(())
     }
 }
+
+/// Whether asking what an adapter speaks may start the upstream it fronts again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::app::plugins) enum Upstream {
+    /// It may, as a claim that is taken only then asks.
+    MayRestart,
+    /// It is left as it runs, since it could not be stopped.
+    StaysAsItRuns,
+}
+
+/// An upstream left as it runs: a claim it takes only once it restarts is not taken.
+pub(in crate::app::plugins) struct Left<'a> {
+    /// The upstream.
+    pub(in crate::app::plugins) service: &'a str,
+}
+
+#[async_trait::async_trait]
+impl crate::seed::run::owning::Restarts for Left<'_> {
+    async fn restarted(&self) -> Result<(), crate::ports::service::Failure> {
+        Err(crate::ports::service::Failure::Refused {
+            service: self.service.to_owned(),
+            detail:
+                "it takes its claim only once it restarts, and it is asked as it runs, since it \
+                     could not be stopped"
+                    .to_owned(),
+        })
+    }
+}

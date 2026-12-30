@@ -4,6 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::{spoke, Recording};
 
 use super::super::tests::{answering, ctx, proving, record_of, stack_of};
+use super::proving::Upstream;
 use super::{asked, came_to, due};
 use crate::app::Ctx;
 use crate::plugin::{Installed, Proving, RequestProof, RunProof, Verdict};
@@ -103,8 +104,22 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
 
     let speaks = crate::plugin::speaking("tunnel-adapter");
     assert_eq!(
-        came_to(&ctx, &stack, (&one, &nothing), &speaks, deadline).await,
-        super::proving::spoken(&ctx, &stack, &one, adapter, deadline).await
+        came_to(
+            &ctx,
+            &stack,
+            (&one, &nothing, Upstream::MayRestart),
+            &speaks,
+            deadline
+        )
+        .await,
+        super::proving::spoken(
+            &ctx,
+            &stack,
+            (&one, Upstream::MayRestart),
+            adapter,
+            deadline
+        )
+        .await
     );
     let ran = one.run_proofs.first();
     assert!(ran.is_some());
@@ -113,7 +128,7 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
             came_to(
                 &ctx,
                 &stack,
-                (&one, &nothing),
+                (&one, &nothing, Upstream::MayRestart),
                 &named("runs", "tunnel"),
                 deadline
             )
@@ -128,7 +143,7 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
             came_to(
                 &ctx,
                 &stack,
-                (&one, &nothing),
+                (&one, &nothing, Upstream::MayRestart),
                 &named("answers", "tunnel"),
                 deadline
             )
@@ -156,7 +171,7 @@ async fn an_owed_proof_its_record_does_not_hold_is_unproven_with_why() {
         came_to(
             &ctx,
             &stack,
-            (&one, &nothing),
+            (&one, &nothing, Upstream::MayRestart),
             &named("answers", "gone"),
             deadline
         )
@@ -169,7 +184,7 @@ async fn an_owed_proof_its_record_does_not_hold_is_unproven_with_why() {
         came_to(
             &ctx,
             &stack,
-            (&one, &nothing),
+            (&one, &nothing, Upstream::MayRestart),
             &named("answers", "tunnel"),
             deadline
         )

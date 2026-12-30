@@ -34,6 +34,17 @@ pub(crate) struct Owing {
 /// they could not. Each such service is marked in the record with the proofs that did not
 /// hold, as stopped again or as left running and why.
 pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
+    asking(ctx, started, proving::Upstream::MayRestart).await
+}
+
+/// [`asked`] of `running`, which run since they could not be stopped: nothing of them is started
+/// again for it.
+pub(super) async fn asked_as_they_run(ctx: &Ctx, running: &[String]) -> Owing {
+    asking(ctx, running, proving::Upstream::StaysAsItRuns).await
+}
+
+/// [`asked`], `upstream` saying whether one of `started` may be started again for it.
+async fn asking(ctx: &Ctx, started: &[String], upstream: proving::Upstream) -> Owing {
     let mut owing = Owing::default();
     if started.is_empty() {
         return owing;
@@ -69,13 +80,15 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         let guard_left = one.services.iter().any(|placed| {
             placed.answers(egress::CAPABILITY, egress::MAJOR) && unmanaged.contains(&placed.service)
         });
-        if !guard_left {
+        if !guard_left && upstream == proving::Upstream::MayRestart {
             let _ = crate::seed::run::securing_installed(ctx, &one, deadline).await;
         }
         let mut proved = Vec::new();
         for proof in due {
             proved.push(Proving {
-                came_to: Some(came_to(ctx, &stack, (&one, &unmanaged), &proof, deadline).await),
+                came_to: Some(
+                    came_to(ctx, &stack, (&one, &unmanaged, upstream), &proof, deadline).await,
+                ),
                 ..proof
             });
         }
@@ -219,7 +232,7 @@ fn due(one: &Installed, started: &[String]) -> Vec<Proving> {
 async fn came_to(
     ctx: &Ctx,
     stack: &Path,
-    (one, unmanaged): (&Installed, &BTreeSet<String>),
+    (one, unmanaged, upstream): (&Installed, &BTreeSet<String>, proving::Upstream),
     proof: &Proving,
     deadline: std::time::SystemTime,
 ) -> Verdict {
@@ -237,7 +250,7 @@ async fn came_to(
                 .err()
                 .unwrap_or(Verdict::Passed)
         } else {
-            proving::spoken(ctx, stack, one, placed, deadline).await
+            proving::spoken(ctx, stack, (one, upstream), placed, deadline).await
         };
     }
     if let Some(run) = one.run_proofs.iter().find(|run| run.proof == proof.proof) {
