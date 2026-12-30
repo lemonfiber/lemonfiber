@@ -13,8 +13,8 @@ use super::takers::{
     TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
     TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET,
     TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
-    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES,
-    TAKES_WAITING, TAKES_WISH,
+    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE,
+    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 use super::Arguments;
 use crate::actions::Refused;
@@ -378,6 +378,11 @@ pub(crate) const TAKEN: &[Taken] = &[
         name: "tier",
         takers: TAKES_TIER,
         given: |arguments| arguments.tier.is_some(),
+    },
+    Taken {
+        name: "unseen",
+        takers: TAKES_UNSEEN,
+        given: |arguments| arguments.unseen.is_some(),
     },
     Taken {
         name: "kept",

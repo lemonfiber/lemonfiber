@@ -258,12 +258,13 @@ fn parts(report: &SubstitutionReport) -> Lines {
     } else {
         ("  stops    ", "  starts   ")
     };
-    for part in &made.stops {
+    for part in &made.stops_called {
         lines.put(format!("{stops}{part}, its configuration and data kept"));
     }
-    for part in &made.starts {
+    for part in &made.starts_called {
         lines.put(format!("{starts}{part}"));
     }
+    lines.extend(super::again::said(&report.created_again, !report.applied));
     if !report.unran.is_empty() {
         lines.spaced("These did not stop or start, and the choice stands:");
         for one in &report.unran {

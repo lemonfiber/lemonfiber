@@ -3,33 +3,9 @@
 
 [[copy]]
 id       = "audiobookshelf"
-manifest = "sha256:4bcc8ac1088e56732aa112eb229a861d39eb4a7d28dec78e054506a98648c05a"
-tree     = "sha256:c0a970f5dec156eeabc508142e23389da0c85b597e388de4fde8b277a927da09"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "audiobookshelf"
-manifest = "sha256:2c55c7ab523298dfb6e8c316a47a2b1eaa4d02990da0b62fbdb500c7f0ae1c89"
-tree     = "sha256:e2b4e4c49a4147633074a5f06dc970535dce695869593417e0aca4cf199d8847"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "audiobookshelf"
 manifest = "sha256:03c4c599a9643325e7a77f9325296f1fd2176fc7078b13811dcb21aae9393523"
 tree     = "sha256:0f1a7ba1a257bef01e2889e3439ed6e9afa635855a3e95215ffd92f150c6d679"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "bazarr"
-manifest = "sha256:9931ec3a719a1575d3be2ee3c9f1862a2012b57777a5f048fffe0a75c746947a"
-tree     = "sha256:a4d576b378ccdfa43c717fc95d9fc7cfe728f6cf0cbbbd091cec40e1b9ddf850"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "bazarr"
-manifest = "sha256:42462c93f05db91885113fb5a838e4db9711f094a85f727365b41ce867425c68"
-tree     = "sha256:036a1d39fd51c0adccf0a6328f222f9e63b8ac826926a23a410eddbd54695109"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "bazarr"
@@ -39,33 +15,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "bindery"
-manifest = "sha256:3ce96561684060e7768e6e3e6d854dd9e5bd4df957844b03eda870b5d0c2a532"
-tree     = "sha256:c7ce610025047076448d344bf3ca9656e180c03db4e78b53daa1f857110f1429"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "bindery"
-manifest = "sha256:482b58464c0c9407a10ff634dd4acc0da824268d8ce707bb414a1140f8b6504f"
-tree     = "sha256:bee3d1a412cd5ceb7cd2e4e284a49d35b23d19ba45d8993e8339217b77c205ff"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "bindery"
 manifest = "sha256:e32408444237b80c6281b489d9f6dc41f394c9c19327e5ea77d58919d0c672a5"
 tree     = "sha256:7f700b0919c8b0afde52309622c2f660764fe2338be10313e7ab05e4687fe7e0"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "byparr"
-manifest = "sha256:cc0498237895bdc895557c9d1bba44e7e027d2e9bc0421a55bd2abf9cde383b8"
-tree     = "sha256:1de405c166ab3173fba83943fc51f6c0184cf471f964e47843bd8c6146746313"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "byparr"
-manifest = "sha256:a45d678396c64411786346e73569a754074d34c7e30f2f03a1b170213b39d39a"
-tree     = "sha256:191aeb916f7d33ff0aa1c9b22491753f0c6c4b67db44186a89c149d8685483b7"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "byparr"
@@ -75,33 +27,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "caddy"
-manifest = "sha256:0af220ba9f97b8dd94afaea41b96d2ddd013cfecbe362d26796d3d836da73483"
-tree     = "sha256:1c0fb459819819c52447a4a79651ddf08f86fd2b60f5c16d25edc9a237cc638b"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "caddy"
-manifest = "sha256:cdcf2c7c2b85beb9575b91d1587bf18995ba1a20bf6c5081c0351061da729288"
-tree     = "sha256:301022a11579ace770beb32b59fea8cb8191f3c43111946f2d107858db15b867"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "caddy"
 manifest = "sha256:ef1748cc74d48f5ad1584a1e7d9480912e7f1b27973a23a4edf76ca3eed8a214"
 tree     = "sha256:b24e967e7d1ffd5ce2e0a99c85912db32718b424961121611e9006e3c0d5bbab"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "calibre-web-automated"
-manifest = "sha256:73e16dabb82cfb9ac1749e64e038fc0746098194d3c83ec932299a6c594a6a8f"
-tree     = "sha256:ddc556a486ed37b2777c988f97691087b34d5da02a9a97e8c863c5e65b91e577"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "calibre-web-automated"
-manifest = "sha256:affdb0078eae2392a6f1d64078a214794c4438a07fd1147daf63fdcc554ef858"
-tree     = "sha256:00fdc04dd03ff23a9fbc9d4be9180387573d6e9c287854848b80843b6662091c"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "calibre-web-automated"
@@ -111,51 +39,15 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "configarr"
-manifest = "sha256:b647b0c3d35fb320d4e4d558f1c4432e1c0672b7b9e54cf2315460a78303f259"
-tree     = "sha256:2a43a8b1bf1e7aefe3965400874e0d8ba7659a7512c6a7c1e9aed635465c9a27"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "configarr"
-manifest = "sha256:ecdf5ea554d88d69afd359f2c095c788a3223c71da6791df133c7530dbfb4763"
-tree     = "sha256:340e82fc5e45d82d74e6254f1abba13965bb993af1dd52419e2d8f5733b39312"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "configarr"
 manifest = "sha256:3f1da732de5e49e6ed00bf03a320c509c4b96726d81b44bb42fb489db56edafb"
 tree     = "sha256:c60669aa8e868abdc8692ed1f252800b1961f30c28cc96aa3f65ed5c32ec03b7"
 releases = ["0.19.2"]
 
 [[copy]]
 id       = "dashy"
-manifest = "sha256:ae9dd9a696457f107c2e98618c2b04b3b4352c9deecfe99f33fc1acd639180f1"
-tree     = "sha256:deb0d698cb5a9a2491d433039cf93effa3001ad7eb828e44c084cc1b6becd052"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "dashy"
-manifest = "sha256:5de4dd9eec8995559d563c2efffbffcd2e807e0be118d4551357f95a956c2d6a"
-tree     = "sha256:3f160019d524a9519477812f7d3341c8c96a355f02a2193cc7ea93d6ad088906"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "dashy"
 manifest = "sha256:d36a23d97cd109730b38becc9565e7be4490ca1169448cd66d56999e50dda4fb"
 tree     = "sha256:db5c06a7bf85f4360f4a51cc56f7513c0e96742f8e49138e4f3e57c8f0e3bee4"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "decline"
-manifest = "sha256:ab2dc926c17d69492b68100e09815a1a86e830bfb5380c0fe926c6deb87ec670"
-tree     = "sha256:9a66c1e0fa11a96c9e4068762177b41a3d67c3273b7aed9e9257b796eab42021"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "decline"
-manifest = "sha256:af59ba82dc12547e408248abd5c034c54124357b4713608cef97a1555e4e987e"
-tree     = "sha256:dd94d73c527fcd6f82ffa63ea9eb5f2d62f7165cbb3f6c92eb829ec35164ef77"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "decline"
@@ -167,19 +59,7 @@ releases = ["0.19.2"]
 id       = "door"
 manifest = "sha256:379f4376e715145e1d56b8e00174f380ae5bf27ec58a8f5e72d33b2af5615047"
 tree     = "sha256:ba1b0fa5d8f55a55afb974223d8e0ea00665cef9bbdef36dec75f3e400f6af65"
-releases = ["0.18.0", "0.19.1", "0.19.2"]
-
-[[copy]]
-id       = "emby"
-manifest = "sha256:febede92a656a57c5e05d77eb94d1f47734c396096a0c9864efd3421fd319f7a"
-tree     = "sha256:4f0240e891540a5e4276ecb2aa7bfcba3d6df6ed8e0dfda344282eabd00bfe2f"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "emby"
-manifest = "sha256:fb4ed9f2799af39b41a50b1c64dbd1c294e839d9329b36f85346bb848634f8f7"
-tree     = "sha256:a34f25222a78803d5aaf15a02db65c7f4b0e0ba0d15876c036ee7f51b20e9981"
-releases = ["0.19.1"]
+releases = ["0.19.2"]
 
 [[copy]]
 id       = "emby"
@@ -189,33 +69,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "flaresolverr"
-manifest = "sha256:619daeeddcca9c08c0e9a5667a02e7c060f4ad471dd4addcf1259e6cb2d2557c"
-tree     = "sha256:415fc01a7a7eaf075d69b44e0dc40b22533cdaf93696f0a946d74b4296128bdf"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "flaresolverr"
-manifest = "sha256:d8c58f8437dfc80bf0aeb0b208b7734c4c9cf447646ceedcd29b0a584774cc72"
-tree     = "sha256:6ad4cc6a073fa96afad4e2a6ea55e7df18642c9818d017545cbf6d26efb13f00"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "flaresolverr"
 manifest = "sha256:b1991f608503ce320124c0061fb14945626c8a95168aeba871365a1ccec6f04b"
 tree     = "sha256:06dbb31affefe2ccf967178ec9c7c47c2bc4def8f797732491961a28c4a1da76"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "gluetun"
-manifest = "sha256:32b67ce0e3d432810ece709703bd715704b56ad1307f1f1e21fb984d821cec39"
-tree     = "sha256:250ebeda7d49b3b1d37b5727a4a7a5c62b2e569fa6206c61e962435856f92cf3"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "gluetun"
-manifest = "sha256:06c56244f1cb9661eb63504f8434ed26e14da3566c02fc32c6c36699f28dc1ac"
-tree     = "sha256:83ba546d59870e7e1fd36a86aa59755c1158b0438208591cfd9803c8a1ca9c52"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "gluetun"
@@ -225,33 +81,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "homepage"
-manifest = "sha256:67f3502003024dcee5091f8111e72800c6d114063c6dc8fa2448699ab1300b10"
-tree     = "sha256:5902cf4bb718adc553563dc3da525bf0013827bb5cc7e492f723b29d1fafc6be"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "homepage"
-manifest = "sha256:bda4748b73ab723fc3ded4e981ed7731623156bd984e6b0f478489b030911156"
-tree     = "sha256:d9bef37f6ffb71230937ccf38c69e7c06439db5784c074a1544d3982c9d8440e"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "homepage"
 manifest = "sha256:c1af3463e5456c96f8164888b225b7d712ccb830044cc41267f484b2c0d788c9"
 tree     = "sha256:b415899eef282695d6d0176f1543a414a2f53b2714cfa10b798285a6eb086ec4"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "jellyfin"
-manifest = "sha256:9b08dadb9184dbab78cb31dc25effc9d9d9a878080fbe7aae7b90ddde6b9a408"
-tree     = "sha256:9b06b3d452cd14d4af6739002f6ecea189a3038a00a8286102f026c68a3e48b0"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "jellyfin"
-manifest = "sha256:dac3b821cd2fb78a9c3610f3975abee5fbb833fda369628facdecb359e019ab8"
-tree     = "sha256:c14ebd81143628d4fd7379e3a90c9e6e3c7e51b2d4282a6fd163ffeae8d74e1f"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "jellyfin"
@@ -261,51 +93,15 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "lidarr"
-manifest = "sha256:b306ad63852a6d9b7573ed90db4344dc3ccb5e649d54fa6091c54a205fec5a60"
-tree     = "sha256:3c3967d2eac7a6494f03cec98a4d4b4c27a44bb758254ca8faee120611b3df01"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "lidarr"
-manifest = "sha256:f641d9de2d87e0ee3e9d770ad4ee83461766e5051e740b250f938429f79049ef"
-tree     = "sha256:8b38ab4b1432af1bf069574a7f8fc038389b6d3ec15954fb70d5aeb98d185238"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "lidarr"
 manifest = "sha256:d009ca9aef6e4f74fb8aa11c922245525e052eefcafbf1a04523abc05b0b54a4"
 tree     = "sha256:0bba9126c8139bfca0491708d58c68c85a45a168e43b904c78f4d99aae91d77a"
 releases = ["0.19.2"]
 
 [[copy]]
 id       = "medusa"
-manifest = "sha256:27f1b81723eba96862d81b6d560ea4993da95a415bdcb0075f7c7bca46d68340"
-tree     = "sha256:df6ae11d8bb57e7ff4710429ba501b98fc942af5aa238fa8047aafab2d880c6b"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "medusa"
-manifest = "sha256:e41f53b2d11013ca08a659d4fc40e3b4a5ff4faab7cbc33d7d0ffac004c9580a"
-tree     = "sha256:90b5a6d1f2512fd53d1329e3c4c03869e0bc87129d5361c48808c61268aa0e1a"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "medusa"
 manifest = "sha256:a0d20d4634e4b210dd84a7bd7ba5b637a06d54e2a24341f75b366d82040aafff"
 tree     = "sha256:395d3b603f5937ba825682720a1ed4f5397a7d1326718afa0003a39e2d28fe70"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "navidrome"
-manifest = "sha256:6b462def694f182eb1718edb39a9e25d3b4a5932fd66fde729fbd731e2aff148"
-tree     = "sha256:8f602b9a1eabbcdcc756ae72684ff15574eb4300748d8fa6cac6954c58e1f544"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "navidrome"
-manifest = "sha256:afe3e92b456c2069720eba65c9364aa438c4aee72a09f99ef80042e4c878b431"
-tree     = "sha256:8d5d6ed0f69e2b11147aa5b86597a3a76bc2c9a619cfc39f6dcb7596258e8cc4"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "navidrome"
@@ -317,19 +113,7 @@ releases = ["0.19.2"]
 id       = "ntfy"
 manifest = "sha256:737dbe336548146634865be375261f94c8609ca084d1ad0802824298809b1519"
 tree     = "sha256:5b0f7727359782c1f52dff13d3d3951cc1ebc8f7b63bdb458699b066af2daa7b"
-releases = ["0.18.0", "0.19.1", "0.19.2"]
-
-[[copy]]
-id       = "nzbget"
-manifest = "sha256:55852ea8da01539784ab41db1e3dd145972d2b00b8c661d81c40353501b84017"
-tree     = "sha256:337473cb725c791e55610975b5be0bf5cc330400451f98d825bd32e670a0aca4"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "nzbget"
-manifest = "sha256:825e6fc7e0c3e2f47d0b801a62f76f9f6466d33fb35ecd50595aa0a404acd29b"
-tree     = "sha256:5cf730770f2300213c09f67d9521b62fdd11535d79dbc7f004ba83480f235ea2"
-releases = ["0.19.1"]
+releases = ["0.19.2"]
 
 [[copy]]
 id       = "nzbget"
@@ -339,33 +123,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "nzbhydra2"
-manifest = "sha256:cbaa877579258d1d85b97ed0d93d432e9df827cbfb613aadfb64fb14152bfbfc"
-tree     = "sha256:995bdff099a9b14000a1228d3b5d478368567a0d820d110a83f022ebda02d9dc"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "nzbhydra2"
-manifest = "sha256:2aeb3867a967056ebdcfb8ce32f8e63262c774ad969032cdbbf34c86a09c185b"
-tree     = "sha256:e12d8816ed57289ca9c8886f89f31f33c5a9a3ad702a65c7485ff7d3f1a20507"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "nzbhydra2"
 manifest = "sha256:0dc166d2792e724af1186683617f7bf6c50e7ad802597c90835066aca1bfdb33"
 tree     = "sha256:8637e84375efc04a58503fbb39a0ef87aaee62bbb6cd5f1bf862c02f85913ff6"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "prowlarr"
-manifest = "sha256:9f7c64abccbed6a807250b368faf5144d262dc62cdd052cdee1b9716a8bdd400"
-tree     = "sha256:f5d80e0e13ba2e6320c1549c4b40fef9e933e534b118bb3c42aa699cfa31c38f"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "prowlarr"
-manifest = "sha256:3afeed15858f755d5d21e41f3a92c2f195cdd8fb0118766d90e1a87ffb00ab4d"
-tree     = "sha256:ec3396117d172656ad5fe779c5ce1826bafa1bedeabaa9250b26441408b286f8"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "prowlarr"
@@ -375,33 +135,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "qbittorrent"
-manifest = "sha256:5a549a111d75ac31656a27d8bcefd3967041e967326b0d88f49cc864acb62d2d"
-tree     = "sha256:da718e810fed97266654299c2ec803eafbf7b54d023cac4821965d65783b06c9"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "qbittorrent"
-manifest = "sha256:1e0164dbbb9abe85af6b0cd64965052cef7d5edcba6fc7c084d87043840afa86"
-tree     = "sha256:a7c1cf8162bcef90c5ab4a249242abe2de90489af140caa6bfa93642e4a3760f"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "qbittorrent"
 manifest = "sha256:32720c7ee2262a55fe02eb90d3795dc3e73264ace963c80335ba28536076b967"
 tree     = "sha256:7130ae894875354d2a755a27d6a8060b26f3f14a6ca6cd93712f64c5dbe65f72"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "radarr"
-manifest = "sha256:de0f7f36ce5b58c64b1719faf050eab33b24013dbbff94e50386f3dc86606d40"
-tree     = "sha256:a4c9ab9f4ecd85a89e9bc145f94eb265e519f7d17d8ada58768c040ca031a00e"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "radarr"
-manifest = "sha256:d6ad46e44cfa310ba21b9e02f581e10ffe4eb08618b553395cfce61711ad939d"
-tree     = "sha256:ea60ae974bd67fe97fa954bbbb8fa53cbd0c78406f300fbeff4155760b97ad3d"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "radarr"
@@ -411,33 +147,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "recyclarr"
-manifest = "sha256:3c6e7b25ff06713d753e635030549647e38f0139d03125d3fa31ffb20a8459a6"
-tree     = "sha256:8e97abbf9c82f804b4c58f6be53202b945cd564a71cdfb8bfb5824a02307da79"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "recyclarr"
-manifest = "sha256:67b79c0a33a92dc2407187027851f30666810b5659037588cf4ed9efdd9a049b"
-tree     = "sha256:1d94d380de20f84846b2a5625f987356c1658be0c72881de073ee6f81c8dd4a6"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "recyclarr"
 manifest = "sha256:89ff01d97e334f6d4345aad2289fb05314726c4d1ce23666f0eab1ef61ab5623"
 tree     = "sha256:bf3c582f20756ed65e0eb2c8785bd75731f0ef2a1cce69c13d31e3673c50cefa"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "request-gate"
-manifest = "sha256:5a836c134008b02c32bc6e6f96063354a64765b04fe5ec5c253e8320007736d9"
-tree     = "sha256:e5a6acd031727f7b70a3502ed92cafc34b3ded07fd725f26b248a3d03ed0a7b5"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "request-gate"
-manifest = "sha256:1b2c201052b0bf7207ea59576847a5a83cb4cf9e1ff7b626a681488a369c158d"
-tree     = "sha256:07ffd82983ecfbad656f92f78cdc5952af5c9aa6e9002d0714720e7b6912496e"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "request-gate"
@@ -447,33 +159,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "sabnzbd"
-manifest = "sha256:9972aad2d0b82ff8c8d5b65132697ff60dddea46ec87d8dc4c7e9158b33ca9ec"
-tree     = "sha256:7707b3d5cca5349492effb5ac610f929cc40be984763ee274ac5458281c7959e"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "sabnzbd"
-manifest = "sha256:4aacc972407a678695931864ccb8a41097cb95c4a3378324f1441255fe369f06"
-tree     = "sha256:e5f8cbb114504a02df03dbfab2c0a4f1dc4d9ca7c220efc5eb5e258f1fc2615c"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "sabnzbd"
 manifest = "sha256:9b3ac513e7ad9e70b15b545b82e6bfb6b0021055afa29aa5b3e5840473db7049"
 tree     = "sha256:2e493fee6de602872ccc97ea58bdb11f5155ca7f8af3980bd806ef47e59555b7"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "seerr"
-manifest = "sha256:5f1584fd954e1b9a2ef586e3c97fd5f2b4c36b64e5d8e66c44e17bbff6a75073"
-tree     = "sha256:ecd0e4e04c0b4804ad37e54811c7652129622b27112029999b8775ebb473bfca"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "seerr"
-manifest = "sha256:c150be0f0e0168f88eed8c0fe07911f18a3f2d4e0d69c8a4037ccadc2496e8c9"
-tree     = "sha256:f83edda67b7b8c6823c34aa6ce16063a63355fc68410e8e759e71ec72fd428a2"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "seerr"
@@ -483,33 +171,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "sonarr"
-manifest = "sha256:01a0a6c373f2d453a17fb5beeacc9ae86bde9974468b37ca005e64a3db7ebf6b"
-tree     = "sha256:3f18efa2713919d10d31707be58c2a5665644cf8524095a5535144876a188363"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "sonarr"
-manifest = "sha256:528a1f04e4dee6c52d30d01c02275577fb437836d53d3ffe2777979172c8b4b1"
-tree     = "sha256:dacee33839c225161e8026a0ed5e0b96d4e6fe43745bbd9ff236c6cf3b40674d"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "sonarr"
 manifest = "sha256:9fcf2c269915b460ee205bff7da117ad93316c8a503331fd3fe4017853970357"
 tree     = "sha256:cd25efdfae1849d6f21d984a53cdd443cd4a60095a2f27405b57bff8df05058a"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "traefik"
-manifest = "sha256:d893902b012c245ac31d4d5157b762499379ce9e1f987cd1294302bfa5a95a82"
-tree     = "sha256:01b02d285a50c9b206b7f4cba198b8b68ed8540207f08592e60391c11b2c2468"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "traefik"
-manifest = "sha256:9e1ecd70c3780dd50dbdb4abaf1f9ea1ea6a3703889cbbb29d111bf8e7096837"
-tree     = "sha256:aa5fa6e65f1733f0f5ba6d05dcb71b82b6e8683ca1f41a004e89f9f67257d0fa"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "traefik"
@@ -519,33 +183,9 @@ releases = ["0.19.2"]
 
 [[copy]]
 id       = "transmission"
-manifest = "sha256:231553354ff9c5229f09be211438afb4894c44daa1fbfac56ec0f1e70f79888f"
-tree     = "sha256:add95ffb325c6b838d6f8111b6a05ebac1330f4246f9706c9eae3746a375ace8"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "transmission"
-manifest = "sha256:675a6dc7ee45c22ffb830a1604c72a450a2e7de6546fd8952f7410df5c3c9602"
-tree     = "sha256:2d35a2df2bd8d92c76434ddad9db4736e3c58aca24db02a925d9fc7e72360377"
-releases = ["0.19.1"]
-
-[[copy]]
-id       = "transmission"
 manifest = "sha256:865ed8696576aa8939503b6d8179c9b174f3c90cac4b7c5416b5252567bbd78e"
 tree     = "sha256:83c6492a91bd6c30b177912a2d43ccaccaa6a334009a801833364326179dac04"
 releases = ["0.19.2"]
-
-[[copy]]
-id       = "unpackerr"
-manifest = "sha256:d0f569efbdbf2c5c50187f46f184c6bb43d41842b29f7b5272ed5ecd5096050f"
-tree     = "sha256:0f5db0d175baa2738a269c64d35d9d248448ba41d55350dba039c4b04d33d420"
-releases = ["0.18.0"]
-
-[[copy]]
-id       = "unpackerr"
-manifest = "sha256:8adfe95c2e8354daaf09be193a2ba44c746145e7b18f1eaff4f3b2fcb79c1618"
-tree     = "sha256:8380eba2a0a9ab5ea12483e38d37cde3d0b486ad86e548cb28e4180cd03c56ae"
-releases = ["0.19.1"]
 
 [[copy]]
 id       = "unpackerr"

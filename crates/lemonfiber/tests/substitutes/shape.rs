@@ -6,8 +6,8 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned,
-    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES,
-    TREE, WORKFLOW,
+    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SERVES,
+    SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -53,8 +53,22 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             FURTHER.contains(&one.capability.as_str()),
             "{one:?}: an arm names a media type where its capability's filler files media"
         );
-        assert_ne!(one.plugin, one.stands_in_for, "{one:?}");
-        if pinned_in(&bundle, "offered", &one.stands_in_for).is_some() {
+        assert_ne!(one.plugin, one.other(), "{one:?}");
+        assert_ne!(
+            one.stands_in_for.is_some(),
+            one.runs_beside.is_some(),
+            "{one:?}: an arm stands in for one plugin or runs beside one"
+        );
+        let shelved = one
+            .media_type
+            .as_deref()
+            .is_some_and(|media| lemonfiber_core::door::SHELF_MEDIA.contains(&media));
+        assert_eq!(
+            one.runs_beside.is_some(),
+            one.capability == SERVES && shelved,
+            "{one:?}: a media server runs beside another where it serves nothing watched"
+        );
+        if pinned_in(&bundle, "offered", one.other()).is_some() {
             assert!(
                 lemonfiber_core::filling::ASKED_BY_THE_CORE.contains(&one.capability.as_str()),
                 "{one:?}: only what the core asks is stood in for where the bundle offers it"
@@ -62,7 +76,7 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             assert!(one.with.is_none(), "{one:?}");
         } else {
             assert!(
-                fills(&bundle, &one.stands_in_for).contains(&one.capability.as_str()),
+                fills(&bundle, one.other()).contains(&one.capability.as_str()),
                 "{one:?}"
             );
         }

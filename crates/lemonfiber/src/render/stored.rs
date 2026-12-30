@@ -9,6 +9,7 @@
 //! operator about to remove everything needs to have read that the library is not
 //! in the list before they agree to it, not afterwards.
 
+use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::stored::{Job, Removal, Stored};
 
 use super::Lines;
@@ -56,7 +57,14 @@ pub(crate) fn kept(report: &Stored) -> Lines {
     if matches!(report.removal, Removal::Unconfirmed) {
         lines.spaced(report.backup.clone());
         lines.extend(running(report.running.as_deref()));
-        lines.spaced("Nothing was removed. Add --confirm to remove it.");
+        lines.spaced(match &report.agreement {
+            Some(agreement) => format!(
+                "Nothing was removed. Start Docker and add --confirm to remove it. To remove it \
+                 all the same, add --unseen {}: what goes is lost for good.",
+                lemonfiber_platform::shell::typed(agreement, HOST_OS)
+            ),
+            None => "Nothing was removed. Add --confirm to remove it.".to_owned(),
+        });
     }
     lines
 }

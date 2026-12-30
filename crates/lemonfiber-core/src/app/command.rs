@@ -408,9 +408,10 @@ pub enum Command {
     /// directories, and both go. What is not lemonfiber's — the library, the
     /// containers — is named in the answer and never touched.
     Forget {
-        /// Whether the operator confirmed the loss; without it, what would go is
-        /// listed and nothing is removed.
+        /// Whether the operator confirmed the loss; without it, what would go is listed.
         confirm: bool,
+        /// The name of the listing agreed to though Docker does not say whether a service runs.
+        unseen: Option<String>,
     },
     /// Say where this copy of lemonfiber stands, and what moving it would come to.
     ///

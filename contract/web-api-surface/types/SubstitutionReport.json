@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "created_again": {
+      "type": [
+        "array[ref:CreatedAgain]"
+      ],
+      "required": false
+    },
     "ended": {
       "type": [
         "array[ref:CredentialGrantEnded]"

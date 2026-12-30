@@ -3,6 +3,13 @@
   "description": "Everything lemonfiber keeps on this machine, and what became of it.",
   "type": "object",
   "properties": {
+    "agreement": {
+      "description": "What this listing names itself, where a removal was asked for and the container engine did\nnot say whether a service still runs: given back as `unseen`, exactly this goes all the\nsame.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "backup": {
       "description": "That a removal makes no backup, and how to keep what it takes.",
       "type": "string"
