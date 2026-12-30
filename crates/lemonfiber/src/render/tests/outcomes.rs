@@ -164,6 +164,7 @@ fn a_removal_that_found_nothing_says_so() {
             foreign: Vec::new(),
             volume: None,
             coming: Vec::new(),
+            coming_unread: Vec::new(),
             outside: Vec::new(),
             backup: None,
             backups: None,
@@ -359,14 +360,13 @@ fn each_dispatched_read_renders_what_it_says() {
         (Outcome::Logs(LogsReport { lines: 0 }), "no output"),
         (Outcome::Logs(LogsReport { lines: 2 }), "2 lines read"),
         (
-            Outcome::InFlight(InFlightReport {
-                downloads: Vec::new(),
-            }),
+            Outcome::InFlight(InFlightReport::default()),
             "Nothing is coming down.",
         ),
         (
             Outcome::InFlight(InFlightReport {
                 downloads: vec![coming],
+                unread: Vec::new(),
             }),
             "Sintel",
         ),

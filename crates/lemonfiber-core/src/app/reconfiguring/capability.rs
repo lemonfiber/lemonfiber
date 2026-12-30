@@ -38,7 +38,7 @@ pub(crate) async fn opening(ctx: &Ctx, found: &mut Findings, key: &str, value: &
         );
     }
     if reduces(before, after) {
-        found.active = interrupted(ctx, before, after).await;
+        (found.active, found.active_unread) = interrupted(ctx, before, after).await;
     }
 }
 
@@ -63,13 +63,14 @@ async fn interrupted(
     ctx: &Ctx,
     before: crate::config::Protocols,
     after: crate::config::Protocols,
-) -> Vec<Active> {
+) -> (Vec<Active>, Vec<super::super::engine::Unread>) {
     let dropped = |protocol: Protocol| match protocol {
         Protocol::Usenet => before.usenet && !after.usenet,
         Protocol::Torrent => before.torrent && !after.torrent,
     };
-    super::super::engine::in_flight(ctx, &[], &[])
-        .await
+    let read = super::super::engine::in_flight(ctx, &[], &[]).await;
+    let active = read
+        .downloads
         .into_iter()
         .filter(|download| dropped(download.protocol))
         .map(|download| Active {
@@ -80,5 +81,8 @@ async fn interrupted(
             name: download.name,
             progress: download.progress,
         })
-        .collect()
+        .collect();
+    let mut unread = read.unread;
+    unread.retain(|client| dropped(client.protocol));
+    (active, unread)
 }

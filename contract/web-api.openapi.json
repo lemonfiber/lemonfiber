@@ -7245,6 +7245,13 @@
             },
             "type": "array"
           },
+          "active_unread": {
+            "description": "Each download client a reduction would stop that did not say what it is downloading.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "type": "array"
+          },
           "edited": {
             "anyOf": [
               {
@@ -9196,6 +9203,13 @@
             "description": "Each download still coming down, with how far it has got.",
             "items": {
               "$ref": "#/components/schemas/Unfinished"
+            },
+            "type": "array"
+          },
+          "unread": {
+            "description": "Each client that did not say what it is downloading, where the engine does not say\nthat it is not running.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
             },
             "type": "array"
           }
@@ -24192,10 +24206,24 @@
             },
             "type": "array"
           },
+          "in_flight_unread": {
+            "description": "Each download client that did not say what it is downloading, which counts as one still\ndownloading.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "type": "array"
+          },
           "interrupted": {
             "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "interrupted_unread": {
+            "description": "Each download client the run stopped, as it was asked to, that had not said what it was\ndownloading.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
             },
             "type": "array"
           },
@@ -27462,6 +27490,13 @@
             },
             "type": "array"
           },
+          "coming_unread": {
+            "description": "Each download client that did not say what it is downloading, which stopping may\ninterrupt.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "type": "array"
+          },
           "confidence": {
             "$ref": "#/components/schemas/UninstallConfidence",
             "description": "How much of this was read, and what could not be."
@@ -27780,6 +27815,24 @@
         "required": [
           "service",
           "why"
+        ],
+        "type": "object"
+      },
+      "Unread": {
+        "description": "A download client a stop would stop that did not say what it is downloading.",
+        "properties": {
+          "protocol": {
+            "$ref": "#/components/schemas/DashboardProtocol",
+            "description": "The kind of client it is."
+          },
+          "service": {
+            "description": "The client, by the service it runs as.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "protocol"
         ],
         "type": "object"
       },

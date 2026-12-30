@@ -9,6 +9,13 @@
       "items": {
         "$ref": "Unfinished.json"
       }
+    },
+    "unread": {
+      "description": "Each client that did not say what it is downloading, where the engine does not say\nthat it is not running.",
+      "type": "array",
+      "items": {
+        "$ref": "Unread.json"
+      }
     }
   },
   "required": [
