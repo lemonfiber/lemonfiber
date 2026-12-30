@@ -365,4 +365,12 @@ pub(super) const RECORDED: &[Entry] = &[
         secret: false,
         at: Paths::acknowledged,
     },
+    Entry {
+        accessor: "installing",
+        what: "which installs run now",
+        why: "A lock each install holds for as long as it runs, so one that was cut off is told \
+              from one that still runs and what it left is stopped.",
+        secret: false,
+        at: Paths::installing,
+    },
 ];

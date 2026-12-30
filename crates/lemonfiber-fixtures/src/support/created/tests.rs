@@ -2,6 +2,9 @@ use lemonfiber_ports::docker::{Engine as _, LogQuery};
 
 use super::{Created, One};
 
+/// The project its containers belong to.
+const PROJECT: &str = "lemonfiber";
+
 fn one(service: &str) -> One {
     One {
         service: service.to_owned(),
@@ -17,7 +20,7 @@ async fn it_runs_what_it_last_created_and_nothing_it_stopped() {
     engine.stop("second");
 
     assert_eq!(engine.running(), [one("first")]);
-    let listed = engine.list("stack").await.unwrap_or_default();
+    let listed = engine.list(PROJECT).await.unwrap_or_default();
     let ports: Vec<(String, u16, u16)> = listed
         .iter()
         .flat_map(|one| {
@@ -33,10 +36,13 @@ async fn it_runs_what_it_last_created_and_nothing_it_stopped() {
 async fn it_answers_nothing_but_what_runs() {
     let engine = Created::default();
     assert!(engine.exec("first", &[]).await.is_err());
-    assert!(engine.stats("stack").await.is_err());
+    assert!(engine
+        .stats(PROJECT)
+        .await
+        .is_ok_and(|mut said| said.try_recv().is_err()));
     let query = LogQuery {
         tail: LogQuery::BEGIN_WITH,
         follow: false,
     };
-    assert!(engine.logs("stack", &[], query).await.is_err());
+    assert!(engine.logs(PROJECT, &[], query).await.is_err());
 }

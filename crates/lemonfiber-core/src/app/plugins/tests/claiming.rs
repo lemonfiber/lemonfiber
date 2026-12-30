@@ -151,12 +151,42 @@ async fn seeded(ctx: &Ctx) -> Vec<(String, State)> {
         .collect()
 }
 
-/// Record at `ctx` that lemonfiber holds the part.
-fn recorded_ours(ctx: &Ctx) {
+/// The part at `ctx` as its first start left it: recorded as lemonfiber's, no proof owed.
+fn first_started(ctx: &Ctx) {
     let mut baseline = crate::baseline::Baseline::new();
     let field = crate::seed::run::owning::FIELD;
     baseline.record("komga", field, "ours", ctx.stamp());
     crate::seed::run::save_baseline(ctx, &baseline);
+    let mut register = crate::plugin::Register::empty();
+    for one in super::super::read_or_empty(ctx).installed() {
+        let mut one = one.clone();
+        one.owed.clear();
+        assert!(register.record(one).is_ok());
+    }
+    assert!(crate::app::record::keep(Some(&record_of(ctx)), &register).is_ok());
+}
+
+/// `http`, but that who holds the part is refused to whoever sends no key, however often it is
+/// asked.
+fn keyed(http: &Arc<Fake>) -> Arc<Fake> {
+    let http = Arc::clone(http);
+    Fake::handing(move |request| {
+        let http = Arc::clone(&http);
+        let keyless = request
+            .headers
+            .iter()
+            .all(|(name, _)| !name.eq_ignore_ascii_case("authorization"));
+        Box::pin(async move {
+            if keyless && request.url.contains(OWNER) {
+                return Ok(crate::ports::http::Response {
+                    status: 401,
+                    headers: Vec::new(),
+                    body: String::new(),
+                });
+            }
+            http.send(&request).await
+        })
+    })
 }
 
 /// Where the baseline is kept.
@@ -217,7 +247,7 @@ async fn a_claim_recipe_waits_while_its_part_is_open_and_runs_at_the_first_seed_
     assert!(seeded(&ctx).await.is_empty(), "the part is still open");
     assert_eq!(asked(&http, FURNISHED), 0);
 
-    recorded_ours(&ctx);
+    first_started(&ctx);
     let held = answering_claims(&["ours"], "ours", 200);
     ctx.seams.http = Arc::clone(&held) as Arc<dyn Http>;
     let engine = Arc::clone(&ctx.seams.engine);
@@ -374,7 +404,7 @@ async fn a_seed_that_only_says_what_it_would_do_or_cannot_read_its_record_runs_n
         &source("claim-unrun", &format!("{}{FURNISH}", coded())),
     )
     .await;
-    recorded_ours(&ctx);
+    first_started(&ctx);
     let held = answering_claims(&["ours"], "ours", 200);
     ctx.seams.http = Arc::clone(&held) as Arc<dyn Http>;
 

@@ -539,7 +539,9 @@ async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_ru
     );
     assert!(runner.ran("pull"), "{:?}", runner.seen());
     assert!(!runner.ran("up"), "{:?}", runner.seen());
-    assert!(http.requests().is_empty(), "nothing was asked");
+    for asked in ["/lemonfiber/", "/api/v1/libraries"] {
+        assert!(!http.asked_for(asked), "{asked}: {:?}", http.requests());
+    }
     let written = document(&ctx);
     assert!(written.contains(crate::project::WAITING), "{written}");
 }

@@ -57,6 +57,8 @@ fn coded_ctx(project: &Path, http: Arc<Fake>, seconds: u64, asking: Arc<dyn Aski
     ctx
 }
 
+mod handing;
+
 /// The setting the code is kept under.
 fn setting() -> String {
     crate::settings::named(PLUGIN, CODE)
@@ -325,34 +327,6 @@ async fn a_code_that_cannot_be_kept_or_handed_over_fails_the_claim_before_it_is_
             "{name}: {wirings:?}"
         );
         assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
-    }
-}
-
-#[tokio::test]
-async fn a_code_whose_upstream_cannot_be_written_again_fails_lapsing_and_dropping_it() {
-    for (name, seconds) in [
-        ("lapsing", FIRST + u64::from(LAPSES_S)),
-        ("dropping", FIRST + 10),
-    ] {
-        let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-coded-{name}"));
-        let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);
-        let ctx = coded_ctx(&project, http.clone(), seconds, Typing::answering(TYPED));
-        entered(&ctx, FIRST);
-        let _ = std::fs::create_dir_all(upstream_json(&ctx));
-
-        let wirings = seeded(&ctx, &project).await;
-
-        assert!(
-            wirings
-                .first()
-                .is_some_and(|one| matches!(one.state, crate::seed::State::Failed { .. })),
-            "{name}: {wirings:?}"
-        );
-        assert_eq!(
-            asked_at(&http, CLAIM),
-            usize::from(name == "dropping"),
-            "{name}"
-        );
     }
 }
 

@@ -238,14 +238,9 @@ fn coded(ctx: &Ctx) {
 #[tokio::test]
 async fn members_reach_a_media_server_claimed_against_an_outside_account_only_once_it_is_ours() {
     let ctx = moved("kept-off", true);
-    coded(&ctx);
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
         unreachable!("the repository's stack reads")
     };
-    assert!(media(&ctx, &manifest).await.is_none());
-    assert!(filling_serve(&ctx, &manifest).await.is_none());
-    assert!(serving(&ctx, &manifest).await.is_some());
-
     let fillers = super::fillers_here(&ctx, &manifest);
     let part = super::provider(
         &fillers,
@@ -253,7 +248,19 @@ async fn members_reach_a_media_server_claimed_against_an_outside_account_only_on
     )
     .map(|served| fillers.fronted_by(served).unwrap_or(served).id.clone())
     .unwrap_or_default();
+    coded(&ctx);
     let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(
+        &part,
+        crate::seed::run::owning::UNKNOWN,
+        "to-ask",
+        Instant::from_seconds(1_793_404_800),
+    );
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    assert!(media(&ctx, &manifest).await.is_none());
+    assert!(filling_serve(&ctx, &manifest).await.is_none());
+    assert!(serving(&ctx, &manifest).await.is_some());
+
     baseline.record(
         &part,
         crate::seed::run::owning::FIELD,

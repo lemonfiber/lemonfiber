@@ -15,7 +15,7 @@ use super::*;
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::model::{FirstStart, Ownerless};
-use crate::ports::http::{Request, Response};
+use crate::ports::http::{Request, Response, Unreachable};
 use crate::ports::service::{Routing, Tls};
 use crate::seed::run::owning::{
     settled, shut, unopened_now, unowned_here, unrestoring, Asking, FIELD,
@@ -131,14 +131,25 @@ fn reached(engine: &Created, answering: &Answering) -> (bool, bool) {
     (at_its_port, by_its_name)
 }
 
-/// What the proxy or the part answers `request`.
-fn answered(engine: &Created, answering: &Answering, request: &Request) -> (u16, String) {
-    let who = |owned: bool| if owned { "\"ours\"" } else { "\"open\"" }.to_owned();
+/// What the proxy or the part answers `request`, or nothing where it does not answer.
+fn answered(engine: &Created, answering: &Answering, request: &Request) -> Option<(u16, String)> {
     let url = request.url.as_str();
     let to_the_proxy = url.ends_with(ROUTING) || url.ends_with(APPLY);
+    let asks_who = url.ends_with(OWNER) || url.ends_with("/request.intake/v1/owned");
     if to_the_proxy && !holds(&answering.proxy) {
-        return (503, String::new());
+        return None;
     }
+    if asks_who && answering.silent.load(Ordering::SeqCst) > 0 {
+        answering.silent.fetch_sub(1, Ordering::SeqCst);
+        return None;
+    }
+    Some(said(engine, answering, request))
+}
+
+/// What the proxy or the part says to `request`.
+fn said(engine: &Created, answering: &Answering, request: &Request) -> (u16, String) {
+    let who = |owned: bool| if owned { "\"ours\"" } else { "\"open\"" }.to_owned();
+    let url = request.url.as_str();
     if url.ends_with(ROUTING) {
         let table = answering.table.lock().ok().map(|table| table.clone());
         return (
@@ -165,11 +176,6 @@ fn answered(engine: &Created, answering: &Answering, request: &Request) -> (u16,
     }
     if url.ends_with("/ready") {
         return (200, "true".to_owned());
-    }
-    let asks_who = url.ends_with(OWNER) || url.ends_with("/request.intake/v1/owned");
-    if asks_who && answering.silent.load(Ordering::SeqCst) > 0 {
-        answering.silent.fetch_sub(1, Ordering::SeqCst);
-        return (500, String::new());
     }
     let owned = holds(&answering.owned);
     if url.ends_with(OWNER) {
@@ -244,14 +250,14 @@ impl Machine {
         });
         let (runs, answers) = (Arc::clone(&engine), Arc::clone(&answering));
         ctx.seams.http = Fake::handing(move |request| {
-            let (status, body) = answered(&runs, &answers, &request);
-            Box::pin(async move {
-                Ok(Response {
+            let came = answered(&runs, &answers, &request)
+                .map(|(status, body)| Response {
                     status,
                     headers: Vec::new(),
                     body,
                 })
-            })
+                .ok_or_else(|| Unreachable::once(&request.url, "nothing answers there"));
+            Box::pin(std::future::ready(came))
         });
         let runs = Arc::clone(&engine);
         ctx.seams.runner =
