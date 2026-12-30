@@ -52,7 +52,7 @@ pub(super) fn held(ctx: &Ctx, serial: u64, acting: bool) -> Result<(), Box<Probl
 
 /// The newest serial remembered at `at`, nought where nothing has been verified yet.
 fn remembered(at: &Path) -> Result<u64, Box<Problem>> {
-    match std::fs::read_to_string(at) {
+    match lemonfiber_platform::fs::text(at) {
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(0),
         Err(why) => Err(Box::new(unreadable(at, &why.to_string()))),
         Ok(text) => serde_json::from_str::<Newest>(&text)

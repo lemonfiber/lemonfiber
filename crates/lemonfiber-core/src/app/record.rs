@@ -35,7 +35,7 @@ use crate::error::{Diagnose, Problem};
 /// with no configuration has no history to remember either.
 #[must_use]
 pub(crate) fn kept<T: Default + DeserializeOwned>(path: Option<&Path>) -> T {
-    path.and_then(|path| std::fs::read_to_string(path).ok())
+    path.and_then(|path| lemonfiber_platform::fs::text(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
@@ -61,7 +61,7 @@ pub(crate) fn read<T: Default + DeserializeOwned>(path: Option<&Path>) -> Result
             .problem(),
         )
     };
-    match std::fs::read_to_string(path) {
+    match lemonfiber_platform::fs::text(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
         Err(error) => Err(unreadable(error.to_string())),
         Ok(text) => serde_json::from_str(&text).map_err(|why| unreadable(why.to_string())),
@@ -155,7 +155,7 @@ where
 /// reads as something else, because the value about to replace it was worked out
 /// from the default a damaged record reads as.
 fn unreplaceable<T: DeserializeOwned>(path: &Path) -> Option<String> {
-    match std::fs::read_to_string(path) {
+    match lemonfiber_platform::fs::text(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => Some(error.to_string()),
         Ok(text) => serde_json::from_str::<T>(&text).err().map(|why| {

@@ -75,9 +75,8 @@ fn read(source: Source, today: Date) -> Option<Read> {
         Source::External(path) => {
             let mut files = vec![path.join(MANIFEST)];
             files.extend(
-                std::fs::read_dir(path.join(SERVICES))
+                lemonfiber_platform::fs::listing(path.join(SERVICES))
                     .into_iter()
-                    .flatten()
                     .flatten()
                     .map(|entry| entry.path()),
             );

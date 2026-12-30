@@ -28,7 +28,7 @@ pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
     };
     let _ = lemonfiber_platform::fs::remove_whole(&into);
     if lemonfiber_platform::fs::shared_directory(&into).is_ok() {
-        let _ = std::fs::read(source.join(MANIFEST)).and_then(|manifest| {
+        let _ = lemonfiber_platform::fs::bytes(source.join(MANIFEST)).and_then(|manifest| {
             lemonfiber_platform::fs::write_shared(&into.join(MANIFEST), &manifest)
         });
         pictures_kept(ctx, source, &into.join(PICTURES));
@@ -91,7 +91,8 @@ pub(crate) fn pictures(ctx: &Ctx, installed: &Installed) -> Vec<(String, Vec<u8>
         .services
         .iter()
         .filter_map(|placed| {
-            let bytes = std::fs::read(at.join(format!("{}.png", placed.service))).ok()?;
+            let bytes =
+                lemonfiber_platform::fs::bytes(at.join(format!("{}.png", placed.service))).ok()?;
             picture::judged(&bytes).ok()?;
             Some((picture::own(&placed.service), bytes))
         })

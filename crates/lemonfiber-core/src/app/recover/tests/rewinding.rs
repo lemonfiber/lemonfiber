@@ -4,6 +4,7 @@ use std::path::Path;
 
 #[cfg(unix)]
 use super::super::undo;
+use super::super::Reach;
 use super::scratch;
 use crate::journal::{Action, Undo};
 
@@ -29,7 +30,7 @@ fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
     let edited = super::super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[rewind(&file, "something else\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(
@@ -45,7 +46,7 @@ fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
     let back = super::super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[rewind(&file, "after\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(back.ok().map(|carried| carried.done.len()), Some(1));
@@ -57,7 +58,7 @@ fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
     let again = super::super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[rewind(&file, "after\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(again.ok().map(|carried| carried.done.len()), Some(1));
@@ -65,7 +66,7 @@ fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
     let gone = super::super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[rewind(&dir.join("gone.yml"), "after\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(gone.ok().map(|carried| carried.done.len()), Some(1));
@@ -73,7 +74,7 @@ fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
     let unreadable = super::super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[rewind(&dir, "after\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert!(
@@ -108,7 +109,7 @@ fn a_file_the_machine_refuses_to_write_back_stops_the_reversal() {
     let stopped = undo(
         &lemonfiber_adapters::Disk,
         &[rewind],
-        &dir.join(".env"),
+        &Reach::beside(&dir.join(".env")),
         Vec::new(),
     );
 

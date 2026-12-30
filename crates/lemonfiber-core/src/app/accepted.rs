@@ -106,31 +106,31 @@ fn warns_about(report: &DoctorReport, check: &str) -> bool {
 ///
 /// The alternatives come from the report rather than from a list kept here, so a
 /// check that starts warning about a choice is offerable the day it does and one
-/// that stops cannot be accepted into a record nothing reads.
+/// that stops cannot be accepted into a record nothing reads. Each is a remedy of its own, so
+/// that copying one answers that one.
 fn not_warned(report: &DoctorReport, check: &str) -> Problem {
-    let answerable: Vec<&str> = report
+    let mut answers = report
         .findings
         .iter()
         .filter(|finding| matches!(finding.verdict, Verdict::Warn(_)))
-        .map(|finding| finding.check.as_str())
-        .collect();
-    let remedy = if answerable.is_empty() {
+        .map(|finding| {
+            Remedy::new("Answer this warning, which this run raised").with_detail(format!(
+                "lemonfiber doctor --accept {}",
+                crate::shell::word(&finding.check)
+            ))
+        });
+    let first = answers.next().unwrap_or_else(|| {
         Remedy::new("Run the checks first, and answer a warning they actually raise")
-    } else {
-        let answers: Vec<String> = answerable
-            .iter()
-            .map(|check| format!("lemonfiber doctor --accept {}", crate::shell::word(check)))
-            .collect();
-        Remedy::new("Answer one of the warnings this run raised").with_detail(answers.join("\n"))
-    };
-    Problem::new(
+    });
+    let refused = Problem::new(
         NOT_WARNED,
         format!("Nothing in this run warns about {check}"),
         "An answer is only meaningful against something the tool is currently saying. \
          Recording one for anything else would leave a question settled that is still \
          being asked.",
-        remedy,
-    )
+        first,
+    );
+    answers.fold(refused, Problem::or_try)
 }
 
 #[cfg(test)]

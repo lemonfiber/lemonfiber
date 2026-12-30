@@ -221,7 +221,7 @@ pub(crate) fn held(ctx: &Ctx, name: &str) -> Result<Octets, Box<Problem>> {
         .as_ref()
         .ok_or_else(|| Box::new(nowhere_held()))?;
     let file = crate::within::one_file(name).ok_or_else(|| Box::new(not_held(name)))?;
-    let bytes = std::fs::read(archives.paths.bundles().join(&file))
+    let bytes = lemonfiber_platform::fs::bytes(archives.paths.bundles().join(&file))
         .map_err(|_| Box::new(not_held(name)))?;
     Ok(Octets {
         media_type: ARCHIVE,

@@ -1,8 +1,9 @@
 //! The directories that are lemonfiber's own: its configuration, its data, the stack and where
 //! its backups go.
 //!
-//! Each may itself be reached through a link its operator made. That is resolved once, when the
-//! directory is settled, and nothing beneath it is reached through a link at all.
+//! Each may itself be reached through a link its operator made, unless it lies beneath another of
+//! them. That is resolved once, when the directory is settled, and nothing beneath it, another
+//! directory of lemonfiber's included, is reached through a link at all.
 
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
@@ -126,6 +127,32 @@ pub fn beneath_a_root(at: &Path) -> Option<PathBuf> {
             way.real.join(way.rest)
         }
     })
+}
+
+/// The link that stands on the way to `at` or at its name: the first beneath a directory of
+/// lemonfiber's where it lies beneath one, and otherwise the nearest to it.
+pub(crate) fn link_towards(at: &Path) -> Option<PathBuf> {
+    let link = |at: &PathBuf| std::fs::symlink_metadata(at).is_ok_and(|found| found.is_symlink());
+    if let Some(way) = way_to(at) {
+        let mut beneath: Vec<PathBuf> = way
+            .rest
+            .ancestors()
+            .filter(|names| !names.as_os_str().is_empty())
+            .map(|names| way.real.join(names))
+            .collect();
+        beneath.reverse();
+        return beneath.into_iter().find(link);
+    }
+    at.ancestors().map(Path::to_path_buf).find(link)
+}
+
+/// Why nothing is reached through `link`, and what to do about it.
+pub(crate) fn unfollowed(link: &Path) -> String {
+    format!(
+        "{} is a link, and lemonfiber follows none there: put what it leads to in its place, or \
+         mount it there",
+        link.display()
+    )
 }
 
 /// Whether the directory of lemonfiber's that `at` is or lies beneath has been there in this run

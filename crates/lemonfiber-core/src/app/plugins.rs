@@ -418,7 +418,7 @@ pub(crate) fn read(ctx: &Ctx) -> Result<Register, Box<Problem>> {
     let Some(at) = kept_at(ctx) else {
         return Ok(Register::empty());
     };
-    match std::fs::read_to_string(&at) {
+    match lemonfiber_platform::fs::text(&at) {
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Register::empty()),
         Err(why) => Err(Box::new(unrecorded(&at, &why.to_string()))),
         Ok(text) => {

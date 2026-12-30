@@ -91,9 +91,8 @@ fn written(dashboard: &Dashboard) -> String {
 /// The digest of what each dashboard's file in `directory` holds, by its name, of every file
 /// there that is a dashboard's.
 fn on_disk(directory: &Path) -> BTreeMap<String, String> {
-    std::fs::read_dir(directory)
+    lemonfiber_platform::fs::listing(directory)
         .into_iter()
-        .flatten()
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
@@ -101,7 +100,7 @@ fn on_disk(directory: &Path) -> BTreeMap<String, String> {
                 return None;
             }
             let name = path.file_stem()?.to_str()?.to_owned();
-            let text = std::fs::read_to_string(&path).ok()?;
+            let text = lemonfiber_platform::fs::text(&path).ok()?;
             Some((name, sha256(&text)))
         })
         .collect()

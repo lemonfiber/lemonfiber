@@ -115,7 +115,7 @@ pub(super) fn written(
         note: noted(authored(&note), stood_in),
         of,
     };
-    let held = std::fs::read_to_string(&at).ok();
+    let held = lemonfiber_platform::fs::text(&at).ok();
     if taking.check {
         return checked(fixture, held.as_deref(), &recording, unnoted, varying);
     }

@@ -11,7 +11,9 @@ use super::{
 };
 use crate::fs::PERMISSION_BITS;
 
+mod reading;
 mod unpacking;
+pub use reading::{Source, Tree};
 pub use unpacking::Unpacking;
 
 /// Make `path` and every directory missing above it, one at a time from `within` down,
@@ -209,6 +211,12 @@ pub fn unpacked_file(
         .open(&path)
         .and_then(|mut made| made.write_all(contents))
         .map_err(|error| unpacked(root, names, &error.to_string()))
+}
+
+/// Where files that are taken away again are made.
+#[must_use]
+pub fn temporary() -> std::path::PathBuf {
+    std::env::temp_dir()
 }
 
 /// Nothing: the platform names no root.

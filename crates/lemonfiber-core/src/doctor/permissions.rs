@@ -80,9 +80,8 @@ pub fn guarded(paths: &Paths) -> Vec<Guarded> {
         .filter(|entry| entry.secret && entry.accessor != THE_SERVICES_OWN)
         .flat_map(|entry| {
             let at = (entry.at)(paths);
-            let within: Vec<PathBuf> = std::fs::read_dir(&at)
+            let within: Vec<PathBuf> = lemonfiber_platform::fs::listing(&at)
                 .into_iter()
-                .flatten()
                 .flatten()
                 .map(|file| file.path())
                 .filter(|file| file.is_file())

@@ -118,8 +118,7 @@ fn no_such_library(named: &str, held: &[NamedLibrary]) -> crate::error::Problem 
         format!("this media server holds no library called {named}, so nobody was invited"),
         "Libraries are named the way the media server's own screens name them, though \
          not necessarily in the same capitalisation",
-        crate::error::Remedy::new("Name a library the media server holds")
-            .with_detail(there.join(", ")),
+        crate::error::Remedy::new("Name a library the media server holds").with_names(&there),
     )
 }
 

@@ -255,7 +255,7 @@ pub(super) async fn seed_curator(
 
 /// Each root folder and download client of a curator that cannot be asked yet, skipped
 /// for a re-run.
-fn not_yet(
+pub(super) fn not_yet(
     curator: Curator<'_>,
     wanted: &[RootFolder],
     clients: &[DownloadClient],

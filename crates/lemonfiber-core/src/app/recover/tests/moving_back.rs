@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_adapters::Disk;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::super::{carrying_out, undo};
+use super::super::{carrying_out, undo, Reach};
 use crate::error::codes::setup::NOT_MOVED_BACK;
 use crate::journal::{Action, Undo};
 use crate::ports::filesystem::Confined as _;
@@ -39,7 +39,7 @@ fn back(from: &Path, to: &Path) -> Undo {
 
 /// Carry out `undos` against nothing else, answering with the code of a refusal.
 fn refused(dir: &Path, undos: &[Undo]) -> Option<String> {
-    undo(&Disk, undos, &dir.join(".env"), Vec::new())
+    undo(&Disk, undos, &Reach::beside(&dir.join(".env")), Vec::new())
         .err()
         .map(|problem| problem.code.as_str().to_owned())
 }
@@ -48,7 +48,12 @@ fn refused(dir: &Path, undos: &[Undo]) -> Option<String> {
 fn moved_state_is_put_back_where_it_was() {
     let (dir, from, to, _) = moved("plain");
 
-    let carried = carrying_out(&Disk, &[back(&from, &to)], &dir.join(".env"), Vec::new());
+    let carried = carrying_out(
+        &Disk,
+        &[back(&from, &to)],
+        &Reach::beside(&dir.join(".env")),
+        Vec::new(),
+    );
 
     assert!(carried.is_ok_and(|carried| carried.done.len() == 1));
     assert_eq!(
@@ -65,13 +70,23 @@ fn state_standing_at_both_ends_is_left_and_named_and_state_already_gone_is_done(
     let (dir, from, to, _) = moved("both");
     let _ = std::fs::create_dir_all(&from);
 
-    let carried = carrying_out(&Disk, &[back(&from, &to)], &dir.join(".env"), Vec::new());
+    let carried = carrying_out(
+        &Disk,
+        &[back(&from, &to)],
+        &Reach::beside(&dir.join(".env")),
+        Vec::new(),
+    );
 
     assert!(carried.is_ok_and(|carried| carried.still_holding == [from.display().to_string()]));
     assert!(to.join("kept.db").is_file());
 
     let _ = std::fs::remove_dir_all(&to);
-    let carried = carrying_out(&Disk, &[back(&from, &to)], &dir.join(".env"), Vec::new());
+    let carried = carrying_out(
+        &Disk,
+        &[back(&from, &to)],
+        &Reach::beside(&dir.join(".env")),
+        Vec::new(),
+    );
     assert!(carried.is_ok_and(|carried| carried.done.len() == 1));
 }
 
@@ -86,7 +101,12 @@ fn a_copy_of_a_volume_is_kept_as_it_is() {
         },
     };
 
-    let carried = carrying_out(&Disk, &[kept], &dir.join(".env"), Vec::new());
+    let carried = carrying_out(
+        &Disk,
+        &[kept],
+        &Reach::beside(&dir.join(".env")),
+        Vec::new(),
+    );
 
     assert!(carried.is_ok_and(|carried| carried.done.len() == 1));
     assert!(to.join("kept.db").is_file());
@@ -187,7 +207,7 @@ mod links {
         let env = dir.join(".env");
         std::thread::spawn(move || {
             let _ = said.send(
-                undo(&Disk, &undos, &env, Vec::new())
+                undo(&Disk, &undos, &Reach::beside(&env), Vec::new())
                     .err()
                     .map(|problem| problem.code.as_str().to_owned()),
             );

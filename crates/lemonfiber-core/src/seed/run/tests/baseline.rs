@@ -401,18 +401,45 @@ async fn a_reset_passes_over_a_curator_no_client_is_held_for() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A curator whose adapter holds no key cannot be asked, so each connection wanted of it is said
+/// not to have been put back, on a reading and by the reset that answers it.
 #[tokio::test]
-async fn a_reset_skips_a_curator_that_has_not_written_its_key() {
-    // A client is wanted, but the curator's key is not readable — it has not finished
-    // starting — so there is nothing to open and it is passed over rather than reset.
-    let dir = lemonfiber_fixtures::scratch::Scratch::named("reset-noopen");
-    let _ = std::fs::remove_dir_all(&dir);
+async fn a_reset_names_each_connection_of_a_curator_it_cannot_ask() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::unmade("reset-noopen");
     let ctx = reset_ctx(&dir, false, seeding_curated(Vec::new()));
-    assert!(super::super::reset_connections(&ctx, false)
-        .await
-        .0
-        .is_empty());
-    let _ = std::fs::remove_dir_all(&dir);
+    for confirm in [false, true] {
+        let (wirings, ..) = super::super::reset_connections(&ctx, confirm).await;
+        let named = wirings
+            .iter()
+            .find(|wiring| wiring.connection.ends_with("into Sonarr"));
+        let stands = named.and_then(|wiring| crate::app::reset::standing(&wiring.state));
+        assert_eq!(stands, Some("skipped"), "{confirm}: {wirings:?}");
+    }
+}
+
+/// Where the record of what lemonfiber last wrote is there and does not read, nothing tells an
+/// edit from lemonfiber's own value: the record and each connection are said to have failed, the
+/// services are asked nothing, and the record is left as it is.
+#[tokio::test]
+async fn a_reset_over_a_lost_record_names_it_and_every_connection_and_leaves_it_as_it_is() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::unmade("reset-lost");
+    let http = seeding_curated(Vec::new());
+    let ctx = reset_ctx(&dir, true, http.clone());
+    let record = dir.join("baseline.json");
+    assert!(std::fs::write(&record, "{ torn").is_ok());
+    for confirm in [false, true] {
+        let (wirings, ..) = super::super::reset_connections(&ctx, confirm).await;
+        for named in ["the record of what lemonfiber last wrote", "into Sonarr"] {
+            let failed = wirings.iter().any(|wiring| {
+                wiring.connection.ends_with(named)
+                    && matches!(&wiring.state, crate::seed::State::Failed { detail }
+                        if detail.contains("lemonfiber adopt"))
+            });
+            assert!(failed, "{confirm}: {named}: {wirings:?}");
+        }
+    }
+    let kept = std::fs::read_to_string(&record);
+    assert_eq!(kept.ok().as_deref(), Some("{ torn"));
 }
 
 #[tokio::test]

@@ -70,7 +70,7 @@ pub(crate) fn place(ctx: &Ctx) -> Option<PathBuf> {
 /// What is kept, or nothing kept where there is no file or it will not read.
 fn read(ctx: &Ctx) -> Vec<Open> {
     place(ctx)
-        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|path| lemonfiber_platform::fs::text(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }

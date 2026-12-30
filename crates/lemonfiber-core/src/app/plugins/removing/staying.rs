@@ -102,7 +102,7 @@ impl Accounts<'_> {
     /// Put whose everything in `at` is in `held`: false where a file is nobody's here or a
     /// directory could not be read. No link is followed.
     fn walked(&self, at: &Path, held: &mut Held) -> bool {
-        let Some(entries) = std::fs::read_dir(at).ok().and_then(whole) else {
+        let Some(entries) = lemonfiber_platform::fs::listing(at).ok() else {
             return false;
         };
         for entry in entries {
@@ -151,13 +151,6 @@ impl Accounts<'_> {
             .find(|(_, theirs)| path.starts_with(theirs))
             .map(|(name, _)| name.as_str())
     }
-}
-
-/// Every entry of `listing`, or nothing where it broke off before its end.
-pub(super) fn whole<Entry>(
-    listing: impl Iterator<Item = std::io::Result<Entry>>,
-) -> Option<Vec<Entry>> {
-    listing.collect::<std::io::Result<_>>().ok()
 }
 
 /// Whether `path` itself, no link followed, is a directory.

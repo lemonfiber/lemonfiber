@@ -32,7 +32,7 @@ use crate::journal::{kept, scrubbed, store_of, Change, Journal, Seal};
 /// [`store::Failure::Unreadable`] where the file is there and cannot be read, or
 /// holds a line before its last that is not a change.
 pub fn journal_at(path: &Path) -> Result<Journal, store::Failure> {
-    let text = match std::fs::read_to_string(path) {
+    let text = match lemonfiber_platform::fs::text(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => {

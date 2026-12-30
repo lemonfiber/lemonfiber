@@ -74,7 +74,9 @@ impl FileSystem for Disk {
     }
 
     async fn read(&self, path: &Path) -> Option<String> {
-        tokio::fs::read_to_string(path).await.ok()
+        let path = path.to_path_buf();
+        let read = tokio::task::spawn_blocking(move || fs::led_text(path)).await;
+        read.ok()?.ok()
     }
 
     /// The confined read, on a thread that may block: it never waits on a
@@ -273,12 +275,10 @@ async fn emptied_but(path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
 
 /// The path of everything directly in `directory`.
 async fn listed(directory: &Path) -> std::io::Result<Vec<PathBuf>> {
-    let mut entries = tokio::fs::read_dir(directory).await?;
-    let mut listed = Vec::new();
-    while let Some(entry) = entries.next_entry().await? {
-        listed.push(entry.path());
-    }
-    Ok(listed)
+    let directory = directory.to_path_buf();
+    let listed = tokio::task::spawn_blocking(move || fs::listing(directory)).await;
+    let entries = listed.unwrap_or_else(|stopped| Err(std::io::Error::other(stopped)))?;
+    Ok(entries.iter().map(fs::Entry::path).collect())
 }
 
 /// The reading and the removal that [`Eraser::erase`] is.

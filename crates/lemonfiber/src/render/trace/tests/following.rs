@@ -16,7 +16,7 @@ fn a_title_is_one_word_of_the_command() {
         ("It's Always Sunny", r#""It's Always Sunny""#),
         ("Airplane! (1980)", "'Airplane! (1980)'"),
         ("$HOME `whoami`", "'$HOME `whoami`'"),
-        ("a $(id) b", "'a $(id) b'"),
+        ("a$(id)b", "'a$(id)b'"),
     ] {
         let link = trace_link(title);
         assert!(

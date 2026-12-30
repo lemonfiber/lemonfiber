@@ -40,7 +40,7 @@ pub(super) fn judged(
     let holds = crate::settings::holding(ctx);
 
     // What a file holds, for a region: whether it is still the one that was written.
-    let reads = |path: &str| -> Option<String> { std::fs::read_to_string(path).ok() };
+    let reads = |path: &str| -> Option<String> { lemonfiber_platform::fs::text(path).ok() };
 
     // Judged whole before anything is touched. The refusal carries the reason the
     // judgement gave and what to do instead, which for a change nothing here can put

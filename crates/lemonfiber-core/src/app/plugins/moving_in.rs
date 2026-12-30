@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 use lemonfiber_bundled::{Pinned, Stage, PINNED};
 use lemonfiber_manifest::{Manifest, Service};
+use lemonfiber_platform::beneath::Source;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -165,8 +166,13 @@ impl Ran {
     pub fn has_run(&self, service: &str) -> bool {
         self.containers.iter().any(|held| held == service)
             || self.stack.as_deref().is_some_and(|stack| {
-                std::fs::read_dir(crate::plugin::configuration(stack, service))
-                    .is_ok_and(|mut entries| entries.next().is_some())
+                let at = crate::plugin::configuration(stack, service);
+                match Source::at(&at) {
+                    Ok(Source::Directory(tree)) => {
+                        tree.entries().is_ok_and(|entries| !entries.is_empty())
+                    }
+                    _ => false,
+                }
             })
     }
 }

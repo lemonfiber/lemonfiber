@@ -68,8 +68,7 @@ async fn declared(stack: Source) -> Vec<String> {
         }
         Source::External(path) => path,
     };
-    tokio::fs::read_to_string(path.join(SETTINGS_FILE))
-        .await
+    lemonfiber_platform::fs::text(path.join(SETTINGS_FILE))
         .map(|text| {
             EnvFile::parse(&text)
                 .keys()

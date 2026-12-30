@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::app::engine::Containers;
 use crate::app::Ctx;
+use crate::error::Problem;
 use crate::model::{LifecycleReport, SwitchHalf, Switched};
 
 /// Say in `report` that `half` of its switch failed, and what runs now as the engine answers.
@@ -14,6 +15,49 @@ pub(super) async fn left(ctx: &Ctx, report: &mut LifecycleReport, half: SwitchHa
         .switched
         .take()
         .map(|switched| failed(switched, half, running.as_ref()));
+}
+
+/// `problem`, which ended `half` of the switch `report` is of with no report, saying what the
+/// switch had moved by then as the engine answers.
+pub(super) async fn ended(
+    ctx: &Ctx,
+    mut problem: Box<Problem>,
+    report: &LifecycleReport,
+    half: SwitchHalf,
+) -> Box<Problem> {
+    let now = Containers::read(ctx).await;
+    let running = (!now.unread()).then(|| now.living());
+    let switched = report.switched.clone().unwrap_or_default();
+    let moved = said(&failed(switched, half, running.as_ref()));
+    if !moved.is_empty() {
+        problem.meaning = format!("{} {moved}", problem.meaning);
+    }
+    problem
+}
+
+/// What `switched`, one half of which failed, moved and did not, in sentences; nothing where it
+/// moved nothing and was to start nothing.
+fn said(switched: &Switched) -> String {
+    let named = |begins: &str, services: &[String]| {
+        (!services.is_empty()).then(|| format!("{begins}: {}.", services.join(", ")))
+    };
+    [
+        named("The switch had stopped", &switched.stopped),
+        named("Still running", &switched.still_running),
+        named("Running of what it was to start", &switched.started),
+        named(
+            "Not started, or not running any more",
+            &switched.not_started,
+        ),
+        named(
+            "The engine does not say what runs of these",
+            &switched.unread,
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" ")
 }
 
 /// `switched` as it stands once `half` of it failed, with each service of `running` up, or

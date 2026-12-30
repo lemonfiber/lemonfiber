@@ -57,7 +57,9 @@ pub(crate) fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, Str
 
 /// What the file kept at `at` holds.
 fn read<T: serde::de::DeserializeOwned>(at: &Path) -> std::io::Result<T> {
-    Ok(serde_json::from_slice(&std::fs::read(at)?)?)
+    Ok(serde_json::from_slice(&lemonfiber_platform::fs::bytes(
+        at,
+    )?)?)
 }
 
 /// What is kept of the secrets file at `file`, about to be written with `variables`: what it
@@ -73,7 +75,7 @@ pub(crate) fn of(file: &Path, variables: &[Variable]) -> std::io::Result<Vec<u8>
     } else {
         Before {
             wrote: BTreeSet::new(),
-            held: std::fs::read_to_string(file)?,
+            held: lemonfiber_platform::fs::text(file)?,
         }
     };
     let writes = variables.iter().map(|variable| variable.name.clone());
@@ -200,7 +202,10 @@ pub(crate) fn swept(ctx: &Ctx) {
             _ => None,
         })
         .collect();
-    for kept in std::fs::read_dir(files).into_iter().flatten().flatten() {
+    for kept in lemonfiber_platform::fs::listing(files)
+        .into_iter()
+        .flatten()
+    {
         let at = kept.path();
         let ours = named(&at, HELD) || named(&at, INSTALLING);
         if ours && !standing.contains(at.display().to_string().as_str()) {

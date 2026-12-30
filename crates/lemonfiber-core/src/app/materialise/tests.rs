@@ -135,8 +135,9 @@ fn a_reset_reverts_an_edited_file_to_lemonfibers_and_names_it() {
     let edited = "services:\n  sonarr:\n    image: my-own-sonarr\n";
     let _ = std::fs::write(into.join("compose.yaml"), edited);
 
-    let (_, reverted) = reset_stack(&DISK, source, Some(&into), Some(&record), &[])
-        .unwrap_or((PathBuf::new(), Vec::new()));
+    let reverted = reset_stack(&DISK, source, Some(&into), Some(&record), &[])
+        .unwrap_or_default()
+        .edits;
     assert_eq!(reverted.len(), 1, "the reverted edit is named");
     assert!(reverted
         .first()
@@ -161,15 +162,16 @@ fn a_preview_names_the_reverts_but_writes_nothing() {
     let edited = "services:\n  sonarr:\n    image: my-own-sonarr\n";
     let _ = std::fs::write(into.join("compose.yaml"), edited);
 
-    let pending =
-        pending_reverts(&DISK, source, Some(&into), Some(&record), &[]).unwrap_or_default();
+    let pending = pending_reverts(&DISK, source, Some(&into), Some(&record), &[])
+        .unwrap_or_default()
+        .edits;
     assert_eq!(pending.len(), 1, "the edit that would be reverted is named");
     // The preview touched nothing: the operator's edit is still there.
     assert_eq!(read(&into.join("compose.yaml")), edited);
 }
 
-/// A preview of a stack never written names nothing to revert and writes nothing:
-/// every file is one lemonfiber would write, and a preview only looks.
+/// A preview of a stack never written names nothing to revert, every file as one a reset would
+/// write, and writes nothing.
 #[test]
 fn a_preview_of_a_stack_never_written_writes_nothing() {
     let (into, record) = scratch("unwritten-preview");
@@ -178,9 +180,14 @@ fn a_preview_of_a_stack_never_written_writes_nothing() {
     let pending =
         pending_reverts(&DISK, source, Some(&into), Some(&record), &[]).unwrap_or_default();
 
-    assert!(pending.is_empty(), "{pending:?}");
+    assert!(pending.edits.is_empty(), "{pending:?}");
+    assert!(pending.writes.contains(&into.join("compose.yaml")));
     assert!(!into.join("compose.yaml").exists(), "nothing was written");
     assert!(!record.exists(), "nothing was recorded");
+    let done = reset_stack(&DISK, source, Some(&into), Some(&record), &[]).unwrap_or_default();
+    assert_eq!(done, pending);
+    let after = pending_reverts(&DISK, source, Some(&into), Some(&record), &[]);
+    assert_eq!(after.ok(), Some(super::Reverting::default()));
 }
 
 #[test]
@@ -294,8 +301,9 @@ fn a_reset_does_not_revert_a_file_the_operator_declared_unmanaged() {
     let mine = "services:\n  sonarr:\n    image: an-image-of-my-own\n";
     let _ = std::fs::write(into.join("compose.yaml"), mine);
 
-    let (_, reverted) = reset_stack(&DISK, source, Some(&into), Some(&record), &theirs)
-        .unwrap_or((PathBuf::new(), Vec::new()));
+    let reverted = reset_stack(&DISK, source, Some(&into), Some(&record), &theirs)
+        .unwrap_or_default()
+        .edits;
 
     assert_eq!(
         read(&into.join("compose.yaml")),

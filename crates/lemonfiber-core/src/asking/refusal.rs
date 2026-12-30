@@ -100,7 +100,7 @@ pub(crate) fn nobody_called(named: &str, household: &[String]) -> Problem {
         format!("nobody in this household goes by {named}, so nothing was changed"),
         "A limit is set on somebody the media server holds an account for, matched the \
          way you would say their name rather than exactly",
-        Remedy::new("Name somebody who is here").with_detail(household.join(", ")),
+        Remedy::new("Name somebody who is here").with_names(household),
     )
 }
 

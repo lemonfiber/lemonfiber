@@ -672,7 +672,7 @@ fn a_grant_given_back_that_is_already_held_is_left_as_it_stands() {
     let carried = crate::app::recover::carrying_out(
         &lemonfiber_adapters::Disk,
         &[regrant],
-        &machine.env,
+        &crate::app::recover::Reach::beside(&machine.env),
         Vec::new(),
     );
 

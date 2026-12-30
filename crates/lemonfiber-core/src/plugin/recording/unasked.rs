@@ -39,10 +39,10 @@ pub(super) fn taken(root: &Path, taken: &[Taken], taking: &Retaking) -> Vec<Take
 
 /// Each recording beneath `under`, relative to `root`, into `found`, through no link.
 fn held(root: &Path, under: &str, found: &mut Vec<String>) {
-    let Ok(entries) = std::fs::read_dir(root.join(under)) else {
+    let Ok(entries) = lemonfiber_platform::fs::listing(root.join(under)) else {
         return;
     };
-    for entry in entries.flatten() {
+    for entry in entries {
         let kind = entry.file_type().ok();
         let name = entry.file_name().to_string_lossy().into_owned();
         let at = format!("{under}/{name}");

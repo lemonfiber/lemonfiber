@@ -93,9 +93,8 @@ pub(crate) fn still_there(directory: &Path) -> Vec<PathBuf> {
         };
         if kind.is_dir() {
             pending.extend(
-                std::fs::read_dir(&here)
+                lemonfiber_platform::fs::listing(&here)
                     .into_iter()
-                    .flatten()
                     .flatten()
                     .map(|entry| entry.path()),
             );

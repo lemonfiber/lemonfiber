@@ -65,16 +65,10 @@ pub(crate) fn tree(
 
 /// Every entry of `dir`, with what it is at its own name, never through a link.
 fn listed(dir: &Path) -> std::io::Result<Vec<(PathBuf, std::fs::Metadata)>> {
-    std::fs::read_dir(dir).and_then(|entries| {
-        entries
-            .map(|entry| {
-                entry.and_then(|entry| {
-                    let at = entry.path();
-                    std::fs::symlink_metadata(&at).map(|kind| (at, kind))
-                })
-            })
-            .collect()
-    })
+    fs::listing(dir)?
+        .into_iter()
+        .map(|entry| entry.metadata().map(|kind| (entry.path(), kind)))
+        .collect()
 }
 
 /// Refuse where a directory or a file a container is handed does not lie where throwaway
@@ -85,7 +79,7 @@ pub(crate) fn unlinked<'a>(sources: impl IntoIterator<Item = &'a Path>) -> Resul
 
 /// Refuse `source` as [`unlinked`] refuses one of its sources.
 fn handed(source: &Path) -> Result<(), String> {
-    let temp = std::env::temp_dir();
+    let temp = lemonfiber_platform::beneath::temporary();
     if !source.starts_with(&temp) {
         return Err(format!(
             "{} does not lie where lemonfiber makes its throwaway copies, so no container was \
@@ -182,7 +176,7 @@ pub(super) fn read(
     refusals: &Refusals,
 ) -> Result<Vec<u8>, String> {
     use std::io::Read as _;
-    let read = unfollowed(at).and_then(|file| {
+    let read = fs::reading_itself(at).and_then(|file| {
         let kinds = file.metadata().and_then(|kind| {
             std::fs::canonicalize(top).and_then(|inside| {
                 std::fs::canonicalize(at).map(|resolved| {
@@ -235,12 +229,6 @@ pub(crate) fn sourced(root: &Path, file: &str, path: &str, most: u64) -> Result<
         Ok(_) => {}
     }
     read(&at, root, file, most, &RECORDED)
-}
-
-/// `at`, opened for reading, refusing a link at its name and refusing to wait where the
-/// platform has flags for either.
-fn unfollowed(at: &Path) -> std::io::Result<std::fs::File> {
-    fs::unfollowed_unwaiting(std::fs::File::options().read(true)).open(at)
 }
 
 /// Why the starting files could not be read.

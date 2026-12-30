@@ -100,16 +100,10 @@ pub fn owner_only(options: &mut OpenOptions) -> &mut OpenOptions {
     made_as(options, OWNER_FILE)
 }
 
-/// `options` refusing to open through a link at the last name of the path, and
-/// unchanged where the platform has no flag for it.
-pub fn unfollowed(options: &mut OpenOptions) -> &mut OpenOptions {
-    flagged(options, false)
-}
-
 /// `options` refusing to open through a link at the last name of the path and refusing
 /// to wait on a pipe put there, and unchanged where the platform has no flag for either.
 pub fn unfollowed_unwaiting(options: &mut OpenOptions) -> &mut OpenOptions {
-    flagged(options, true)
+    flagged(options)
 }
 
 /// Whether the file `file` holds is the one `path` names, through any link on the way.
@@ -130,14 +124,13 @@ fn made_as(options: &mut OpenOptions, _mode: u32) -> &mut OpenOptions {
 }
 
 #[cfg(unix)]
-fn flagged(options: &mut OpenOptions, unwaiting: bool) -> &mut OpenOptions {
+fn flagged(options: &mut OpenOptions) -> &mut OpenOptions {
     use std::os::unix::fs::OpenOptionsExt as _;
-    let waiting = if unwaiting { libc::O_NONBLOCK } else { 0 };
-    options.custom_flags(libc::O_NOFOLLOW | waiting)
+    options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
 }
 
 #[cfg(not(unix))]
-fn flagged(options: &mut OpenOptions, _unwaiting: bool) -> &mut OpenOptions {
+fn flagged(options: &mut OpenOptions) -> &mut OpenOptions {
     options
 }
 
@@ -523,9 +516,11 @@ pub fn plain_files(root: &Path, left_out: fn(&OsStr) -> bool) -> io::Result<Vec<
     Ok(files)
 }
 
+mod reading;
 mod roots;
 pub(crate) mod settled;
 mod taking;
+pub use reading::{bytes, led, led_text, listing, reading, reading_itself, text, Entry};
 pub use roots::{left_by_root, Left, Looked};
 pub use settled::{beneath_a_root, settle_root, vanished};
 pub use taking::{hand_over, remove_directory, remove_file, remove_whole, renamed};

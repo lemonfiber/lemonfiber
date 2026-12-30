@@ -252,7 +252,7 @@ fn missing(container: &Container, one: &Wanted) -> bool {
 fn read(ctx: &Ctx) -> BTreeMap<String, Wanted> {
     super::directory(ctx)
         .and_then(|directory| {
-            let text = std::fs::read_to_string(directory.join(crate::project::FILE)).ok()?;
+            let text = lemonfiber_platform::fs::text(directory.join(crate::project::FILE)).ok()?;
             Some(wanted(
                 &text,
                 &overlays(ctx),
@@ -295,7 +295,7 @@ fn with_insiders(
 /// project is written.
 fn written(ctx: &Ctx) -> Option<(String, BTreeMap<String, Wanted>, Option<String>)> {
     let directory = super::directory(ctx)?;
-    let text = std::fs::read_to_string(directory.join(crate::project::FILE)).ok()?;
+    let text = lemonfiber_platform::fs::text(directory.join(crate::project::FILE)).ok()?;
     let (wanted, unlabelled) = match wanted_labelled(ctx, &directory, &text) {
         Ok(wanted) => (wanted, None),
         Err((wanted, why)) => (wanted, Some(why)),
@@ -392,7 +392,7 @@ pub(crate) fn overlays(ctx: &Ctx) -> Vec<String> {
     ctx.settings
         .overlays
         .iter()
-        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .filter_map(|path| lemonfiber_platform::fs::led_text(path).ok())
         .collect()
 }
 
@@ -426,7 +426,7 @@ fn wanted(
             let files: String = one
                 .secrets_files
                 .iter()
-                .map(|file| std::fs::read_to_string(directory.join(file)).unwrap_or_default())
+                .map(|file| lemonfiber_platform::fs::text(directory.join(file)).unwrap_or_default())
                 .collect();
             (service.as_str(), one.entries.concat() + &files)
         })

@@ -44,7 +44,7 @@ pub enum Unnamed {
 /// minted or written down.
 pub fn kept_or_minted(directory: &Path, random: &dyn Random) -> Result<String, Unnamed> {
     let path = directory.join(FILE);
-    if let Ok(written) = std::fs::read_to_string(&path) {
+    if let Ok(written) = lemonfiber_platform::fs::text(&path) {
         let kept = written.trim();
         return if is_one(kept) {
             Ok(kept.to_owned())

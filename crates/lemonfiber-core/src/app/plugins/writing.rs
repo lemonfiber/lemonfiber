@@ -355,7 +355,10 @@ pub(crate) async fn networked(
 /// Where a file holds something other than what was read, or is gone.
 pub(crate) fn unmoved(overwrites: &[Overwrite], refusing: Refusing) -> Result<(), Box<Problem>> {
     match overwrites.iter().find(|overwrite| {
-        std::fs::read_to_string(&overwrite.path).ok().as_deref() != Some(&overwrite.previous)
+        lemonfiber_platform::fs::text(&overwrite.path)
+            .ok()
+            .as_deref()
+            != Some(&overwrite.previous)
     }) {
         Some(moved) => Err(Box::new(moved_since(&moved.path, refusing))),
         None => Ok(()),

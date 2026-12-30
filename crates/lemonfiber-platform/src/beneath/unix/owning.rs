@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::os::unix::fs::MetadataExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
@@ -99,6 +99,21 @@ fn vouched(held: &OwnedFd, record: &Path) -> bool {
             .contains(&found)
     });
     made || roots_alone(record)
+}
+
+/// Where files that are taken away again are made: the system's directory for them, and for
+/// root `/tmp` where somebody else could change what that one leads to.
+#[must_use]
+pub fn temporary() -> PathBuf {
+    kept_from_others(std::env::temp_dir(), geteuid().is_root())
+}
+
+/// `named`, or `/tmp` where `root` asks and somebody else could change what it leads to.
+fn kept_from_others(named: PathBuf, root: bool) -> PathBuf {
+    if root && !roots_alone(&named) {
+        return PathBuf::from("/tmp");
+    }
+    named
 }
 
 /// Whether nobody but root can change the file `record` or put another in its place, where it is

@@ -53,7 +53,7 @@ pub(crate) fn load_baseline(ctx: &Ctx) -> Loaded {
 /// The baseline kept at `path`, as [`load_baseline`] reads it, and the text it was read
 /// from where it was formed.
 pub(super) fn read_at(path: &std::path::Path) -> (Loaded, Option<String>) {
-    match std::fs::read_to_string(path) {
+    match lemonfiber_platform::fs::text(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Loaded::Fresh, None),
         Err(_) => (Loaded::Lost, None),
         Ok(text) => match serde_json::from_str(&text) {

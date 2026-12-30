@@ -77,11 +77,11 @@ fn a_mark_read_without_its_detail_says_how_the_service_stands_and_nothing_more()
 #[test]
 fn a_services_id_is_one_word_of_the_command_that_stops_it() {
     let said = super::marked(&[Mark {
-        service: "a $(id) b".to_owned(),
+        service: "a$(id)b".to_owned(),
         stands: Stands::Running { because: None },
         proofs: None,
     }])
     .text();
-    let typed = "lemonfiber down --service 'a $(id) b'".to_owned();
+    let typed = "lemonfiber down --service 'a$(id)b'".to_owned();
     assert!(said.contains(&format!("stop it with {typed}")), "{said}");
 }

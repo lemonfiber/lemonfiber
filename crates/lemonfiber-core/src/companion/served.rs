@@ -68,7 +68,7 @@ fn unwritten(why: Failure) -> String {
 /// written is not this record.
 #[must_use]
 pub fn last(directory: &Path) -> Option<Served> {
-    let text = std::fs::read_to_string(directory.join(FILE)).ok()?;
+    let text = lemonfiber_platform::fs::text(directory.join(FILE)).ok()?;
     serde_json::from_str(&text).ok()
 }
 

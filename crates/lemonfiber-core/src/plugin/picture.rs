@@ -11,6 +11,7 @@ use std::ops::RangeInclusive;
 use std::path::Path;
 
 use lemonfiber_manifest::container::{is_picture, PICTURES};
+use lemonfiber_platform::fs::Entry;
 use lemonfiber_plugin::{Manifest, Violation};
 
 use super::first_party::FirstParty;
@@ -114,11 +115,9 @@ pub(crate) fn shipped(
             "is shipped by a plugin the bundle pins, whose pictures the bundle carries",
         ));
     }
-    let mut entries: Vec<std::fs::DirEntry> =
-        std::fs::read_dir(&top)
-            .and_then(Iterator::collect)
-            .map_err(|why| whole(&format!("is no directory that can be read: {why}")))?;
-    entries.sort_by_key(std::fs::DirEntry::file_name);
+    let mut entries = lemonfiber_platform::fs::listing(&top)
+        .map_err(|why| whole(&format!("is no directory that can be read: {why}")))?;
+    entries.sort_by_key(Entry::file_name);
     let mut found = Vec::new();
     let mut violations = Vec::new();
     for entry in entries {
@@ -158,11 +157,7 @@ pub(crate) fn is_pinned(id: &str, pinned: &[FirstParty]) -> bool {
 
 /// The bytes of `entry` in the plugin's source at `source`, judged a picture; or why they
 /// are none.
-fn read(
-    entry: &std::fs::DirEntry,
-    source: &Path,
-    confined: &dyn Confined,
-) -> Result<Vec<u8>, String> {
+fn read(entry: &Entry, source: &Path, confined: &dyn Confined) -> Result<Vec<u8>, String> {
     let heavy = entry
         .metadata()
         .is_ok_and(|held| held.is_file() && held.len() > MOST_BYTES as u64);

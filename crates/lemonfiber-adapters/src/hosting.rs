@@ -65,7 +65,7 @@ fn names(
     before: &str,
     after: &str,
 ) -> Result<Vec<String>, Failure> {
-    let entries = match std::fs::read_dir(directory) {
+    let entries = match lemonfiber_platform::fs::listing(directory) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => {
@@ -76,7 +76,7 @@ fn names(
         }
     };
     let mut names: Vec<String> = entries
-        .flatten()
+        .into_iter()
         .filter_map(|entry| {
             let file = entry.file_name().to_string_lossy().into_owned();
             let name = file.strip_prefix(before)?.strip_suffix(after)?;
@@ -103,7 +103,7 @@ fn put(at: &Path, text: &str) -> Result<(), Failure> {
 
 /// The definition as it stands, or nothing where none is installed.
 fn definition(at: &Path) -> Option<String> {
-    std::fs::read_to_string(at).ok()
+    lemonfiber_platform::fs::text(at).ok()
 }
 
 /// Take the definition away, reporting a refusal to remove it as the failure it is.

@@ -103,7 +103,7 @@ impl Throwaway {
     /// where it is declared minted, as its stand-in where it declares one, and empty where
     /// it is declared neither, as the running stack gives it none.
     pub(crate) fn of(starting: Option<Starting<'_>>, random: &dyn Random) -> Result<Self, String> {
-        Self::beneath(&std::env::temp_dir(), starting, random)
+        Self::beneath(&lemonfiber_platform::beneath::temporary(), starting, random)
     }
 
     /// The same for a recording, each file `replaced` names by its path among them written
@@ -114,7 +114,7 @@ impl Throwaway {
         random: &dyn Random,
     ) -> Result<Self, String> {
         Self::holding(
-            &std::env::temp_dir(),
+            &lemonfiber_platform::beneath::temporary(),
             replacing(starting, replaced)?,
             Some(starting),
             random,
@@ -132,7 +132,7 @@ impl Throwaway {
         beside: &Self,
     ) -> Result<Self, String> {
         Self::holding(
-            &std::env::temp_dir(),
+            &lemonfiber_platform::beneath::temporary(),
             replacing(starting, replaced)?,
             Some(starting),
             random,

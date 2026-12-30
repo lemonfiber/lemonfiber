@@ -159,6 +159,17 @@ impl Remedy {
         self
     }
 
+    /// Point the remedy at `names`, what somebody or something here goes by, which are read and
+    /// never run: whoever chose one may have called it anything.
+    #[must_use]
+    pub fn with_names<Name: AsRef<str>>(self, names: &[Name]) -> Self {
+        let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+        Self {
+            by_hand: true,
+            ..self.with_detail(names.join(", "))
+        }
+    }
+
     /// Point the remedy at what a plugin wrote, which is text to read whatever it looks like.
     #[must_use]
     pub fn with_a_plugins_detail(self, detail: &str) -> Self {

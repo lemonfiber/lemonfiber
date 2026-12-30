@@ -90,9 +90,8 @@ fn only(left: Backups, listed: Stored) -> Stored {
 fn services(paths: &Paths) -> Vec<Service> {
     let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for tree in [CONFIGURATION_TREE, MOUNT_TREE] {
-        for entry in std::fs::read_dir(paths.stack().join(tree))
+        for entry in lemonfiber_platform::fs::listing(paths.stack().join(tree))
             .into_iter()
-            .flatten()
             .flatten()
         {
             found

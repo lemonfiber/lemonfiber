@@ -87,7 +87,7 @@ pub struct Shown {
 ///
 /// Returns [`Failure`] when a file exists and cannot be read.
 pub fn read(path: &Path) -> Result<EnvFile, Failure> {
-    match std::fs::read_to_string(path) {
+    match lemonfiber_platform::fs::text(path) {
         Ok(text) => Ok(EnvFile::parse(&text)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(EnvFile::default()),
         Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {

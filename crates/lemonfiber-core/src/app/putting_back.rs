@@ -396,7 +396,7 @@ async fn put_back(
     let carried = super::recover::carrying_out(
         ctx.seams.confined.as_ref(),
         &left,
-        &paths.env_file(),
+        &super::recover::Reach::of(paths).with_project(super::project::directory(ctx)),
         Vec::new(),
     )?;
     let readers = super::recover::reheld(ctx, &carried, leaving)?;

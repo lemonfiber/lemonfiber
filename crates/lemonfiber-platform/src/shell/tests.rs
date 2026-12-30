@@ -109,6 +109,22 @@ fn a_windows_line_is_safe_in_both_of_its_shells() {
     assert_eq!(typed("100% legal", WINDOWS), UNTYPED);
 }
 
+/// Single quotes mean nothing to the command prompt, which ends a word at a space inside them
+/// all the same: a name holding what only they would keep as text, and a letter that ends a
+/// word, is left for whoever types the line, so that no name adds a flag of its own.
+#[test]
+fn no_name_adds_a_flag_where_the_command_prompt_may_read_it() {
+    let torrent = r"x --config-dir=C:\evil$";
+    for shells in [WINDOWS, ANY] {
+        for name in [torrent, "a $(id)", "a`b,c", "a$b;c", "a$b=c", "=$b"] {
+            assert_eq!(typed(name, shells), UNTYPED, "{name}");
+        }
+        let line = offer(&["lemonfiber", "stop-seeding", torrent], shells);
+        assert_eq!((line.line, line.by_hand), (None, vec![torrent.to_owned()]));
+    }
+    assert_eq!(typed(torrent, &[Shell::PowerShell]), format!("'{torrent}'"));
+}
+
 /// A line whose reader is not known holds only what every shell reads alike.
 #[test]
 fn a_line_for_an_unknown_machine_is_safe_in_every_shell() {
@@ -219,6 +235,19 @@ fn a_control_key_is_never_part_of_a_line() {
     }
 }
 
+/// A path that holds what is no text is shown with a mark in its place, and what is shown is
+/// the name of something else, so it is never part of a line.
+#[test]
+fn a_path_that_is_no_text_is_never_part_of_a_line() {
+    let shown = "/srv/odd\u{fffd}";
+    for shells in [POSIX, WINDOWS, ANY] {
+        assert_eq!(typed(shown, shells), UNTYPED);
+    }
+    let offered = offer(&["chmod", "go-rwx", shown], POSIX);
+    assert_eq!(offered.line, None);
+    assert!(is_by_hand(&offered.said()));
+}
+
 /// `PowerShell` ends a word at a curly single quote as at a straight one, and reads a curly
 /// double quote as a straight one.
 #[test]
@@ -229,7 +258,7 @@ fn a_curly_quote_ends_no_word_for_powershell() {
             format!("'a{quote}{quote}b'")
         );
     }
-    assert_eq!(typed("\u{201d};id", WINDOWS), "'\u{201d};id'");
+    assert_eq!(typed("\u{201d}id", WINDOWS), "'\u{201d}id'");
 }
 
 /// Between single quotes `fish` reads a backslash, so it stands outside them.
@@ -293,7 +322,7 @@ fn what_the_run_settled_is_what_a_line_is_written_for() {
     settle(false);
     let settled = at(crate::host::HOST_OS, Some(true));
     assert_eq!(reading(), settled);
-    for said in ["tv", "two words", "a $(id)", "a;id", "a | b", ""] {
+    for said in ["tv", "two words", "a$(id)", "a;id", "a | b", ""] {
         assert_eq!(word(said), typed(said, settled));
         assert_eq!(here(&["run", said]), format!("run {}", word(said)));
         assert_eq!(

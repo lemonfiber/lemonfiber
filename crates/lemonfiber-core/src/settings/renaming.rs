@@ -166,7 +166,7 @@ fn numbered(
 /// is kept under now, journalled so undoing it writes the earlier record back.
 fn regranted(ctx: &Ctx, env: &std::path::Path, pairs: &[(String, String)]) -> Result<(), Failure> {
     let at = env.with_file_name(crate::config::paths::PLUGINS);
-    let Ok(previous) = std::fs::read_to_string(&at) else {
+    let Ok(previous) = lemonfiber_platform::fs::text(&at) else {
         return Ok(());
     };
     let Ok(mut register) = crate::plugin::Register::parse(&previous) else {

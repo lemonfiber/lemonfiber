@@ -7,6 +7,7 @@
 
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::os::unix::ffi::OsStringExt as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -21,7 +22,7 @@ use rustix::process::geteuid;
 use super::super::unguessed;
 use super::owning::{inherited, noted, ROOT};
 use super::permitted;
-use crate::fs::settled::{belongs, way_to, Beneath};
+use crate::fs::settled::{belongs, link_towards, unfollowed, way_to, Beneath};
 
 /// The most links followed on one way.
 const MOST_LINKS: usize = 40;
@@ -91,7 +92,7 @@ fn arrived(way: &Beneath, making: Option<u32>) -> rustix::io::Result<OwnedFd> {
 /// The directory `at`, a whole path, reached from the top, a link followed only where
 /// `trusting` says so and [`trusted`] agrees.
 fn walked(at: &Path, making: Option<u32>, trusting: bool) -> rustix::io::Result<OwnedFd> {
-    let way = Way::gone(at, making, trusting)?;
+    let way = Way::gone(at, making, trusting, false)?;
     if way.left.is_empty() {
         Ok(way.here)
     } else {
@@ -102,7 +103,7 @@ fn walked(at: &Path, making: Option<u32>, trusting: bool) -> rustix::io::Result<
 /// Where `at`, a whole path, is, as far as it is there: each link on the way that root may
 /// follow followed, and the way to it said with none.
 pub(crate) fn led(at: &Path) -> rustix::io::Result<PathBuf> {
-    let way = Way::gone(at, None, true)?;
+    let way = Way::gone(at, None, true, false)?;
     if way.left.iter().any(|name| name == "..") {
         return Err(Errno::INVAL);
     }
@@ -115,22 +116,34 @@ pub(crate) fn led(at: &Path) -> rustix::io::Result<PathBuf> {
 }
 
 /// How far a walk from the top came.
-struct Way {
+pub(super) struct Way {
     /// The directory it stands in.
-    here: OwnedFd,
+    pub(super) here: OwnedFd,
     /// The names that lead there, none a link.
     gone: Vec<OsString>,
-    /// The names it did not go, the first of them not there.
-    left: VecDeque<OsString>,
+    /// The names it did not go, the first of them not there, or no directory.
+    pub(super) left: VecDeque<OsString>,
 }
 
 impl Way {
+    /// `at`, a whole path, gone from the top as root is led, as far as it is there: up to its
+    /// last name where a file stands at it.
+    pub(super) fn ended(at: &Path) -> rustix::io::Result<Self> {
+        Self::gone(at, None, true, true)
+    }
+
     /// `at` gone from the top, each directory missing on it made with the mode `making` names;
     /// where it names none, as far as the way is there.
     ///
     /// Once a link of somebody else's than root was followed, every directory after it is held
     /// to being root's or theirs, and the last one, and one another is made in, to being theirs.
-    fn gone(at: &Path, making: Option<u32>, trusting: bool) -> rustix::io::Result<Self> {
+    /// Where `ending` says so, the last name may be of no directory, and is left.
+    fn gone(
+        at: &Path,
+        making: Option<u32>,
+        trusting: bool,
+        ending: bool,
+    ) -> rustix::io::Result<Self> {
         let mut left = names(at);
         if making.is_some() && left.iter().any(|name| name == "..") {
             return Err(Errno::INVAL);
@@ -160,6 +173,10 @@ impl Way {
                     left.push_front(name);
                     break;
                 }
+                Err(Errno::NOTDIR) if ending && left.is_empty() && !is_link(&here, &name)? => {
+                    left.push_front(name);
+                    break;
+                }
                 Err(Errno::LOOP | Errno::NOTDIR) if trusting && links < MOST_LINKS => {
                     let (to, whose) = trusted(&here, &name)?;
                     if whose != ROOT && led_by.is_some_and(|by| by != whose) {
@@ -179,6 +196,29 @@ impl Way {
         }
         held_to(&here, led_by, false)?;
         Ok(Self { here, gone, left })
+    }
+}
+
+/// Whether a link stands at `name` in the directory `here`.
+fn is_link(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<bool> {
+    let found = statat(here, name, AtFlags::SYMLINK_NOFOLLOW)?;
+    Ok(FileType::from_raw_mode(found.st_mode) == FileType::Symlink)
+}
+
+/// `error`, met on the way to `at`, naming the link that stands there where one is why.
+pub(super) fn met(at: &Path, error: Errno) -> io::Error {
+    naming(at, error, unfollowed)
+}
+
+/// The same, `said` of that link.
+pub(super) fn naming(at: &Path, error: Errno, said: fn(&Path) -> String) -> io::Error {
+    let plain = io::Error::from(error);
+    if !matches!(error, Errno::LOOP | Errno::NOTDIR) {
+        return plain;
+    }
+    match link_towards(at) {
+        Some(link) => io::Error::new(plain.kind(), said(&link)),
+        None => plain,
     }
 }
 

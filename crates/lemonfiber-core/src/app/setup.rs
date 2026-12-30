@@ -99,7 +99,7 @@ pub(crate) fn set_up(saved: Option<&Progress>, paths: &Paths) -> SetUp {
 /// not a fault: a fresh machine has none, and a torn one is better begun again.
 #[must_use]
 pub fn progress_at(path: &Path) -> Option<Progress> {
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = lemonfiber_platform::fs::text(path).ok()?;
     serde_json::from_str(&text).ok()
 }
 
@@ -171,15 +171,16 @@ pub(crate) fn recovered(
     let paths = applying.paths;
     let journal = crate::app::recover::journal_at(&paths.journal())
         .map_err(|failure| Box::new(failure.problem()))?;
-    let env = paths.env_file();
+    let reach =
+        crate::app::recover::Reach::of(paths).with_data(wizard.answers().data_location.clone());
     match Recovery::of(&journal).resolve(choice) {
         Resolution::Resume => resume(wizard, applying),
         Resolution::RollBack(undos) => {
-            crate::app::recover::undo(applying.confined, &undos, &env, Vec::new())?;
+            crate::app::recover::undo(applying.confined, &undos, &reach, Vec::new())?;
             resume(wizard, applying)
         }
         Resolution::StartOver(undos) => {
-            crate::app::recover::undo(applying.confined, &undos, &env, Vec::new())?;
+            crate::app::recover::undo(applying.confined, &undos, &reach, Vec::new())?;
             clear_progress(paths);
             let _ = lemonfiber_platform::fs::remove_file(paths.journal());
             Ok(())

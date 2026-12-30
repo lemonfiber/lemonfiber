@@ -318,7 +318,7 @@ impl Kept {
     ///
     /// [`Unkept::Unreadable`] where a file is there and is not keys.
     pub fn at(path: &Path) -> Result<Self, Unkept> {
-        match std::fs::read_to_string(path) {
+        match lemonfiber_platform::fs::text(path) {
             Ok(text) => {
                 serde_json::from_str(&text).map_err(|_| Unkept::Unreadable(path.to_path_buf()))
             }
@@ -411,7 +411,7 @@ impl Used {
     /// used rather than that it has.
     #[must_use]
     pub fn at(path: &Path) -> Self {
-        std::fs::read_to_string(path)
+        lemonfiber_platform::fs::text(path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()

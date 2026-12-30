@@ -13,7 +13,7 @@
 //! because the manifest is read from the same untrusted archive and cannot vouch
 //! for the bytes beside it.
 
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,6 +26,8 @@ use lemonfiber_core::archive::{Archive, Fault, Found, Reader, Ready, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::instant::Instant;
+use lemonfiber_platform::beneath::{Kind, Source, Tree};
+use lemonfiber_platform::fs;
 
 /// Where the manifest rides inside the archive.
 const MANIFEST: &str = "manifest.json";
@@ -48,7 +50,7 @@ const LEVEL: Compression = Compression::fast();
 mod unpack;
 
 use unpack::{
-    aside_of, beneath, fault, free_bytes, holds, left_aside, something, stage, stagings, unwritten,
+    aside_of, fault, free_bytes, holds, left_aside, sized, something, stage, stagings, unwritten,
     write_staging, Area,
 };
 
@@ -105,47 +107,46 @@ fn atomically(
 /// apart from what `left_out` names.
 ///
 /// Written out rather than handed to `append_dir_all`, which follows a link to what it
-/// points at. A link is left out altogether rather than kept as a link: a restore
-/// refuses one, and a link is not something lemonfiber wrote. So is anything that is
+/// points at, and gone through by the handle of each directory, so that one swapped for a link
+/// meanwhile is not gone into. A link is left out altogether rather than kept as a link: a
+/// restore refuses one, and a link is not something lemonfiber wrote. So is anything that is
 /// neither a file nor a directory, which no service keeps its configuration in.
 fn walked(
     builder: &mut tar::Builder<GzEncoder<File>>,
     name: &Path,
-    source: &Path,
+    tree: &Tree,
     left_out: &[PathBuf],
     meter: &dyn Meter,
 ) -> std::io::Result<()> {
     meter.writing(&name.to_string_lossy());
-    builder.append_dir(name, source)?;
-    let mut entries = fs::read_dir(source)?.collect::<std::io::Result<Vec<_>>>()?;
-    entries.sort_by_key(fs::DirEntry::file_name);
-    for entry in entries {
-        if left_out.contains(&entry.path()) {
+    let mut header = tar::Header::new_gnu();
+    header.set_metadata_in_mode(&tree.metadata()?, tar::HeaderMode::Complete);
+    builder.append_data(&mut header, name, std::io::empty())?;
+    for inside in tree.entries()? {
+        if left_out.contains(&tree.at().join(&inside.name)) {
             continue;
         }
-        let kind = entry.file_type()?;
-        let at = name.join(entry.file_name());
-        if kind.is_dir() {
-            walked(builder, &at, &entry.path(), left_out, meter)?;
-        } else if kind.is_file() {
-            file_metered(builder, &entry.path(), &at, meter)?;
+        let at = name.join(&inside.name);
+        match inside.kind {
+            Kind::Directory => {
+                let beneath = tree.directory(&inside.name)?;
+                walked(builder, &at, &beneath, left_out, meter)?;
+            }
+            Kind::File => file_metered(builder, tree.file(&inside.name)?, &at, meter)?,
+            Kind::Link | Kind::Other => {}
         }
     }
     Ok(())
 }
 
-/// One file at `path`, appended as `at` with its bytes told to `meter` as they are read.
-///
-/// Opened without following a link, so a link put in a file's place after the walk read it
-/// fails the capture rather than carrying what it points at.
+/// One open `file`, appended as `at` with its bytes told to `meter` as they are read.
 fn file_metered(
     builder: &mut tar::Builder<GzEncoder<File>>,
-    path: &Path,
+    file: File,
     at: &Path,
     meter: &dyn Meter,
 ) -> std::io::Result<()> {
     meter.writing(&at.to_string_lossy());
-    let file = lemonfiber_platform::fs::unfollowed(fs::OpenOptions::new().read(true)).open(path)?;
     let mut header = tar::Header::new_gnu();
     header.set_metadata_in_mode(&file.metadata()?, tar::HeaderMode::Complete);
     builder.append_data(&mut header, at, Metered { inner: file, meter })
@@ -213,12 +214,12 @@ fn skipped(item: &Item) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The bytes `item` comes to, its own source followed where it is a link.
+/// The bytes `item` comes to, its own source followed where it is a link this writer follows.
 fn weighed(item: &Item) -> u64 {
-    if item.source.is_dir() {
-        beneath(&item.source, &skipped(item))
-    } else {
-        fs::metadata(&item.source).map_or(0, |meta| meta.len())
+    match Source::at(&item.source) {
+        Ok(Source::Directory(tree)) => sized(&tree, &skipped(item)),
+        Ok(Source::File(file)) => file.metadata().map_or(0, |meta| meta.len()),
+        Ok(Source::Other) | Err(_) => 0,
     }
 }
 
@@ -237,7 +238,8 @@ fn looked(items: &[Item]) -> Result<Vec<Found>, Fault> {
 ///
 /// A link beneath one is never followed: these are directories containers write to, and a link planted
 /// in one would carry whatever it points at into an archive the operator keeps and
-/// restores.
+/// restores. One that is itself a link is followed as [`Source::at`] says, for the same reason
+/// where root packs.
 fn packed(
     builder: &mut tar::Builder<GzEncoder<File>>,
     items: &[Item],
@@ -246,10 +248,15 @@ fn packed(
     builder.follow_symlinks(false);
     for item in items {
         let at = Path::new(&item.archive_path);
-        if fs::metadata(&item.source)?.is_dir() {
-            walked(builder, at, &item.source, &skipped(item), meter)?;
-        } else {
-            file_metered(builder, &fs::canonicalize(&item.source)?, at, meter)?;
+        match Source::at(&item.source)? {
+            Source::Directory(tree) => walked(builder, at, &tree, &skipped(item), meter)?,
+            Source::File(file) => file_metered(builder, file, at, meter)?,
+            Source::Other => {
+                return Err(std::io::Error::other(format!(
+                    "{} is neither a file nor a directory",
+                    item.source.display()
+                )))
+            }
         }
     }
     Ok(())
@@ -273,7 +280,7 @@ where
 
 /// Every archive already in a directory, newest last.
 fn listed(dir: &Path) -> Result<Vec<Existing>, Fault> {
-    let entries = match fs::read_dir(dir) {
+    let entries = match fs::listing(dir) {
         Ok(entries) => entries,
         // No backups directory yet is no backups, not a fault.
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -281,7 +288,7 @@ fn listed(dir: &Path) -> Result<Vec<Existing>, Fault> {
     };
 
     let mut backups = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
+    for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
         if !name.ends_with(".tar.gz") {
             continue;
@@ -305,13 +312,13 @@ fn removed(path: &Path) -> Result<(), Fault> {
 
 /// The bytes an archive holds once it is unpacked from its compression.
 fn unpacked(src: &Path) -> Result<u64, Fault> {
-    let file = File::open(src).map_err(fault)?;
+    let file = fs::reading(src).map_err(fault)?;
     std::io::copy(&mut GzDecoder::new(file), &mut std::io::sink()).map_err(fault)
 }
 
 /// The manifest riding inside an archive.
 fn manifest_in(src: &Path) -> Result<Manifest, Fault> {
-    let file = File::open(src).map_err(fault)?;
+    let file = fs::reading(src).map_err(fault)?;
     let mut archive = tar::Archive::new(GzDecoder::new(file));
     for entry in archive.entries().map_err(fault)? {
         let mut entry = entry.map_err(fault)?;

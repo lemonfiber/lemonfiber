@@ -115,7 +115,7 @@ fn a_reading_of_a_reset_names_what_a_yes_stops_and_writes_and_offers_it_only_the
         text.contains("where it cannot claim answering back"),
         "{text}"
     );
-    assert!(text.contains("would write the secrets file /srv/secrets/answering.env"));
+    assert!(text.contains("would write /srv/secrets/answering.env"));
     let done = ResetReport {
         confirmed: true,
         pending: false,

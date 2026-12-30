@@ -4,8 +4,9 @@
 //! The container owns the directory, so it can put a link where a file is expected, link
 //! a directory on the way to one, or leave a pipe there. A plain open follows the first
 //! two anywhere on the host and waits on the third for ever. So every file here is opened
-//! once, refusing a link at its own name and refusing to wait, and then checked by what
-//! was opened rather than by its name: the name, resolved, has to lie beneath `within` and
+//! once, refusing to wait and, for root, led through no link but one that ends at what is its
+//! owner's, and then held to being no link and checked by what was opened rather than by its
+//! name: the name, resolved, has to lie beneath `within` and
 //! to name the very file the handle holds. A link swapped in on the way after the open
 //! resolves somewhere else, or names another file, and either is refused — so there is no
 //! moment between a look and a use for it to change under.
@@ -116,8 +117,11 @@ enum Standing {
 
 /// Read `path`, a plain file beneath `within` no larger than [`READ_LIMIT`].
 pub(super) fn read(path: &Path, within: &Path) -> Beneath {
-    let Ok(file) = options().open(path) else {
-        return unopened(path);
+    let file = match fs::led(path) {
+        Ok(_) if led(path) => return Beneath::Escaped,
+        Ok(file) => file,
+        Err(_) if led(path) => return Beneath::Escaped,
+        Err(_) => return Beneath::Absent,
     };
     match standing(&file, path, within) {
         Standing::Plain => {}
@@ -202,30 +206,9 @@ fn standing(file: &std::fs::File, path: &Path, within: &Path) -> Standing {
     }
 }
 
-/// Why a file that would not open was not reached: a link at its last name, which the
-/// open refused to follow, or nothing there to open at all.
-pub(super) fn unopened(path: &Path) -> Beneath {
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.file_type().is_symlink() => Beneath::Escaped,
-        Ok(_) | Err(_) => Beneath::Absent,
-    }
-}
-
 /// Whether something that is no plain file stands at `path`, a link included.
 fn led(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|found| !found.is_file())
-}
-
-/// Opening to read, refusing to follow a link at the last name of the path and refusing to
-/// wait, where the platform has flags for either; where it has none, a link at the last name is
-/// caught by the file it opened not being the one the name resolves to.
-///
-/// Not waiting matters as much as not following: a pipe put where the file is expected would
-/// otherwise hold the open until something wrote to it.
-fn options() -> std::fs::OpenOptions {
-    let mut options = std::fs::OpenOptions::new();
-    fs::unfollowed_unwaiting(options.read(true));
-    options
 }
 
 /// Make `path` and every directory missing above it beneath `within`, never through a

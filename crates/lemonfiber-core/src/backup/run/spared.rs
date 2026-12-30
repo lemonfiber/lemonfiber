@@ -18,7 +18,7 @@ pub const NOTED: &str = "kept-from-before-a-removal.txt";
 ///
 /// What the platform said where the note is there and cannot be read.
 pub(crate) fn spared(dir: &Path) -> Result<BTreeSet<String>> {
-    match std::fs::read_to_string(dir.join(NOTED)) {
+    match lemonfiber_platform::fs::text(dir.join(NOTED)) {
         Ok(noted) => Ok(noted.lines().map(str::to_owned).collect()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(BTreeSet::new()),
         Err(error) => Err(error),

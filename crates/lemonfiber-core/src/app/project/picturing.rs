@@ -257,8 +257,7 @@ fn others(ctx: &Ctx, stack: &Path, at: &Path, set: &Set) -> Result<Vec<PathBuf>,
     }
     let unread = |why: std::io::Error| Fault::new(why.to_string());
     let mut others = BTreeSet::new();
-    for entry in std::fs::read_dir(at).map_err(unread)? {
-        let entry = entry.map_err(unread)?;
+    for entry in lemonfiber_platform::fs::listing(at).map_err(unread)? {
         let directory = entry.file_type().map_err(unread)?.is_dir();
         if !directory && !set.contains_key(&*entry.file_name().to_string_lossy()) {
             others.insert(entry.path());

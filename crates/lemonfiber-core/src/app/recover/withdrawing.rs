@@ -2,21 +2,28 @@
 
 use std::path::{Path, PathBuf};
 
+use super::reaching::{Reach, OUTSIDE};
 use super::refusing::Fault;
 use super::Step;
 use crate::ports::filesystem::Confined;
 
 /// Take the region `owner` wrote under `key` out of the file at `path`, as `written` left
-/// it, checked against the record beside `env_file`.
+/// it, checked against the record beside the environment file `reach` names.
 pub(super) fn withdrawn(
     confined: &dyn Confined,
-    env_file: &Path,
+    reach: &Reach,
     path: &str,
     key: &str,
     owner: &str,
     written: u32,
 ) -> Result<Step, Fault> {
-    let record = crate::app::bounded::record_beside(env_file);
+    if !reach.holds(Path::new(path)) {
+        return Err(Fault::NotWithdrawn {
+            path: PathBuf::from(path),
+            reason: OUTSIDE.to_owned(),
+        });
+    }
+    let record = crate::app::bounded::record_beside(reach.env_file());
     match crate::app::bounded::withdraw(
         confined,
         Path::new(path),

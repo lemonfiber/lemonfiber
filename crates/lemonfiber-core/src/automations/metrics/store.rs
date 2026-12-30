@@ -58,9 +58,8 @@ fn dated(path: &Path) -> Option<Date> {
 
 /// Each day a file is kept for in `directory`, with its bytes, oldest first.
 fn days_in(directory: &Path) -> Vec<(Date, u64)> {
-    let mut days: Vec<(Date, u64)> = std::fs::read_dir(directory)
+    let mut days: Vec<(Date, u64)> = lemonfiber_platform::fs::listing(directory)
         .into_iter()
-        .flatten()
         .flatten()
         .filter_map(|entry| {
             let day = dated(&entry.path())?;
@@ -73,9 +72,8 @@ fn days_in(directory: &Path) -> Vec<(Date, u64)> {
 
 /// Each directory in `store`, a target's or one it held before.
 fn directories(store: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(store)
+    lemonfiber_platform::fs::listing(store)
         .into_iter()
-        .flatten()
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.is_dir())
@@ -89,7 +87,7 @@ pub(super) fn day(store: &Path, target: &str, on: Date) -> Day {
 
 /// The day the file at `path` holds; an empty day where there is none or it cannot be read.
 fn read(path: &Path) -> Day {
-    std::fs::read(path).map_or_else(|_| Day::default(), |bytes| Day::read(&bytes))
+    lemonfiber_platform::fs::bytes(path).map_or_else(|_| Day::default(), |bytes| Day::read(&bytes))
 }
 
 /// Each day every target holds in `store` from `first` to `last`, either end open where

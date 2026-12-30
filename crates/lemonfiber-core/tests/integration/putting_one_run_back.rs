@@ -493,7 +493,7 @@ async fn a_field_inside_a_service_goes_back_and_the_record_says_so() {
 async fn a_path_the_run_made_comes_off_and_is_not_recorded_as_made_again() {
     let root = scratch("made");
     env_holds(&root, "ONE=new\n");
-    let made = root.join("made-by-the-run");
+    let made = paths(&root).data_dir().join("made-by-the-run");
     let _ = std::fs::create_dir_all(&made);
 
     journalled(

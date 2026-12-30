@@ -58,9 +58,9 @@ fn reverting(report: &ResetReport) -> Lines {
     }
     for path in &report.writes {
         lines.put(if report.confirmed {
-            format!("Wrote the secrets file {path}")
+            format!("Wrote {path}")
         } else {
-            format!("It would write the secrets file {path}")
+            format!("It would write {path}")
         });
     }
     lines

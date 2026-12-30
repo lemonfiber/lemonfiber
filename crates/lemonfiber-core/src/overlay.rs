@@ -43,7 +43,7 @@ pub fn layered(env_file: Option<&Path>) -> Vec<PathBuf> {
 #[must_use]
 pub fn unvetted(ctx: &Ctx) -> Option<Unvetted> {
     let path = written(ctx.settings.env_file.as_deref())?;
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let text = lemonfiber_platform::fs::led_text(&path).unwrap_or_default();
     Some(Unvetted {
         overlay: path.display().to_string(),
         services: crate::project::overlay::named(&text),
@@ -67,7 +67,7 @@ pub(crate) fn journalled(ctx: &Ctx) -> Result<(), Failure> {
         return Ok(());
     };
     let path = at(env);
-    let current = std::fs::read_to_string(&path)
+    let current = lemonfiber_platform::fs::led_text(&path)
         .ok()
         .map(|text| crate::credential::fingerprint(&text));
     let journal = paths.journal();

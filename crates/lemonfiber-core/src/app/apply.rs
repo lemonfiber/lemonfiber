@@ -373,7 +373,7 @@ fn guarded(taken: &Guarded, applying: &Applying, log: &mut Journal) -> Result<()
 /// the settings: an apply that could not write it still applied.
 fn remembered(paths: &Paths, plan: &Plan, stamp: Instant) {
     let path = paths.baseline();
-    let mut baseline = match std::fs::read_to_string(&path) {
+    let mut baseline = match lemonfiber_platform::fs::text(&path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Baseline::new(),
         Err(_) => return,
         Ok(text) => match serde_json::from_str(&text) {

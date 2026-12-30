@@ -128,10 +128,10 @@ struct Texts {
 /// the last absent until the core renews a pass.
 fn texts(config: &Path) -> Result<Texts, String> {
     let read = |file: File| {
-        std::fs::read_to_string(config.join(file.name()))
+        lemonfiber_platform::fs::text(config.join(file.name()))
             .map_err(|why| format!("{} could not be read: {why}", file.name()))
     };
-    let renewals = match std::fs::read_to_string(config.join(File::Renewals.name())) {
+    let renewals = match lemonfiber_platform::fs::text(config.join(File::Renewals.name())) {
         Ok(text) => Some(text),
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => None,
         Err(why) => {

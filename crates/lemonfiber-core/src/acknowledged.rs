@@ -99,7 +99,7 @@ impl Acknowledged {
     /// operator should be told what the words are.
     #[must_use]
     pub fn at(path: &std::path::Path) -> Self {
-        std::fs::read_to_string(path)
+        lemonfiber_platform::fs::text(path)
             .map(|text| Self::parse(&text))
             .unwrap_or_default()
     }

@@ -45,13 +45,15 @@ pub(crate) fn materialise(
         unmanaged,
         Pass::Materialise,
     )
+    .map(|(at, reverting)| (at, reverting.edits))
 }
 
 /// Overwrite the stack back to lemonfiber's own version, reverting every file the
-/// operator had edited — the write side of a full reset. Returns where the stack lives
-/// and, as [`StackEdit`]s, the edits that were reverted (the diff of what was lost). A
+/// operator had edited — the write side of a full reset. Returns, as [`StackEdit`]s, the
+/// edits that were reverted (the diff of what was lost). A
 /// reset is the explicit consent to let lemonfiber's state win, so the record is brought
-/// to what was written and the reverted file is no longer read as drift.
+/// to what was written and the reverted file is no longer read as drift. Each file it wrote
+/// that was no edit of theirs, missing or behind what lemonfiber ships, is named beside them.
 ///
 /// # Errors
 ///
@@ -62,8 +64,18 @@ pub(crate) fn reset_stack(
     into: Option<&Path>,
     record_path: Option<&Path>,
     unmanaged: &[(String, String)],
-) -> Result<(PathBuf, Vec<StackEdit>), Failure> {
+) -> Result<Reverting, Failure> {
     write_stack(confined, source, into, record_path, unmanaged, Pass::Reset)
+        .map(|(_, reverting)| reverting)
+}
+
+/// What a reset does to the stack's files, or would.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Reverting {
+    /// The operator's edits it reverts.
+    pub(crate) edits: Vec<StackEdit>,
+    /// Each file it writes that is no edit of theirs: missing, or behind what lemonfiber ships.
+    pub(crate) writes: Vec<PathBuf>,
 }
 
 /// Where the stack would live and which files the operator has edited, without
@@ -93,11 +105,12 @@ pub(crate) fn would_materialise(
         unmanaged,
         Pass::Preview,
     )
+    .map(|(at, reverting)| (at, reverting.edits))
 }
 
 /// The edits a reset would revert, without touching a thing — the operator's hand-edited
-/// stack files, each with the diff of what would be lost. The preview a reset shows before
-/// it is confirmed.
+/// stack files, each with the diff of what would be lost, and each other file it would write.
+/// The preview a reset shows before it is confirmed.
 ///
 /// # Errors
 ///
@@ -108,7 +121,7 @@ pub(crate) fn pending_reverts(
     into: Option<&Path>,
     record_path: Option<&Path>,
     unmanaged: &[(String, String)],
-) -> Result<Vec<StackEdit>, Failure> {
+) -> Result<Reverting, Failure> {
     write_stack(
         confined,
         source,
@@ -117,7 +130,7 @@ pub(crate) fn pending_reverts(
         unmanaged,
         Pass::Preview,
     )
-    .map(|(_, edits)| edits)
+    .map(|(_, reverting)| reverting)
 }
 
 /// Which pass over the stack this is: an ordinary materialise (write lemonfiber's, keep
@@ -141,11 +154,13 @@ fn write_stack(
     record_path: Option<&Path>,
     unmanaged: &[(String, String)],
     pass: Pass,
-) -> Result<(PathBuf, Vec<StackEdit>), Failure> {
+) -> Result<(PathBuf, Reverting), Failure> {
     let files = source.files();
     if files.is_empty() {
         // External, or nothing to write: left exactly as it is.
-        return source.materialise(into).map(|path| (path, Vec::new()));
+        return source
+            .materialise(into)
+            .map(|path| (path, Reverting::default()));
     }
     let Some(into) = into else {
         return Err(Failure::NowhereToWrite);
@@ -153,7 +168,7 @@ fn write_stack(
 
     let writing = pass != Pass::Preview;
     let mut record = load(record_path);
-    let mut edits = Vec::new();
+    let (mut edits, mut writes) = (Vec::new(), Vec::new());
     for (relative, content) in files {
         let key = relative.to_string_lossy();
         // An area the operator declared unmanaged, skipped on every pass — including a
@@ -184,7 +199,11 @@ fn write_stack(
         let desired = checksum(&content);
         let actual = on_disk.as_deref().map(checksum);
         let regions = crate::region::holds(&content);
-        match decide(record.checksum(&key), actual, desired) {
+        let decision = decide(record.checksum(&key), actual, desired);
+        if decision == Decision::Write {
+            writes.push(target.clone());
+        }
+        match decision {
             Decision::Write if writing => {
                 write(confined, (&target, &within), &content)?;
                 record.record(&key, desired);
@@ -222,7 +241,7 @@ fn write_stack(
     if writing {
         save(record_path, &record);
     }
-    Ok((into.to_path_buf(), edits))
+    Ok((into.to_path_buf(), Reverting { edits, writes }))
 }
 
 /// What lemonfiber intends for a stack file, with every region written into it since

@@ -62,7 +62,7 @@ impl Backups {
         };
         let noted = spared(at).unwrap_or_default();
         let mut last = None;
-        for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+        for entry in lemonfiber_platform::fs::listing(at).into_iter().flatten() {
             let Some(meta) = entry.metadata().ok().filter(|_| entry.file_name() != NOTED) else {
                 continue;
             };
@@ -108,10 +108,8 @@ fn nothing_beside(paths: &Paths) -> bool {
     ];
     [paths.config_dir(), paths.data_dir()]
         .into_iter()
-        .all(|root| match std::fs::read_dir(root) {
-            Ok(mut entries) => {
-                entries.all(|entry| entry.is_ok_and(|entry| left.contains(&entry.path())))
-            }
+        .all(|root| match lemonfiber_platform::fs::listing(root) {
+            Ok(entries) => entries.iter().all(|entry| left.contains(&entry.path())),
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
 }

@@ -139,12 +139,10 @@ fn digested(path: &Path) -> std::io::Result<String> {
 /// Every entry in the directory `at`, by its name, with its kind as the entry itself
 /// is, a link unfollowed.
 fn listed(at: &Path) -> std::io::Result<Vec<(OsString, FileType)>> {
-    let mut entries = Vec::new();
-    for entry in std::fs::read_dir(at)? {
-        let entry = entry?;
-        entries.push((entry.file_name(), entry.file_type()?));
-    }
-    Ok(entries)
+    lemonfiber_platform::fs::listing(at)?
+        .into_iter()
+        .map(|entry| Ok((entry.file_name(), entry.file_type()?)))
+        .collect()
 }
 
 /// The entry `name` in the directory `at` as text, refused where it is not UTF-8 rather
@@ -191,7 +189,7 @@ pub(crate) fn bytes(path: &Path) -> Result<Vec<u8>, Refused> {
 
 /// The file at `path`, opened for reading through no link and waiting on no pipe.
 fn opened(path: &Path) -> std::io::Result<File> {
-    lemonfiber_platform::fs::unfollowed_unwaiting(File::options().read(true)).open(path)
+    lemonfiber_platform::fs::reading_itself(path)
 }
 
 /// The refusal for `path`, which reading answered with `source`.

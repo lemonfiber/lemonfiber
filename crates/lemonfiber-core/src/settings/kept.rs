@@ -78,7 +78,7 @@ fn body<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T, Failure> {
 }
 
 fn text_at(path: &Path) -> Result<Option<String>, Failure> {
-    match std::fs::read_to_string(path) {
+    match lemonfiber_platform::fs::text(path) {
         Ok(text) => Ok(Some(text)),
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(why) => Err(Failure::Unreadable {

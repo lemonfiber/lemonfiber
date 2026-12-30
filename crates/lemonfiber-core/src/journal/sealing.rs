@@ -52,7 +52,7 @@ impl Seal {
     #[must_use]
     pub fn kept(journal: &Path) -> Self {
         Self {
-            key: std::fs::read_to_string(beside(journal))
+            key: lemonfiber_platform::fs::text(beside(journal))
                 .ok()
                 .and_then(|text| unhex(text.trim()))
                 .and_then(|bytes| Key::try_from(bytes.as_slice()).ok()),

@@ -106,7 +106,7 @@ pub(crate) async fn pending(ctx: &Ctx, manifest: &Manifest) -> Copies {
 fn empty(ctx: &Ctx, to: &std::path::Path, within: &std::path::Path) -> bool {
     match ctx.seams.confined.lies(to, within) {
         Lying::Absent => true,
-        Lying::Plain => std::fs::read_dir(to).is_ok_and(|mut held| held.next().is_none()),
+        Lying::Plain => lemonfiber_platform::fs::listing(to).is_ok_and(|held| held.is_empty()),
         Lying::Escaped => false,
     }
 }

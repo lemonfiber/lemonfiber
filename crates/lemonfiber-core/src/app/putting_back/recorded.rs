@@ -128,7 +128,7 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             path: path.clone(),
             plugin: plugin.clone(),
             secret: secret.clone(),
-            written: std::fs::read(path)
+            written: lemonfiber_platform::fs::bytes(path)
                 .map(|bytes| crate::materialised::checksum(&bytes))
                 .unwrap_or_default(),
         }),

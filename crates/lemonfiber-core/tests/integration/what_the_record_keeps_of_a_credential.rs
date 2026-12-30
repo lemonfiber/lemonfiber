@@ -16,7 +16,7 @@ use std::path::Path;
 
 use chacha20poly1305::aead::{Aead as _, KeyInit as _};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
-use lemonfiber_core::app::recover::{journal_at, journalled, undo};
+use lemonfiber_core::app::recover::{journal_at, journalled, undo, Reach};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::credential::fingerprint;
 use lemonfiber_core::error::codes::setup::{NOT_OPENED, REPLACE_AT_THE_TERMINAL};
@@ -179,7 +179,7 @@ fn putting_back_an_earlier_credential_turns_on_what_the_store_holds() {
     let refused = undo(
         &lemonfiber_adapters::Disk,
         &undos,
-        &layout.env_file(),
+        &Reach::of(&layout),
         Vec::new(),
     );
 
@@ -212,7 +212,7 @@ fn a_sealed_setting_whose_key_is_gone_is_refused_rather_than_put_back_as_it_read
     let refused = undo(
         &lemonfiber_adapters::Disk,
         &undos,
-        &layout.env_file(),
+        &Reach::of(&layout),
         Vec::new(),
     );
 

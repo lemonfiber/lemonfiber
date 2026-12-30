@@ -182,7 +182,7 @@ pub(crate) fn load_selection(ctx: &Ctx) -> Result<Selection, Box<Problem>> {
     let Some(path) = quality_path(ctx) else {
         return Ok(default());
     };
-    match std::fs::read_to_string(&path) {
+    match lemonfiber_platform::fs::text(&path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(default()),
         Err(error) => Err(Box::new(unreadable(path, error.to_string()))),
         Ok(text) => serde_json::from_str(&text)

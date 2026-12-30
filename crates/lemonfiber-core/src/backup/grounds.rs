@@ -98,9 +98,8 @@ impl Grounds {
 
     /// Each service whose configuration directory is a link, by name.
     pub(super) fn linked(&self) -> Vec<String> {
-        let mut linked: Vec<String> = std::fs::read_dir(self.services())
+        let mut linked: Vec<String> = lemonfiber_platform::fs::listing(self.services())
             .into_iter()
-            .flatten()
             .flatten()
             .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_symlink()))
             .filter_map(|entry| entry.file_name().into_string().ok())

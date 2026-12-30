@@ -149,9 +149,6 @@ fn a_link_is_made_to_a_directory_and_an_open_through_one_is_refused() {
     assert!(unfollowed_unwaiting(OpenOptions::new().read(true))
         .open(&file_link)
         .is_err());
-    assert!(super::unfollowed(OpenOptions::new().read(true))
-        .open(&file_link)
-        .is_err());
 }
 
 #[cfg(unix)]

@@ -169,7 +169,7 @@ impl Unpacking {
 }
 
 /// The directory `name` in the one `here` holds, opened to be listed, never through a link.
-fn listed(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<OwnedFd> {
+pub(super) fn listed(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<OwnedFd> {
     let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
     openat(here, name, opening | OFlags::NOFOLLOW, Mode::empty())
 }

@@ -4,11 +4,13 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_fixtures::support::{refused, spoke, Recording};
+use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording};
 
 use super::sweeping::{machine_running, running};
 use crate::app::{Command, Outcome};
+use crate::error::Problem;
 use crate::model::{LifecycleReport, SwitchHalf};
+use crate::ports::process::{Failure, Runner};
 
 /// A service of the form switched to that runs already.
 const KEPT: &str = "caddy";
@@ -21,10 +23,18 @@ const LEFT_BEHIND: &str = "qbittorrent";
 async fn failing(name: &str, verb: &str) -> (LifecycleReport, Arc<Recording>) {
     let runner =
         Arc::new(Recording::answering(Ok(spoke(""))).but(verb, refused("the engine is busy")));
+    match switched(name, runner.clone()).await {
+        Ok(Outcome::Lifecycle(report)) => (*report, runner),
+        other => unreachable!("a switch answers with its report, not {other:?}"),
+    }
+}
+
+/// What a switch to the library answers where `runner` runs its commands.
+async fn switched(name: &str, runner: Arc<dyn Runner>) -> Result<Outcome, Box<Problem>> {
     let (_dir, ctx) = machine_running(
         name,
         &Networked::none(),
-        runner.clone(),
+        runner,
         running(&[KEPT, LEFT_BEHIND]),
     );
     let ctx = ctx.with_program(Proving::fencing());
@@ -33,10 +43,7 @@ async fn failing(name: &str, verb: &str) -> (LifecycleReport, Arc<Recording>) {
         forms: vec!["library".to_owned()],
         offer: None,
     };
-    match crate::app::dispatch(switch, &ctx).await {
-        Ok(Outcome::Lifecycle(report)) => (*report, runner),
-        other => unreachable!("a switch answers with its report, not {other:?}"),
-    }
+    crate::app::dispatch(switch, &ctx).await
 }
 
 #[tokio::test]
@@ -81,4 +88,26 @@ async fn a_switch_whose_start_failed_says_so_and_what_it_had_stopped_and_what_di
     );
     assert!(!switched.not_started.is_empty());
     assert!(runner.ran("up"), "{:?}", runner.seen());
+}
+
+/// A start that could not be run at all ends the switch with a refusal and no report, and the
+/// refusal still says what the switch had stopped before it.
+#[tokio::test]
+async fn a_switch_that_ends_between_its_halves_says_what_it_had_stopped() {
+    for verb in ["up", "stop"] {
+        let gone = Err(Failure::NotFound {
+            program: "docker".to_owned(),
+        });
+        let runner = Keyed::answering(vec![(verb, gone)], Ok(spoke("")));
+
+        let ended = switched(&format!("halfway-{verb}-unrun"), runner).await;
+
+        let Err(problem) = ended else {
+            unreachable!("a switch whose {verb} cannot be run is refused: {ended:?}")
+        };
+        let had = format!("The switch had stopped: {LEFT_BEHIND}.");
+        assert_eq!(problem.meaning.contains(&had), verb == "up", "{problem:?}");
+        assert!(problem.meaning.contains("Not started"), "{problem:?}");
+        assert!(problem.meaning.contains(LEFT_BEHIND), "{problem:?}");
+    }
 }

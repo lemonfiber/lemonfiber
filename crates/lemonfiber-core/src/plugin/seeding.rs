@@ -253,7 +253,7 @@ impl Shapes {
 /// nothing where no manifest is there or it does not read.
 #[must_use]
 pub(crate) fn shapes(root: &Path) -> Shapes {
-    std::fs::read_to_string(root.join(lemonfiber_bundle::MANIFEST))
+    lemonfiber_platform::fs::text(root.join(lemonfiber_bundle::MANIFEST))
         .ok()
         .and_then(|text| Manifest::from_toml(&text).ok())
         .map(|manifest| Shapes {

@@ -76,6 +76,30 @@ impl Kept {
     };
 }
 
+/// What an entry of a directory being copied is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A plain file.
+    File,
+    /// A directory.
+    Directory,
+    /// A link.
+    Link,
+    /// Anything else.
+    Other,
+}
+
+/// One entry of a directory being copied, as it was looked at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inside {
+    /// Its name there.
+    pub name: OsString,
+    /// What it is, no link followed.
+    pub kind: Kind,
+    /// How many bytes it holds, where it is a file.
+    pub bytes: u64,
+}
+
 /// The names `path` is made of below `within`, refused where it is not beneath it or
 /// steps back up out of it.
 ///

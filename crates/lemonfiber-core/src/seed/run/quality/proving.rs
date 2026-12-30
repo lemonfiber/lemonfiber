@@ -359,7 +359,7 @@ pub(super) fn read_kept(ctx: &Ctx) -> BTreeMap<String, Kept> {
 /// What the record at `path` keeps of each curator: none where nothing is, or it cannot be
 /// read.
 fn read_at(path: &std::path::Path) -> BTreeMap<String, Kept> {
-    std::fs::read_to_string(path)
+    lemonfiber_platform::fs::text(path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()

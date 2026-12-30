@@ -23,6 +23,7 @@ use super::Ctx;
 
 mod carried;
 mod journal;
+mod reaching;
 mod refusing;
 mod regrabbing;
 mod reseeding;
@@ -34,6 +35,7 @@ use refusing::Fault;
 pub(crate) use carried::refused_over;
 pub use carried::Carried;
 pub use journal::{journal_at, journalled, unrecorded};
+pub use reaching::Reach;
 pub(crate) use reseeding::{read_by, unseedable};
 
 /// Put back the changes that live inside a service, answering with the ones left for
@@ -143,6 +145,10 @@ pub struct Reached {
 /// value over one the operator has chosen since would be taking away a decision made
 /// after the repair it is undoing.
 ///
+/// A file is written back, and a file or a directory taken away, only where `reach` says it is
+/// one of lemonfiber's: whoever owns the journal can have it name any path, and root would
+/// follow it there.
+///
 /// A credential whose sealed record will not open is left alone too, and reported ahead
 /// of both: it is the one of the three an operator cannot fix by looking, since nothing
 /// on this machine still knows what the setting held.
@@ -158,10 +164,10 @@ pub struct Reached {
 pub fn undo(
     confined: &dyn Confined,
     undos: &[Undo],
-    env_file: &Path,
+    reach: &Reach,
     already: Vec<String>,
 ) -> Result<(), Box<Problem>> {
-    refused_over(&carrying_out(confined, undos, env_file, already)?)
+    refused_over(&carrying_out(confined, undos, reach, already)?)
 }
 
 /// Carry out every undo that can be, answering with what was left standing.
@@ -179,15 +185,16 @@ pub fn undo(
 pub(crate) fn carrying_out(
     confined: &dyn Confined,
     undos: &[Undo],
-    env_file: &Path,
+    reach: &Reach,
     already: Vec<String>,
 ) -> Result<Carried, Box<Problem>> {
     let mut carried = Carried {
         beyond_reach: already,
         ..Carried::default()
     };
+    let reach = reach.told_by(undos);
     for undo in undos {
-        match carry_out(confined, &undo.action, env_file)
+        match carry_out(confined, &undo.action, &reach)
             .map_err(|fault| Box::new(fault.problem()))?
         {
             Step::Done => carried.done.push(undo.clone()),
@@ -268,11 +275,14 @@ enum Step {
 }
 
 /// Carry out one undo against the filesystem or the environment file.
-fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Result<Step, Fault> {
+fn carry_out(confined: &dyn Confined, action: &Action, reach: &Reach) -> Result<Step, Fault> {
+    let env_file = reach.env_file();
     match action {
         Action::Restore { key, value, wrote } => put_back(env_file, key, value.as_deref(), wrote),
-        Action::Delete { path } => remove(Path::new(path)),
-        Action::MoveBack { from, to } => moved_back(confined, Path::new(from), Path::new(to)),
+        Action::Delete { path } => reaching::remove(Path::new(path), reach),
+        Action::MoveBack { from, to } => {
+            moved_back(confined, Path::new(from), Path::new(to), reach)
+        }
         Action::RenameBack { from, to } => renamed_back(env_file, from, to),
         Action::KeepCopy { .. } | Action::Reseed { .. } => Ok(Step::Done),
         Action::Withdraw {
@@ -280,12 +290,12 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             key,
             owner,
             written,
-        } => withdrawing::withdrawn(confined, env_file, path, key, owner, *written),
+        } => withdrawing::withdrawn(confined, reach, path, key, owner, *written),
         Action::Rewind {
             path,
             previous,
             written,
-        } => rewind(Path::new(path), previous, *written, env_file),
+        } => reaching::rewind(Path::new(path), previous, *written, reach),
         // Both need the service that made the change: one to delete what it created, the
         // other to put a field of it back. Neither is something the host can do, and a
         // reversal that took the second for an ordinary setting would write the field's
@@ -373,42 +383,6 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
     }
 }
 
-/// Write a file back to what it held, where what lemonfiber wrote over it is still there.
-///
-/// A file already holding what putting it back would write is done, which is what makes
-/// asking twice harmless; one that is gone is done too, since writing it back would bring
-/// back a file something has since removed. Anything else was written by another hand
-/// after this change, and is left exactly as it is.
-fn rewind(path: &Path, previous: &str, written: u32, env_file: &Path) -> Result<Step, Fault> {
-    let holds = match std::fs::read_to_string(path) {
-        Ok(holds) => holds,
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Step::Done),
-        Err(why) => {
-            return Err(Fault::NotRewound {
-                path: path.to_path_buf(),
-                reason: why.to_string(),
-            })
-        }
-    };
-    if holds == previous {
-        return Ok(Step::Done);
-    }
-    if super::bounded::written(&holds) != written {
-        return Ok(Step::TheirsNow(path.display().to_string()));
-    }
-    store::write(path, previous).map_err(|failure| Fault::NotRewound {
-        path: path.to_path_buf(),
-        reason: failure.to_string(),
-    })?;
-    if path.file_name() == Some(std::ffi::OsStr::new(crate::project::FILE)) {
-        let record = super::bounded::record_beside(env_file);
-        let mut kept: crate::materialised::Materialised = super::record::kept(Some(&record));
-        kept.record(crate::project::FILE, super::bounded::written(previous));
-        let _ = super::record::keep(Some(&record), &kept);
-    }
-    Ok(Step::Done)
-}
-
 /// Put one setting back to `value`, where the change being reversed is still the
 /// last thing that touched it.
 ///
@@ -468,9 +442,14 @@ fn renamed_back(env_file: &Path, from: &str, to: &str) -> Result<Step, Fault> {
 ///
 /// The two are read from the journal, so they are held to the shape a move has before
 /// anything is touched: the same service and name in the configuration tree and the mount
-/// tree of one project directory, with every step to either end beneath it reached
+/// tree of one project directory of lemonfiber's, with every step to either end beneath it reached
 /// through no link.
-fn moved_back(confined: &dyn Confined, from: &Path, to: &Path) -> Result<Step, Fault> {
+fn moved_back(
+    confined: &dyn Confined,
+    from: &Path,
+    to: &Path,
+    reach: &Reach,
+) -> Result<Step, Fault> {
     let refused = |reason: &str| Fault::NotMovedBack {
         path: to.to_path_buf(),
         reason: reason.to_owned(),
@@ -480,6 +459,9 @@ fn moved_back(confined: &dyn Confined, from: &Path, to: &Path) -> Result<Step, F
             "the journal names a pair that is not a service's state moved into its mount tree",
         ));
     };
+    if !(reach.holds(from) && reach.holds(to)) {
+        return Err(refused(reaching::OUTSIDE));
+    }
     match (confined.lies(from, &within), confined.lies(to, &within)) {
         (Lying::Escaped, _) | (_, Lying::Escaped) => Err(refused(
             "a link stands on the way to one end, and lemonfiber never moves through one",
@@ -490,39 +472,6 @@ fn moved_back(confined: &dyn Confined, from: &Path, to: &Path) -> Result<Step, F
             .moved(to, from, &within)
             .map(|()| Step::Done)
             .map_err(|fault| refused(&fault.message)),
-    }
-}
-
-/// Remove a directory apply made, treating one already gone as already undone.
-///
-/// Only ever an empty directory — apply records a directory the moment it makes
-/// it, before anything is put inside — so a plain [`lemonfiber_platform::fs::remove_directory`] is right:
-/// it removes the empty directory and refuses to walk into a populated one, so an
-/// operator's own location is never emptied by a reversal. A directory a stop left
-/// unmade is not there, and needs nothing done.
-fn remove(path: &Path) -> Result<Step, Fault> {
-    // A directory or a file, because both are things lemonfiber makes: an apply makes
-    // the data root, and an install writes the project. `remove_dir` on a file refuses
-    // with *not a directory*, which would read to an operator as a reversal that could
-    // not carry on rather than as a file that is still there.
-    let taken = if path.is_dir() {
-        lemonfiber_platform::fs::remove_directory(path)
-    } else {
-        lemonfiber_platform::fs::remove_file(path)
-    };
-    match taken {
-        Ok(()) => Ok(Step::Done),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Step::Done),
-        // Not a failure and not something to force. A directory lemonfiber made and
-        // something else has since filled is shared — two plugins keep their documents
-        // in one — and taking it would take the other's with it. Named and left.
-        Err(err) if err.kind() == std::io::ErrorKind::DirectoryNotEmpty => {
-            Ok(Step::StillHolding(path.display().to_string()))
-        }
-        Err(err) => Err(Fault::NotRemoved {
-            path: path.to_path_buf(),
-            reason: err.to_string(),
-        }),
     }
 }
 

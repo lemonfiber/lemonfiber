@@ -398,40 +398,43 @@ fn an_archive_is_staged_beside_its_destination() {
     assert!(write_staging(plain).to_string_lossy().contains("config."));
 }
 
+/// The bytes the room check counts for what stands at `source`.
+fn weighed(source: &Path) -> u64 {
+    super::weighed(&Item {
+        source: source.to_path_buf(),
+        archive_path: "measured".to_owned(),
+        label: "measured".to_owned(),
+        left_out: Vec::new(),
+    })
+}
+
 #[test]
 fn what_cannot_be_measured_contributes_nothing_rather_than_stopping_the_count() {
-    use super::unpack::tree_size;
     let root = scratch("tree-size");
     // Absent: nothing to measure, and the estimate simply omits it.
-    assert_eq!(tree_size(&root.join("absent"), &[]), 0);
+    assert_eq!(weighed(&root.join("absent")), 0);
     // A file counts its own length.
     write_file(&root.join("a/file"), "12345");
-    assert_eq!(tree_size(&root.join("a/file"), &[]), 5);
-    // A directory counts everything beneath it.
-    assert_eq!(tree_size(&root.join("a"), &[]), 5);
+    assert_eq!(weighed(&root.join("a/file")), 5);
     // Something that is neither a file nor a directory contributes nothing: a
     // symlink is not followed, so a loop cannot make the estimate diverge.
     #[cfg(unix)]
-    {
-        let link = root.join("a/link");
-        let _ = std::os::unix::fs::symlink(root.join("a/file"), &link);
-        assert_eq!(tree_size(&link, &[]), 0);
-    }
+    assert!(std::os::unix::fs::symlink(root.join("a"), root.join("a/link")).is_ok());
+    // A directory counts everything beneath it.
+    assert_eq!(weighed(&root.join("a")), 5);
 }
 
 #[cfg(unix)]
 #[test]
 fn a_directory_that_will_not_open_contributes_nothing() {
     use std::os::unix::fs::PermissionsExt;
-
-    use super::unpack::tree_size;
     let root = scratch("unreadable");
-    write_file(&root.join("shut/inside"), "12345");
-    let shut = root.join("shut");
+    write_file(&root.join("held/shut/inside"), "12345");
+    let shut = root.join("held/shut");
     let _ = fs::set_permissions(&shut, fs::Permissions::from_mode(0o000));
     // Best effort: an entry that cannot be read is left out of the estimate
     // rather than aborting the measurement the caller's headroom absorbs.
-    let measured = tree_size(&shut, &[]);
+    let measured = weighed(&root.join("held")) + weighed(&shut);
     // Restore access so the scratch directory can be cleaned up later. Owner-only:
     // deleting it needs the owner's rwx and nobody else's anything.
     let _ = fs::set_permissions(&shut, fs::Permissions::from_mode(0o700));

@@ -61,7 +61,7 @@ pub(crate) fn unoccupied(
         .settings
         .overlays
         .iter()
-        .filter_map(|path| Some((path.clone(), std::fs::read_to_string(path).ok()?)))
+        .filter_map(|path| Some((path.clone(), lemonfiber_platform::fs::led_text(path).ok()?)))
         .collect();
     let (theirs, their_ports) =
         overlay::read(&overlays, &|name| settings.get(name).map(str::to_owned));

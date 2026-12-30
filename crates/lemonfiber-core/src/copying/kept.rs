@@ -82,7 +82,7 @@ pub(super) fn held(dir: &Path) -> Option<File> {
 
 /// Whether a copy holds the lock under `dir` now.
 fn alive(dir: &Path) -> bool {
-    let Ok(file) = File::open(dir.join(LOCK)) else {
+    let Ok(file) = lemonfiber_platform::fs::reading(dir.join(LOCK)) else {
         return false;
     };
     matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock))
@@ -98,5 +98,5 @@ pub(super) fn read(dir: &Path) -> Option<Kept> {
     if !lemonfiber_platform::fs::owner_kept(&at, &meta) {
         return None;
     }
-    serde_json::from_str(&std::fs::read_to_string(at).ok()?).ok()
+    serde_json::from_str(&lemonfiber_platform::fs::text(at).ok()?).ok()
 }

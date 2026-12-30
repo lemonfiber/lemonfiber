@@ -4,7 +4,7 @@
 use lemonfiber_adapters::Disk;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::super::undo;
+use super::super::{undo, Reach};
 use crate::config::store;
 use crate::error::codes::setup::NOT_PUT_BACK;
 use crate::journal::{Action, Undo};
@@ -34,7 +34,7 @@ fn a_moved_value_goes_back_under_the_key_it_left() {
     let env = dir.join(".env");
     assert!(store::set(&env, NOW, "native").is_ok());
 
-    assert!(undo(&Disk, &[back()], &env, Vec::new()).is_ok());
+    assert!(undo(&Disk, &[back()], &Reach::beside(&env), Vec::new()).is_ok());
 
     assert_eq!(written(&env, WAS).as_deref(), Some("native"));
     assert_eq!(written(&env, NOW), None);
@@ -46,7 +46,7 @@ fn a_value_moved_back_already_is_left_as_it_is() {
     let env = dir.join(".env");
     assert!(store::set(&env, "TZ", "Europe/Amsterdam").is_ok());
 
-    assert!(undo(&Disk, &[back()], &env, Vec::new()).is_ok());
+    assert!(undo(&Disk, &[back()], &Reach::beside(&env), Vec::new()).is_ok());
 
     assert_eq!(written(&env, WAS), None);
     assert_eq!(written(&env, NOW), None);
@@ -59,7 +59,7 @@ fn a_key_written_again_since_is_named_and_left() {
     assert!(store::set(&env, WAS, "docker").is_ok());
     assert!(store::set(&env, NOW, "native").is_ok());
 
-    let again = undo(&Disk, &[back()], &env, Vec::new());
+    let again = undo(&Disk, &[back()], &Reach::beside(&env), Vec::new());
 
     assert!(
         matches!(&again, Err(problem) if problem.code == NOT_PUT_BACK),

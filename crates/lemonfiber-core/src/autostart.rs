@@ -172,7 +172,7 @@ impl Returning {
     /// asked to have started.
     #[must_use]
     pub fn at(path: &std::path::Path) -> Self {
-        std::fs::read_to_string(path)
+        lemonfiber_platform::fs::text(path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()

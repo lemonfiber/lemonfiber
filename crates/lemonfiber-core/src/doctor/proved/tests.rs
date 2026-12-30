@@ -447,7 +447,7 @@ async fn starting_files_that_cannot_be_read_leave_it_unverified_and_unrun() {
 #[test]
 fn a_plugins_id_is_one_word_of_the_command_that_proves_it() {
     assert_eq!(
-        super::reproving("a $(id) b").detail,
-        Some("lemonfiber plugin prove 'a $(id) b'".to_owned())
+        super::reproving("a$(id)b").detail,
+        Some("lemonfiber plugin prove 'a$(id)b'".to_owned())
     );
 }

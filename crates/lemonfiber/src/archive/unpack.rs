@@ -6,7 +6,7 @@
 //! to read as one piece rather than as asides in the middle of writing one.
 
 use std::ffi::{OsStr, OsString};
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -14,8 +14,8 @@ use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Fault, Found};
 
 use lemonfiber_core::copying::Meter;
-use lemonfiber_platform::beneath::{drawn, Unpacking};
-use lemonfiber_platform::fs::OWNER_DIRECTORY;
+use lemonfiber_platform::beneath::{drawn, Kind, Source, Tree, Unpacking};
+use lemonfiber_platform::fs::{reading, OWNER_DIRECTORY};
 
 use super::{Metered, MANIFEST, STAGED, STAGING};
 
@@ -63,7 +63,7 @@ impl<'a> Area<'a> {
 /// Unpack every entry into its area's staging directory, refusing any that would
 /// escape its area or that is not a plain file or directory.
 pub(super) fn stage(src: &Path, areas: &mut [Area<'_>], meter: &dyn Meter) -> Result<(), Fault> {
-    let file = File::open(src).map_err(fault)?;
+    let file = reading(src).map_err(fault)?;
     let mut archive = tar::Archive::new(Metered {
         inner: GzDecoder::new(file),
         meter,
@@ -197,10 +197,13 @@ pub(super) fn contained(path: &Path) -> bool {
 
 /// Each directory in `source` a restore of it that stopped part-way staged into.
 pub(super) fn stagings(source: &Path) -> Vec<PathBuf> {
-    let entries = fs::read_dir(source).into_iter().flatten().flatten();
+    let Ok(Source::Directory(tree)) = Source::at(source) else {
+        return Vec::new();
+    };
+    let entries = tree.entries().into_iter().flatten();
     entries
-        .filter(|entry| drawn(&entry.file_name(), STAGED))
-        .map(|entry| entry.path())
+        .filter(|inside| drawn(&inside.name, STAGED))
+        .map(|inside| source.join(inside.name))
         .collect()
 }
 
@@ -284,16 +287,16 @@ pub(super) fn something(areas: &[Area<'_>]) -> Result<(), Fault> {
 }
 
 /// What `source` holds: a file where it is one, or where it is a directory with one anywhere
-/// beneath it, apart from what `left_out` names. A link is followed for `source` itself and for nothing beneath
-/// it.
+/// beneath it, apart from what `left_out` names. A link is followed for `source` itself, as far
+/// as [`Source::at`] follows one, and for nothing beneath it.
 ///
 /// An error where that could not be settled: something could not be read, a link leads
-/// nowhere, or nothing but links was found.
+/// nowhere or where it is not followed, or nothing but links was found.
 pub(super) fn holds(source: &Path, left_out: &[PathBuf]) -> std::io::Result<Found> {
-    match fs::metadata(source) {
-        Ok(meta) if meta.is_dir() => holds_beneath(source, left_out),
-        Ok(meta) if meta.is_file() => Ok(Found::Held),
-        Ok(_) => Ok(Found::Empty),
+    match Source::at(source) {
+        Ok(Source::Directory(tree)) => holds_beneath(&tree, left_out),
+        Ok(Source::File(_)) => Ok(Found::Held),
+        Ok(Source::Other) => Ok(Found::Empty),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             let standing = source
                 .ancestors()
@@ -301,7 +304,7 @@ pub(super) fn holds(source: &Path, left_out: &[PathBuf]) -> std::io::Result<Foun
             standing.map_or(Ok(()), |path| path.metadata().map(|_| ()))?;
             Ok(Found::Absent)
         }
-        Err(error) => Err(error),
+        Err(error) => Err(shut(source, &error)),
     }
 }
 
@@ -322,23 +325,31 @@ fn shut(dir: &Path, error: &std::io::Error) -> std::io::Error {
     std::io::Error::new(error.kind(), format!("{}{whose}: {error}", dir.display()))
 }
 
-/// Whether a file lies anywhere beneath `dir`, apart from what `left_out` names. An error
+/// Whether a file lies anywhere beneath `tree`, apart from what `left_out` names. An error
 /// where only a link does.
-fn holds_beneath(dir: &Path, left_out: &[PathBuf]) -> std::io::Result<Found> {
+fn holds_beneath(tree: &Tree, left_out: &[PathBuf]) -> std::io::Result<Found> {
     let mut linked = None;
-    for entry in fs::read_dir(dir).map_err(|error| shut(dir, &error))? {
-        let entry = entry?;
-        if left_out.contains(&entry.path()) {
+    for inside in tree.entries().map_err(|error| shut(tree.at(), &error))? {
+        let at = tree.at().join(&inside.name);
+        if left_out.contains(&at) {
             continue;
         }
-        let kind = entry.file_type()?;
-        if kind.is_file()
-            || (kind.is_dir() && holds_beneath(&entry.path(), left_out)? == Found::Held)
-        {
+        let held = match inside.kind {
+            Kind::File => true,
+            Kind::Directory => {
+                let beneath = tree
+                    .directory(&inside.name)
+                    .map_err(|error| shut(&at, &error))?;
+                holds_beneath(&beneath, left_out)? == Found::Held
+            }
+            Kind::Link => {
+                linked = Some(at);
+                false
+            }
+            Kind::Other => false,
+        };
+        if held {
             return Ok(Found::Held);
-        }
-        if kind.is_symlink() {
-            linked = Some(entry.path());
         }
     }
     linked.map_or(Ok(Found::Empty), |link| {
@@ -349,36 +360,22 @@ fn holds_beneath(dir: &Path, left_out: &[PathBuf]) -> std::io::Result<Found> {
     })
 }
 
-/// The total size of a file, or of everything beneath a directory, apart from what
-/// `left_out` names.
+/// The total size of everything in `tree`, apart from what `left_out` names.
 ///
 /// A best-effort estimate for the space check: an entry that cannot be read
 /// contributes nothing rather than aborting the measurement, since the headroom
 /// the caller keeps absorbs an estimate that is a little low.
-pub(super) fn tree_size(path: &Path, left_out: &[PathBuf]) -> u64 {
-    if left_out.iter().any(|skipped| skipped == path) {
-        return 0;
-    }
-    let Ok(meta) = fs::symlink_metadata(path) else {
-        return 0;
-    };
-    if meta.is_file() {
-        return meta.len();
-    }
-    if !meta.is_dir() {
-        return 0;
-    }
-    beneath(path, left_out)
-}
-
-/// The total size of everything in the directory `dir`, apart from what `left_out` names.
-pub(super) fn beneath(dir: &Path, left_out: &[PathBuf]) -> u64 {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return 0;
-    };
+pub(super) fn sized(tree: &Tree, left_out: &[PathBuf]) -> u64 {
+    let entries = tree.entries().into_iter().flatten();
     entries
-        .filter_map(Result::ok)
-        .map(|entry| tree_size(&entry.path(), left_out))
+        .filter(|inside| !left_out.contains(&tree.at().join(&inside.name)))
+        .map(|inside| match inside.kind {
+            Kind::File => inside.bytes,
+            Kind::Directory => tree
+                .directory(&inside.name)
+                .map_or(0, |beneath| sized(&beneath, left_out)),
+            Kind::Link | Kind::Other => 0,
+        })
         .sum()
 }
 

@@ -42,12 +42,22 @@ pub(crate) fn started(ctx: &Ctx, started: &BTreeSet<String>, text: &str) -> Resu
 ///
 /// Where the file cannot be read or written.
 pub(crate) fn kept(ctx: &Ctx, text: &str) -> Result<(), Failure> {
-    let stack = last(ctx)
+    written(ctx, &staying(ctx), text)
+}
+
+/// What [`kept`] writes beside the project `text`.
+pub(super) fn keeping(ctx: &Ctx, text: &str) -> String {
+    worded(ctx, &staying(ctx), text)
+}
+
+/// The stack's profiles of the last start, with the own profile of every installed plugin
+/// joining a form that start ran.
+fn staying(ctx: &Ctx) -> BTreeSet<String> {
+    last(ctx)
         .into_iter()
         .filter(|profile| !crate::plugin::is_a_plugins(profile))
         .chain(joining(ctx))
-        .collect();
-    written(ctx, &stack, text)
+        .collect()
 }
 
 /// The profiles of the last start, none where nothing says there was one.
@@ -78,17 +88,24 @@ fn joining(ctx: &Ctx) -> Vec<String> {
 
 /// Write each profile of `stack` that `text` declares or that is no plugin's.
 fn written(ctx: &Ctx, stack: &BTreeSet<String>, text: &str) -> Result<(), Failure> {
+    let directory = super::directory(ctx).ok_or(Failure::NowhereToWrite)?;
+    super::converging::labelled(ctx, &directory, text).map_err(|reason| Failure::NotWritten {
+        path: directory.join(crate::project::LABELS),
+        reason,
+    })?;
+    let text = worded(ctx, stack, text);
+    super::materialised_as(ctx, FILE, &text, super::Pass::Write).map(|_| ())
+}
+
+/// What the file holds for each profile of `stack` that the project `text` declares or that is
+/// no plugin's.
+fn worded(ctx: &Ctx, stack: &BTreeSet<String>, text: &str) -> String {
     let declared = crate::project::document::profiles(text);
     let profiles: Vec<String> = stack
         .iter()
         .filter(|profile| !crate::plugin::is_a_plugins(profile) || declared.contains(*profile))
         .cloned()
         .collect();
-    let directory = super::directory(ctx).ok_or(Failure::NowhereToWrite)?;
-    super::converging::labelled(ctx, &directory, text).map_err(|reason| Failure::NotWritten {
-        path: directory.join(crate::project::LABELS),
-        reason,
-    })?;
     let own = [crate::project::FILE, crate::project::LABELS].map(PathBuf::from);
     let overlays = ctx
         .settings
@@ -101,8 +118,7 @@ fn written(ctx: &Ctx, stack: &BTreeSet<String>, text: &str) -> Result<(), Failur
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    let text = format!("{KEY}={}\n{FILES}={read}\n", profiles.join(","));
-    super::materialised_as(ctx, FILE, &text, super::Pass::Write).map(|_| ())
+    format!("{KEY}={}\n{FILES}={read}\n", profiles.join(","))
 }
 
 /// The profiles the file `text` names.

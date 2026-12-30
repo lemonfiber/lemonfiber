@@ -138,7 +138,7 @@ pub(crate) fn noted(directory: &Path, service: &str, doing: &str) -> PathBuf {
 
 /// The operation that keeps `service` from running, where one said so under `directory`.
 pub(crate) fn kept_from(directory: &Path, service: &str) -> Option<String> {
-    std::fs::read_to_string(note(directory, service)).ok()
+    lemonfiber_platform::fs::text(note(directory, service)).ok()
 }
 
 /// The lock one run of `service` holds under `directory`, or nothing where another

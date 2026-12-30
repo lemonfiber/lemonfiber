@@ -60,7 +60,7 @@ const SECONDS_A_DAY: i64 = 86_400;
 /// What is kept, or nothing kept where there is no file or it will not read.
 fn read(ctx: &Ctx) -> Kept {
     crate::app::targets::beside_env(ctx, KEPT)
-        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|path| lemonfiber_platform::fs::text(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }

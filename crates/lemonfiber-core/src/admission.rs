@@ -213,7 +213,7 @@ impl Credential {
     /// network with nothing in front of it.
     #[must_use]
     pub fn at(path: &Path) -> Option<Self> {
-        std::fs::read_to_string(path)
+        lemonfiber_platform::fs::text(path)
             .ok()
             .as_deref()
             .and_then(Self::parse)

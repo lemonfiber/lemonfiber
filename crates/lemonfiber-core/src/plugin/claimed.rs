@@ -270,7 +270,7 @@ pub fn read_digested(path: &Path) -> Result<Digested, Unreadable> {
     if !at.is_file() {
         return Err(Unreadable::NoManifest(root));
     }
-    let text = std::fs::read_to_string(&at)?;
+    let text = lemonfiber_platform::fs::text(&at)?;
     let digest = crate::secret::render(
         ring::digest::digest(&ring::digest::SHA256, text.as_bytes()).as_ref(),
     );
@@ -292,7 +292,7 @@ pub(in crate::plugin) fn sourced(path: &Path) -> Result<(PathBuf, Manifest), Unr
     if !at.is_file() {
         return Err(Unreadable::NoManifest(root));
     }
-    let manifest = Manifest::from_toml(&std::fs::read_to_string(&at)?)?;
+    let manifest = Manifest::from_toml(&lemonfiber_platform::fs::text(&at)?)?;
     Ok((root, manifest))
 }
 

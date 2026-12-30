@@ -85,8 +85,15 @@ pub fn is_unfinished(text: &str) -> bool {
     is_by_hand(text) || text.split_whitespace().any(named)
 }
 
-/// What the command prompt reads inside single quotes, which mean nothing to it.
-const READ_BY_CMD: [char; 8] = ['&', '|', '<', '>', '^', '%', '"', '\n'];
+/// What stands in a path for each part of it that is no text, so that a path shown with one is
+/// not the path there is.
+const UNREAD: char = char::REPLACEMENT_CHARACTER;
+
+/// What the command prompt reads inside single quotes, which mean nothing to it: what it runs
+/// or redirects by, and what it, or a program it starts, ends a word at.
+const READ_BY_CMD: [char; 13] = [
+    '&', '|', '<', '>', '^', '%', '"', '\n', ' ', '\t', ',', ';', '=',
+];
 
 /// Whether this copy runs in a container, once the run has settled it.
 static CONTAINED: OnceLock<bool> = OnceLock::new();
@@ -271,9 +278,10 @@ pub fn words<Word: AsRef<str>>(words: &[Word]) -> String {
 
 /// `word` as somebody types it at any of `shells`: as it is where each hands it back
 /// unchanged, in double quotes where each reads nothing in it there, in single quotes where
-/// those that have them write it alike and the others run nothing in it, and nothing where none
-/// of these holds, a letter of it is a key a terminal acts on, or a backslash at its end would
-/// stand before the closing quote, which a program on Windows then reads as part of the word.
+/// those that have them write it alike and the others keep it one word and run nothing in it,
+/// and nothing where none of these holds, a letter of it is a key a terminal acts on or stands
+/// for one that could not be read, or a backslash at its end would stand before the closing
+/// quote, which a program on Windows then reads as part of the word.
 fn typed(word: &str, shells: &[Shell]) -> Option<String> {
     let kept = |letter: char| {
         letter.is_alphanumeric()
@@ -282,7 +290,7 @@ fn typed(word: &str, shells: &[Shell]) -> Option<String> {
     };
     if word
         .chars()
-        .any(|letter| letter.is_control() && letter != '\n')
+        .any(|letter| (letter.is_control() && letter != '\n') || letter == UNREAD)
     {
         return None;
     }
@@ -302,7 +310,7 @@ fn typed(word: &str, shells: &[Shell]) -> Option<String> {
 }
 
 /// `word` between single quotes, where each of `shells` that has them writes it alike and the
-/// command prompt, where it is one of them, runs nothing in it.
+/// command prompt, where it is one of them, keeps it one word and runs nothing in it.
 fn single(word: &str, shells: &[Shell]) -> Option<String> {
     if shells.contains(&Shell::Cmd) && word.contains(READ_BY_CMD) {
         return None;

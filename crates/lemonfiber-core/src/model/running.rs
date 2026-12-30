@@ -366,9 +366,11 @@ pub struct ResetReport {
     /// with it: what the yes covers, on a reading and once it is carried out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stops: Vec<ResetStop>,
-    /// Each file the reset writes beside the edits it reverts, by its path: a service's secrets
-    /// file that does not hold what lemonfiber would write there. What lemonfiber records of its
-    /// own acts is left out.
+    /// Each file the reset writes beside the edits it reverts, by its path: a file of the stack,
+    /// the project and the profiles beside it, where it is missing or behind what lemonfiber
+    /// would write, and a service's secrets file that does not hold what lemonfiber would write
+    /// there. What lemonfiber records of its own acts is left out, what it made each service
+    /// from among it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub writes: Vec<String>,
     /// Whether answering this reading's offer would change anything: an edit or a connection

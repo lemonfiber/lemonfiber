@@ -4,7 +4,7 @@ use std::path::Path;
 
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::undo;
+use super::{undo, Reach};
 use crate::config::store;
 use crate::error::codes::setup::{
     NEEDS_SERVICE, NOT_OPENED, NOT_PUT_BACK, NOT_WITHDRAWN, STILL_HOLDING,
@@ -182,7 +182,7 @@ fn restoring_a_setting_writes_its_earlier_value_back() {
     assert!(undo(
         &lemonfiber_adapters::Disk,
         &[restore("TZ", Some("Europe/Amsterdam"), "Pacific/Auckland")],
-        &env,
+        &Reach::beside(&env),
         Vec::new()
     )
     .is_ok());
@@ -200,7 +200,7 @@ fn restoring_a_setting_that_was_not_there_removes_it() {
     assert!(undo(
         &lemonfiber_adapters::Disk,
         &[restore("USENET", None, "on")],
-        &env,
+        &Reach::beside(&env),
         Vec::new()
     )
     .is_ok());
@@ -218,7 +218,7 @@ fn removing_a_made_directory_takes_it_off_disk() {
     assert!(undo(
         &lemonfiber_adapters::Disk,
         &[delete(&made)],
-        &dir.join(".env"),
+        &Reach::beside(&dir.join(".env")),
         Vec::new()
     )
     .is_ok());
@@ -234,7 +234,7 @@ fn a_directory_a_stop_never_made_is_treated_as_already_undone() {
     assert!(undo(
         &lemonfiber_adapters::Disk,
         &[delete(&never)],
-        &dir.join(".env"),
+        &Reach::beside(&dir.join(".env")),
         Vec::new()
     )
     .is_ok());
@@ -277,7 +277,7 @@ fn a_full_rollback_restores_the_settings_and_removes_the_directory() {
     assert!(undo(
         &lemonfiber_adapters::Disk,
         &journal.rewind(),
-        &env,
+        &Reach::beside(&env),
         Vec::new()
     )
     .is_ok());
@@ -316,7 +316,7 @@ fn a_version_move_is_left_standing_and_reported() {
                 current: "4.1.0".to_owned(),
             },
         }],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     )
     .ok();
@@ -353,7 +353,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
     let edited = super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[withdraw(&file, "something else\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(
@@ -365,7 +365,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
     let taken = super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[withdraw(&file, "komga\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(taken.ok().map(|carried| carried.done.len()), Some(1));
@@ -377,7 +377,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
     let unreadable = super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[withdraw(&dir, "komga\n")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert!(
@@ -400,7 +400,7 @@ fn a_directory_holding_something_else_is_named_and_left_where_it_is() {
     let carried = super::carrying_out(
         &lemonfiber_adapters::Disk,
         &[delete(&made)],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     )
     .ok();
@@ -413,7 +413,7 @@ fn a_directory_holding_something_else_is_named_and_left_where_it_is() {
     assert!(made.exists(), "and it is left where it is");
     assert!(
         matches!(
-            undo(&lemonfiber_adapters::Disk, &[delete(&made)], &env, Vec::new()),
+            undo(&lemonfiber_adapters::Disk, &[delete(&made)], &Reach::beside(&env), Vec::new()),
             Err(problem) if problem.code == STILL_HOLDING
         ),
         "and a reversal that has to refuse over what it left says which directory"
@@ -440,7 +440,7 @@ fn a_directory_the_machine_refuses_to_remove_stops_the_reversal() {
     let stopped = undo(
         &lemonfiber_adapters::Disk,
         &[delete(&made)],
-        &dir.join(".env"),
+        &Reach::beside(&dir.join(".env")),
         Vec::new(),
     );
 
@@ -469,7 +469,7 @@ fn a_service_made_change_is_reported_at_the_end_without_stopping_the_rest() {
     let outcome = undo(
         &lemonfiber_adapters::Disk,
         &[restore("USENET", None, "on"), created],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
 
@@ -489,7 +489,7 @@ fn a_setting_that_cannot_be_rewritten_stops_the_reversal() {
     let stopped = undo(
         &lemonfiber_adapters::Disk,
         &[restore("TZ", Some("Europe/Amsterdam"), "Pacific/Auckland")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
 
@@ -540,7 +540,13 @@ fn a_second_reversal_does_not_write_over_what_the_operator_set() {
 
     // The operator watches the repair and asks for it back.
     assert!(
-        undo(&lemonfiber_adapters::Disk, &undos, &env, Vec::new()).is_ok(),
+        undo(
+            &lemonfiber_adapters::Disk,
+            &undos,
+            &Reach::beside(&env),
+            Vec::new()
+        )
+        .is_ok(),
         "the first is carried out"
     );
     assert_eq!(
@@ -551,7 +557,12 @@ fn a_second_reversal_does_not_write_over_what_the_operator_set() {
 
     // Then they choose a third value themselves, which is theirs.
     assert!(store::set(&env, "QBITTORRENT_PORT", "49152").is_ok());
-    let again = undo(&lemonfiber_adapters::Disk, &undos, &env, Vec::new());
+    let again = undo(
+        &lemonfiber_adapters::Disk,
+        &undos,
+        &Reach::beside(&env),
+        Vec::new(),
+    );
 
     assert!(
         matches!(&again, Err(problem) if problem.code == NOT_PUT_BACK),
@@ -584,7 +595,7 @@ fn a_credential_whose_record_will_not_open_is_named_rather_than_written() {
             Some("sealed:1:00"),
             "sealed:1:11",
         )],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
 
@@ -613,9 +624,21 @@ fn a_reversal_asked_for_twice_over_puts_the_same_value_back_once() {
     assert!(store::set(&env, "QBITTORRENT_PORT", "51413").is_ok());
     let undos = crate::repair::undoing(&[moved_the_port("6881", "51413")]);
 
-    assert!(undo(&lemonfiber_adapters::Disk, &undos, &env, Vec::new()).is_ok());
+    assert!(undo(
+        &lemonfiber_adapters::Disk,
+        &undos,
+        &Reach::beside(&env),
+        Vec::new()
+    )
+    .is_ok());
     assert!(
-        undo(&lemonfiber_adapters::Disk, &undos, &env, Vec::new()).is_ok(),
+        undo(
+            &lemonfiber_adapters::Disk,
+            &undos,
+            &Reach::beside(&env),
+            Vec::new()
+        )
+        .is_ok(),
         "and again"
     );
 
@@ -633,7 +656,7 @@ fn a_setting_that_cannot_be_removed_stops_the_reversal() {
     let stopped = undo(
         &lemonfiber_adapters::Disk,
         &[restore("USENET", None, "on")],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
 

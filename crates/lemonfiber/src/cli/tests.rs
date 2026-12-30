@@ -316,3 +316,22 @@ fn a_value_given_for_a_recipe_never_reaches_what_is_debugged() {
     assert!(said.contains("rescan"));
     assert!(!said.contains("input-secret"));
 }
+
+/// A name somebody else chose stands in these commands as their one word, so one that reads as a
+/// flag of lemonfiber's leaves the word out, and the line is turned away rather than run.
+#[test]
+fn a_name_that_reads_as_a_flag_is_never_taken_for_one() {
+    let named = "--config-dir=/elsewhere";
+    for line in [
+        &["stop-seeding", named, "--offer", "1a2b"][..],
+        &["trace", named],
+        &["invite", named],
+        &["household", "handoff", named],
+        &["household", "allow", "--member", named],
+    ] {
+        let whole: Vec<&str> = std::iter::once("lemonfiber")
+            .chain(line.iter().copied())
+            .collect();
+        assert!(Cli::try_parse_from(whole).is_err(), "{line:?}");
+    }
+}

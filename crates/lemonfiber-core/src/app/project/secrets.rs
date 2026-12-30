@@ -40,7 +40,9 @@ pub(crate) fn unwritten(
 ) -> Result<Vec<PathBuf>, Failure> {
     let every = every(ctx, manifest, installed)?.into_iter();
     Ok(every
-        .filter(|(path, text)| std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()))
+        .filter(|(path, text)| {
+            lemonfiber_platform::fs::text(path).ok().as_deref() != Some(text.as_str())
+        })
         .map(|(path, _)| path)
         .collect())
 }

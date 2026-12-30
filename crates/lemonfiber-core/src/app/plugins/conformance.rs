@@ -24,7 +24,7 @@ pub(crate) fn held(ctx: &Ctx) -> Result<Vec<Nonconforming>, Box<Problem>> {
     let Some(at) = kept_at(ctx) else {
         return Ok(Vec::new());
     };
-    match std::fs::read_to_string(&at) {
+    match lemonfiber_platform::fs::text(&at) {
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(why) => Err(Box::new(super::unrecorded(&at, &why.to_string()))),
         Ok(text) => serde_json::from_str(&text)

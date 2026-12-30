@@ -23,7 +23,8 @@ impl Hold {
 }
 
 pub(crate) fn taken_elsewhere(at: &Path) -> bool {
-    File::open(at).is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
+    lemonfiber_platform::fs::reading(at)
+        .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
 }
 
 impl Drop for Hold {

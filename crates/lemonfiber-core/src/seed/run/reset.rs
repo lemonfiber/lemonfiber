@@ -4,10 +4,11 @@
 //! them before it is confirmed and reverts nothing it did not show.
 
 use super::{
-    curators, load_baseline, project_directory, reading, save_baseline, wanted_clients, Ctx, Loaded,
+    curators, load_baseline, project_directory, reading, save_baseline, wanted_clients, Ctx,
 };
 
 use crate::instant::Instant;
+use crate::ports::service::DownloadClient;
 
 /// What putting connections back came to: each connection, each service a stop left running,
 /// and each part stopped, or that a yes would stop.
@@ -22,7 +23,9 @@ pub(crate) type PutBack = (
 /// category the operator changed is written back through the update op (on confirm) or
 /// only listed (on preview). Read-only until confirmed, so a preview changes nothing. Beside
 /// them, each service a stop of a part the reset could not claim left running, and each part
-/// it stops.
+/// it stops. A curator that cannot be asked is reported with each connection it was wanted for,
+/// and where the record of what lemonfiber last wrote cannot be read, every connection is, with
+/// the record itself, which is left as it is.
 pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> PutBack {
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
         return PutBack::default();
@@ -35,20 +38,26 @@ pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> PutBack {
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let (fillers, held) = reading(ctx, &manifest, register.installed(), project.as_deref()).await;
     let curating = curators(&fillers);
-    let baseline = match load_baseline(ctx) {
-        Loaded::Formed(baseline) => baseline,
-        Loaded::Fresh | Loaded::Lost => crate::baseline::Baseline::new(),
-    };
+    let (baseline, lost) = load_baseline(ctx).starting();
     let mut records = baseline.clone();
     let at = ctx.stamp();
 
     let mut wirings = Vec::new();
+    if lost {
+        wirings.push(untold(RECORD.to_owned()));
+    }
     for curator in curating {
         let wanted = wanted_clients(curator, &fillers, &held);
         if wanted.is_empty() {
             continue;
         }
+        if lost {
+            let named = |want: &DownloadClient| format!("{} into {}", want.name, curator.name());
+            wirings.extend(wanted.iter().map(named).map(untold));
+            continue;
+        }
         let Some(client) = curator.client(ctx).await else {
+            wirings.extend(super::curating::not_yet(curator, &[], &wanted));
             continue;
         };
         wirings.extend(
@@ -72,13 +81,29 @@ pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> PutBack {
     )
     .await;
     wirings.extend(claimed);
-    if confirm {
+    if confirm && !lost {
         save_baseline(ctx, &records);
     }
     (
         crate::app::engine::first::withheld::wirings(ctx, wirings),
         unstopped,
         stops,
+    )
+}
+
+/// What the record of what lemonfiber last wrote is called where a reset cannot read it.
+const RECORD: &str = "the record of what lemonfiber last wrote";
+
+/// `connection` as it stands where nothing tells an edit of it from lemonfiber's own value.
+fn untold(connection: String) -> crate::seed::Wiring {
+    crate::seed::Wiring::settled(
+        connection,
+        crate::seed::State::Failed {
+            detail: "the record of what lemonfiber last wrote is there and could not be read, so \
+                     nothing tells an edit from lemonfiber's own value; `lemonfiber adopt` takes \
+                     what stands as the record"
+                .to_owned(),
+        },
     )
 }
 

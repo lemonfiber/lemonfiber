@@ -37,9 +37,8 @@ pub(super) fn strays<'a>(
 ) -> Vec<Violation> {
     let tree = crate::project::entry::CONFIGURATION_TREE;
     let declared: BTreeSet<&str> = services.into_iter().collect();
-    let mut found: Vec<String> = std::fs::read_dir(source.join(tree))
+    let mut found: Vec<String> = lemonfiber_platform::fs::listing(source.join(tree))
         .into_iter()
-        .flatten()
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();

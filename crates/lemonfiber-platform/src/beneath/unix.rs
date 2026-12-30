@@ -22,16 +22,19 @@ use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 mod begun;
 mod owning;
 mod reached;
+mod reading;
 mod unpacking;
 pub use begun::{
     created as begun, directory, emptied, given_over, opened, renamed, taken_away, unlinked,
     written,
 };
-use begun::{new, plain, put};
-pub use owning::{handed, rooted};
+use begun::{new, put, sole, Names, LED};
+pub use owning::{handed, rooted, temporary};
 use owning::{inherited, own};
 pub(crate) use reached::led;
 use reached::{passing, reached, step};
+use reading::read_in;
+pub use reading::{names, reading, reading_itself, Source, Tree};
 pub use unpacking::Unpacking;
 
 /// Why a move is refused where what it found is not what it looked at.
@@ -66,13 +69,10 @@ pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
     let here = opened_made(parent, within)?;
     let flags =
         OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    openat(&here, name, flags, permitted(mode))
-        .and_then(|file| {
-            if !plain(&file)? {
-                return Err(Errno::LOOP);
-            }
-            inherited(&file, &here).map(|()| File::from(file))
-        })
+    let open = || openat(&here, name, flags, permitted(mode));
+    sole((&here, name), Names::written(), open)
+        .and_then(|file| file.ok_or(Errno::LOOP))
+        .and_then(|file| inherited(&file, &here).map(|()| File::from(file)))
         .map_err(|error| match error {
             Errno::LOOP => Refusal::Escaped,
             error => Refusal::Said(error.to_string()),
@@ -247,8 +247,8 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
 ///
 /// # Errors
 ///
-/// Where a step is a link, it is not a plain file, it cannot be read, or it is larger
-/// than `limit`.
+/// Where a step is a link, it is not a plain file, root is led to it by a second name, it
+/// cannot be read, or it is larger than `limit`.
 pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, Refusal> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(unread(path, "it names no file"));
@@ -256,19 +256,14 @@ pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, 
     let Some(here) = walked(parent, within, Kept::SHARED, false)? else {
         return Ok(None);
     };
-    let opening = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let file = match openat(&here, name, opening, Mode::empty()) {
-        Ok(file) => file,
+    let file = match read_in(&here, name) {
+        Ok(Some(file)) => file,
+        Ok(None) => return Err(unread(path, LED)),
         Err(Errno::NOENT) => return Ok(None),
         Err(error) => return Err(unread(path, &linked(error))),
     };
-    let plain = fstat(&file)
-        .is_ok_and(|stat| FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile);
-    if !plain {
-        return Err(unread(path, "it is not a plain file"));
-    }
     let mut held = Vec::new();
-    let length = File::from(file)
+    let length = file
         .take(limit.saturating_add(1))
         .read_to_end(&mut held)
         .map_err(|error| unread(path, &error.to_string()))?;

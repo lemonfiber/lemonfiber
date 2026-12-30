@@ -209,9 +209,8 @@ pub(super) fn days(ctx: &Ctx) -> Vec<Date> {
     let Some(dir) = at(ctx).map(|dir| dir.join(DAYS)) else {
         return Vec::new();
     };
-    let mut days: Vec<Date> = std::fs::read_dir(&dir)
+    let mut days: Vec<Date> = lemonfiber_platform::fs::listing(&dir)
         .into_iter()
-        .flatten()
         .flatten()
         .filter_map(|entry| dated(&entry.path()))
         .collect();

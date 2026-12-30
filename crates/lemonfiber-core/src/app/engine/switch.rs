@@ -257,32 +257,79 @@ async fn moving(
     super::before(ctx, &Action::Up, &addressed).await?;
 
     if let Some(stopping) = stopping {
-        if !stopped(ctx, &stopping, &leaving_behind, &mut report).await? {
-            halfway::left(ctx, &mut report, SwitchHalf::Stop).await;
-            return Ok(report);
+        match stopped(ctx, &stopping, &leaving_behind, &mut report).await {
+            Ok(true) => {}
+            Ok(false) => {
+                halfway::left(ctx, &mut report, SwitchHalf::Stop).await;
+                return Ok(report);
+            }
+            Err(problem) => {
+                return Err(halfway::ended(ctx, problem, &report, SwitchHalf::Stop).await);
+            }
         }
     }
 
     sweep.taken_away(ctx).await;
+    let starting = Starting {
+        manifest: &manifest,
+        command: &command,
+        addressed: &addressed,
+        installed,
+        forms,
+    };
+    match Box::pin(coming_up(ctx, starting, (&copies, &renewal), &mut report)).await {
+        Ok(()) => Ok(report),
+        Err(problem) => Err(halfway::ended(ctx, problem, &report, SwitchHalf::Start).await),
+    }
+}
+
+/// What the half of a switch that starts the new closure starts, and how.
+struct Starting<'a> {
+    /// The stack's manifest.
+    manifest: &'a Manifest,
+    /// The command that starts it.
+    command: &'a [String],
+    /// Each service it starts.
+    addressed: &'a [String],
+    /// Each service just installed, which its start judges no second time.
+    installed: &'a [String],
+    /// The forms switched to.
+    forms: &'a [String],
+}
+
+/// Start what the new closure holds, once what it does not is down, and keep in `report` what
+/// that came to.
+async fn coming_up(
+    ctx: &Ctx,
+    starting: Starting<'_>,
+    (copies, renewal): (&crate::app::project::Copies, &super::Renewal),
+    report: &mut LifecycleReport,
+) -> Result<(), Box<Problem>> {
+    let Starting {
+        manifest,
+        command,
+        addressed,
+        installed,
+        forms,
+    } = starting;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?.installing(installed);
-    let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
-    let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
+    let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command)).await;
+    let started = super::first::ran_or_judged(ctx, ran, Some((&held, addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
-    crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
-    crate::app::scheduled::started(ctx, &Action::Up, &report);
-    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
+    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
+    crate::app::scheduled::started(ctx, &Action::Up, report);
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, manifest).await;
     if !started.succeeded() {
-        halfway::left(ctx, &mut report, SwitchHalf::Start).await;
-        report.first = super::first::started(ctx, &held, &addressed).await;
-        return Ok(report);
+        halfway::left(ctx, report, SwitchHalf::Start).await;
+        report.first = super::first::started(ctx, &held, addressed).await;
+        return Ok(());
     }
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
-    Ok(report)
+    settled_into(ctx, manifest, report, (addressed, &held)).await
 }
 
 /// Each service the new closure holds: each in `addressed`, which the switch starts, and

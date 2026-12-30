@@ -267,8 +267,7 @@ fn stepped(stack: &Path, path: &Path) -> Result<(), &'static str> {
 
 /// Whether a link anywhere inside `at` points outside `root`, read without following one.
 fn leads_out(root: &Path, at: &Path) -> Result<bool, ()> {
-    for entry in std::fs::read_dir(at).map_err(|_| ())? {
-        let entry = entry.map_err(|_| ())?;
+    for entry in lemonfiber_platform::fs::listing(at).map_err(|_| ())? {
         let kind = entry.file_type().map_err(|_| ())?;
         let path = entry.path();
         if kind.is_symlink() {
@@ -302,8 +301,7 @@ fn lexically_within(root: &Path, path: &Path) -> bool {
 
 /// `at` taken away with everything in it, a link inside taken away as the link alone.
 fn removed(at: &Path) -> Result<(), ()> {
-    for entry in std::fs::read_dir(at).map_err(|_| ())? {
-        let entry = entry.map_err(|_| ())?;
+    for entry in lemonfiber_platform::fs::listing(at).map_err(|_| ())? {
         let path = entry.path();
         if entry.file_type().map_err(|_| ())?.is_dir() {
             removed(&path)?;

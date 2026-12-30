@@ -134,7 +134,10 @@ async fn reading(
     let record = super::targets::beside_env(ctx, crate::config::paths::MATERIALISED);
     let into = ctx.settings.stack_dir.as_deref();
 
-    let mut reverted = if confirm {
+    let super::materialise::Reverting {
+        edits: mut reverted,
+        mut writes,
+    } = if confirm {
         super::materialise::reset_stack(
             ctx.seams.confined.as_ref(),
             ctx.stack,
@@ -142,7 +145,6 @@ async fn reading(
             record.as_deref(),
             &ctx.settings.unmanaged,
         )
-        .map(|(_, edits)| edits)
     } else {
         super::materialise::pending_reverts(
             ctx.seams.confined.as_ref(),
@@ -165,12 +167,19 @@ async fn reading(
     } else {
         super::project::Pass::Preview
     };
+    writes.extend(
+        super::project::unwritten(ctx, &project.text)
+            .map_err(|failure| Box::new(failure.problem()))?,
+    );
     reverted.extend(
         super::project::materialised(ctx, &project.text, pass)
             .map_err(|failure| Box::new(failure.problem()))?,
     );
-    let writes = super::project::secrets_unwritten(ctx, &manifest, register.installed())
-        .map_err(|failure| Box::new(failure.problem()))?
+    writes.extend(
+        super::project::secrets_unwritten(ctx, &manifest, register.installed())
+            .map_err(|failure| Box::new(failure.problem()))?,
+    );
+    let writes = writes
         .into_iter()
         .map(|path| path.display().to_string())
         .collect();

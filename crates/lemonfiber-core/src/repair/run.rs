@@ -284,7 +284,7 @@ pub async fn retract(ctx: &Ctx, paths: &Paths) -> Result<Vec<Undo>, Box<Problem>
     let carried = crate::app::recover::carrying_out(
         ctx.seams.confined.as_ref(),
         &reached.left,
-        &paths.env_file(),
+        &crate::app::recover::Reach::of(paths).with_project(crate::app::project::directory(ctx)),
         reached.unreached,
     )?;
     crate::app::recover::reheld(ctx, &carried, None)?;

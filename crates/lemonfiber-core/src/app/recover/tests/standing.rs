@@ -1,4 +1,4 @@
-use super::super::carrying_out;
+use super::super::{carrying_out, Reach};
 use super::scratch;
 use crate::journal::{Action, Undo};
 
@@ -94,7 +94,7 @@ fn a_key_is_left_standing_and_named() {
                 target: "ha".to_owned(),
                 action,
             }],
-            &env,
+            &Reach::beside(&env),
             Vec::new(),
         )
         .ok();
@@ -117,7 +117,7 @@ fn a_file_cleaned_out_is_left_standing_and_named() {
                 path: "/data/film.mkv".to_owned(),
             },
         }],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     )
     .ok();

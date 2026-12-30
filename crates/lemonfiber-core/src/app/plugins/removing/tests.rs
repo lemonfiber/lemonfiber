@@ -194,19 +194,6 @@ fn a_directory_whose_files_are_not_all_accounted_for_stays_left() {
     }
 }
 
-/// A listing that breaks off halfway is none at all, so what it did name never passes for
-/// everything a directory holds.
-#[test]
-fn a_listing_that_breaks_off_halfway_is_not_read_as_a_whole_one() {
-    let broken = || std::io::Error::from(std::io::ErrorKind::Interrupted);
-
-    assert_eq!(staying::whole([Ok("one"), Err(broken())].into_iter()), None);
-    assert_eq!(
-        staying::whole([Ok("one"), Ok("two")].into_iter()),
-        Some(vec!["one", "two"])
-    );
-}
-
 /// Another part's files are told apart wherever they lie: in a directory of the removed
 /// plugin's own service, and a level down in one that is nobody's.
 #[test]

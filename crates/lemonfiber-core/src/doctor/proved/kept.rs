@@ -67,7 +67,7 @@ pub(crate) struct Kept {
 /// Every verdict kept at `at`, or none where nothing is or what is there cannot be read,
 /// which costs a run and never a wrong verdict.
 pub(crate) fn read(at: Option<&Path>) -> Vec<Kept> {
-    at.and_then(|at| std::fs::read_to_string(at).ok())
+    at.and_then(|at| lemonfiber_platform::fs::text(at).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }

@@ -26,6 +26,7 @@ mod rendering;
 mod retiring;
 mod secrets;
 mod sourcing;
+mod stale;
 mod stranding;
 mod sweeping;
 
@@ -71,6 +72,7 @@ pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::{unwritten as secrets_unwritten, written as secrets_written};
+pub(crate) use stale::unwritten;
 pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
 
@@ -109,7 +111,7 @@ pub(crate) fn crowded(ctx: &Ctx) -> Vec<crate::project::overlay::Crowded> {
         .settings
         .overlays
         .iter()
-        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .filter_map(|path| lemonfiber_platform::fs::led_text(path).ok())
         .collect();
     crate::project::overlay::crowded(
         &held(ctx).unwrap_or_default(),
@@ -426,6 +428,30 @@ fn materialised_as(
     text: &str,
     pass: Pass,
 ) -> Result<Option<StackEdit>, Failure> {
+    let Some((decision, on_disk)) = decided(ctx, name, text)? else {
+        return Ok(None);
+    };
+    let edit = (decision == Decision::Preserve).then(|| StackEdit {
+        path: name.to_owned(),
+        diff: diff(on_disk.as_deref().unwrap_or_default(), text),
+    });
+    match (decision, pass) {
+        (Decision::Write, Pass::Write | Pass::Reset) | (Decision::Preserve, Pass::Reset) => {
+            kept_as(ctx, name, text)?;
+        }
+        (Decision::Fresh, Pass::Write | Pass::Reset) => recorded(ctx, name, text),
+        _ => {}
+    }
+    Ok(edit)
+}
+
+/// What is decided of `text` as the file `name` beneath the project directory, and what that
+/// file holds; nothing where the operator declared it theirs.
+fn decided(
+    ctx: &Ctx,
+    name: &str,
+    text: &str,
+) -> Result<Option<(Decision, Option<String>)>, Failure> {
     if crate::unmanaged::covers(&ctx.settings.unmanaged, name) {
         return Ok(None);
     }
@@ -442,18 +468,7 @@ fn materialised_as(
         on_disk.as_deref().map(|disk| checksum(disk.as_bytes())),
         checksum(text.as_bytes()),
     );
-    let edit = (decision == Decision::Preserve).then(|| StackEdit {
-        path: name.to_owned(),
-        diff: diff(on_disk.as_deref().unwrap_or_default(), text),
-    });
-    match (decision, pass) {
-        (Decision::Write, Pass::Write | Pass::Reset) | (Decision::Preserve, Pass::Reset) => {
-            kept_as(ctx, name, text)?;
-        }
-        (Decision::Fresh, Pass::Write | Pass::Reset) => recorded(ctx, name, text),
-        _ => {}
-    }
-    Ok(edit)
+    Ok(Some((decision, on_disk)))
 }
 
 /// Write the project `manifest` and `installed` come to, where it changes, journalled

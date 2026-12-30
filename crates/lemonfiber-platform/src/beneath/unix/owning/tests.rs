@@ -5,7 +5,9 @@ use rustix::fd::AsFd as _;
 use rustix::fs::{lstat, Stat};
 
 use super::super::super::{created, handed, made, make, replaced, rooted, Kept, Refusal};
-use super::{goes_to, hand, handable, handed_by, handing, heir, own, passed_on, unopened};
+use super::{
+    goes_to, hand, handable, handed_by, handing, heir, kept_from_others, own, passed_on, unopened,
+};
 use crate::scratch::Scratch;
 
 /// A service's user and group.
@@ -320,4 +322,22 @@ fn a_file_made_after_another_is_gone_is_not_taken_for_it() {
     assert!(std::fs::create_dir(&at).is_ok());
 
     assert_ne!(seen(&at), first);
+}
+
+/// Root makes what it takes away again only where nobody else can change what the name leads to,
+/// and anybody else where the system says.
+#[test]
+fn a_directory_for_a_while_that_somebody_else_could_change_is_not_roots() {
+    let dir = Scratch::new("temporary");
+    let as_root = std::fs::symlink_metadata(dir.path()).is_ok_and(|found| found.uid() == 0);
+    let named = std::fs::canonicalize(dir.path()).unwrap_or_default();
+    let shared = PathBuf::from("/tmp");
+
+    let kept = if as_root { &named } else { &shared };
+    assert_eq!(&kept_from_others(named.clone(), true), kept);
+    assert_eq!(kept_from_others(named.clone(), false), named);
+
+    let open = std::fs::Permissions::from_mode(0o777);
+    assert!(std::fs::set_permissions(&named, open).is_ok());
+    assert_eq!(kept_from_others(named, true), shared);
 }

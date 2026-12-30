@@ -1,4 +1,4 @@
-use super::super::{carrying_out, undo};
+use super::super::{carrying_out, undo, Reach};
 use super::scratch;
 use crate::error::codes::setup::REPLACE_AT_THE_TERMINAL;
 use crate::journal::{Action, Undo};
@@ -43,7 +43,7 @@ fn a_secret_kept_by_a_change_is_forgotten_when_it_goes_back() {
     let carried = carrying_out(
         &lemonfiber_adapters::Disk,
         &[rehold(&dir.join("secrets.json"), None, Some("t0k3n"))],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert_eq!(carried.map(|one| one.done.len()).ok(), Some(1));
@@ -70,7 +70,7 @@ fn a_secret_whose_earlier_value_was_not_kept_must_be_replaced_at_the_terminal() 
             Some("first"),
             Some("second"),
         )],
-        &env,
+        &Reach::beside(&env),
         Vec::new(),
     );
     assert!(to_replace(&refused), "{refused:?}");
@@ -88,9 +88,19 @@ fn a_secret_replaced_since_must_be_replaced_at_the_terminal_and_is_left() {
         Some("first"),
         Some("second"),
     )];
-    let refused = undo(&lemonfiber_adapters::Disk, &undos, &env, Vec::new());
+    let refused = undo(
+        &lemonfiber_adapters::Disk,
+        &undos,
+        &Reach::beside(&env),
+        Vec::new(),
+    );
     assert!(to_replace(&refused), "{refused:?}");
-    let carried = carrying_out(&lemonfiber_adapters::Disk, &undos, &env, Vec::new());
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &undos,
+        &Reach::beside(&env),
+        Vec::new(),
+    );
     assert_eq!(
         carried.map(|one| (one.theirs, one.to_replace)).ok(),
         Some((Vec::new(), vec!["komga:token".to_owned()]))
@@ -118,7 +128,13 @@ fn a_setting_recorded_by_a_change_is_cleared_when_it_goes_back() {
             filed: None,
         },
     };
-    assert!(undo(&lemonfiber_adapters::Disk, &[resettle], &env, Vec::new()).is_ok());
+    assert!(undo(
+        &lemonfiber_adapters::Disk,
+        &[resettle],
+        &Reach::beside(&env),
+        Vec::new()
+    )
+    .is_ok());
     let left = crate::settings::Settings::at(&dir.join("settings.json")).unwrap_or_default();
     assert_eq!(left.value("komga:mode"), None);
 }
@@ -142,7 +158,12 @@ fn a_setting_chosen_since_is_left_and_named() {
             filed: None,
         },
     };
-    let carried = carrying_out(&lemonfiber_adapters::Disk, &[resettle], &env, Vec::new());
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &[resettle],
+        &Reach::beside(&env),
+        Vec::new(),
+    );
     assert_eq!(
         carried.map(|one| one.theirs).ok(),
         Some(vec!["komga:mode".to_owned()])
