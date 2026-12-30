@@ -454,7 +454,8 @@ async fn a_gate_cut_off_as_it_takes_the_new_key_is_handed_its_old_routes_again()
     let rotation = rotated(&ctx, &listed, &at).await;
 
     assert!(
-        unproven(&rotation.settled).is_some_and(|said| said.contains("the old routes handed back")),
+        unproven(&rotation.settled)
+            .is_some_and(|said| said.contains("The old one was handed back")),
         "{rotation:?}"
     );
     assert_eq!(gate.routes(), routes("old"));
@@ -609,4 +610,75 @@ async fn without_an_administrator_or_on_a_rehearsal_nothing_is_minted() {
     assert!(http.requests().is_empty());
     assert_eq!(gate.routes(), routes("old"));
     assert_eq!(rehearsed_gate.routes(), routes("old"));
+}
+
+#[tokio::test]
+async fn a_new_key_the_stream_guard_cannot_be_told_of_is_revoked_and_handed_to_nobody() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, gate) = scene(
+        "gate-rotate-untold",
+        (true, CURATOR_KEY),
+        gate(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let installed: Vec<_> = crate::test_support::media::moved()
+        .into_iter()
+        .chain(TELEVISION.installed())
+        .chain(REQUESTS.installed())
+        .chain([a_contracted_gate(), crate::test_support::a_stream_guard(1)])
+        .collect();
+    let fillers =
+        crate::test_support::stack_fillers(stack(true), &installed, Some(&at), &trusted());
+
+    let rotation = rotate(&ctx, &listed, &fillers).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("could not be told")),
+        "{rotation:?}"
+    );
+    assert_eq!(gate.routes(), routes("old"));
+    assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
+}
+
+#[tokio::test]
+async fn an_old_key_the_media_server_does_not_revoke_is_said_to_open_it_still() {
+    let http = serving((200, "fresh"), &["old"], 500, 204);
+    let (ctx, at, _held) = scene(
+        "gate-rotate-unrevoked",
+        (true, CURATOR_KEY),
+        gate(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        matches!(&rotation.settled, Settled::ReplacedUnproven { detail }
+            if detail.contains("1 of the 1") && detail.contains("opens the media server still")
+                && detail.contains("lemonfiber seed")),
+        "{rotation:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_new_key_that_is_not_revoked_again_is_said_to_open_the_media_server() {
+    let http = serving((200, "fresh"), &["old"], 500, 401);
+    let (ctx, at, _held) = scene(
+        "gate-rotate-left-open",
+        (true, CURATOR_KEY),
+        gate(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("could not be revoked again")
+            && said.contains("opens the media server until")
+            && said.contains("The old one was handed back")),
+        "{rotation:?}"
+    );
 }

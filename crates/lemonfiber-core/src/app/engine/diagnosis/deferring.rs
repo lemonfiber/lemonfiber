@@ -32,6 +32,10 @@ use crate::ports::service::{Indexers, Ownership};
 
 use super::Stack;
 
+mod guarded;
+
+pub(super) use guarded::guarded_keys;
+
 /// Whether what is meant to leave the house through the tunnel actually does, built
 /// when it runs.
 pub(super) fn tunnel(

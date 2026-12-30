@@ -8,7 +8,7 @@ use crate::project::entry::CONFIGURATION_TREE;
 use crate::test_support::media;
 
 /// The guard's service, brought by a plugin speaking `stream.guard`.
-const GUARD: &str = "stream-guard";
+const GUARD: &str = crate::test_support::STREAM_GUARD;
 
 /// Where the guard is asked what it enforces.
 fn guarding() -> &'static str {
@@ -673,3 +673,6 @@ async fn a_media_server_kept_off_the_household_has_the_guard_pass_nothing_to_it(
     assert_eq!(declared.refused, vec!["^/".to_owned()]);
     assert!(declared.clone().checked().is_ok());
 }
+
+mod in_force;
+mod keeping_out;

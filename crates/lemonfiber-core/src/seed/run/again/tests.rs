@@ -303,3 +303,27 @@ fn what_a_later_pass_took_away_is_reported() {
     );
     assert_eq!(again.wirings, reported.wirings);
 }
+
+/// A key said to be left open is as a later pass found it, which may have had it revoked.
+#[test]
+fn a_key_left_open_is_reported_as_the_later_pass_found_it() {
+    let open = one(
+        "key",
+        State::Failed {
+            detail: format!("1 of the 1 {}", crate::app_keys::OPEN),
+        },
+    );
+    let failed = one(
+        "other",
+        State::Failed {
+            detail: "no".to_owned(),
+        },
+    );
+    let first = passed(vec![open, failed.clone()]);
+    let later = passed(vec![one("key", State::Wired), one("other", State::Wired)]);
+
+    assert_eq!(
+        super::retried(first, &later).wirings,
+        vec![one("key", State::Wired), failed]
+    );
+}

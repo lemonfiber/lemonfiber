@@ -264,6 +264,13 @@ that it is a fault of the stack.
 | `GONE-3` | `NOT_BACKED_UP` | error | 1 | 500 | 0.14.0 | Raised when the backup a destructive removal takes first could not be taken. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-4` | `NOT_MARKED` | error | 1 | 500 | 0.20.0 | Raised when the backup a removal took could not be marked as the one a new install keeps. | A fault of the stack: not working right now, with whoever runs the house told. |
 
+## `GUARD` — the guard in front of the media server
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `GUARD-1` | `UNREFUSED` | warning | 1 | 500 | 0.20.0 | Raised when the stream guard does not refuse a key lemonfiber made at the media server for a service of its own. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `GUARD-2` | `TRIED` | warning | 1 | 500 | 0.20.0 | Raised when somebody tried a key lemonfiber made at the media server through the stream guard, which refused it. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `HANDOFF` — pointing somebody's device at the stack
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |

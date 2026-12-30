@@ -80,3 +80,21 @@ pub(crate) fn contracted_engine(services: &[&str]) -> Reporting {
     )
     .publishing(&published)
 }
+
+/// The service [`a_stream_guard`] places.
+pub(crate) const STREAM_GUARD: &str = "stream-guard";
+
+/// A plugin whose service [`STREAM_GUARD`] speaks the first major of `stream.guard` at
+/// `minor`.
+pub(crate) fn a_stream_guard(minor: u32) -> crate::plugin::Installed {
+    use lemonfiber_contract::capabilities::stream::guard;
+    let mut guarding = super::contracted("guarding", STREAM_GUARD, guard::CAPABILITY);
+    for placed in &mut guarding.services {
+        placed.speaks = vec![lemonfiber_contract::spoken_at(
+            guard::CAPABILITY,
+            guard::MAJOR,
+            minor,
+        )];
+    }
+    guarding
+}

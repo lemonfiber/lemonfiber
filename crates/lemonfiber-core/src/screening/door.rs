@@ -194,7 +194,7 @@ pub(crate) fn passed(at: &str, pass: &str) -> String {
 }
 
 /// Why no browser has an address to play from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Unrouted {
     /// The stack or the record of what is installed could not be read.
     Unread,
@@ -202,6 +202,8 @@ pub(crate) enum Unrouted {
     Proxy,
     /// The guard in front of the media server publishes no route through the proxy.
     Guard,
+    /// Several guards could stand there and none is chosen, as the operator is told it.
+    Contested(String),
     /// No domain a network resolves is configured.
     Domain,
 }
@@ -209,11 +211,12 @@ pub(crate) enum Unrouted {
 impl Unrouted {
     /// Why, as the operator is told it.
     #[must_use]
-    pub(crate) const fn said(self) -> &'static str {
+    pub(crate) fn said(&self) -> &str {
         match self {
             Self::Unread => UNREAD,
             Self::Proxy => NO_PROXY,
             Self::Guard => UNROUTED,
+            Self::Contested(why) => why,
             Self::Domain => NO_DOMAIN,
         }
     }
@@ -236,6 +239,9 @@ pub(crate) fn routed(ctx: &Ctx) -> Result<String, Unrouted> {
     let fillers = crate::app::targets::fillers_here(ctx, &manifest);
     if fillers.filling(front::CAPABILITY).is_none() {
         return Err(Unrouted::Proxy);
+    }
+    if let Some(why) = crate::app::keeping_out::undecided(&fillers) {
+        return Err(Unrouted::Contested(why));
     }
     let label = fillers
         .filling(guard::CAPABILITY)

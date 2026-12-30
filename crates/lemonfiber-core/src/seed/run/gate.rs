@@ -26,7 +26,7 @@ use super::minted;
 use super::Ctx;
 use crate::app::gating;
 use crate::app::targets::{MediaServer, Pairing};
-use crate::app_keys::GATE_APP;
+use crate::app_keys::{withdrawn, GATE_APP};
 use crate::ports::service::{Admitted, AppKeys, Gated, Gating, PlexLink, Target};
 use crate::seed::{State, Wiring};
 
@@ -51,7 +51,8 @@ pub(super) async fn seed_gate_routes(
         }
         _ => {
             let mut wirings = curators_alone(ctx, services, fillers).await;
-            wirings.extend(withheld(ctx, server).await);
+            let gating = gating::runs(services, fillers);
+            wirings.extend(withheld(ctx, server, gating).await);
             wirings
         }
     }
@@ -59,11 +60,21 @@ pub(super) async fn seed_gate_routes(
 
 /// Every key filed under the gate's name in `server`, revoked: no gate routes the server,
 /// or the one filling `request.gate` may not be handed its credentials, so nothing holds
-/// them.
-async fn withheld(ctx: &Ctx, server: &MediaServer) -> Option<Wiring> {
+/// them. Where the server does not list them, that is said beside a gate that runs.
+async fn withheld(ctx: &Ctx, server: &MediaServer, gating: bool) -> Option<Wiring> {
     let client = server.administering(ctx).await?;
-    let filed = client.filed_as(GATE_APP).await.ok()?;
-    minted::retired(ctx, client.as_ref(), GATE_APP, CONNECTION, &filed).await
+    match client.filed_as(GATE_APP).await {
+        Ok(filed) => minted::retired(ctx, client.as_ref(), GATE_APP, CONNECTION, &filed).await,
+        Err(failure) => gating.then(|| {
+            settled(State::Failed {
+                detail: format!(
+                    "{} did not list the keys filed as {GATE_APP}: {failure}. One left there \
+                     opens it until lemonfiber seed revokes it",
+                    server.name()
+                ),
+            })
+        }),
+    }
 }
 
 /// The gate as the core asks it, and every route it admits now — or why there is neither.
@@ -211,7 +222,15 @@ async fn with_the_media_server(
             yours: Some(listed(&admitted)),
             ours: Some(named(&with(&curators, to_media(routed, "", None)))),
         },
-        None => match minted_into(ctx, (client, gate.as_ref()), &curators, routed, &admitted).await
+        None => match minted_into(
+            ctx,
+            fillers,
+            (client, gate.as_ref()),
+            &curators,
+            routed,
+            &admitted,
+        )
+        .await
         {
             Ok(()) => minted::revoking(client, &filed).await,
             Err(state) => state,
@@ -220,31 +239,32 @@ async fn with_the_media_server(
     said_with(state, unrouted)
 }
 
-/// A key minted for the gate alone, handed to it on its route to the media server beside
-/// `curators`' routes; revoked again where the routes could not be handed over.
+/// A key minted for the gate alone, named to the stream guard as one it refuses and then
+/// handed to the gate on its route to the media server beside `curators`' routes; revoked
+/// again where either could not be done.
 async fn minted_into(
     ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
     (client, gate): (&dyn serve::Fills, &dyn Gating),
     curators: &[Gated],
     routed: &Routed<'_>,
     admitted: &[Admitted],
 ) -> Result<(), State> {
     let key = minted::mint(client, GATE_APP).await?;
+    if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
+        let detail = withdrawn(client, &key, &detail).await;
+        return Err(State::Failed { detail });
+    }
     let wanted = match wanted(ctx, curators, routed, (client, &key), admitted).await {
         Ok(wanted) => wanted,
         Err(state) => {
-            let _ = client.revoke(&key).await;
-            return Err(state);
+            return Err(minted::unhanded(client, &key, state).await);
         }
     };
     if let Err(failure) = gate.admit(&wanted).await {
-        let _ = client.revoke(&key).await;
-        return Err(State::Failed {
-            detail: format!(
-                "the routes could not be handed to the request gate, so the new key was \
-                 revoked again: {failure}"
-            ),
-        });
+        let why = format!("the request gate would not take the new key: {failure}");
+        let detail = withdrawn(client, &key, &why).await;
+        return Err(State::Failed { detail });
     }
     Ok(())
 }

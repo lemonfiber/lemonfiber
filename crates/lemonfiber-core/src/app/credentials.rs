@@ -18,6 +18,7 @@ pub(crate) mod certifying;
 mod declining;
 pub(crate) use declining::SETTING as DECLINE_KEY;
 mod gating;
+pub(crate) use gating::SETTING as GATE_KEY;
 mod minting;
 pub(crate) use minting::upstream_anew;
 pub(crate) mod pending;

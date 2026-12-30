@@ -53,3 +53,14 @@ pub(super) async fn ran(
     }
     (ran, unran)
 }
+
+/// What the stream guard a reversal brought back in force, in place of `before`, was not
+/// handed, with why and what hands it over; nothing where it was, or none moved.
+pub(super) async fn guarded_anew(ctx: &Ctx, before: Option<&str>) -> Option<Left> {
+    let owed = crate::seed::run::guarded_anew(ctx, before).await?;
+    let command = owed.remedy.detail.unwrap_or_default();
+    Some(Left {
+        target: owed.step,
+        because: format!("{}. {}: {command}", owed.why, owed.remedy.action),
+    })
+}

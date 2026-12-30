@@ -5,22 +5,23 @@
 //! service answers the key's SHA-256 alone, and the key itself is the core's own copy, the
 //! one filed under the service's name in the media server that hashes to it.
 //!
-//! **A replacement keeps a working key at every moment.** A new key is minted, handed to
-//! the service, proven by the SHA-256 it answers and against the media server, and only
-//! then is the old one revoked. Where any step fails the new key is revoked and the old one
-//! handed back. A revocation of the old key that the media server refuses leaves it filed
-//! under the service's name and held by nothing, which the next seed revokes.
+//! **A replacement keeps a working key at every moment.** A new key is minted, named to the
+//! stream guard as one it refuses, handed to the service, proven by the SHA-256 it answers
+//! and against the media server, and only then is the old one revoked. Where any step fails
+//! the new key is revoked and the old one handed back. A revocation of the old key that the
+//! media server refuses leaves it filed under the service's name and held by nothing, which
+//! the next seed revokes.
 
 use std::sync::Arc;
 
 use lemonfiber_manifest::Service;
 use lemonfiber_sidecar::TokenHash;
 
-use super::rotating::{said, unproven, would_rotate};
+use super::rotating::{finished, said, unproven, would_rotate};
 use crate::app::invite::declining;
 use crate::app::Ctx;
-use crate::app_keys::DECLINE_APP;
-use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State};
+use crate::app_keys::{withdrawn, DECLINE_APP};
+use crate::credential::{Held, Origin, Rotation, State};
 use crate::ports::service::{AppKeys, Declining, KeyHeld};
 use crate::wiring::Fillers;
 
@@ -64,17 +65,13 @@ pub(super) const NO_ADMINISTRATOR: &str =
      a key with; run lemonfiber seed";
 
 /// Why a new key was revoked before it was ever used.
-const UNWRITTEN: &str =
-    "the new key could not be handed to the decline service, so it was revoked and \
-     the old one put back";
+const UNWRITTEN: &str = "the new key could not be handed to the decline service";
 
 /// Why a new key was revoked once the media server refused it.
-pub(super) const UNTAKEN: &str =
-    "The media server did not take the new key, so it was revoked and the old one put back";
+pub(super) const UNTAKEN: &str = "The media server did not take the new key";
 
 /// Why a new key was revoked once the service did not hold it.
-const UNHELD: &str = "the decline service did not answer holding the new key, so it was revoked \
-                      and the old one handed back";
+const UNHELD: &str = "the decline service did not answer holding the new key";
 
 /// Why neither key was revoked where the service did not answer holding the old one again.
 const EITHER: &str = "the new key could not be proven, and the decline service did not answer \
@@ -147,33 +144,33 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     };
     let key = minted.trim();
     if key.is_empty() || key.split_whitespace().nth(1).is_some() {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, UNWRITTEN);
+        let said = withdrawn(client.as_ref(), &minted, UNWRITTEN).await;
+        return unproven(held, &said);
+    }
+    if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, key).await {
+        let said = withdrawn(client.as_ref(), &minted, &why).await;
+        return unproven(held, &said);
     }
     let fingerprint = TokenHash::of(key);
     if decline.hold(&minted, &pins, None).await.is_err() {
-        let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNWRITTEN).await;
-        return unproven(held, why);
+        let why = put_back(
+            &decline,
+            client.as_ref(),
+            (&old, &pins),
+            (&minted, UNWRITTEN),
+        )
+        .await;
+        return unproven(held, &why);
     }
     if !holds(decline.as_ref(), &fingerprint).await {
-        let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNHELD).await;
-        return unproven(held, why);
+        let why = put_back(&decline, client.as_ref(), (&old, &pins), (&minted, UNHELD)).await;
+        return unproven(held, &why);
     }
     if client.answers_to(&minted).await.is_err() {
-        let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNTAKEN).await;
-        return unproven(held, why);
+        let why = put_back(&decline, client.as_ref(), (&old, &pins), (&minted, UNTAKEN)).await;
+        return unproven(held, &why);
     }
-    for other in &filed {
-        let _ = client.revoke(other).await;
-    }
-    Rotation::landed(
-        &held.name,
-        LANDED,
-        vec![Propagation {
-            consumer: CONSUMER.to_owned(),
-            reach: Reach::Updated,
-        }],
-    )
+    finished(client.as_ref(), &filed, (held, LANDED), CONSUMER).await
 }
 
 /// The decline service under `project`, where it can be asked and may be handed a key
@@ -194,15 +191,14 @@ async fn put_back(
     decline: &Arc<dyn Declining>,
     client: &dyn AppKeys,
     (old, pins): (&str, &[String]),
-    minted: &str,
-    why: &'static str,
-) -> &'static str {
+    (minted, why): (&str, &str),
+) -> String {
     let _ = decline.hold(old, pins, None).await;
     if !holds(decline.as_ref(), &TokenHash::of(old)).await {
-        return EITHER;
+        return EITHER.to_owned();
     }
-    let _ = client.revoke(minted).await;
-    why
+    let said = withdrawn(client, minted, why).await;
+    format!("{said}. The old one was handed back")
 }
 
 /// Whether the service answers holding the key of `fingerprint`.

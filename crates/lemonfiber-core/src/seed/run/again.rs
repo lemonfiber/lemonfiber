@@ -67,10 +67,10 @@ pub(super) fn unanswered(wiring: &Wiring) -> bool {
     matches!(&wiring.state, State::Skipped { reason } if reason == NOT_ANSWERING)
 }
 
-/// What `first` found, each connection it found not answering as `later` found it, each
-/// part whose holder it could not check as `later` found it where `later` answered, each
-/// thing `later` took away, and each part a stop of either stopped and each service it left
-/// running.
+/// What `first` found, each connection it found not answering or with a key left open as
+/// `later` found it, each part whose holder it could not check as `later` found it where
+/// `later` answered, each thing `later` took away, and each part a stop of either stopped and
+/// each service it left running.
 pub(super) fn retried(first: Report, later: &Report) -> Report {
     let gone = later.wirings.iter().filter(|again| {
         again.state == State::TakenBack && !first.wirings.iter().any(|seen| seen == *again)
@@ -81,7 +81,7 @@ pub(super) fn retried(first: Report, later: &Report) -> Report {
         .into_iter()
         .map(|wiring| {
             let unsure = super::owning::said_unchecked(&wiring);
-            if !unanswered(&wiring) && !unsure {
+            if !unanswered(&wiring) && !unsure && !super::minted::left_open(&wiring) {
                 return wiring;
             }
             later

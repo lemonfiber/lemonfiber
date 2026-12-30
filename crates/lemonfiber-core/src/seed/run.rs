@@ -94,8 +94,8 @@ pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
 pub(crate) use following::{
-    aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
-    rewatched, Followed,
+    aloud, guard_in_force, guarded_anew, left, lost, lost_aloud, moved_aloud, or_aloud,
+    reinstalled, rerouted, reshown, rewatched, Followed,
 };
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;

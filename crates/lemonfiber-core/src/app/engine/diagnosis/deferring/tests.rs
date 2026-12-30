@@ -1,6 +1,8 @@
 //! Each deferred check declares the family and budget of the check it builds.
 
-use super::{astray, owned, plex_link, providing, seasons, stored, tunnel, wired, Stack};
+use super::{
+    astray, guarded_keys, owned, plex_link, providing, seasons, stored, tunnel, wired, Stack,
+};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::Check;
 use crate::test_support::a_context;
@@ -468,5 +470,220 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
             "{found:?}"
         );
         assert_eq!(http.requests().len(), 2, "neither is asked about again");
+    }
+}
+
+/// What the check of the keys a stream guard keeps out finds, the guard speaking its
+/// contract at `minor`, chosen over the stack's own where `chosen`, holding its own key where
+/// `keyed`, refusing `refused`, and the media server listing `one` under each name lemonfiber
+/// files a key at.
+async fn guarded_findings(
+    name: &str,
+    minor: u32,
+    (chosen, keyed): (bool, bool),
+    refused: &[&str],
+) -> Vec<crate::doctor::Finding> {
+    let choice = chosen.then(|| format!("stream.guard={}", crate::test_support::STREAM_GUARD));
+    let filed = vec![crate::test_support::media::answered(&["one"])];
+    findings_over(name, minor, (choice, keyed), refused, (Vec::new(), filed)).await
+}
+
+/// [`guarded_findings`] with `choice` made, `others` installed as well, each keyed, and the
+/// media servers listing keys as `filed` in turn.
+async fn findings_over(
+    name: &str,
+    minor: u32,
+    (choice, keyed): (Option<String>, bool),
+    refused: &[&str],
+    (others, filed): (
+        Vec<crate::plugin::Installed>,
+        Vec<lemonfiber_fixtures::http::Answer>,
+    ),
+) -> Vec<crate::doctor::Finding> {
+    use crate::test_support::{media, STREAM_GUARD};
+    use lemonfiber_contract::capabilities::stream::guard;
+    let asked = |operation| {
+        let path = lemonfiber_contract::path(guard::CAPABILITY, guard::MAJOR, operation);
+        &*Box::leak(path.into_boxed_str())
+    };
+    let enforced = crate::ports::service::Guarded {
+        kept_out: refused
+            .iter()
+            .map(|key| crate::ports::digest::sha256(key))
+            .collect(),
+        ..lemonfiber_fixtures::upstream::stream::guarded()
+    };
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let mut ctx = crate::test_support::contracted_context(&project, STREAM_GUARD, false)
+        .build()
+        .with_http(lemonfiber_fixtures::http::Fake::by_path_in_turn(vec![
+            (media::serve("filed_as"), filed),
+            (asked("guarding"), vec![media::answered(&Some(enforced))]),
+            (
+                asked("tried"),
+                vec![media::answered(&Vec::<crate::ports::service::Tried>::new())],
+            ),
+        ]));
+    let beside: Vec<String> = others
+        .iter()
+        .flat_map(|one| &one.services)
+        .filter(|placed| !placed.speaks.is_empty())
+        .map(|placed| placed.service.clone())
+        .collect();
+    let running: Vec<&str> = std::iter::once(STREAM_GUARD)
+        .chain(beside.iter().map(String::as_str))
+        .collect();
+    ctx.seams.engine = std::sync::Arc::new(
+        crate::test_support::contracted_engine(&running).alongside(media::running()),
+    );
+    let env = crate::test_support::env_without_password(name);
+    ctx.settings.env_file = Some(env.to_path_buf());
+    if let Some(choice) = choice {
+        assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &choice).is_ok());
+    }
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let contracted = running
+        .iter()
+        .map(|service| (*service, crate::test_support::CONTRACTED_KEY));
+    for (service, key) in std::iter::once((media::ADAPTER, media::KEY)).chain(contracted) {
+        let at = crate::plugin::key_file(&stack, service);
+        assert!(std::fs::create_dir_all(at.parent().unwrap_or(&at)).is_ok());
+        if keyed || service != STREAM_GUARD {
+            assert!(std::fs::write(&at, key).is_ok());
+        }
+    }
+    let mut register = crate::plugin::Register::empty();
+    for one in media::moved()
+        .into_iter()
+        .chain([crate::test_support::a_stream_guard(minor)])
+        .chain(others)
+    {
+        assert!(register.record(one).is_ok());
+    }
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    let mut findings = Vec::new();
+    for manifest in &manifests {
+        findings.extend(guarded_keys(&ctx, manifest).run().await);
+    }
+    findings
+}
+
+/// An installed guard is asked over its contract what it refuses, against the keys the media
+/// server lists; one that keeps no key out is asked nothing, nor is one of two with none
+/// chosen.
+#[tokio::test]
+async fn the_guarded_keys_check_asks_the_installed_guard_and_the_media_server() {
+    use crate::doctor::Verdict;
+    let refusing = guarded_findings("deferring-guarded-keys", 1, (true, true), &["one"]).await;
+    assert!(
+        matches!(refusing.as_slice(), [one] if matches!(one.verdict, Verdict::Pass { .. })),
+        "{refusing:?}"
+    );
+    let leaving = guarded_findings("deferring-guarded-left", 1, (true, true), &[]).await;
+    assert!(!leaving.is_empty(), "nothing was said of a key left out");
+    for (said, plugin) in [
+        (leaving, None),
+        (
+            guarded_findings("deferring-guarded-older", 0, (true, true), &["one"]).await,
+            Some("lemonfiber plugin update guarding"),
+        ),
+    ] {
+        assert!(
+            said.iter()
+                .all(|one| matches!(&one.verdict, Verdict::Warn(problem)
+                    if problem.code == crate::error::codes::guard::UNREFUSED
+                        && plugin.is_none_or(|word| format!("{problem:?}").contains(word)))),
+            "{said:?}"
+        );
+    }
+    let silent = guarded_findings("deferring-guarded-silent", 1, (true, false), &["one"]).await;
+    assert!(
+        matches!(silent.as_slice(), [one] if matches!(one.verdict, Verdict::Unverified { .. })),
+        "{silent:?}"
+    );
+    let contested = guarded_findings("deferring-guarded-two", 1, (false, true), &["one"]).await;
+    assert!(
+        matches!(contested.as_slice(), [one] if matches!(&one.verdict,
+            Verdict::Unverified { reason, .. } if reason.contains("door and stream-guard")
+                && reason.contains("lemonfiber wiring fill"))),
+        "{contested:?}"
+    );
+}
+
+/// Where the household signs in through another server than it watches from, the keys at both
+/// are held against what the guard refuses, and a list either does not give is said.
+#[tokio::test]
+async fn the_guarded_keys_check_asks_the_server_watched_from_and_the_one_signed_in_through() {
+    use crate::doctor::Verdict;
+    use crate::test_support::media::{answered, unavailable};
+    let none = || answered(&Vec::<String>::new());
+    let choice = "identity.source=media-adapter,media.serve=jellyfin-adapter,\
+                  stream.guard=stream-guard";
+    let mut found = Vec::new();
+    for (name, second) in [
+        ("deferring-between-left", vec![answered(&["two"]), none()]),
+        ("deferring-between-unread", vec![unavailable()]),
+    ] {
+        let filed = [vec![answered(&["one"]), none()], second].concat();
+        let others = vec![crate::test_support::a_contracted_media_server(None)];
+        let findings = findings_over(
+            name,
+            1,
+            (Some(choice.to_owned()), true),
+            &["one"],
+            (others, filed),
+        )
+        .await;
+        found.push(
+            findings
+                .into_iter()
+                .map(|one| one.verdict)
+                .collect::<Vec<_>>(),
+        );
+    }
+    assert!(
+        matches!(found.as_slice(), [left, unread]
+            if matches!(left.as_slice(), [Verdict::Warn(one)]
+                if one.code == crate::error::codes::guard::UNREFUSED)
+                && matches!(unread.as_slice(), [Verdict::Unverified { .. }])),
+        "{found:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_guarded_keys_check_names_another_guard_that_still_enforces() {
+    use crate::doctor::Verdict;
+    let another = crate::test_support::contracted(
+        "another",
+        "another-guard",
+        lemonfiber_contract::capabilities::stream::guard::CAPABILITY,
+    );
+    for minor in [0, 1] {
+        let findings = findings_over(
+            &format!("deferring-guard-beside-{minor}"),
+            minor,
+            (Some("stream.guard=stream-guard".to_owned()), true),
+            &["one"],
+            (
+                vec![another.clone()],
+                vec![crate::test_support::media::answered(&["one"])],
+            ),
+        )
+        .await;
+        assert!(
+            findings
+                .iter()
+                .any(|one| matches!(&one.verdict, Verdict::Warn(problem)
+                if problem.code == crate::error::codes::guard::BESIDE
+                    && format!("{problem:?}").contains("lemonfiber plugin remove another"))),
+            "{minor}: {findings:?}"
+        );
     }
 }

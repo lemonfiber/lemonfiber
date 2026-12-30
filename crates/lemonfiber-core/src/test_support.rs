@@ -77,7 +77,9 @@ mod gating;
 pub(crate) mod plexing;
 pub(crate) mod syncing;
 pub(crate) use conforming::recordings_owed;
-pub(crate) use contracting::{contracted_context, contracted_engine, declined, gated};
+pub(crate) use contracting::{
+    a_stream_guard, contracted_context, contracted_engine, declined, gated, STREAM_GUARD,
+};
 pub(crate) use declining::{a_contracted_decline, DECLINE_TRUSTED};
 pub(crate) use gating::{
     a_contracted_gate, asking_the_server_as_the_gate, unaskable_gates, GATE_TRUSTED,

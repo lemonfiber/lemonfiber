@@ -155,6 +155,7 @@ pub(crate) async fn remove(
         others: others(ctx, (&directory, &stack.services), after.installed()),
     }
     .settled(&mut went_back);
+    let guarding = crate::seed::run::guard_in_force(ctx);
     let at = super::kept_at(ctx);
     super::super::record::keep(at.as_deref(), &after)
         .map_err(|why| Box::new(super::unrecordable(&going.plugin, *why, &went_back)))?;
@@ -184,7 +185,9 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let mut followed = crate::seed::run::reinstalled(ctx).await;
+    let anew = crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await;
+    followed.unsettled.extend(anew);
 
     Ok(answering(
         after.installed().to_vec(),

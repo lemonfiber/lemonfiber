@@ -47,6 +47,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        undecided: None,
     };
     let text = status(&report).text();
     assert!(text.contains("run on a schedule:"), "{text}");

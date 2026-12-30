@@ -5,8 +5,9 @@
 use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::status::watch;
+use lemonfiber_contract::capabilities::stream::guard;
 
-use super::{fronting, gate, showing, watching, Ctx};
+use super::{enveloping, fronting, gate, showing, watching, Ctx};
 use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
 use crate::error::{Problem, Remedy};
@@ -93,6 +94,30 @@ pub(crate) async fn reshown(ctx: &Ctx) -> Option<Unsettled> {
         (show::CAPABILITY, show::MAJOR),
     )
     .await
+}
+
+/// The stream guard in force, by its id, where one is.
+pub(crate) fn guard_in_force(ctx: &Ctx) -> Option<String> {
+    let (_, _, fillers) = super::managed(ctx)?;
+    let (guarding, _) = fillers.filling(guard::CAPABILITY)?;
+    Some(guarding.id.clone())
+}
+
+/// Hand the stream guard in force what it enforces, where an act moved it from `before`: why
+/// it did not come through, where it did not. A guard goes on enforcing what it was last
+/// handed, which nobody kept up while another was in force.
+pub(crate) async fn guarded_anew(ctx: &Ctx, before: Option<&str>) -> Option<Unsettled> {
+    if guard_in_force(ctx).as_deref() == before {
+        return None;
+    }
+    let until = ctx.seams.clock.now() + ctx.patience;
+    let state = Box::pin(enveloping::guarding_in_force(ctx, until)).await?;
+    let (why, remedy) = outstanding(state)?;
+    Some(Unsettled {
+        step: enveloping::ENVELOPE.to_owned(),
+        why,
+        remedy,
+    })
 }
 
 /// What an act leaves unsettled that left `earlier` before it `moved` plugins: the last one

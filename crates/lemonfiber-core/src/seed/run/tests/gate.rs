@@ -302,6 +302,33 @@ async fn the_routes_are_written_with_a_key_of_the_gates_own() {
             && asked.body.as_deref() == Some(format!(r#"{{"app":"{APP}"}}"#).as_str())));
 }
 
+/// A key minted for the gate that the stream guard cannot be told of is revoked again, and
+/// the gate is handed no route.
+#[tokio::test]
+async fn a_key_the_stream_guard_cannot_be_told_of_is_revoked_and_handed_to_nobody() {
+    let http = serving(&[], "fresh", true, true);
+    let (ctx, at, gate) = gate_ctx("gate-key-untold", true, CURATORS, None, http.clone());
+    let installed: Vec<_> = moved_parts()
+        .into_iter()
+        .chain([crate::test_support::a_stream_guard(1)])
+        .collect();
+    let fillers = super::guarded_beside(stack(true), &installed, &at);
+    let server = crate::app::targets::MediaServer::of(&fillers);
+
+    let wirings =
+        super::super::gate::seed_gate_routes(&ctx, &stack(true), &fillers, server.as_ref()).await;
+
+    assert!(
+        wirings.iter().any(|one| matches!(
+            &one.state,
+            State::Failed { detail } if detail.contains("could not be told")
+        )),
+        "{wirings:?}"
+    );
+    assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
+    assert!(gate.routes().is_empty());
+}
+
 /// Routes that already say what they should, under a key the media server lists, are left
 /// alone.
 #[tokio::test]
@@ -706,6 +733,17 @@ async fn a_gate_the_media_servers_key_may_not_reach_holds_none() {
 
     assert_eq!(revoked(&http), vec!["stale".to_owned()], "{wirings:?}");
     assert!(gate.routes().is_empty());
+
+    let unlisted = vec![(media::serve("filed_as"), media::unavailable())];
+    let unread = super::super::gate::seed_gate_routes(
+        &ctx.with_http(Fake::by_path(unlisted)),
+        &stack(true),
+        &fillers,
+        server.as_ref(),
+    )
+    .await;
+    let said = format!("{unread:?}");
+    assert!(said.contains("until lemonfiber seed revokes it"), "{said}");
 }
 
 /// A stack that names no gate of its own asked for no route to the media server, even

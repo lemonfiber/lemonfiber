@@ -515,10 +515,22 @@ fn a_status_report_leads_with_the_condition() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        undecided: None,
     };
     let text = status(&report).text();
     assert!(text.starts_with("running, and something needs attention"));
     assert!(text.contains("unhealthy"));
+    assert!(!text.contains("needs a choice"));
+
+    let text = status(&StatusReport {
+        undecided: Some("one and two each guard".to_owned()),
+        ..report
+    })
+    .text();
+    assert!(
+        text.contains("needs a choice: one and two each guard"),
+        "{text}"
+    );
 }
 
 /// What a service is for rides the line an operator is already reading, which is
@@ -594,6 +606,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        undecided: None,
     };
     let text = status(&report).text();
 
@@ -632,6 +645,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        undecided: None,
     };
     let text = status(&report).text();
 
@@ -659,6 +673,7 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        undecided: None,
     };
 
     assert!(!status(&report).text().contains("does not declare"));

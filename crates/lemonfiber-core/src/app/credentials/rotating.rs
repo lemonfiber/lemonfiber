@@ -20,7 +20,7 @@ use crate::app::targets::{recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::config;
 use crate::credential::{Consumer, Held, Origin, Propagation, Reach, Rotation, Settled, CATALOGUE};
-use crate::ports::service::Failure;
+use crate::ports::service::{AppKeys, Failure};
 
 use super::requesting::{self, is_request_key};
 
@@ -231,6 +231,25 @@ pub(super) fn unproven(held: &Held, detail: &str) -> Rotation {
             detail: detail.to_owned(),
         },
     )
+}
+
+/// `held` replaced as `landed` says, once every key `filed` before it is revoked. One the
+/// media server did not revoke opens it still, so the replacement is not said to be whole.
+pub(super) async fn finished(
+    client: &dyn AppKeys,
+    filed: &[String],
+    (held, landed): (&Held, &str),
+    consumer: &str,
+) -> Rotation {
+    let left = crate::app_keys::unrevoked(client, filed).await;
+    let consumers = vec![Propagation {
+        consumer: consumer.to_owned(),
+        reach: Reach::Updated,
+    }];
+    match left {
+        None => Rotation::landed(&held.name, landed, consumers),
+        Some(left) => Rotation::unreached(&held.name, &format!("{landed}. {left}"), consumers),
+    }
 }
 
 /// What a service said about a failure, with anything credential-shaped in it
