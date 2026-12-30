@@ -189,9 +189,9 @@ async fn a_request_service_that_cannot_be_asked_is_neither_opened_nor_closed() {
 /// would not create again is said with why.
 #[tokio::test]
 async fn a_part_opened_runs_on_the_entry_that_publishes_it() {
-    for (name, answered, busy) in [
-        ("refused", engine_refuses("the engine is busy"), true),
-        ("taken", spoke(""), false),
+    for (name, answered, asked, busy) in [
+        ("refused", engine_refuses("the engine is busy"), "rm", true),
+        ("taken", spoke(""), "up", false),
     ] {
         let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("reopened-{name}"));
         let http = saying(Answer::reply(200, "true"), taken());
@@ -219,7 +219,7 @@ async fn a_part_opened_runs_on_the_entry_that_publishes_it() {
             runner
                 .seen()
                 .iter()
-                .any(|argv| argv.iter().any(|word| word == "up")
+                .any(|argv| argv.iter().any(|word| word == asked)
                     && argv.last().is_some_and(|last| last == ASKER)),
             "{name}: {:?}",
             runner.seen()

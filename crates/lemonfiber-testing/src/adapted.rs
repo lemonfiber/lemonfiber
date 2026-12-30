@@ -308,20 +308,19 @@ pub fn parts_recorded(ctx: &Ctx) {
 /// settings name as lemonfiber's, as a seed records one that takes its key: open to the
 /// household. Nothing where `ctx` names no env file.
 pub fn requests_held(ctx: &Ctx) {
-    let Some(env) = ctx.settings.env_file.as_deref() else {
-        return;
-    };
-    let mut baseline = lemonfiber_core::baseline::Baseline::new();
-    baseline.record(
-        super::requests::REQUESTS.plugin,
-        "claimed",
-        "ours",
-        lemonfiber_core::instant::Instant::from_seconds(1),
-    );
-    let _ = std::fs::write(
-        env.with_file_name("baseline.json"),
-        serde_json::to_string(&baseline).unwrap_or_default(),
-    );
+    if let Some(env) = ctx.settings.env_file.as_deref() {
+        let mut baseline = lemonfiber_core::baseline::Baseline::new();
+        baseline.record(
+            super::requests::REQUESTS.plugin,
+            "claimed",
+            "ours",
+            lemonfiber_core::instant::Instant::from_seconds(1),
+        );
+        let _ = std::fs::write(
+            env.with_file_name("baseline.json"),
+            serde_json::to_string(&baseline).unwrap_or_default(),
+        );
+    }
 }
 
 /// Each of `installed` recorded beside the env file `ctx`'s settings name, in a directory

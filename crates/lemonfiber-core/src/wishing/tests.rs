@@ -189,16 +189,17 @@ pub(super) fn ctx_engine(transport: Arc<Transport>, tag: &str, engine: Reporting
         .with_http(transport);
     context.settings.env_file = Some(dir.join(".env"));
     moved_in(&context);
-    crate::test_support::adapted::requests_held(&context);
     context
 }
 
-/// `ctx`'s stack with its media server, its curators and its request service moved in.
+/// `ctx`'s stack with its media server, its curators and its request service moved in, and
+/// lemonfiber holding the request service.
 fn moved_in(ctx: &Ctx) {
     for part in PARTS {
         part.moved_in(ctx);
     }
     media::moved_in(ctx);
+    crate::test_support::adapted::requests_held(ctx);
 }
 
 /// What `member` finds for `term` from `after`.

@@ -4,7 +4,7 @@ use crate::door::{Chosen, Facing, Place, Refusal, Whence, KEPT};
 use crate::model::Standing;
 use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::{a_context, parts_recorded as moved, Reporting};
+use crate::test_support::{a_context, parts_recorded, Reporting};
 use lemonfiber_fixtures::ports::Renamed;
 
 /// The domain the stack's proxy publishes the household's names under.
@@ -23,14 +23,24 @@ const PROXY: &str = "caddy";
 /// this fixture answered nothing, and the assertion beneath it said
 /// `Established` for a door nobody could arrive at.
 fn ctx(name: &str, up: &[&str]) -> crate::app::Ctx {
-    let ctx = unheld(name, up);
+    held(unheld(name, up))
+}
+
+/// `ctx`, where lemonfiber holds the request service.
+fn held(ctx: crate::app::Ctx) -> crate::app::Ctx {
     crate::test_support::adapted::requests_held(&ctx);
     ctx
 }
 
+/// `ctx` with every part moved into its plugin, its settings under `name`, where lemonfiber
+/// holds the request service.
+fn moved(ctx: crate::app::Ctx, name: &str) -> crate::app::Ctx {
+    held(parts_recorded(ctx, name))
+}
+
 /// [`ctx`], where lemonfiber does not hold the request service yet.
 fn unheld(name: &str, up: &[&str]) -> crate::app::Ctx {
-    moved(
+    parts_recorded(
         a_context()
             .engine(std::sync::Arc::new(Reporting::holding(
                 up,
