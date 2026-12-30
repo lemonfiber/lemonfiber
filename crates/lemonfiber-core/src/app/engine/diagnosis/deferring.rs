@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use crate::app::targets::{committed_bytes, curator_targets, host_fillers};
 use crate::app::Ctx;
-use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::astray::{AstrayCheck, Named};
 use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
@@ -32,6 +31,10 @@ use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
 
 use super::Stack;
+
+mod administering;
+
+pub(super) use administering::administrator;
 
 /// Whether what is meant to leave the house through the tunnel actually does, built
 /// when it runs.
@@ -67,53 +70,6 @@ pub(super) fn credentials(
             let fillers = host_fillers(&ctx, &manifest, project.as_deref());
             Box::new(CredentialsCheck::new(curator_targets(&ctx, &fillers).await)) as Box<dyn Check>
         }
-    })
-}
-
-/// Whether the media server takes the administrator's password lemonfiber holds, built when
-/// it runs, so the media server is asked over its contract.
-pub(super) fn administrator(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
-    let (ctx, manifest) = (ctx.clone(), manifest.clone());
-    Deferred::new(Category::Credentials, CHECK_BUDGET, move || {
-        let (ctx, manifest) = (ctx.clone(), manifest.clone());
-        async move {
-            Box::new(AdministratorCheck::new(administered(&ctx, &manifest).await)) as Box<dyn Check>
-        }
-    })
-}
-
-/// The media server's administrator as lemonfiber holds the password of it, or nothing
-/// where it holds none: asking the media server only where it is not on record that it
-/// takes none of them.
-async fn administered(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-) -> Option<Administrator> {
-    let server = crate::app::targets::hosted(ctx, manifest).filter(|server| !server.claimed())?;
-    let setting = &server.setting;
-    let on_record = if crate::app::credentials::pending::is_refused(ctx, setting) {
-        OnRecord::Neither
-    } else {
-        server.recorded_password(ctx)?;
-        if ctx.asker.is_nobody() && crate::app::targets::last_refused(ctx, setting) {
-            OnRecord::Refused
-        } else {
-            OnRecord::Nothing
-        }
-    };
-    let asked = match on_record {
-        OnRecord::Nothing => server.identifying(ctx).await,
-        OnRecord::Neither | OnRecord::Refused => None,
-    };
-    Some(Administrator {
-        id: server.id().to_owned(),
-        name: server.name().to_owned(),
-        account: server.administrator()?.to_owned(),
-        setting: server.setting.clone(),
-        on_record,
-        asked,
-        ctx: ctx.clone(),
-        earlier: crate::app::targets::replaced_secret(ctx, &server.setting).map(|_| server),
     })
 }
 
