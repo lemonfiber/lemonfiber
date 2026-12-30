@@ -107,6 +107,7 @@ pub(crate) mod targets;
 pub(crate) mod trace;
 mod underneath;
 pub mod unforwarded;
+pub(crate) mod unquoted;
 pub(crate) mod upgrade;
 pub mod upkeep;
 pub mod watch;

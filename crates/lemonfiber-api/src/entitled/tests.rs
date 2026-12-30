@@ -173,7 +173,7 @@ fn a_member_is_refused_something_that_changes_the_machine() {
         forms: vec!["library".to_owned()],
         offer: None,
     };
-    for command in [Command::AtBoot, up, a_restart()] {
+    for command in [Command::AtBoot, up, a_restart(), Command::History] {
         for door in [Door::Reading, Door::Acting] {
             assert_eq!(may(&member(), door, command.clone()), Permitted::Nothing);
         }

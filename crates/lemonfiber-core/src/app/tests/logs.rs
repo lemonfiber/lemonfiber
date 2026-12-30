@@ -195,3 +195,123 @@ async fn reading_logs_through_dispatch_says_each_line_and_counts_them() {
     assert_eq!(read, Ok(Outcome::Logs(crate::app::LogsReport { lines: 2 })));
     assert_eq!(listening.log_lines(), ["first", "second"]);
 }
+
+/// **A line of the logs is never read with a value the secret store holds in it**, by whoever
+/// reads them, following or not.
+#[tokio::test]
+async fn a_value_the_store_holds_is_withheld_from_every_line_read() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("logs-withheld");
+    let env = dir.join(".env");
+    let value = ["kept", "for", "the", "store"].concat();
+    for follow in [false, true] {
+        let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
+            .saying("jellyfin", &format!("signed in with {value} at last"));
+        let listening = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+        let mut ctx = watching(engine)
+            .with_narrator(Arc::clone(&listening) as Arc<dyn crate::ports::Narrator>);
+        ctx.settings.env_file = Some(env.clone());
+        let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
+        assert!(crate::settings::lapsing(&store, "server:key", &value, 1).is_ok());
+
+        let read = super::super::dispatch(
+            Command::Logs(crate::app::ReadingLogs {
+                forms: Vec::new(),
+                services: vec!["jellyfin".to_owned()],
+                tail: 20,
+                follow,
+            }),
+            &ctx,
+        )
+        .await;
+
+        assert_eq!(read, Ok(Outcome::Logs(crate::app::LogsReport { lines: 1 })));
+        assert_eq!(listening.log_lines(), ["signed in with <withheld> at last"]);
+    }
+}
+
+/// **A log whose secrets cannot be hidden says so to its reader**, before the lines it
+/// withholds.
+#[tokio::test]
+async fn a_log_read_without_the_secrets_to_hide_says_that_its_lines_are_withheld() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("logs-unread");
+    assert!(std::fs::create_dir_all(dir.join(crate::config::paths::SECRETS)).is_ok());
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
+        .saying("jellyfin", "a line it wrote");
+    let listening = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx =
+        watching(engine).with_narrator(Arc::clone(&listening) as Arc<dyn crate::ports::Narrator>);
+    ctx.settings.env_file = Some(dir.join(".env"));
+
+    let read = super::super::dispatch(
+        Command::Logs(crate::app::ReadingLogs {
+            forms: Vec::new(),
+            services: vec!["jellyfin".to_owned()],
+            tail: 20,
+            follow: false,
+        }),
+        &ctx,
+    )
+    .await;
+
+    assert_eq!(read, Ok(Outcome::Logs(crate::app::LogsReport { lines: 1 })));
+    assert_eq!(
+        listening.log_lines(),
+        [
+            "the lines are withheld: the secrets to hide could not be read",
+            "<withheld>"
+        ]
+    );
+}
+
+/// A reader of the logs that stores a secret once it has heard a line.
+struct StoresOnTheFirst {
+    /// Where the secret is stored.
+    store: std::path::PathBuf,
+    /// Every line heard.
+    heard: Arc<lemonfiber_fixtures::heard::Heard>,
+}
+
+#[async_trait::async_trait]
+impl crate::ports::Narrator for StoresOnTheFirst {
+    async fn say(&self, said: &str) {
+        self.heard.say(said).await;
+    }
+
+    async fn logged(&self, line: &crate::ports::docker::LogLine) {
+        self.heard.logged(line).await;
+        assert!(
+            crate::settings::lapsing(&self.store, "server:key", "stored-mid-follow", 1).is_ok()
+        );
+    }
+}
+
+/// **A secret stored while a log is followed is withheld from what follows.**
+#[tokio::test]
+async fn a_secret_stored_mid_follow_is_withheld_from_the_lines_after_it() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("logs-mid-follow");
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
+        .saying("jellyfin", "starting")
+        .saying("jellyfin", "signed in with stored-mid-follow");
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = watching(engine);
+    ctx.settings.env_file = Some(dir.join(".env"));
+    let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    let ctx = ctx.with_narrator(Arc::new(StoresOnTheFirst {
+        store,
+        heard: Arc::clone(&heard),
+    }));
+
+    let read = super::super::dispatch(
+        Command::Logs(crate::app::ReadingLogs {
+            forms: Vec::new(),
+            services: vec!["jellyfin".to_owned()],
+            tail: 20,
+            follow: true,
+        }),
+        &ctx,
+    )
+    .await;
+
+    assert_eq!(read, Ok(Outcome::Logs(crate::app::LogsReport { lines: 2 })));
+    assert_eq!(heard.log_lines(), ["starting", "signed in with <withheld>"]);
+}

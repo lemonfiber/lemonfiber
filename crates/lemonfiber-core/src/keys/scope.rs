@@ -34,6 +34,13 @@ impl Scope {
         }
     }
 
+    /// What a key of this scope reads of the services' logs, for whoever mints it; nothing
+    /// where it reads none.
+    #[must_use]
+    pub fn logs(&self) -> Option<String> {
+        self.member().is_none().then(|| LOGS.to_owned())
+    }
+
     /// The household member this key is scoped to, by id, where it is a member's.
     #[must_use]
     pub fn member(&self) -> Option<&str> {
@@ -43,6 +50,10 @@ impl Scope {
         }
     }
 }
+
+/// What a key that reads the logs is said to read of them.
+const LOGS: &str = "It reads every line the services write to their logs, with the secrets \
+                    lemonfiber keeps withheld. A log can still hold names, titles and addresses.";
 
 /// How `read` is written.
 const READ: &str = "read";

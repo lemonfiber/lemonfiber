@@ -304,3 +304,48 @@ fn a_marks_proofs_and_why_its_service_runs_reach_the_operator_alone() {
         }
     }
 }
+
+/// **A start refused because a service never settled quotes that service to the operator
+/// alone**: a key is told the rest of the refusal, the problem that led to it included, and a
+/// member the household's words.
+#[test]
+fn what_a_service_that_never_settled_wrote_reaches_the_operator_alone() {
+    use lemonfiber_error::codes::life::NEVER_SETTLED;
+    let quoting = Problem::new(NEVER_SETTLED, "late", "late", Remedy::new("wait"))
+        .with_detail("a line it wrote");
+    let mut led_to = silent();
+    led_to.cause = Some(Box::new(quoting.clone()));
+
+    assert_eq!(Audience::Operator.problem(&quoting), quoting);
+    let keys = Audience::Key.problem(&quoting);
+    assert_eq!(
+        (keys.code, keys.summary, keys.detail),
+        (NEVER_SETTLED, "late".to_owned(), None)
+    );
+    assert_eq!(Audience::Household.problem(&quoting).detail, None);
+
+    let keys = Audience::Key.problem(&led_to);
+    assert_eq!(keys.detail, led_to.detail);
+    assert_eq!(keys.cause.and_then(|cause| cause.detail), None);
+}
+
+/// **A refusal that quotes a service among its reasons quotes it to the operator alone**: a
+/// key keeps every reason up to the lines.
+#[test]
+fn a_refusal_that_quotes_a_service_is_cut_for_a_key() {
+    use lemonfiber_error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
+    for code in [UNCLAIMED_STOPPED, UNCLAIMED_RUNNING] {
+        let quoting = Problem::new(code, "unclaimed", "unclaimed", Remedy::new("start it"))
+            .with_detail(format!(
+                "it did not become healthy{}a line it wrote",
+                lemonfiber_error::QUOTED
+            ));
+
+        assert_eq!(Audience::Operator.problem(&quoting), quoting);
+        assert_eq!(
+            Audience::Key.problem(&quoting).detail.as_deref(),
+            Some("it did not become healthy")
+        );
+        assert_eq!(Audience::Household.problem(&quoting).detail, None);
+    }
+}

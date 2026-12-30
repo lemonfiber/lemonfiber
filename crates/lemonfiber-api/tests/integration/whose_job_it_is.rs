@@ -11,6 +11,7 @@ use lemonfiber_api::admission::{Caller, Keyed};
 use lemonfiber_api::jobs::{Job, Jobs, Standing, A_JOB, FORGET};
 use lemonfiber_core::app::Command;
 use lemonfiber_core::keys::Scope;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 
 use crate::reading::{refused, Refusal};
 use crate::what_became_of_a_job::{at, guarding, minted, settled, there};
@@ -131,17 +132,12 @@ async fn a_members_session_and_a_key_scoped_to_them_are_two_callers() {
     assert_eq!(status, StatusCode::NOT_FOUND.as_u16());
 }
 
-/// What a start of the library whose media server keeps restarting, and wrote a line, came to
-/// where `by` asked for it.
-async fn fallen_for(by: &Caller) -> String {
-    use lemonfiber_core::ports::docker::{Health, Lifecycle};
+/// What a start of the library whose services stand so, the media server having written a
+/// line, came to where `by` asked for it.
+async fn fallen_for(by: &Caller, (lifecycle, health): (Lifecycle, Health)) -> String {
     use lemonfiber_fixtures::support::{spoke, Reporting, Scripted};
-    let engine = Reporting::holding(
-        &lemonfiber_fixtures::stack::LIBRARY,
-        Lifecycle::Restarting,
-        Health::None,
-    )
-    .saying("jellyfin", "a line it wrote");
+    let engine = Reporting::holding(&lemonfiber_fixtures::stack::LIBRARY, lifecycle, health)
+        .saying("jellyfin", "a line it wrote");
     let ctx = lemonfiber_testing::a_context()
         .runner(Arc::new(Scripted(Ok(spoke("")))))
         .engine(Arc::new(engine))
@@ -157,22 +153,28 @@ async fn fallen_for(by: &Caller) -> String {
         offer: None,
     };
     jobs.start(&job, "up", up, Arc::new(ctx), by).await;
-    let Some(Standing::Done(said)) = settled(&jobs, job.as_str()).await else {
-        unreachable!("the start is reported");
-    };
-    said
+    match settled(&jobs, job.as_str()).await {
+        Some(Standing::Done(said) | Standing::Failed(said, _)) => said,
+        other => unreachable!("the start is answered: {other:?}"),
+    }
 }
 
 /// **What a service that did not stay up wrote reaches the operator alone**: a key that started
 /// it is told which service it is, and none of its lines.
 #[tokio::test]
 async fn a_key_that_started_the_stack_is_told_what_fell_and_not_what_it_wrote() {
-    let operators = fallen_for(&Caller::Operator).await;
-    let keys = fallen_for(&key("ha", Scope::Act)).await;
+    let refusal = lemonfiber_error::codes::life::NEVER_SETTLED.to_string();
+    for (stands, named) in [
+        ((Lifecycle::Restarting, Health::None), "\"how\""),
+        ((Lifecycle::Running, Health::Starting), refusal.as_str()),
+    ] {
+        let operators = fallen_for(&Caller::Operator, stands).await;
+        let keys = fallen_for(&key("ha", Scope::Act), stands).await;
 
-    assert!(operators.contains("a line it wrote"), "{operators}");
-    assert!(
-        keys.contains("\"how\"") && !keys.contains("a line it wrote"),
-        "{keys}"
-    );
+        assert!(operators.contains("a line it wrote"), "{operators}");
+        assert!(
+            keys.contains(named) && !keys.contains("a line it wrote"),
+            "{keys}"
+        );
+    }
 }

@@ -357,3 +357,38 @@ fn a_start_reaches_a_key_and_a_member_without_what_a_service_that_fell_wrote() {
         [("server".to_owned(), 0)]
     );
 }
+
+/// **What a service in trouble said for itself is the operator's alone**: a key is told the
+/// finding, and none of its lines.
+#[test]
+fn a_doctor_finding_reaches_a_key_without_what_its_service_said() {
+    let mut finding = crate::doctor::Finding::in_category(
+        crate::doctor::Category::Services,
+        "services.server",
+        "The server",
+        crate::doctor::Verdict::Pass { note: None },
+    );
+    finding.said = Some("a line it wrote".to_owned());
+    let report = crate::app::Outcome::Doctor(crate::model::DoctorReport {
+        overall: crate::doctor::Overall::Degraded,
+        findings: vec![finding],
+        rehearsed: false,
+    });
+    let said = |outcome: crate::app::Outcome| {
+        let crate::app::Outcome::Doctor(report) = outcome else {
+            unreachable!("a doctor report stays one");
+        };
+        report
+            .findings
+            .into_iter()
+            .map(|one| (one.check, one.said))
+            .collect::<Vec<_>>()
+    };
+    let check = "services.server".to_owned();
+
+    assert_eq!(
+        said(report.clone()),
+        [(check.clone(), Some("a line it wrote".to_owned()))]
+    );
+    assert_eq!(said(report.for_a_key()), [(check, None)]);
+}

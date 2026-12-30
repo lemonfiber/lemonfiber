@@ -213,7 +213,7 @@ async fn never_settled(
         explanation.push(' ');
         explanation.push_str(&lost);
     }
-    explanation.push_str("\nWhatever went wrong is usually in their own output, which is below.");
+    explanation.push_str("\nWhatever went wrong is usually in their own output.");
 
     let problem = Problem::new(
         crate::app::NEVER_SETTLED,
@@ -243,8 +243,11 @@ async fn never_settled(
     problem.with_detail(said)
 }
 
-/// The last few lines these services wrote, or nothing where the engine will not
-/// say.
+/// The most characters of one line a service wrote that are said.
+pub(super) const LONGEST: usize = 500;
+
+/// The last few lines these services wrote, each with every value the secret store holds
+/// withheld and no longer than [`LONGEST`], or nothing where the engine will not say.
 ///
 /// Lines rather than text, so a caller decides how they read: a report about
 /// several services tags each line with the one that wrote it, and a report already
@@ -266,9 +269,14 @@ pub(crate) async fn lately(ctx: &Ctx, services: &[String]) -> Vec<LogLine> {
         .await
         .unwrap_or(silent);
 
+    let held = super::first::withheld::held(ctx);
     let mut said = Vec::new();
     while let Some(line) = lines.recv().await {
-        said.push(line);
+        let shown = super::first::withheld::text(held.as_deref(), &line.line);
+        said.push(LogLine {
+            line: crate::text::fitted(&shown, LONGEST),
+            ..line
+        });
     }
     said
 }
@@ -297,7 +305,7 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
     if said.is_empty() {
         format!("; {state}")
     } else {
-        format!("; {state}, and it last said: {}", said.join(" | "))
+        format!("; {state}{}{}", crate::error::QUOTED, said.join(" | "))
     }
 }
 

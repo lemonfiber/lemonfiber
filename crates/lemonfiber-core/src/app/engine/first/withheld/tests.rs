@@ -1,4 +1,4 @@
-use super::{first_start, held as held_by, longest_first, text, wiring};
+use super::{first_start, held as held_by, longest_first, text, unquoted, wiring};
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::plugin::{FailingAsDeclared, Proving, Verdict};
 use crate::seed::{Severity, State, Wiring};
@@ -395,4 +395,26 @@ fn an_account_s_name_held_as_a_password_or_by_nothing_installed_is_withheld() {
     for ctx in [password, unknown] {
         assert_eq!(held_by(&ctx), Some(vec![name.to_owned()]));
     }
+}
+
+/// **No word of a first start hands a key a line a service wrote**, and what came before the
+/// line stays.
+#[test]
+fn a_first_start_without_its_quotes_keeps_every_word_before_them() {
+    let line = "a line it wrote";
+    let quoting = format!("not healthy{}{line}", crate::error::QUOTED);
+
+    let told = unquoted(written_into(&quoting));
+
+    let words = serde_json::to_string(&told).unwrap_or_default();
+    assert!(!words.contains(line), "{words}");
+    assert_eq!(
+        told.unclaimed.first().map(|one| one.why.as_str()),
+        Some("refused not healthy")
+    );
+    assert_eq!(
+        told.unchecked.first().map(|one| one.why.as_str()),
+        Some("it said not healthy")
+    );
+    assert_eq!(unquoted(written_into("nothing")), written_into("nothing"));
 }

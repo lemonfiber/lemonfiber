@@ -311,7 +311,7 @@ impl Jobs {
                     let told = audience.outcome(outcome).outcome;
                     Standing::Done(told.envelope().to_json().unwrap_or_default())
                 }
-                Err(problem) => Standing::failed(&problem),
+                Err(problem) => Standing::failed(&audience.problem(&problem)),
             }
         })
         .await;

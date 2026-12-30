@@ -19,6 +19,7 @@ fn just_minted(served: bool) -> Minted {
     Minted {
         name: "home-assistant".to_owned(),
         scope: "read".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: Purpose::HomeAssistant,
         secret: a_secret(),
         address: served.then(|| "https://192.168.1.9:8443".to_owned()),
@@ -51,6 +52,7 @@ fn a_minted_key_is_shown_once_with_what_a_client_elsewhere_needs() {
         "{said}"
     );
     assert!(said.contains(report.secret.as_str()), "{said}");
+    assert!(said.contains("It reads the logs."), "{said}");
     assert!(said.contains("not shown again"), "{said}");
     assert!(
         drawn_under(
@@ -153,6 +155,7 @@ fn a_claim_is_shown_once_as_a_link_and_a_code_with_when_it_lapses() {
     let said = claimed(&Claimed {
         name: "camera".to_owned(),
         scope: "read".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: Purpose::Other,
         link: link.clone(),
         lapses: Instant::from_seconds(1_791_180_600),

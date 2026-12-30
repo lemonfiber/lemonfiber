@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use super::{over, Watch, BETWEEN, LONGEST, STEADY};
+use super::{over, Watch, BETWEEN, STEADY};
+use crate::app::engine::settling::LONGEST;
 use crate::app::engine::tests::sweeping::{machine_running, started};
 use crate::docker::{Criticality, Service, State};
 use crate::model::{Down, Fell};

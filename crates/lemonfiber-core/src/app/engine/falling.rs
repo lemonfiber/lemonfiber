@@ -7,7 +7,6 @@ use super::settling::{lately, surveyed, POLL};
 use crate::app::Ctx;
 use crate::docker::{Service, State};
 use crate::model::{Down, Fell, Waiting};
-use crate::text::fitted;
 
 /// How long a service with no check of its own stays up before it is taken to have stayed: the
 /// run after which the engine starts its back-off over.
@@ -16,9 +15,6 @@ const STEADY: Duration = Duration::from_secs(10);
 /// How long a service may be waiting to be started again before it is taken to be down: longer
 /// than every wait of the engine's back-off before a service's tenth fall in a row.
 const BETWEEN: Duration = Duration::from_secs(30);
-
-/// The most characters of one line a service wrote that are said.
-const LONGEST: usize = 500;
 
 /// Where the watch over one service stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,7 +109,6 @@ pub(super) async fn over(
         return (services, Vec::new());
     }
     let because = crate::space::run::no_room_to_start(ctx).await;
-    let secrets = super::first::withheld::held(ctx);
     let mut down = Vec::new();
     for (service, how) in services
         .iter()
@@ -122,8 +117,7 @@ pub(super) async fn over(
         let said = lately(ctx, std::slice::from_ref(&service.id))
             .await
             .into_iter()
-            .map(|line| super::first::withheld::text(secrets.as_deref(), &line.line))
-            .map(|line| fitted(&line, LONGEST))
+            .map(|line| line.line)
             .collect();
         down.push(Down {
             service: service.id.clone(),

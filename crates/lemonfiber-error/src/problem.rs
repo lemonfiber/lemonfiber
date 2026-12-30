@@ -244,6 +244,18 @@ pub enum Came {
     Oversized,
 }
 
+/// What stands between why a service did not come up and the last lines it wrote.
+pub const QUOTED: &str = ", and it last said: ";
+
+/// `words` as a key is handed them: up to the lines of a service they quote.
+#[must_use]
+pub fn unquoted(words: &str) -> &str {
+    words.split_once(QUOTED).map_or(words, |(before, _)| before)
+}
+
+/// The codes of the problems whose whole detail is the lines a service wrote.
+const QUOTING: [Code; 1] = [crate::codes::life::NEVER_SETTLED];
+
 impl Problem {
     /// A problem with a known remedy.
     ///
@@ -333,6 +345,21 @@ impl Problem {
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));
         self
+    }
+
+    /// The problem as a key that is no member's is answered with it: without the lines a
+    /// service wrote, which only the operator is handed.
+    #[must_use]
+    pub fn for_a_key(&self) -> Self {
+        Self {
+            detail: self
+                .detail
+                .as_deref()
+                .filter(|_| !QUOTING.contains(&self.code))
+                .map(|detail| unquoted(detail).to_owned()),
+            cause: self.cause.as_ref().map(|cause| Box::new(cause.for_a_key())),
+            ..self.clone()
+        }
     }
 
     /// Say that asking again is refused for `left`, in whole seconds and never less than one.

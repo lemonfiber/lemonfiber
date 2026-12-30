@@ -531,6 +531,24 @@ async fn a_wait_says_what_it_is_waiting_for_to_whoever_is_listening() {
     );
 }
 
+/// **What is said on the stream every listener shares quotes no line of a service.**
+#[tokio::test]
+async fn a_line_a_service_wrote_is_not_said_to_every_listener() {
+    let live = Arc::new(Live::opening(Stopped::at(0)));
+    let mut listening = live.listening(None).await;
+
+    Saying::onto(Arc::clone(&live))
+        .say(&format!(
+            "it did not come up{}a line it wrote",
+            lemonfiber_error::QUOTED
+        ))
+        .await;
+
+    let heard = listening.next().await.unwrap_or_default();
+    assert!(heard.contains("it did not come up"), "{heard}");
+    assert!(!heard.contains("a line it wrote"), "{heard}");
+}
+
 /// A wait said by work a job names carries the name, and one no job said carries none.
 ///
 /// A client that asked for a start holds the name the accepting reply gave it, and

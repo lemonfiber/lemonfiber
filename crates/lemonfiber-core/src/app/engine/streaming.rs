@@ -11,6 +11,8 @@
 //! the waited-on path uses, so a streamed start and a buffered one cannot disagree
 //! about which services a form holds.
 
+mod hiding;
+
 use tokio::sync::mpsc::Receiver;
 
 use super::recreated::Containers;
@@ -86,7 +88,9 @@ pub struct LogsReport {
     pub lines: u64,
 }
 
-/// Read the logs `asked` names, saying each line through the narrator as it arrives.
+/// Read the logs `asked` names, saying each line through the narrator as it arrives, with
+/// every value the secret store holds as it arrives withheld, and says first where that store
+/// cannot be read.
 ///
 /// # Errors
 ///
@@ -97,10 +101,15 @@ pub(crate) async fn read(ctx: &Ctx, asked: &ReadingLogs) -> Result<LogsReport, B
         follow: asked.follow,
     };
     let mut lines = logs(ctx, &asked.forms, &asked.services, query).await?;
+    let mut hiding = hiding::Hiding::new();
     ctx.narrator.logs_opened().await;
     let mut seen = 0_u64;
-    while let Some(line) = lines.recv().await {
+    while let Some(mut line) = lines.recv().await {
         seen += 1;
+        if let Some(told) = hiding.renewed(ctx) {
+            ctx.narrator.logged(&told).await;
+        }
+        line.line = hiding.shown(&line.line);
         ctx.narrator.logged(&line).await;
     }
     Ok(LogsReport { lines: seen })

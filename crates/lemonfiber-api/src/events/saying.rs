@@ -49,8 +49,10 @@ impl Saying {
 
 #[async_trait]
 impl Narrator for Saying {
-    /// Say one line to every listener.
+    /// Say one line to every listener, a key among them, without any line of a service it
+    /// quotes.
     async fn say(&self, said: &str) {
+        let said = lemonfiber_error::unquoted(said);
         said_to(&self.live, self.job.as_deref(), EventKind::Start, said).await;
     }
 
