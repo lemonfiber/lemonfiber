@@ -72,6 +72,8 @@ mod watcher;
 mod wiring;
 mod wishing;
 
+pub(crate) use wiring::typed;
+
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{FormsReport, VersionReport, WizardReport};
 use lemonfiber_core::wizard::Phase;
@@ -298,9 +300,8 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::PluginRecording(read) => plugin::recording::said(read),
         Outcome::Provenance(report) => provenance::comes_from(report),
         Outcome::Catalogue(report) => catalogue::holds(report),
-        Outcome::Wiring(_) | Outcome::Substitution(_) | Outcome::Connection(_) => {
-            wiring::shown(outcome)
-        }
+        Outcome::Wiring(_) | Outcome::Substitution(_) => wiring::shown(outcome),
+        Outcome::Connection(report) => connection::connection(report),
         Outcome::Settings(report) => stores::settings(report),
         Outcome::Credentials(inventory) => credentials::listing(inventory),
         Outcome::Stored(report) => stored::kept(report),

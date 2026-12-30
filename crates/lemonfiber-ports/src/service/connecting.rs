@@ -124,7 +124,7 @@ pub enum LetIn {
 )]
 #[serde(deny_unknown_fields)]
 pub struct FolderSeen {
-    /// Whether the folder there holds the mark lemonfiber put in it here.
+    /// Whether the folder there holds the file it was asked about.
     pub seen: bool,
     /// The name of each library reading that folder, or one it is in.
     pub read_by: Vec<String>,
@@ -163,12 +163,13 @@ pub trait Connecting: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses.
     async fn let_in(&self, by: &LetInBy, account: &OwnAccount) -> Result<LetIn, Failure>;
 
-    /// Whether the folder the server knows as `folder` holds the entry named `mark`.
+    /// Whether the folder the server knows as `folder` holds `entry`, the name of a file that
+    /// is in the stack's folder already. Nothing is put there to be asked about.
     ///
     /// # Errors
     ///
     /// Returns [`Failure`] when it is unreachable or refuses.
-    async fn sees(&self, folder: &str, mark: &str) -> Result<FolderSeen, Failure>;
+    async fn sees(&self, folder: &str, entry: &str) -> Result<FolderSeen, Failure>;
 
     /// Remove lemonfiber's own account `id` there, signed in as it.
     ///

@@ -16,6 +16,7 @@
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
+use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_error::plural::s;
 
@@ -27,13 +28,11 @@ const HEADING: &str = "What this stack wires to what:";
 /// What the unfilled asks are, said before them.
 const NOTHING_FILLS: &str = "Asked for, and nothing fills it:";
 
-/// What fills what, what a change of it came to, or how a media server of the operator's own
-/// stands.
+/// What fills what, or what a change of it came to.
 pub(crate) fn shown(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Wiring(report) => wired(report),
         Outcome::Substitution(report) => substituted(report),
-        Outcome::Connection(report) => super::connection::connection(report),
         _ => Lines::default(),
     }
 }
@@ -222,6 +221,9 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     }
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
+    if let Some(signing_in) = &report.signing_in {
+        lines.spaced(signing_in.as_str());
+    }
     lines.extend(parts(report));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));
@@ -280,17 +282,14 @@ fn parts(report: &SubstitutionReport) -> Lines {
     lines
 }
 
-/// Words an operator typed, quoted so a shell hands them back as one argument.
+/// `said` as an operator types it at this machine's shell.
+pub(crate) fn typed(said: &str) -> String {
+    lemonfiber_platform::shell::typed(said, HOST_OS)
+}
+
+/// Words an operator typed, quoted so this machine's shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
-    let mut held = String::from('"');
-    for letter in said.chars() {
-        if matches!(letter, '"' | '\\' | '$' | '`') {
-            held.push('\\');
-        }
-        held.push(letter);
-    }
-    held.push('"');
-    held
+    lemonfiber_platform::shell::quoted(said, HOST_OS)
 }
 
 /// What the change leaves with nothing filling it, said before it is agreed to.

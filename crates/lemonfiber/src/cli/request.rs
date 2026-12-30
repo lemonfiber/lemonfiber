@@ -23,11 +23,7 @@ use super::{
 #[derive(Debug, Subcommand)]
 pub enum Request {
     /// Set up the stack by answering a few questions.
-    ///
-    /// Interactive by default. Given the flags below, it runs unattended: each
-    /// answers a question the wizard would otherwise ask, and `--yes` stands in for
-    /// the confirmation. A non-interactive run missing a flag it needs is told
-    /// which, rather than left waiting on input that will not come.
+    #[command(long_about = super::setup::ABOUT)]
     Setup {
         /// The answers, as the command line gives them.
         #[command(flatten)]
@@ -490,16 +486,9 @@ pub enum Request {
         #[arg(long, value_name = "SERVICE")]
         service: Option<String>,
     },
-    /// Gather everything a person helping you would ask for, with every value not
-    /// named safe replaced by a stand-in.
-    ///
-    /// A bare run writes nothing. It collects, redacts, and reads the result back
-    /// looking for anything that still resembles a credential, then says what the
-    /// bundle would hold and how large it is — so the decision to make a file worth
-    /// attaching to a public thread is taken after seeing what goes in it. Run it
-    /// again with `--write` to produce it.
-    ///
-    /// Nothing is ever sent anywhere. The bundle is written here and stays here.
+    /// Gather everything a person helping you would ask for, with what looks like a
+    /// password or a key replaced by a stand-in.
+    #[command(long_about = super::serving::SUPPORT)]
     Support(Asked),
     /// Serve the web interface, for as long as you leave it running.
     ///

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::platform::Environment;
 
-use super::{concluded, document, SetupOutcome};
+use super::{aside, concluded, document, SetupOutcome};
 
 use lemonfiber_core::ports::docker::{Engine, Health, Lifecycle};
 use lemonfiber_core::ports::process::{Output, Runner};
@@ -758,3 +758,11 @@ async fn a_vpn_given_by_flags_answers_what_its_guard_asks() {
 }
 
 mod logins;
+
+/// What is said beside the answer goes out whichever stream it belongs on.
+#[test]
+fn what_is_said_beside_the_answer_is_said_to_either_reader() {
+    for parsed in [false, true] {
+        aside("beside the answer", parsed);
+    }
+}

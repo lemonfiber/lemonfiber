@@ -10,6 +10,7 @@ use lemonfiber_core::health::{Reach, Summary};
 use lemonfiber_core::household::State;
 use lemonfiber_core::model::{HouseholdMember, HouseholdReport, MemberRequest};
 use lemonfiber_core::queue::Stuck;
+use lemonfiber_error::Remedy;
 
 /// A panel with more room than anything here is testing the edge of.
 const WIDE: usize = 200;
@@ -33,6 +34,7 @@ fn said(lines: &[ratatui::text::Line<'static>]) -> Vec<String> {
 /// A household with one request in each state, for the panel to choose from.
 fn asked(states: &[Option<State>]) -> Panel<HouseholdReport> {
     Panel::Ready(HouseholdReport {
+        signs_in_itself: None,
         rehearsed: false,
         members: vec![HouseholdMember {
             name: "Ana".to_owned(),
@@ -130,6 +132,7 @@ fn a_household_panel_that_could_not_be_filled_says_why() {
 fn a_request_service_that_was_not_read_says_so_rather_than_looking_empty() {
     let unread = Panel::Ready(HouseholdReport {
         rehearsed: false,
+        signs_in_itself: None,
         members: Vec::new(),
         available: false,
         findings: vec![lemonfiber_error::household::Obstacle::new(
@@ -559,7 +562,7 @@ fn an_alert(summary: &str, moment: lemonfiber_core::alert::Moment) -> Alert {
         severity: lemonfiber_error::Severity::Warning,
         summary: summary.to_owned(),
         meaning: "nothing that needs it is working".to_owned(),
-        remedies: vec!["start it".to_owned()],
+        remedies: vec![Remedy::new("start it")],
         affected: vec!["service.sonarr".to_owned()],
         exit: None,
     }

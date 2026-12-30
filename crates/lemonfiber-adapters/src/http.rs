@@ -196,6 +196,7 @@ fn oversized(request: &Request, limit: usize) -> Unreachable {
         reason: format!("the answer was larger than {limit} bytes, so it was not read"),
         attempts: 1,
         connected: true,
+        timed_out: false,
     }
 }
 
@@ -310,6 +311,7 @@ async fn sent(
     let unreachable = |error: reqwest::Error| Unreachable {
         url: without_credentials(&request.url),
         connected: !error.is_connect(),
+        timed_out: error.is_timeout(),
         reason: withheld_query(&error.without_url().to_string(), query),
         attempts: 1,
     };

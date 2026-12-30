@@ -154,6 +154,35 @@ that it is a fault of the stack.
 | `CONFIG-11` | `PART_UNCLAIMED` | warning | 1 | 500 | 0.18.0 | Raised where a part that belongs to whoever claims it first is held by nobody, is held by somebody other than lemonfiber, or could not be asked who holds it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONFIG-12` | `ACCOUNT_SHARING` | warning | 1 | 500 | 0.20.0 | Raised where the outside account a part is claimed through still shares data the outside service collects that lemonfiber asked it to opt out of. | A fault of the stack: not working right now, with whoever runs the house told. |
 
+## `CONNECT` — connecting a media server you run yourself
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `CONNECT-1` | `NOT_AN_ADDRESS` | error | 1 | 400 | 0.20.0 | Said where what was given is no address of a server. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-2` | `THIS_COMPUTER_ALONE` | error | 1 | 400 | 0.20.0 | Said where the address given names a computer to itself alone. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-3` | `UNREACHED` | error | 1 | 409 | 0.20.0 | Said where a server of the operator's own did not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-4` | `NOT_SUCH_A_SERVER` | error | 1 | 409 | 0.20.0 | Said where what answers does not say who it is as such a server does. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-5` | `CERTIFICATE_UNKNOWN` | error | 1 | 409 | 0.20.0 | Said where a server presents a certificate nobody vouches for or agreed to. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-6` | `NOT_ONE_SERVER` | error | 1 | 409 | 0.20.0 | Said where not one and the same server answers from each place. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-7` | `RELEASE_TOO_OLD` | error | 1 | 409 | 0.20.0 | Said where a server's release is older than the oldest it is connected at. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-8` | `RELEASE_UNPROVEN` | error | 1 | 409 | 0.20.0 | Said where a server's release is one this build was not proved with. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-9` | `UNENCRYPTED` | error | 1 | 409 | 0.20.0 | Said where a server on another machine would be reached in the clear. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-10` | `NOT_A_DIGEST` | error | 1 | 400 | 0.20.0 | Said where what was given is not the SHA-256 of a certificate. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-11` | `OWN_SERVER_NOT_OFFERED` | error | 1 | 409 | 0.20.0 | Said where nothing here can be a server of the operator's own. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-12` | `FILLER_SILENT` | error | 1 | 409 | 0.20.0 | Said where the filler a server is connected through could not be asked. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-13` | `ALREADY_CONNECTED` | error | 1 | 409 | 0.20.0 | Said where a server of the operator's own is connected already. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-14` | `NOT_CONNECTED` | error | 1 | 409 | 0.20.0 | Said where no server of the operator's own is connected. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-15` | `NOT_STANDING` | error | 1 | 500 | 0.20.0 | Said where the stack would not start with the server in its place. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-16` | `NAMES_TAKEN` | error | 1 | 409 | 0.20.0 | Said where every name lemonfiber's own account could have there is taken. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-17` | `NO_RANDOMNESS` | error | 1 | 500 | 0.20.0 | Said where this machine gives nothing random to make a password from. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-18` | `CONNECTION_OFFER_MOVED` | error | 1 | 400 | 0.20.0 | Said where an answer names an offer that no longer stands. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-19` | `OWN_SERVER_NOT_SET_UP` | error | 1 | 409 | 0.20.0 | Said where the server's own first setup was never done. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-20` | `NOT_ANSWERING_TO_LEAVE` | error | 1 | 409 | 0.20.0 | Said where the connected server does not answer, so nothing can be taken out of it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-21` | `NOT_MADE_FOR` | error | 1 | 400 | 0.20.0 | Said where somebody named to be removed has no account lemonfiber made there. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-22` | `OUR_OWN` | error | 1 | 400 | 0.20.0 | Said where the address given opens the media server lemonfiber runs. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-23` | `REQUESTS_IN_USE` | error | 1 | 409 | 0.20.0 | Said where the request service is set up with another media server, or does not say. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-24` | `ENGINE_REFUSES` | error | 1 | 409 | 0.20.0 | Said where the engine will not set what the program in front of the server needs. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `CRED` — credentials a service refuses
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
@@ -303,6 +332,7 @@ that it is a fault of the stack.
 | `INVITE-9` | `UNRECORDED` | error | 1 | 500 | 0.17.0 | Said where the offer could not be written down. An invitation runs out a set time after it is offered, and lemonfiber takes back only the ones it wrote down — so an offer that could not be written down is not made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-10` | `UNGUARDED` | error | 1 | 500 | 0.17.0 | Said where the account could not be made one its person can claim: switched on, and bounded against guessing at its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-11` | `RUNS_THE_SERVER` | error | 1 | 500 | 0.17.0 | Said where the name given is the account that administers the media server. This is the account lemonfiber signs in as, and offering it would put a household member's limits on it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-12` | `SIGNS_IN_ITSELF` | error | 1 | 409 | 0.20.0 | Said where the media server the household watches from holds none of the accounts lemonfiber makes. An invitation there would be an account in another media server, and the address of one the household does not reach. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
@@ -335,6 +365,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `LIBRARY-1` | `UNSEASONED` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a series' episodes and answers no seasons for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIBRARY-2` | `SHUT_OUT` | error | 1 | 500 | 0.20.0 | Raised where the household's requests do not reach the media server at the address they ask at, through the stream guard in front of it or at its own port. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `LIFE` — starting and stopping
 

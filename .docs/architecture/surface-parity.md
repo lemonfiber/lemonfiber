@@ -195,11 +195,11 @@ expiry period no longer says flatly that nothing runs it — it says that while
 nothing does, and says what is running it once something is.
 
 On the other side of the table fifty reach the terminal in full, eight reach
-the terminal in part, one reaches the terminal but for an exception, and nineteen have
-no terminal form that anybody is still to build. Those nineteen are `wiring`, `plugin`,
-`companion`, `key`, `device-key`, `push-endpoint`, `notify`, `settings`, `channels`,
+the terminal in part, one reaches the terminal but for an exception, and twenty have
+no terminal form that anybody is still to build. Those twenty are `wiring`, `media-server`,
+`plugin`, `companion`, `key`, `device-key`, `push-endpoint`, `notify`, `settings`, `channels`,
 `guide`, `tune`, `play`, `run`, `cross-seed`, `announce`, `playback-stats`, `cleanup`,
-`metrics` and `upkeep`, and they are gaps rather than arguments. All but twenty-nine of them
+`metrics` and `upkeep`, and they are gaps rather than arguments. All but thirty of them
 are reachable whole. `pass` is run by the stack and reached by no surface, and the one that is an
 exception rather than a gap is `support`, which is whole on a screen but for the one thing a
 screen has nowhere to put.

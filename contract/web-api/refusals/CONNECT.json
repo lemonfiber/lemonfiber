@@ -10,7 +10,7 @@
     "description": "Said where what was given is not the SHA-256 of a certificate."
   },
   "CONNECT-11": {
-    "name": "NOT_OFFERED",
+    "name": "OWN_SERVER_NOT_OFFERED",
     "status": 409,
     "description": "Said where nothing here can be a server of the operator's own."
   },
@@ -45,12 +45,12 @@
     "description": "Said where this machine gives nothing random to make a password from."
   },
   "CONNECT-18": {
-    "name": "OFFER_MOVED",
+    "name": "CONNECTION_OFFER_MOVED",
     "status": 400,
     "description": "Said where an answer names an offer that no longer stands."
   },
   "CONNECT-19": {
-    "name": "NOT_SET_UP",
+    "name": "OWN_SERVER_NOT_SET_UP",
     "status": 409,
     "description": "Said where the server's own first setup was never done."
   },
@@ -78,6 +78,11 @@
     "name": "REQUESTS_IN_USE",
     "status": 409,
     "description": "Said where the request service is set up with another media server, or does not say."
+  },
+  "CONNECT-24": {
+    "name": "ENGINE_REFUSES",
+    "status": 409,
+    "description": "Said where the engine will not set what the program in front of the server needs."
   },
   "CONNECT-3": {
     "name": "UNREACHED",

@@ -513,17 +513,16 @@ fn answered(answer: Answer, request: &Request) -> Result<Response, Unreachable> 
             reason,
             attempts: 1,
             connected,
+            timed_out: false,
         }),
         Answer::Late => Err(Unreachable {
             connected: true,
+            timed_out: true,
             ..Unreachable::once(&request.url, TIMED_OUT)
         }),
-        Answer::Silent | Answer::Hanging => Err(Unreachable {
-            url: request.url.clone(),
-            reason: "connection refused".to_owned(),
-            attempts: 1,
-            connected: false,
-        }),
+        Answer::Silent | Answer::Hanging => {
+            Err(Unreachable::once(&request.url, "connection refused"))
+        }
     }
 }
 
