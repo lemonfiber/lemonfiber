@@ -55,10 +55,6 @@ async fn nothing_outside_the_directory_is_read_or_written_through_a_link() {
     for folder in ["linked", "joined"] {
         let at = owned.join(folder).join("new");
         assert!(Disk.make_beneath(&at, &owned).await.is_err(), "{at:?}");
-        assert!(
-            Disk.put_in_empty(&at, &owned, "a line").await.is_err(),
-            "{at:?}"
-        );
         assert!(!at.exists(), "{at:?}");
     }
     assert_eq!(

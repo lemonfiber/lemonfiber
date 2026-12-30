@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};

@@ -11,6 +11,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use lemonfiber_platform::together::{told, Held, Told};
+use lemonfiber_ports::digest::hex;
 use lemonfiber_ports::process::Survivor;
 use lemonfiber_ports::random::Random as _;
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout, Command};
@@ -121,8 +122,7 @@ impl Drop for Running {
 
 /// A value no other program was given, where the machine draws one.
 fn drawn() -> Option<String> {
-    let bytes = crate::Os.bytes(MARKED_BY)?;
-    Some(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    crate::Os.bytes(MARKED_BY).as_deref().map(hex)
 }
 
 /// Whether two readings of a start are of one start.

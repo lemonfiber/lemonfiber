@@ -83,8 +83,8 @@ async fn in_time(holds: impl Fn() -> bool) -> bool {
 }
 
 /// The stack is given back only once nothing of the start it was taken for goes on.
-async fn ended_part_way(streamed: bool) {
-    let scratch = Scratch::new("start-ended-part-way");
+async fn ended_part_way(name: &str, streamed: bool) {
+    let scratch = Scratch::new(name);
     let dir: PathBuf = scratch.path().to_path_buf();
     let (begun, went_on) = (dir.join("begun"), dir.join("went-on"));
     let lock = dir.join("lifecycle.lock");
@@ -117,10 +117,10 @@ async fn ended_part_way(streamed: bool) {
 
 #[tokio::test]
 async fn a_start_ended_part_way_is_over_before_the_stack_is_given_back() {
-    ended_part_way(false).await;
+    ended_part_way("start-ended-part-way", false).await;
 }
 
 #[tokio::test]
 async fn a_start_read_as_it_goes_is_over_before_the_stack_is_given_back() {
-    ended_part_way(true).await;
+    ended_part_way("start-read-as-it-goes", true).await;
 }
