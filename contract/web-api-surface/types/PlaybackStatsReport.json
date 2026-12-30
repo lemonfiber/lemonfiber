@@ -18,6 +18,12 @@
       ],
       "required": false
     },
+    "history_unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "hosted": {
       "type": [
         "boolean"

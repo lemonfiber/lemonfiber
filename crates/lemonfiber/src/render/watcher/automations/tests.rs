@@ -136,6 +136,7 @@ fn statistics(
             seconds: 5_400,
         }],
         stale: true,
+        history_unread: Some("the settings could not be read".to_owned()),
         forgetting: None,
         rehearsed: false,
     }
@@ -204,6 +205,7 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
                 report.forgetting = Some(HistoryForgetting {
                     state: Forgetting::Unconfirmed,
                     plays: 3,
+                    cleanup_from: None,
                 });
             },
             "Plays kept under a member: 3. Nothing was deleted. Deleting them cannot be undone",
@@ -213,9 +215,20 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
                 report.forgetting = Some(HistoryForgetting {
                     state: Forgetting::Done,
                     plays: 3,
+                    cleanup_from: Some(Instant::from_seconds(0)),
                 });
             },
             "Deleted for good, plays kept under a member: 3.",
+        ),
+        (
+            |report| {
+                report.forgetting = Some(HistoryForgetting {
+                    state: Forgetting::Unconfirmed,
+                    plays: 3,
+                    cleanup_from: Some(Instant::from_seconds(0)),
+                });
+            },
+            "Once they are gone, library cleanup draws no plan before ",
         ),
         (
             |report| report.backfill.reporting = PlaybackReporting::Kept,

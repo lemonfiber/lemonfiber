@@ -38,11 +38,15 @@ pub(super) async fn applied(
     if crate::settings::cleanup_held(ctx) {
         return Err(super::held());
     }
+    if !super::store::kept(ctx)?.may_apply(id) {
+        return Err(super::no_such_plan(id));
+    }
+    let drawn = super::drawn(ctx, fillers).await;
     let mut kept = super::store::kept(ctx)?;
     if !kept.may_apply(id) {
         return Err(super::no_such_plan(id));
     }
-    let now = match super::drawn(ctx, fillers).await {
+    let now = match drawn {
         Ok(now) => now,
         Err(gap) => {
             kept.refused = Some(gap.why.clone());
@@ -67,6 +71,7 @@ pub(super) async fn applied(
     kept.applying = true;
     super::store::keep(ctx, &kept)?;
     let files = removed(ctx, fillers, &plan).await;
+    let mut kept = super::store::kept(ctx)?;
     kept.applying = false;
     kept.nothing_matches = false;
     kept.applied = Some(CleanupApplied {

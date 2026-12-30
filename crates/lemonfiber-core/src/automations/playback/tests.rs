@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::Upstream;
 
-use super::record::{self, Day, Play, Recorded, Recorder};
+use super::record::{self, Day, Play, Recorded, Recorder, Running, Said};
 use super::recording::{folded, paged, reported, unheard, woke};
 use super::watched::completion;
 use super::{hidden, proving, state, watched};
@@ -61,42 +61,54 @@ fn machine(name: &str) -> (Scratch, Ctx) {
     (project, ctx)
 }
 
+/// A session heard `heard` times, each at its second and paused or not, with members' history
+/// on or off, as the day it is counted into and how it goes on.
+fn heard(hearings: &[(u64, bool, bool)]) -> (Day, Option<Running>) {
+    let mut day = Day::default();
+    let mut running = None;
+    for (second, paused, named) in hearings {
+        let session = session(*second, *paused);
+        running = Some(folded(&mut day, running, &session, at(*second), *named));
+    }
+    (day, running)
+}
+
+/// The one play `day` keeps under a member.
+fn only(day: &Day) -> Option<&Play> {
+    match day.plays.values().collect::<Vec<_>>().as_slice() {
+        [play] => Some(play),
+        _ => None,
+    }
+}
+
 #[test]
 fn a_session_heard_again_is_one_play_counted_the_seconds_between() {
-    let mut day = Day::default();
-    folded(&mut day, &session(0, false), at(0), true);
-    folded(&mut day, &session(30, false), at(30), true);
-    folded(&mut day, &session(60, false), at(60), true);
-    assert_eq!(day.totals.plays, 1);
-    assert_eq!(day.totals.seconds, 60);
-    let play = day.plays.get("ps1").cloned().unwrap_or_default();
-    assert_eq!(play.started, at(0));
-    assert_eq!(play.furthest, Some(60));
-    assert_eq!(play.account.as_deref(), Some(ACCOUNT));
+    let (day, _) = heard(&[(0, false, true), (30, false, true), (60, false, true)]);
+    assert_eq!((day.totals.plays, day.totals.seconds), (1, 60));
+    assert_eq!(day.unnamed, None);
+    let play = only(&day);
+    assert!(
+        play.is_some_and(|play| play.started == at(0)
+            && play.furthest == Some(60)
+            && play.account == ACCOUNT),
+        "{play:?}"
+    );
 }
 
 #[test]
 fn a_wake_slept_through_counts_no_more_than_a_minute() {
-    let mut day = Day::default();
-    folded(&mut day, &session(0, false), at(0), true);
-    folded(&mut day, &session(3600, false), at(3600), true);
+    let (day, _) = heard(&[(0, false, true), (3600, false, true)]);
     assert_eq!(day.totals.seconds, 60);
 }
 
 #[test]
 fn no_time_counts_past_the_first_ten_minutes_of_a_pause() {
-    let mut day = Day::default();
-    folded(&mut day, &session(0, true), at(0), true);
-    for wake in 1..=40 {
-        folded(&mut day, &session(0, true), at(wake * 30), true);
-    }
-    assert_eq!(day.totals.seconds, 600);
-    folded(&mut day, &session(30, false), at(41 * 30), true);
+    let mut hearings: Vec<_> = (0..=40).map(|wake| (wake * 30, true, true)).collect();
+    assert_eq!(heard(&hearings).0.totals.seconds, 600);
+    hearings.push((41 * 30, false, true));
+    let (day, running) = heard(&hearings);
     assert_eq!(day.totals.seconds, 630);
-    assert_eq!(
-        day.plays.get("ps1").and_then(|play| play.paused_since),
-        None
-    );
+    assert!(running.is_some_and(|running| running.paused_since.is_none()));
 }
 
 #[test]
@@ -130,62 +142,112 @@ fn a_record_with_nowhere_to_be_kept_is_refused_saying_so() {
     );
 }
 
+/// What `day` writes to its file.
+fn written(day: &Day) -> String {
+    serde_json::to_string(day).unwrap_or_default()
+}
+
 #[test]
-fn a_play_folded_while_history_is_off_names_nobody_and_nothing() {
-    let mut day = Day::default();
-    folded(&mut day, &session(0, false), at(0), false);
-    assert!(day.plays.values().all(|play| !play.is_members()));
-    assert_eq!(day.totals.plays, 1);
+fn a_play_heard_while_history_is_off_is_in_the_totals_alone() {
+    let (day, running) = heard(&[(0, false, false), (30, true, false)]);
+    assert_eq!((day.totals.plays, day.totals.seconds), (1, 30));
+    assert!(day.plays.is_empty());
+    assert_eq!(day.unnamed, Some(record::day_of(at(0))));
+    assert_eq!(
+        running,
+        Some(Running {
+            counted: record::day_of(at(0)),
+            heard: at(30),
+            paused_since: Some(at(30)),
+            row: None,
+        })
+    );
+    let written = written(&day);
+    for said in ["ps1", "sintel", ACCOUNT, "888"] {
+        assert!(!written.contains(said), "{said}: {written}");
+    }
 }
 
 #[test]
 fn a_play_going_on_after_history_is_turned_off_is_left_as_it_was_kept_and_counted_once() {
-    let mut day = Day::default();
-    folded(&mut day, &session(0, false), at(0), true);
-    folded(&mut day, &session(30, false), at(30), true);
-    let kept = day.plays.get("ps1").cloned();
+    let (before, _) = heard(&[(0, false, true), (30, false, true)]);
+    let (day, running) = heard(&[
+        (0, false, true),
+        (30, false, true),
+        (60, false, false),
+        (90, false, false),
+    ]);
 
-    let apart = folded(&mut day, &session(60, false), at(60), false);
-    folded(&mut day, &session(90, false), at(90), false);
-
-    assert_eq!(day.plays.get("ps1"), kept.as_ref());
-    assert_ne!(apart, "ps1");
-    let unnamed = day.plays.get(&apart).cloned().unwrap_or_default();
-    assert!(!unnamed.is_members());
-    assert_eq!((unnamed.started, unnamed.heard), (at(0), at(90)));
+    assert_eq!(day.plays, before.plays);
+    assert!(running.is_some_and(|running| running.row.is_none()));
     assert_eq!((day.totals.plays, day.totals.seconds), (1, 90));
+    assert!(!written(&day).contains("ps1"));
 }
 
 #[test]
-fn a_play_still_going_on_when_history_is_turned_on_again_counts_no_second_twice() {
-    let mut day = Day::default();
-    folded(&mut day, &session(0, false), at(0), true);
-    folded(&mut day, &session(30, false), at(30), false);
-    folded(&mut day, &session(60, false), at(60), true);
-
+fn a_play_kept_under_nobody_stays_so_once_history_is_on_and_counts_no_second_twice() {
+    let (day, _) = heard(&[(0, false, false), (30, false, true), (60, false, true)]);
+    assert!(day.plays.is_empty());
     assert_eq!((day.totals.plays, day.totals.seconds), (1, 60));
-    assert_eq!(
-        day.plays.get("ps1").and_then(|play| play.furthest),
-        Some(60)
-    );
+
+    let (day, _) = heard(&[(0, false, true), (30, false, false), (60, false, true)]);
+    assert_eq!(only(&day).and_then(|play| play.furthest), Some(0));
+    assert_eq!((day.totals.plays, day.totals.seconds), (1, 60));
 }
 
-#[test]
-fn a_reported_play_is_filed_once() {
-    let played = Played {
+/// A play the server reported, started at that second.
+fn a_report(second: u64) -> Played {
+    Played {
         account: ACCOUNT.to_owned(),
         item: item(),
-        started: at(0),
+        started: at(second),
         position: Some(444),
         runtime: Some(888),
         device: "Phone".to_owned(),
-    };
-    let mut day = Day::default();
-    reported(&mut day, &played, true);
-    reported(&mut day, &played, true);
-    assert_eq!(day.plays.len(), 1);
-    assert_eq!(day.totals.plays, 1);
-    assert_eq!(day.totals.seconds, 444);
+    }
+}
+
+#[test]
+fn a_reported_play_is_counted_once_and_no_row_says_what_it_was_of() {
+    let plays = [a_report(0), a_report(0), a_report(5)];
+    let plays: Vec<&Played> = plays.iter().collect();
+    for named in [true, false] {
+        let mut day = Day::default();
+        reported(&mut day, &plays, named);
+        reported(&mut day, &plays, named);
+        assert_eq!((day.totals.plays, day.totals.seconds), (3, 3 * 444));
+        assert_eq!(day.plays.len(), if named { 3 } else { 0 });
+        assert!(day.plays.keys().all(|row| !row.contains("sintel")));
+        assert_eq!(day.unnamed.is_some(), !named);
+        assert_eq!(written(&day).contains("sintel"), named);
+    }
+}
+
+#[test]
+fn a_day_written_with_plays_that_name_nobody_reads_as_its_totals_and_no_row_names_a_play() {
+    let named = serde_json::json!({
+        "started": at(0), "heard": at(30), "account": ACCOUNT, "item": item(),
+        "furthest": 30, "runtime": 888, "paused_since": at(30), "seconds": 30,
+    });
+    let unnamed = serde_json::json!({ "started": at(0), "heard": at(90), "seconds": 60 });
+    let day = serde_json::json!({
+        "plays": {
+            "ps1": named,
+            "unnamed:ps1": unnamed,
+            format!("reported:{}:sintel", at(0).seconds()): unnamed,
+            "broken": 7,
+        },
+        "totals": { "plays": 3, "seconds": 150 },
+    });
+    let read: Day = serde_json::from_value(day).unwrap_or_default();
+    assert_eq!(read.totals.plays, 3);
+    assert_eq!(only(&read).map(|play| play.heard), Some(at(30)));
+    assert_eq!(read.unnamed, Some(record::day_of(at(90))));
+    let written = written(&read.forgotten());
+    assert!(
+        !written.contains("sintel") && !written.contains("ps1"),
+        "{written}"
+    );
 }
 
 #[test]
@@ -244,23 +306,32 @@ fn the_state_follows_the_order_the_contract_gives() {
 fn recorded(name: &str) -> (Scratch, Ctx) {
     let (project, ctx) = machine(name);
     let mut day = Day::default();
-    folded(&mut day, &session(444, false), at(0), true);
+    let running = folded(&mut day, None, &session(444, false), at(0), true);
     let on = at(0).day().unwrap_or_else(|| ctx.today());
     record::keep_day(&ctx, on, &day).ok();
     record::keep_recorder(
         &ctx,
         &Recorder {
             listening_since: Some(at(0)),
-            recorded: Some(record::recorded_of(
-                &session(444, false),
-                "ps1".to_owned(),
-                at(0),
-            )),
+            recorded: Some(last(&running.row.unwrap_or_default())),
             ..Recorder::default()
         },
     )
     .ok();
     (project, ctx)
+}
+
+/// The play kept under `row` as the one recorded last.
+fn last(row: &str) -> Recorded {
+    Recorded {
+        counted: record::day_of(at(0)),
+        named: Some(Said {
+            session: "ps1".to_owned(),
+            row: row.to_owned(),
+            account: ACCOUNT.to_owned(),
+            item: "sintel".to_owned(),
+        }),
+    }
 }
 
 #[test]
@@ -287,18 +358,33 @@ fn the_proof_is_unproven_until_a_play_is_recorded() {
         Came::Unproven { .. }
     ));
     let lost = Recorder {
-        recorded: Some(Recorded {
-            session: "gone".to_owned(),
-            filed: at(0),
-            account: Some(ACCOUNT.to_owned()),
-            item: Some("sintel".to_owned()),
-        }),
+        recorded: Some(last("gone")),
         ..Recorder::default()
     };
     assert!(matches!(
         proving::held(&ctx, &lost, &[]),
         Came::Unproven { .. }
     ));
+}
+
+#[test]
+fn a_play_kept_under_nobody_is_proved_by_the_totals_it_was_counted_into() {
+    let (_project, ctx) = machine("playback-proof-unnamed");
+    let recorder = Recorder {
+        recorded: Some(Recorded {
+            counted: record::day_of(at(0)),
+            named: None,
+        }),
+        ..Recorder::default()
+    };
+    assert!(matches!(
+        proving::held(&ctx, &recorder, &[]),
+        Came::Unproven { .. }
+    ));
+    let (day, _) = heard(&[(0, false, false)]);
+    let on = at(0).day().unwrap_or_else(|| ctx.today());
+    assert!(record::keep_day(&ctx, on, &day).is_ok());
+    assert_eq!(proving::held(&ctx, &recorder, &[]), Came::Working);
 }
 
 #[test]
@@ -338,7 +424,7 @@ fn a_history_lists_the_newest_play_first() {
     let mut later = session(0, false);
     later.session = "ps2".to_owned();
     later.item.title = "Spring".to_owned();
-    folded(&mut day, &later, at(60), true);
+    folded(&mut day, None, &later, at(60), true);
     assert!(record::keep_day(&ctx, on, &day).is_ok());
     let titles: Vec<String> = watched(&ctx, ACCOUNT)
         .unwrap_or_else(|_| unreachable!())

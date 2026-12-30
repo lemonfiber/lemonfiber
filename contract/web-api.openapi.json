@@ -8848,6 +8848,17 @@
       "HistoryForgetting": {
         "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
         "properties": {
+          "cleanup_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when library cleanup can draw a plan again once they are gone; absent where it can\nat once."
+          },
           "plays": {
             "description": "How many plays kept per member went, or would go.",
             "format": "uint64",
@@ -15422,6 +15433,13 @@
               }
             ],
             "description": "What deleting the viewing history kept per member came to; absent where that was not\nasked."
+          },
+          "history_unread": {
+            "description": "Why members' viewing history counts as off, where whether it is on cannot be read.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hosted": {
             "description": "Whether this machine runs the recorder.",

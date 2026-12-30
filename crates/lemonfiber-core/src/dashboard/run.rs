@@ -103,7 +103,7 @@ pub async fn gather(ctx: &Ctx, previous: Option<&Snapshot>) -> Snapshot {
 /// Gather one snapshot, reading each slow panel only where its pace says it is due,
 /// and answer once every source has answered or run out its bound.
 pub async fn paced(ctx: &Ctx, previous: Option<&Gathered>) -> Gathered {
-    waves(ctx, previous, |_| ()).await
+    Box::pin(waves(ctx, previous, |_| ())).await
 }
 
 /// Gather in two waves: what answers within `FIRST_WAVE` is handed to `first` as a

@@ -110,11 +110,15 @@ pub(super) fn unfed(handed: Vec<automating::Fed>) -> Vec<Unsettled> {
         let step = fed.wiring.connection;
         unsettled.extend(fed.unknown.iter().map(|name| Unsettled {
             step: step.clone(),
-            why: automating::unnamed(name),
+            why: automating::unnamed(name).into(),
             remedy: Remedy::new("Name it as your indexer manager does, and set it again"),
         }));
         unsettled.extend(
-            outstanding(fed.wiring.state).map(|(why, remedy)| Unsettled { step, why, remedy }),
+            outstanding(fed.wiring.state).map(|(why, remedy)| Unsettled {
+                step,
+                why: why.into(),
+                remedy,
+            }),
         );
     }
     unsettled

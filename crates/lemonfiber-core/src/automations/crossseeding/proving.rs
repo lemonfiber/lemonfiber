@@ -15,6 +15,7 @@ use crate::app::needing::Needed;
 use crate::app::setup::proving::nearest_existing;
 use crate::app::Ctx;
 use crate::config::held::{beside, Hold};
+use crate::error::Problem;
 use crate::platform::Environment;
 use crate::ports::docker::Mounted;
 use crate::ports::instant::Instant;
@@ -93,7 +94,12 @@ pub(super) async fn prove(
         (Some(tool), None) => {
             let waits = asker == For::Wake && before.tries.waiting(began);
             let last = waits.then(|| before.tries.why.clone().unwrap_or_default());
-            tested(ctx, filler, tool, last, before.tries.searched).await
+            let attempt = Attempt {
+                before: &before.tries,
+                asker,
+                began,
+            };
+            tested(ctx, filler, tool, last, &attempt).await
         }
         (None, _) => Tested::untaken(Came::Unknown {
             why: super::unasked(filler),
@@ -101,7 +107,7 @@ pub(super) async fn prove(
     };
     let checked = ctx.seconds();
     let tries = counted(before.tries, &tested, asker, began);
-    let came_to = said(tested.came_to, tested.search, &tries);
+    let came_to = said(tested.came_to, tested.search, &tries).withheld();
     kept::amend_beside(
         ctx,
         crate::config::paths::CROSS_SEED,
@@ -117,7 +123,7 @@ pub(super) async fn prove(
 }
 
 /// `before`, with what `tested`, begun at `began`, adds to it: none missed once a test holds,
-/// and none missed before one the operator asked for.
+/// none missed before a search the operator asked for, and nothing where none was made.
 fn counted(before: Tries, tested: &Tested, asker: For, began: u64) -> Tries {
     let made = tested.search == Search::Made;
     let searched = before.searched.wrapping_add(u32::from(made));
@@ -136,7 +142,7 @@ fn counted(before: Tries, tested: &Tested, asker: For, began: u64) -> Tries {
             last: began,
             why: Some(why.clone()),
         },
-        Came::Unproven { .. } | Came::Unknown { .. } => Tries { missed, ..before },
+        Came::Unproven { .. } | Came::Unknown { .. } => before,
     }
 }
 
@@ -164,14 +170,47 @@ fn unknown(failure: &Failure) -> Came {
     }
 }
 
-/// What the test comes to against `tool`, `turn` searches of the indexers before it: none
-/// where `last` says why the last did not hold and is waited on.
+/// A search of the indexers about to be made.
+struct Attempt<'a> {
+    /// The searches before it.
+    before: &'a Tries,
+    /// Who the test runs for.
+    asker: For,
+    /// When it began, in whole Unix seconds.
+    began: u64,
+}
+
+impl Attempt<'_> {
+    /// Keep it as one that did not hold, which it stays where the run ends before it does.
+    ///
+    /// # Errors
+    ///
+    /// Where it cannot be kept.
+    fn kept(&self, ctx: &Ctx) -> Result<(), Box<Problem>> {
+        let cut_short = Tested {
+            came_to: Came::Unknown {
+                why: "the last search of the indexers was cut short".to_owned(),
+            },
+            taken: false,
+            search: Search::Made,
+        };
+        let tries = counted(self.before.clone(), &cut_short, self.asker, self.began);
+        kept::amended_beside(
+            ctx,
+            crate::config::paths::CROSS_SEED,
+            move |kept: &mut Kept| kept.tries = tries,
+        )
+    }
+}
+
+/// What the test comes to against `tool`, searching the indexers as `attempt`: none where
+/// `last` says why the last did not hold and is waited on.
 async fn tested(
     ctx: &Ctx,
     filler: &Filler,
     tool: &crossseed::Adapter,
     last: Option<String>,
-    turn: u32,
+    attempt: &Attempt<'_>,
 ) -> Tested {
     match tool.0.ready().await {
         Err(failure) => return Tested::untaken(unknown(&failure)),
@@ -214,7 +253,7 @@ async fn tested(
             search: Search::Waits,
         };
     }
-    let (came_to, search) = matched(ctx, filler, tool, turn).await;
+    let (came_to, search) = matched(ctx, filler, tool, attempt).await;
     Tested {
         came_to,
         taken: true,
@@ -227,9 +266,26 @@ async fn matched(
     ctx: &Ctx,
     filler: &Filler,
     tool: &crossseed::Adapter,
-    turn: u32,
+    attempt: &Attempt<'_>,
 ) -> (Came, Search) {
-    let directory = match tool.test_match(turn).await {
+    let paths = match tool.paths().await {
+        Err(failure) => return (unknown(&failure), Search::None),
+        Ok(paths) => paths,
+    };
+    let links = Path::new(&paths.link_directory);
+    let mounts = match mounts(ctx, filler).await {
+        Err(why) => return (Came::Unknown { why }, Search::None),
+        Ok(mounts) => mounts,
+    };
+    tidied(ctx, &mounts, links).await;
+    if let Err(problem) = attempt.kept(ctx) {
+        let why = format!(
+            "that the indexers are searched could not be kept, so they were not: {}",
+            problem.summary
+        );
+        return (Came::Unknown { why }, Search::None);
+    }
+    let directory = match tool.test_match(attempt.before.searched).await {
         Err(failure) => return (unknown(&failure), Search::Made),
         Ok(CrossSeedTested::Unsearched { why }) => return (Came::Unknown { why }, Search::None),
         Ok(CrossSeedTested::Unmatched { item }) => {
@@ -243,15 +299,6 @@ async fn matched(
         Search::Made
     } else {
         Search::OwnFile
-    };
-    let paths = match tool.paths().await {
-        Err(failure) => return (unknown(&failure), search),
-        Ok(paths) => paths,
-    };
-    let links = Path::new(&paths.link_directory);
-    let mounts = match mounts(ctx, filler).await {
-        Err(why) => return (Came::Unknown { why }, search),
-        Ok(mounts) => mounts,
     };
     let came_to = match directory {
         Some(directory) => linked(ctx, &mounts, Path::new(&directory), links).await,
@@ -271,12 +318,21 @@ async fn linked(
     directory: &Path,
     links: &Path,
 ) -> Result<(), String> {
-    let (from, into) = (
-        existing(ctx, &placed(mounts, directory)?).await,
-        existing(ctx, &placed(mounts, links)?).await,
-    );
+    let filesystem = ctx.seams.filesystem.as_ref();
+    let Some((from, true)) = nearest_existing(filesystem, &placed(mounts, directory)?).await else {
+        return Err(format!(
+            "{} is where the files to match are said to be, and there is no such directory",
+            directory.display()
+        ));
+    };
+    let into = existing(ctx, &placed(mounts, links)?).await;
     let (directory, links) = (directory.display(), links.display());
-    match test_link_into(ctx.seams.filesystem.as_ref(), &from, &into).await {
+    let (linked, left) = test_link_into(filesystem, &from, &into).await;
+    if !left.is_empty() {
+        let left = left.iter().map(|at| still_there(ctx.environment, at));
+        return Err(left.collect::<Vec<_>>().join("; "));
+    }
+    match linked {
         Linked::Yes { .. } => Ok(()),
         Linked::No => Err(format!(
             "a file in {directory} cannot be linked into {links}"
@@ -302,26 +358,53 @@ fn placed(mounts: &[Mounted], path: &Path) -> Result<PathBuf, String> {
 
 /// `path`, or the nearest directory above it that is there.
 async fn existing(ctx: &Ctx, path: &Path) -> PathBuf {
-    nearest_existing(ctx.seams.filesystem.as_ref(), path)
-        .await
-        .map_or_else(|| path.to_owned(), |(real, _)| real)
+    let nearest = nearest_existing(ctx.seams.filesystem.as_ref(), path).await;
+    nearest.map_or(path.to_owned(), |(real, _)| real)
 }
 
 /// That the test's torrent `name` `may` still be in the client, and the command that takes it
 /// out.
-fn still_held(name: &str, may: &str) -> String {
-    format!("the torrent {name} {may} in the torrent client: lemonfiber stop-seeding {name}")
+fn still_held(environment: Environment, name: &str, may: &str) -> String {
+    let typed = if environment == Environment::Windows {
+        crate::shell::powershell(name)
+    } else {
+        crate::shell::posix(name)
+    };
+    format!("the torrent {name} {may} in the torrent client: lemonfiber stop-seeding {typed}")
 }
 
 /// That the test's file at `at` is still there, and the command that removes it.
 fn still_there(environment: Environment, at: &Path) -> String {
     let path = at.display().to_string();
     let command = if environment == Environment::Windows {
-        format!("Remove-Item {}", crate::shell::powershell(&path))
+        format!(
+            "Remove-Item -LiteralPath {}",
+            crate::shell::powershell(&path)
+        )
     } else {
         format!("rm {}", crate::shell::posix(&path))
     };
     format!("the file {path} is still there: {command}")
+}
+
+/// Where the test's file is in `directory`, a path of the tool's container, which is written
+/// with slashes whatever this machine is.
+fn beneath(directory: &Path) -> String {
+    let directory = directory.display().to_string();
+    format!("{}/{CROSS_SEED_TEST_FILE}", directory.trim_end_matches('/'))
+}
+
+/// Take away the file a test cut short left beside `links`, where it is one of lemonfiber's.
+async fn tidied(ctx: &Ctx, mounts: &[Mounted], links: &Path) {
+    let inside = beneath(links.parent().unwrap_or(links));
+    let Ok(file) = placed(mounts, Path::new(&inside)) else {
+        return;
+    };
+    let filesystem = &ctx.seams.filesystem;
+    let held = filesystem.read(&file).await;
+    if held.is_some_and(|held| CONTENTS.starts_with(&held)) {
+        filesystem.remove(&file).await;
+    }
 }
 
 /// `tool` tested with a file of lemonfiber's own beside `links`, removed again whatever came
@@ -334,19 +417,24 @@ async fn with_own_file(
     links: &Path,
 ) -> Result<(), String> {
     let directory = links.parent().unwrap_or(links);
-    let inside = directory.join(CROSS_SEED_TEST_FILE);
-    let file = placed(mounts, &inside)?;
+    let inside = beneath(directory);
+    let file = placed(mounts, Path::new(&inside))?;
     let filesystem = &ctx.seams.filesystem;
-    filesystem.remove(&file).await;
+    let beside = placed(mounts, directory)?;
+    let there = nearest_existing(filesystem.as_ref(), &beside).await;
+    if !there.is_some_and(|(_, exact)| exact) {
+        return Err(format!(
+            "there is no directory {} to make a file to test with in",
+            directory.display()
+        ));
+    }
     if !matches!(filesystem.claim(&file, CONTENTS).await, Ok(true)) {
         return Err(format!(
             "the file to test with could not be made at {}",
             file.display()
         ));
     }
-    let asked = CrossSeedTestFile {
-        path: inside.display().to_string(),
-    };
+    let asked = CrossSeedTestFile { path: inside };
     let answered = tool.test_file(&asked).await;
     let (held, torrent) = match answered {
         Ok(tested) => (
@@ -356,13 +444,19 @@ async fn with_own_file(
                     Err(format!("lemonfiber's own test file was not matched: {why}"))
                 }
             },
-            tested.left.map(|name| still_held(&name, "is still")),
+            tested
+                .left
+                .map(|name| still_held(ctx.environment, &name, "is still")),
         ),
         Err(failure) => (
             Err(format!(
                 "lemonfiber's own test file could not be tested: {failure}"
             )),
-            Some(still_held(CROSS_SEED_TEST_FILE, "may still be")),
+            Some(still_held(
+                ctx.environment,
+                CROSS_SEED_TEST_FILE,
+                "may still be",
+            )),
         ),
     };
     filesystem.remove(&file).await;
