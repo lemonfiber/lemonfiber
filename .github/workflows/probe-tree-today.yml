@@ -1,0 +1,31 @@
+name: probe-tree-today
+on:
+  push:
+    branches: [probe/tree-today]
+permissions:
+  contents: read
+concurrency:
+  group: probe-tree-today
+  cancel-in-progress: true
+jobs:
+  tree:
+    name: ${{ matrix.image }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu-latest, windows-2022]
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: A start ended part-way is over
+        run: cargo test -p lemonfiber-core --test integration --locked what_is_stopped_is_over -- --nocapture
