@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use super::settling::claimants;
 use super::{
-    carrying, curating, filled, replaced, serving, settle, signing, unfilled, Along, Apart, Chosen,
-    LeftBehind, Reaches, Unfilled, Wired,
+    carrying, curating, filled, replaced, serving, settle, signing, unfilled, Along, Chosen,
+    LeftBehind, Reaches, SignedInApart, Unfilled, Wired,
 };
 use crate::plugin::Installed;
 
@@ -84,7 +84,7 @@ pub struct Substitution {
     pub along: Vec<Along>,
     /// The two media servers the household watches and signs in through once it is made,
     /// where they are not one.
-    pub apart: Option<Apart>,
+    pub apart: Option<SignedInApart>,
     /// What this would leave with nothing filling it, each naming what asked.
     ///
     /// The one thing an operator cannot find out afterwards. A service filling two

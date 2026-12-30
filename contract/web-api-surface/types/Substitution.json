@@ -8,7 +8,7 @@
     },
     "apart": {
       "type": [
-        "anyOf(null,ref:Apart)"
+        "anyOf(null,ref:SignedInApart)"
       ],
       "required": false
     },

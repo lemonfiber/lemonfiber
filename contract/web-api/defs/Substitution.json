@@ -14,7 +14,7 @@
       "description": "The two media servers the household watches and signs in through once it is made,\nwhere they are not one.",
       "anyOf": [
         {
-          "$ref": "Apart.json"
+          "$ref": "SignedInApart.json"
         },
         {
           "type": "null"

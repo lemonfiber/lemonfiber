@@ -535,7 +535,7 @@ fn signing_in_that_goes_along_and_two_servers_left_apart_are_said() {
             was: Some("jellyfin-adapter".to_owned()),
             called: "Emby".to_owned(),
         }];
-        report.substitution.apart = Some(lemonfiber_core::wiring::Apart {
+        report.substitution.apart = Some(lemonfiber_core::wiring::SignedInApart {
             watched: "Emby".to_owned(),
             signed_in: "Plex".to_owned(),
         });
