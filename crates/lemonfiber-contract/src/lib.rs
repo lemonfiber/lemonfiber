@@ -187,8 +187,8 @@ impl Operation {
             capability,
             major,
             name,
-            asked: schemars::schema_for!(A),
-            answered: schemars::schema_for!(R),
+            asked: marked_for(capability, schemars::schema_for!(A)),
+            answered: marked_for(capability, schemars::schema_for!(R)),
             bounds: Bounds::STANDARD,
             secret: &[],
             asks: serde_json::Value::Null,
@@ -305,6 +305,37 @@ impl Capability {
             })
             .max()
             .unwrap_or(0)
+    }
+}
+
+/// `schema` as `capability` publishes it: a field more than one contract carries is marked with
+/// the minor `capability` gained it at.
+fn marked_for(capability: &str, schema: schemars::Schema) -> schemars::Schema {
+    let mut value = serde_json::Value::from(schema);
+    mark(capability, &mut value);
+    schemars::Schema::try_from(value).unwrap_or_default()
+}
+
+/// Every mark in `value` that names a minor per contract, put down to `capability`'s own.
+fn mark(capability: &str, value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(entries) => {
+            for (key, held) in entries.iter_mut() {
+                let own = (key == lemonfiber_ports::service::SINCE)
+                    .then(|| held.get(capability).cloned())
+                    .flatten();
+                match own {
+                    Some(own) => *held = own,
+                    None => mark(capability, held),
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                mark(capability, item);
+            }
+        }
+        _ => {}
     }
 }
 

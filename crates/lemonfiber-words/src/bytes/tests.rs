@@ -1,4 +1,4 @@
-use super::{a_second, decimal, humanize, read};
+use super::{a_second, humanize, read, span};
 
 #[test]
 fn a_figure_this_printed_can_be_handed_back_to_it() {
@@ -43,8 +43,8 @@ fn a_byte_count_reads_in_the_unit_a_person_would_use() {
 }
 
 #[test]
-fn sizes_read_in_the_units_the_rest_of_the_product_quotes() {
-    assert_eq!(decimal(2_100_000_000), "2.1 GB");
-    assert_eq!(decimal(999_000_000), "999 MB");
-    assert_eq!(decimal(0), "0 MB");
+fn a_span_says_its_unit_once_where_both_ends_share_it() {
+    assert_eq!(span(2_000_000_000, 3_000_000_000), "1.9–2.8 GiB");
+    assert_eq!(span(130_000_000, 150_000_000), "124.0–143.1 MiB");
+    assert_eq!(span(500_000_000, 2_000_000_000), "476.8 MiB–1.9 GiB");
 }

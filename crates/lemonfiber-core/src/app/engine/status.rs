@@ -81,6 +81,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         filtered,
         waiting,
         marked,
+        nonconforming: crate::app::plugins::nonconforming(ctx),
         low: crate::space::run::low(ctx).await,
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)

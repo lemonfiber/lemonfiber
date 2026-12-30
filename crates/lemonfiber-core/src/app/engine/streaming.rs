@@ -89,8 +89,8 @@ pub struct LogsReport {
 }
 
 /// Read the logs `asked` names, saying each line through the narrator as it arrives, with
-/// every value the secret store holds as it arrives withheld, and says first where that store
-/// cannot be read.
+/// every value the secret store has held since the read began withheld, and says first where
+/// that store cannot be read.
 ///
 /// # Errors
 ///
@@ -100,19 +100,16 @@ pub(crate) async fn read(ctx: &Ctx, asked: &ReadingLogs) -> Result<LogsReport, B
         tail: asked.tail,
         follow: asked.follow,
     };
-    let mut lines = logs(ctx, &asked.forms, &asked.services, query).await?;
     let mut hiding = hiding::Hiding::new();
+    let unread = hiding.renewed(ctx);
+    let lines = logs(ctx, &asked.forms, &asked.services, query).await?;
     ctx.narrator.logs_opened().await;
-    let mut seen = 0_u64;
-    while let Some(mut line) = lines.recv().await {
-        seen += 1;
-        if let Some(told) = hiding.renewed(ctx) {
-            ctx.narrator.logged(&told).await;
-        }
-        line.line = hiding.shown(&line.line);
-        ctx.narrator.logged(&line).await;
+    if let Some(told) = unread {
+        ctx.narrator.logged(&told).await;
     }
-    Ok(LogsReport { lines: seen })
+    Ok(LogsReport {
+        lines: hiding.handed_on(ctx, lines).await,
+    })
 }
 
 /// The same scrollback, drained and put in the order the containers say it happened.

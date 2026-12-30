@@ -62,6 +62,25 @@ fn a_run_that_only_looked_says_so() {
     assert!(text.contains("--fix"), "{text}");
 }
 
+/// What a repair costs is read where it is only rehearsed too, and not only at the question.
+#[test]
+fn a_run_that_only_looked_says_what_each_repair_costs() {
+    let mut looked = report(false, Vec::new());
+    looked.offered = vec![
+        Repair {
+            effects: vec!["The client restarts".to_owned()],
+            reversible: false,
+            ..repair()
+        },
+        repair(),
+    ];
+    let text = mended(&looked).text();
+    let first = "  Move the download client onto the forwarded port\n    The client restarts\n    \
+                 This one cannot be undone.\n  Move the download client";
+    assert!(text.contains(first), "{text}");
+    assert_eq!(text.matches("cannot be undone").count(), 1, "{text}");
+}
+
 /// The difference between a repair that worked and one that merely ran is the whole
 /// point of asking the check again, so the report never blurs the two.
 #[test]

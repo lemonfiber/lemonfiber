@@ -155,7 +155,8 @@ fn household(report: HouseholdReport) -> HouseholdReport {
     }
 }
 
-/// One member's row as they read it, with no size and nowhere a refusal was passed on to.
+/// One member's row as they read it, with no size, nowhere a refusal was passed on to and
+/// nothing of how they get in.
 fn member(member: HouseholdMember) -> HouseholdMember {
     HouseholdMember {
         requests: member
@@ -171,6 +172,7 @@ fn member(member: HouseholdMember) -> HouseholdMember {
                 ..request
             })
             .collect(),
+        entry: crate::model::MemberEntry::default(),
         ..member
     }
 }

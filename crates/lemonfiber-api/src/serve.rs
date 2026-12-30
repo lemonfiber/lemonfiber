@@ -84,6 +84,14 @@ pub fn operator_only(caller: &crate::admission::Caller) -> Option<Response<Body>
         .then(|| crate::refusal::not_yours(None))
 }
 
+/// The refusal where `caller` may not read the lines the services wrote, and nothing where
+/// they may: the one ruling of every answer holding such lines, the logs and a support
+/// bundle.
+#[must_use]
+pub(crate) fn log_readers_only(caller: &crate::admission::Caller) -> Option<Response<Body>> {
+    (!caller.reads_the_logs()).then(|| crate::refusal::not_yours(None))
+}
+
 /// Every response this surface produces, wearing the headers all of them carry.
 ///
 /// One place rather than one per handler: a header a caller's safety rests on is

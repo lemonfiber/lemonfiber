@@ -22,6 +22,15 @@ const AGAIN: Duration = Duration::from_secs(1);
 /// How many times they are looked at again.
 const LOOKS: usize = 6;
 
+/// Whether each service stays up, and whether the disk they keep their own files on has room
+/// for one to start again.
+pub(crate) fn on_their_feet(ctx: &Ctx) -> [Box<dyn Check>; 2] {
+    [
+        Box::new(StandingCheck::new(ctx.clone())),
+        Box::new(super::services_room::ServicesRoomCheck::new(ctx.clone())),
+    ]
+}
+
 /// Names each service that does not stay up, and each whose own check fails.
 pub(crate) struct StandingCheck {
     /// The machine whose services are read.

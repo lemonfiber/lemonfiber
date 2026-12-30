@@ -1,7 +1,10 @@
 //! The values the secret store holds, kept up with while the lines of a log are read.
 
 use std::path::Path;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+use tokio::sync::mpsc::Receiver;
+use tokio::time::MissedTickBehavior;
 
 use crate::app::engine::first::withheld;
 use crate::app::Ctx;
@@ -9,6 +12,9 @@ use crate::ports::docker::{LogLine, Stream};
 
 /// What a reader is told where the secret store cannot be read.
 pub(super) const UNREAD: &str = "the lines are withheld: the secrets to hide could not be read";
+
+/// How often the store is looked at while no line arrives.
+const AGAIN: Duration = Duration::from_secs(1);
 
 /// When a file was last written and how long it is, or nothing where it is not there.
 type Stamp = Option<(SystemTime, u64)>;
@@ -53,6 +59,35 @@ impl Hiding {
             stamped: None,
             line: UNREAD.to_owned(),
         })
+    }
+
+    /// Hand each of `lines` to the narrator as it arrives, with each value hidden, and answer
+    /// how many there were. The store is read again before each line and every
+    /// [`AGAIN`] while none arrives, so a value replaced on a service that says nothing is
+    /// hidden from its next line.
+    pub(super) async fn handed_on(&mut self, ctx: &Ctx, mut lines: Receiver<LogLine>) -> u64 {
+        let mut again = tokio::time::interval(AGAIN);
+        again.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut seen = 0_u64;
+        loop {
+            let arrived = tokio::select! {
+                biased;
+                line = lines.recv() => Some(line),
+                _ = again.tick() => None,
+            };
+            if let Some(told) = self.renewed(ctx) {
+                ctx.narrator.logged(&told).await;
+            }
+            match arrived {
+                Some(Some(mut line)) => {
+                    seen += 1;
+                    line.line = self.shown(&line.line);
+                    ctx.narrator.logged(&line).await;
+                }
+                Some(None) => return seen,
+                None => {}
+            }
+        }
     }
 
     /// `line` with each value hidden; hidden whole while the store cannot be read.

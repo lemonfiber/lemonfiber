@@ -426,8 +426,29 @@ fn a_status() -> StatusReport {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
         low: Vec::new(),
     }
+}
+
+/// An invitation with nothing applied and no link of any kind.
+fn an_invitation() -> Outcome {
+    Outcome::Invitation(lemonfiber_core::model::Invitation {
+        name: "ana".to_owned(),
+        address: "http://a-machine.local:8096".to_owned(),
+        decline: None,
+        join: None,
+        unjoinable: None,
+        caution: None,
+        hours: 48,
+        withdrawn: Vec::new(),
+        suspended: Vec::new(),
+        rehearsed: false,
+        standing: lemonfiber_core::model::InvitationStanding::Made,
+        linked: lemonfiber_core::model::Linked::Made,
+        entry: lemonfiber_core::model::InvitationEntry::default(),
+        applied: None,
+    })
 }
 
 /// The second half of the list above.
@@ -485,21 +506,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Archives(Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
         }),
-        Outcome::Invitation(lemonfiber_core::model::Invitation {
-            name: "ana".to_owned(),
-            address: "http://a-machine.local:8096".to_owned(),
-            decline: None,
-            join: None,
-            unjoinable: None,
-            caution: None,
-            hours: 48,
-            withdrawn: Vec::new(),
-            suspended: Vec::new(),
-            rehearsed: false,
-            standing: lemonfiber_core::model::InvitationStanding::Made,
-            linked: lemonfiber_core::model::Linked::Made,
-            applied: None,
-        }),
+        an_invitation(),
         a_handoff(),
         a_member_removed(),
         // Nothing measured and nothing taken, which is the answer with every
@@ -583,6 +590,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 name: "A.Show.S01E01".to_owned(),
                 progress: 94,
             }],
+            coming_unread: Vec::new(),
             outside: vec![lemonfiber_core::uninstall::Outside {
                 what: "Docker itself".to_owned(),
                 why: "lemonfiber runs on it and did not install it".to_owned(),

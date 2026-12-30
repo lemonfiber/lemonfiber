@@ -201,6 +201,9 @@ fn state(said: &dyn Fn(&str) -> String, state: State) -> State {
         State::Unmatched { reason } => State::Unmatched {
             reason: said(&reason),
         },
+        State::LeftOff { reason } => State::LeftOff {
+            reason: said(&reason),
+        },
         State::Observed { reason } => State::Observed {
             reason: said(&reason),
         },

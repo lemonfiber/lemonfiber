@@ -143,6 +143,10 @@ pub struct Manifest {
     pub volume: Option<String>,
     /// What is still coming down, which stopping would interrupt.
     pub coming: Vec<Coming>,
+    /// Each download client that did not say what it is downloading, which stopping may
+    /// interrupt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coming_unread: Vec<crate::app::Unread>,
     /// What lemonfiber cannot remove, each with how to remove it by hand.
     pub outside: Vec<Outside>,
     /// Whether a backup was offered before configuration is destroyed, and how.

@@ -324,3 +324,58 @@ async fn the_service_chosen_to_fill_media_serve_is_asked_what_is_held_and_not_th
         Some("http://127.0.0.1:8080/lemonfiber/media.serve/v1/playing".to_owned())
     );
 }
+
+/// **A plugin asked nothing of a capability is named by whatever runs into it**: why, since
+/// when and the command that lets it answer again, once for each act however often it asks.
+#[tokio::test]
+async fn an_act_that_runs_into_an_answer_kept_against_a_plugin_says_so_once() {
+    let (project, mut ctx, fake) = adapted("named", true);
+    let fillers = settled_on_the_adapter(&[adapting(&BOTH, &["identity.source@1"])], &project);
+    crate::app::plugins::conformance::witness(&ctx, "plex", "identity.source", None)
+        .nonconforming("household", "the answer did not read");
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    ctx.narrator = heard.clone();
+
+    for _ in 0..3 {
+        assert!(identified(&ctx, &fillers).await.is_none());
+    }
+
+    let said = heard.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    for part in [
+        "plex",
+        "identity.source",
+        "household",
+        "the answer did not read",
+        "lemonfiber plugin prove plex",
+        &ctx.stamp().said(),
+    ] {
+        assert!(
+            said.iter().any(|one| one.contains(part)),
+            "{part}: {said:?}"
+        );
+    }
+    assert!(fake.requests().is_empty(), "{:?}", fake.requests());
+
+    let next = ctx.clone().with_narrator(heard.clone());
+    assert!(identified(&next, &fillers).await.is_none());
+    assert_eq!(heard.said().len(), 2, "the next act says it again");
+}
+
+/// **Only a plugin's part is asked over a contract**: one that speaks it and that no plugin
+/// brought is asked nothing, and is never taken for a part this build asks its own way.
+#[tokio::test]
+async fn a_part_no_plugin_brought_is_asked_nothing_over_a_contract() {
+    let (project, ctx, fake) = adapted("unbrought", true);
+    let fillers = settled_on_the_adapter(&[adapting(&BOTH, &["identity.source@1"])], &project);
+    let mut unbrought = fillers.filling("identity.source").map_or_else(
+        || unreachable!("the adapter fills it"),
+        |(filler, _)| filler.clone(),
+    );
+    unbrought.origin = crate::origin::Origin::Bundled;
+
+    let spoken = super::spoken(&ctx, &unbrought, "identity.source", 1).await;
+
+    assert!(matches!(spoken, super::Spoken::Unanswered));
+    assert!(fake.requests().is_empty(), "{:?}", fake.requests());
+}

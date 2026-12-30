@@ -95,7 +95,11 @@ fn a_start_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
 /// **An update quotes a service's lines to the operator alone**, wherever in it they stand.
 #[test]
 fn an_update_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
-    let mut updated = crate::update::run::Report::proposed(Vec::new(), Vec::new(), true);
+    let mut updated = crate::update::run::Report::proposed(
+        Vec::new(),
+        crate::app::InFlightReport::default(),
+        true,
+    );
     (updated.unsettled, updated.guards) = left();
     updated.moved.clone_from(&updated.guards);
     updated.stayed_down = vec![Unran {

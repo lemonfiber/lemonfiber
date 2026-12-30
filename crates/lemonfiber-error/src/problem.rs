@@ -130,15 +130,7 @@ impl Remedy {
         }
     }
 
-    /// Point the remedy at a command, a path or a log.
-    #[must_use]
-    /// Attach the underlying technical detail, with any credential in it withheld.
-    ///
-    /// Detail is where a service's own words are quoted verbatim, and a service that
-    /// echoes its configuration back in an error message is an ordinary thing rather
-    /// than an exotic one. So the withholding happens here rather than at each of the
-    /// dozens of call sites: a rule you have to remember at every one of them is a
-    /// rule that holds until somebody is in a hurry.
+    /// Point the remedy at a command, a path or a log, with any credential in it withheld.
     #[must_use]
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));

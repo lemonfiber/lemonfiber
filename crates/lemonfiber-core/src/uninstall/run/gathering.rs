@@ -54,6 +54,8 @@ pub(super) struct Gathered {
     pub(super) volume: Option<String>,
     /// What is still coming down.
     pub(super) coming: Vec<Coming>,
+    /// Each download client that did not say what it is downloading.
+    pub(super) coming_unread: Vec<crate::app::Unread>,
     /// The places this platform keeps things an uninstall leaves behind, and whether
     /// each was found — one entry per [`crate::uninstall::BESIDE`], in that order.
     pub(super) found: Vec<bool>,
@@ -108,6 +110,7 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         }
     };
 
+    let coming = in_flight(ctx, &[], &[]).await;
     Gathered {
         services,
         containers: engine.containers,
@@ -125,14 +128,15 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         // its database while its directory goes is the corruption a backup exists to
         // undo — so what is in flight is something the operator is owed whichever
         // removal they chose.
-        coming: in_flight(ctx, &[], &[])
-            .await
+        coming: coming
+            .downloads
             .into_iter()
             .map(|download| Coming {
                 name: download.name,
                 progress: download.progress,
             })
             .collect(),
+        coming_unread: coming.unread,
         found: beside(ctx).await,
         jobs,
         confidence,

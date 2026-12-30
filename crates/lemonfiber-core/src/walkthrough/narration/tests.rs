@@ -31,7 +31,7 @@ fn a_download_is_narrated_as_size_rate_and_estimate() {
         left: 1_680_000_000,
         rate: 14_000_000,
     };
-    assert_eq!(speed.detail(), "2.1 GB · 14 MB/s · ~2m");
+    assert_eq!(speed.detail(), "2.0 GiB · 13.4 MiB/s · ~2m");
 }
 
 #[test]

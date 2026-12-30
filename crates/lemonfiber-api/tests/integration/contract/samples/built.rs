@@ -11,6 +11,15 @@ use lemonfiber_core::stack::closure::Plan;
 use lemonfiber_core::wiring::{Reaches, Settled, Substitution, Unfilled, Wired};
 use lemonfiber_words::glossary::Term;
 
+/// A download client that did not say what it is downloading.
+pub(super) fn silent() -> Vec<lemonfiber_core::app::Unread> {
+    vec![lemonfiber_core::app::Unread {
+        service: "qbittorrent".to_owned(),
+        protocol: lemonfiber_core::dashboard::Protocol::Torrent,
+        because: lemonfiber_core::app::Because::Silent,
+    }]
+}
+
 /// `plugin` on offer, installed at the version `from` where it is behind.
 fn offered(plugin: &str, from: Option<&str>) -> lemonfiber_core::app::plugins::MoveOffered {
     lemonfiber_core::app::plugins::MoveOffered {
@@ -52,7 +61,9 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         )],
         changes: vec![change.clone()],
         in_flight: vec!["Ubuntu.iso (94%)".to_owned()],
+        in_flight_unread: silent(),
         interrupted: vec!["Debian.iso (12%)".to_owned()],
+        interrupted_unread: silent(),
         interrupts: vec!["caddy".to_owned(), "sonarr".to_owned()],
         proxy: Some("caddy".to_owned()),
         backs_up: true,
@@ -491,6 +502,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 name: "A.Release".to_owned(),
                 progress: 94,
             }],
+            coming_unread: silent(),
             outside: vec![Outside {
                 what: "Docker itself".to_owned(),
                 why: "lemonfiber runs on it and did not install it".to_owned(),

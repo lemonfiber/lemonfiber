@@ -292,3 +292,54 @@ async fn a_secret_stored_mid_follow_is_withheld_from_the_lines_after_it() {
     assert_eq!(read, Ok(Outcome::Logs(crate::app::LogsReport { lines: 2 })));
     assert_eq!(heard.log_lines(), ["starting", "signed in with <withheld>"]);
 }
+
+/// **A secret replaced between the opening of a follow and its first line is withheld from that
+/// line**, though the store holds another by then.
+#[tokio::test]
+async fn a_value_replaced_before_the_first_line_of_a_follow_is_withheld_from_it() {
+    /// A reader whose listening replaces the secret, before any line is handed on.
+    struct Replacing(std::path::PathBuf, lemonfiber_fixtures::heard::Heard);
+
+    #[async_trait::async_trait]
+    impl crate::ports::Narrator for Replacing {
+        async fn say(&self, _said: &str) {}
+
+        async fn logs_opened(&self) {
+            assert!(crate::settings::lapsing(&self.0, "server:key", "the-later-one", 2).is_ok());
+        }
+
+        async fn logged(&self, line: &crate::ports::docker::LogLine) {
+            self.1.logged(line).await;
+        }
+    }
+
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("logs-replaced");
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
+        .saying("jellyfin", "refused the-earlier-one, took the-later-one");
+    let mut ctx = watching(engine);
+    ctx.settings.env_file = Some(dir.join(".env"));
+    let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(crate::settings::lapsing(&store, "server:key", "the-earlier-one", 1).is_ok());
+    let replacing = Arc::new(Replacing(
+        store,
+        lemonfiber_fixtures::heard::Heard::default(),
+    ));
+    let ctx = ctx.with_narrator(replacing.clone());
+
+    let read = super::super::dispatch(
+        Command::Logs(crate::app::ReadingLogs {
+            forms: Vec::new(),
+            services: vec!["jellyfin".to_owned()],
+            tail: 20,
+            follow: true,
+        }),
+        &ctx,
+    )
+    .await;
+
+    assert_eq!(read, Ok(Outcome::Logs(crate::app::LogsReport { lines: 1 })));
+    assert_eq!(
+        replacing.1.log_lines(),
+        ["refused <withheld>, took <withheld>"]
+    );
+}

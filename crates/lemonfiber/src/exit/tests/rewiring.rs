@@ -31,6 +31,15 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             unsettled: Vec::new(),
         })
     };
+    let stops = |applied| match made(applied, Vec::new()) {
+        Outcome::Substitution(mut report) => {
+            report.substitution.stops = vec!["prowlarr".to_owned()];
+            crate::engine::stopped_by(&Outcome::Substitution(report))
+        }
+        _ => Vec::new(),
+    };
+    assert_eq!(stops(false), ["prowlarr"], "a choice only read names it");
+    assert!(stops(true).is_empty(), "one carried out stops nothing more");
     assert_eq!(
         settled(&made(true, Vec::new())),
         std::process::ExitCode::SUCCESS

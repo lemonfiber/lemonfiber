@@ -22,6 +22,7 @@ use lemonfiber_manifest::Manifest;
 
 use super::Opening;
 use crate::config::{reads_as_on, Protocols, Supported, TORRENT_KEY, USENET_KEY};
+use crate::dashboard::Protocol;
 use crate::plugin::Profiled;
 use crate::prerequisites::PrerequisiteMap;
 use crate::stack::closure::everything;
@@ -118,7 +119,7 @@ pub fn stopped(
 /// anybody about.
 #[must_use]
 pub fn kept(before: Protocols, after: Protocols, root: Option<&Path>) -> Vec<String> {
-    if !reduces(before, after) {
+    if dropped(before, after).is_empty() {
         return Vec::new();
     }
     let under = |what: &str, folder: &str| {
@@ -140,10 +141,16 @@ pub fn kept(before: Protocols, after: Protocols, root: Option<&Path>) -> Vec<Str
     ]
 }
 
-/// Whether the change takes a way of downloading away.
+/// Each way of downloading moving from `before` to `after` takes away.
 #[must_use]
-pub(crate) const fn reduces(before: Protocols, after: Protocols) -> bool {
-    (before.usenet && !after.usenet) || (before.torrent && !after.torrent)
+pub(crate) fn dropped(before: Protocols, after: Protocols) -> Vec<Protocol> {
+    let gone = [
+        (Protocol::Usenet, before.usenet && !after.usenet),
+        (Protocol::Torrent, before.torrent && !after.torrent),
+    ];
+    gone.into_iter()
+        .filter_map(|(protocol, gone)| gone.then_some(protocol))
+        .collect()
 }
 
 #[cfg(test)]

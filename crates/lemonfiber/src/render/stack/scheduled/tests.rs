@@ -46,6 +46,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
         low: Vec::new(),
     };
     let text = status(&report).text();
@@ -76,4 +77,43 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
         ..report
     };
     assert!(!status(&none).text().contains("run on a schedule"));
+}
+
+/// **A plugin asked nothing over a contract is named by `status`**, with why, since when and
+/// the command that lets it answer again.
+#[test]
+fn a_plugin_asked_nothing_is_named_with_why_since_when_and_the_command() {
+    let at = lemonfiber_core::instant::Instant::from_seconds(1_791_576_000);
+    let report = StatusReport {
+        forms: Vec::new(),
+        active_forms: Vec::new(),
+        filtered: Vec::new(),
+        condition: Condition::Inactive,
+        undeclared: Vec::new(),
+        services: Vec::new(),
+        scheduled: Vec::new(),
+        disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+        waiting: Vec::new(),
+        marked: Vec::new(),
+        nonconforming: vec![lemonfiber_core::plugin::Nonconforming {
+            plugin: "komga".to_owned(),
+            capability: "media.serve".to_owned(),
+            operation: "playing".to_owned(),
+            why: "the answer did not read".to_owned(),
+            at,
+        }],
+        low: Vec::new(),
+    };
+
+    let text = status(&report).text();
+
+    for part in [
+        "komga is asked nothing over media.serve",
+        "playing",
+        "the answer did not read",
+        "lemonfiber plugin prove komga",
+        &at.said(),
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
 }

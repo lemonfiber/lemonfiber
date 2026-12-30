@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{nothing_running, rereading, watching};
+use super::{rereading, watching};
 use crate::app::watch::supervise;
 use crate::app::Ctx;
 use crate::config::paths::Paths;
@@ -173,16 +173,20 @@ async fn a_journal_that_cannot_be_written_ends_no_stop() {
     assert_eq!(report, Some((true, vec!["jellyfin".to_owned()])));
 }
 
+/// Settings that answer nobody who reads them.
+#[cfg(unix)]
+fn never_answering(env: &Path) {
+    let made = std::process::Command::new("mkfifo").arg(env).status();
+    assert!(made.is_ok_and(|status| status.success()));
+}
+
 /// Settings on a drive that answers nothing hold up neither the guarding nor the stop.
 #[cfg(unix)]
 #[tokio::test]
 async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() {
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
-    ctx.seams.engine = Arc::new(nothing_running());
-    let (held, ctx) = rereading(ctx, "watch-never-answers", |env| {
-        let made = std::process::Command::new("mkfifo").arg(env).status();
-        assert!(made.is_ok_and(|status| status.success()));
-    });
+    ctx.seams.engine = Arc::new(super::nothing_running());
+    let (held, ctx) = rereading(ctx, "watch-never-answers", never_answering);
     let env = kept(&held).env_file();
 
     let limit = Duration::from_secs(30);
