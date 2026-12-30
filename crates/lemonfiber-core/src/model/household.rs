@@ -241,6 +241,9 @@ pub struct HouseholdMember {
     /// Empty where there is nothing to tell them — a member the request service holds
     /// no account for has no standing to report and nothing waiting.
     pub to_hand_over: Vec<String>,
+    /// How they get in, told to the operator alone.
+    #[serde(flatten)]
+    pub entry: super::MemberEntry,
 }
 
 /// Where people make their account, while nobody can be invited: the media server the

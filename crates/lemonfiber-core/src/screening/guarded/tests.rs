@@ -19,6 +19,7 @@ fn envelope() -> Guarded {
         adapter: None,
         proxy: PROXY.to_owned(),
         pass: PASS.to_owned(),
+        kept_out: Vec::new(),
     }
 }
 

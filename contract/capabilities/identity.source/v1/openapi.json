@@ -114,11 +114,20 @@
     "/lemonfiber/identity.source/v1/libraries": {
       "$ref": "operations/libraries.json"
     },
+    "/lemonfiber/identity.source/v1/opens_without_password": {
+      "$ref": "operations/opens_without_password.json"
+    },
+    "/lemonfiber/identity.source/v1/passwords_changed": {
+      "$ref": "operations/passwords_changed.json"
+    },
     "/lemonfiber/identity.source/v1/ratings": {
       "$ref": "operations/ratings.json"
     },
     "/lemonfiber/identity.source/v1/replace_admin_password": {
       "$ref": "operations/replace_admin_password.json"
+    },
+    "/lemonfiber/identity.source/v1/reset": {
+      "$ref": "operations/reset.json"
     },
     "/lemonfiber/identity.source/v1/sessions": {
       "$ref": "operations/sessions.json"
@@ -143,6 +152,9 @@
     },
     "/lemonfiber/identity.source/v1/unclaim": {
       "$ref": "operations/unclaim.json"
+    },
+    "/lemonfiber/identity.source/v1/unhold": {
+      "$ref": "operations/unhold.json"
     },
     "/lemonfiber/identity.source/v1/when_invited": {
       "$ref": "operations/when_invited.json"

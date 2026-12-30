@@ -178,6 +178,11 @@ fn a_members_household_row_carries_nothing_written_for_the_operator() {
     let Outcome::Household(row) = Outcome::Household(HouseholdReport {
         members: vec![HouseholdMember {
             requests: vec![request],
+            entry: crate::model::MemberEntry {
+                way_in: Some(crate::model::WayIn::Password),
+                way_said: Some("a password of their own".to_owned()),
+                ..crate::model::MemberEntry::default()
+            },
             ..HouseholdMember::default()
         }],
         findings: vec![operator(UNREACHABLE)],
@@ -193,6 +198,10 @@ fn a_members_household_row_carries_nothing_written_for_the_operator() {
     assert_eq!(row.findings, vec![household(UNREACHABLE)]);
     assert!(row.noted.is_empty());
     assert_eq!(row.filtering, None);
+    assert_eq!(
+        row.members.first().map(|member| member.entry.clone()),
+        Some(crate::model::MemberEntry::default())
+    );
     let request = row
         .members
         .first()

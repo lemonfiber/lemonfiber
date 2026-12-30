@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where somebody chose their password.",
+  "oneOf": [
+    {
+      "description": "On the page their personal link opened.",
+      "type": "string",
+      "const": "page"
+    },
+    {
+      "description": "In the app.",
+      "type": "string",
+      "const": "app"
+    },
+    {
+      "description": "At the media server.",
+      "type": "string",
+      "const": "media-server"
+    }
+  ]
+}
