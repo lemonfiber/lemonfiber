@@ -197,6 +197,16 @@ const ASSIGNS: &[(&str, (Ipv4Addr, u8), &str)] = &[
     ),
 ];
 
+/// The files that name an address only to ask which way it would be routed, the block it
+/// lies in, and what is asked. Nothing is sent there, and the block is one set aside for
+/// documentation, which no host has.
+const ROUTED: &[(&str, (Ipv4Addr, u8), &str)] = &[(
+    "crates/lemonfiber-core/src/doctor/vpn/killswitch.rs",
+    (Ipv4Addr::new(192, 0, 2, 0), 24),
+    "the address the egress guard's own routes are asked about, to read which device its \
+     traffic to the internet leaves by",
+)];
+
 /// The files that write the interface the generated project publishes the household
 /// tier on while the operator has narrowed it to none, that address, and why.
 ///
@@ -461,7 +471,7 @@ fn every_address_beyond_this_machine_is_one_the_policy_names() {
         .iter()
         .chain(READS)
         .map(|(file, _)| *file)
-        .chain(ASSIGNS.iter().map(|(file, _, _)| *file))
+        .chain(ASSIGNS.iter().chain(ROUTED).map(|(file, _, _)| *file))
         .chain(PUBLISHES.iter().map(|(file, _, _)| *file))
         .filter(|file| !found.iter().any(|address| address.file == *file))
         .collect();
@@ -482,6 +492,7 @@ fn every_address_beyond_this_machine_is_one_the_policy_names() {
         .filter(|address| {
             !ASSIGNS
                 .iter()
+                .chain(ROUTED)
                 .any(|(file, block, _)| *file == address.file && within(address.address, *block))
         })
         .filter(|address| {
