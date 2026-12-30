@@ -209,6 +209,35 @@ async fn what_cannot_be_kept_of_it_is_said_and_nothing_else_is_left() {
         .any(|line| line.contains("stored since")));
 }
 
+/// Where the older data cannot be put back either, what was stored since stands and is not said
+/// to be gone, and the next act keeps it before it puts the older data over it.
+#[tokio::test]
+async fn what_can_be_neither_kept_nor_written_over_is_kept_by_the_next_act() {
+    let (ctx, heard) = cut_off_in_use("departing-neither").await;
+    let ctx = archived(ctx, |vault| {
+        vault.write = Err(Fault::new("no room for it"));
+        vault.extract = Err(Fault::new("the disk is full"));
+    });
+
+    assert!(aside::mended(&ctx).await.is_err());
+
+    assert_eq!(held(&ctx).as_deref(), Some(STORED));
+    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    let said = heard.said().join("; ");
+    assert!(
+        said.contains("what komga stored since 1.3.0 came on could not be kept yet"),
+        "{said}"
+    );
+    assert!(!said.contains("is gone"), "{said}");
+
+    let ctx = archived(ctx, |_| ());
+    assert!(aside::mended(&ctx).await.is_ok());
+
+    assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
+    let (_, stored) = left(&ctx).unwrap_or_default();
+    assert_eq!(stored.as_deref(), Some(STORED));
+}
+
 /// A version that cannot be marked as having come on is not started, and the one before it is
 /// on again with its data.
 #[tokio::test]
