@@ -133,7 +133,7 @@ async fn the_path_it_is_known_under_is_recorded_asked_about_and_taken_back() {
         .and_then(|paths| std::fs::read_to_string(paths.journal()).ok())
         .unwrap_or_default();
     assert_eq!(journal.matches("LEMONFIBER_MEDIA_FOLDER_THERE").count(), 2);
-    assert!(folders(&ctx, &known).await == said);
+    assert_eq!(folders(&ctx, &known).await, said);
     let again = crate::app::targets::layout(&ctx)
         .and_then(|paths| std::fs::read_to_string(paths.journal()).ok());
     assert_eq!(again, Some(journal));
