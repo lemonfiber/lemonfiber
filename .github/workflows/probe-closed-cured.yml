@@ -1,0 +1,32 @@
+name: probe-closed-cured
+on:
+  push:
+    branches: [probe/closed-cured]
+permissions:
+  contents: read
+concurrency:
+  group: probe-closed-cured
+  cancel-in-progress: true
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - run: cargo fmt --all --check
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+      - name: Tests
+        if: "!cancelled()"
+        run: cargo nextest run --workspace --no-fail-fast --locked
