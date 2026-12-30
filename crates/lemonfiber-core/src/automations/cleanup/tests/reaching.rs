@@ -381,6 +381,151 @@ async fn with_members_history_off_no_plan_is_drawn_and_the_proof_says_why() {
         .is_some_and(|why| why.contains("members' history is off")));
 }
 
+/// Whether a plan is refused on `ctx`'s machine for plays that name no title, saying from
+/// when one can be drawn.
+async fn unnamed(ctx: &Ctx, from: &str) -> bool {
+    let refused = cleaned(ctx, CleanupAction::Plan).await.err();
+    refused.is_some_and(|problem| {
+        let why = problem.detail.unwrap_or_default();
+        problem.code == NO_WATCH_DATA && why.contains("name no title") && why.contains(from)
+    })
+}
+
+/// While a play that names no title was heard within the idle days, what looks unwatched may
+/// have been watched: history turned off for a while and on again, or deleted.
+#[tokio::test]
+async fn no_plan_is_drawn_while_a_play_that_names_no_title_is_within_the_idle_days() {
+    let (_project, ctx) = stack(
+        "cleanup-unnamed",
+        holding(8_000_000_000, Deletion::Deleted),
+        200,
+    );
+    assert!(!drawn(&ctx).await.is_empty());
+    let days = crate::app::targets::layout(&ctx).map(|paths| paths.playback().join("days"));
+    let days = days.unwrap_or_default();
+    let idle = u64::from(crate::settings::cleanup_idle_days(&ctx));
+    let midnight = ctx.stamp().seconds() / DAY * DAY;
+    for (ago, refused) in [(5, true), (idle, true), (idle + 1, false)] {
+        let on = midnight - ago * DAY;
+        let day = crate::instant::Instant::from_seconds(on).day();
+        let file = days.join(format!(
+            "{}.json",
+            day.map(|day| day.to_string()).unwrap_or_default()
+        ));
+        let counted = serde_json::json!({
+            "plays": {}, "totals": { "plays": 1, "seconds": 60 }, "unnamed": on,
+        });
+        assert!(std::fs::write(&file, counted.to_string()).is_ok());
+        let from = crate::instant::Instant::from_seconds(on + (idle + 1) * DAY).said();
+        assert_eq!(unnamed(&ctx, &from).await, refused, "{ago} days ago");
+        assert_eq!(drawn(&ctx).await.is_empty(), refused, "{ago} days ago");
+        assert!(std::fs::remove_file(file).is_ok());
+    }
+}
+
+/// The refusal says to remove the file of a day it could not read: what was heard on it stays
+/// unknown, so no plan is drawn from the rest until it is past the idle days.
+#[tokio::test]
+async fn a_day_a_deletion_could_not_read_holds_cleanup_back_after_its_file_is_gone() {
+    let (_project, ctx) = stack(
+        "cleanup-unread-day",
+        holding(8_000_000_000, Deletion::Deleted),
+        200,
+    );
+    let days = crate::app::targets::layout(&ctx).map(|paths| paths.playback().join("days"));
+    let on = ctx.stamp().seconds() / DAY * DAY - DAY;
+    let day = crate::instant::Instant::from_seconds(on).day();
+    let file = days.unwrap_or_default().join(format!(
+        "{}.json",
+        day.map(|day| day.to_string()).unwrap_or_default()
+    ));
+    assert!(std::fs::write(&file, "not a day").is_ok());
+    let idle = u64::from(crate::settings::cleanup_idle_days(&ctx));
+    let from = crate::instant::Instant::from_seconds(on + (idle + 1) * DAY).said();
+
+    let forget = crate::app::PlaybackStatsAction::Forget { confirm: true };
+    let refused = crate::automations::playback::answered(&ctx, forget)
+        .await
+        .err();
+    assert!(
+        refused.as_ref().is_some_and(|problem| problem.code
+            == crate::error::codes::automation::HISTORY_LEFT
+            && problem.meaning.contains(&from)),
+        "{refused:?}"
+    );
+
+    assert!(std::fs::remove_file(file).is_ok());
+    assert!(unnamed(&ctx, &from).await);
+}
+
+#[tokio::test]
+async fn deleting_the_history_takes_the_plan_and_what_the_last_apply_removed_with_it() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-forgotten", http, 200);
+    let id = drawn(&ctx).await;
+    assert!(asked(&ctx, CleanupAction::Apply { id }).await.is_ok());
+    let id = drawn(&ctx).await;
+    let kept = crate::app::targets::layout(&ctx).map(|paths| paths.cleanup().join("plans.json"));
+    let kept = || std::fs::read_to_string(kept.clone().unwrap_or_default()).unwrap_or_default();
+    assert!(kept().contains("The Matrix"));
+
+    let forget = crate::app::PlaybackStatsAction::Forget { confirm: true };
+    let forgotten = crate::automations::playback::answered(&ctx, forget).await;
+    assert!(forgotten.is_ok());
+
+    assert!(!kept().contains("The Matrix"), "{}", kept());
+    let shown = asked(&ctx, CleanupAction::Show).await.ok();
+    assert!(shown.is_some_and(|report| report.plan.is_none() && report.applied.is_none()));
+    assert_eq!(
+        asked(&ctx, CleanupAction::Apply { id }).await.err(),
+        Some(NO_SUCH_PLAN)
+    );
+}
+
+/// A media server that has the history of `ctx` deleted while it is asked of a title.
+fn deleting_meanwhile(ctx: &Ctx) -> Ctx {
+    let (inner, deleting) = (
+        holding(8_000_000_000, Deletion::Deleted),
+        ctx.clone().with_http(Fake::by_path(Vec::new())),
+    );
+    ctx.clone().with_http(Fake::handing(move |request| {
+        let (inner, deleting) = (Arc::clone(&inner), deleting.clone());
+        Box::pin(async move {
+            if request.url.ends_with(media::serve("title")) {
+                let forget = crate::app::PlaybackStatsAction::Forget { confirm: true };
+                let _ = crate::automations::playback::answered(&deleting, forget).await;
+            }
+            crate::ports::Http::send(inner.as_ref(), &request).await
+        })
+    }))
+}
+
+#[tokio::test]
+async fn a_plan_is_not_kept_from_a_history_deleted_while_it_was_drawn_or_applied() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-deleted-meanwhile", http, 200);
+    let id = drawn(&ctx).await;
+    let applied = asked(&deleting_meanwhile(&ctx), CleanupAction::Apply { id }).await;
+    assert_eq!(applied.err(), Some(NO_SUCH_PLAN));
+
+    played(&ctx, 200);
+    let refused = cleaned(&deleting_meanwhile(&ctx), CleanupAction::Plan).await;
+    let why = refused.err().and_then(|problem| problem.detail);
+    assert!(why.is_some_and(|why| why.contains("deleted while")));
+    let shown = asked(&ctx, CleanupAction::Show).await.ok();
+    assert!(shown.is_some_and(|report| report.plan.is_none()));
+}
+
+#[tokio::test]
+async fn a_setting_of_history_that_cannot_be_read_draws_no_plan_and_is_named() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-history-unread", http, 200);
+    setting(&ctx, crate::settings::own::MEMBER_HISTORY, "maybe");
+    let refused = cleaned(&ctx, CleanupAction::Plan).await.err();
+    let why = refused.and_then(|problem| problem.detail);
+    assert!(why.is_some_and(|why| why.contains(crate::settings::own::MEMBER_HISTORY)));
+}
+
 #[tokio::test]
 async fn a_rehearsed_apply_answers_the_plan_and_removes_nothing() {
     let http = holding(8_000_000_000, Deletion::Deleted);

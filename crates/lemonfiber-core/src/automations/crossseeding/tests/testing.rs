@@ -55,7 +55,7 @@ async fn a_file_that_does_not_link_into_the_link_directory_leaves_the_wiring_unp
 }
 
 #[tokio::test]
-async fn a_directory_that_resolves_nowhere_is_linked_under_its_own_name() {
+async fn a_directory_that_resolves_nowhere_leaves_the_wiring_unproven() {
     let project = Scratch::new("cross-seed-unresolved");
     let filesystem = Probing {
         resolves: Err(crate::ports::filesystem::Fault::new("permission denied")),
@@ -63,7 +63,33 @@ async fn a_directory_that_resolves_nowhere_is_linked_under_its_own_name() {
     };
     let ctx = machine(&project, tool(&accepted())).with_filesystem(Arc::new(filesystem));
 
+    let (state, why) = unproved(&ctx).await;
+    assert_eq!(state, ProofState::Unproven);
+    assert!(why.contains("there is no such directory"), "{why}");
+}
+
+/// The client says where the item is as it sees it: a path the tool sees nothing at links
+/// nothing, however well the directory above it does.
+#[tokio::test]
+async fn an_item_said_to_be_where_nothing_is_leaves_the_wiring_unproven_naming_the_path() {
+    let project = Scratch::new("cross-seed-elsewhere");
+    let data = project.join("library");
+    assert!(std::fs::create_dir_all(data.join("cross-seed")).is_ok());
+    let ctx = on_disk(&project, &data, tool(&accepted()));
+
+    let (state, why) = unproved(&ctx).await;
+
+    assert_eq!(state, ProofState::Unproven);
+    assert!(why.contains(TORRENTS), "{why}");
+    assert!(std::fs::create_dir_all(data.join("torrents")).is_ok());
     assert_eq!(proved(&ctx).await.proof.state, ProofState::Working);
+    for dir in ["torrents", "cross-seed"] {
+        let left: Vec<_> = std::fs::read_dir(data.join(dir))
+            .into_iter()
+            .flatten()
+            .collect();
+        assert!(left.is_empty(), "{dir}: {left:?}");
+    }
 }
 
 #[tokio::test]
@@ -143,7 +169,7 @@ async fn a_test_file_left_by_a_run_cut_short_is_made_anew() {
     let _ = std::fs::create_dir_all(&data);
     let _ = std::fs::write(
         data.join(crate::ports::service::CROSS_SEED_TEST_FILE),
-        "half",
+        "lemonfiber wrote this",
     );
     let ctx = on_disk(
         &project,
@@ -154,30 +180,166 @@ async fn a_test_file_left_by_a_run_cut_short_is_made_anew() {
     assert_eq!(proved(&ctx).await.proof.state, ProofState::Working);
 }
 
+/// A test cut short leaves its file, and the next one takes it away whether or not it needs
+/// one of its own.
+#[tokio::test]
+async fn a_test_file_left_behind_is_taken_away_by_a_test_that_needs_none() {
+    let project = Scratch::new("cross-seed-tidied");
+    let data = project.join("library");
+    assert!(std::fs::create_dir_all(data.join("torrents")).is_ok());
+    let left = data.join(crate::ports::service::CROSS_SEED_TEST_FILE);
+    let ctx = on_disk(&project, &data, tool(&accepted()));
+    for (held, taken) in [("lemonfiber wrote this", true), ("somebody's own", false)] {
+        assert!(std::fs::write(&left, held).is_ok());
+        assert_eq!(proved(&ctx).await.proof.state, ProofState::Working);
+        assert_eq!(!left.exists(), taken, "{held}");
+    }
+}
+
+#[tokio::test]
+async fn a_link_directory_with_nothing_above_it_gets_no_test_file_and_that_is_said() {
+    let project = Scratch::new("cross-seed-no-parent");
+    let data = project.join("library");
+    assert!(std::fs::create_dir_all(&data).is_ok());
+    let deep = answered(&json!({ "link_directory": "/data/none/links", "sources": [] }));
+    let mut answering = vec![
+        (PATHS, deep),
+        (TEST_MATCH, answered(&json!({ "state": "nothing-held" }))),
+    ];
+    answering.extend(routes(&accepted()));
+    let ctx = on_disk(&project, &data, Fake::by_path(answering));
+
+    let (_, why) = unproved(&ctx).await;
+
+    assert!(why.contains("there is no directory /data/none"), "{why}");
+    assert!(!data.join("none").exists());
+}
+
+/// A search is counted before it is made: where that cannot be kept none is made, and one the
+/// run ended in the middle of is waited on as any other.
+#[tokio::test]
+async fn a_search_is_counted_before_it_is_made() {
+    let project = Scratch::new("cross-seed-uncounted");
+    let http = tool(&accepted());
+    let ctx = machine(&project, http.clone());
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::CROSS_SEED);
+    let record = record.unwrap_or_default();
+    assert!(std::fs::write(&record, "{").is_ok());
+    crate::automations::tested(&ctx, true).await;
+    assert!(!http.asked_for(TEST_MATCH));
+    assert!(std::fs::remove_file(&record).is_ok());
+
+    let ctx = ctx.with_http(Fake::handing(move |request| {
+        let http = Arc::clone(&http);
+        Box::pin(async move {
+            if request.url.ends_with(TEST_MATCH) {
+                std::future::pending::<()>().await;
+            }
+            crate::ports::Http::send(http.as_ref(), &request).await
+        })
+    }));
+    let short = std::time::Duration::from_millis(500);
+    let cut = tokio::time::timeout(short, crate::automations::tested(&ctx, true)).await;
+    assert!(cut.is_err());
+    let kept: super::super::Kept =
+        super::super::kept::beside(&ctx, crate::config::paths::CROSS_SEED);
+    assert_eq!((kept.tries.searched, kept.tries.missed), (1, 1));
+}
+
+#[tokio::test]
+async fn a_test_while_another_runs_is_left_to_it() {
+    let project = Scratch::new("cross-seed-two-tests");
+    let http = tool(&accepted());
+    let ctx = machine(&project, http.clone());
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::CROSS_SEED);
+    let at = crate::config::held::beside(&record.unwrap_or_default());
+    let other = crate::config::held::Hold::tried(&at);
+    assert!(other.is_some());
+    crate::automations::tested(&ctx, false).await;
+    assert!(!http.asked_for(TEST_MATCH));
+    drop(other);
+    crate::automations::tested(&ctx, false).await;
+    assert!(http.asked_for(TEST_MATCH));
+}
+
+/// A tool quotes the address it failed on, and the key in it is no part of what is said.
+#[tokio::test]
+async fn what_a_tool_says_of_a_failure_is_kept_without_the_key_in_it() {
+    let address = "http://prowlarr:9696/1/api?t=search&apikey=s3cr3tk3y";
+    let refusal = lemonfiber_contract::wire::Refusal::new(
+        lemonfiber_contract::wire::Kind::Refused,
+        format!("{address} timed out"),
+    );
+    let failing = Answer::served(
+        500,
+        lemonfiber_contract::wire::PROBLEM,
+        serde_json::to_string(&refusal).unwrap_or_default(),
+    );
+    let unsearched =
+        answered(&json!({ "state": "unsearched", "why": format!("{address} timed out") }));
+    for (name, answer) in [
+        ("cross-seed-keyed-failure", failing),
+        ("cross-seed-keyed-reason", unsearched),
+    ] {
+        let project = Scratch::new(name);
+        let ctx = machine(&project, tool_but(TEST_MATCH, answer));
+        let (_, why) = unproved(&ctx).await;
+        assert!(!why.contains("s3cr3tk3y"), "{name}: {why}");
+        assert!(why.contains("timed out"), "{name}: {why}");
+    }
+}
+
 #[tokio::test]
 async fn what_a_test_could_not_remove_is_said_with_the_command_that_does() {
     use crate::platform::Environment::{LinuxNative, Windows};
 
     for (name, environment, command) in [
         ("cross-seed-unremoved", LinuxNative, "rm '"),
-        ("cross-seed-unremoved-windows", Windows, "Remove-Item '"),
+        (
+            "cross-seed-unremoved-windows",
+            Windows,
+            "Remove-Item -LiteralPath '",
+        ),
     ] {
         let project = Scratch::new(name);
         let torrent = json!("lemonfiber-cross-seed-test.txt");
         let mut ctx = machine(&project, empty(answered(&file_matched(&torrent))));
         ctx.environment = environment;
+        let ctx = ctx.with_filesystem(Arc::new(Probing {
+            keeps: true,
+            ..Probing::healthy()
+        }));
 
         let (state, why) = unproved(&ctx).await;
 
         assert_eq!(state, ProofState::Unproven);
         for said in [
-            "is still in the torrent client: lemonfiber stop-seeding lemonfiber-cross-seed-test.txt",
+            "is still in the torrent client: lemonfiber stop-seeding 'lemonfiber-cross-seed-test.txt'",
             command,
             "lemonfiber-cross-seed-test.txt'",
         ] {
             assert!(why.contains(said), "{name}: {why}");
         }
     }
+}
+
+/// The file matched and linked, and only the torrent of it could not be taken away.
+#[tokio::test]
+async fn a_test_that_worked_and_left_its_torrent_says_so_and_proves_nothing() {
+    let project = Scratch::new("cross-seed-torrent-left");
+    let torrent = json!("lemonfiber-cross-seed-test.txt");
+    let ctx = machine(&project, empty(answered(&file_matched(&torrent))));
+    let ctx = ctx.with_filesystem(Arc::new(Probing::healthy()));
+
+    let (state, why) = unproved(&ctx).await;
+
+    assert_eq!(state, ProofState::Unproven);
+    assert!(
+        why.starts_with(
+            "the torrent lemonfiber-cross-seed-test.txt is still in the torrent client"
+        ),
+        "{why}"
+    );
 }
 
 #[tokio::test]

@@ -1,5 +1,11 @@
 {
   "fields": {
+    "cleanup_from": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
     "plays": {
       "type": [
         "integer/uint64"

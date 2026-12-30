@@ -59,6 +59,10 @@ pub struct Probing {
     pub owner: Option<Ownership>,
     /// Everything written, in order.
     pub recorded: Arc<Mutex<Vec<String>>>,
+    /// Whether removing a file leaves it there.
+    pub keeps: bool,
+    /// Each file removed.
+    pub removed: Arc<Mutex<Vec<String>>>,
 }
 
 impl Probing {
@@ -112,6 +116,8 @@ impl Probing {
             remembered: None,
             owner: None,
             recorded: Arc::new(Mutex::new(Vec::new())),
+            keeps: false,
+            removed: Arc::new(Mutex::new(Vec::new())),
         }
     }
 }
@@ -143,7 +149,9 @@ impl FileSystem for Probing {
         identify(self, path)
     }
 
-    async fn remove(&self, _path: &Path) {}
+    async fn remove(&self, path: &Path) {
+        crate::noted(&self.removed, path.display().to_string());
+    }
 
     async fn read(&self, _path: &Path) -> Option<String> {
         self.remembered.clone()
@@ -177,6 +185,13 @@ fn link(fake: &Probing, _from: &Path, _to: &Path) -> Result<(), Fault> {
 
 /// How `Probing` answers `identify`.
 fn identify(fake: &Probing, path: &Path) -> Result<Identity, Fault> {
+    let removed = fake.removed.lock().is_ok_and(|removed| {
+        let named = path.display().to_string();
+        !fake.keeps && removed.contains(&named)
+    });
+    if removed {
+        return Err(Fault::new(MISSING));
+    }
     if path.to_string_lossy().ends_with(".link") {
         fake.confirmed.clone()
     } else {

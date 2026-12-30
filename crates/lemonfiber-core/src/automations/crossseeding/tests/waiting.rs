@@ -158,3 +158,54 @@ async fn a_test_that_had_no_indexer_searched_is_run_again_at_each_wake() {
         assert_eq!(asked, 2, "{name}");
     }
 }
+
+#[tokio::test]
+async fn a_test_the_operator_asked_for_that_searched_nothing_ends_no_wait() {
+    let project = Scratch::new("cross-seed-still-waits");
+    let unmatched = answered(&json!({ "state": "unmatched", "item": "Sintel" }));
+    let http = tool_but(TEST_MATCH, unmatched);
+    let ctx = machine(&project, http.clone());
+    crate::automations::tested(&ctx, true).await;
+    let refusing = ctx.clone().with_http(tool(&refused()));
+    assert_eq!(proved(&refusing).await.proof.state, ProofState::Unproven);
+
+    crate::automations::tested(&ctx, true).await;
+
+    let searches = http.requests();
+    let searches = searches
+        .iter()
+        .filter(|sent| sent.url.ends_with(TEST_MATCH));
+    assert_eq!(searches.count(), 1);
+}
+
+#[test]
+fn a_search_begun_by_a_clock_that_was_ahead_is_not_waited_on() {
+    let ahead = super::super::Tries {
+        missed: 1,
+        last: 1_000_000,
+        ..super::super::Tries::default()
+    };
+    assert!(ahead.waiting(1_000_000));
+    assert!(!ahead.waiting(999_999));
+}
+
+/// Whether `ran` had an item searched for on a machine whose tool answers as `http` does.
+async fn searched_by<F: std::future::Future>(name: &str, ran: impl FnOnce(Ctx) -> F) -> bool {
+    let project = Scratch::new(name);
+    let http = tool(&accepted());
+    let ctx = machine(&project, http.clone());
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(20), ran(ctx)).await;
+    http.asked_for(TEST_MATCH)
+}
+
+#[tokio::test]
+async fn the_end_of_a_wiring_pass_and_the_hourly_wake_each_run_the_test() {
+    let seeded = |ctx: Ctx| async move {
+        let _ = Box::pin(crate::seed::run::seed(&ctx, false)).await;
+    };
+    assert!(searched_by("cross-seed-seeded", seeded).await);
+    let woken = |ctx: Ctx| async move {
+        let _ = Box::pin(crate::app::upkeep::upkeep(&ctx, crate::app::upkeep::WAKING)).await;
+    };
+    assert!(searched_by("cross-seed-woken", woken).await);
+}

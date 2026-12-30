@@ -31,7 +31,8 @@ pub(super) async fn prove(ctx: &Ctx, filler: &Filler, watcher: Option<&announce:
         (None, _) => Came::Unknown {
             why: super::unasked(filler),
         },
-    };
+    }
+    .withheld();
     let checked = ctx.seconds();
     kept::amend_beside(
         ctx,

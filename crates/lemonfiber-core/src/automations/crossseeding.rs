@@ -93,9 +93,10 @@ impl Tries {
         self.last.saturating_add(self.wait())
     }
 
-    /// Whether the indexers are not searched yet at `now`, where no operator asks for it.
+    /// Whether the indexers are not searched yet at `now`, where no operator asks for it. One
+    /// said to have begun later than that was begun by a clock put right since.
     fn waiting(&self, now: u64) -> bool {
-        now.saturating_add(EARLY) < self.until()
+        self.last <= now && now.saturating_add(EARLY) < self.until()
     }
 }
 
