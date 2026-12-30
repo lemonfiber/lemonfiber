@@ -525,7 +525,11 @@ async fn an_approval_withdrawn_while_a_plugin_is_installed_stays_withdrawn() {
         .map(|read| read.agreement);
     assert!(offer.is_some());
 
-    let ended = while_installing(&machine, revoking(&machine, RENDERER, offer)).await;
+    let ended = Box::pin(while_installing(
+        &machine,
+        revoking(&machine, RENDERER, offer),
+    ))
+    .await;
 
     assert!(ended
         .and_then(|ended| ended.revoked)
@@ -540,7 +544,7 @@ async fn an_approval_withdrawn_while_a_plugin_is_installed_stays_withdrawn() {
     machine.ctx.seams.clock = Stopped::into_today(60);
 
     let undone = crate::app::putting_back::undo(&machine.ctx, at);
-    let undone = while_installing(&machine, undone).await;
+    let undone = Box::pin(while_installing(&machine, undone)).await;
 
     assert!(undone.is_ok(), "{undone:?}");
     assert!(let_through(&machine).is_empty() && is_beside(&machine));
