@@ -8,7 +8,7 @@ use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
 use crate::app::plugins::updating::restored;
-use crate::app::staying::Staying;
+use crate::app::staying::{Changes, Staying};
 use crate::app::targets::handed_again;
 use crate::app::Ctx;
 use crate::instant::Instant;
@@ -576,7 +576,11 @@ async fn an_undo_that_could_let_somebody_removed_in_is_refused() {
     assert!(std::fs::create_dir_all(&at).is_ok());
     assert!(std::fs::write(at.join("noted"), "").is_ok());
     let nobody = judged(&ctx, &[]).await.and_then(Result::ok).flatten();
-    assert_eq!(nobody, Some(Staying::default()));
+    let untold = Staying {
+        changed: Some(Changes::Untold),
+        ..Staying::default()
+    };
+    assert_eq!(nobody, Some(untold));
 
     overlaid(&mut ctx, "include: [other.yml]\n");
     for gone in [&[][..], &["b8e4"]] {

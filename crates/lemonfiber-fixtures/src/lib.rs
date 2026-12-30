@@ -92,3 +92,4 @@ pub mod unhoused;
 pub mod upstream;
 pub mod volumed;
 pub mod walking;
+pub mod watching;
