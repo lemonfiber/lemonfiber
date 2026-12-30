@@ -1,0 +1,268 @@
+name: probe-core-tunnel
+# Clippy of the whole workspace first; then the program, the live arm, the generated files and the tests.
+on:
+  push:
+    branches: [probe/core-tunnel]
+permissions:
+  contents: read
+concurrency:
+  group: probe-core-tunnel
+  cancel-in-progress: true
+
+jobs:
+  clippy:
+    name: clippy of the whole workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - name: Clippy
+        run: cargo clippy --all-targets --workspace --keep-going --message-format=short -- -D warnings
+
+  generated:
+    name: the generated files
+    needs: clippy
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Generated files
+        run: |
+          just codes
+          just contract
+          just surface
+          just extension-points
+          just plugin-schema
+          just stack-schema
+          just shapes
+          just capabilities
+          git add -A contract reference
+          git diff --cached --binary > generated.patch
+          git reset -q
+          wc -c generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated
+          path: generated.patch
+
+  probe:
+    name: tests and coverage
+    needs: clippy
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        run: |
+          cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: "!cancelled()"
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
+            exit 1
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "failure() && hashFiles('report.json') != ''"
+        with:
+          name: coverage-report
+          path: report.json
+          retention-days: 3
+
+  arm:
+    name: ${{ matrix.arm }}, ${{ matrix.rules }}
+    needs: clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUNS: 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        rules: [as pinned, last rules named]
+        arm:
+          - network-egress-guard
+    steps:
+      - name: Why the arm does not run
+        if: env.RUNS != 'true'
+        env:
+          ARM: ${{ matrix.arm }}
+        run: echo "::notice title=${ARM} is skipped::Nothing an arm reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Where the arm's substitute is pinned
+        if: env.RUNS == 'true'
+        id: pinned
+        env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re, sys, tomllib
+          with open("substitutes.toml", "rb") as file:
+              pinned = tomllib.load(file)
+          arms = pinned["substitute"] + pinned.get("curator", [])
+          one = next(arm for arm in arms if arm["arm"] == os.environ["ARM"])
+          repository = one["origin"].removeprefix("https://github.com/")
+          if not re.fullmatch(r"lemonfiber-plugins/[a-z0-9]+(-[a-z0-9]+)*", repository):
+              sys.exit(f"{one['arm']}: {one['origin']} is not a first-party plugin's repository")
+          if not re.fullmatch(r"[0-9a-f]{40}", one["revision"]):
+              sys.exit(f"{one['arm']}: {one['revision']} is not a full commit")
+          print(f"repository={repository}")
+          print(f"revision={one['revision']}")
+          PY
+      - name: The substitute, at its pin
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pinned.outputs.repository }}
+          ref: ${{ steps.pinned.outputs.revision }}
+          path: .substitute
+          persist-credentials: false
+      - name: The guard's manifest with where it reads its last rules
+        if: env.RUNS == 'true' && matrix.rules == 'last rules named'
+        run: |
+          cd .substitute
+          git fetch --depth 1 https://github.com/lemonfiber-plugins/wireguard faf60e34073b31faf383baa024817bc8153e3e96
+          git checkout -q FETCH_HEAD
+          sed -i 's|^shape       = "egress-guard"$|&\nlast_rules  = "/etc/lemonfiber/last-rules"|' plugin.toml
+          grep -A1 '^shape' plugin.toml
+          test "$(grep -c '^last_rules' plugin.toml)" = 1
+          cd ..; cat > "$RUNNER_TEMP/named.py" <<'PY'
+          import hashlib, pathlib, re, sys, tomllib
+          bundle, plugin, path = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          tree = bundle / "plugins" / plugin
+          at = tree / "plugin.toml"
+          sums = lambda one: hashlib.sha256(one).hexdigest()
+          def digests():
+              text = at.read_bytes()
+              held = tomllib.loads(text.decode())
+              files = {"plugin.toml"}
+              for folder in [f"config/{s['id']}" for s in held["service"]] + ["conformance"]:
+                  files |= {str(f.relative_to(tree)) for f in (tree / folder).rglob("*") if f.is_file()}
+              files |= {p["fixture"] for p in held.get("proof", []) if "fixture" in p}
+              listing = "".join(f"{sums((tree / f).read_bytes())}  {f}\n" for f in sorted(files, key=str.encode))
+              return "sha256:" + sums(text), "sha256:" + sums(listing.encode())
+          pins = bundle / "bundle.toml"
+          text = pins.read_text()
+          before = digests()
+          assert all(text.count(one) == 1 for one in before), before
+          written = at.read_text()
+          named = re.sub(r'^(shape +)(= "egress-guard"\n)', rf'\1\2last_rules  = "{path}"\n', written, flags=re.M)
+          assert named.count("last_rules") == 1, named.count("last_rules")
+          at.write_text(named)
+          for old, new in zip(before, digests()):
+              text = text.replace(old, new)
+          pins.write_text(text)
+          PY
+          python3 -I "$RUNNER_TEMP/named.py" assets/plugins/bundle gluetun /iptables/post-rules.txt
+          git -C assets/plugins diff
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The arm
+        if: env.RUNS == 'true'
+        env:
+          SUBSTITUTE_ARM: ${{ matrix.arm }}
+          SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
+          SUBSTITUTES_CHALLENGE_SITE: ${{ vars.SUBSTITUTES_CHALLENGE_SITE }}
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the arm failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
+      - name: How names resolve on the runner and from inside each adapter, where the arm failed
+        if: failure() && env.RUNS == 'true'
+        env:
+          LOOKER: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          LOOKED_UP: example.com
+          ENDGROUP: '::endgroup::'
+        run: |
+          echo "::group::The runner's resolver"
+          head -n 5 /etc/resolv.conf
+          echo "${ENDGROUP}"
+          echo "::group::What the engine said of names"
+          sudo journalctl -u docker --since "-90min" --no-pager | grep -i -E 'dns|resolv|forward' | tail -n 80 || true
+          echo "${ENDGROUP}"
+          echo "::group::The engine's networks, and who is on each"
+          docker network ls -q | xargs docker network inspect --format \
+            '{{.Name}} {{.Id}} {{range .IPAM.Config}}{{.Subnet}} via {{.Gateway}} {{end}}internal={{.Internal}} {{json .Options}}{{range .Containers}} {{.Name}}={{.IPv4Address}}{{end}}' || true
+          echo "${ENDGROUP}"
+          echo "::group::The runner's links, addresses, routes and neighbours"
+          ip -br link || true
+          ip -4 -br address || true
+          ip -4 route show table all || true
+          ip -4 neighbour || true
+          echo "${ENDGROUP}"
+          echo "::group::What the runner forwards and masquerades"
+          sysctl net.ipv4.ip_forward net.ipv4.conf.all.rp_filter || true
+          sudo iptables-save -c || true
+          sudo nft list ruleset || true
+          echo "${ENDGROUP}"
+          echo "::group::The runner's tracked name lookups"
+          sudo cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max || true
+          sudo grep 'dport=53 ' /proc/net/nf_conntrack || sudo conntrack -L -p udp --dport 53 || true
+          echo "${ENDGROUP}"
+          for container in $(docker ps -q --filter "name=-adapter-"); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${LOOKED_UP} looked up from inside ${name}"
+            docker run --rm --network "container:${container}" --env LOOKED_UP "${LOOKER}" sh -c '
+              grep -v "^#" /etc/resolv.conf
+              ip -4 address
+              ip -4 route
+              for attempt in 1 2 3; do
+                started="$(date +%s)"
+                getent hosts "${LOOKED_UP}" || echo "not resolved"
+                echo "attempt ${attempt} took $(( $(date +%s) - started ))s"
+              done
+              nslookup "${LOOKED_UP}" || true
+            ' || true
+            echo "${ENDGROUP}"
+          done
