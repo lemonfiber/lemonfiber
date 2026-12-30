@@ -13,8 +13,8 @@ impl Paths {
         self.config.join(NONCONFORMING)
     }
 
-    /// What each installed plugin is run with again: its manifest and its run proofs'
-    /// starting files.
+    /// What each installed plugin is run with again: its manifest and the files its services
+    /// first start with.
     #[must_use]
     pub fn plugin_starting(&self) -> PathBuf {
         self.config.join(STARTING_KEPT)
