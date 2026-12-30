@@ -30,6 +30,16 @@ pub(crate) struct Followed {
     pub(crate) watched: Option<String>,
 }
 
+impl From<Followed> for crate::plugin::Installs {
+    fn from(followed: Followed) -> Self {
+        Self {
+            unsettled: followed.unsettled,
+            watched: followed.watched,
+            ..Self::default()
+        }
+    }
+}
+
 /// Hold the proxy's routes, the outside watcher's monitors and the request gate's routes to
 /// what is installed now, as installing, updating or removing a plugin owes them.
 pub(crate) async fn reinstalled(ctx: &Ctx) -> Followed {
