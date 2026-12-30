@@ -368,10 +368,10 @@ async fn an_act_that_runs_into_an_answer_kept_against_a_plugin_says_so_once() {
 async fn a_part_no_plugin_brought_is_asked_nothing_over_a_contract() {
     let (project, ctx, fake) = adapted("unbrought", true);
     let fillers = settled_on_the_adapter(&[adapting(&BOTH, &["identity.source@1"])], &project);
-    let mut unbrought = fillers
-        .filling("identity.source")
-        .map(|(filler, _)| filler.clone())
-        .unwrap_or_else(|| unreachable!("the adapter fills it"));
+    let mut unbrought = fillers.filling("identity.source").map_or_else(
+        || unreachable!("the adapter fills it"),
+        |(filler, _)| filler.clone(),
+    );
     unbrought.origin = crate::origin::Origin::Bundled;
 
     let spoken = super::spoken(&ctx, &unbrought, "identity.source", 1).await;
