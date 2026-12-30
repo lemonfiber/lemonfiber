@@ -76,7 +76,11 @@ jobs:
           git -C "$RUNNER_TEMP/spec" rev-parse HEAD
           python3 scripts/settings_match_the_contract.py --spec "$RUNNER_TEMP/spec"
   clippy:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
