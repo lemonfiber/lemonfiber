@@ -13,6 +13,7 @@ use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
+use crate::ports::service::Signed;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
 
 /// What stands between the household and the media server.
@@ -421,56 +422,56 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
 /// lemonfiber holds for it, once, and the rest goes on.
 #[tokio::test(start_paused = true)]
 async fn lemonfibers_own_account_is_given_the_password_held_for_it() {
-    for (name, held) in [("closed-own", Some("held-now")), ("closed-own-none", None)] {
-        let (ctx, _) = house(name, true);
-        let manifest = ctx.stack.manifest();
-        let server = manifest
-            .ok()
-            .and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
-        let recorded = held.map(|held| {
-            server.is_some_and(|server| {
-                let of = crate::seed::OPERATION;
-                crate::app::targets::record_secret(&ctx, &server.setting, held, of).is_ok()
-                    && server.hand_upstream(&ctx, held).is_ok()
-            })
-        });
-        assert_ne!(recorded, Some(false));
-        let mut own = media::member("own", "admin", true);
-        own.access.administrator = true;
-        let refusing = Answer::reply(401, "");
-        let mut routes = vec![
-            (
-                media::identity("household"),
-                vec![refusing.clone(), refusing, media::answered(&[&own])],
-            ),
-            (media::identity("claim"), vec![media::answered(&true)]),
-        ];
-        routes.extend(media::household(&[], &own, &[]));
-        let http = Fake::by_path_in_turn(routes);
-        let ctx = ctx
-            .with_http(http.clone())
-            .with_patience(std::time::Duration::from_secs(5));
-        let staying = Staying {
-            now: Some(vec![own]),
-            removed: Vec::new(),
-            ..Staying::default()
-        };
+    let (ctx, _) = house("closed-own", true);
+    let manifest = ctx.stack.manifest().ok();
+    let server = manifest.and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
+    let server = server.unwrap_or_else(|| unreachable!("the media server is installed"));
+    let of = crate::seed::OPERATION;
+    assert!(crate::app::targets::record_secret(&ctx, &server.setting, "held-now", of).is_ok());
+    let mut own = media::member("own", "admin", true);
+    own.access.administrator = true;
+    let opens = |opened: bool| {
+        media::answered(&opened.then(|| Signed {
+            id: "own".to_owned(),
+            token: "a-token".to_owned(),
+        }))
+    };
+    let mut routes = vec![
+        (
+            media::identity("household"),
+            vec![media::refusing(), media::answered(&[&own])],
+        ),
+        (
+            media::identity("whoever"),
+            [false, true, false, true].map(opens).to_vec(),
+        ),
+        (
+            media::identity("replace_admin_password"),
+            vec![media::taken()],
+        ),
+    ];
+    routes.extend(media::household(&[], &own, &[]));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = ctx
+        .with_http(http.clone())
+        .with_patience(std::time::Duration::from_secs(5));
+    let staying = Staying {
+        now: Some(vec![own]),
+        removed: Vec::new(),
+        ..Staying::default()
+    };
 
-        let came = keeping_out(&ctx, &staying).await;
+    let came = keeping_out(&ctx, &staying).await;
 
-        assert!(
-            came.as_ref().is_some_and(|(came, _)| came.is_ok()),
-            "{came:?}"
-        );
-        let given: Vec<String> = media::asked(&http.requests(), "claim")
-            .iter()
-            .filter_map(|asked| asked.get("password")?.as_str().map(str::to_owned))
-            .collect();
-        assert_eq!(
-            given,
-            held.map(str::to_owned).into_iter().collect::<Vec<_>>()
-        );
-    }
+    assert!(
+        came.as_ref().is_some_and(|(came, _)| came.is_ok()),
+        "{came:?}"
+    );
+    let given: Vec<String> = media::asked(&http.requests(), "replace_admin_password")
+        .iter()
+        .filter_map(|asked| asked.get("replacement")?.as_str().map(str::to_owned))
+        .collect();
+    assert_eq!(given, ["held-now"]);
 }
 
 /// A media server set up anew since tells nobody apart: nobody is switched off, whoever is

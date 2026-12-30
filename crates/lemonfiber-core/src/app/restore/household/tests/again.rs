@@ -1,6 +1,6 @@
 use lemonfiber_contract::capabilities::identity::source::Fills;
 
-use super::{answered, bea, signing_in, Household, Machine};
+use super::{answered, bea, signed_in, signing_in, Household, Machine};
 use crate::app::credentials::reinstating::{reinstated, Reinstated};
 use crate::app::targets::{hosted, record_secret, recorded_secret, MediaServer};
 use crate::ports::service::{Opening, Signed};
@@ -45,6 +45,7 @@ async fn the_same_backup_goes_back_twice_with_a_repair_in_between() {
     routes.retain(|(path, _)| *path != media::identity("household"));
     routes.push((media::identity("household"), then));
     routes.push((whoever, taken.into_iter().map(says).collect()));
+    routes.push(signed_in());
     let set = media::identity("replace_admin_password");
     routes.push((set, vec![media::taken()]));
     let tried = media::identity("opens_without_password");

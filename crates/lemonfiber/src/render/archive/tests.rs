@@ -277,7 +277,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             && said.contains("/data/plugin-earlier/komga.left-1: delete that directory"),
         "{said}"
     );
-    assert!(said.contains("lemonfiber seed"), "{said}");
+    assert!(said.contains("lemonfiber up <form>"), "{said}");
     assert!(!said.contains("This backup holds"), "{said}");
 }
 

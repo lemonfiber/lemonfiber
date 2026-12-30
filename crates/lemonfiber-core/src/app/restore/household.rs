@@ -39,6 +39,7 @@ mod telling;
 use administrator::Unrighted;
 use back::{coming, may_go, Back};
 pub(crate) use choosing::chosen;
+pub use choosing::REFUSALS;
 pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::reading;
 use telling::{
@@ -507,6 +508,9 @@ async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, U
     let manifest = manifest(ctx).map_err(|why| why.summary)?;
     let (files, stack) = (files(ctx, would, &manifest).await?, stack(ctx)?);
     alone::raised(ctx, (would, &stack, &[]), &files).await?;
+    let mut inside = ctx.clone();
+    inside.keeping = crate::app::ctx::Keeping::Inside;
+    let ctx = &inside;
     let still_open = administrator::righted(ctx, &manifest).await?;
     let (server, all) = alone::answered(ctx, &manifest).await?;
     let accounts = (would, server.as_ref(), all.as_slice());

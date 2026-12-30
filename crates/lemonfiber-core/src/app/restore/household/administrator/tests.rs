@@ -47,7 +47,9 @@ fn machine(name: &str, taken: &[bool], set: Answer) -> (Ctx, Arc<Fake>) {
         .with_patience(std::time::Duration::ZERO);
     let ctx = media::reaching(ctx);
     let setting = server(&ctx).setting;
-    assert!(record_secret(&ctx, &setting, PASSWORDS[1], "test").is_ok());
+    for password in PASSWORDS {
+        assert!(record_secret(&ctx, &setting, password, "test").is_ok());
+    }
     (ctx, http)
 }
 

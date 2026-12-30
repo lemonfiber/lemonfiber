@@ -477,7 +477,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Invite(inviting) => household_commands::invited(ctx, inviting).await,
         Command::Reissue { name } => invite::reissue(ctx, name).await.map(Outcome::Invitation),
         Command::Handoff { name } => handoff::handoff(ctx, name).await.map(Outcome::Handoff),
-        Command::ComesBack(asked) => household_commands::comes_back(ctx, &asked).await,
+        Command::ComesBack(asked) => Box::pin(household_commands::comes_back(ctx, &asked)).await,
         Command::Remove { name, agreement } => removed(ctx, name, agreement).await,
         Command::Catalogue => engine::catalogue(ctx).map(Outcome::Catalogue),
         Command::Wiring(asked) => wiring::wiring(ctx, &asked).await,

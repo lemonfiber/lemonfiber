@@ -375,7 +375,15 @@ async fn a_record_that_cannot_be_read_is_said_and_left() {
 
 #[tokio::test(start_paused = true)]
 async fn a_start_checks_the_credentials_of_what_runs_and_leaves_the_rest_owed() {
-    let (ctx, _) = running(&["sonarr"], &["jellyfin", "sonarr"]);
+    let engine = crate::test_support::curators::TELEVISION
+        .running()
+        .alongside(Reporting::holding(
+            &["sonarr"],
+            Lifecycle::Running,
+            Health::Healthy,
+        ));
+    let (ctx, _) = machine(engine, &["jellyfin", "sonarr"]);
+    crate::test_support::curators::TELEVISION.moved_in(&ctx);
     let mut debt = loaded(&ctx).unwrap_or_default();
     debt.outside = true;
     written(&ctx, &debt);

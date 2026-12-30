@@ -69,6 +69,12 @@ fn signing_in() -> (&'static str, Vec<Answer>) {
     (media::identity("whoever"), vec![signed])
 }
 
+/// The media server naming nobody else signed in as lemonfiber's own account.
+fn signed_in() -> (&'static str, Vec<Answer>) {
+    let nobody = media::answered(&Vec::<Signed>::new());
+    (media::identity("sessions"), vec![nobody])
+}
+
 /// The minor of `identity.source` that offers trying an account without a password.
 const TRIED_FROM: u32 = 2;
 
@@ -90,7 +96,7 @@ impl Machine {
         let mut routes = media::household(&[], &bea(), &[]);
         routes.retain(|(path, _)| *path != media::identity("household"));
         routes.push((media::identity("household"), told));
-        routes.push(signing_in());
+        routes.extend([signing_in(), signed_in()]);
         let tried = media::identity("opens_without_password");
         routes.push((tried, vec![media::answered(&Opening::Asks)]));
         if refuses {
@@ -121,6 +127,11 @@ impl Machine {
             Some(installed) => media::MOVED.moved_in_as(&ctx, installed),
             None => unreachable!("the bundle pins it"),
         }
+        let hosted = ctx.stack.manifest().ok();
+        let hosted = hosted.and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
+        let setting = hosted.map(|server| server.setting).unwrap_or_default();
+        let kept = crate::app::targets::record_secret(&ctx, &setting, "held-then", "test");
+        assert!(kept.is_ok(), "{kept:?}");
         let mut vault = FakeArchive::of_service(media::PLUGIN);
         vault.carrying = true;
         let mut ctx = keeping_apart(ctx, &Arc::new(vault));
@@ -379,7 +390,7 @@ async fn a_media_server_somebody_could_not_be_kept_out_of_stays_stopped_until_th
     let mut routes = media::household(&house.then, &bea(), &[]);
     routes.retain(|(path, _)| *path != media::identity("household"));
     routes.push((media::identity("household"), vec![answered(&house.then)]));
-    routes.push(signing_in());
+    routes.extend([signing_in(), signed_in()]);
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Asks)]));
     again.http = Fake::by_path_in_turn(routes);

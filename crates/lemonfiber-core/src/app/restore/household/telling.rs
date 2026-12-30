@@ -21,8 +21,8 @@ pub(super) fn untold(plugin: &str, why: &str, reaches: bool) -> String {
     };
     format!(
         "the media server here could not say who is in the household now ({why}), so only {noted}, \
-         and whoever had no password in {plugin} when the backup was made. Look through \
-         lemonfiber household for anybody else who left"
+         and whoever had no password in {plugin} when the backup was made. To find anybody else \
+         who left, run lemonfiber household"
     )
 }
 
@@ -56,8 +56,8 @@ pub(super) fn unlocking(ctx: &Ctx, would: &Installed) -> String {
 pub(super) fn giving(ctx: &Ctx, would: &Installed, held_as: &str) -> String {
     format!(
         "It runs where only this machine reaches it: open {} here, sign in as \
-         {MEDIA_SERVER_ADMIN_USER} without a password and give that account the password \
-         lemonfiber credentials --reveal {held_as} --confirm prints, then run {AGAIN}, which looks \
+         {MEDIA_SERVER_ADMIN_USER} without a password and give that account the password printed \
+         by lemonfiber credentials --reveal {held_as} --confirm. Then run {AGAIN}, which looks \
          again first. Until then nobody else reaches it",
         address(ctx, would)
     )

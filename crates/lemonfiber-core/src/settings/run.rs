@@ -155,7 +155,11 @@ fn held_back_once(
         crate::app::project::pinned(ctx).is_some(),
         &setting,
     );
-    let shut = crate::app::restore::household::shut(ctx, manifest, installed);
+    let shut = if ctx.keeping == crate::app::ctx::Keeping::Inside {
+        Vec::new()
+    } else {
+        crate::app::restore::household::shut(ctx, manifest, installed)
+    };
     let why = (!shut.is_empty()).then(|| crate::app::restore::household::unkept_of(ctx));
     let why = why.flatten();
     let shut = shut

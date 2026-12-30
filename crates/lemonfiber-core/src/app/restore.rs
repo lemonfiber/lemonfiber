@@ -33,6 +33,7 @@ mod consent;
 mod copy;
 mod forgetting;
 pub(crate) mod household;
+pub use household::REFUSALS as CHOICE_REFUSALS;
 mod landing;
 mod location;
 mod naming;

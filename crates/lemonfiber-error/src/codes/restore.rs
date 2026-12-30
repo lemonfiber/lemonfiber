@@ -205,7 +205,7 @@ codes! {
     /// Raised when a choice for somebody a restore brought back answers an offer that has moved.
     CHOICE_MOVED = "RESTORE-20" {
         severity: Error,
-        status: 409,
+        status: 400,
         since: "0.20.0",
         meaning: "What the choice was agreed to is not what follows from it now, so nothing was \
             changed.",

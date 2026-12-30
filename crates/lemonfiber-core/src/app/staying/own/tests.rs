@@ -1,43 +1,19 @@
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use async_trait::async_trait;
 use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD};
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::watching::Watching;
 
 use super::{kept, own_secured, Secured, Unsecured};
 use crate::app::targets::hosted;
 use crate::app::Ctx;
 use crate::config::Settings;
-use crate::ports::http::{Http, Request, Response, Unreachable};
+use crate::ports::http::Request;
 use crate::ports::service::Signed;
 use crate::test_support::{a_context, env_at, media};
 
 /// The password lemonfiber holds for its own account.
 const HELD: &str = "held-now";
-
-/// The media server, and what its adapter was left to sign in with each time its
-/// administrator's password was asked to be replaced.
-struct Watched {
-    server: Arc<Fake>,
-    credential: PathBuf,
-    found: Mutex<Vec<Option<String>>>,
-}
-
-#[async_trait]
-impl Http for Watched {
-    async fn send(&self, request: &Request) -> Result<Response, Unreachable> {
-        if request
-            .url
-            .ends_with(media::identity("replace_admin_password"))
-        {
-            if let Ok(mut found) = self.found.lock() {
-                found.push(handed(&self.credential));
-            }
-        }
-        self.server.send(request).await
-    }
-}
 
 /// The password the credential at `path` holds.
 fn handed(path: &std::path::Path) -> Option<String> {
@@ -89,18 +65,22 @@ async fn came(name: &str, holds: bool, signs: Vec<Answer>, replacing: Answer) ->
         (media::identity("whoever"), signs),
         (media::identity("replace_admin_password"), vec![replacing]),
     ]);
-    let credential = crate::plugin::configuration(&stack, media::ADAPTER).join(UPSTREAM_FILE);
-    let watched = Arc::new(Watched {
-        server: Arc::clone(&server),
-        credential: credential.clone(),
-        found: Mutex::new(Vec::new()),
+    let own = ctx.stack.manifest().ok();
+    let own = own.and_then(|manifest| hosted(&ctx, &manifest));
+    let own = own.unwrap_or_else(|| unreachable!("the machine hosts a media server"));
+    let configuration = own.filler.confined_to.clone().unwrap_or_default();
+    let credential = configuration.join(UPSTREAM_FILE);
+    let found: Arc<Mutex<Vec<Option<String>>>> = Arc::default();
+    let (at, seen) = (credential.clone(), Arc::clone(&found));
+    let watched = Watching::over(server.clone(), move |request: &Request| {
+        let replacing = media::identity("replace_admin_password");
+        if request.url.ends_with(replacing) {
+            let _ = seen.lock().map(|mut seen| seen.push(handed(&at)));
+        }
     });
-    let ctx: Ctx = ctx.with_http(Arc::clone(&watched) as Arc<dyn Http>);
+    let ctx: Ctx = ctx.with_http(Arc::new(watched));
     let Ok(manifest) = ctx.stack.manifest() else {
         unreachable!("the stack has a manifest")
-    };
-    let Some(own) = hosted(&ctx, &manifest) else {
-        unreachable!("the machine hosts a media server")
     };
     assert!(!holds || kept(&ctx, &own, HELD).is_ok());
 
@@ -116,11 +96,7 @@ async fn came(name: &str, holds: bool, signs: Vec<Answer>, replacing: Answer) ->
         of,
         tried: words("whoever", "password"),
         replaced: words("replace_admin_password", "replacement"),
-        found: watched
-            .found
-            .lock()
-            .map(|found| found.clone())
-            .unwrap_or_default(),
+        found: found.lock().map(|found| found.clone()).unwrap_or_default(),
         left: handed(&credential),
         held: own.recorded_password(&ctx),
     }

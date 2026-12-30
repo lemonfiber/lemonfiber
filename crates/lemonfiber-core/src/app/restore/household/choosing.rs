@@ -4,8 +4,11 @@
 use super::{coming, forgotten, loaded, may_go, named_out, Back, Owed, Phase, AGAIN};
 use crate::app::{engine, record, Ctx};
 use crate::error::codes::restore::{CHOICE_MOVED, CHOICE_REFUSED, NOT_NAMED};
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Code, Problem, Remedy, State};
 use crate::model::{Choice, Choosing, HouseholdChoice, KeptOut};
+
+/// Every refusal of a choice for who comes back that a client branches on.
+pub const REFUSALS: [Code; 2] = [NOT_NAMED, CHOICE_REFUSED];
 
 /// What choosing is called where it holds the stack.
 const CHOOSING: &str = "choice of who comes back";

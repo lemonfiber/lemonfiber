@@ -123,8 +123,8 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
     let untried = (holds_accounts(was) && !is_offered(was)).then(|| Noted {
         target: was.plugin.clone(),
         because: format!(
-            "{}. Each is named once it is done, and lemonfiber reissue with that name lets them \
-             in again. Where somebody else alone administers it, the undo is turned back",
+            "{}. Each is named once it is done, and is let in again with lemonfiber reissue \
+             <name>. Where somebody else alone administers it, the undo is turned back",
             untold(was)
         ),
     });

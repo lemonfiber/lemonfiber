@@ -194,7 +194,8 @@ pub(crate) async fn sent(
 /// The envelope the command line would have rendered for this command rehearsed, which
 /// is how every read is carried out.
 pub(crate) async fn as_the_command_renders_it(ctx: &Ctx, command: Command) -> Option<String> {
-    dispatch(command, &ctx.clone().rehearsing())
+    let rehearsed = ctx.clone().rehearsing();
+    Box::pin(dispatch(command, &rehearsed))
         .await
         .ok()
         .map(Outcome::envelope)

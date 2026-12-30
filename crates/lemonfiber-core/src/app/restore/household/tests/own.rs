@@ -1,13 +1,13 @@
 use std::sync::{Arc, Mutex};
 
-use async_trait::async_trait;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
+use lemonfiber_fixtures::watching::Watching;
 
-use super::{answered, bea, is_alone, stands, Household, Machine, AGAIN};
+use super::{answered, bea, is_alone, signed_in, stands, Household, Machine, AGAIN};
 use crate::app::engine;
 use crate::app::targets::{hosted, record_secret, MediaServer};
-use crate::ports::http::{Http, Request, Response, Unreachable};
+use crate::ports::http::{Http, Request};
 use crate::ports::service::{Opening, Signed};
 use crate::test_support::media;
 
@@ -18,26 +18,9 @@ const HELD: &str = "in-force-now";
 /// one held once that account was given it.
 const GIVEN: [bool; 5] = [false, false, true, false, true];
 
-/// The media server, and how often something was started where anybody reaches it before each
-/// sign-in and each change of its administrator's password.
-struct Watched {
-    server: Arc<Fake>,
-    runner: Arc<Recording>,
-    open: Mutex<Vec<usize>>,
-}
-
-#[async_trait]
-impl Http for Watched {
-    async fn send(&self, request: &Request) -> Result<Response, Unreachable> {
-        let asks = |operation| request.url.ends_with(media::identity(operation));
-        if asks("whoever") || asks("replace_admin_password") {
-            if let Ok(mut open) = self.open.lock() {
-                open.push(opened(&self.runner));
-            }
-        }
-        self.server.send(request).await
-    }
-}
+/// How often something was started where anybody reaches it before each sign-in to the media server
+/// and each change of its administrator's password.
+type Open = Arc<Mutex<Vec<usize>>>;
 
 /// How often `runner` started something where anybody reaches it.
 fn opened(runner: &Recording) -> usize {
@@ -48,7 +31,7 @@ fn opened(runner: &Recording) -> usize {
 
 /// A machine whose backup holds lemonfiber's own account without a password, whose media server
 /// says `taken` to each sign-in in turn and `set` to each change of that password in turn.
-fn machine(name: &str, taken: &[bool], set: Vec<Answer>) -> (Machine, Arc<Watched>) {
+fn machine(name: &str, taken: &[bool], set: Vec<Answer>) -> (Machine, Open) {
     let house = Household::new();
     let told = vec![
         answered(&house.now),
@@ -72,16 +55,21 @@ fn machine(name: &str, taken: &[bool], set: Vec<Answer>) -> (Machine, Arc<Watche
         taken.iter().map(signs).collect(),
     ));
     routes.push((media::identity("replace_admin_password"), set));
+    routes.push(signed_in());
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Asks)]));
     machine.http = Fake::by_path_in_turn(routes);
-    let watched = Arc::new(Watched {
-        server: Arc::clone(&machine.http),
-        runner: Arc::clone(&machine.runner),
-        open: Mutex::new(Vec::new()),
+    let open = Open::default();
+    let (runner, seen) = (Arc::clone(&machine.runner), Arc::clone(&open));
+    let server: Arc<dyn Http> = machine.http.clone();
+    let watched = Watching::over(server, move |request: &Request| {
+        let asks = |operation| request.url.ends_with(media::identity(operation));
+        if asks("whoever") || asks("replace_admin_password") {
+            let _ = seen.lock().map(|mut seen| seen.push(opened(&runner)));
+        }
     });
-    machine.ctx = machine.ctx.with_http(Arc::clone(&watched) as Arc<dyn Http>);
-    (machine, watched)
+    machine.ctx = machine.ctx.with_http(Arc::new(watched));
+    (machine, open)
 }
 
 /// The media server of `machine`.
@@ -122,7 +110,7 @@ async fn nothing_is_opened_before_lemonfibers_own_account_has_the_password_held(
     assert_eq!(opened(&machine.runner), 0, "the restore opened it itself");
     started(&machine).await;
     assert!(opened(&machine.runner) > 0, "nothing was opened at all");
-    let open = watched.open.lock().map(|open| open.clone());
+    let open = watched.lock().map(|open| open.clone());
     assert_eq!(open.unwrap_or_default(), [0; GIVEN.len() + 1]);
 }
 
@@ -133,6 +121,7 @@ async fn an_account_that_cannot_be_given_the_password_is_left_to_the_operator_wi
     let by_hand = [&GIVEN[..3], &[true, false, true]].concat();
     let refused = vec![Answer::reply(500, "{}")];
     let (machine, _) = machine("own-by-hand", &by_hand, refused);
+    let setting = server(&machine).setting;
 
     let done = machine.restored().await.household;
 
@@ -140,10 +129,7 @@ async fn an_account_that_cannot_be_given_the_password_is_left_to_the_operator_wi
         unreachable!("the media server is not let out: {done:?}")
     };
     assert!(shut.why.contains("did not give admin"), "{shut:?}");
-    let reveal = format!(
-        "lemonfiber credentials --reveal {} --confirm",
-        server(&machine).setting
-    );
+    let reveal = format!("lemonfiber credentials --reveal {} --confirm", setting);
     for step in [
         "http://127.0.0.1:",
         "without a password",

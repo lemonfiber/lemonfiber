@@ -74,7 +74,7 @@ pub(super) const REMADE: &[Entry] = &[
         accessor: "household_restored",
         what: "what the last restore did with the household's accounts",
         why: "Who was kept out, who has to be invited again and what could not be told, by name \
-              and by the media server's id, so `lemonfiber household` can still say it. Removing \
+              and by the media server's id, so the household reading can still say it. Removing \
               it forgets that alone.",
         secret: true,
         at: Paths::household_restored,

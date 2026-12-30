@@ -16,3 +16,12 @@ impl Asker {
         matches!(self, Self::Itself)
     }
 }
+
+/// Where a run stands while a service is held back until somebody is kept out of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Keeping {
+    /// It is held back from this run as from everything else.
+    Outside,
+    /// This run keeps them out, so it reaches that service.
+    Inside,
+}
