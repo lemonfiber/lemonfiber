@@ -8,7 +8,6 @@
 //! anything. A program nothing holds back joins the guard's network at once and keeps asking
 //! for a name and an address outside.
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use lemonfiber_core::fence::WAITING;
@@ -50,8 +49,10 @@ nslookup -type=a -timeout=1 "n$n-$RANDOM.$NAMED" 127.0.0.11 2>/dev/null | grep -
 && echo "answered $(date +%s)"
 done"#;
 
-/// What the names asked in one go are told apart by.
-const NAMED: &str = "throughout";
+/// What the names asked in the network of `guard` are told apart by.
+fn named(guard: &str) -> String {
+    format!("throughout-{guard}")
+}
 
 /// The container looking at what answers on this machine.
 const LOOKING: &str = "lemonfiber-arm-looking";
@@ -117,23 +118,6 @@ fn slowing(guard: &str) -> Result<String, String> {
         format!("sleep {}; exec {}", SLOWED.as_secs(), own.join(" ")),
     ]}}});
     Ok(written.to_string())
-}
-
-/// Whether the plugin checked out at `tree` says where its service `guard` reads its last
-/// rules, which lemonfiber closes its network from the first moment by.
-///
-/// # Errors
-///
-/// Where its manifest does not read.
-pub(super) fn names_last_rules(tree: &Path, guard: &str) -> Result<bool, String> {
-    let at = tree.join("plugin.toml");
-    let read = std::fs::read_to_string(&at).map_err(|why| format!("{}: {why}", at.display()))?;
-    let manifest: toml::Table = toml::from_str(&read).map_err(|why| why.to_string())?;
-    let services = manifest.get("service").and_then(toml::Value::as_array);
-    Ok(services.into_iter().flatten().any(|service| {
-        service.get("id").and_then(toml::Value::as_str) == Some(guard)
-            && service.get("last_rules").is_some()
-    }))
 }
 
 /// The doctor's check of whether something on this machine answers name lookups.
@@ -317,7 +301,7 @@ pub(super) fn held(
         ("AT", outward.to_owned()),
         ("PORT", heard.port().to_string()),
         ("FAR", ROUTED.to_owned()),
-        ("NAMED", format!("{NAMED}.{BENEATH}")),
+        ("NAMED", format!("{}.{BENEATH}", named(guard))),
         ("ANSWER", ANSWERED.to_string()),
     ];
     beside(guard, ASKING, &asks, ASKS);
@@ -336,7 +320,11 @@ pub(super) fn held(
         !programs.is_empty() && !programs.iter().any(|one| one.starts_with(WAITING))
     });
     assert!(started, "{client} never started: {:?}", running(client));
-    got_out(guard, (resolver.seen(NAMED), leaving.counted()), closed);
+    got_out(
+        guard,
+        (resolver.seen(&named(guard)), leaving.counted()),
+        closed,
+    );
 
     let gone = std::fs::remove_file(&overlay);
     assert!(gone.is_ok(), "{gone:?}");

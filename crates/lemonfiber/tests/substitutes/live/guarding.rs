@@ -1,14 +1,16 @@
-//! An egress guard standing in, run live. A `WireGuard` peer is started on this machine
-//! before the stack, minting the key it knows the guard by. Once the stack is first seeded
-//! the VPN is turned on and the guard put in the place of the bundle's, which a stack set up
-//! declining the VPN never installed and is not installed first, given its address
-//! in the tunnel, the peer's key, where it dials the peer and the resolver it asks, and the
-//! key minted for it entered as the operator enters it. A household's request is carried
-//! to the torrent client behind it, and the guard is held to what it promises: the core
-//! reads its tunnel up, the client runs in its network namespace, what the client sends
-//! outside the stack arrives through the tunnel from the guard's address in it, nothing
-//! leaves as the household while the guard starts, however slowly, and with the peer gone the client reaches nothing outside. Last the guard is held back while it
-//! runs, and taking the stack down leaves no container of it.
+//! The bundle's egress guard and then one standing in for it, each run live. A `WireGuard`
+//! peer is started on this machine for each, minting the key it knows the guard by. Once the
+//! stack is first seeded, which was set up declining the VPN, the VPN is turned on and the
+//! bundle's guard put in place, given its address in the tunnel, the peer's key and where it
+//! dials the peer, and the key minted for it entered as the operator enters it; the guard
+//! standing in is put in its place after, told the same and the resolver it asks. Each is held
+//! to what it promises: the core reads its tunnel up, the torrent client runs in its network
+//! namespace, what the client sends outside the stack arrives through the tunnel from the
+//! guard's address in it, the doctor compares it, takes its tunnel away and puts it back,
+//! nothing leaves as the household while the guard starts, however slowly, and with the peer
+//! gone the client reaches nothing outside. Behind the one standing in, a household's request
+//! is carried to the client; last it is held back while it runs, and taking the stack down
+//! leaves no container of it.
 
 use std::net::{IpAddr, TcpListener};
 use std::path::Path;
@@ -22,6 +24,7 @@ use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core};
 use super::overhearing::Resolver;
+use super::starting::substituted;
 use super::{
     bridged, carried, container, declared, provider, providing, started, step, undone, waited,
     Asked, Substitution, TORRENT,
@@ -80,43 +83,36 @@ const PEER_KEY: &str = "wg pubkey < /peer.key";
 /// Where the peer keeps the key it minted for the guard.
 const MINTED: &str = "/guard.key";
 
-/// Each setting of the guard's plugin, by its name within the plugin, that the peer
-/// answers.
-#[derive(Debug, Clone, Copy)]
-enum Answered {
-    /// The guard's address in the tunnel.
-    Address,
-    /// The peer's public key.
-    PeerKey,
-    /// Where the guard dials the peer.
-    Endpoint,
-    /// The resolver the guard asks.
-    Dns,
-}
+/// Each setting a guard's plugin asks for, in the order it is given, with what the peer
+/// answers it with.
+type Told = [(&'static str, fn(&Peer) -> String)];
 
-impl Answered {
-    /// Every one of them.
-    const ALL: [Self; 4] = [Self::Address, Self::PeerKey, Self::Endpoint, Self::Dns];
+/// The setting the guard standing in does not start without: where it dials the peer.
+const ENDPOINT: &str = "endpoint";
 
-    /// Its name within the guard's plugin.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Address => "address",
-            Self::PeerKey => "peer-key",
-            Self::Endpoint => "endpoint",
-            Self::Dns => "dns",
-        }
-    }
+/// What the guard standing in is told.
+const STANDING_IN: &Told = &[
+    ("address", |_| inside()),
+    ("peer-key", |peer| peer.key.clone()),
+    (ENDPOINT, |peer| format!("{}:{LISTENS}", peer.host)),
+    ("dns", |_| PEER_ADDRESS.to_owned()),
+];
 
-    /// What `peer` answers it with.
-    fn value(self, peer: &Peer) -> String {
-        match self {
-            Self::Address => format!("{GUARD_ADDRESS}/32"),
-            Self::PeerKey => peer.key.clone(),
-            Self::Endpoint => peer.endpoint.clone(),
-            Self::Dns => PEER_ADDRESS.to_owned(),
-        }
-    }
+/// What the bundle's guard is told, for a peer that is no provider it knows.
+const BUNDLED: &Told = &[
+    ("provider", |_| "custom".to_owned()),
+    ("addresses", |_| inside()),
+    ("endpoint-ip", |peer| peer.host.clone()),
+    ("endpoint-port", |_| LISTENS.to_owned()),
+    ("endpoint-key", |peer| peer.key.clone()),
+];
+
+/// The secret the bundle's guard waits for: the key the peer minted for it.
+const BUNDLED_KEY: &str = "wireguard-key";
+
+/// The guard's address in the tunnel, as its own network of one.
+fn inside() -> String {
+    format!("{GUARD_ADDRESS}/32")
 }
 
 /// What picks out the containers of the stack among the engine's.
@@ -146,9 +142,9 @@ const CONNECTS_WITHIN: &str = "5";
 struct Peer {
     /// Its public key.
     key: String,
-    /// Where the guard dials it: this machine's address on the engine's default bridge,
-    /// which the guard's container reaches, and the port it listens on.
-    endpoint: String,
+    /// Where the guard dials it, at [`LISTENS`]: this machine's address on the engine's
+    /// default bridge, which the guard's container reaches.
+    host: String,
     /// The private key it minted for the guard.
     minted: String,
 }
@@ -178,7 +174,7 @@ impl Peer {
         in_peer(BROUGHT_UP)?;
         Ok(Self {
             key: in_peer(PEER_KEY)?,
-            endpoint: format!("{host}:{LISTENS}"),
+            host,
             minted: docker(&["exec", PEER, "cat", MINTED])?,
         })
     }
@@ -370,20 +366,20 @@ fn compared(core: &Core) {
     }
 }
 
-/// `substitution` with what `peer` answers entered for it: where it dials the peer, and the
-/// key the peer minted for it under each of `minted`.
-fn entered(substitution: &Substitution, minted: &[String], peer: &Peer) -> Substitution {
-    let answered = Answered::ALL.iter().map(|one| {
+/// `substitution` with what `peer` answers entered for it as `told` names it, and the key the
+/// peer minted for it under each of `minted`.
+fn entered(
+    substitution: &Substitution,
+    minted: &[String],
+    (told, peer): (&Told, &Peer),
+) -> Substitution {
+    let answered = told.iter().map(|(name, answers)| {
         (
-            format!("{}{NAMESPACED}{}", substitution.plugin, one.name()),
-            one.value(peer),
+            format!("{}{NAMESPACED}{name}", substitution.plugin),
+            answers(peer),
         )
     });
     Substitution {
-        configured: vec![(
-            lemonfiber_core::config::VPN_KEY.to_owned(),
-            lemonfiber_core::wizard::on_off(true),
-        )],
         settings: substitution
             .settings
             .iter()
@@ -395,6 +391,21 @@ fn entered(substitution: &Substitution, minted: &[String], peer: &Peer) -> Subst
             .map(|secret| (secret.clone(), peer.minted.clone()))
             .collect(),
         after_what_it_stands_in_for: false,
+        ..substitution.clone()
+    }
+}
+
+/// The bundle's own guard, which `substitution` stands in for, put in place with the VPN
+/// turned on.
+fn bundled(substitution: &Substitution) -> Substitution {
+    Substitution {
+        plugin: substitution.stands_in_for.clone(),
+        configured: vec![(
+            lemonfiber_core::config::VPN_KEY.to_owned(),
+            lemonfiber_core::wizard::on_off(true),
+        )],
+        settings: Vec::new(),
+        tree: None,
         ..substitution.clone()
     }
 }
@@ -416,23 +427,19 @@ fn resolving() -> Option<Resolver> {
     resolver.ok()
 }
 
-/// Whether `substitution`'s manifest lets the network of its `guard` be closed from its first
-/// moment.
-///
-/// # Panics
-///
-/// Where that manifest does not read.
+/// Whether the manifest of `substitution` says where `guard` reads its last rules, which
+/// lemonfiber closes its network from the first moment by.
 fn closes(substitution: &Substitution, guard: &str) -> bool {
-    let closed = substitution.tree.as_deref().map_or(Ok(false), |tree| {
-        super::closing::names_last_rules(tree, guard)
-    });
-    assert!(closed.is_ok(), "{guard}'s manifest: {closed:?}");
-    closed == Ok(true)
+    substitution.services().iter().any(|service| {
+        service.get("id").and_then(toml::Value::as_str) == Some(guard)
+            && service.get("last_rules").is_some()
+    })
 }
 
-/// Run `substitution`, an egress guard, live through a stack this build sets up beneath
-/// `root`, torrenting what `asked` asks for, with each of `minted`, the secrets it waits
-/// for that the peer mints, entered as the key the peer minted for it.
+/// Run the bundle's egress guard and then `substitution`, one standing in for it, live through
+/// a stack this build sets up beneath `root`, torrenting what `asked` asks for, with each of
+/// `minted`, the secrets it waits for that the peer mints, entered as the key the peer minted
+/// for it.
 ///
 /// # Panics
 ///
@@ -445,29 +452,64 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     let Some(resolver) = resolving() else {
         return;
     };
+    let Some(peer) = peered() else {
+        return;
+    };
+    let own = entered(
+        &bundled(substitution),
+        &[BUNDLED_KEY.to_owned()],
+        (BUNDLED, &peer),
+    );
+    let Some(core) = started(
+        root,
+        asked.forms,
+        TORRENT.protocol,
+        std::slice::from_ref(&own),
+    ) else {
+        return;
+    };
+    guarded(&core, &own, &resolver);
+    drop(peer);
+
+    let Some(peer) = peered() else {
+        return;
+    };
+    let substitution = entered(substitution, minted, (STANDING_IN, &peer));
+    let substitutions = std::slice::from_ref(&substitution);
+    substituted(&core, substitutions);
+    carried(root, &core, asked, &TORRENT, substitutions);
+    let guard = guarded(&core, &substitution, &resolver);
+
+    undone(&core);
+    taken_down_held_back(&core, &substitution, &guard);
+}
+
+/// A peer of its own for one guard.
+///
+/// # Panics
+///
+/// Where it does not start.
+fn peered() -> Option<Peer> {
     let peer = Peer::started();
     assert!(peer.is_ok(), "the peer: {:?}", peer.as_ref().err());
-    let Ok(peer) = peer else {
-        return;
-    };
-    let substitution = entered(substitution, minted, &peer);
-    let substitutions = std::slice::from_ref(&substitution);
-    let Some(core) = started(root, asked.forms, TORRENT.protocol, substitutions) else {
-        return;
-    };
-    carried(root, &core, asked, &TORRENT, substitutions);
+    peer.ok()
+}
 
-    let guard = guard_of(&substitution);
-    let client = torrent_client();
+/// The guard of `substitution`, in place in the stack of `core`, held to everything a guard
+/// promises, its peer taken down last; and its service's id.
+///
+/// # Panics
+///
+/// At the first thing it does not hold to, naming it and what was said.
+fn guarded(core: &Core, substitution: &Substitution, resolver: &Resolver) -> String {
+    let guard = guard_of(substitution).unwrap_or_default();
+    let client = torrent_client().unwrap_or_default();
     assert!(
-        guard.is_some() && client.is_some(),
+        !guard.is_empty() && !client.is_empty(),
         "{substitution:?}: the guard {guard:?}, the torrent client {client:?}"
     );
-    let (Some(guard), Some(client)) = (guard, client) else {
-        return;
-    };
     assert!(
-        waited(UP_WITHIN, || read_up(&core)),
+        waited(UP_WITHIN, || read_up(core)),
         "the core never read {guard}'s tunnel up"
     );
     let inside = (
@@ -492,37 +534,24 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         heard.as_ref().err()
     );
     let (Ok(heard), Some(outward)) = (heard, outward) else {
-        return;
+        return guard;
     };
-    let tunnelled = GUARD_ADDRESS.parse::<IpAddr>().ok();
-    assert!(
-        waited(ARRIVES_WITHIN, || connects(
-            &container(&client),
-            &outward,
-            heard.port
-        )),
-        "{client} never reached {outward}"
-    );
-    let from = heard.sources();
-    assert!(
-        !from.is_empty() && from.iter().all(|one| Some(*one) == tunnelled),
-        "{client} reached {outward} from {from:?}, not through the tunnel from {GUARD_ADDRESS}"
-    );
+    tunnelled((&guard, &client), (&heard, &outward));
 
-    compared(&core);
-    let closed = closes(&substitution, &guard);
+    compared(core);
+    let closed = closes(substitution, &guard);
     super::closing::held(
-        &core,
+        core,
         (&guard, &client),
         (&heard, &outward),
-        &resolver,
+        resolver,
         closed,
     );
     assert!(
-        waited(UP_WITHIN, || read_up(&core)),
+        waited(UP_WITHIN, || read_up(core)),
         "the core never read {guard}'s tunnel up again"
     );
-    super::closing::kept_saying(&core, (&guard, &outward), closed);
+    super::closing::kept_saying(core, (&guard, &outward), closed);
     let from = heard.sources();
 
     let gone = Peer::gone();
@@ -536,19 +565,36 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         from,
         "{client} was heard with the peer gone"
     );
+    guard
+}
 
-    undone(&core);
-    taken_down_held_back(&core, &substitution, &guard);
+/// What `client` sends to `heard` at `outward` held to arriving through the tunnel of `guard`,
+/// from its address in it.
+///
+/// # Panics
+///
+/// Where nothing arrives, or it arrives from elsewhere.
+fn tunnelled((guard, client): (&str, &str), (heard, outward): (&Heard, &str)) {
+    assert!(
+        waited(ARRIVES_WITHIN, || connects(
+            &container(client),
+            outward,
+            heard.port
+        )),
+        "{client} never reached {outward}"
+    );
+    let from = heard.sources();
+    let within = GUARD_ADDRESS.parse::<IpAddr>().ok();
+    assert!(
+        !from.is_empty() && from.iter().all(|one| Some(*one) == within),
+        "{client} reached {outward} from {from:?}, not through {guard}'s tunnel from {GUARD_ADDRESS}"
+    );
 }
 
 /// The stack of `core` taken down while its running `guard` is held back, waiting again
 /// for where it dials the peer: no container of the stack is left.
 fn taken_down_held_back(core: &Core, substitution: &Substitution, guard: &str) {
-    let endpoint = format!(
-        "{}{NAMESPACED}{}",
-        substitution.plugin,
-        Answered::Endpoint.name()
-    );
+    let endpoint = format!("{}{NAMESPACED}{}", substitution.plugin, ENDPOINT);
     let cleared = core.agreed(&["settings", "clear", &endpoint]);
     assert!(
         strings_under(&cleared.said, "service")
