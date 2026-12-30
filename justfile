@@ -349,6 +349,7 @@ scripts:
     python3 scripts/counted_but_not_named.py --self-test
     python3 scripts/the_requirements_an_entry_names.py --self-test
     python3 scripts/the_gate_a_tag_must_pass.py --self-test
+    python3 scripts/settings_match_the_contract.py --self-test
     python3 scripts/verify_dist_installer.py --self-test
     python3 scripts/the_installer_refuses_what_it_cannot_check.py --self-test
     python3 scripts/what_earlier_releases_pinned.py --self-test
