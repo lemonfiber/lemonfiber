@@ -67,8 +67,7 @@ async fn a_key_whose_routes_cannot_be_written_is_revoked_again() {
         state,
         Some(State::Failed {
             detail: format!(
-                "the routes could not be handed to the request gate, so the new key was \
-                 revoked again: {}",
+                "the request gate would not take the new key: {}, so it was revoked again",
                 refused()
             ),
         })

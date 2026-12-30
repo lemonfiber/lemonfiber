@@ -217,7 +217,7 @@ async fn with_two_guards_and_none_chosen_no_key_is_handed_out_and_neither_is_ask
     for said in [
         "could not be told to refuse the new key",
         "stream-guard and another-guard",
-        "`lemonfiber wiring fill`",
+        "choose one with lemonfiber wiring fill",
     ] {
         assert!(why.contains(said), "{said}: {why}");
     }

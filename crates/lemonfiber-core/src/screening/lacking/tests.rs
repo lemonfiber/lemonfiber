@@ -157,7 +157,7 @@ async fn two_guards_and_none_chosen_are_named_by_the_status_until_one_is_chosen(
         .and_then(|report| report.undecided);
     assert!(
         undecided.as_ref().is_some_and(|said| {
-            said.contains("door and stream-guard") && said.contains("`lemonfiber wiring fill`")
+            said.contains("door and stream-guard") && said.contains("lemonfiber wiring fill")
         }),
         "{undecided:?}"
     );

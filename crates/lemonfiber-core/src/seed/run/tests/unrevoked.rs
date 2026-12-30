@@ -19,7 +19,7 @@ async fn a_key_taken_back_leaves_why_and_one_that_is_not_says_it_opens_the_media
     assert!(
         matches!(&left, State::Failed { detail }
             if detail.contains("could not be revoked again")
-                && detail.contains("opens the media server until `lemonfiber seed`")
+                && detail.contains("opens the media server until lemonfiber seed")
                 && !detail.contains("fresh")),
         "{left:?}"
     );

@@ -473,7 +473,7 @@ fn with_two_guards_and_none_chosen_a_browser_is_told_which_and_to_choose_one() {
         _ => String::new(),
     };
     assert!(said.contains("door and stream-guard"), "{said}");
-    assert!(said.contains("`lemonfiber wiring fill`"), "{said}");
+    assert!(said.contains("lemonfiber wiring fill"), "{said}");
 }
 
 /// Where `ctx` records the plugins installed.

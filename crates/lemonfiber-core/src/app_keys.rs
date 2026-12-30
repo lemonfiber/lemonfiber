@@ -32,7 +32,7 @@ pub(crate) async fn withdrawn(keys: &dyn AppKeys, key: &str, why: &str) -> Strin
         Ok(()) => format!("{why}, so it was revoked again"),
         Err(failure) => format!(
             "{why}, and it could not be revoked again: {failure}. It opens the media server \
-             until `lemonfiber seed` revokes it"
+             until lemonfiber seed revokes it"
         ),
     }
 }

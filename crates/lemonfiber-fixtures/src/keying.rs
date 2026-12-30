@@ -88,13 +88,7 @@ impl AppKeys for Keys {
     }
 
     async fn revoke(&self, key: &str) -> Result<(), Failure> {
-        self.called(format!("revoke {key}"));
-        if self.keeping {
-            return Err(Failure::Unavailable {
-                service: "media server".to_owned(),
-            });
-        }
-        Ok(())
+        revoke(self, key)
     }
 
     async fn account(&self, app: &str) -> Result<OutsideAccount, Failure> {
@@ -114,6 +108,17 @@ impl AppKeys for Keys {
     async fn astray(&self, app: &str) -> Result<Vec<Astray>, Failure> {
         astray(self, app)
     }
+}
+
+/// How `Keys` answers `revoke`.
+fn revoke(fake: &Keys, key: &str) -> Result<(), Failure> {
+    fake.called(format!("revoke {key}"));
+    if fake.keeping {
+        return Err(Failure::Unavailable {
+            service: "media server".to_owned(),
+        });
+    }
+    Ok(())
 }
 
 /// How `Keys` answers `astray`.
