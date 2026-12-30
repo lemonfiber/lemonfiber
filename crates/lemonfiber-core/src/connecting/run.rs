@@ -252,7 +252,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
         return Ok(offered);
     }
     if let Some(over) = over {
-        starting_over::backed_up(ctx, over).await?;
+        Box::pin(starting_over::backed_up(ctx, over)).await?;
     }
     record::keep(
         targets::beside_env(ctx, CONNECTED).as_deref(),

@@ -7,9 +7,9 @@ use super::super::super::super::putting_back::{Left, Reversal};
 #[cfg(unix)]
 use super::UNREMOVED;
 use super::{
-    judged, lexically_within, naming, removed, taken, topmost, Emptied, Using, LINKED, UNREAD,
-    UNTOLD, USED,
+    judged, lexically_within, naming, taken, topmost, Emptied, Using, LINKED, UNREAD, UNTOLD, USED,
 };
+use crate::within::removed;
 
 /// What uses nothing but `services` and the engine's `containers`.
 fn using(services: &[&str], containers: &[&str]) -> Using {
@@ -39,7 +39,7 @@ fn a_directory_nothing_else_uses_may_go_and_goes_with_what_it_holds() {
     assert!(std::fs::create_dir_all(config.join("deeper")).is_ok());
 
     assert_eq!(judged(&using(&[], &[]), &stack, &config, "komga"), Ok(()));
-    assert_eq!(removed(&config), Ok(()));
+    assert!(removed(&config).is_ok());
     assert!(!config.exists());
 }
 
@@ -84,7 +84,7 @@ fn a_link_out_of_the_directory_or_on_the_way_to_it_is_never_followed() {
         judged(&using(&[], &[]), &stack, &config, "komga"),
         Err(LINKED)
     );
-    assert_eq!(removed(&config), Ok(()));
+    assert!(removed(&config).is_ok());
     assert!(outside.join("theirs.db").exists());
 
     let along = stack.join("config").join("linked");
@@ -107,7 +107,7 @@ fn a_link_that_stays_inside_the_directory_is_taken_as_the_link_alone() {
     }
 
     assert_eq!(judged(&using(&[], &[]), &stack, &config, "komga"), Ok(()));
-    assert_eq!(removed(&config), Ok(()));
+    assert!(removed(&config).is_ok());
     assert!(!config.exists());
 }
 
@@ -123,7 +123,7 @@ fn a_directory_that_cannot_be_read_is_left() {
         Err(UNREAD)
     );
     assert_eq!(super::leads_out(&missing, &missing), Err(()));
-    assert_eq!(removed(&missing), Err(()));
+    assert!(removed(&missing).is_err());
 }
 
 #[test]
