@@ -13,6 +13,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::Contracted;
 use lemonfiber_manifest::Manifest;
 
+use crate::app::ctx::Keeping;
 use crate::app::plugins::conformance;
 use crate::app::Ctx;
 use crate::ports::media::TitleKind;
@@ -179,6 +180,10 @@ pub(crate) async fn spoken(ctx: &Ctx, filler: &Filler, capability: &str, major: 
 /// [`spoken`], for a `filler` that signs in with the credential recorded for `credential`:
 /// not asked where nobody asks for it now and its upstream refused that one when it was last
 /// asked.
+///
+/// Whoever is kept out of older data is asked about whatever is kept against the adapter, and
+/// what it answers then is kept against it no more than that: it may still be starting, and an
+/// answer that does not read leaves the service stopped.
 pub(super) async fn spoken_with(
     ctx: &Ctx,
     filler: &Filler,
@@ -188,12 +193,17 @@ pub(super) async fn spoken_with(
     if !filler.contracted(capability, major) {
         return Spoken::Not;
     }
+    let is_inside = ctx.keeping == Keeping::Inside;
     let Some(named) = filler
         .brought_by()
-        .filter(|named| conformance::fills(ctx, named, capability))
+        .filter(|named| is_inside || conformance::fills(ctx, named, capability))
     else {
         return Spoken::Unanswered;
     };
+    if is_inside {
+        let adapter = crate::plugin::reaching::filling(ctx, filler).await;
+        return adapter.map_or(Spoken::Unanswered, Spoken::Over);
+    }
     if ctx.asker.is_nobody() && credential.is_some_and(|one| super::last_refused(ctx, one)) {
         return Spoken::Unanswered;
     }

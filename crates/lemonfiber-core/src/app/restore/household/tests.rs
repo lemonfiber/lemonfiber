@@ -9,6 +9,7 @@ use lemonfiber_fixtures::support::{spoke, Recording};
 use super::foretelling::NOBODY_TO_ASK;
 use super::{chosen, foretold, reading, rehearsed, settled, shut, stands, unkept_of, AGAIN};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
+use crate::app::plugins::conformance;
 use crate::app::restore::{awaiting, run, Consent, Kept, Report};
 use crate::app::staying::removals;
 use crate::app::{engine, Ctx};
@@ -165,6 +166,7 @@ impl Machine {
         vault.carrying = true;
         let mut ctx = keeping_apart(ctx, &Arc::new(vault));
         ctx.seams.runner = runner.clone();
+        crate::test_support::every_part_has_run(&ctx);
         let paths = ctx.archives.as_ref().map(|kept| kept.paths.clone());
         let archive = paths
             .map(|paths| paths.data_dir().join("a-backup"))
@@ -477,6 +479,29 @@ async fn without_an_answer_only_whom_lemonfiber_removed_stays_out_and_that_is_sa
     let why = done.household_untold.unwrap_or_default();
     assert!(why.contains("did not answer"), "{why}");
     assert!(why.contains("began after the backup"), "{why}");
+}
+
+/// An answer kept against the media server's adapter stops nobody from being kept out: it is asked
+/// all the same, says who was in the household, and what was kept against it stays kept.
+#[tokio::test(start_paused = true)]
+async fn an_answer_kept_against_the_adapter_does_not_leave_the_media_server_stopped() {
+    let house = Household::new();
+    let told = vec![
+        answered(&house.now),
+        answered(&house.now),
+        answered(&house.then),
+    ];
+    let machine = Machine::answering("restored-nonconforming", told, false);
+    let witness = conformance::witness(&machine.ctx, media::PLUGIN, "identity.source", None);
+    witness.nonconforming("household", "it did not read");
+    let before = conformance::held(&machine.ctx).unwrap_or_default();
+
+    let done = machine.restored().await.household;
+
+    assert_eq!(done.household_shut, None);
+    assert_eq!(done.kept_out.len(), 2);
+    assert_eq!(before.len(), 1);
+    assert_eq!(conformance::held(&machine.ctx).ok(), Some(before));
 }
 
 /// What says whom to keep out and cannot be read is never taken for nobody.

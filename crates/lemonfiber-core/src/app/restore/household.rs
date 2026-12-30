@@ -237,15 +237,16 @@ async fn now(
         };
         (staying, Some(why))
     };
-    let told = if let Err(why) = opened(ctx, running, &manifest).await {
+    let within = &inside(ctx);
+    let told = if let Err(why) = opened(within, running, &manifest).await {
         silent(removed, why)
     } else {
         let staying = Staying {
-            changed: Some(Changes::asked(ctx, &manifest, made).await),
-            ..Staying::asked(ctx, &manifest, removed).await
+            changed: Some(Changes::asked(within, &manifest, made).await),
+            ..Staying::asked(within, &manifest, removed).await
         };
         if staying.now.is_some() {
-            (staying.trying(ctx, &manifest, running).await, None)
+            (staying.trying(within, &manifest, running).await, None)
         } else {
             let unnamed = "it named nobody who administers it".to_owned();
             silent(staying.removed, unnamed)
@@ -254,6 +255,13 @@ async fn now(
     closed(ctx, running).await;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     Ok(told)
+}
+
+/// `ctx`, asking what holds the accounts while it is reached from this machine alone.
+fn inside(ctx: &Ctx) -> Ctx {
+    let mut inside = ctx.clone();
+    inside.keeping = crate::app::ctx::Keeping::Inside;
+    inside
 }
 
 /// Start `would` where only this machine reaches it, until it answers.
@@ -502,9 +510,7 @@ async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, U
     let manifest = manifest(ctx).map_err(|why| why.summary)?;
     let (files, stack) = (files(ctx, would, &manifest).await?, stack(ctx)?);
     alone::raised(ctx, (would, &stack, &[]), &files).await?;
-    let mut inside = ctx.clone();
-    inside.keeping = crate::app::ctx::Keeping::Inside;
-    let ctx = &inside;
+    let ctx = &inside(ctx);
     let still_open = administrator::righted(ctx, &manifest).await?;
     let (server, all) = alone::answered(ctx, &manifest).await?;
     let accounts = (would, server.as_ref(), all.as_slice());
