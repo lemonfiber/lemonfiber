@@ -106,6 +106,7 @@ fn an_adapter_handed_a_stood_in_key_only_in_upstream_waits_for_it_and_nothing_un
         service: ADAPTER.to_owned(),
         wants: vec![Wanted::Secret {
             secret: KEY.to_owned(),
+            shown: None,
         }],
     }];
 

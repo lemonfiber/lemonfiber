@@ -91,8 +91,8 @@ impl Readers {
                 .is_some_and(|reading| reading.iter().all(|one| one.variable == opening::READ_AS))
     }
 
-    /// Each secret only the operator holds that `placed`, an adapter of `plugin`, is handed in
-    /// its `upstream.json`, read by it under the field it is handed as.
+    /// Each secret only the operator holds, a code it claims its part with among them, that
+    /// `placed`, an adapter of `plugin`, is handed in its `upstream.json`, read by it under the field it is handed as.
     fn handed(
         &mut self,
         plugin: &Installed,
@@ -102,11 +102,9 @@ impl Readers {
         let env = &placed.fields.env;
         let held = |name: &str| recorded(name).or_else(|| choices::defaulted(env, name));
         for (field, id) in &placed.upstream {
-            let declared = plugin
-                .declared
-                .secrets
-                .iter()
-                .find(|one| one.id == *id && (one.needed_to_start || one.optional()));
+            let declared = plugin.declared.secrets.iter().find(|one| {
+                one.id == *id && (one.needed_to_start || one.optional() || one.lapses_s.is_some())
+            });
             let Some(secret) = declared else {
                 continue;
             };

@@ -63,7 +63,8 @@ use super::UNPROVED;
 const POLL: Duration = Duration::from_millis(500);
 
 /// Start the plugin's own services but each of `held`, held back until the operator gives
-/// what it needs, and nothing else of the stack.
+/// what it needs, and nothing else of the stack; the image of each held for the code its part
+/// is claimed with fetched first.
 ///
 /// A plan of its own rather than a form's: what has to come up is the profile this
 /// plugin's services were written into, the profile of any service they run inside, and
@@ -83,6 +84,7 @@ pub(crate) async fn started(
     (stamp, displaced): (Instant, &[String]),
     held: &[String],
 ) -> Result<(), Box<Problem>> {
+    super::uncoded::fetched(ctx, installed, stack, held).await;
     let addressed = Addressed::of(ctx, installed);
     let services = addressed.but(held);
     if services.is_empty() {
@@ -135,6 +137,7 @@ pub(crate) async fn up(
     stack: &Path,
     held: &[String],
 ) -> Option<String> {
+    super::uncoded::fetched(ctx, installed, stack, held).await;
     let addressed = Addressed::of(ctx, installed);
     let services = addressed.but(held);
     if services.is_empty() {
@@ -172,6 +175,16 @@ pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> b
     let standing = addressed.standing(ctx, installed);
     let command = invocation(ctx, &addressed, stack, &Action::Remove(standing));
     matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
+}
+
+/// Fetch the image of each of `services` of `installed`, as far as this machine may and can.
+pub(super) async fn fetched(ctx: &Ctx, installed: &Installed, stack: &Path, services: Vec<String>) {
+    let action = Action::Pull(services);
+    if super::super::engine::fetching_refused(ctx, &action) {
+        return;
+    }
+    let command = invocation(ctx, &Addressed::of(ctx, installed), stack, &action);
+    let _ = pulled(ctx, &command).await;
 }
 
 /// The Compose invocation for what `addressed` names.
@@ -252,6 +265,7 @@ pub(crate) async fn asked(
     let reached = crate::plugin::answering(
         std::slice::from_ref(installed),
         crate::settings::names_a_domain(ctx),
+        &crate::seed::run::owning::unpublished(ctx, std::slice::from_ref(installed)),
     );
     let asking = manifest
         .proofs

@@ -43,6 +43,7 @@ mod fronting;
 mod granting;
 mod held;
 mod installing;
+mod intaking;
 mod joining;
 mod leaving;
 mod minting;
@@ -107,6 +108,7 @@ pub fn refusals(manifest: &Manifest, occupied: &[&str]) -> Vec<Violation> {
     evidence::varying(manifest, &mut found);
     evidence::heading(manifest, &mut found);
     evidence::looking(manifest, &mut found);
+    intaking::unreached(manifest, &mut found);
     program::asked(manifest, &mut found);
     failing::declared(manifest, &mut found);
     requiring(manifest, &mut found);

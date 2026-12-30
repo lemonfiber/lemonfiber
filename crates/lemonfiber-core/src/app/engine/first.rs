@@ -15,6 +15,7 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::seed::run::owning;
+use crate::seed::{State, Wiring};
 use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
@@ -53,9 +54,12 @@ pub(crate) async fn halting(
     before: &Containers,
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
-    let mut opened = Box::pin(owning::shut(ctx, &|part| before.installed(part))).await;
+    let mut opened = crate::app::plugins::cut_off::said(ctx).await;
+    opened.extend(Box::pin(owning::shut(ctx, &|part| before.installed(part))).await);
     let unopened = owning::unopened_now(ctx);
-    let (mut first, halted) = judged(ctx, before, addressed).await;
+    let mut addressed = addressed.to_vec();
+    addressed.extend(uncoded(ctx, before));
+    let (mut first, halted) = judged(ctx, before, &addressed).await;
     opened.append(&mut first.opened);
     first.opened = owning::joined(opened, Box::pin(owning::settled(ctx, &unopened)).await);
     first.unowned = owning::unowned_here(ctx, owning::Asking::BesideTheClaimed).await;
@@ -73,6 +77,43 @@ pub(crate) async fn answered(ctx: &Ctx, before: &Containers, mut first: FirstSta
     first.opened = owning::joined(owning::joined(first.opened, closed), opened);
     first.unowned = owning::unowned_here(ctx, owning::Asking::BesideTheClaimed).await;
     first
+}
+
+/// Each service held back until the code its part is claimed with is entered that `before`, or
+/// the engine now, may hold running all the same: judged with what a start addressed, so none
+/// runs on unclaimed.
+fn uncoded(ctx: &Ctx, before: &Containers) -> Vec<String> {
+    crate::settings::run::uncoded(ctx)
+        .into_iter()
+        .filter(|service| !before.installed(service) && (before.unread() || before.live(service)))
+        .collect()
+}
+
+/// Each part that runs while the code its claim takes is still waited for, judged as a start
+/// judges one it addressed: claimed, where the operator enters the code or its adapter says
+/// somebody holds it, or stopped again; how each stands.
+pub(crate) async fn uncoded_judged(ctx: &Ctx) -> Vec<Wiring> {
+    let now = Containers::read(ctx).await;
+    let running = uncoded(ctx, &now);
+    if ctx.dry_run || running.is_empty() {
+        return Vec::new();
+    }
+    let (first, _) = Box::pin(judged(ctx, &now, &running)).await;
+    let unstopped = first.unstopped;
+    let unclaimed = first.unclaimed.into_iter().map(|one| {
+        let left = unstopped.iter().find(|left| left.service == one.service);
+        let detail = left.map_or_else(
+            || format!("{}, so lemonfiber stopped it again", one.why),
+            |left| {
+                format!(
+                    "{}, and stopping it again failed: {}",
+                    one.why, left.because
+                )
+            },
+        );
+        Wiring::settled(format!("{} claimed", one.service), State::Failed { detail })
+    });
+    first.claimed.into_iter().chain(unclaimed).collect()
 }
 
 /// What [`halting`] came to, before anything is withheld from it.
@@ -398,16 +439,27 @@ fn accompanying(ctx: &Ctx, parts: &[String]) -> Vec<String> {
 /// Why not, where the engine cannot say what runs, or would not stop them.
 async fn halted_alone(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String> {
     let alone = accompanying(ctx, parts);
-    let ids = Containers::listed(ctx).await?.live_ids(&alone);
+    stopped_alone(ctx, &alone).await?;
+    Ok(alone)
+}
+
+/// `alone` stopped by the engine's id of each one's container, without the project lemonfiber
+/// writes, where the engine holds one of them running.
+///
+/// # Errors
+///
+/// Why not, where the engine cannot say what runs, or would not stop them.
+pub(crate) async fn stopped_alone(ctx: &Ctx, alone: &[String]) -> Result<(), String> {
+    let ids = Containers::listed(ctx).await?.live_ids(alone);
     if ids.is_empty() {
-        return Ok(alone);
+        return Ok(());
     }
     let mut command = ctx.settings.docker.command();
     command.push("stop".to_owned());
     command.extend(ids);
     let answered = stopping(ctx, &command).await;
-    super::halted::after(ctx, &Action::Stop(alone.clone()), &alone).await;
-    answered.map(|()| alone)
+    super::halted::after(ctx, &Action::Stop(alone.to_vec()), alone).await;
+    answered
 }
 
 /// Nothing where `command` ran and stopped what it names, or why not.

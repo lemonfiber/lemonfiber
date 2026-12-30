@@ -252,6 +252,7 @@ async fn came_to(
     let reached = crate::plugin::answering(
         std::slice::from_ref(one),
         crate::settings::names_a_domain(ctx),
+        &crate::seed::run::owning::unpublished(ctx, std::slice::from_ref(one)),
     );
     let asked = (&request.request, &request.expect);
     match reached.get(&placed.service) {

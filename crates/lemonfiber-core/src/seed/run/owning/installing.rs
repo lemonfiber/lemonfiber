@@ -72,6 +72,10 @@ async fn installed_claim(
         Ok(false) => Installing::Unentered(coded.unentered(placed.called())),
         Ok(true) => {
             let owner = claimed(reaching).await;
+            if matches!(owner, Ok(Owner::Ours)) {
+                let part = installed.upstream_of(placed).unwrap_or(placed);
+                recording::claimed_now(ctx, (&part.service, installed.installed_at));
+            }
             Installing::Answered(match owner.as_ref().map(|_| coded.removed(ctx)) {
                 Ok(Err(detail)) => Err(unkept(detail)),
                 _ => owner,

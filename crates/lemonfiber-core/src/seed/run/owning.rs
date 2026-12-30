@@ -49,12 +49,14 @@ pub(crate) use installing::{claimed_as_installed, Installing};
 pub(crate) use opening::came_to;
 pub(crate) use opening::{
     followed, joined, recorded_held, requests_closed, settled, shut, shut_among, unopened,
-    unopened_here, unopened_now,
+    unopened_here, unopened_now, unpublished,
 };
+pub(crate) use recording::{
+    carried_back, claimed_under, forgotten, held_by_somebody, ours, unvouched,
+};
+use recording::{claimed_now, record_elsewhere, record_not_ours, record_ours};
 #[cfg(test)]
-pub(crate) use recording::UNDER;
-pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouched};
-use recording::{record_not_ours, record_ours};
+pub(crate) use recording::{ELSEWHERE, UNDER};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};
@@ -245,6 +247,10 @@ async fn one(
     } else if recorded && certain {
         record_not_ours(baseline, id, at);
     }
+    let theirs = matches!(wiring.state, State::Refused { .. });
+    if certain && !ctx.dry_run {
+        record_elsewhere(baseline, id, theirs, at);
+    }
     let beside = own.into_inner().map(|shut| shut.held).unwrap_or_default();
     (wiring, certain, beside)
 }
@@ -386,14 +392,14 @@ async fn claimed_with(
             };
             let state = stopped_or(reaching, &reason, skipped).await;
             let mut wiring = Wiring::settled(connection(name), state);
-            wiring.escalate(
-                opened(name),
-                "run lemonfiber seed at a keyboard with the code at hand".to_owned(),
-            );
+            wiring.escalate(opened(name), coded.entering());
             return wiring;
         }
         Ok(true) => {
             let (taken, owner) = claimed_answering(reaching).await;
+            if matches!(owner, Ok(Owner::Ours)) {
+                claimed_now(ctx, (&claimable.part.id, claimable.speaker.installed_at));
+            }
             match (taken || owner.is_ok()).then(|| coded.removed(ctx)) {
                 Some(Err(detail)) => State::Failed { detail },
                 _ => answered(claimable, owner),

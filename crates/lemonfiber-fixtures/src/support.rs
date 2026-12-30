@@ -5,11 +5,13 @@
 //! `lemonfiber-core`, where being private to the crate meant its integration tests could
 //! not see them.
 
+mod created;
 mod reporting;
 mod running;
 mod slowed;
 mod switched;
 
+pub use created::{Created, One};
 pub use reporting::{Question, Reporting, Tunnel};
 pub use running::{refused, spoke, Keyed, Recording, Scripted, Sequenced};
 pub use slowed::Slowed;

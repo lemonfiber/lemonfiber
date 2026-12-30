@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::Manifest;
 
+use super::codes::Codes;
 use super::recorded::Recorded;
 use crate::app::Ctx;
 use crate::config::paths::SECRETS_FILES;
@@ -19,6 +20,7 @@ pub(crate) struct Resolved {
     owner: Option<(u32, u32)>,
     moved: Vec<crate::model::MovedReport>,
     unopened: BTreeSet<String>,
+    codes: Codes,
     name: String,
     pass: Option<String>,
     host: Vec<std::net::IpAddr>,
@@ -65,6 +67,7 @@ impl Resolved {
             .unwrap_or_default();
         Self {
             unopened,
+            codes: Codes::of(ctx, installed),
             render_group: crate::app::project::render_group(ctx),
             owner: crate::app::project::directory(ctx)
                 .as_deref()
@@ -216,7 +219,8 @@ impl Resolved {
             nftables: self.nftables,
             coming: self.coming.as_ref(),
             held: &|name| {
-                self.entering.as_deref() == Some(name) || self.recorded.holds_secret(name)
+                self.entering.as_deref() == Some(name)
+                    || self.codes.held(name, || self.recorded.holds_secret(name))
             },
             owner: self.owner,
             machine: self.machine.as_deref(),

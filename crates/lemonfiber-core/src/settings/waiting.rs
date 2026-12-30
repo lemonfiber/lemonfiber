@@ -19,6 +19,9 @@ pub(crate) struct Read<'a> {
     pub(crate) why: &'a str,
     /// Whether only the operator holds it and the service needs it to start.
     pub(crate) needed_to_start: bool,
+    /// Whether it is a code the service is claimed with, or hands on to claim the one it
+    /// fronts with, which runs only once the operator has entered it.
+    pub(crate) code: bool,
     /// The values of other settings under which it is asked for.
     pub(crate) needs: &'a choices::Needs,
 }
@@ -46,6 +49,7 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
                 name: super::named(container.namespace, &secret.id),
                 why: &secret.why,
                 needed_to_start: secret.needed_to_start(),
+                code: false,
                 needs: &secret.needs,
             })
             .collect::<Vec<_>>();
@@ -57,6 +61,7 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
     });
     let plugins = installed.iter().flat_map(|one| {
         one.services.iter().map(move |placed| {
+            let codes = one.codes(placed);
             let secrets = one
                 .declared
                 .secrets
@@ -64,11 +69,13 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
                 .filter(|secret| {
                     reads(&placed.fields.env, &secret.id)
                         || placed.upstream.values().any(|handed| *handed == secret.id)
+                        || codes.contains(&secret.id)
                 })
                 .map(|secret| Read {
                     name: super::named(&one.plugin, &secret.id),
                     why: &secret.why,
                     needed_to_start: secret.needed_to_start,
+                    code: codes.contains(&secret.id),
                     needs: &secret.needs,
                 })
                 .collect::<Vec<_>>();
@@ -84,7 +91,8 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
 
 /// Every service `manifest` and `installed` hold that waits for something, each with
 /// what it waits for, where `recorded` says what each setting holds and `held` whether a
-/// secret, by its name in the secret store, holds a value.
+/// secret, by its name in the secret store, holds a value, or, where it is a code a part is
+/// claimed with, whether nothing waits for it.
 pub(crate) fn waiting(
     manifest: &Manifest,
     installed: &[Installed],
@@ -144,10 +152,13 @@ fn wanted(
         secrets
             .iter()
             .filter(|secret| {
-                secret.needed_to_start && choices::met(secret.needs, &holds) && !held(&secret.name)
+                (secret.needed_to_start || secret.code)
+                    && choices::met(secret.needs, &holds)
+                    && !held(&secret.name)
             })
             .map(|secret| Wanted::Secret {
                 secret: secret.name.clone(),
+                shown: secret.code.then(|| secret.why.to_owned()),
             }),
     );
     wants

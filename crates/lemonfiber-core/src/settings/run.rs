@@ -5,6 +5,7 @@ use crate::model::SettingsReport;
 use crate::plugin::{Holding, Installed};
 
 use super::changing::{self, Asked};
+use super::codes::Codes;
 use super::{restarting, Resolved};
 
 pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box<Problem>> {
@@ -122,9 +123,35 @@ pub(crate) fn holdable(
     installed: &[Installed],
 ) -> Vec<String> {
     let topology = crate::app::project::placed_on(ctx, manifest, installed);
-    super::held_back(manifest, installed, &|_| None, &|_| false, &topology)
-        .into_iter()
-        .map(|held| held.service)
+    let codes = Codes::of(ctx, installed);
+    super::held_back(
+        manifest,
+        installed,
+        &|_| None,
+        &|name| codes.settled(name),
+        &topology,
+    )
+    .into_iter()
+    .map(|held| held.service)
+    .collect()
+}
+
+/// Each service of what is installed that waits for the code its part is claimed with; none
+/// where what is installed cannot be read.
+pub(crate) fn uncoded(ctx: &Ctx) -> Vec<String> {
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let codes = Codes::of(ctx, register.installed());
+    let awaited = |one: &Installed, placed: &crate::plugin::Placed| {
+        one.codes(placed)
+            .iter()
+            .any(|code| !codes.held(&super::named(&one.plugin, code), || true))
+    };
+    register
+        .installed()
+        .iter()
+        .flat_map(|one| one.services.iter().map(move |placed| (one, placed)))
+        .filter(|(one, placed)| awaited(one, placed))
+        .map(|(_, placed)| placed.service.clone())
         .collect()
 }
 
@@ -175,13 +202,11 @@ fn held_back_once(
         crate::app::project::pinned(ctx).is_some(),
         &setting,
     );
-    super::held_back(
-        manifest,
-        installed,
-        &setting,
-        &|name| entered == Some(name) || stores.secrets.value(name).is_some(),
-        &topology,
-    )
+    let codes = Codes::of(ctx, installed);
+    let held = |name: &str| {
+        entered == Some(name) || codes.held(name, || stores.secrets.value(name).is_some())
+    };
+    super::held_back(manifest, installed, &setting, &held, &topology)
 }
 
 pub(crate) async fn crossed(ctx: &Ctx, setting: &str) -> Vec<Propagation> {

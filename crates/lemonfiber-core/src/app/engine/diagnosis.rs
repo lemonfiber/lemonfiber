@@ -523,8 +523,11 @@ fn proxied(ctx: &Ctx, stack: &Stack) -> crate::doctor::proxying::ProxyCheck {
 /// composed once, from the record of what was installed, so a row asks the port the
 /// install published rather than a port something guessed.
 fn declared_by_plugins(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
-    let answering =
-        crate::plugin::answering(&stack.installed, crate::settings::names_a_domain(ctx));
+    let answering = crate::plugin::answering(
+        &stack.installed,
+        crate::settings::names_a_domain(ctx),
+        &crate::seed::run::owning::unpublished(ctx, &stack.installed),
+    );
     stack
         .installed
         .iter()

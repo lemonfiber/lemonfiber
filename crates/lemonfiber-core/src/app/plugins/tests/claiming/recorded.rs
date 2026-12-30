@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use super::super::{installing, removing, source, updating};
 use super::{answering_claims, asked, baseline_of, claimed_over, claiming, CLAIM};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
+use lemonfiber_fixtures::support::{Recording, Reporting};
 
 /// A recipe run before the install is recorded, whose one call nothing answers.
 const PREPARING: &str = r#"
@@ -476,4 +478,103 @@ mod unwritable {
         let register = crate::app::plugins::read(&ctx);
         assert!(register.is_ok_and(|held| held.installed().is_empty()));
     }
+}
+
+/// The claiming plugin whose claim takes a code, installed at `name` with no code given, and its
+/// part running all the same behind an adapter answering `owner`.
+async fn running_uncoded(name: &str, owner: &str) -> (crate::app::Ctx, Arc<Recording>) {
+    let http = answering_claims(&["", owner], "ours", 200);
+    let mut ctx = claimed_over(name, &http);
+    let installed = installing(&ctx, &source(name, &super::coded())).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    assert_eq!(asked(&http, CLAIM), 0, "nothing ran to be claimed");
+    ctx.seams.http = answering_claims(&[owner], "ours", 200) as Arc<dyn Http>;
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(
+            &["komga", "komga-adapter"],
+            Lifecycle::Running,
+            Health::Healthy,
+        )
+        .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+    );
+    let runner = Arc::new(Recording::answering(Ok(
+        lemonfiber_fixtures::support::spoke(""),
+    )));
+    ctx.seams.runner = runner.clone();
+    (ctx, runner)
+}
+
+/// **A part that waits for its code and runs all the same is judged by the next start and the
+/// next seed**, though neither addresses it: stopped where nobody holds it, and recorded and left
+/// running where lemonfiber does.
+#[tokio::test(start_paused = true)]
+async fn a_part_that_waits_for_its_code_and_runs_is_stopped_unless_it_is_held() {
+    use crate::app::engine::first::{started, uncoded_judged};
+    for (name, owner, stops) in [
+        ("claim-uncoded-open", "open", true),
+        ("claim-uncoded-ours", "ours", false),
+    ] {
+        let (ctx, runner) = running_uncoded(name, owner).await;
+        let said = uncoded_judged(&ctx).await;
+        assert_eq!(runner.ran("stop"), stops, "{name}: {said:?}");
+        assert_eq!(
+            said.iter()
+                .any(|one| matches!(one.state, crate::seed::State::Failed { .. })),
+            stops,
+            "{name}: {said:?}"
+        );
+        assert_eq!(recorded(&ctx).as_deref() == Some("ours"), !stops, "{name}");
+
+        let (ctx, runner) = running_uncoded(&format!("{name}-start"), owner).await;
+        let before = crate::app::engine::Containers::read(&ctx).await;
+        let first = started(&ctx, &before, &[]).await;
+        assert_eq!(runner.ran("stop"), stops, "{name}: {first:?}");
+        assert_eq!(!first.unclaimed.is_empty(), stops, "{name}: {first:?}");
+        let (uncoded, register) = (
+            crate::settings::run::uncoded(&ctx),
+            crate::app::plugins::read_or_empty(&ctx),
+        );
+        assert_eq!(register.installed().len(), 1, "{name}");
+        assert_eq!(!uncoded.is_empty(), stops, "{name}: {uncoded:?}");
+    }
+}
+
+/// A part a claim still read open for want of its code is stopped, and said with where the code
+/// is shown and what enters it.
+#[tokio::test]
+async fn a_part_an_install_read_open_for_want_of_its_code_is_stopped_and_said() {
+    let (ctx, runner) = running_uncoded("claim-uncoded-read", "open").await;
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let Some(would) = register.installed().first() else {
+        unreachable!("it was installed");
+    };
+    let open = crate::plugin::Proving {
+        proof: "komga-adapter.speaks".to_owned(),
+        of: Some("komga-adapter".to_owned()),
+        came_to: Some(crate::plugin::Verdict::Open {
+            why: "nobody holds it".to_owned(),
+        }),
+        establishes: String::new(),
+        asks: String::new(),
+        why: String::new(),
+    };
+
+    let said = crate::app::plugins::uncoded::stopped(&ctx, would, &[open]).await;
+
+    assert!(runner.ran("stop"));
+    let [one] = said.as_slice() else {
+        unreachable!("one part is said: {said:?}");
+    };
+    assert!(
+        one.step.contains("stopped until its code is entered"),
+        "{one:?}"
+    );
+    assert!(
+        one.remedy.action.contains("The code the account shows"),
+        "{one:?}"
+    );
+    assert_eq!(
+        one.remedy.detail.as_deref(),
+        Some("lemonfiber settings secret komga:claim-code")
+    );
 }

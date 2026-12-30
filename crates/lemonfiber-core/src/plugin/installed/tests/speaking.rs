@@ -42,12 +42,12 @@ fn a_proxy_answers_at_its_own_port_only_under_a_recorded_domain() {
         installed[0].proxy().map(|one| one.service.as_str()),
         Some("caddy")
     );
-    let named = crate::plugin::answering(&installed, true);
+    let named = crate::plugin::answering(&installed, true, &std::collections::BTreeSet::new());
     assert_eq!(
         named.get("caddy").map(String::as_str),
         Some("http://127.0.0.1:80")
     );
-    let unnamed = crate::plugin::answering(&installed, false);
+    let unnamed = crate::plugin::answering(&installed, false, &std::collections::BTreeSet::new());
     assert_eq!(unnamed.get("caddy"), None);
     assert_eq!(
         unnamed.get("caddy-adapter").map(String::as_str),
@@ -68,8 +68,11 @@ fn a_plugin_bringing_no_proxy_answers_alike_without_a_domain() {
     )];
     assert_eq!(installed[0].proxy(), None);
     assert_eq!(
-        crate::plugin::answering(&installed, false),
-        crate::plugin::answering(&installed, true)
+        crate::plugin::answering(&installed, false, &std::collections::BTreeSet::new(),),
+        crate::plugin::answering(&installed, true, &std::collections::BTreeSet::new(),)
     );
-    assert_eq!(crate::plugin::answering(&installed, false).len(), 1);
+    assert_eq!(
+        crate::plugin::answering(&installed, false, &std::collections::BTreeSet::new(),).len(),
+        1
+    );
 }

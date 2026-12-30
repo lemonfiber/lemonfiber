@@ -40,6 +40,7 @@ fn wanting() -> Vec<crate::model::Waiting> {
         service: "reader".to_owned(),
         wants: vec![crate::model::Wanted::Secret {
             secret: "reader:key".to_owned(),
+            shown: None,
         }],
     }]
 }

@@ -23,8 +23,8 @@ use super::offering::{self, Consent};
 use super::twice::already;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{
-    kept_at, proving, refused, standing, uninstalled, unreadable_source, unrecordable, verifying,
-    writing,
+    cut_off, kept_at, proving, refused, standing, uninstalled, unreadable_source, unrecordable,
+    verifying, writing,
 };
 
 /// What the stack's own checks make of `would` once its proofs held: the reading taken
@@ -60,12 +60,20 @@ fn owing(
 /// Refuse installing `would` into `stack` where a directory it mounts is reached through a
 /// link, and otherwise forget every record naming no install that lemonfiber holds one of
 /// its services, none being made by this install, or refuse where that cannot be written.
-/// Then keep its record as `stamp`'s until the register holds it.
-fn cleared(ctx: &Ctx, would: &Installed, stack: &Path, stamp: Instant) -> Result<(), Box<Problem>> {
+/// Then keep its record as `stamp`'s until the register holds it, and hold the lock that says
+/// this install runs for as long as what is answered lives.
+async fn cleared(
+    ctx: &Ctx,
+    would: &Installed,
+    stack: &Path,
+    stamp: Instant,
+) -> Result<cut_off::Running, Box<Problem>> {
+    let running = cut_off::running(ctx, &would.plugin).await?;
     writing::unlinked(ctx, would, stack)?;
     crate::seed::run::owning::unvouched(ctx, would)
         .map_err(|failure| Box::new(failure.problem()))?;
-    writing::begun(ctx, would, stamp)
+    writing::begun(ctx, would, stamp)?;
+    Ok(running)
 }
 
 /// Settle what installing this source decides, write the plugin's wiring, and record
@@ -175,7 +183,7 @@ pub(super) async fn install(
         super::planned::fenced(ctx, &would, &asked)?;
         asked.let_go(ctx);
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-        cleared(ctx, &would, stack, stamp)?;
+        let _running = cleared(ctx, &would, stack, stamp).await?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
@@ -207,23 +215,12 @@ pub(super) async fn install(
             // recipe that does not hold puts back an install nothing has recorded.
             let coming = Following::of(&read.manifest, &would, &stack_manifest, stack, stamp);
             let ran = followed(ctx, &coming, consent).await?;
-            // Answered for here rather than passed on. The record writer is shared and
-            // says *your settings could not be saved, your existing settings are
-            // untouched* — which after the lines above is false twice over: the file
-            // is not the settings, and the machine has been written to.
-            //
-            // And it goes back, rather than being left for somebody to find. The
-            // proofs held, so the only thing between here and an install is the one
-            // file that could not be written — and a plugin whose container is up
-            // with nothing recording it is the state this verb exists to not leave.
-            if let Err(why) = registered(ctx, &after, &would) {
-                let back = uninstalled(ctx, &would, stack, stamp).await;
-                return Err(Box::new(unrecordable(&would.plugin, *why, &back)));
-            }
+            let kept = (&after, stated.as_slice());
+            let uncoded = registered(ctx, kept, &would, (stack, stamp)).await?;
             recorded = true;
             super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
             let manifests = (&read.manifest, &stack_manifest);
-            took = took_up(ctx, manifests, &would, (stack, path), ran).await?;
+            took = took_up(ctx, manifests, &would, (stack, path), (ran, uncoded)).await?;
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }
@@ -265,11 +262,24 @@ pub(super) async fn install(
 }
 
 /// Keep `after`, which holds `would`, as the record, and nothing more of what its install kept
-/// until then.
-fn registered(ctx: &Ctx, after: &Register, would: &Installed) -> Result<(), Box<Problem>> {
-    super::super::record::keep(kept_at(ctx).as_deref(), after)?;
+/// until then; and stop each part one of `proofs` read open for want of its code, said.
+///
+/// # Errors
+///
+/// Where the record could not be written, the install put back first: a plugin whose
+/// container is up with nothing recording it is what an install never leaves.
+async fn registered(
+    ctx: &Ctx,
+    (after, proofs): (&Register, &[crate::plugin::Proving]),
+    would: &Installed,
+    (stack, stamp): (&Path, Instant),
+) -> Result<Vec<crate::model::Unsettled>, Box<Problem>> {
+    if let Err(why) = super::super::record::keep(kept_at(ctx).as_deref(), after) {
+        let back = uninstalled(ctx, would, stack, stamp).await;
+        return Err(Box::new(unrecordable(&would.plugin, *why, &back)));
+    }
     crate::settings::before::discarded(ctx, would);
-    Ok(())
+    Ok(super::uncoded::stopped(ctx, would, proofs).await)
 }
 
 /// What installing `would` beside `held` does to the wiring, and what it starts again.

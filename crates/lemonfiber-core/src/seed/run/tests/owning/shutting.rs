@@ -2,16 +2,13 @@
 //! whose proxy serves the table it was handed: no port and no name is left to it, whatever left
 //! one, and what is said of it says so.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
-use lemonfiber_ports::docker::{
-    Container, Engine, ExecOutput, Failure as EngineFailure, LogLine, LogQuery, Stats, ENTRY_LABEL,
-};
+use lemonfiber_fixtures::support::{spoke, Created, One, Recording};
+use lemonfiber_ports::docker::ENTRY_LABEL;
 use serde_norway::Value as Yaml;
-use tokio::sync::mpsc::Receiver;
 
 use super::super::fronting::{the_proxy, APPLY, ROUTING};
 use super::*;
@@ -19,7 +16,7 @@ use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::model::{FirstStart, Ownerless};
 use crate::ports::http::{Request, Response};
-use crate::ports::service::{Route, Routing, Tls};
+use crate::ports::service::{Routing, Tls};
 use crate::seed::run::owning::{
     settled, shut, unopened_now, unowned_here, unrestoring, Asking, FIELD,
 };
@@ -33,53 +30,39 @@ const PROXY: &str = "proxy";
 /// The port the household reaches the part at.
 const PORT: u16 = 5055;
 
-/// What the project publishes of one service, with the entry it is created from.
-struct Created {
-    service: String,
-    entry: Option<String>,
-    published: Vec<(String, u16, u16)>,
-}
+/// The adapter in front of the part.
+const ADAPTER: &str = "asker-adapter";
 
-/// An engine running each service as the project said when it was last brought up.
-struct Running {
-    project: PathBuf,
-    created: Mutex<Vec<Created>>,
-}
-
-impl Running {
-    /// Create every service again from the project as it is written now.
-    fn recreate(&self) {
-        let read = |file: &str| -> Yaml {
-            let text = std::fs::read_to_string(self.project.join(file)).unwrap_or_default();
-            serde_norway::from_str(&text).unwrap_or_default()
-        };
-        let (project, labels) = (read(crate::project::FILE), read(crate::project::LABELS));
-        let of = |document: &Yaml, service: &str, key: &str| {
-            document
-                .get("services")
-                .and_then(|services| services.get(service))
-                .and_then(|entry| entry.get(key))
-                .cloned()
-                .unwrap_or_default()
-        };
-        let created = [PART, PROXY].map(|service| Created {
-            service: service.to_owned(),
-            entry: of(&labels, service, "labels")
-                .get(ENTRY_LABEL)
-                .and_then(Yaml::as_str)
-                .map(str::to_owned),
-            published: of(&project, service, "ports")
-                .as_sequence()
-                .into_iter()
-                .flatten()
-                .filter_map(Yaml::as_str)
-                .filter_map(published)
-                .collect(),
-        });
-        if let Ok(mut held) = self.created.lock() {
-            *held = created.into();
-        }
-    }
+/// Create on `engine` every service again from the project at `project` as it is written now.
+fn recreate(engine: &Created, project: &Path) {
+    let read = |file: &str| -> Yaml {
+        let text = std::fs::read_to_string(project.join(file)).unwrap_or_default();
+        serde_norway::from_str(&text).unwrap_or_default()
+    };
+    let (written, labels) = (read(crate::project::FILE), read(crate::project::LABELS));
+    let of = |document: &Yaml, service: &str, key: &str| {
+        document
+            .get("services")
+            .and_then(|services| services.get(service))
+            .and_then(|entry| entry.get(key))
+            .cloned()
+            .unwrap_or_default()
+    };
+    let services = [PART, ADAPTER, PROXY].map(|service| One {
+        service: service.to_owned(),
+        entry: of(&labels, service, "labels")
+            .get(ENTRY_LABEL)
+            .and_then(Yaml::as_str)
+            .map(str::to_owned),
+        published: of(&written, service, "ports")
+            .as_sequence()
+            .into_iter()
+            .flatten()
+            .filter_map(Yaml::as_str)
+            .filter_map(published)
+            .collect(),
+    });
+    engine.create(services.into());
 }
 
 /// A published port as the project writes it, its host's the container's where it names none.
@@ -90,45 +73,14 @@ fn published(written: &str) -> Option<(String, u16, u16)> {
     Some((parts.next()?.to_owned(), host, inside))
 }
 
-#[async_trait::async_trait]
-impl Engine for Running {
-    async fn list(&self, project: &str) -> Result<Vec<Container>, EngineFailure> {
-        let mut engine = Reporting::holding(&[], Lifecycle::Running, Health::Healthy);
-        if let Ok(created) = self.created.lock() {
-            for one in created.iter() {
-                let ports: Vec<(&str, &str, u16, u16)> = one
-                    .published
-                    .iter()
-                    .map(|(address, host, inside)| {
-                        (one.service.as_str(), address.as_str(), *host, *inside)
-                    })
-                    .collect();
-                engine = engine.alongside(
-                    Reporting::holding(&[&one.service], Lifecycle::Running, Health::Healthy)
-                        .forwarding(&ports)
-                        .labelled(&one.service, one.entry.as_deref(), &[]),
-                );
-            }
-        }
-        engine.list(project).await
-    }
-
-    async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, EngineFailure> {
-        Reporting::absent().exec(container, argv).await
-    }
-
-    async fn stats(&self, project: &str) -> Result<Receiver<(String, Stats)>, EngineFailure> {
-        Reporting::absent().stats(project).await
-    }
-
-    async fn logs(
-        &self,
-        project: &str,
-        services: &[String],
-        query: LogQuery,
-    ) -> Result<Receiver<LogLine>, EngineFailure> {
-        Reporting::absent().logs(project, services, query).await
-    }
+/// Whether `engine` publishes the part at its port on an interface `among` holds.
+fn answers(engine: &Created, among: impl Fn(&str) -> bool) -> bool {
+    engine
+        .running()
+        .iter()
+        .filter(|one| one.service == PART)
+        .flat_map(|one| &one.published)
+        .any(|(address, host, _)| *host == PORT && among(address))
 }
 
 /// How the proxy and the part answer.
@@ -165,19 +117,13 @@ fn make<T>(held: &Mutex<T>, value: T) {
 struct Machine {
     _project: lemonfiber_fixtures::scratch::Scratch,
     ctx: Ctx,
-    engine: Arc<Running>,
+    engine: Arc<Created>,
     answering: Arc<Answering>,
 }
 
 /// Whether the household reaches the part on `engine` and by the table `answering` serves.
-fn reached(engine: &Running, answering: &Answering) -> (bool, bool) {
-    let at_its_port = engine.created.lock().is_ok_and(|created| {
-        created
-            .iter()
-            .filter(|one| one.service == PART)
-            .flat_map(|one| &one.published)
-            .any(|(address, host, _)| *host == PORT && !address.starts_with("127."))
-    });
+fn reached(engine: &Created, answering: &Answering) -> (bool, bool) {
+    let at_its_port = answers(engine, |address| !address.starts_with("127."));
     let by_its_name = answering
         .table
         .lock()
@@ -186,7 +132,7 @@ fn reached(engine: &Running, answering: &Answering) -> (bool, bool) {
 }
 
 /// What the proxy or the part answers `request`.
-fn answered(engine: &Running, answering: &Answering, request: &Request) -> (u16, String) {
+fn answered(engine: &Created, answering: &Answering, request: &Request) -> (u16, String) {
     let who = |owned: bool| if owned { "\"ours\"" } else { "\"open\"" }.to_owned();
     let url = request.url.as_str();
     let to_the_proxy = url.ends_with(ROUTING) || url.ends_with(APPLY);
@@ -251,9 +197,9 @@ impl Machine {
     /// lemonfiber and open to the household.
     async fn open(name: &str, (capability, speaks): (&str, &str)) -> Self {
         let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("shutting-{name}"));
-        let mut ctx = contracted_ctx(&project, PART, true, Fake::silent());
+        let mut ctx = contracted_ctx(&project, ADAPTER, true, Fake::silent());
         let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-        for service in [PART, PROXY] {
+        for service in [ADAPTER, PROXY] {
             let key = crate::plugin::key_file(&stack, service);
             assert!(std::fs::create_dir_all(key.parent().unwrap_or(&stack)).is_ok());
             assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
@@ -264,25 +210,25 @@ impl Machine {
             "proxy.front=proxy",
         )
         .is_ok());
-        let mut part = contracted("asking", PART, capability);
-        for placed in &mut part.services {
-            placed.speaks = vec![speaks.to_owned()];
-            placed.reached = Some(crate::plugin::Reached::Household {
-                port: PORT,
-                hostname: "asks".to_owned(),
-                group: None,
-            });
+        let mut part = contracted("asking", ADAPTER, capability);
+        for adapter in &mut part.services {
+            adapter.speaks = vec![speaks.to_owned()];
+            adapter.fronts = Some(PART.to_owned());
         }
+        let mut fronted = crate::test_support::a_placed(PART, &[], Some(PORT));
+        fronted.reached = Some(crate::plugin::Reached::Household {
+            port: PORT,
+            hostname: "asks".to_owned(),
+            group: None,
+        });
+        part.services.insert(0, fronted);
         let mut register = crate::plugin::Register::empty();
         for one in [the_proxy(true), part] {
             assert!(register.record(one).is_ok());
         }
         let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
         assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
-        let engine = Arc::new(Running {
-            project: stack,
-            created: Mutex::new(Vec::new()),
-        });
+        let engine = Arc::new(Created::default());
         let answering = Arc::new(Answering {
             table: Mutex::new(Routing {
                 tls: Tls::Automatic,
@@ -309,7 +255,7 @@ impl Machine {
         });
         let runs = Arc::clone(&engine);
         ctx.seams.runner =
-            Arc::new(Recording::answering(Ok(spoke(""))).on("up", move || runs.recreate()));
+            Arc::new(Recording::answering(Ok(spoke(""))).on("up", move || recreate(&runs, &stack)));
         ctx.seams.engine = engine.clone();
         let machine = Self {
             _project: project,
@@ -341,7 +287,7 @@ impl Machine {
 
     /// Every service brought up on the project as a start writes it, and nothing more.
     async fn up(&self) {
-        let services = [PART, PROXY].map(str::to_owned);
+        let services = [PART, ADAPTER, PROXY].map(str::to_owned);
         let brought = crate::settings::restarting::brought_up(&self.ctx, &services, &[]).await;
         assert!(brought.is_ok(), "{brought:?}");
     }
@@ -359,14 +305,7 @@ impl Machine {
 
     /// Whether the part is published at its port on this machine.
     fn answers_here(&self) -> bool {
-        let created = self.engine.created.lock();
-        created.is_ok_and(|created| {
-            created
-                .iter()
-                .filter(|one| one.service == PART)
-                .flat_map(|one| &one.published)
-                .any(|(address, host, _)| *host == PORT && address.starts_with("127."))
-        })
+        answers(&self.engine, |address| address.starts_with("127."))
     }
 
     /// How the part is said to stand.
@@ -397,7 +336,10 @@ async fn a_part_that_lost_its_owner_has_no_port_and_no_name_until_it_has_one_aga
     let closed = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
-    assert!(machine.answers_here(), "this machine still asks it");
+    assert!(
+        !machine.answers_here(),
+        "nothing here asks it before its owner exists"
+    );
     assert_eq!(turned(&closed, "closed to"), [&State::Wired]);
     assert_eq!(machine.stands().await, Some(Ownerless::Closed));
 
@@ -483,9 +425,7 @@ async fn a_name_nobody_can_say_is_gone_is_not_said_to_be_gone() {
 
     assert_eq!(machine.stands().await, Some(Ownerless::Reachable));
 
-    if let Ok(mut created) = machine.engine.created.lock() {
-        created.retain(|one| one.service != PROXY);
-    }
+    machine.engine.stop(PROXY);
     assert_eq!(machine.stands().await, Some(Ownerless::Closed));
 }
 
@@ -624,4 +564,17 @@ async fn a_part_the_household_does_not_reach_is_named_where_nobody_owns_it() {
 
     assert_eq!(machine.stands().await, Some(Ownerless::Lost));
     assert!(shut(&machine.ctx, &|_| false).await.is_empty());
+}
+
+/// **A part claimed over `owner.claim` is still asked by this machine while it is closed**, at the
+/// port an install's proofs ask it at.
+#[tokio::test(start_paused = true)]
+async fn a_closed_part_that_is_claimed_answers_this_machine_alone() {
+    let machine = Machine::open("asked-here", ("owner.claim", "owner.claim@1")).await;
+    make(&machine.answering.owned, false);
+
+    let closed = shut(&machine.ctx, &|_| false).await;
+
+    assert_eq!(machine.reached(), (false, false), "{closed:?}");
+    assert!(machine.answers_here());
 }

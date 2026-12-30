@@ -21,7 +21,8 @@ pub(super) struct TookUp {
 
 /// What a recorded install of `would`, by its own `manifest`, takes up once it holds: its runs
 /// placed and owed, its guard journalled, its source kept, its conformance cleared, the steps
-/// after it taken and its claim recipes run after those in `recipes_ran`.
+/// after it taken, each `unsettled` already said among them, and its claim recipes run after
+/// those in `recipes_ran`.
 ///
 /// # Errors
 ///
@@ -31,14 +32,14 @@ pub(super) async fn took_up(
     (manifest, stack_manifest): (&lemonfiber_plugin::Manifest, &lemonfiber_manifest::Manifest),
     would: &Installed,
     (stack, path): (&Path, &Path),
-    mut recipes_ran: Vec<Ran>,
+    (mut recipes_ran, mut unsettled): (Vec<Ran>, Vec<Unsettled>),
 ) -> Result<TookUp, Box<Problem>> {
     crate::app::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
     crate::app::scheduled::owe(ctx, std::slice::from_ref(would), None);
     crate::app::plugins::guarding::journalled(ctx, stack_manifest, would)?;
     crate::app::plugins::kept::kept(ctx, would, &crate::plugin::root(path));
     let _ = crate::app::plugins::conformance::cleared(ctx, &would.plugin);
-    let unsettled = crate::seed::run::reinstalled(ctx).await;
+    unsettled.extend(crate::seed::run::reinstalled(ctx).await);
     let awaits = crate::app::plugins::proving::waiting(ctx, stack_manifest, would, stack).await;
     recipes_ran.extend(
         crate::app::plugins::claimed::recorded(ctx, manifest, would, stack_manifest).await?,
