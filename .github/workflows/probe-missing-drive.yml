@@ -167,7 +167,7 @@ jobs:
           import os
           root = "crates/lemonfiber-core/src/"
           for path, cure, without in [
-              ('autostart.rs', 'if self.last_run.is_none() {\n            return Err(Held::NeverStarted);', 'if false {\n            return Err(Held::NeverStarted);'),
+              ('autostart.rs', 'if self.pinned.is_empty() && self.last_run.is_none() {\n            return Err(Held::NeverStarted);', 'if false {\n            return Err(Held::NeverStarted);'),
               ('app/setup/background.rs', 'crate::app::boot::dealt_with(ctx).await;', 'if false { crate::app::boot::dealt_with(ctx).await; }'),
               ('app/setup/background.rs', 'Ok(Some(job)) if !job.ours() => return job.elsewhere,', 'Ok(Some(job)) if false && !job.ours() => return job.elsewhere,'),
               ('app/engine/grounded.rs', '    if let Ok(Standing::Away(why)) = tokio::time::timeout(mounted::WITHIN, looking).await {\n        return', '    if let (true, Ok(Standing::Away(why))) = (false, tokio::time::timeout(mounted::WITHIN, looking).await) {\n        return'),
@@ -216,7 +216,7 @@ jobs:
           mkdir -p "$HOME/bin" && cp target/debug/lemonfiber "$HOME/bin/lemonfiber"
           python3 - <<'PY'
           for path, cure, without in [
-              ("autostart.rs", "if self.last_run.is_none() {\n            return Err(Held::NeverStarted);", "if false {\n            return Err(Held::NeverStarted);"),
+              ("autostart.rs", "if self.pinned.is_empty() && self.last_run.is_none() {\n            return Err(Held::NeverStarted);", "if false {\n            return Err(Held::NeverStarted);"),
               ("app/setup/background.rs", "crate::app::boot::dealt_with(ctx).await;", "if false { crate::app::boot::dealt_with(ctx).await; }"),
           ]:
               at = "crates/lemonfiber-core/src/" + path

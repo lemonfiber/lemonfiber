@@ -71,9 +71,9 @@ fn a_machine_that_never_started_anything_has_nothing_to_bring_back() {
 
     returning.pin(&["tv".to_owned()]);
     assert_eq!(
-        returning.at_boot(),
-        Err(Held::NeverStarted),
-        "pinned or not"
+        returning.at_boot().ok(),
+        Some(["tv".to_owned()].as_slice()),
+        "a form somebody pinned was asked for by name"
     );
 
     returning.pin(&[]);
