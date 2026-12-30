@@ -15,6 +15,7 @@
 //! See `.docs/architecture/module-layout.md`.
 
 pub mod acknowledged;
+pub(crate) mod administrator;
 pub(crate) mod answering;
 mod asking;
 pub mod astray;
@@ -44,6 +45,7 @@ pub(crate) mod locked_out;
 pub mod moving;
 pub mod narrowing;
 pub(crate) mod open_accounts;
+pub(crate) mod outside_contract;
 pub mod overlay;
 pub(crate) mod owed_right;
 pub mod owned;

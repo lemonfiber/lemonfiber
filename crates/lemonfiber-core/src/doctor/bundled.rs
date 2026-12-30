@@ -66,6 +66,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.move-offered",
     "services.open-accounts",
     "services.open-accounts.",
+    "services.outside-contract",
     "services.outside-fence",
     "services.owed-right",
     "services.owed-right.",

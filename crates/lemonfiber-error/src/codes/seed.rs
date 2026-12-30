@@ -16,8 +16,8 @@ codes! {
         since: "0.1.0",
         meaning: "A service rejected the credential lemonfiber holds, usually because it was \
             changed in the service's own interface.",
-        remedy: "Have lemonfiber re-read the service's credential with lemonfiber doctor \
-            --fix.",
+        remedy: "Have lemonfiber check the credentials it holds with lemonfiber doctor: it \
+            names the one that is refused, and what gives one that works.",
         household: fault,
     }
     /// Raised when a service answers with something unusable.

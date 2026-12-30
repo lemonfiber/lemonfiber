@@ -5,6 +5,7 @@
 //! and answers the refusals and lapses a test gives it.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use async_trait::async_trait;
@@ -45,6 +46,28 @@ fn refusal(
     Ok(())
 }
 
+/// What `service` answers once it took what it was handed: nothing, the once it is cut off.
+fn answered(service: &str, cut_off: &AtomicBool) -> Result<(), Failure> {
+    if cut_off.swap(false, Ordering::Relaxed) {
+        return Err(Failure::Refused {
+            service: service.to_owned(),
+            detail: "it took the call and gave no whole answer".to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// What `service` answers once it was cut off for good, where it was: nothing.
+fn vanished(service: &str, gone: &AtomicBool, cut_off: &AtomicBool) -> Result<(), Failure> {
+    if gone.load(Ordering::Relaxed) && !cut_off.load(Ordering::Relaxed) {
+        return Err(Failure::Refused {
+            service: service.to_owned(),
+            detail: "it is gone".to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// The request gate, as its plugin answers `request.gate`.
 #[derive(Default)]
 pub struct Gate {
@@ -56,6 +79,10 @@ pub struct Gate {
     record: Vec<GateEntry>,
     /// The operations it refuses.
     refused: BTreeSet<&'static str>,
+    /// Whether the next key it takes is taken and never answered.
+    cut_off: AtomicBool,
+    /// Whether it answers nothing once it was cut off.
+    gone: AtomicBool,
 }
 
 impl Gate {
@@ -86,6 +113,21 @@ impl Gate {
     #[must_use]
     pub fn refusing(mut self, operations: &[&'static str]) -> Self {
         self.refused.extend(operations);
+        self
+    }
+
+    /// The same gate, gone for good as it takes the next routes: it never says so, and
+    /// answers nothing after it.
+    #[must_use]
+    pub fn gone(self) -> Self {
+        self.gone.store(true, Ordering::Relaxed);
+        self.cut_off()
+    }
+
+    /// The same gate, cut off once: it takes the next routes and never says so.
+    #[must_use]
+    pub fn cut_off(self) -> Self {
+        self.cut_off.store(true, Ordering::Relaxed);
         self
     }
 
@@ -124,12 +166,14 @@ impl Gate {
 impl Gating for Gate {
     async fn admit(&self, routes: &[Gated]) -> Result<(), Failure> {
         refusal(GATE, &self.refused, "admit")?;
+        vanished(GATE, &self.gone, &self.cut_off)?;
         write(&self.routes, routes.to_vec());
-        Ok(())
+        answered(GATE, &self.cut_off)
     }
 
     async fn admitted(&self) -> Result<Vec<Admitted>, Failure> {
         refusal(GATE, &self.refused, "admitted")?;
+        vanished(GATE, &self.gone, &self.cut_off)?;
         Ok(self
             .fixed
             .clone()
@@ -184,6 +228,10 @@ pub struct Decline {
     page: String,
     /// The operations it refuses.
     refused: BTreeSet<&'static str>,
+    /// Whether the next key it takes is taken and never answered.
+    cut_off: AtomicBool,
+    /// Whether it answers nothing once it was cut off.
+    gone: AtomicBool,
 }
 
 impl Decline {
@@ -274,6 +322,21 @@ impl Decline {
         self
     }
 
+    /// The same service, gone for good as it takes the next key: it never says so, and
+    /// answers nothing after it.
+    #[must_use]
+    pub fn gone(self) -> Self {
+        self.gone.store(true, Ordering::Relaxed);
+        self.cut_off()
+    }
+
+    /// The same service, cut off once: it takes the next key and never says so.
+    #[must_use]
+    pub fn cut_off(self) -> Self {
+        self.cut_off.store(true, Ordering::Relaxed);
+        self
+    }
+
     /// The key it holds, the key itself, where it holds one.
     #[must_use]
     pub fn key(&self) -> Option<String> {
@@ -312,13 +375,15 @@ impl Declining for Decline {
         server: Option<ActedOn>,
     ) -> Result<(), Failure> {
         refusal(DECLINE, &self.refused, "hold")?;
+        vanished(DECLINE, &self.gone, &self.cut_off)?;
         write(&self.key, Some((key.to_owned(), pins.to_vec())));
         write(&self.server, server.or_else(|| read(&self.server)));
-        Ok(())
+        answered(DECLINE, &self.cut_off)
     }
 
     async fn held(&self) -> Result<Option<KeyHeld>, Failure> {
         refusal(DECLINE, &self.refused, "held")?;
+        vanished(DECLINE, &self.gone, &self.cut_off)?;
         Ok(read(&self.key).map(|(key, pins)| KeyHeld {
             key: sha256(self.fixed.as_deref().unwrap_or(&key)),
             pins,

@@ -332,20 +332,15 @@ async fn a_contracted_server_unanswered_over_its_contracts_is_asked_nothing() {
     assert!(http.requests().is_empty(), "{:?}", http.requests());
 }
 
-/// Recording a contracted server's administrator's password also writes it where the
-/// server's adapter reads its upstream's credential, readable by the operator alone; an
+/// A contracted server's administrator's password is written where the server's adapter
+/// reads its upstream's credential, readable by the operator alone; an
 /// adapter with no configuration on this machine, or one whose credential cannot be
 /// written, is refused.
 #[test]
 fn a_contracted_servers_password_is_handed_to_its_adapter() {
     let env = crate::test_support::env_without_password("hand-upstream");
+    let ctx = crate::test_support::a_context().build();
     let scratch = env.parent().unwrap_or(std::path::Path::new(".")).to_owned();
-    let ctx = crate::test_support::a_context()
-        .settings(crate::config::Settings {
-            env_file: Some(env.to_path_buf()),
-            ..crate::config::Settings::default()
-        })
-        .build();
     let password = crate::test_support::a_password();
     let place = |server: Option<MediaServer>, dir: &str| {
         server.map(|mut server| {
@@ -378,13 +373,13 @@ fn a_contracted_servers_password_is_handed_to_its_adapter() {
 
     let handed = contracted
         .as_ref()
-        .map(|server| server.record_password(&ctx, &password));
+        .map(|server| server.hand_upstream(&ctx, &password));
     let nowhere = unplaced
         .as_ref()
-        .map(|server| server.record_password(&ctx, &password));
+        .map(|server| server.hand_upstream(&ctx, &password));
     let unwritten = blocked
         .as_ref()
-        .map(|server| server.record_password(&ctx, &password));
+        .map(|server| server.hand_upstream(&ctx, &password));
     let upstream = scratch
         .join("contracted")
         .join(lemonfiber_contract::adapter::UPSTREAM_FILE);

@@ -28,6 +28,40 @@ impl Told {
     }
 }
 
+/// Counts the refusals of a credential it was told.
+#[derive(Default)]
+struct Refusals(std::sync::atomic::AtomicUsize);
+
+impl Witness for Refusals {
+    fn nonconforming(&self, _operation: &str, _why: &str) {}
+
+    fn credential_refused(&self, _operation: &str) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// **Only a credential the upstream refused is told as one**: neither the adapter's own key
+/// refused, nor an upstream that does not answer.
+#[tokio::test]
+async fn a_credential_the_upstream_refused_is_told_apart_from_the_adapters_own_key() {
+    let refusal = |kind: crate::wire::Kind| {
+        let body = serde_json::json!({ "type": kind, "detail": "refused" }).to_string();
+        Answer::served(kind.status(), "application/problem+json", body)
+    };
+    for (answer, told) in [
+        (refusal(crate::wire::Kind::Unauthorised), 1),
+        (refusal(crate::wire::Kind::Unavailable), 0),
+        (Answer::reply(401, ""), 0),
+        (Answer::reply(200, "7"), 0),
+    ] {
+        let refusals = Arc::new(Refusals::default());
+        let (_, client, _) = adapter(answer);
+        let client = client.witnessed_by(refusals.clone());
+        let _: Result<serde_json::Value, Failure> = asked(&client).await;
+        assert_eq!(refusals.0.load(std::sync::atomic::Ordering::Relaxed), told);
+    }
+}
+
 /// An adapter answering `answer`, and what it was told about answers outside the contract.
 fn adapter(answer: Answer) -> (Arc<Fake>, Contracted, Arc<Told>) {
     let fake = Fake::always(answer);
@@ -346,7 +380,8 @@ async fn a_call_without_the_key_carries_none_and_answers_its_status() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_answer_past_the_deadline_from_an_adapter_that_took_the_call_is_refused_and_witnessed() {
+async fn an_answer_past_the_deadline_from_an_adapter_that_took_the_call_fails_and_is_not_witnessed()
+{
     let told = Arc::new(Told::default());
     let client = Contracted::new(Fake::late(), "http://adapter:8080/", "plex-adapter", "k3y")
         .witnessed_by(told.clone());
@@ -359,7 +394,25 @@ async fn an_answer_past_the_deadline_from_an_adapter_that_took_the_call_is_refus
         "{answered:?}"
     );
     assert_eq!(started.elapsed(), DEADLINE);
-    assert_eq!(told.count(), 1);
+    assert_eq!(told.count(), 0);
+}
+
+/// An adapter cut off once it had taken the call gave no answer: the call fails saying so,
+/// and nothing is told of the adapter, whichever of its routes was asked.
+#[tokio::test]
+async fn an_adapter_cut_off_while_it_answers_fails_the_call_and_is_not_witnessed() {
+    let (_, client, told) = adapter(Answer::went_quiet("connection reset by peer"));
+
+    let answered: Result<serde_json::Value, Failure> = asked(&client).await;
+
+    assert!(
+        matches!(&answered, Err(Failure::Refused { detail, .. })
+            if detail.contains("no whole answer") && detail.contains("connection reset by peer")),
+        "{answered:?}"
+    );
+    assert!(matches!(client.about().await, Err(Failure::Refused { .. })));
+    assert!(matches!(client.ready().await, Err(Failure::Refused { .. })));
+    assert_eq!(told.count(), 0);
 }
 
 #[tokio::test]
@@ -422,7 +475,7 @@ async fn an_operation_declaring_a_longer_deadline_is_awaited_that_long() {
         Some(started.elapsed()),
         declared.map(|bounds| bounds.deadline)
     );
-    assert_eq!(told.count(), 1);
+    assert_eq!(told.count(), 0);
 }
 
 #[tokio::test]
