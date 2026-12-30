@@ -81,6 +81,10 @@ pub struct SubstitutionReport {
     /// hold the credential.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<crate::credential::Ended>,
+    /// What the choice means for inviting and for who signs in now, where the household
+    /// would watch from a media server that holds none of the accounts lemonfiber makes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_in: Option<String>,
 }
 
 /// A part a substitution was to stop or start and could not.

@@ -76,6 +76,13 @@ pub(super) fn unkeyed(ctx: &Ctx, undos: &[Undo]) -> Vec<Noted> {
         .collect()
 }
 
+/// Whether putting `undos` back starts a service.
+pub(super) fn starts(undos: &[Undo]) -> bool {
+    undos
+        .iter()
+        .any(|undo| matches!(undo.action, Action::Run { running: true, .. }))
+}
+
 /// Each of `running` carried out in the project in `stack`: the ones started or stopped, and each one that could
 /// not be, with why.
 pub(super) async fn ran(

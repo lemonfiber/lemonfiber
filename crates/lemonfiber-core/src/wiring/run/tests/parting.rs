@@ -270,6 +270,8 @@ fn the_key_of_the_renderer_a_choice_stops_is_taken_back_and_no_other() {
     let its = stopping_the_renderer("metrics.render", &["grafana", "grafana-adapter"]);
     assert!(super::super::key_taken_back(&ctx, &its).is_ok());
     assert_eq!(kept(), None);
+    assert!(std::fs::write(&record, "{").is_ok());
+    assert!(super::super::key_taken_back(&ctx, &its).is_err());
 }
 
 /// Record two renderers as what is installed on `ctx`'s machine.

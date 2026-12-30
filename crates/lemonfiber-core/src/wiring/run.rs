@@ -126,12 +126,14 @@ async fn substituting(
 
     let standing = offer(&substitution);
     let unvetted = crate::overlay::unvetted(ctx);
+    let chosen = held.recorded(&substitution.setting);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
         ctx,
         &manifest,
         (installed.installed(), installed.installed()),
-        (&held, &held.recorded(&substitution.setting)),
+        (&held, &chosen),
     );
+    let signing_in = signing_in(ctx, &manifest, &installed, &chosen);
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
@@ -145,6 +147,7 @@ async fn substituting(
         noted: crate::automations::renderer_unkeyed(ctx, &filling.capability, &filling.service)
             .into_iter()
             .collect(),
+        signing_in: signing_in.clone(),
     };
     let Some(answered) = filling.agreement.as_deref() else {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
@@ -157,7 +160,6 @@ async fn substituting(
             &standing,
         )));
     }
-    let chosen = held.recorded(&substitution.setting);
     let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
     let overwrites =
         crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
@@ -256,6 +258,19 @@ fn key_taken_back(
     let stopped: Vec<&str> = substitution.stops.iter().map(String::as_str).collect();
     crate::automations::renderer_key_taken_back(ctx, &stopped)
         .map_err(|failure| Box::new(failure.problem()))
+}
+
+/// What `chosen` would mean for who signs in and who can be invited, where it leaves the
+/// household watching from a media server that holds none of the accounts lemonfiber makes.
+fn signing_in(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &crate::plugin::Register,
+    chosen: &super::Chosen,
+) -> Option<String> {
+    let fillers = super::Fillers::of(manifest, installed.installed(), chosen, None);
+    crate::app::invite::itself::here(ctx, manifest, &fillers)
+        .map(|apart| format!("{}.", apart.said()))
 }
 
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its

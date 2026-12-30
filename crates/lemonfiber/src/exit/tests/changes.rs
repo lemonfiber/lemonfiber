@@ -253,6 +253,9 @@ fn a_guard_that_ended_is_a_report_rather_than_a_failure() {
         forms: vec!["library".to_owned()],
         reason: "the data location is no longer present".to_owned(),
         stopped: false,
+        services: Vec::new(),
+        unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     });
     assert_eq!(shown(settled(&stranded)), success());

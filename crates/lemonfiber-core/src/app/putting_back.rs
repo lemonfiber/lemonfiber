@@ -328,6 +328,10 @@ async fn carried_out(
             ..would_reverse(undos)
         });
     }
+    if running::starts(&undos) {
+        let starting = crate::stack::compose::Action::Start(Vec::new());
+        super::engine::grounded::grounded(ctx, &starting).await?;
+    }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
     let keyless = leaving::keyless(ctx, run, (at, containers))?;
     let unkeyed = (keyless.as_ref(), reading.going.is_some());

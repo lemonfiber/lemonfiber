@@ -456,7 +456,7 @@ fn with_no_proxy_in_front_or_a_register_that_will_not_read_a_browser_has_no_addr
     assert!(std::fs::write(register_of(&unread), "{").is_ok());
     assert_eq!(
         super::for_a_browser(&unread),
-        Err(Obstacle::new(NO_BROWSER_ROUTE, super::UNROUTED))
+        Err(Obstacle::new(NO_BROWSER_ROUTE, super::UNREAD))
     );
 }
 

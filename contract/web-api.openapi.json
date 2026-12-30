@@ -1004,7 +1004,7 @@
           "remedies": {
             "description": "What to do about it, most likely first.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Remedy"
             },
             "type": "array"
           },
@@ -1144,7 +1144,7 @@
           "remedies": {
             "description": "What to do about it, most likely first. An alert that says what happened\nand not what to do is a notification, which is a different and worse thing.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Remedy"
             },
             "type": "array"
           },
@@ -2798,7 +2798,7 @@
           },
           {
             "const": "unconfigured",
-            "description": "The stack has it, and a setting this machine has switched off has to be turned\nback on first.",
+            "description": "The stack has it, and this machine is not set up for it: a setting is switched off,\nor something it needs is missing.",
             "type": "string"
           },
           {
@@ -9359,6 +9359,17 @@
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "signs_in_itself": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignsInItself"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where people make their account, while the media server chosen signs them in itself\nand nobody can be invited: on the operator's reading of the whole household alone."
           }
         },
         "required": [
@@ -11331,11 +11342,16 @@
           "rehearsed": {
             "description": "Whether it only said where it would have written.",
             "type": "boolean"
+          },
+          "unreplaced": {
+            "description": "What can still be in it, as every surface says it.",
+            "type": "string"
           }
         },
         "required": [
           "path",
-          "rehearsed"
+          "rehearsed",
+          "unreplaced"
         ],
         "type": "object"
       },
@@ -24223,6 +24239,26 @@
         ],
         "description": "Who a plugin's images are named as signed by: a key or a keyless identity."
       },
+      "SignsInItself": {
+        "description": "Where people make their account, while nobody can be invited: the media server the\nhousehold watches from holds none of the accounts lemonfiber makes.",
+        "properties": {
+          "address": {
+            "description": "The address a person opens, or nothing where this machine has none they could arrive\nat.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said": {
+            "description": "Which media server it is, that people sign in there with an account made in it, and\nwhat becomes of the accounts there already are.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "said"
+        ],
+        "type": "object"
+      },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
         "properties": {
@@ -24669,7 +24705,7 @@
             "type": "array"
           },
           "switched_off": {
-            "description": "Each setting a command is refused without that is off on this machine.",
+            "description": "Each setting that is off on this machine and without which a command is refused or\na household member's browser is not woken.",
             "items": {
               "type": "string"
             },
@@ -24678,6 +24714,13 @@
           "told": {
             "description": "Whether a way to be told is configured.",
             "type": "boolean"
+          },
+          "unready": {
+            "description": "Each action this machine is not set up for, and why: read where the standing is\nasked for with it, and empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/Unready"
+            },
+            "type": "array"
           },
           "waiting": {
             "description": "Whether a phone's push endpoint is waiting to be woken.",
@@ -25866,6 +25909,13 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "signing_in": {
+            "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "substitution": {
             "$ref": "#/components/schemas/Substitution",
             "description": "The change itself, and what it would leave with nothing filling it."
@@ -26272,6 +26322,13 @@
             },
             "type": "array"
           },
+          "outside": {
+            "description": "Each service outside the forms that still mounts the lost data location, left running.",
+            "items": {
+              "$ref": "#/components/schemas/Unguarded"
+            },
+            "type": "array"
+          },
           "reason": {
             "description": "Why the watch ended: the data root vanished, or a different volume took\nits place — or, on a run that only said what a watch would do, that nothing\nwas watched at all.",
             "type": "string"
@@ -26280,9 +26337,23 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "services": {
+            "description": "Each service that ran and that the watch stopped.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stopped": {
             "description": "Whether stopping the services succeeded.",
             "type": "boolean"
+          },
+          "unstopped": {
+            "description": "Each service the watch could not stop, with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "would": {
             "anyOf": [
@@ -26300,6 +26371,9 @@
           "forms",
           "reason",
           "stopped",
+          "services",
+          "unstopped",
+          "outside",
           "rehearsed"
         ],
         "type": "object"
@@ -26756,6 +26830,10 @@
             },
             "type": "array"
           },
+          "unreplaced": {
+            "description": "What can still be in the bundle, as every surface says it before one is made and once\nit is.",
+            "type": "string"
+          },
           "window": {
             "description": "How much of the logs was taken, said as it would be said aloud.",
             "type": "string"
@@ -26764,7 +26842,8 @@
         "required": [
           "window",
           "filenames",
-          "revealed"
+          "revealed",
+          "unreplaced"
         ],
         "type": "object"
       },
@@ -27945,6 +28024,27 @@
         ],
         "type": "object"
       },
+      "Unguarded": {
+        "description": "A service a watch does not guard that still mounts the data location that was lost, so\nwhat it writes there lands where the drive was.",
+        "properties": {
+          "command": {
+            "description": "The command that stops it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "command"
+        ],
+        "type": "object"
+      },
       "Uninstall": {
         "description": "A removal, before or after it happened.",
         "properties": {
@@ -28440,6 +28540,39 @@
           "why"
         ],
         "type": "object"
+      },
+      "Unready": {
+        "description": "An action this machine is not set up for.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Unserved",
+            "description": "Which it is."
+          },
+          "said": {
+            "description": "Why, as the operator is told it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "said"
+        ],
+        "type": "object"
+      },
+      "Unserved": {
+        "description": "An action a surface offers only where the machine is set up for it.",
+        "oneOf": [
+          {
+            "const": "play",
+            "description": "Playing a title in a browser.",
+            "type": "string"
+          },
+          {
+            "const": "invite",
+            "description": "Inviting somebody.",
+            "type": "string"
+          }
+        ]
       },
       "Unsettled": {
         "description": "A step that follows an act and did not come through, while the act itself held.",
