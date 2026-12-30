@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "count": {
+      "type": [
+        "integer|null/uint"
+      ],
+      "required": false
+    },
+    "differs": {
+      "type": [
+        "ref:RestoreDiffers"
+      ],
+      "required": true
+    },
+    "kind": {
+      "type": [
+        "ref:RestoreReturnKind"
+      ],
+      "required": true
+    },
+    "names": {
+      "type": [
+        "array[ref:RestoreReturned]"
+      ],
+      "required": true
+    },
+    "outcome": {
+      "type": [
+        "ref:RestoreOutcome"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

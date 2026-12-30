@@ -341,6 +341,7 @@ async fn captured(
         .ok_or_else(|| Box::new(nowhere_to_keep()))?;
     let data_root = data_root(ctx);
 
+    crate::app::staying::removals::begun(ctx);
     let grounds = Grounds::of(ctx, &archives.paths);
     let known = known(ctx);
     let declared = rebuilt(&known);

@@ -112,7 +112,7 @@ pub(in crate::app::plugins) async fn as_it_lies(
 
 /// What an act on `installed` addresses, and what of it a start brings up but each of `held`
 /// and what is written beside it.
-pub(in crate::app::plugins) fn addressing(
+pub(in crate::app) fn addressing(
     ctx: &Ctx,
     installed: &Installed,
     held: &[String],

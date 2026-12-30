@@ -66,7 +66,7 @@ pub async fn diagnose(
 /// each service behind a fence runs behind it, which an install that starts one service
 /// leaves as it found it, whether one inside another's network still has it, what is left of
 /// services the stack no longer has, whether the services that reach the core do, whether
-/// alerts wait to be sent, and what a restore moved out of the way.
+/// alerts wait to be sent, what a restore moved out of the way, and what it still owes.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -109,6 +109,8 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(left_behind),
         Box::new(left_over),
         Box::new(crate::doctor::set_aside::SetAsideCheck::new(ctx.clone())),
+        Box::new(crate::doctor::restored::RestoredCheck::new(ctx.clone())),
+        Box::new(crate::doctor::untried::UntriedCheck::new(ctx.clone())),
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),
@@ -404,11 +406,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         crate::autostart::run::load(ctx).wanted().on_boot(),
         ctx.settings.home.clone(),
     );
-    let overlay = crate::doctor::overlay::OverlayCheck::new(
-        ctx.seams.filesystem.clone(),
-        ctx.settings.env_file.clone(),
-    )
-    .beside(crate::app::project::directory(ctx));
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
@@ -417,6 +414,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(storage),
         Box::new(vpn),
         Box::new(credentials),
+        Box::new(deferring::administrator(ctx, manifest)),
         Box::new(indexer),
         Box::new(providers),
         Box::new(guides),
@@ -444,13 +442,22 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.push(Box::new(permissions));
-    checks.push(Box::new(overlay));
+    checks.push(Box::new(overlaid(ctx)));
     checks.extend(reached_through_the_proxy(ctx, stack));
     checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
         crate::settings::answering::unread(ctx, manifest, &stack.installed),
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// What the operator's overlay adds to the project written beside it.
+fn overlaid(ctx: &Ctx) -> crate::doctor::overlay::OverlayCheck {
+    crate::doctor::overlay::OverlayCheck::new(
+        ctx.seams.filesystem.clone(),
+        ctx.settings.env_file.clone(),
+    )
+    .beside(crate::app::project::directory(ctx))
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring

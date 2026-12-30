@@ -66,6 +66,7 @@ fn asked(states: &[Option<State>]) -> Panel<HouseholdReport> {
         filtering: None,
         policy: None,
         allows: None,
+        restored: None,
     })
 }
 
@@ -143,6 +144,7 @@ fn a_request_service_that_was_not_read_says_so_rather_than_looking_empty() {
         filtering: None,
         policy: None,
         allows: None,
+        restored: None,
     });
     let said = said(&household(&unread, WIDE));
 

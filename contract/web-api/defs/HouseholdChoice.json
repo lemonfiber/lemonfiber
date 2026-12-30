@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What choosing for the accounts a restore brought back comes to, or came to.",
+  "type": "object",
+  "properties": {
+    "choice": {
+      "description": "What is chosen.",
+      "$ref": "RestoreChoice.json"
+    },
+    "done": {
+      "description": "Whether that is done. Until its offer is answered nothing is.",
+      "type": "boolean"
+    },
+    "kept_out": {
+      "description": "Each account of the backup that is kept out, read beside those of `names`.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreKeptOut.json"
+      }
+    },
+    "name": {
+      "description": "Whose account it is, where it is about one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "names": {
+      "description": "Everybody the yes is about, where it is one to who comes back.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreComesBack.json"
+      }
+    },
+    "next": {
+      "description": "The command that goes on after it.",
+      "type": "string"
+    },
+    "offer": {
+      "description": "The offer that is answered to go ahead.",
+      "type": "string"
+    },
+    "rehearsed": {
+      "description": "Whether this run only said what it would do.",
+      "type": "boolean"
+    },
+    "said": {
+      "description": "What follows from it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "rehearsed",
+    "names",
+    "kept_out",
+    "choice",
+    "done",
+    "said",
+    "offer",
+    "next"
+  ]
+}

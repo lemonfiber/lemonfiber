@@ -323,7 +323,9 @@ pub(super) fn holding_accounts(ctx: Ctx) -> (Ctx, Arc<Recording>) {
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
     assert_ne!(holding, text);
-    assert!(std::fs::write(&about, holding).is_ok());
+    let tried = holding.replace("\"speaks\":[]", "\"speaks\":[\"identity.source@1.2\"]");
+    assert_ne!(tried, holding);
+    assert!(std::fs::write(&about, tried).is_ok());
     aside::withdrawn(&ctx, "b8e4");
     let seen = Arc::new(Recording::answering(Ok(spoke(""))));
     let mut ctx = ctx;
@@ -734,4 +736,27 @@ async fn an_undo_keeps_nobody_out_whose_accounts_are_held_elsewhere() {
         undone.err()
     );
     assert_eq!(starts(&seen), vec![false]);
+}
+
+/// Where the version that comes back offers no way to tell who has a password, the rehearsal says
+/// that everybody is switched off, before anything is.
+#[tokio::test]
+async fn an_undo_that_would_switch_everybody_off_says_so_before_it() {
+    let ctx = moved("undone-untried").await;
+    describing(&ctx, |aside| {
+        if let Some(provides) = aside.pointer_mut("/was/services/0/provides") {
+            *provides = serde_json::json!(["identity.source"]);
+        }
+    });
+
+    let would = undo(&ctx.clone().rehearsing(), last(&ctx)).await;
+
+    let said = would.as_ref().map(noted).unwrap_or_default();
+    assert!(
+        said.contains("every account that comes back is switched off")
+            && said.contains("lemonfiber reissue"),
+        "{said} {:?}",
+        would.err()
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
 }

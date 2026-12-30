@@ -6,11 +6,10 @@
 //! operator's overlays say of either.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::guard};
+use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
 use super::super::super::aside::{self, Aside, Returning};
@@ -18,10 +17,11 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
+use crate::app::staying::alone::{
+    answered, files, kept_out, leading, raised, said_of, Came, Kept, Unkept,
+};
 use crate::app::staying::{
-    came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    opens_again, own_refused, own_secured, own_shut_out, role_taken, switched_off, unlocked,
-    Changes, Out, Staying,
+    holds_accounts, own_refused, own_secured, own_shut_out, Changes, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -30,22 +30,13 @@ use crate::plugin::Installed;
 use crate::ports::service::Member;
 use crate::stack::compose::Action;
 
-/// What each file a service is started from while only this machine may reach it ends with:
-/// the project's, then each overlay's with its number before it.
-const CLOSED: &str = ".lemonfiber-closed.yml";
-
-/// The line each such file opens with.
-const OURS: &str =
-    "# lemonfiber starts a service from this while it undoes an update, then removes it";
+pub(in crate::app::plugins) use crate::app::staying::alone::unlaid;
 
 /// What brings the older data back, as what is said of whoever is kept out names it.
-const UNDONE: &str = "the update was undone";
-
-/// How often a service that has not answered yet is asked again.
-const POLL: Duration = Duration::from_millis(500);
-
-/// What a service that leads the household to another fills.
-const LEADING: [&str; 2] = [front::CAPABILITY, guard::CAPABILITY];
+const UNDONE: Came = Came {
+    when: "the update was undone",
+    since: "the update",
+};
 
 /// What keeping people out came to, and what could not be told of what runs after it.
 #[derive(Debug, Default)]
@@ -58,21 +49,6 @@ pub(in crate::app::plugins) struct KeptOut {
     pub(super) untold: Option<Unsettled>,
     /// Whether the older data itself is what stood in the way, so trying again ends the same.
     pub(in crate::app::plugins) is_lasting: bool,
-}
-
-/// Why the older data may not be let in.
-enum Unkept {
-    /// Somebody of it could not be kept out.
-    Somebody(String),
-    /// Whoever administers the service with it cannot sign in as they do now, whenever it
-    /// comes back.
-    Lasting(String),
-}
-
-impl From<String> for Unkept {
-    fn from(why: String) -> Self {
-        Self::Somebody(why)
-    }
 }
 
 /// Who may stay in the household once the data `returning` holds is back: nothing where no
@@ -107,7 +83,8 @@ pub(in crate::app::plugins) async fn staying(
             format!("Start {plugin}, then undo the update again"),
         ));
     }
-    files(ctx, &aside.was).map_err(|why| {
+    let project = crate::app::project::held(ctx).unwrap_or_default();
+    files(ctx, &aside.was, &project).map_err(|why| {
         cannot(
             plugin,
             &format!(
@@ -119,6 +96,19 @@ pub(in crate::app::plugins) async fn staying(
         )
     })?;
     Ok(Some(staying))
+}
+
+/// [`staying`], with each account the service holds now tried once without a password: asked
+/// just before that service stops, and never by a rehearsal.
+pub(super) async fn tried(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    manifest: &Manifest,
+) -> Result<Option<Staying>, Box<Problem>> {
+    Ok(match staying(ctx, returning, manifest).await? {
+        Some(staying) => Some(staying.trying(ctx, manifest, &returning.aside.to).await),
+        None => None,
+    })
 }
 
 /// Keep out again everybody of the older data who is not in the household as `staying`
@@ -152,7 +142,8 @@ pub(super) async fn withdrawn(
              they could not be removed from it: {why}"
         )
     };
-    let files = files(ctx, would).map_err(unremoved)?;
+    let project = crate::app::project::held(ctx).unwrap_or_default();
+    let files = files(ctx, would, &project).map_err(unremoved)?;
     let installed = crate::app::plugins::read_or_empty(ctx);
     let leading = leading(manifest, installed.installed());
     out.shut = crate::settings::running(ctx, &leading).await?;
@@ -160,21 +151,21 @@ pub(super) async fn withdrawn(
         aside::shutting(ctx, coming, &out.shut).map_err(|why| why.meaning)?;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Stop).await?;
     }
-    let at = laid(stack, files.len());
     let removed = removed(
         ctx,
         (would, stack, held),
-        (&at, &files),
+        &files,
         manifest,
         (staying, noted),
     )
     .await;
-    unlaid(stack);
     out.is_lasting = matches!(removed, Err(Unkept::Lasting(_)));
-    out.said.extend(removed.map_err(|why| match why {
+    let kept = removed.map_err(|why| match why {
         Unkept::Somebody(why) => unremoved(why),
+        Unkept::Accounts(left) => unremoved(said_of(&left)),
         Unkept::Lasting(why) => why,
-    })?);
+    })?;
+    out.said.extend(kept.said);
     if !out.shut.is_empty() {
         let before = Containers::read(ctx).await;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Start).await?;
@@ -183,70 +174,6 @@ pub(super) async fn withdrawn(
         out.shut.clear();
     }
     Ok(())
-}
-
-/// The project and each of the operator's overlays, with every service of `would` where this
-/// machine alone reaches it.
-///
-/// # Errors
-///
-/// Naming what stands in the way.
-fn files(ctx: &Ctx, would: &Installed) -> Result<Vec<String>, String> {
-    let (names, _) = proving::addressing(ctx, would, &[]);
-    let project = crate::app::project::held(ctx).unwrap_or_default();
-    let (project, own) = crate::project::document::closed(&project, &names)?;
-    let mut files = vec![project];
-    for overlay in &ctx.settings.overlays {
-        let closed = std::fs::read_to_string(overlay)
-            .map_err(|why| format!("it cannot be read: {why}"))
-            .and_then(|text| crate::project::overlay::closed(&text, &names, &own))
-            .map_err(|why| format!("{}: {why}", overlay.display()))?;
-        files.push(closed);
-    }
-    Ok(files)
-}
-
-/// Where each of `count` such files is written beneath `stack`.
-fn laid(stack: &Path, count: usize) -> Vec<PathBuf> {
-    (0..count)
-        .map(|number| match number {
-            0 => stack.join(CLOSED),
-            number => stack.join(format!("{number}{CLOSED}")),
-        })
-        .collect()
-}
-
-/// Take each such file beneath `stack` away: what goes by its name, is a file and opens with
-/// [`OURS`].
-pub(in crate::app::plugins) fn unlaid(stack: &Path) {
-    let laid = |one: &std::fs::DirEntry| {
-        let name = one.file_name().to_string_lossy().into_owned();
-        name.strip_suffix(CLOSED)
-            .is_some_and(|before| before.chars().all(|one| one.is_ascii_digit()))
-            && one.file_type().is_ok_and(|kind| kind.is_file())
-            && std::fs::read_to_string(one.path())
-                .is_ok_and(|text| text.lines().next() == Some(OURS))
-    };
-    let entries = std::fs::read_dir(stack).into_iter().flatten().flatten();
-    for one in entries.filter(laid) {
-        let _ = std::fs::remove_file(one.path());
-    }
-}
-
-/// Each service that leads the household to another: of the stack's own, and every service
-/// of a plugin one of whose services does, each once.
-fn leading(manifest: &Manifest, installed: &[Installed]) -> Vec<String> {
-    let leads = |provides: &[String]| provides.iter().any(|one| LEADING.contains(&one.as_str()));
-    let own = manifest.services.iter().filter(|one| leads(&one.provides));
-    let brought = installed
-        .iter()
-        .filter(|one| one.services.iter().any(|placed| leads(&placed.provides)))
-        .flat_map(|one| &one.services);
-    own.map(|one| one.id.clone())
-        .chain(brought.map(|placed| placed.service.clone()))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
 }
 
 /// Start each of `shut` again, what it leads to being on and the record naming it: what does
@@ -263,9 +190,8 @@ pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Optio
     (!unrisen.is_empty()).then(|| unrisen.join("; "))
 }
 
-/// Start `would` from the project `files` write, each at its own of `at`, and keep out
-/// everybody in it who does not belong in the household as `staying` says: what is said of each whose account was
-/// not taken away.
+/// Start `would` from `files`, and keep out everybody in it who does not belong in the household
+/// as `staying` says.
 ///
 /// # Errors
 ///
@@ -273,102 +199,21 @@ pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Optio
 async fn removed(
     ctx: &Ctx,
     (would, stack, held): (&Installed, &Path, &[String]),
-    (at, files): (&[PathBuf], &[String]),
+    files: &[String],
     manifest: &Manifest,
-    (staying, noted): (&Staying, bool),
-) -> Result<Vec<Noted>, Unkept> {
-    for (at, text) in at.iter().zip(files) {
-        crate::config::store::write(at, &format!("{OURS}\n{text}"))
-            .map_err(|why| why.to_string())?;
-    }
-    let read: Vec<String> = at.iter().map(|at| at.display().to_string()).collect();
-    if let Some(why) = proving::up_from(ctx, would, stack, held, Some(&read)).await {
-        return Err(why.into());
-    }
-    let (server, all) = match answering(ctx, manifest).await {
-        Some(answered) => answered,
-        None => secured(ctx, manifest, &would.plugin).await?,
+    staying: (&Staying, bool),
+) -> Result<Kept, Unkept> {
+    raised(ctx, (would, stack, held), files).await?;
+    let (server, all) = match answered(ctx, manifest).await {
+        Ok(answered) => answered,
+        Err(silent) => secured(ctx, manifest, &would.plugin, silent).await?,
     };
-    let mut said = Vec::new();
-    let among = staying.among(&all);
-    if staying.now.is_some() && !among.is_told {
-        said.push(set_up_anew(&would.plugin, noted)?);
-    }
-    said.extend(among.last.map(|last| left_on(last, &would.plugin, UNDONE)));
-    let bare = among.bare.iter();
-    said.extend(bare.map(|one| left_bare(one, &would.plugin)));
-    if !among.unlocked.is_empty() {
-        let why = unlocked(&among.unlocked, &would.plugin);
-        return Err(Unkept::Lasting(why));
-    }
-    let is_kept = |one: &&Member| !among.out.iter().any(|(gone, _)| gone.id == one.id);
-    let kept: Vec<&Member> = all.iter().filter(is_kept).collect();
-    said.extend(older(staying, among.is_told, &kept, &would.plugin));
-    for (member, out) in among.out {
-        let kept_out = match out {
-            Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset => {
-                server.suspend(&member.id).await
-            }
-        };
-        kept_out.map_err(|why| format!("{}: {why}", member.name))?;
-        match out {
-            Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
-            Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
-            Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
-            Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
-            Out::Off => said.extend(role_taken(member, &would.plugin)),
-            Out::Removed => {}
-        }
-    }
-    Ok(said)
+    kept_out(ctx, (would, server.as_ref(), &all), staying, &UNDONE).await
 }
 
-/// What is said of whose older password works again among `kept`, the accounts of `plugin` that
-/// come back switched on. Where `is_told` says nobody could be told apart though it answered, it
-/// was set up anew since, and its record is of other accounts.
-fn older(staying: &Staying, is_told: bool, kept: &[&Member], plugin: &str) -> Vec<Noted> {
-    let Some(changed) = &staying.changed else {
-        return Vec::new();
-    };
-    let is_anew = staying.now.is_some() && !is_told;
-    let changed = if is_anew { &Changes::Untold } else { changed };
-    let older = changed.among(kept.iter().copied(), plugin);
-    let again = older.whose.iter();
-    again
-        .map(|one| opens_again(one, plugin, UNDONE))
-        .chain(older.untold.map(|because| Noted {
-            target: plugin.to_owned(),
-            because,
-        }))
-        .collect()
-}
-
-/// What is said of `plugin`, set up anew since the older data was copied, `noted` being whether
-/// every removal since could be noted.
-///
-/// # Errors
-///
-/// Where one could not be, so somebody removed might be let in unsaid.
-fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
-    if !noted {
-        return Err(format!(
-            "{plugin} was set up anew since, so who left before that cannot be told, and a \
-             removal could not be noted"
-        ));
-    }
-    Ok(Noted {
-        target: plugin.to_owned(),
-        because: "it had been set up anew since the update and held none of the accounts that \
-                  came back, so only whoever lemonfiber removed since, and whoever had no \
-                  password when its data was copied, is kept out of it"
-            .to_owned(),
-    })
-}
-
-/// The service of `plugin` that holds the accounts with who it holds, where it told neither
-/// since lemonfiber's own account came back without the password held for it, once that account
-/// was given it.
+/// The service of `plugin` that holds the accounts with who it holds, where it told neither, for
+/// `silent`, since lemonfiber's own account came back without the password held for it, once that
+/// account was given it.
 ///
 /// # Errors
 ///
@@ -377,36 +222,16 @@ async fn secured(
     ctx: &Ctx,
     manifest: &Manifest,
     plugin: &str,
+    silent: String,
 ) -> Result<(Arc<dyn source::Fills>, Vec<Member>), Unkept> {
-    let silent =
-        || Unkept::Somebody("the service that holds the accounts did not answer".to_owned());
     if !own_refused(ctx, manifest).await {
-        return Err(silent());
+        return Err(silent.into());
     }
     if let Err(why) = own_secured(ctx, manifest).await {
         let why = why.why();
         return Err(Unkept::Lasting(format!("{}. {why}", own_shut_out(plugin))));
     }
-    answering(ctx, manifest).await.ok_or_else(silent)
-}
-
-/// The service that holds the accounts, once it answers, with who it holds; nothing where it
-/// did not within the time a start waits.
-async fn answering(
-    ctx: &Ctx,
-    manifest: &Manifest,
-) -> Option<(Arc<dyn source::Fills>, Vec<Member>)> {
-    let mut waited = Duration::ZERO;
-    loop {
-        if let Some(answered) = household(ctx, manifest).await {
-            return Some(answered);
-        }
-        if waited >= ctx.patience {
-            return None;
-        }
-        tokio::time::sleep(POLL).await;
-        waited += POLL;
-    }
+    Ok(answered(ctx, manifest).await?)
 }
 
 #[cfg(test)]

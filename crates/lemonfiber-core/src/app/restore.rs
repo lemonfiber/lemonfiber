@@ -23,7 +23,7 @@ use crate::backup::{
     self, releases, Compatibility, Crossing, Manifest, Release, Relocation, Scope, SCHEMA,
 };
 use crate::error::Problem;
-use crate::model::{KeepsFirst, KeptFirst, Unbacked};
+use crate::model::{HouseholdForetold, HouseholdRestored, KeepsFirst, KeptFirst, Unbacked};
 
 use super::{engine, Ctx};
 
@@ -33,15 +33,19 @@ pub(crate) mod awaiting;
 mod consent;
 mod copy;
 mod forgetting;
+pub(crate) mod household;
 mod keeping;
+pub use household::REFUSALS as CHOICE_REFUSALS;
 mod landing;
 mod location;
 mod naming;
+pub(crate) mod owing;
 mod refusals;
 mod refused;
 mod reviving;
 mod settled;
 mod whole;
+mod withheld;
 
 pub use consent::Consent;
 pub use copy::Earlier;
@@ -52,6 +56,7 @@ pub use settled::{Became, CoreKeySettled};
 pub use super::hosting::renewing::Outdated;
 pub use super::project::Stranded;
 pub(crate) use whole::mended;
+pub use withheld::{Differs, Kind as ReturnKind, Named as Returned, Outcome, Returning, Was};
 
 use landing::{put_back, Asked};
 use refusals::{
@@ -81,6 +86,14 @@ pub struct Preview {
     /// is agreed to by an answer of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unbacked: Option<Unbacked>,
+    /// Each kind of thing of lemonfiber's own in which the backup differs from what stands today,
+    /// or in which that cannot be told, and whether it stays out or comes back: none where
+    /// nothing differs, and none of a backup of one service, which holds none of it.
+    pub returns: Vec<Returning>,
+    /// How this restore will tell who left the household since the backup was made, where it
+    /// brings its accounts back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub household: Option<HouseholdForetold>,
     /// What this listing is, so consent given for it can name which listing it read.
     ///
     /// Carried on every listing rather than only on the ones that would re-point
@@ -144,6 +157,9 @@ pub struct Report {
     pub kept_first: Option<KeptFirst>,
     /// Whether it went on without that backup, so nothing leads back.
     pub nothing_leads_back: bool,
+    /// What it came to for the people in the household's accounts, where it brought any back.
+    #[serde(flatten)]
+    pub household: HouseholdRestored,
 }
 
 /// Which archive a restore is from.
@@ -244,6 +260,7 @@ pub async fn run(
     )
     .await?;
     naming::known(ctx, &would.manifest.scope)?;
+    let would = compared(ctx, archives, would, &path).await?;
     let services = put_back_of(ctx, archives, &would.manifest.scope);
     let first = keeping::foretold(ctx, &path, &would.manifest.scope, &services).await;
     let would = would.first(first);
@@ -280,6 +297,32 @@ pub async fn run(
         data_location,
         done: Some(report),
     })
+}
+
+/// `would` with what the archive at `path` holds of lemonfiber's own compared with what stands
+/// today, where it holds the whole stack, and with how who left the household will be told.
+///
+/// # Errors
+///
+/// Returns the refusal where the archive cannot be read.
+async fn compared(
+    ctx: &Ctx,
+    archives: &Archiving,
+    would: Preview,
+    path: &Path,
+) -> Result<Preview, Box<Problem>> {
+    let made = would.manifest.created_at;
+    if would.manifest.scope != Scope::WholeStack {
+        let household = household::foretold(ctx, &would.manifest.scope, None, made);
+        return Ok(would.naming(Vec::new(), household));
+    }
+    let read = withheld::archived(archives.vault.opening(path)).await;
+    let then = read.map_err(|fault| Box::new(corrupt(&fault)))?;
+    let config = archives.paths.config_dir();
+    let returns = withheld::returning(config, &then, ctx.stamp());
+    let installed = then.get(crate::config::paths::PLUGINS).map(Vec::as_slice);
+    let household = household::foretold(ctx, &would.manifest.scope, installed, made);
+    Ok(would.naming(returns, household))
 }
 
 /// The archive one name reaches beneath the backups directory, or nothing where it
@@ -352,8 +395,8 @@ pub async fn inspect(
 
 /// One listing, naming itself.
 ///
-/// The one way a [`Preview`] is built, so that the name and the words it is over
-/// cannot come apart: a listing assembled anywhere else could carry a name for a
+/// With [`Preview::naming`] the one way a [`Preview`] is built, so that the name and the words
+/// it is over cannot come apart: a listing assembled anywhere else could carry a name for a
 /// different reading of the same archive, and a consent checked against that would
 /// be checked against nothing.
 fn listing(
@@ -370,6 +413,8 @@ fn listing(
         crossing,
         keeps_first: None,
         unbacked: None,
+        returns: Vec::new(),
+        household: None,
         agreement,
     }
 }
@@ -402,6 +447,28 @@ impl Preview {
         Self {
             keeps_first: first.keeps_first,
             unbacked: first.unbacked,
+            ..self
+        }
+    }
+
+    /// The same listing, with what `returns` says of lemonfiber's own files and `household` of
+    /// who is kept out, naming itself anew.
+    fn naming(mut self, returns: Vec<Returning>, household: Option<HouseholdForetold>) -> Self {
+        let mut words: Vec<String> = returns.iter().flat_map(Returning::words).collect();
+        if let Some(household) = &household {
+            words.push(format!("{:?}", household.kept_out));
+            words.extend(household.noted.clone());
+        }
+        if !words.is_empty() {
+            let words = words.iter().map(String::as_str);
+            let words: Vec<&str> = std::iter::once(self.agreement.as_str())
+                .chain(words)
+                .collect();
+            self.agreement = crate::agreement::over(&words);
+        }
+        Self {
+            returns,
+            household,
             ..self
         }
     }

@@ -29,6 +29,8 @@ enum About {
     Unmounted,
     /// The stack served encrypted on the network, with the certificate a phone pins.
     Served,
+    /// The household as a backup put back without a word of who left it since.
+    Returned,
     /// The household, the action sent by a member signed in on a session of their own.
     Member,
     /// The stack, its engine writing a line of a pull for every command.
@@ -108,7 +110,7 @@ fn stack() -> Vec<(&'static str, About, Value)> {
 /// Each action about the household and what it downloads, and the backup and update
 /// between them.
 fn household() -> Vec<(&'static str, About, Value)> {
-    use About::{Household, Member, Served, Stack, Stopped};
+    use About::{Household, Member, Returned, Served, Stack, Stopped};
     vec![
         ("stop-seeding", Household, json!({ "download": SEEDED })),
         (
@@ -141,6 +143,8 @@ fn household() -> Vec<(&'static str, About, Value)> {
             json!({ "request": "music-7", "reason": "there is no room this month" }),
         ),
         ("household-handoff", Household, json!({ "name": MEMBER })),
+        ("household-keep-out", Returned, json!({ "name": MEMBER })),
+        ("household-agree", Returned, json!({})),
         (
             "grant",
             Household,
@@ -322,6 +326,7 @@ async fn taken(
     let world = match about {
         About::Stack => world,
         About::Household => world.housing(house()),
+        About::Returned => world.returned(),
         About::Member => world.housing(house()).passing(),
         About::Stopped | About::Archived => world.stopped(),
         About::Unmounted => world.unmounting(),

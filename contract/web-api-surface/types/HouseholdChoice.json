@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "choice": {
+      "type": [
+        "ref:RestoreChoice"
+      ],
+      "required": true
+    },
+    "done": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "kept_out": {
+      "type": [
+        "array[ref:RestoreKeptOut]"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "names": {
+      "type": [
+        "array[ref:RestoreComesBack]"
+      ],
+      "required": true
+    },
+    "next": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "offer": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

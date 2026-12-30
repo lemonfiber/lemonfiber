@@ -15,6 +15,7 @@ use crate::copying::{Meter, Starting, What};
 use crate::device_keys;
 use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::{Diagnose as _, Problem};
+use crate::instant::Instant;
 
 use super::copy::{copied, Copy};
 use super::keeping::First;
@@ -23,7 +24,7 @@ use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
 use super::settled::Settled;
 use super::whole::{followed, switched, Landed, Revoked};
-use super::{awaiting, forgetting, inspect, keeping, naming, Report, RESTORE};
+use super::{awaiting, forgetting, household, inspect, keeping, naming, withheld, Report, RESTORE};
 
 /// What a restore is made from, and what it is judged by.
 #[derive(Debug, Clone, Copy)]
@@ -65,7 +66,7 @@ pub(super) async fn put_back(
     let _rested = scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
     let restored = restored(ctx, archives, asked).await?;
-    let owed = followed(ctx, is_whole, &restored.landed.revoked.devices).await;
+    let owed = followed(ctx, archives, is_whole, &restored.landed.revoked.devices).await;
     let mut report = restored.report;
     report.undeleted = restored.landed.settled(ctx, restored.discarded).await;
     if is_whole {
@@ -73,6 +74,9 @@ pub(super) async fn put_back(
         report.restarted = renewed.restarted;
         report.outdated = renewed.outdated;
         report.outdated.push(renewing::console());
+    }
+    if let Some(household) = household::settled(ctx, claim).await {
+        report.household = household;
     }
     restored
         .unsettled
@@ -163,10 +167,8 @@ pub(super) async fn restored(
         Ok(kept) => kept,
         Err(refused) => return Err(turned_back(ctx, &copy, refused.into()).await),
     };
-    let placed = match forgetting::done(owed) {
-        Ok(forgot) => switched(paths, copy.places(), forgot, is_whole, revoked),
-        Err(refused) => Err(refused.into()),
-    };
+    let made = preview.manifest.created_at;
+    let placed = placed(ctx, paths, (&copy, made), owed, (is_whole, revoked)).await;
     let landed = match placed {
         Ok(landed) => landed,
         Err(refused) => {
@@ -203,11 +205,30 @@ pub(super) async fn restored(
                 .name()
                 .and_then(|name| awaiting::first(ctx, name, is_protected)),
             nothing_leads_back: first == First::Without,
+            household: household::outside(ctx, paths, &copy).unwrap_or_default(),
         },
         discarded: copy.discarded(),
         landed,
         unsettled,
     })
+}
+
+/// `copy`, of a backup `made` then, put in the place of what it replaces, once who is to be kept out
+/// of it is known and what is `owed` to be forgotten is.
+///
+/// # Errors
+///
+/// Returns the refusal, and whether anything is left where it does not belong.
+async fn placed(
+    ctx: &Ctx,
+    paths: &Paths,
+    (copy, made): (&Copy, Instant),
+    owed: Option<crate::seed::run::owning::Forgetting>,
+    (is_whole, revoked): (bool, Revoked),
+) -> Result<Landed, Refused> {
+    let leaving = household::asked(ctx, paths, copy, made).await?;
+    let forgot = forgetting::done(owed)?;
+    switched(paths, copy.places(), forgot, is_whole, (revoked, leaving))
 }
 
 /// The backup made of what the restore `asked` for, of `scope`, replaces with `copy`, and whether
@@ -255,7 +276,7 @@ async fn keyed(
     }
 }
 
-/// Make `copy` what is to stand here: without a key that was taken away since, with no device
+/// Make `copy` what is to stand here: without anything that was taken away since, with no device
 /// key that stands, and with settings that name this machine's data root where `relocation`
 /// says they are to. Answers what stops working once it is in place.
 ///
@@ -280,6 +301,10 @@ fn readied(
     if let Some(standing) = standing {
         standing.staged(&ours).map_err(|fault| unread(&fault))?;
         (revoked.again, revoked.claims) = standing.revoked();
+    }
+    let configured = ours.iter().find(|(target, _)| target == paths.config_dir());
+    if let Some((config, staged)) = configured {
+        withheld::kept_out(config, staged, ctx.stamp())?;
     }
     let Some(relocation) = relocation else {
         return Ok(revoked);

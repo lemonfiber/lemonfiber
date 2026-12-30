@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Who was kept out of the accounts a restore brought back, and what could not be told.",
+  "type": "object",
+  "properties": {
+    "household_back": {
+      "description": "Each account that comes back switched on, those that administer the media server first,\nwhere who left the household could not be told. The media server stays stopped until the\noperator has said yes to them, and before that one is kept out by name.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreComesBack.json"
+      }
+    },
+    "household_noted": {
+      "description": "What is said of each account that was kept out, or that stays though the backup or the\nmedia server says otherwise.",
+      "type": "array",
+      "items": {
+        "$ref": "UndoNoted.json"
+      }
+    },
+    "household_shut": {
+      "description": "Why the media server and what leads the household to it stay stopped, with what goes on,\nwhere they do.",
+      "anyOf": [
+        {
+          "$ref": "HouseholdShut.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "household_untold": {
+      "description": "Why who left the household could not be told, or not wholly, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "invite_again": {
+      "description": "Each who is in the household now and not in what came back, by name: they need a new\ninvitation.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "kept_out": {
+      "description": "Each account that was kept out before anybody could reach the media server.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreKeptOut.json"
+      }
+    }
+  },
+  "required": [
+    "kept_out",
+    "invite_again",
+    "household_noted",
+    "household_back"
+  ]
+}

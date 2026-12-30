@@ -75,6 +75,35 @@ impl Paths {
         self.data.join("restored-awaited.json")
     }
 
+    /// What the last restore still owes the services it put back. Outside every tree a capture
+    /// takes and a restore replaces.
+    #[must_use]
+    pub fn restored(&self) -> PathBuf {
+        self.data.join("restored.json")
+    }
+
+    /// Whom older accounts a restore brought back may not let in, until the media server is told:
+    /// it and what leads the household to it start only after that. Outside every tree a capture
+    /// takes and a restore replaces.
+    #[must_use]
+    pub fn household_owed(&self) -> PathBuf {
+        self.data.join("household-owed.json")
+    }
+
+    /// What the last restore of the household's accounts came to. Outside every tree a capture
+    /// takes and a restore replaces.
+    #[must_use]
+    pub fn household_restored(&self) -> PathBuf {
+        self.data.join("household-restored.json")
+    }
+
+    /// Whom lemonfiber took out of the household and when. Outside every tree a capture takes
+    /// and a restore replaces.
+    #[must_use]
+    pub fn removed(&self) -> PathBuf {
+        self.data.join("removed.json")
+    }
+
     /// Where the version of a plugin its last update replaced is kept, with its data, one
     /// directory for each plugin. Outside every tree a capture takes and a restore replaces.
     #[must_use]

@@ -3,7 +3,8 @@
 //! Its own file beside the command that carries it, the way every other value a
 //! command carries has one.
 
-use super::super::restore;
+use super::super::{restore, Ctx, Outcome};
+use crate::error::Problem;
 
 /// Which archive to restore from, and what this run was given consent for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,4 +20,18 @@ pub struct Restoring {
     /// The reading of what is lost for good that is agreed to, where no backup can first be made
     /// of what the restore replaces. An answer of its own that no other stands for.
     pub without_backup: Option<String>,
+}
+
+impl Restoring {
+    /// What the archive would put back, or the putting back of it.
+    ///
+    /// # Errors
+    ///
+    /// Whatever [`restore::run`] refuses it with.
+    pub(in crate::app) async fn run(self, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
+        let consent = (&self.consent, self.without_backup.as_deref());
+        restore::run(ctx, &self.archive, self.repoint, consent)
+            .await
+            .map(Outcome::Restore)
+    }
 }

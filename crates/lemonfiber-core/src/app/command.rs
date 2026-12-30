@@ -337,8 +337,9 @@ pub enum Command {
         /// Whose device is being handed over.
         name: String,
     },
-    /// Take somebody out of the household, revoking their access to both the media
-    /// server and the request service.
+    /// Choose for somebody a restore brought back.
+    ComesBack(crate::model::Choosing),
+    /// Take somebody out of the household, the media server and the request service both.
     ///
     /// Because it throws away what cannot be got back — their watch history goes with
     /// the account, and the request service destroys what they asked for — it says

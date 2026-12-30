@@ -292,7 +292,8 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
 /// waited for is what the start `addressed`, and whatever else has a container, and then
 /// each service whose container is another than `before` held, until it answers. Each
 /// service held back or owed a proof is first-started before that, each part claimed as
-/// soon as it is ready, and none it stopped again is waited on.
+/// soon as it is ready, and none it stopped again is waited on. What the last restore owes is
+/// settled last, for what runs then.
 pub(crate) async fn settled_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -327,6 +328,7 @@ pub(crate) async fn settled_into(
     report.forwarded = pass
         .as_ref()
         .and_then(super::super::forwarding::Pass::forwarded);
+    report.after_restore = Box::pin(crate::app::restore::owing::settled(ctx)).await;
     Ok(())
 }
 

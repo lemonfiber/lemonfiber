@@ -81,6 +81,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         unsettled: Vec::new(),
         forwarded: None,
         first: crate::model::FirstStart::default(),
+        after_restore: None,
     }
 }
 

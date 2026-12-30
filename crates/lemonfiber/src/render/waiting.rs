@@ -29,6 +29,13 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
     if held
         .iter()
         .flat_map(|one| &one.wants)
+        .any(Wanted::is_household)
+    {
+        lines.put("lemonfiber up keeps whoever left the household out first, then starts it.");
+    }
+    if held
+        .iter()
+        .flat_map(|one| &one.wants)
         .any(|want| matches!(want, Wanted::Setting { .. }))
     {
         lines.put("Give a setting with lemonfiber settings set <setting>=<value>.");

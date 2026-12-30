@@ -118,13 +118,17 @@ impl Machine {
         &self,
         archive: &Path,
     ) -> Result<Restoration, Box<lemonfiber_core::error::Problem>> {
-        restore::run(
-            &self.ctx,
-            &Kept::At(archive.to_path_buf()),
-            false,
-            (&Consent::Standing, None),
-        )
-        .await
+        self.answered(archive, &Consent::Standing).await
+    }
+
+    /// What asking for `archive` back came to, where `consent` was given.
+    pub(crate) async fn answered(
+        &self,
+        archive: &Path,
+        consent: &Consent,
+    ) -> Result<Restoration, Box<lemonfiber_core::error::Problem>> {
+        let archive = Kept::At(archive.to_path_buf());
+        restore::run(&self.ctx, &archive, false, (consent, None)).await
     }
 
     /// Put `archive` back, agreed to.

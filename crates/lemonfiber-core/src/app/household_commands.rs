@@ -26,6 +26,16 @@ pub(super) async fn removed(
         .map(Outcome::Removal)
 }
 
+/// Choose for somebody the last restore brought back, or say what follows from it.
+pub(super) async fn comes_back(
+    ctx: &Ctx,
+    asked: &crate::model::Choosing,
+) -> Result<Outcome, Box<Problem>> {
+    super::restore::household::chosen(ctx, asked)
+        .await
+        .map(Outcome::HouseholdChoice)
+}
+
 /// Offer somebody an account: the one household request whose parts are taken apart.
 pub(super) async fn invited(ctx: &Ctx, inviting: Inviting) -> Result<Outcome, Box<Problem>> {
     let Inviting {

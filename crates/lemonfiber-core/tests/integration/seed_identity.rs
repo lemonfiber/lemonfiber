@@ -6,7 +6,7 @@
 use std::sync::Mutex;
 
 use lemonfiber_core::ports::service::{Credential, Protocol};
-use lemonfiber_core::seed::{wire_media_server_admin, wire_request_identity, Carried, State};
+use lemonfiber_core::seed::{wire_media_server_admin, wire_request_identity, Carried, Left, State};
 use lemonfiber_fixtures::identity::{
     Configure, Create, Init, MediaSetup, RequestSetup, Startup, NO_OWNER,
 };
@@ -19,7 +19,23 @@ async fn identity(
     random: Option<Vec<u8>>,
     recorded: Option<&str>,
 ) -> (State, Option<String>) {
-    identity_keeping(media, request_service, random, recorded, true).await
+    identity_keeping(media, request_service, random, in_force(recorded), true).await
+}
+
+/// What the runs before left, where the password `recorded` is in force and none waits.
+fn in_force(recorded: Option<&str>) -> Left<'_> {
+    Left {
+        in_force: recorded,
+        pending: None,
+    }
+}
+
+/// What the runs before left, where the password `minted` was never seen to be taken.
+fn waiting(minted: &str) -> Left<'_> {
+    Left {
+        in_force: None,
+        pending: Some(minted),
+    }
 }
 
 /// The same, against a record that takes what it is given or refuses everything.
@@ -27,7 +43,7 @@ async fn identity_keeping(
     media: MediaSetup,
     request_service: RequestSetup,
     random: Option<Vec<u8>>,
-    recorded: Option<&str>,
+    left: Left<'_>,
     takes: bool,
 ) -> (State, Option<String>) {
     let random = lemonfiber_fixtures::ports::Chance::exactly(random);
@@ -41,7 +57,7 @@ async fn identity_keeping(
         }
         Ok(())
     };
-    let state = match wire_media_server_admin(&media, &random, recorded, false, &keep).await {
+    let state = match wire_media_server_admin(&media, &random, left, false, &keep).await {
         Ok(password) => {
             wire_request_identity(
                 &request_service,
@@ -75,21 +91,22 @@ async fn would_identity(
         }
         Ok(())
     };
-    let state = match wire_media_server_admin(&media, &random, recorded, true, &keep).await {
-        Ok(password) => {
-            wire_request_identity(
-                &request_service,
-                Protocol("jellyfin".to_owned()),
-                &password,
-                "http://jellyfin:8096",
-                &handed(),
-                true,
-            )
-            .await
-            .state
-        }
-        Err(state) => state,
-    };
+    let state =
+        match wire_media_server_admin(&media, &random, in_force(recorded), true, &keep).await {
+            Ok(password) => {
+                wire_request_identity(
+                    &request_service,
+                    Protocol("jellyfin".to_owned()),
+                    &password,
+                    "http://jellyfin:8096",
+                    &handed(),
+                    true,
+                )
+                .await
+                .state
+            }
+            Err(state) => state,
+        };
     (state, kept.lock().ok().and_then(|kept| kept.clone()))
 }
 
@@ -192,12 +209,61 @@ async fn a_rejected_admin_creation_fails_with_the_services_own_words() {
     .await;
     assert!(matches!(state, State::Failed { .. }), "{state:?}");
     // Recorded before the wizard was given it, so a creation that landed and then
-    // answered badly is one lemonfiber still holds the password for. One that did not
-    // land is minted again over it by the next run, which finds the wizard waiting.
+    // answered badly is one lemonfiber still holds the password for.
     assert!(
         minted.is_some(),
         "the password was not recorded before it was set"
     );
+}
+
+/// A password a run before minted for a wizard still waiting is the one it is given,
+/// recorded again first, with none minted over it.
+#[tokio::test]
+async fn a_wizard_still_waiting_is_given_the_password_minted_for_it_before() {
+    for randomness in [None, Some(RANDOM.to_vec())] {
+        let (state, kept) = identity_keeping(
+            media(Startup::Fresh, Create::Ok),
+            RequestSetup::new(Init::Fresh, Init::Done, Configure::Ok),
+            randomness,
+            waiting("minted-before"),
+            true,
+        )
+        .await;
+        assert_eq!(state, State::Wired);
+        assert_eq!(kept.as_deref(), Some("minted-before"));
+    }
+}
+
+/// A wizard still waiting on a server that takes the password in force is given that one, with
+/// none minted and nothing recorded over it.
+#[tokio::test]
+async fn a_wizard_still_waiting_is_given_the_password_in_force() {
+    for randomness in [None, Some(RANDOM.to_vec())] {
+        let media = media(Startup::Fresh, Create::Ok);
+        let requests = RequestSetup::new(Init::Fresh, Init::Done, Configure::Ok);
+        let (state, kept) = identity(media, requests, randomness, Some("taken-before")).await;
+        assert_eq!(state, State::Wired);
+        assert_eq!(kept, None);
+    }
+}
+
+/// A wizard that has run, with a password minted for it that no server was seen to take,
+/// is not one the household ran: the password stays kept and the identity waits.
+#[tokio::test]
+async fn a_wizard_that_ran_with_a_password_not_seen_taken_leaves_the_identity_waiting() {
+    let (state, kept) = identity_keeping(
+        media(Startup::Completed, Create::Ok),
+        RequestSetup::new(Init::Fresh, Init::Done, Configure::Ok),
+        Some(RANDOM.to_vec()),
+        waiting("minted-before"),
+        true,
+    )
+    .await;
+    assert!(
+        matches!(&state, State::Skipped { reason } if reason.contains("which is kept")),
+        "{state:?}"
+    );
+    assert_eq!(kept, None);
 }
 
 #[tokio::test]
@@ -208,7 +274,7 @@ async fn a_password_that_cannot_be_recorded_is_never_given_to_the_wizard() {
         media(Startup::Fresh, Create::Rejects),
         RequestSetup::new(Init::Fresh, Init::Done, Configure::Ok),
         Some(RANDOM.to_vec()),
-        None,
+        Left::default(),
         false,
     )
     .await;

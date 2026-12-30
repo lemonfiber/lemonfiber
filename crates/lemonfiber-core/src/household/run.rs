@@ -25,6 +25,7 @@ pub(crate) use holding::once_linked;
 
 use std::collections::BTreeMap;
 
+use crate::app::restore::household as last_restore;
 use crate::app::targets::{household_requests, identity};
 use crate::app::{Ctx, Hostable, Whom};
 pub(crate) use allowance::{allowance_of, made_by, OwnAllowance};
@@ -93,12 +94,20 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
 
+    let silent = |obstacle: Obstacle| {
+        let restored = member.is_none().then(|| last_restore::reading(ctx, None));
+        HouseholdReport {
+            restored: restored.flatten(),
+            ..unavailable(obstacle)
+        }
+    };
+
     // The household is the set of accounts the media server holds. Reading it out of
     // the *requests* instead makes a list of requesters wearing the name of a list of
     // members: somebody with an account who has never asked for anything does not
     // appear at all, and neither does an invitation nobody has taken up.
     let Some(server) = identity(ctx, &manifest).await else {
-        return Ok(unavailable(Obstacle::new(
+        return Ok(silent(Obstacle::new(
             NOTHING_TO_PLAY_FROM,
             "there is no media server to ask who is in the household, or it cannot be \
              asked over its contracts — so who is here cannot be read",
@@ -107,7 +116,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
 
     let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
     let Ok(accounts) = server.household().await else {
-        return Ok(unavailable(Obstacle::new(
+        return Ok(silent(Obstacle::new(
             SERVER_SILENT,
             "the media server would not say who holds an account, so who is in the \
              household could not be read — reported as unavailable, not as nobody",
@@ -142,16 +151,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // Kept rather than consumed, because the same session is what hangs the house's
     // notices further down — and hanging them is the only half of this reading the
     // household itself ever sees.
-    let reached = match reaching(ctx, &manifest).await {
-        Ok(access) => Some(access),
-        Err(reason) => {
-            findings.push(reason);
-            None
-        }
-    };
-    if let Some(access) = &reached {
-        crate::wishing::settled_beside(ctx, access.requests.as_ref()).await;
-    }
+    let reached = requests_reached(ctx, &manifest, &mut findings).await;
     let kept = as_owner::kept(ctx);
     let (requests, asked) = asked_of(reached.as_ref(), &accounts, &kept, &mut findings).await;
     if asked.household.is_none() {
@@ -187,6 +187,9 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     // has nothing there to read.
     let mut accounts = accounts;
     accounts.append(&mut invitations.removed);
+    let restored = member
+        .is_none()
+        .then(|| last_restore::reading(ctx, Some(&accounts)));
     let members_by_id: BTreeMap<String, String> = accounts
         .iter()
         .map(|account| (account.id.clone(), account.name.clone()))
@@ -214,7 +217,23 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     kept::listed(ctx, &mut report, &members_by_id, &reasons).await;
     report.findings.append(&mut findings);
     report.noted.append(&mut noted);
+    report.restored = restored.flatten();
     Ok(report)
+}
+
+/// The request service, once what was asked while it was silent is settled with it; nothing
+/// where it could not be reached, which is told in `findings`.
+async fn requests_reached(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    findings: &mut Vec<Obstacle>,
+) -> Option<crate::app::targets::HouseholdAccess> {
+    let access = reaching(ctx, manifest)
+        .await
+        .map_err(|reason| findings.push(reason))
+        .ok()?;
+    crate::wishing::settled_beside(ctx, access.requests.as_ref()).await;
+    Some(access)
 }
 
 /// What the household asked for, and what each member may ask for, from the request
@@ -467,6 +486,7 @@ fn assemble(
         noted,
         available: true,
         filtering,
+        restored: None,
     }
 }
 
@@ -489,6 +509,7 @@ fn unavailable(reason: Obstacle) -> HouseholdReport {
         // this answer knows, and a caution beside an empty list is a claim about a
         // household nobody saw.
         filtering: None,
+        restored: None,
     }
 }
 

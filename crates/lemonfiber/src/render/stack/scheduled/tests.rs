@@ -44,6 +44,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
             },
         ],
         since_restore: None,
+        owed: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),

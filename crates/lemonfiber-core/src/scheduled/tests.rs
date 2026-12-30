@@ -269,6 +269,7 @@ fn a_key_reads_a_run_and_a_status_without_the_lines_and_anything_else_as_it_was(
             skipped: 0,
         }],
         since_restore: None,
+        owed: Vec::new(),
         disturbs: crate::model::Disturbances::all(std::time::Duration::ZERO),
     };
     let other =

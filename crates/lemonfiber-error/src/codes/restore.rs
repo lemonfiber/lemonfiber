@@ -181,6 +181,52 @@ codes! {
             gives, or without_backup over the web API.",
         household: fault,
     }
+    /// Raised while a restore still owes a service its connections with the others, or a try of
+    /// the credentials it put back.
+    NOT_RECONCILED = "RESTORE-17" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A restore put services back that were not connected to each other again yet, or \
+            whose credentials nobody has tried since. The first start of each does both. The \
+            message names every service it is still owed.",
+        remedy: "Start what it names with lemonfiber up.",
+        household: fault,
+    }
+    /// Raised when a choice for somebody a restore brought back names nobody it can be made for.
+    NOT_NAMED = "RESTORE-18" {
+        severity: Error,
+        status: 404,
+        since: "0.20.0",
+        meaning: "Somebody is kept out by name only where the last restore names them as coming \
+            back and waits for your yes. The name given is none of those, or no restore waits for \
+            a yes. The message says whom the restore does name.",
+        remedy: "Look at whom the restore names with lemonfiber household, then name one of them.",
+        household: fault,
+    }
+    /// Raised when a choice for somebody a restore brought back cannot be made for them.
+    CHOICE_REFUSED = "RESTORE-19" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The account lemonfiber signs in with, and the last one that administers the media \
+            server, are not kept out, because nobody could look after it then. Nothing was \
+            changed.",
+        remedy: "Say yes to who comes back with that account among them. Once the media server \
+            runs, let somebody else administer it, then switch the account off there.",
+        household: fault,
+    }
+    /// Raised when a choice for somebody a restore brought back answers an offer that has moved.
+    CHOICE_MOVED = "RESTORE-20" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "What the choice was agreed to is not what follows from it now, so nothing was \
+            changed.",
+        remedy: "Ask for it again without an answer, read what follows, and answer the offer it \
+            prints.",
+        household: fault,
+    }
     /// Raised while what a restore put back has not been healthy since.
     NOT_HEALTHY_SINCE = "RESTORE-21" {
         severity: Warning,
@@ -192,6 +238,18 @@ codes! {
             back.",
         remedy: "Start them with lemonfiber up. Where they stay unhealthy, put that backup back. \
             Where you do not need it, you may delete it.",
+        household: fault,
+    }
+    /// Raised while the media server's plugin cannot tell which accounts have a password.
+    PASSWORDS_UNTOLD = "RESTORE-22" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The media server's plugin offers no way to try whether an account opens without \
+            a password. Where the household's accounts are held on this computer, a restore of \
+            them switches every one off but lemonfiber's own, since nobody could tell which of \
+            them lets anybody in.",
+        remedy: "Update the plugin the message names.",
         household: fault,
     }
 }

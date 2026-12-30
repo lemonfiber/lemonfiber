@@ -15,6 +15,7 @@
     "kind": {
       "type": [
         "const:\"beside\"",
+        "const:\"household\"",
         "const:\"secret\"",
         "const:\"service\"",
         "const:\"setting\""
@@ -38,10 +39,17 @@
         "string"
       ],
       "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": [
     "\"beside\"",
+    "\"household\"",
     "\"secret\"",
     "\"service\"",
     "\"setting\""

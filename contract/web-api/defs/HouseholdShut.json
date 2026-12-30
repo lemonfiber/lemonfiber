@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why the media server stays stopped after a restore, and what goes on.",
+  "type": "object",
+  "properties": {
+    "remedy": {
+      "description": "What the operator does to go on.",
+      "type": "string"
+    },
+    "stuck": {
+      "description": "Each account that could not be kept out.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreStuckIn.json"
+      }
+    },
+    "why": {
+      "description": "Why.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "why",
+    "remedy",
+    "stuck"
+  ]
+}

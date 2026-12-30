@@ -289,6 +289,10 @@ pub struct HouseholdReport {
     /// Absent where nothing limits the household, which is not the same as a policy
     /// that could not be read: that one leaves [`Self::policy`] absent too.
     pub allows: Option<String>,
+    /// What the last restore did with the household's accounts, for as long as somebody named in
+    /// it is not back. Written for the operator alone, so a member's own reading carries none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restored: Option<super::HouseholdAfterRestore>,
     /// Where people make their account, while the media server chosen signs them in itself
     /// and nobody can be invited: on the operator's reading of the whole household alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]

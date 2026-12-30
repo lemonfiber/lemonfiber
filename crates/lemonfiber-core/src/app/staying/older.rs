@@ -5,7 +5,7 @@
 use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
-use super::is_own;
+use super::{is_own, Staying};
 use crate::app::putting_back::Noted;
 use crate::app::Ctx;
 use crate::instant::Instant;
@@ -28,9 +28,9 @@ pub(crate) enum Changes {
 
 /// Whose older password works again, and what could not be told of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Older<'a> {
+pub(crate) struct Older {
     /// Each account it opens again.
-    pub(crate) whose: Vec<&'a Member>,
+    pub(crate) whose: Vec<Member>,
     /// Why there may be more, or why nobody can be named, where either is so.
     pub(crate) untold: Option<String>,
 }
@@ -59,7 +59,7 @@ impl Changes {
         &self,
         back: impl IntoIterator<Item = &'a Member>,
         plugin: &str,
-    ) -> Older<'a> {
+    ) -> Older {
         let Self::Told { whose, is_whole } = self else {
             return Older {
                 whose: Vec::new(),
@@ -68,7 +68,7 @@ impl Changes {
         };
         let is_changed = |one: &&Member| !is_own(one) && one.claimed && whose.contains(&one.id);
         Older {
-            whose: back.into_iter().filter(is_changed).collect(),
+            whose: back.into_iter().filter(is_changed).cloned().collect(),
             untold: (!is_whole).then(|| {
                 format!(
                     "{plugin}'s record of changed passwords begins after that data was copied, so \
@@ -76,6 +76,32 @@ impl Changes {
                 )
             }),
         }
+    }
+}
+
+impl Older {
+    /// What is said of each, and of what could not be told, since `came` brought the older data of
+    /// `plugin` back.
+    pub(crate) fn said(&self, plugin: &str, came: &str) -> Vec<Noted> {
+        let untold = self.untold.clone().map(|because| Noted {
+            target: plugin.to_owned(),
+            because,
+        });
+        let again = self.whose.iter();
+        let again = again.map(|one| opens_again(one, plugin, came));
+        again.chain(untold).collect()
+    }
+}
+
+impl Staying {
+    /// Whose older password works again among `back`, the accounts of `plugin` that came back
+    /// switched on: nothing where nobody was asked. Where `is_told` says nobody could be told apart
+    /// though the service answered, it was set up anew since, and its record is of other accounts.
+    pub(crate) fn reopened(&self, is_told: bool, back: &[Member], plugin: &str) -> Older {
+        let is_anew = self.now.is_some() && !is_told;
+        let changed = self.changed.as_ref();
+        let changed = changed.map(|said| if is_anew { &Changes::Untold } else { said });
+        changed.map_or_else(Older::default, |said| said.among(back, plugin))
     }
 }
 
@@ -89,7 +115,7 @@ fn unnamed(plugin: &str) -> String {
 
 /// What is said of `member`, whose older password opens their account in `plugin` again since
 /// `came` brought the older data back.
-pub(crate) fn opens_again(member: &Member, plugin: &str, came: &str) -> Noted {
+fn opens_again(member: &Member, plugin: &str, came: &str) -> Noted {
     let name = &member.name;
     Noted {
         target: name.clone(),

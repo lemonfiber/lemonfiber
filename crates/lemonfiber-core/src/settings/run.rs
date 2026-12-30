@@ -155,13 +155,24 @@ fn held_back_once(
         crate::app::project::pinned(ctx).is_some(),
         &setting,
     );
-    super::held_back(
+    let shut = if ctx.keeping == crate::app::ctx::Keeping::Inside {
+        Vec::new()
+    } else {
+        crate::app::restore::household::shut(ctx, manifest, installed)
+    };
+    let why = (!shut.is_empty()).then(|| crate::app::restore::household::unkept_of(ctx));
+    let why = why.flatten();
+    let shut = shut
+        .iter()
+        .map(|one| crate::model::Waiting::kept_shut(one, why.as_deref()));
+    let valued = super::held_back(
         manifest,
         installed,
         &setting,
         &|name| entered == Some(name) || stores.secrets.value(name).is_some(),
         &topology,
-    )
+    );
+    super::waiting::through(shut.chain(valued).collect(), &topology, installed)
 }
 
 pub(crate) async fn crossed(ctx: &Ctx, setting: &str) -> Vec<Propagation> {

@@ -90,6 +90,26 @@
         "kind",
         "service"
       ]
+    },
+    {
+      "description": "That whoever left the household is kept out of the accounts a restore brought back,\nwhich `lemonfiber up` does first.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "household"
+        },
+        "why": {
+          "description": "Who could not be, and why, where that was tried.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ]
     }
   ]
 }

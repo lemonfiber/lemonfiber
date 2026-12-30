@@ -7,14 +7,15 @@ use lemonfiber_core::app::{
 };
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::collected::{Medium, Unit};
+use lemonfiber_core::model::{Choice, Choosing};
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{HowFar, Quota, Unrated, Wish};
 
 use crate::exit::USAGE;
 use crate::say::complain;
 use lemonfiber::cli::{
-    Collected, HouseholdCommand, RawAllowance, RawPlay, RawShelf, RawTune, RawUnrated, RawWhom,
-    Watching, Wished, Within,
+    Collected, ComesBackCommand, HouseholdCommand, RawAllowance, RawPlay, RawShelf, RawTune,
+    RawUnrated, RawWhom, Watching, Wished, Within,
 };
 
 /// The command line spells what somebody may watch as three flags and the core carries
@@ -213,6 +214,7 @@ pub(crate) fn household(whom: RawWhom, action: Option<HouseholdCommand>) -> Resu
             Ok(Command::Expiring(arranging(after, never)))
         }
         HouseholdCommand::Handoff { name } => Ok(Command::Handoff { name }),
+        HouseholdCommand::ComesBack(chosen) => Ok(coming_back(chosen)),
         HouseholdCommand::Grant { name, device } => Ok(Command::Viewing(Viewing::Grant {
             member: name,
             device,
@@ -382,4 +384,18 @@ fn allowing(
             .zip(days)
             .map(|(requests, days)| Quota { requests, days }),
     }))
+}
+
+/// What is chosen for the people the last restore brought back, under what the operator agreed
+/// to.
+fn coming_back(chosen: ComesBackCommand) -> Command {
+    let (choice, name, offer) = match chosen {
+        ComesBackCommand::KeepOut { name, offer } => (Choice::KeepOut, Some(name), offer),
+        ComesBackCommand::Agree { offer } => (Choice::Agree, None, offer),
+    };
+    Command::ComesBack(Choosing {
+        choice,
+        name,
+        agreement: crate::agreed(offer),
+    })
 }

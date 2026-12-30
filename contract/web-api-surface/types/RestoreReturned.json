@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "was": {
+      "type": [
+        "ref:RestoreReturnedWas"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

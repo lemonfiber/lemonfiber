@@ -25,6 +25,8 @@ use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 
 use super::copy::emptied;
+use super::household::Leaving;
+use super::owing;
 use super::refusals::{astray, not_switched, unmended, unrestored};
 use super::refused::Refused;
 use super::{awaiting, RESTORE};
@@ -52,6 +54,9 @@ struct Record {
     is_whole: bool,
     /// What stops working once the copy is in place, which is journaled and told of after.
     revoked: Revoked,
+    /// Whom the accounts it brings back may not let in, where it brings any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    household: Option<Leaving>,
 }
 
 /// What the copy a restore puts in place holds as revoked and stood until then.
@@ -83,7 +88,7 @@ pub(super) fn switched(
     places: Vec<Place>,
     forgot: Option<Replaced>,
     is_whole: bool,
-    revoked: Revoked,
+    (revoked, household): (Revoked, Option<Leaving>),
 ) -> Result<Landed, Refused> {
     let at = paths.restoring();
     let mut record = Record {
@@ -92,9 +97,13 @@ pub(super) fn switched(
         forgot,
         is_whole,
         revoked,
+        household,
     };
     if let Err(why) = record.written(&at) {
         return Err(record.undone(&at, not_switched(&at, &why)));
+    }
+    if let Some(Err(why)) = record.household.as_ref().map(Leaving::owed) {
+        return Err(record.undone(&at, *why));
     }
     sync_everything();
     let switched = switch(places.clone()).map_err(|refused| record.unplaced(&at, &refused))?;
@@ -156,8 +165,11 @@ impl Record {
     }
 
     /// The refusal `problem` of a restore that replaced nothing: who holds each part is
-    /// recorded again as it was, and this record goes.
+    /// recorded again as it was, nobody is owed to be kept out for it, and this record goes.
     fn undone(&self, at: &Path, problem: Problem) -> Refused {
+        if let Some(household) = &self.household {
+            household.returned();
+        }
         let _ = std::fs::remove_file(at);
         match self.forgot.as_ref().map(Replaced::undone) {
             Some(Err(failure)) => Box::new(unrestored(&failure.problem())).into(),
@@ -176,23 +188,27 @@ impl Record {
 }
 
 /// What a restore still owes once it has landed: each of `devices` it revoked journaled and
-/// told of, and, where it `is_whole`, what an update that was cut off kept moved away.
+/// told of, what the first start after it settles written down, and, where it `is_whole`, what an
+/// update that was cut off kept moved away.
 ///
 /// # Errors
 ///
 /// Returns the refusal where one of them failed, each having been tried.
 pub(super) async fn followed(
     ctx: &Ctx,
+    archives: &Archiving,
     is_whole: bool,
     devices: &[device_keys::Record],
 ) -> Result<Vec<SetAside>, Box<Problem>> {
     let revoked = device_keys::run::restored(ctx, devices).await;
+    let owed = owing::incurred(ctx, &archives.paths);
     let mut set_aside = Vec::new();
     awaiting::landed(ctx, is_whole);
     if is_whole {
         set_aside = overtaken(ctx)?;
     }
     revoked?;
+    owed?;
     Ok(set_aside)
 }
 
@@ -240,6 +256,9 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
         let discarded = returned(&record.before, time).map_err(|why| refused(&why))?;
         let forgot = record.forgot.as_ref().map(Replaced::undone);
         awaiting::returned(ctx);
+        if let Some(household) = &record.household {
+            household.returned();
+        }
         let _ = std::fs::remove_file(&at);
         emptied(ctx, discarded).await;
         ctx.narrator.say(RETURNED).await;
@@ -260,7 +279,7 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     } = &landed.revoked;
     let journal = archives.paths.journal();
     let told = keys::run::restored(ctx, &journal, (again.as_slice(), claims.as_slice())).await;
-    let owed = followed(ctx, record.is_whole, devices).await;
+    let owed = followed(ctx, archives, record.is_whole, devices).await;
     landed.settled(ctx, Vec::new()).await;
     ctx.narrator.say(FINISHED).await;
     if record.is_whole {

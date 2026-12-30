@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "remedy": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "stuck": {
+      "type": [
+        "array[ref:RestoreStuckIn]"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

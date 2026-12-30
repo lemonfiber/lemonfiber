@@ -12,7 +12,9 @@ use lemonfiber_contract::capabilities::{identity::source, media::serve};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::Installed;
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Access, Certificate, Invited, Member, NamedLibrary};
+use lemonfiber_core::ports::service::{
+    Access, Certificate, Invited, Member, NamedLibrary, Opening,
+};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -50,6 +52,33 @@ pub fn serve(operation: &str) -> &'static str {
 #[must_use]
 pub fn moved() -> Option<Installed> {
     MOVED.installed()
+}
+
+/// [`moved`], its adapter speaking `identity.source` at `minor`.
+#[must_use]
+pub fn speaking(minor: u32) -> Option<Installed> {
+    let mut installed = moved()?;
+    let spoken = installed
+        .services
+        .iter_mut()
+        .flat_map(|one| &mut one.speaks);
+    for spoken in spoken.filter(|one| one.starts_with(source::CAPABILITY)) {
+        *spoken = lemonfiber_contract::spoken_at(source::CAPABILITY, source::MAJOR, minor);
+    }
+    Some(installed)
+}
+
+/// The name of the account lemonfiber signs in with.
+const OWN: &str = "admin";
+
+/// The minor of `identity.source` that offers trying an account without a password.
+const TRIED_FROM: u32 = 2;
+
+/// [`moved_in`], its adapter offering to try an account without a password.
+pub fn tried_in(ctx: &Ctx) {
+    if let Some(installed) = speaking(TRIED_FROM) {
+        MOVED.moved_in_as(ctx, installed);
+    }
 }
 
 /// The engine's account of [`ADAPTER`] running healthy, published on [`PORT`].
@@ -105,14 +134,29 @@ pub fn member(id: &str, name: &str, claimed: bool) -> Member {
 /// Every identity operation an offer, a reset, a removal or a sweep makes, answered by a
 /// server holding `members` that makes `invited` when asked to invite somebody, records
 /// `since` as when each invitation was made, names no library, certificate or country,
-/// and takes every write.
+/// opens each of `members` in turn without a password where they have none, and takes every write.
 #[must_use]
 pub fn household(
     members: &[Member],
     invited: &Member,
     since: &[Invited],
 ) -> Vec<(&'static str, Vec<Answer>)> {
+    let mut tries: Vec<Answer> = members
+        .iter()
+        .filter(|one| !one.access.disabled && !one.name.eq_ignore_ascii_case(OWN))
+        .map(|one| {
+            answered(if one.claimed {
+                &Opening::Asks
+            } else {
+                &Opening::Opens
+            })
+        })
+        .collect();
+    if tries.is_empty() {
+        tries.push(answered(&Opening::Asks));
+    }
     vec![
+        (identity("opens_without_password"), tries),
         (identity("household"), vec![answered(&members)]),
         (identity("when_invited"), vec![answered(&since)]),
         (identity("invite"), vec![answered(invited)]),

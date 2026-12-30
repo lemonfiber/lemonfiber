@@ -8,7 +8,7 @@ use lemonfiber_manifest::Manifest;
 use super::super::aside::{self, Aside, Returning};
 use super::refused::{cannot, from_source, replaced_since, withdrawn_since};
 use crate::app::putting_back::Noted;
-use crate::app::staying::{elsewhere, held_elsewhere};
+use crate::app::staying::{elsewhere, held_elsewhere, holds_accounts, is_offered, untold};
 use crate::app::Ctx;
 use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
@@ -181,7 +181,16 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
             ),
             target: name,
         });
-    accounts.into_iter().chain(captured).collect()
+    let untried = (holds_accounts(was) && !is_offered(was)).then(|| Noted {
+        target: was.plugin.clone(),
+        because: format!(
+            "{}. Each is named once it is done, and is let in again with lemonfiber reissue \
+             <name>. Where somebody else alone administers it, the undo is turned back",
+            untold(was)
+        ),
+    });
+    let accounts = accounts.into_iter().chain(untried);
+    accounts.chain(captured).collect()
 }
 
 /// What to do where setup never ran.

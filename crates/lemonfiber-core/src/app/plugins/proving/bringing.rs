@@ -4,6 +4,7 @@ use std::path::Path;
 
 use super::readying::{pulled, readied};
 use super::{invocation, Addressed};
+use crate::app::engine::Chooser;
 use crate::app::Ctx;
 use crate::plugin::Installed;
 use crate::stack::compose::Action;
@@ -45,11 +46,15 @@ pub(crate) async fn up_from(
         services = crate::app::project::with_running_insiders(ctx, &services).await;
     }
     let start = Action::Start(services.clone());
+    let chooser = match files {
+        Some(_) => Chooser::KeepingOut,
+        None => Chooser::Proving,
+    };
     if let Err(refused) = readied(
         ctx,
         (installed, &addressed, stack),
         (&start, &services),
-        &[],
+        (&[], chooser),
     )
     .await
     {

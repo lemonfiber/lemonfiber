@@ -150,6 +150,7 @@ fn household(report: HouseholdReport) -> HouseholdReport {
         members: report.members.into_iter().map(member).collect(),
         noted: Vec::new(),
         filtering: None,
+        restored: None,
         signs_in_itself: None,
         ..report
     }

@@ -23,6 +23,8 @@ Commands:
   expiring       Close the requests nobody has ruled on, once they have waited too long
   handoff        Hand somebody's phone or television the way onto the stack, and see whether it arrived
   grant          Open a session on somebody's own account for one of their devices
+  keep-out       Keep out somebody the last restore brought back, before the media server starts
+  agree          Say yes to everybody the last restore brings back
   watched        Record how far somebody got through a title, as their own progress
   subtitle-flag  Flag the subtitle placed for a title in one language as wrong, for somebody, so another is looked for
   kinds          Which kinds somebody in the house may ask for now, each with what a title of it is asked for as
@@ -275,6 +277,80 @@ Arguments:
 Options:
       --json
           Print machine-readable output
+
+      --dry-run
+          Say what would happen, and change nothing
+
+      --force
+          Take the stack from a run that claimed it and did not give it back
+
+      --stack-dir <PATH>
+          Operate a stack directory of your own instead of the built-in one
+
+      --config-dir <PATH>
+          Keep lemonfiber's own configuration under a directory of your own
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
+  -h, --help
+          Print help (see a summary with '-h')
+```
+
+## `lemonfiber household keep-out`
+
+```text
+Keep out somebody the last restore brought back, before the media server starts.
+
+For a restore on a computer that does not know who left since the backup. Their account is switched off before anybody can sign in.
+
+Usage: lemonfiber household keep-out [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>
+          Who, as the restore names them
+
+Options:
+      --json
+          Print machine-readable output
+
+      --offer <OFFER>
+          The offer being answered, as a run without one printed it
+
+      --dry-run
+          Say what would happen, and change nothing
+
+      --force
+          Take the stack from a run that claimed it and did not give it back
+
+      --stack-dir <PATH>
+          Operate a stack directory of your own instead of the built-in one
+
+      --config-dir <PATH>
+          Keep lemonfiber's own configuration under a directory of your own
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
+  -h, --help
+          Print help (see a summary with '-h')
+```
+
+## `lemonfiber household agree`
+
+```text
+Say yes to everybody the last restore brings back.
+
+For a restore on a computer that does not know who left since the backup: the media server stays stopped until then. Keep out first whoever is not to come back, then answer the offer this prints with the names. Nothing starts: `lemonfiber up` goes on.
+
+Usage: lemonfiber household agree [OPTIONS]
+
+Options:
+      --json
+          Print machine-readable output
+
+      --offer <OFFER>
+          The offer being answered, as a run without one printed it
 
       --dry-run
           Say what would happen, and change nothing

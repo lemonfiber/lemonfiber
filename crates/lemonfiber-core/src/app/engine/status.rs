@@ -90,6 +90,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         services,
         scheduled,
         since_restore,
+        owed: crate::app::restore::owing::standing(ctx),
         disturbs: crate::model::Disturbances::all(ctx.patience),
     })
 }

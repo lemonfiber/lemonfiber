@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
 
-use super::{Out, Staying};
+use super::{Openings, Out, Staying};
 use crate::config::Settings;
-use crate::ports::service::Member;
+use crate::ports::service::{Member, Untried};
 use crate::test_support::{a_context, env_at, media};
 
 /// Somebody known as `id`, with their account switched off where `disabled`.
@@ -26,7 +26,7 @@ fn whoever_was_not_in_the_household_is_told_from_whoever_was() {
     let staying = Staying {
         now: Some(vec![somebody("in", false), somebody("off", true)]),
         removed: vec!["removed".to_owned(), "in".to_owned()],
-        changed: None,
+        ..Staying::default()
     };
 
     for (member, out) in [
@@ -40,7 +40,11 @@ fn whoever_was_not_in_the_household_is_told_from_whoever_was() {
         (administrator("other", "bob"), Some(Out::Gone)),
         (administrator("own", "Admin"), None),
     ] {
-        assert_eq!(staying.out(&member), out, "{member:?}");
+        assert_eq!(
+            staying.out(&member, &Openings::default()),
+            out,
+            "{member:?}"
+        );
     }
 }
 
@@ -49,12 +53,21 @@ fn where_the_service_did_not_say_only_whoever_is_noted_is_told_apart() {
     let staying = Staying {
         now: None,
         removed: vec!["removed".to_owned()],
-        changed: None,
+        ..Staying::default()
     };
 
-    assert_eq!(staying.out(&somebody("removed", false)), Some(Out::Removed));
-    assert_eq!(staying.out(&somebody("gone", false)), None);
-    assert_eq!(staying.out(&somebody("off", true)), Some(Out::Off));
+    assert_eq!(
+        staying.out(&somebody("removed", false), &Openings::default()),
+        Some(Out::Removed)
+    );
+    assert_eq!(
+        staying.out(&somebody("gone", false), &Openings::default()),
+        None
+    );
+    assert_eq!(
+        staying.out(&somebody("off", true), &Openings::default()),
+        Some(Out::Off)
+    );
 }
 
 /// Somebody known as `id` who has set no password.
@@ -82,18 +95,26 @@ fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_n
         somebody("shut", false),
         somebody("off", true),
     ];
-    let (open, removed) = (Some(Out::Open), Some(Out::Removed));
-    let (off, gone) = (Some(Out::Off), Some(Out::Gone));
+    let (open, removed) = (|| Some(Out::Open), || Some(Out::Removed));
+    let (off, gone) = (|| Some(Out::Off), Some(Out::Gone));
     for (now, told) in [
-        (Some(now), [open, None, Some(Out::Shut), off, removed, gone]),
-        (None, [open, open, off, open, removed, open]),
+        (
+            Some(now),
+            [open(), None, Some(Out::Shut), off(), removed(), gone],
+        ),
+        (None, [open(), open(), off(), open(), removed(), open()]),
     ] {
         let staying = Staying {
             now,
             removed: vec!["removed".to_owned()],
-            changed: None,
+            ..Staying::default()
         };
-        assert_eq!(older.each_ref().map(|one| staying.out(one)), told);
+        assert_eq!(
+            older
+                .each_ref()
+                .map(|one| staying.out(one, &Openings::default())),
+            told
+        );
     }
     let said = super::came_open(&invited("ada"), "jellyfin", "the backup was restored").because;
     assert!(
@@ -110,9 +131,9 @@ fn a_password_taken_off_since_does_not_come_back() {
         let staying = Staying {
             now,
             removed: Vec::new(),
-            changed: None,
+            ..Staying::default()
         };
-        staying.out(&somebody("ada", false))
+        staying.out(&somebody("ada", false), &Openings::default())
     };
     assert_eq!(taken(Some(vec![invited("ada")])), Some(Out::Reset));
     assert_eq!(taken(None), None);
@@ -133,9 +154,9 @@ fn an_administrator_who_came_back_without_a_password_keeps_the_server_shut() {
         let staying = Staying {
             now,
             removed: Vec::new(),
-            changed: None,
+            ..Staying::default()
         };
-        let among = staying.among(older);
+        let among = staying.among(older, &Openings::default());
         assert!(among.out.is_empty(), "{among:?}");
         let ids = |all: &[&Member]| all.iter().map(|one| one.id.clone()).collect::<Vec<_>>();
         (ids(&among.bare), ids(&among.unlocked))
@@ -162,7 +183,7 @@ fn an_administrator_who_came_back_without_a_password_keeps_the_server_shut() {
 
 /// Each of `older` whom `staying` tells apart, by identity, with why.
 fn told(staying: &Staying, older: &[Member]) -> Vec<(String, Out)> {
-    let among = staying.among(older);
+    let among = staying.among(older, &Openings::default());
     among
         .out
         .into_iter()
@@ -186,10 +207,10 @@ fn a_server_set_up_anew_tells_nobody_apart() {
             named("new-ada", "Ada"),
         ]),
         removed: vec!["bea".to_owned()],
-        changed: None,
+        ..Staying::default()
     };
 
-    assert!(!staying.among(&older).is_told);
+    assert!(!staying.among(&older, &Openings::default()).is_told);
     assert_eq!(told(&staying, &older), [("bea".to_owned(), Out::Removed)]);
 }
 
@@ -208,10 +229,10 @@ fn a_server_with_another_administrator_still_tells_who_left() {
             somebody("in", false),
         ]),
         removed: Vec::new(),
-        changed: None,
+        ..Staying::default()
     };
 
-    assert!(staying.among(&older).is_told);
+    assert!(staying.among(&older, &Openings::default()).is_told);
     let gone = ["old-admin", "gone"].map(|id| (id.to_owned(), Out::Gone));
     assert_eq!(told(&staying, &older), gone);
 }
@@ -229,10 +250,13 @@ fn the_last_who_administers_the_server_stays() {
         let staying = Staying {
             now: Some(owned(now)),
             removed: removed.iter().map(|id| (*id).to_owned()).collect(),
-            changed: None,
+            ..Staying::default()
         };
         let older = owned(older);
-        let stays = staying.among(&older).last.map(|one| one.id.clone());
+        let stays = staying
+            .among(&older, &Openings::default())
+            .last
+            .map(|one| one.id.clone());
         (stays, told(&staying, &older))
     };
     let out = |id: &str, why| (id.to_owned(), why);
@@ -335,4 +359,92 @@ fn accounts_held_outside_the_stack_are_not_in_the_data() {
     assert_eq!(told, [None, Some("plex.tv"), None]);
     let said = super::elsewhere("plex", "plex.tv").because;
     assert!(said.contains("revoked at plex.tv"), "{said}");
+}
+
+/// What the service says of a password counts for nothing once the try told: one that opens is
+/// kept out where it asked for one, one that asks where it did not, and one that could not be
+/// told in the older data in any case.
+#[test]
+fn a_try_counts_and_what_the_service_reports_does_not() {
+    let told = |json: serde_json::Value| -> Openings {
+        serde_json::from_value(serde_json::json!({ "ada": json })).unwrap_or_default()
+    };
+    let opens = || told(serde_json::json!({ "told": "opens" }));
+    let asks = || told(serde_json::json!({ "told": "asks" }));
+    let shut = |because: serde_json::Value| {
+        told(serde_json::json!({ "told": "untried", "because": because }))
+    };
+    let untried = || shut(serde_json::json!({ "kind": "locked" }));
+    let outside = |by: &str| shut(serde_json::json!({ "kind": "outside", "by": by }));
+    let untold = Some(Out::Untold(Untried::Locked));
+    let moved = Some(Out::Untold(Untried::Outside {
+        by: "ldap".to_owned(),
+    }));
+    let older = [somebody("ada", false)];
+
+    for (now, back, out, unsure) in [
+        (opens(), opens(), None, false),
+        (asks(), asks(), None, false),
+        (asks(), opens(), Some(Out::Open), false),
+        (opens(), asks(), Some(Out::Reset), false),
+        (untried(), opens(), Some(Out::Open), false),
+        (untried(), asks(), None, true),
+        (asks(), untried(), untold.clone(), false),
+        (opens(), untried(), untold.clone(), false),
+        (untried(), untried(), untold.clone(), false),
+        (outside("ldap"), outside("ldap"), None, false),
+        (outside("other"), outside("ldap"), moved.clone(), false),
+        (asks(), outside("ldap"), moved.clone(), false),
+    ] {
+        let staying = Staying {
+            now: Some(older.to_vec()),
+            removed: Vec::new(),
+            opens: now,
+            barred: Vec::new(),
+        };
+        let among = staying.among(&older, &back);
+        let kept: Vec<_> = among.out.into_iter().map(|(_, why)| why).collect();
+        assert_eq!(
+            kept,
+            out.into_iter().collect::<Vec<_>>(),
+            "{staying:?} {back:?}"
+        );
+        assert_eq!(!among.unsure.is_empty(), unsure, "{staying:?} {back:?}");
+        assert_eq!(
+            !among.open.is_empty(),
+            back == opens() && staying.opens == opens()
+        );
+        assert_eq!(!among.outside.is_empty(), staying.opens == outside("ldap"));
+    }
+
+    let silent = Staying::default();
+    assert_eq!(silent.out(&somebody("ada", false), &untried()), untold);
+    assert_eq!(silent.out(&somebody("ada", false), &asks()), None);
+    let ada = somebody("ada", false);
+    let said = super::came_untold(&ada, "jellyfin", "it came", &Untried::Locked).because;
+    assert!(
+        said.contains("(it is locked") && said.contains("lemonfiber reissue ada"),
+        "{said}"
+    );
+    let elsewhere = Untried::Outside {
+        by: "ldap".to_owned(),
+    };
+    let said =
+        |member: &Member| super::came_untold(member, "jellyfin", "it came", &elsewhere).because;
+    let (member, carl) = (said(&ada), said(&administrator("carl", "Carl")));
+    for said in [&member, &carl] {
+        assert!(said.contains("Look at ldap"), "{said}");
+        assert!(!said.contains("reissue"), "{said}");
+    }
+    assert!(!member.contains("administrator"), "{member}");
+    assert!(carl.contains("make them administrator again"), "{carl}");
+    let said = super::left_open(&ada, "jellyfin").because;
+    assert!(
+        said.contains("opens without a password, as before"),
+        "{said}"
+    );
+    let said = super::left_outside(&ada, "jellyfin", "it came", "ldap").because;
+    assert!(said.starts_with("ldap answers their sign-in"), "{said}");
+    let said = super::left_unsure(&ada, "jellyfin", "it came").because;
+    assert!(said.contains("may be an older one"), "{said}");
 }

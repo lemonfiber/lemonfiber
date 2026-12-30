@@ -344,6 +344,8 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
             crossing: None,
             keeps_first: None,
             unbacked: None,
+            returns: Vec::new(),
+            household: None,
             manifest: Manifest {
                 releases: Vec::new(),
                 schema: SCHEMA,

@@ -75,6 +75,32 @@ pub(crate) async fn own_secured(ctx: &Ctx, manifest: &Manifest) -> Result<Secure
     Ok(Secured::Given)
 }
 
+/// Whether the service that holds the accounts does not open the account lemonfiber signs in
+/// with to the password held for it: not where it did not say, nor where none is held.
+pub(crate) async fn own_refused(ctx: &Ctx, manifest: &Manifest) -> bool {
+    let held = hosted(ctx, manifest)
+        .and_then(|server| server.recorded_password(ctx))
+        .filter(|held| !held.is_empty());
+    let server = identity(ctx, manifest).await;
+    let Some((server, password)) = server.zip(held) else {
+        return false;
+    };
+    let opened = server.whoever(MEDIA_SERVER_ADMIN_USER, &password, crate::PRODUCT);
+    matches!(opened.await, Ok(None))
+}
+
+/// Why the older data of `plugin` tells nobody who is in it: [`own_refused`] of it.
+pub(crate) fn own_shut_out(plugin: &str) -> String {
+    format!(
+        "the account {MEDIA_SERVER_ADMIN_USER}, which lemonfiber signs in to {plugin} with, does \
+         not open in the older data with the password lemonfiber holds for it: it may have had \
+         another then, or none, or have been switched off. So nobody can tell who is in that \
+         data, or keep anybody out of it. The password of {MEDIA_SERVER_ADMIN_USER} is set in \
+         {plugin} itself, in the data it has now and never in the older data, so undoing this \
+         update again ends the same way"
+    )
+}
+
 /// Give the account the password held for it where it opens without one, which is known not to
 /// open with the one held; one is made and kept first where none is.
 ///

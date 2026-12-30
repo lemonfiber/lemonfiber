@@ -31,7 +31,8 @@ mod readying;
 mod restarting;
 mod waiting;
 
-pub(in crate::app::plugins) use addressed::{addressing, as_it_lies, Addressed};
+pub(in crate::app) use addressed::addressing;
+pub(in crate::app::plugins) use addressed::{as_it_lies, Addressed};
 pub(super) use asking::answering;
 pub(crate) use bringing::{up, up_from};
 pub(super) use healthy::passed;
@@ -97,7 +98,7 @@ pub(crate) async fn started(
         ctx,
         (installed, &addressed, stack),
         (&start, &services),
-        displaced,
+        (displaced, crate::app::engine::Chooser::Proving),
     )
     .await
     {

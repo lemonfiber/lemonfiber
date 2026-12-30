@@ -13,6 +13,8 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         crossing: None,
         keeps_first: None,
         unbacked: None,
+        returns: Vec::new(),
+        household: None,
         manifest: Manifest {
             releases: Vec::new(),
             schema: SCHEMA,
@@ -59,8 +61,60 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 core_keys_unread: None,
                 kept_first: None,
                 nothing_leads_back: false,
+                household: lemonfiber_core::model::HouseholdRestored::default(),
             }),
         }))),
         success()
     );
+}
+
+/// Where whoever left the household could not be kept out, the media server stays stopped, so
+/// neither the restore nor a start after it reads as done.
+#[test]
+fn a_media_server_that_stays_stopped_is_a_failure() {
+    use lemonfiber_core::model::{AfterRestore, HouseholdRestored, HouseholdShut};
+
+    let shut = HouseholdRestored {
+        household_shut: Some(HouseholdShut {
+            why: "somebody may be in it still".to_owned(),
+            remedy: "Run lemonfiber up".to_owned(),
+            stuck: Vec::new(),
+        }),
+        ..HouseholdRestored::default()
+    };
+    let started = |household: HouseholdRestored| {
+        let mut report = lifecycle(Some(0));
+        report.after_restore = Some(AfterRestore {
+            household: Some(household),
+            ..AfterRestore::default()
+        });
+        shown(settled(&Outcome::from(report)))
+    };
+    assert_eq!(started(HouseholdRestored::default()), success());
+    assert_eq!(started(shut), shown(std::process::ExitCode::from(FAILURE)));
+}
+
+/// A choice for somebody a restore brought back waits for its offer, and is done under it.
+#[test]
+fn a_choice_that_waits_for_its_offer_is_told_apart_from_one_that_is_made() {
+    use lemonfiber_core::model::{Choice, HouseholdChoice};
+
+    let ended = |done| {
+        shown(settled(&Outcome::HouseholdChoice(HouseholdChoice {
+            rehearsed: false,
+            name: Some("Bea".to_owned()),
+            names: Vec::new(),
+            kept_out: Vec::new(),
+            choice: Choice::KeepOut,
+            done,
+            said: String::new(),
+            offer: "00000000".to_owned(),
+            next: "lemonfiber up".to_owned(),
+        })))
+    };
+    assert_eq!(
+        ended(false),
+        shown(std::process::ExitCode::from(VALIDATION))
+    );
+    assert_eq!(ended(true), success());
 }

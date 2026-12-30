@@ -11,6 +11,7 @@ mod invited;
 mod keys;
 mod notifying;
 mod offered;
+mod restored;
 mod started;
 mod undone;
 mod watched;
@@ -38,6 +39,7 @@ use invited::an_invitation;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
+use restored::{a_choice, a_leaver, foretold, staying_out};
 use started::a_start;
 use undone::an_undo;
 use watched::{a_guard_that_stopped, a_subtitle_finder, a_watcher};
@@ -87,6 +89,7 @@ fn running() -> Vec<Outcome> {
             condition: lemonfiber_core::docker::Condition::Inactive,
             undeclared: Vec::new(),
             services: Vec::new(),
+            owed: Vec::new(),
             since_restore: None,
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
@@ -258,18 +261,8 @@ fn serving() -> Vec<Outcome> {
             }],
             rehearsed: false,
         }),
-        Outcome::Removal(lemonfiber_core::model::HouseholdRemoval {
-            rehearsed: false,
-            name: "ana".to_owned(),
-            confirmed: false,
-            offer: "00000000-00000000-00000000".to_owned(),
-            requests: 1,
-            asks_through_the_request_service: true,
-            revoked: lemonfiber_core::model::Revoked::Nothing,
-            watch_history: "Their watch history goes with the account, and cannot be got back."
-                .to_owned(),
-            findings: Vec::new(),
-        }),
+        a_leaver(),
+        a_choice(),
         Outcome::FrontDoor(a_front_door()),
         Outcome::Stack(a_stack()),
         Outcome::Settled(lemonfiber_core::model::SettledReport {
@@ -348,6 +341,8 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
                 now: Some("12.4".to_owned()),
                 is_older: true,
             }),
+            household: Some(foretold()),
+            returns: vec![staying_out()],
             manifest: manifest(),
             downgrade: false,
             relocation: None,

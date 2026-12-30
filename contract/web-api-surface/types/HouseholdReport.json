@@ -48,6 +48,12 @@
       ],
       "required": true
     },
+    "restored": {
+      "type": [
+        "anyOf(null,ref:HouseholdAfterRestore)"
+      ],
+      "required": false
+    },
     "signs_in_itself": {
       "type": [
         "anyOf(null,ref:SignsInItself)"

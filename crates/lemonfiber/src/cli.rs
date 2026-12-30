@@ -7,6 +7,7 @@
 mod allowance;
 mod bandwidth;
 mod beside;
+mod coming_back;
 mod companion;
 mod credentials;
 mod device_keys;
@@ -46,6 +47,7 @@ pub use under::{
 // otherwise be a change at every call site that names it.
 pub use allowance::{RawAllowance, RawUnrated};
 pub use bandwidth::RawBandwidth;
+pub use coming_back::ComesBackCommand;
 pub use companion::{CompanionCommand, RawCompanion};
 pub use credentials::{Granting, RawCredentials};
 pub use device_keys::{DeviceKeyCommand, RawDeviceKey};

@@ -130,6 +130,13 @@ impl Copy {
             .collect()
     }
 
+    /// Whether it holds a directory of the service `name`.
+    pub(super) fn serves(&self, name: &str) -> bool {
+        self.services
+            .iter()
+            .any(|staged| staged.service.owner.service == name)
+    }
+
     /// Each file of a service that had a set-user or set-group bit, which it lost.
     pub(super) fn raised(&self) -> Vec<Named> {
         let raised = |staged: &Staged| Named {

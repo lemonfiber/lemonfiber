@@ -25,6 +25,7 @@ pub(super) fn a_start() -> LifecycleReport {
         secured: None,
         watched: None,
         since_restore: None,
+        after_restore: None,
         switched: None,
         held: None,
         offer: None,

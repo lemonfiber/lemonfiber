@@ -322,24 +322,6 @@ async fn bundled(ctx: &Ctx, asked: Gathering) -> Result<Outcome, Box<Problem>> {
         .map(Outcome::Bundle)
 }
 
-/// What an archive would put back, or the putting back of it.
-async fn restored(ctx: &Ctx, restoring: Restoring) -> Result<Outcome, Box<Problem>> {
-    let Restoring {
-        archive,
-        repoint,
-        consent,
-        without_backup,
-    } = restoring;
-    restore::run(
-        ctx,
-        &archive,
-        repoint,
-        (&consent, without_backup.as_deref()),
-    )
-    .await
-    .map(Outcome::Restore)
-}
-
 /// Putting right what the diagnosis found, at the operator's word.
 async fn mended(
     ctx: &Ctx,
@@ -412,6 +394,13 @@ async fn held_open(ctx: &Ctx, command: Command) -> Result<Outcome, Box<Problem>>
     }
 }
 
+/// Connect the services to each other, taking over what somebody made by hand where it is
+/// [`Command::Adopt`].
+async fn connected(ctx: &Ctx, command: &Command) -> Result<Outcome, Box<Problem>> {
+    let is_adopting = matches!(command, Command::Adopt);
+    seed::seeded(ctx, is_adopting).await.map(Outcome::Seed)
+}
+
 /// The table itself: every command, and where it goes.
 ///
 /// Split from [`dispatch`] so that the three things asked of every command are asked
@@ -477,6 +466,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Invite(inviting) => household_commands::invited(ctx, inviting).await,
         Command::Reissue { name } => invite::reissue(ctx, name).await.map(Outcome::Invitation),
         Command::Handoff { name } => handoff::handoff(ctx, name).await.map(Outcome::Handoff),
+        Command::ComesBack(asked) => Box::pin(household_commands::comes_back(ctx, &asked)).await,
         Command::Remove { name, agreement } => removed(ctx, name, agreement).await,
         Command::Catalogue => engine::catalogue(ctx).map(Outcome::Catalogue),
         Command::Wiring(asked) => wiring::wiring(ctx, &asked).await,
@@ -530,8 +520,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Served(asked) => served::serving(ctx, asked).await.map(Outcome::Served),
         Command::InFlight { forms, services } => Ok(interrupted(ctx, &forms, &services).await),
         Command::Serving => served::settled(ctx).map(Outcome::Served),
-        Command::Seed => seed::seeded(ctx, false).await.map(Outcome::Seed),
-        Command::Adopt => seed::seeded(ctx, true).await.map(Outcome::Seed),
+        Command::Seed | Command::Adopt => connected(ctx, &command).await,
         Command::Uninstall(how) => uninstall::uninstall(ctx, how).await.map(Outcome::Uninstall),
         Command::Reset { agreement } => reset::reset(ctx, agreement).await.map(Outcome::Reset),
         Command::Setup(action) => setup::setup(ctx, action).await.map(Outcome::Wizard),
@@ -541,7 +530,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Backup { service } => backup::backup(ctx, service).await.map(Outcome::Backup),
         Command::Support(asked) => bundled(ctx, asked).await,
         Command::Archives => archives::archives(ctx).await.map(Outcome::Archives),
-        Command::Restore(restoring) => restored(ctx, restoring).await,
+        Command::Restore(restoring) => restoring.run(ctx).await,
     }
 }
 

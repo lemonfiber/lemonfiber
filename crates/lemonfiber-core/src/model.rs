@@ -11,6 +11,7 @@
 /// as features are added. Removing or retyping a field increments it.
 pub const API_VERSION: u32 = 1;
 
+mod after_restore;
 mod alerts;
 mod announce;
 mod asking;
@@ -30,6 +31,7 @@ mod held;
 mod history;
 mod hosting;
 mod household;
+mod household_restored;
 mod invitation;
 pub mod kind;
 mod metrics;
@@ -61,6 +63,7 @@ mod watcher;
 mod wiring;
 mod wishing;
 
+pub use after_restore::*;
 pub use alerts::*;
 pub use announce::*;
 pub use asking::*;
@@ -80,6 +83,7 @@ pub use held::*;
 pub use history::*;
 pub use hosting::*;
 pub use household::*;
+pub use household_restored::*;
 pub use invitation::*;
 pub use metrics::*;
 pub use migration::*;

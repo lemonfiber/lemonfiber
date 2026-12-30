@@ -6,8 +6,9 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
-use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
+use super::{files, opened, staying, withdrawn, KeptOut};
 use crate::app::plugins::updating::restored;
+use crate::app::staying::alone::CLOSED;
 use crate::app::staying::{Changes, Staying};
 use crate::app::targets::handed_again;
 use crate::app::Ctx;
@@ -47,7 +48,7 @@ fn house(name: &str, withdraws: bool) -> (Ctx, Arc<Fake>) {
         .build()
         .with_http(http.clone())
         .with_patience(std::time::Duration::ZERO);
-    media::moved_in(&ctx);
+    media::tried_in(&ctx);
     (ctx, http)
 }
 
@@ -113,7 +114,7 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
     let staying = Staying {
         now: None,
         removed: gone.iter().map(|id| (*id).to_owned()).collect(),
-        changed: None,
+        ..Staying::default()
     };
     keeping_out(ctx, &staying)
         .await
@@ -315,7 +316,7 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         let staying = Staying {
             now: Some(now),
             removed: Vec::new(),
-            changed: None,
+            ..Staying::default()
         };
         let (came, out) = keeping_out(&ctx, &staying).await.unwrap_or_else(|| {
             unreachable!("the media server is installed");
@@ -346,7 +347,7 @@ async fn whoever_the_older_data_holds_switched_off_is_kept_off_and_said() {
     let staying = Staying {
         now: Some(vec![ada, bea]),
         removed: Vec::new(),
-        changed: None,
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -403,7 +404,7 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
     let staying = Staying {
         now: Some(vec![carl, media::member("b8e4", "Bea", false)]),
         removed: Vec::new(),
-        changed: None,
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -438,7 +439,7 @@ async fn a_media_server_set_up_anew_switches_nobody_off() {
     let staying = Staying {
         now: Some(vec![media::member("new", "Ada", true)]),
         removed: vec!["b8e4".to_owned()],
-        changed: None,
+        ..Staying::default()
     };
 
     let refused = keeping_out_noted(&ctx, (&staying, false)).await;
@@ -470,7 +471,7 @@ async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
     let staying = Staying {
         now: Some(vec![bea]),
         removed: Vec::new(),
-        changed: None,
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -502,7 +503,13 @@ async fn an_overlay_opens_nothing_while_somebody_removed_is_in() {
             &format!("services:\n  jellyfin:\n    {opening}\n"),
         );
         ctx.seams.runner = runner.clone();
-        let written = installed(&ctx).map(|would| files(&ctx, &would));
+        let written = installed(&ctx).map(|would| {
+            files(
+                &ctx,
+                &would,
+                &crate::app::project::held(&ctx).unwrap_or_default(),
+            )
+        });
         let last = written.and_then(Result::ok).and_then(|mut all| all.pop());
         assert_eq!(last.as_deref(), Some("services:\n  jellyfin: {}\n"));
 
@@ -706,7 +713,7 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
     let staying = Staying {
         now: Some(vec![now]),
         removed: Vec::new(),
-        changed: None,
+        ..Staying::default()
     };
 
     let came = keeping_out(&ctx, &staying).await;

@@ -90,6 +90,7 @@ impl Machine {
                 devices: vec![a_device_key()],
                 ..Revoked::default()
             },
+            household: None,
         };
         assert!(record.written(&self.paths.restoring()).is_ok());
     }
@@ -359,7 +360,14 @@ fn a_restore_whose_record_cannot_be_written_leaves_everything_as_it_was() {
     assert!(std::fs::create_dir_all(&at).is_ok());
     let places = machine.places.clone();
 
-    let refused = switched(&machine.paths, places, None, true, Revoked::default()).err();
+    let refused = switched(
+        &machine.paths,
+        places,
+        None,
+        true,
+        (Revoked::default(), None),
+    )
+    .err();
 
     assert!(refused.is_some_and(|refused| !refused.overwrote));
     assert_eq!(machine.holds(), some(["old", "", "old"]));
@@ -371,7 +379,14 @@ fn a_restore_whose_record_cannot_be_written_leaves_everything_as_it_was() {
     );
     write(&data.staged().join("restoring.json/in-the-way"), "");
 
-    let refused = switched(&machine.paths, vec![data], None, true, Revoked::default()).err();
+    let refused = switched(
+        &machine.paths,
+        vec![data],
+        None,
+        true,
+        (Revoked::default(), None),
+    )
+    .err();
 
     assert!(refused.is_some_and(|refused| !refused.overwrote));
     assert_eq!(machine.holds(), some(["old", "", "old"]));

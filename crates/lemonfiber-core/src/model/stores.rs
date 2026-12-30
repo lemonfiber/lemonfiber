@@ -350,9 +350,22 @@ pub enum Wanted {
         /// That service.
         service: String,
     },
+    /// That whoever left the household is kept out of the accounts a restore brought back,
+    /// which `lemonfiber up` does first.
+    Household {
+        /// Who could not be, and why, where that was tried.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        why: Option<String>,
+    },
 }
 
 impl Wanted {
+    /// Whether it is that whoever left the household is kept out first.
+    #[must_use]
+    pub const fn is_household(&self) -> bool {
+        matches!(self, Self::Household { .. })
+    }
+
     /// What it is, as a sentence names it, never with a value.
     #[must_use]
     pub fn said(&self) -> String {
@@ -378,11 +391,31 @@ impl Wanted {
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
             Self::Beside { service } => format!("{service}, which it runs beside"),
+            Self::Household { why } => {
+                let why = why
+                    .as_ref()
+                    .map_or_else(String::new, |why| format!(" ({why})"));
+                format!(
+                    "whoever left the household to be kept out of the restored accounts, which \
+                     lemonfiber up does first{why}"
+                )
+            }
         }
     }
 }
 
 impl Waiting {
+    /// `service`, waiting for whoever left the household to be kept out of what a restore
+    /// brought back, `why` naming who could not be, where that was tried.
+    pub(crate) fn kept_shut(service: &str, why: Option<&str>) -> Self {
+        Self {
+            service: service.to_owned(),
+            wants: vec![Wanted::Household {
+                why: why.map(str::to_owned),
+            }],
+        }
+    }
+
     /// The service and everything it waits for, as one sentence names them.
     #[must_use]
     pub fn said(&self) -> String {

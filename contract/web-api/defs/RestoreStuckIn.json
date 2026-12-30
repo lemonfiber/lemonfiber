@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One account a restore could not keep out.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Whose it is.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it could not be.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "why"
+  ]
+}

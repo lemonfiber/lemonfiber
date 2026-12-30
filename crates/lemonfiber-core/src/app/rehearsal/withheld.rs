@@ -26,7 +26,7 @@ pub fn carried(command: Command, ctx: &Ctx) -> Command {
 /// Eight commands here already answer twice: unconfirmed they say what they would do,
 /// confirmed they do it. The unconfirmed answer *is* the rehearsal — the same report,
 /// in the same words, filled in by the same code path — so a rehearsal takes the yes
-/// back rather than eight handlers each learning a second way to say what they already
+/// back rather than nine handlers each learning a second way to say what they already
 /// say. A second way is a second thing to keep true, and the one nobody exercises is
 /// the one that stops being true.
 ///
@@ -42,6 +42,10 @@ fn unconfirmed(command: Command) -> Command {
             name,
             agreement: None,
         },
+        Command::ComesBack(asked) => Command::ComesBack(crate::model::Choosing {
+            agreement: None,
+            ..asked
+        }),
         Command::QualityUpgrade { .. } => Command::QualityUpgrade { confirm: false },
         Command::Migrate(MigrateAction::Act { mode, .. }) => Command::Migrate(MigrateAction::Act {
             mode,

@@ -105,7 +105,12 @@ async fn answered(
     if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
+    if !ctx.dry_run {
+        installed.household = Box::pin(crate::app::restore::household::settled(ctx, claim)).await;
+    }
     let mut report = Box::pin(moving(ctx, claim, forms, &installed.services)).await?;
+    report.after_restore =
+        crate::model::AfterRestore::telling(report.after_restore, installed.household);
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
@@ -258,10 +263,12 @@ async fn moving(
         unrendered: crate::app::project::unrendered(&project),
         forwarded: None,
         first: crate::model::FirstStart::default(),
+        after_restore: None,
     };
 
     if ctx.dry_run {
         report.first = super::first::rehearsed(ctx, &addressed).await;
+        report.after_restore = crate::app::restore::owing::rehearsed(ctx);
         return Ok(report);
     }
     super::before(ctx, &Action::Up, &addressed)?;

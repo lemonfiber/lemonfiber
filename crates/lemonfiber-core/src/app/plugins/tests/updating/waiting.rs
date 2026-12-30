@@ -84,7 +84,8 @@ async fn a_run_of_another_service_is_not_waited_for() {
 async fn what_an_undo_that_was_cut_off_started_from_is_taken_away() {
     let ctx = handed(stuck("waiting-closed").await, None);
     let stack = stack_of(&ctx);
-    let ours = "# lemonfiber starts a service from this while it undoes an update, then removes it";
+    let ours =
+        "# lemonfiber starts a service from this while it brings older data back, then removes it";
     let files = [
         (".lemonfiber-closed.yml", ours),
         ("1.lemonfiber-closed.yml", ours),

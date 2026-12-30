@@ -57,11 +57,11 @@ pub const FILE: &str = "compose.generated.yml";
 /// written under: one no start activates, and no form or plugin can be named.
 pub const WAITING: &str = "lemonfiber.waiting";
 
-/// Every refusal a start or a restart answers with for a service held back under
-/// [`WAITING`] that it names: until a proof owed it holds, or until the operator gives what
-/// it needs to start; and the refusals of the act that gives it that, where its first start
+/// Every refusal a start or a restart answers with for a service held back under [`WAITING`]
+/// that it names, and those of the act that gives it what it waits for, where its first start
 /// could not claim it: stopped again, or still running where that stop failed too.
-pub const REFUSALS: [crate::error::Code; 4] = [
+pub const REFUSALS: [crate::error::Code; 5] = [
+    crate::error::codes::stack::SERVICE_SHUT,
     crate::error::codes::stack::SERVICE_OWED,
     crate::error::codes::stack::SERVICE_WAITING,
     crate::error::codes::life::UNCLAIMED_STOPPED,
@@ -111,8 +111,11 @@ pub struct Project {
     /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
     /// of it and did not hold, and each placed inside one: started by no start that names it.
     pub owing: Vec<String>,
-    /// Each service held back under [`WAITING`]: each waiting for a value only the operator
-    /// gives, each of [`Self::owing`], and each held back with one of those.
+    /// Each held back under [`WAITING`] until whoever left the household is kept out of the
+    /// accounts a restore brought back, and each placed inside one.
+    pub shut: Vec<String>,
+    /// Each held back under [`WAITING`]: each waiting for a value only the operator gives, each
+    /// of [`Self::owing`] and [`Self::shut`], and each held back with one.
     pub waiting: Vec<String>,
 }
 
@@ -133,8 +136,7 @@ pub fn generated(
         reading.setting,
     );
     let topology = inputs.topology();
-    let owing = held::owing(installed, &topology);
-    let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
+    let held = held::Held::of(manifest, installed, reading, &topology);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);
@@ -163,7 +165,7 @@ pub fn generated(
             None => unit,
         })
         .map(|unit| beside(unit, reading.moved))
-        .map(|unit| waiting_for(unit, &waiting))
+        .map(|unit| waiting_for(unit, &held.waiting))
         .map(|unit| replaced_by(unit, &replaced))
         .map(|unit| fencing.held_back(unit))
         .map(|unit| egressing.held_back(unit))
@@ -211,8 +213,9 @@ pub fn generated(
         unfenced: fencing.unfenced(&replaced),
         unegressed: egressing.unegressed(),
         unrendered,
-        owing: owing.into_iter().map(|one| one.service).collect(),
-        waiting,
+        owing: held.owing,
+        shut: held.shut,
+        waiting: held.waiting,
     }
 }
 

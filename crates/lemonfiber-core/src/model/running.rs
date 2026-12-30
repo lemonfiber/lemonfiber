@@ -232,6 +232,11 @@ pub struct LifecycleReport {
     /// under `unclaimed`, and each owed proof. Absent where it first started none.
     #[serde(flatten)]
     pub first: crate::model::FirstStart,
+    /// What the start did of what the last restore owes: the connections it made again, the
+    /// credentials it checked, and what is still to be done; on a rehearsal, what is owed now.
+    /// Absent where no restore owes anything, and for every action but a start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_restore: Option<crate::model::AfterRestore>,
 }
 
 /// The operator's own overlay, named because nothing in it was held to the model.

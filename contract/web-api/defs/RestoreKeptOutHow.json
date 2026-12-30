@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a restore did with an account it kept out.",
+  "oneOf": [
+    {
+      "description": "It was removed again, as lemonfiber had removed it since the backup.",
+      "type": "string",
+      "const": "removed"
+    },
+    {
+      "description": "It was switched off, with everything in it.",
+      "type": "string",
+      "const": "switched-off"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What an operator chooses for the accounts a restore brought back.",
+  "oneOf": [
+    {
+      "description": "Keep somebody out before the media server starts.",
+      "type": "string",
+      "const": "keep-out"
+    },
+    {
+      "description": "Say yes to everybody who comes back, as they are named.",
+      "type": "string",
+      "const": "agree"
+    }
+  ]
+}

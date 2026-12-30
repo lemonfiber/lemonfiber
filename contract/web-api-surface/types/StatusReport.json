@@ -36,6 +36,12 @@
       ],
       "required": true
     },
+    "owed": {
+      "type": [
+        "array[ref:OwedAfterRestore]"
+      ],
+      "required": false
+    },
     "scheduled": {
       "type": [
         "array[ref:ScheduledService]"

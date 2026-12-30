@@ -32,7 +32,9 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
+mod asker;
 pub(crate) use afresh::Wakes;
+pub use asker::{Asker, Keeping};
 mod machine;
 mod moment;
 pub(crate) use moment::instant;
@@ -47,6 +49,8 @@ pub struct Ctx {
     pub dry_run: bool,
     /// Whether this run takes the stack from whatever already claimed it.
     pub force: bool,
+    /// Whether this run reaches what everything else holds back while somebody is kept out of it.
+    pub keeping: Keeping,
     /// Every part this run installs, as each is recorded once it is.
     pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Whether a plugin's install or update here is one part of a larger act.
@@ -131,6 +135,8 @@ pub struct Ctx {
     /// silently — so the surface answers, and today it answers with what it can
     /// see until the engine adapter can tell it the rest.
     pub environment: Environment,
+    /// Whether somebody asks for this now, or a surface or a job by itself.
+    pub asker: Asker,
     /// Where this run keeps archives, and what writes them.
     ///
     /// Optional because where lemonfiber's own files live is the surface's answer
@@ -216,6 +222,7 @@ impl Ctx {
         Self {
             dry_run: false,
             force: false,
+            keeping: Keeping::Outside,
             coming: Arc::default(),
             parted: false,
             validator: live(
@@ -240,6 +247,7 @@ impl Ctx {
             stack,
             settings,
             around: None,
+            asker: Asker::Somebody,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's
@@ -423,6 +431,13 @@ impl Ctx {
     #[must_use]
     pub fn with_narrator(mut self, narrator: Arc<dyn Narrator>) -> Self {
         self.narrator = narrator;
+        self
+    }
+
+    /// The same context, asked by a surface by itself rather than by somebody now.
+    #[must_use]
+    pub const fn by_itself(mut self) -> Self {
+        self.asker = Asker::Itself;
         self
     }
 

@@ -12,6 +12,7 @@
 pub(crate) mod fixtures;
 
 mod admitting;
+mod after_restore;
 mod alerts;
 mod archive;
 mod bandwidth;
@@ -32,6 +33,7 @@ mod held;
 mod history;
 pub(crate) mod host;
 mod hosting;
+mod household_restored;
 mod invitation;
 mod keys;
 mod left_over;
@@ -71,6 +73,7 @@ pub(crate) mod walkthrough;
 mod watcher;
 mod wiring;
 mod wishing;
+mod withheld;
 
 pub(crate) use wiring::typed;
 
@@ -283,7 +286,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => keys::waking(outcome),
         Outcome::Notify(report) => notifying::backends(report),
         Outcome::NotifyMine(report) => notifying::mine(report),
-        Outcome::Removal(report) => removal::removal(report),
+        Outcome::HouseholdChoice(_) | Outcome::Removal(_) => removal::going(outcome),
         Outcome::Outbound(report) => outbound::leaving(report),
         Outcome::Plugins(report) => plugin::installs(report),
         Outcome::Password(_) => crate::ui::password::shown(),

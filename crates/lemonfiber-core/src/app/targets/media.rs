@@ -24,7 +24,7 @@ use crate::ports::service::Protocol;
 use crate::wiring::{Address, Filler, Fillers};
 
 use super::downloads::host_fillers;
-use super::filled::{spoken, Spoken};
+use super::filled::{spoken, spoken_with, Spoken};
 use super::layout::project_directory;
 use super::secrets::{record_secret, recorded_secret};
 
@@ -275,7 +275,9 @@ impl MediaServer {
     /// The server over `identity.source`, as its first run is driven and its household is
     /// read: nothing where it cannot be asked over it.
     pub(crate) async fn identifying(&self, ctx: &Ctx) -> Option<Arc<dyn source::Fills>> {
-        match Box::pin(spoken(ctx, &self.filler, source::CAPABILITY, source::MAJOR)).await {
+        let contract = (source::CAPABILITY, source::MAJOR);
+        let setting = Some(self.setting.as_str());
+        match Box::pin(spoken_with(ctx, &self.filler, contract, setting)).await {
             Spoken::Over(adapter) => Some(Arc::new(source::Adapter(adapter))),
             Spoken::Unanswered | Spoken::Not => None,
         }
@@ -284,7 +286,7 @@ impl MediaServer {
     /// The server as its administrator, over `media.serve`: nothing where it cannot be
     /// asked over it.
     pub(crate) async fn administering(&self, ctx: &Ctx) -> Option<Arc<dyn serve::Fills>> {
-        super::filled::asked_to_serve(ctx, &self.filler).await
+        super::filled::asked_to_serve_with(ctx, &self.filler, Some(&self.setting)).await
     }
 
     /// Whether the adapter in front of the media server says its upstream answers; not

@@ -20,6 +20,7 @@ async fn undone(
         now: Some(now),
         removed: Vec::new(),
         changed: Some(changed),
+        ..Staying::default()
     };
     let (came, out) = keeping_out(&ctx, &staying)
         .await

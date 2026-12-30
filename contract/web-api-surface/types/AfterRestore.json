@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "credentials": {
+      "type": [
+        "array[ref:RestoredCredential]"
+      ],
+      "required": true
+    },
+    "household": {
+      "type": [
+        "anyOf(null,ref:HouseholdRestored)"
+      ],
+      "required": false
+    },
+    "owed": {
+      "type": [
+        "array[ref:OwedAfterRestore]"
+      ],
+      "required": true
+    },
+    "reconciled": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "undone": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "unmade": {
+      "type": [
+        "array[ref:Unmade]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

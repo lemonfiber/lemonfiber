@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One account a restore kept out.",
+  "type": "object",
+  "properties": {
+    "again": {
+      "description": "The command that gives them a new way in, where one does.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "how": {
+      "description": "What was done with it.",
+      "$ref": "RestoreKeptOutHow.json"
+    },
+    "name": {
+      "description": "Whose it is.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it could not be told whether it has a password, where it is switched off for that.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "how"
+  ]
+}

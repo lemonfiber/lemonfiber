@@ -15,6 +15,7 @@
 //! See `.docs/architecture/module-layout.md`.
 
 pub mod acknowledged;
+pub(crate) mod administrator;
 pub(crate) mod answering;
 mod asking;
 pub mod astray;
@@ -53,6 +54,7 @@ pub(crate) mod proxying;
 pub(crate) mod reaching;
 pub mod releases;
 pub(crate) mod requested;
+pub(crate) mod restored;
 pub mod scheduled;
 pub mod seasons;
 pub(crate) mod set_aside;
@@ -62,6 +64,7 @@ pub(crate) mod stranded;
 pub mod telling;
 pub(crate) mod undelivered;
 pub(crate) mod unfenced;
+pub(crate) mod untried;
 pub mod vpn;
 pub mod waiting;
 pub(crate) mod waking;

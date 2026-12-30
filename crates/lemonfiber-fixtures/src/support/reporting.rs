@@ -71,6 +71,8 @@ pub struct Reporting {
     /// The service whose container is another one from the listing counted here on,
     /// where one is created again.
     recreated: Option<(usize, String)>,
+    /// Whether every container of it is stopped now, where something else says so.
+    stopped: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 /// A question an engine can be asked, and made to refuse.
@@ -286,6 +288,13 @@ impl Reporting {
     #[must_use]
     pub fn leaving_after(mut self, listings: usize) -> Self {
         self.answers = Some(listings);
+        self
+    }
+
+    /// The same engine, with every container of it stopped for as long as `stopped` says so.
+    #[must_use]
+    pub fn stopped_while(mut self, stopped: &Arc<std::sync::atomic::AtomicBool>) -> Self {
+        self.stopped = Some(Arc::clone(stopped));
         self
     }
 

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A kind of thing a backup would bring back.",
+  "oneOf": [
+    {
+      "description": "The password the operator signs in with.",
+      "type": "string",
+      "const": "operator-password"
+    },
+    {
+      "description": "What a plugin that is installed now may reach.",
+      "type": "string",
+      "const": "permissions"
+    },
+    {
+      "description": "Invitations somebody could still take up.",
+      "type": "string",
+      "const": "invitations"
+    },
+    {
+      "description": "Phones that are woken.",
+      "type": "string",
+      "const": "push-endpoints"
+    },
+    {
+      "description": "Members who receive on a notification service.",
+      "type": "string",
+      "const": "receivers"
+    },
+    {
+      "description": "Passwords and keys lemonfiber holds for services.",
+      "type": "string",
+      "const": "credentials"
+    },
+    {
+      "description": "Settings that open something which is not open now.",
+      "type": "string",
+      "const": "exposure"
+    },
+    {
+      "description": "The certificate phones were paired with.",
+      "type": "string",
+      "const": "certificate"
+    }
+  ]
+}

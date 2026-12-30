@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::setting::HELD_BACK;
 use crate::error::{Problem, Remedy, State};
-use crate::model::Waiting;
+use crate::model::{Waiting, Wanted};
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "services.waiting";
@@ -56,7 +56,8 @@ impl Check for WaitingCheck {
     }
 }
 
-/// Pass where nothing waits, a warning naming each service and what it waits for
+/// Pass where nothing waits but for whoever left the household to be kept out, which is said of
+/// the restore that left it so, a warning naming each service and what it waits for
 /// otherwise, and unverified where what is installed cannot be read.
 fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
     let Ok(waiting) = waiting else {
@@ -68,6 +69,10 @@ fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
                 .with_detail("lemonfiber plugin installed"),
         };
     };
+    let waiting: Vec<Waiting> = waiting
+        .into_iter()
+        .filter(|one| !one.wants.iter().any(Wanted::is_household))
+        .collect();
     if waiting.is_empty() {
         return Verdict::Pass { note: None };
     }
@@ -77,7 +82,7 @@ fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
     let secret = waiting
         .iter()
         .flat_map(|one| &one.wants)
-        .any(|want| matches!(want, crate::model::Wanted::Secret { .. }));
+        .any(|want| matches!(want, Wanted::Secret { .. }));
     let problem = Problem::new(
         HELD_BACK,
         format!(

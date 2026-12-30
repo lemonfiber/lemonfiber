@@ -1,0 +1,15 @@
+{
+  "api_version": 1,
+  "data": {
+    "choice": "keep-out",
+    "done": false,
+    "kept_out": [],
+    "name": "ana",
+    "names": [],
+    "next": "lemonfiber up",
+    "offer": "c314f896",
+    "rehearsed": false,
+    "said": "ana comes back with the backup. Kept out, their account is switched off before anybody can sign in, with everything in it, and lemonfiber reissue ana gives them a new way in"
+  },
+  "kind": "household-choice"
+}

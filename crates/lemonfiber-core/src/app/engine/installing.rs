@@ -358,6 +358,9 @@ pub(crate) struct Brought {
     pub(super) services: Vec<String>,
     /// Each step after the last of them that did not come through.
     pub(super) unsettled: Vec<crate::model::Unsettled>,
+    /// Whom the start kept out of the household's accounts first, where the last restore left
+    /// that to it.
+    pub(super) household: Option<crate::model::HouseholdRestored>,
 }
 
 /// The report of a start that wrote and started nothing, because it answered none of the
@@ -404,6 +407,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         unrendered: Vec::new(),
         forwarded: None,
         first: crate::model::FirstStart::default(),
+        after_restore: None,
     }
 }
 

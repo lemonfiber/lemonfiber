@@ -221,6 +221,7 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                     relocation.was, relocation.now
                 ));
             }
+            lines.extend(super::household_restored::restored(&done.household));
             lines.extend(super::since_restore::leads_back(
                 done.kept_first.as_ref(),
                 done.nothing_leads_back,
@@ -407,6 +408,13 @@ fn would(preview: &Preview) -> Lines {
         preview.keeps_first.as_ref(),
         preview.unbacked.as_ref(),
     ));
+    lines.extend(super::household_restored::foretold(
+        preview.household.as_ref(),
+    ));
+    lines.extend(super::withheld::returning(
+        &preview.returns,
+        &preview.manifest.created_at.said(),
+    ));
     if let Some(relocation) = &preview.relocation {
         lines.put(format!(
             "It was taken against a different data root ({} → {}); re-run with --repoint to \
@@ -510,10 +518,8 @@ pub(super) fn copied_name(copied: &Copied) -> String {
 fn next_steps() -> Lines {
     let mut lines = Lines::default();
     lines.put(
-        "Now bring the stack up and reconcile its wiring:  lemonfiber up <form> && lemonfiber seed",
-    );
-    lines.put(
-        "Then check the restored credentials still work:  lemonfiber doctor --only credentials",
+        "Now start the stack:  lemonfiber up <form>. The first start connects the services to each \
+         other again and checks that the restored credentials still work.",
     );
     lines
 }

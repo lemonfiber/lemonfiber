@@ -608,6 +608,30 @@
       },
       {
         "category": "services",
+        "check": "services.restored",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What the last restore put back",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.passwords-told",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Whether a restore can let the household back in",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "no plugin here holds the household's accounts"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.core-reached",
         "origin": {
           "origin": "bundled"

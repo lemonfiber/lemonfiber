@@ -69,6 +69,7 @@ pub(crate) fn a_snapshot() -> Snapshot {
             filtering: None,
             policy: None,
             allows: None,
+            restored: None,
         }),
     }
 }
