@@ -6,7 +6,7 @@ use super::super::{run, Consent, Kept};
 use crate::app::fixtures::{ctx_at, keeping_apart, FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::archive::Fault;
-use crate::backup::SCHEMA;
+use crate::backup::{Release, SCHEMA};
 use crate::baseline::Baseline;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::plugin::UNRECORDED;
@@ -131,6 +131,17 @@ async fn a_restore_naming_no_service_this_machine_runs_is_refused_and_keeps_ever
     }
 }
 
+/// The release of the service as a backup notes it where the stack brought it.
+fn brought_by_the_stack() -> Release {
+    Release {
+        service: SERVICE.to_owned(),
+        called: "4.0.15".to_owned(),
+        digest: None,
+        plugin: None,
+        version: Some(CURRENT.to_owned()),
+    }
+}
+
 /// Make the record of what is installed at `ctx` unreadable.
 fn unregistered(ctx: &Ctx) {
     let Some(at) = crate::app::plugins::kept_at(ctx) else {
@@ -142,7 +153,11 @@ fn unregistered(ctx: &Ctx) {
 #[tokio::test]
 async fn a_restore_of_one_service_is_judged_by_what_runs_and_refused_as_unread_where_it_could_not_look(
 ) {
-    let stacked = Arc::new(FakeArchive::of_service(SERVICE));
+    let mut noting_the_stack = FakeArchive::of_service(SERVICE);
+    if let Ok(manifest) = &mut noting_the_stack.manifest {
+        manifest.releases = vec![brought_by_the_stack()];
+    }
+    let stacked = Arc::new(noting_the_stack);
     let unregistered_ctx = recorded("restore-claimed-named-unregistered", &stacked);
     unregistered(&unregistered_ctx);
     let plugged = Arc::new(FakeArchive::of_service(PLUGGED));

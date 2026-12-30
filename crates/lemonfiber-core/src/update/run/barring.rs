@@ -18,7 +18,7 @@ use crate::update::Change;
 const AGAIN: [&str; 3] = ["lemonfiber", "update", "stack"];
 
 /// The version of a plugin an update would put on, by the plugin's id.
-type Pinned = fn(&str) -> Option<Installed>;
+pub(super) type Pinned = fn(&str) -> Option<Installed>;
 
 /// What stands in the way of an update.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -33,13 +33,8 @@ pub struct Barring {
 }
 
 /// Each service a plugin on offer in `read` brings that would start on data it does not take,
-/// and what to run once none does.
-pub(super) async fn barring(ctx: &Ctx, read: &[Read]) -> Barring {
-    over(ctx, read, crate::app::plugins::as_this_build_pins).await
-}
-
-/// [`barring`], each plugin on offer being what `pinned` says of it.
-async fn over(ctx: &Ctx, read: &[Read], pinned: Pinned) -> Barring {
+/// each plugin being what `pinned` says of it, and what to run once none does.
+pub(super) async fn barring(ctx: &Ctx, read: &[Read], pinned: Pinned) -> Barring {
     let in_the_way = in_the_way(ctx, read, pinned).await;
     let then = if in_the_way.is_empty() {
         Vec::new()

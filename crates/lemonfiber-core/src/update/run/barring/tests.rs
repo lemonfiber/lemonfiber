@@ -1,8 +1,8 @@
 use lemonfiber_manifest::container::Data;
 
 use super::super::moving::Read;
-use super::super::{Asked, Underway};
-use super::{barred, over, Barring, Standing};
+use super::super::{over, Asked, Underway};
+use super::{barred, barring, Barring, Standing};
 use crate::app::plugins::MoveOffered;
 use crate::app::Ctx;
 use crate::plugin::Installed;
@@ -10,6 +10,9 @@ use crate::test_support::{a_context, a_password, a_placed, an_installed, env_at}
 
 /// The two plugins whose services take no data from before version 12.
 const PLUGINS: [&str; 2] = ["comics", "books"];
+
+/// A part of the stack the bundle offers to move onto its plugin.
+const OFFERED: &str = "sonarr";
 
 /// The version of `plugin` on offer: its one service, of the same name, takes data from
 /// version 12 on.
@@ -75,15 +78,15 @@ fn machine(name: &str, holding: &[&str]) -> Ctx {
 async fn every_service_in_the_way_is_named_in_one_answer() {
     let read = PLUGINS.map(offered);
 
-    let both = over(&machine("barring-both", &PLUGINS), &read, |plugin| {
+    let both = barring(&machine("barring-both", &PLUGINS), &read, |plugin| {
         Some(pinned(plugin))
     })
     .await;
-    let one = over(&machine("barring-one", &PLUGINS[..1]), &read, |plugin| {
+    let one = barring(&machine("barring-one", &PLUGINS[..1]), &read, |plugin| {
         Some(pinned(plugin))
     })
     .await;
-    let none = over(&machine("barring-none", &[]), &read, |plugin| {
+    let none = barring(&machine("barring-none", &[]), &read, |plugin| {
         Some(pinned(plugin))
     })
     .await;
@@ -103,7 +106,7 @@ async fn every_service_in_the_way_is_named_in_one_answer() {
 #[tokio::test]
 async fn an_update_something_stands_in_the_way_of_takes_nothing() {
     let read = PLUGINS.map(offered);
-    let barring = over(&machine("barring-taken", &PLUGINS), &read, |plugin| {
+    let stands = barring(&machine("barring-taken", &PLUGINS), &read, |plugin| {
         Some(pinned(plugin))
     })
     .await;
@@ -119,12 +122,64 @@ async fn an_update_something_stands_in_the_way_of_takes_nothing() {
             underway: Underway::Unsaid,
             offer: None,
         };
-        let report = barred(Vec::new(), barring.clone(), &read, &asked);
+        let report = barred(Vec::new(), stands.clone(), &read, &asked);
 
         assert_eq!(report.state, state);
-        assert_eq!(report.barring, barring);
+        assert_eq!(report.barring, stands);
         assert!(report.moved.is_empty() && report.interrupts.is_empty());
         assert_eq!(report.backup, None);
         assert_eq!(report.moves.len(), PLUGINS.len());
+    }
+}
+
+/// A plugin the build pins no version of stands in nothing's way, and neither does anything
+/// where there is no stack to hold data.
+#[tokio::test]
+async fn what_is_not_pinned_or_has_no_stack_is_not_in_the_way() {
+    let read = PLUGINS.map(offered);
+    let mut unstacked = machine("barring-unstacked", &PLUGINS);
+    unstacked.stack = crate::stack::Source::Embedded(&crate::stack::BUNDLED);
+    unstacked.settings.stack_dir = None;
+
+    let unpinned = barring(&machine("barring-unpinned", &PLUGINS), &read, |_| None).await;
+    let unstacked = barring(&unstacked, &read, |plugin| Some(pinned(plugin))).await;
+
+    assert_eq!(unpinned, Barring::default());
+    assert_eq!(unstacked, Barring::default());
+}
+
+/// **The whole update takes nothing over data a part on offer does not take**, told to act or
+/// not, and names that part.
+#[tokio::test]
+async fn an_update_over_data_a_part_does_not_take_changes_nothing() {
+    let ctx = machine("barring-whole", &[OFFERED])
+        .with_images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()));
+    crate::test_support::every_part_has_run(&ctx);
+
+    for confirm in [false, true] {
+        let asked = Asked {
+            approved: Vec::new(),
+            service: Some(OFFERED.to_owned()),
+            confirm,
+            underway: Underway::Unsaid,
+            offer: None,
+        };
+        let read = over(&ctx, asked, |plugin| Some(pinned(plugin))).await;
+
+        let Ok(report) = read else {
+            unreachable!("the update is read: {read:?}");
+        };
+        let named: Vec<&str> = report
+            .barring
+            .in_the_way
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect();
+        assert_eq!(named, [OFFERED]);
+        assert!(report.moved.is_empty() && report.guards.is_empty());
+        assert_eq!(report.backup, None);
+        assert!(crate::app::plugins::read_or_empty(&ctx)
+            .installed()
+            .is_empty());
     }
 }

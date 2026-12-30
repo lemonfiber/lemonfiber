@@ -19,12 +19,18 @@ use crate::error::{Problem, Remedy, State};
 /// # Errors
 ///
 /// The refusal, where the release `manifest` notes is older than the service takes or it notes
-/// none, and where the record of what is installed cannot be read.
+/// none, and where the record of what is installed cannot be read, unless that note says the
+/// stack brought the service.
 pub(crate) fn taken(ctx: &Ctx, archive: &Path, manifest: &Manifest) -> Result<(), Box<Problem>> {
     let Scope::Service { name } = &manifest.scope else {
         return Ok(());
     };
-    let register = plugins::read(ctx)?;
+    let release = noted(manifest, name);
+    let register = match plugins::read(ctx) {
+        Ok(register) => register,
+        Err(_) if release.is_some_and(|one| one.plugin.is_none()) => return Ok(()),
+        Err(unread) => return Err(unread),
+    };
     let services = register.installed().iter().flat_map(|one| &one.services);
     let Some((placed, data)) = services
         .filter(|placed| placed.service == *name)
@@ -33,7 +39,7 @@ pub(crate) fn taken(ctx: &Ctx, archive: &Path, manifest: &Manifest) -> Result<()
         return Ok(());
     };
     let called = placed.called();
-    match noted(manifest, name).map(|release| release.called.as_str()) {
+    match release.map(|release| release.called.as_str()) {
         Some(version) if is_one(version) => match against(version, &data.from) {
             Standing::Same | Standing::Later => Ok(()),
             Standing::Earlier | Standing::Untellable => {

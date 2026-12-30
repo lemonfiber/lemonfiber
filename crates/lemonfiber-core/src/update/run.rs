@@ -288,9 +288,12 @@ impl Report {
 /// not one it declares, where the engine will not say what it has pulled, and for
 /// any reason the confirmed run refuses to proceed.
 pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Problem>> {
-    // The pins come from the manifest, which is validated as it is read — so a stack
-    // declaring a tag that moves under it is refused here rather than being updated
-    // to whatever that tag pointed at today.
+    let pinned = crate::app::plugins::as_this_build_pins;
+    Box::pin(over(ctx, asked, pinned)).await
+}
+
+/// [`update`], each plugin on offer being what `pinned` says of it.
+async fn over(ctx: &Ctx, asked: Asked, pinned: barring::Pinned) -> Result<Report, Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -306,7 +309,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     let changes = update::changes(&moving, &images, &ctx.settings.project);
     let changes = moving::apart(ctx, changes);
     let moving_in = moving::read(ctx, &manifest, asked.service.as_deref()).await;
-    let barring = barring::barring(ctx, &moving_in).await;
+    let barring = barring::barring(ctx, &moving_in, pinned).await;
     if !barring.in_the_way.is_empty() {
         return Ok(barring::barred(changes, barring, &moving_in, &asked));
     }

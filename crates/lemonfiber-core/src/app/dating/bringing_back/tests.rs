@@ -8,7 +8,7 @@ use crate::app::Ctx;
 use crate::backup::{releases, Manifest, Release, Scope, SCHEMA};
 use crate::config::paths::DATA_VERSIONS;
 use crate::config::Settings;
-use crate::error::codes::plugin::{DATA_TOO_OLD, DATA_UNDATED};
+use crate::error::codes::plugin::{DATA_TOO_OLD, DATA_UNDATED, UNRECORDED};
 use crate::plugin::Installed;
 use crate::test_support::{a_context, a_placed, an_installed, env_without_password, letting};
 
@@ -182,4 +182,36 @@ fn a_backup_notes_the_release_last_started_on_the_data() {
     let at = crate::app::targets::beside_env(&ctx, DATA_VERSIONS);
     assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
     assert!(releases::held(&ctx).is_empty());
+}
+
+/// **A record of plugins that cannot be read stops the restore of one service**, unless the
+/// backup notes that the stack brought it.
+#[test]
+fn a_record_that_cannot_be_read_stops_all_but_what_the_stack_brought() {
+    let ctx = machine("bringing-unread");
+    let at = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(at, "[[not a register").is_ok());
+    let stacked = Release {
+        plugin: None,
+        version: None,
+        ..release("komga", "12.4")
+    };
+
+    let refused = |releases| {
+        taken(&ctx, Path::new(ARCHIVE), &of(one("komga"), releases))
+            .err()
+            .map(|problem| problem.code)
+    };
+
+    assert_eq!(refused(vec![release("komga", "12.4")]), Some(UNRECORDED));
+    assert_eq!(refused(vec![stacked]), None);
+    assert_eq!(refused(Vec::new()), Some(UNRECORDED));
+}
+
+/// Where nothing says where the environment is kept, nothing is written down and nothing fails.
+#[test]
+fn a_machine_that_keeps_nothing_writes_no_release_down() {
+    let ctx = a_context().build();
+    let wrote = noting_it(&ctx, &of(one("komga"), vec![release("komga", "12.1")]));
+    assert!(matches!(wrote, Ok(None)), "{wrote:?}");
 }

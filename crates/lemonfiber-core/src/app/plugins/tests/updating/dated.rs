@@ -117,6 +117,28 @@ async fn the_server_that_runs_on_the_data_says_its_version_before_anything_else(
     assert!(untouched(&earlier).await);
 }
 
+/// A server on every address of the machine is asked at its own, and one whose mount Docker
+/// Desktop names by the path inside its virtual machine is found on the data all the same.
+#[tokio::test]
+async fn a_server_is_found_and_asked_however_the_engine_names_its_mount_and_address() {
+    let ctx = machine("dated-desktop").await;
+    let at = crate::plugin::configuration(&stack_of(&ctx), "komga");
+    let at = at.canonicalize().unwrap_or(at);
+    let shown = format!("/host_mnt{}", at.display());
+    let mut ctx = standing(ctx, Lifecycle::Running, "1.12.0", Some("1.10.0"));
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+            .belonging_to(&ctx.settings.project)
+            .publishing(&[("komga", "0.0.0.0", 25600)])
+            .mounting(&[(shown.as_str(), "/config")]),
+    );
+
+    let (code, meaning) = refused_from(&ctx, "dated-desktop", "1.11").await;
+
+    assert_eq!(code, "PLUGIN-61", "{meaning}");
+    assert!(untouched(&ctx).await);
+}
+
 /// **Two sources that say two versions are not chosen between** while nothing runs to say
 /// which, and a server that runs and does not say is none.
 #[tokio::test]

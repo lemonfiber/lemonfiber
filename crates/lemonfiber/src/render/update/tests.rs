@@ -374,3 +374,30 @@ fn an_update_that_makes_no_backup_names_only_what_it_takes_the_place_of() {
     assert!(said.contains("Taking them stops these"), "{said}");
     assert!(!said.contains("backup"), "{said}");
 }
+
+/// An update something stands in the way of says that alone, and none of what it would do.
+#[test]
+fn an_update_something_stands_in_the_way_of_says_only_that() {
+    let mut read = report(vec![change(Jump::Minor, false)], Vec::new(), false);
+    read.barring.in_the_way = vec![lemonfiber_core::model::InTheWay {
+        plugin: "komga".to_owned(),
+        service: "komga".to_owned(),
+        name: "Komga".to_owned(),
+        found: Some("10.11.11".to_owned()),
+        unknown: None,
+        oldest: "12".to_owned(),
+        directory: "/srv/stack/config/komga".to_owned(),
+        keeping: None,
+        lost: "its accounts are lost.".to_owned(),
+        kept: "Your files are not touched.".to_owned(),
+        steps: Vec::new(),
+    }];
+
+    let said = update(&read).text();
+
+    assert!(
+        said.contains("the new Komga takes data from 12 on"),
+        "{said}"
+    );
+    assert!(!said.contains("4.0.15"), "{said}");
+}
