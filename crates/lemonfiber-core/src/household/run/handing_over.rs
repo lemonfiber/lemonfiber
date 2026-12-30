@@ -156,21 +156,18 @@ fn turned_down(requests: &[MemberRequest]) -> Vec<String> {
     said
 }
 
-/// What to call one request, by its title where anything knows one.
-///
-/// A request nobody has approved has been handed to no service, so there is nothing
-/// holding a title for it — which is exactly the state most of these lines are about. The
-/// kind is the fallback rather than the number, because a member reading "request 41"
-/// would have to go and look it up in the one place this message exists to save them
-/// opening.
+/// What to call one request: its title, and otherwise its kind, where either is known.
 fn named(request: &MemberRequest) -> String {
     request.title.clone().unwrap_or_else(|| {
-        request.media.clone().map_or_else(
-            || format!("request {}", request.id),
+        request.media.as_ref().map_or_else(
+            || UNNAMED.to_owned(),
             |media| format!("the {media} you asked for"),
         )
     })
 }
+
+/// What a request whose title and kind are not known is called.
+const UNNAMED: &str = "something you asked for";
 
 #[cfg(test)]
 mod tests;
