@@ -604,6 +604,7 @@ services:
     user: 1000:1000
     environment:
       LOG_LEVEL: info
+      NPM_CONFIG_UPDATE_NOTIFIER: 'false'
       TZ: Europe/Amsterdam
     volumes:
     - ./config/seerr:/app/config

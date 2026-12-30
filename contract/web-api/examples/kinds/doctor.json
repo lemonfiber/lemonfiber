@@ -584,6 +584,18 @@
       },
       {
         "category": "services",
+        "check": "services.outside-contract",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Plugins asked nothing over a contract",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.core-reached",
         "origin": {
           "origin": "bundled"
