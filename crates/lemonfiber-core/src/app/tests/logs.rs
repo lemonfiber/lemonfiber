@@ -263,28 +263,6 @@ async fn a_log_read_without_the_secrets_to_hide_says_that_its_lines_are_withheld
     );
 }
 
-/// A reader of the logs that stores a secret once it has heard a line.
-struct StoresOnTheFirst {
-    /// Where the secret is stored.
-    store: std::path::PathBuf,
-    /// Every line heard.
-    heard: Arc<lemonfiber_fixtures::heard::Heard>,
-}
-
-#[async_trait::async_trait]
-impl crate::ports::Narrator for StoresOnTheFirst {
-    async fn say(&self, said: &str) {
-        self.heard.say(said).await;
-    }
-
-    async fn logged(&self, line: &crate::ports::docker::LogLine) {
-        self.heard.logged(line).await;
-        assert!(
-            crate::settings::lapsing(&self.store, "server:key", "stored-mid-follow", 1).is_ok()
-        );
-    }
-}
-
 /// **A secret stored while a log is followed is withheld from what follows.**
 #[tokio::test]
 async fn a_secret_stored_mid_follow_is_withheld_from_the_lines_after_it() {
@@ -292,14 +270,13 @@ async fn a_secret_stored_mid_follow_is_withheld_from_the_lines_after_it() {
     let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
         .saying("jellyfin", "starting")
         .saying("jellyfin", "signed in with stored-mid-follow");
-    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     let mut ctx = watching(engine);
     ctx.settings.env_file = Some(dir.join(".env"));
     let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
-    let ctx = ctx.with_narrator(Arc::new(StoresOnTheFirst {
-        store,
-        heard: Arc::clone(&heard),
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::heeding(move || {
+        assert!(crate::settings::lapsing(&store, "server:key", "stored-mid-follow", 1).is_ok());
     }));
+    let ctx = ctx.with_narrator(heard.clone());
 
     let read = super::super::dispatch(
         Command::Logs(crate::app::ReadingLogs {

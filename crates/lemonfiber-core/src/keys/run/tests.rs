@@ -107,6 +107,7 @@ async fn a_key_is_minted_once_kept_as_a_digest_and_never_written_down_as_itself(
     };
     assert!(crate::keys::shaped(minted.secret.as_str()));
     assert_eq!(minted.scope, "read");
+    assert_eq!(minted.logs, crate::keys::Scope::Read.logs());
     let on_disk = at(&ctx)
         .and_then(|path| std::fs::read_to_string(path).ok())
         .unwrap_or_default();
@@ -221,7 +222,7 @@ async fn a_member_key_is_minted_for_the_account_the_household_holds() {
         None,
     )
     .await;
-    assert!(minted.is_ok_and(|minted| minted.scope == "member:ana"));
+    assert!(minted.is_ok_and(|minted| minted.scope == "member:ana" && minted.logs.is_none()));
     assert!(kept(&ctx)
         .named("anas-assistant")
         .is_some_and(|record| record.scope.member() == Some("9")));

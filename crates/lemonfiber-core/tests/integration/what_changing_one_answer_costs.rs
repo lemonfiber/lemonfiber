@@ -178,7 +178,12 @@ fn stance(review: Option<&Review>) -> Option<Stance> {
 
 /// Why nothing was written, where nothing was.
 fn refusal(review: Option<&Review>) -> Option<String> {
-    review.and_then(|review| review.refusal.as_ref().map(|why| why.why()))
+    review.and_then(|review| {
+        review
+            .refusal
+            .as_ref()
+            .map(lemonfiber_core::error::Reason::why)
+    })
 }
 
 /// What the environment file holds for a setting now.

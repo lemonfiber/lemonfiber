@@ -182,8 +182,9 @@ pub(crate) fn fault(problem: &Problem, exit: Option<i32>) -> Fault {
 impl crate::app::Outcome {
     /// The outcome as a key that is no member's is answered with it: every run it carries,
     /// and every doctor finding on one, without the lines the run wrote, which only the
-    /// operator is handed; every other answer without any line of a service it quotes; a running copy without what only the operator's reads name; every
-    /// mark on a service without the proofs it names or why it could not be stopped.
+    /// operator is handed; every other answer without any line of a service it quotes; a
+    /// running copy without what only the operator's reads name; every mark on a service
+    /// without the proofs it names or why it could not be stopped.
     #[must_use]
     pub fn for_a_key(self) -> Self {
         use crate::app::outcome::unquoted;

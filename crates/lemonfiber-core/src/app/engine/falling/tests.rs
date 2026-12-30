@@ -36,6 +36,7 @@ fn one_fall_is_not_a_service_that_keeps_falling() {
         after(&[(1, State::Running), (1 + steady, State::Running)]),
         Watch::Stayed
     );
+    assert_eq!(after(&[(90, State::Healthy)]).fell(), None);
 }
 
 /// **One that falls again is down**, and so is one nothing starts again.

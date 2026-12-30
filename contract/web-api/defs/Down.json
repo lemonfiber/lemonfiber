@@ -10,16 +10,16 @@
         "null"
       ]
     },
+    "how": {
+      "description": "How it was seen not to stay up.",
+      "$ref": "Fell.json"
+    },
     "name": {
       "description": "What it is called in front of an operator.",
       "type": "string"
     },
-    "restarting": {
-      "description": "Whether it keeps being started again, rather than having stopped with an error.",
-      "type": "boolean"
-    },
     "said": {
-      "description": "The last lines it wrote, each value the secret store holds withheld.",
+      "description": "The last lines it wrote, each cut to a length and with each value the secret store holds\nwithheld; none to a key or a member, neither of which is handed them.",
       "type": "array",
       "items": {
         "type": "string"
@@ -33,6 +33,6 @@
   "required": [
     "service",
     "name",
-    "restarting"
+    "how"
   ]
 }

@@ -13,7 +13,7 @@ use crate::error::codes::config::{CONFIG_NOT_WRITTEN, CONFIG_NOWHERE};
 use crate::error::codes::key::{BAD_NAME, CLAIM_NOT_OPEN, NAME_TAKEN, NO_SECRET, UNLINKABLE};
 use crate::journal::Kind;
 use crate::keys::claiming::MINUTES_TO_COLLECT;
-use crate::keys::{Kept, Minter, State};
+use crate::keys::{Kept, Minter, Scope, State};
 use crate::platform::Environment;
 use crate::test_support::a_context;
 
@@ -114,6 +114,7 @@ async fn a_claim_mints_no_secret_and_links_to_the_key() {
     for part in ["&fingerprint=", "&stack=", "&expires=", "&claim=lfc_"] {
         assert!(claimed.link.contains(part), "{part}: {}", claimed.link);
     }
+    assert_eq!(claimed.logs, Scope::Read.logs());
     let expires = lemonfiber_fixtures::ports::TODAY
         + u64::try_from(MINUTES_TO_COLLECT * 60).unwrap_or_default();
     assert!(
@@ -154,6 +155,7 @@ async fn a_key_is_collected_once_and_its_secret_is_minted_then() {
     };
     assert_eq!(collected.name, "ha");
     assert_eq!(collected.scope, "act");
+    assert_eq!(collected.logs, Scope::Act.logs());
     assert!(collected.pin.is_some());
     let holder = kept(&later).holding(collected.secret.as_str()).cloned();
     assert!(holder.is_some_and(|record| record.name == "ha" && !record.is_waiting()));

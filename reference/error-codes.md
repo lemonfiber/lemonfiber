@@ -747,7 +747,7 @@ that it is a fault of the stack.
 | `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-25` | `LEFT_OVER` | warning | 1 | 409 | 0.20.0 | Raised where the engine holds a container of the project of a service nothing declares. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `STACK-27` | `SERVICE_DOWN` | error | 1 | 409 | 0.20.0 | Raised where a service keeps restarting or stopped with an error. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-27` | `SERVICE_DOWN` | error | 1 | 409 | 0.20.0 | Raised where a service keeps restarting, or failed and is not running. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-28` | `SERVICE_UNWELL` | warning | 1 | 409 | 0.20.0 | Raised where a service runs and its own check says it is not working. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
