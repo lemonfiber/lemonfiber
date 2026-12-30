@@ -13,7 +13,7 @@ async fn kept_against(name: &str, speaks: &str) -> Ctx {
     assert!(installing(&ctx, &source(name, &speaking()))
         .await
         .is_ok_and(|done| done.install.is_some_and(|install| install.recorded)));
-    conformance::witness(&ctx, "komga", "media.serve")
+    conformance::witness(&ctx, "komga", "media.serve", None)
         .nonconforming("holdings", "the answer did not read");
     ctx
 }
@@ -169,7 +169,7 @@ async fn an_update_proves_the_plugin_again_and_clears_what_was_kept() {
 async fn installing_again_proves_the_plugin_again_and_clears_what_was_kept() {
     let ctx = kept_against("reprove-reinstall", r#"["media.serve@1"]"#).await;
     assert!(removing(&ctx, "komga").await.is_ok());
-    conformance::witness(&ctx, "komga", "media.serve")
+    conformance::witness(&ctx, "komga", "media.serve", None)
         .nonconforming("holdings", "the answer did not read");
     assert!(!conformance::fills(&ctx, "komga", "media.serve"));
 

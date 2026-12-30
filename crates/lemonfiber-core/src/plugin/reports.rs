@@ -393,6 +393,29 @@ pub struct Nonconforming {
     pub at: crate::instant::Instant,
 }
 
+impl Nonconforming {
+    /// What the plugin is asked nothing of, why and since when, and what lets it answer again.
+    #[must_use]
+    pub fn said(&self) -> String {
+        format!(
+            "{} is asked nothing over {}: on {} it answered {} outside that contract ({}). {} \
+             asks it again, and clears this where it answers as it should.",
+            self.plugin,
+            self.capability,
+            self.at.said(),
+            self.operation,
+            self.why,
+            prove_command(&self.plugin)
+        )
+    }
+}
+
+/// The command that proves `plugin` again.
+#[must_use]
+pub fn prove_command(plugin: &str) -> String {
+    format!("lemonfiber plugin prove {plugin}")
+}
+
 /// Whether one installed plugin's source can still be fetched.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "PluginSource")]

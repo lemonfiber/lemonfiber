@@ -66,11 +66,19 @@ const LANDED: &str = "The media server took the new key, and the request gate ho
 
 /// Why a new key was revoked before it was ever used.
 const UNWRITTEN: &str =
-    "the new key could not be handed to the request gate, so it was revoked again";
+    "the new key could not be handed to the request gate, so it was revoked and the \
+     old routes handed back";
 
 /// Why a new key was revoked once the gate did not answer holding it.
 const UNHELD: &str = "the request gate did not answer holding the new key, so it was revoked \
                       and the old routes handed back";
+
+/// Why neither key was revoked where the gate did not answer presenting the old one again.
+const EITHER: &str = "the new key could not be proven, and the request gate did not answer \
+                      presenting the old one again, so neither was taken away on the media \
+                      server: whichever of the two it presents is still listed there. Once the \
+                      gate answers, rotate this key again, which takes away every key it does \
+                      not present";
 
 /// The key's line in the inventory, where the stack runs the gate beside a media server
 /// it answers for: there where the gate answers presenting one on its media server route.
@@ -145,16 +153,16 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
     let after = presenting(&before, &minted);
     let handed = minted.split_whitespace().count() == 1 && gate.admit(&after).await.is_ok();
     if !handed {
-        let _ = client.revoke(&minted).await;
-        return unproven(held, UNWRITTEN);
+        let why = put_back(&gate, client.as_ref(), &before, (&old, &minted), UNWRITTEN).await;
+        return unproven(held, why);
     }
     if !holds(gate.as_ref(), &minted).await {
-        put_back(gate.as_ref(), client.as_ref(), &before, &minted).await;
-        return unproven(held, UNHELD);
+        let why = put_back(&gate, client.as_ref(), &before, (&old, &minted), UNHELD).await;
+        return unproven(held, why);
     }
     if client.answers_to(&minted).await.is_err() {
-        put_back(gate.as_ref(), client.as_ref(), &before, &minted).await;
-        return unproven(held, UNTAKEN);
+        let why = put_back(&gate, client.as_ref(), &before, (&old, &minted), UNTAKEN).await;
+        return unproven(held, why);
     }
     for other in &filed {
         let _ = client.revoke(other).await;
@@ -246,10 +254,21 @@ async fn holds(gate: &dyn Gating, key: &str) -> bool {
     })
 }
 
-/// Hand the gate `before` again and revoke `minted`.
-async fn put_back(gate: &dyn Gating, client: &dyn AppKeys, before: &[Gated], minted: &str) {
+/// Hand the gate `before` again and revoke `minted` once the gate answers presenting `old`:
+/// `why` the new key did not stay, or that neither was revoked.
+async fn put_back(
+    gate: &Arc<dyn Gating>,
+    client: &dyn AppKeys,
+    before: &[Gated],
+    (old, minted): (&str, &str),
+    why: &'static str,
+) -> &'static str {
     let _ = gate.admit(before).await;
+    if !holds(gate.as_ref(), old).await {
+        return EITHER;
+    }
     let _ = client.revoke(minted).await;
+    why
 }
 
 #[cfg(test)]

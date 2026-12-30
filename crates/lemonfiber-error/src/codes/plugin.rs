@@ -522,4 +522,17 @@ codes! {
             whose image it signs.",
         household: fault,
     }
+    /// Raised where a plugin is asked nothing of a capability, since it answered outside that
+    /// contract.
+    OUTSIDE_ITS_CONTRACT = "PLUGIN-60" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A plugin answered something its contract does not allow, so lemonfiber asks it \
+            nothing over that contract until it answers as it should. What lemonfiber does \
+            through it stands still; the service it stands in front of runs on.",
+        remedy: "Prove the plugin again with lemonfiber plugin prove, and the plugin the message \
+            names. Where that fails, update the plugin.",
+        household: fault,
+    }
 }

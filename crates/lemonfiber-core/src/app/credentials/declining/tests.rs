@@ -382,6 +382,45 @@ async fn a_new_key_the_service_does_not_answer_holding_is_revoked_and_the_old_on
     assert!(named_in(&http, "answers_to").is_empty());
 }
 
+/// **A service cut off once it took the new key is handed the old one again**, so it never
+/// goes on with a key that was revoked.
+#[tokio::test]
+async fn a_service_cut_off_as_it_takes_the_new_key_is_handed_the_old_one_again() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let told = decline(Some("old")).cut_off();
+    let (ctx, at, decline) = scene("decline-rotate-cut-off", true, told, http.clone());
+    let listed = listed(&ctx, &at).await;
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("the old one put back")),
+        "{rotation:?}"
+    );
+    assert_eq!(decline.key().as_deref(), Some("old"));
+    assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
+}
+
+/// **Neither key is revoked where the old one cannot be handed back either**, since it may
+/// hold the new one, and what is said is that.
+#[tokio::test]
+async fn neither_key_is_revoked_where_the_old_one_is_not_taken_back() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let told = decline(Some("old")).gone();
+    let (ctx, at, decline) = scene("decline-rotate-gone", true, told, http.clone());
+    let listed = listed(&ctx, &at).await;
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("neither was taken away")
+            && said.contains("rotate this key again")),
+        "{rotation:?}"
+    );
+    assert_eq!(decline.key().as_deref(), Some("fresh"));
+    assert_eq!(revoked(&http), Vec::<String>::new());
+}
+
 #[tokio::test]
 async fn a_new_key_that_cannot_be_handed_over_is_revoked_again() {
     for (name, minted, refused) in [
