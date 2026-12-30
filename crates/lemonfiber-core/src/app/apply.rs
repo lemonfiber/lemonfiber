@@ -189,7 +189,7 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
             log.record(made(&ancestor, stamp));
         }
         kept_journal(&journal, &log).map_err(Fault::Store)?;
-        std::fs::create_dir_all(&root).map_err(|err| Fault::DirNotMade {
+        lemonfiber_platform::fs::shared_directory(&root).map_err(|err| Fault::DirNotMade {
             path: root.clone(),
             reason: err.to_string(),
         })?;
@@ -227,7 +227,7 @@ fn write(wizard: &mut Wizard, applying: &Applying, taken: &Guarded) -> Result<()
     let services = services_ids(&before, &plan, &paths.stack());
     for root in &made_here {
         if let Some(within) = root.parent() {
-            let _ = applying.confined.handed(root, within, services);
+            let _ = applying.confined.handed(root, within, &journal, services);
         }
     }
 

@@ -1,10 +1,11 @@
-//! What may make a file or a directory: `lemonfiber_platform::fs` and its walk beneath a
-//! directory, which give what root makes to whoever its directory belongs to.
+//! What may make a file or a directory, open one to write, move it or take it away:
+//! `lemonfiber_platform::fs` and its walk beneath a directory, which go through no link and give
+//! what root makes to whoever its directory belongs to.
 
 use crate::source_tree::{production, sources, test_only};
 
-/// What makes a file or a directory without saying whose it is.
-const MAKING: [&str; 7] = [
+/// What makes, opens to write, moves or takes away a file or a directory by its path alone.
+const MAKING: [&str; 13] = [
     "fs::create_dir",
     "fs::write(",
     "fs::copy(",
@@ -12,14 +13,16 @@ const MAKING: [&str; 7] = [
     "DirBuilder",
     ".create(true)",
     ".create_new(true)",
+    ".write(true)",
+    ".append(true)",
+    "fs::rename(",
+    "std::fs::remove_",
+    "tokio::fs::remove_",
+    "tokio::fs::File::create",
 ];
 
 /// Each file that makes one of its own, and what it makes.
-const APART: [(&str, &str); 5] = [
-    (
-        "lemonfiber-core/src/app/apply.rs",
-        "the data location, given to the services by a rule of its own",
-    ),
+const APART: [(&str, &str); 4] = [
     (
         "lemonfiber-core/src/plugin/program/throwaway.rs",
         "a copy in the machine's temporary directory, taken away after one run",
@@ -100,6 +103,15 @@ fn each_file_set_apart_is_there_and_makes_something() {
 #[test]
 fn a_file_made_past_the_platform_is_seen_and_one_only_spoken_of_is_not() {
     assert_eq!(makes("    std::fs::write(&at, text)?;"), ["fs::write("]);
-    assert_eq!(makes("options.write(true).create(true)"), [".create(true)"]);
+    assert_eq!(
+        makes("options.write(true).create(true)"),
+        [".create(true)", ".write(true)"]
+    );
+    assert_eq!(
+        makes("std::fs::File::options().append(true).open(at)"),
+        [".append(true)"]
+    );
+    assert_eq!(makes("std::fs::remove_file(at)"), ["std::fs::remove_"]);
+    assert!(makes("lemonfiber_platform::fs::remove_file(at)").is_empty());
     assert!(makes("/// as `create_dir_all` and File::create do").is_empty());
 }

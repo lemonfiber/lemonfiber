@@ -240,7 +240,7 @@ pub async fn start_progress(
     crate::certificate::declared::made_before_start(ctx, &manifest)?;
     // Let go of what this start addresses, as the waited-on path does: a service that
     // falls over on the way up fell over, whoever stopped it last.
-    super::before(ctx, &action, &addressed)?;
+    super::before(ctx, &action, &addressed).await?;
     let held = renewal
         .carried_out(ctx)
         .await?

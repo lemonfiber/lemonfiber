@@ -69,8 +69,8 @@ pub(super) fn reading(dir: &Path) -> PathBuf {
 pub(super) fn held(dir: &Path) -> Option<File> {
     lemonfiber_platform::fs::private_directory(dir, true).ok()?;
     let at = dir.join(LOCK);
-    lemonfiber_platform::fs::prepared(&at, lemonfiber_platform::fs::OWNER_FILE).ok()?;
-    let file = File::options().write(true).open(at).ok()?;
+    let file =
+        lemonfiber_platform::fs::opened(&at, lemonfiber_platform::fs::OWNER_FILE, false).ok()?;
     for _ in 0..TRIES {
         match file.try_lock() {
             Err(TryLockError::WouldBlock) => std::thread::sleep(BETWEEN),
@@ -95,7 +95,7 @@ pub(super) fn read(dir: &Path) -> Option<Kept> {
     }
     let at = reading(dir);
     let meta = std::fs::symlink_metadata(&at).ok()?;
-    if !lemonfiber_platform::fs::owner_kept(&meta) {
+    if !lemonfiber_platform::fs::owner_kept(&at, &meta) {
         return None;
     }
     serde_json::from_str(&std::fs::read_to_string(at).ok()?).ok()

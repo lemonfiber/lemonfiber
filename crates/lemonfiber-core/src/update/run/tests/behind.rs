@@ -332,3 +332,21 @@ async fn a_service_that_keeps_coming_back_leaves_the_offer_as_it_was() {
         "{offers:?}"
     );
 }
+
+/// An update on a rootless engine is refused before anything is stopped or backed up.
+#[tokio::test]
+async fn an_update_on_a_rootless_engine_stops_and_backs_up_nothing() {
+    let machine = Machine::coming(Coming::Answering).beside(running(&[PART]));
+    let archive = Arc::new(FakeArchive::roomy());
+    let mut ctx = behind("update-behind-rootless", (&machine, &archive), |_| ());
+    let rootless = Reporting::default().saying_rootless(true);
+    ctx.seams.engine = Arc::new(rootless);
+
+    let refused = Box::pin(update(&ctx, confirmed())).await.err();
+
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::env::ENGINE_ROOTLESS)
+    );
+    assert!(!ran(&machine, "stop"));
+}

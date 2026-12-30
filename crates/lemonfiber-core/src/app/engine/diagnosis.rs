@@ -456,6 +456,7 @@ fn run_as(ctx: &Ctx) -> [Box<dyn Check>; 2] {
     [
         Box::new(crate::doctor::rootless::RootlessCheck::new(
             ctx.seams.engine.clone(),
+            &ctx.settings.docker,
         )),
         Box::new(crate::doctor::root_user::RootUserCheck::of(ctx)),
     ]

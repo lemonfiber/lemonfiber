@@ -292,6 +292,7 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         .await
         .map_err(|problem| problem.summary)?;
     crate::app::engine::before(ctx, &action, &invocation.addressed)
+        .await
         .map_err(|refused| refused.summary)?;
     invocation
         .renewal

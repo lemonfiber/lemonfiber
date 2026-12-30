@@ -114,8 +114,9 @@ pub trait Confined: Send + Sync {
     fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault>;
 
     /// Whether lemonfiber runs as root and `path` beneath `within`, reached through no link,
-    /// is root's: a directory, or a plain file no other name leads to.
-    fn rooted(&self, path: &Path, within: &Path) -> bool;
+    /// is root's: a directory, or a plain file no other name leads to, that lemonfiber made in
+    /// this run or that `record`, which names it, says and nobody but root can change.
+    fn rooted(&self, path: &Path, within: &Path, record: &Path) -> bool;
 
     /// Give `path` beneath `within` to the user and group `to`, where it is as
     /// [`Confined::rooted`] says, and nothing that is in it; nothing at all otherwise.
@@ -124,7 +125,13 @@ pub trait Confined: Send + Sync {
     ///
     /// Returns a [`Fault`] where lemonfiber runs as root and a link or a path leading
     /// outside `within` is met, or where the change itself fails.
-    fn handed(&self, path: &Path, within: &Path, to: (u32, u32)) -> Result<(), Fault>;
+    fn handed(
+        &self,
+        path: &Path,
+        within: &Path,
+        record: &Path,
+        to: (u32, u32),
+    ) -> Result<(), Fault>;
 }
 
 /// Who may read a file written beneath a directory a container can write.

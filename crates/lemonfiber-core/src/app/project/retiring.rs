@@ -58,7 +58,7 @@ pub(crate) fn retired(ctx: &Ctx, installed: &[crate::plugin::Installed]) {
             Ok(None) => record.forget(key),
             Ok(Some(text))
                 if Some(checksum(text.as_bytes())) == record.checksum(key)
-                    && std::fs::remove_file(&path).is_ok() =>
+                    && lemonfiber_platform::fs::remove_file(&path).is_ok() =>
             {
                 record.forget(key);
             }
@@ -68,7 +68,7 @@ pub(crate) fn retired(ctx: &Ctx, installed: &[crate::plugin::Installed]) {
     let _ = super::super::record::keep(at.as_deref(), &record);
     let documents = directory.join(FRAGMENTS).join(PLUGIN_DOCUMENTS);
     for one in installed {
-        let _ = std::fs::remove_file(documents.join(format!("{}.yml", one.plugin)));
+        let _ = lemonfiber_platform::fs::remove_file(documents.join(format!("{}.yml", one.plugin)));
     }
     for emptied in [
         documents,
@@ -76,10 +76,10 @@ pub(crate) fn retired(ctx: &Ctx, installed: &[crate::plugin::Installed]) {
         directory.join(VARIANTS),
         directory.join(lemonfiber_manifest::assembly::SERVICES),
     ] {
-        let _ = std::fs::remove_dir(emptied);
+        let _ = lemonfiber_platform::fs::remove_directory(emptied);
     }
     if let Some(env) = ctx.settings.env_file.as_deref() {
-        let _ = std::fs::remove_file(env.with_file_name(BESIDE));
+        let _ = lemonfiber_platform::fs::remove_file(env.with_file_name(BESIDE));
     }
 }
 

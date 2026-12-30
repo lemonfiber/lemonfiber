@@ -89,6 +89,28 @@ fn a_day_that_cannot_be_written_is_read_again_from_its_file_at_the_next_scrape()
         .is_err());
 }
 
+/// A file taken away while its day is held is not made again with what only the lost one
+/// explains: that scrape is not kept, and the next begins the file anew.
+#[test]
+fn a_day_whose_file_was_taken_away_is_begun_anew_at_the_next_scrape() {
+    let kept = Scratch::new("metrics-taken");
+    let today = on("2026-12-16");
+    let mut open = Open::default();
+    let mut kept_at = |at_ms| {
+        open.append(&kept, "one", today, at_ms, &sample(1.0))
+            .is_ok()
+    };
+    let file = kept.join("one").join("2026-12-16.lfm");
+
+    assert!(kept_at(1_000));
+    assert!(std::fs::remove_file(&file).is_ok());
+    assert!(!kept_at(31_000));
+    assert!(!file.exists());
+    assert!(kept_at(61_000));
+    assert_eq!(store::day(&kept, "one", today).last_scrape(), Some(61_000));
+    assert_eq!(store::day(&kept, "one", today).series().count(), 1);
+}
+
 #[test]
 fn the_store_is_measured_and_its_days_past_those_kept_are_let_go() {
     let kept = Scratch::new("metrics-measured");

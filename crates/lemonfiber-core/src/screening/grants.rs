@@ -66,12 +66,12 @@ fn read(ctx: &Ctx) -> Kept {
 }
 
 /// Write what is kept.
-fn write(ctx: &Ctx, kept: &Kept) {
+fn write(ctx: &Ctx, kept: &Kept) -> Result<(), crate::config::store::Failure> {
     let Some(path) = crate::app::targets::beside_env(ctx, KEPT) else {
-        return;
+        return Ok(());
     };
     let text = serde_json::to_string_pretty(kept).unwrap_or_default();
-    let _ = crate::config::store::write(&path, &text);
+    crate::config::store::write(&path, &text)
 }
 
 /// Record that `member`'s client spoke to the core today, renewing their grant.
@@ -101,18 +101,24 @@ fn held(ctx: &Ctx, member: &str, signed_in_as: Option<&str>) -> Date {
         moved |= grant.signed_in_as.insert(id.to_owned());
     }
     if moved {
-        write(ctx, &kept);
+        let _ = write(ctx, &kept);
     }
     today
 }
 
 /// Forget `member`'s grant and every device id kept with it, where they left the
-/// household.
-pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
-    let mut kept = read(ctx);
-    if kept.remove(member).is_some() {
-        write(ctx, &kept);
-    }
+/// household; whether nothing of it is kept any more.
+pub(crate) fn forgotten(ctx: &Ctx, member: &str) -> bool {
+    let text = crate::app::targets::beside_env(ctx, KEPT).map(std::fs::read_to_string);
+    let mut kept: Kept = match text {
+        None => return true,
+        Some(Err(why)) => return why.kind() == std::io::ErrorKind::NotFound,
+        Some(Ok(text)) => match serde_json::from_str(&text) {
+            Ok(kept) => kept,
+            Err(_) => return false,
+        },
+    };
+    kept.remove(member).is_none() || write(ctx, &kept).is_ok()
 }
 
 /// Whether `grant` ran out on or before `today`.
@@ -155,7 +161,7 @@ pub(crate) async fn signed_out(ctx: &Ctx, server: &Media, member: &str) {
     }
     let mut kept = read(ctx);
     if forgot(&mut kept, member, &asked, &ended, ctx.today()) {
-        write(ctx, &kept);
+        let _ = write(ctx, &kept);
     }
 }
 

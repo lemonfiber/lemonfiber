@@ -300,7 +300,9 @@ async fn said(ctx: &Ctx, action: &Action) -> Result<crate::ports::process::Outpu
     let invocation = super::engine::invocation(ctx, &[], action)
         .await
         .map_err(|problem| problem.summary)?;
-    super::engine::before(ctx, action, &invocation.addressed).map_err(|problem| problem.summary)?;
+    super::engine::before(ctx, action, &invocation.addressed)
+        .await
+        .map_err(|problem| problem.summary)?;
     invocation
         .renewal
         .carried_out(ctx)

@@ -40,7 +40,8 @@ async fn an_item_is_held_where_a_file_lies_in_it_that_it_does_not_leave_out() {
     let root = scratch("held-items");
     write_file(&root.join("deep/one/two/config.xml"), "<Config/>");
     write_file(&root.join("cached/cache/poster.jpg"), "12345");
-    write_file(&root.join("staged/.restoring/config.xml"), "<Stopped/>");
+    let staging = format!("staged/{}{}", crate::archive::STAGED, "0".repeat(32));
+    write_file(&root.join(staging).join("config.xml"), "<Stopped/>");
     write_file(&root.join("prometheus.yml"), "scrape: []");
     assert!(std::fs::create_dir_all(root.join("empty/logs")).is_ok());
     let items = [

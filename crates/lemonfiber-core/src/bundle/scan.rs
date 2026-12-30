@@ -114,10 +114,18 @@ fn dashed_in(line: &str) -> bool {
 }
 
 /// Whether a line still holds a setting whose name says it is a credential, written
-/// out as `name=value` or `name:value` with the value in the clear.
+/// out as `name=value` or `name:value` with the value in the clear. The colon of a mark
+/// that a value was withheld is no such sign.
 fn named_in(line: &str) -> bool {
     line.split_whitespace().any(|token| {
-        let Some(at) = token.find(['=', ':']) else {
+        let marked = |at: usize| {
+            let before = token.get(..at).unwrap_or_default();
+            WITHHELD
+                .iter()
+                .filter_map(|mark| mark.strip_suffix(':'))
+                .any(|mark| before.ends_with(mark))
+        };
+        let Some((at, _)) = token.match_indices(['=', ':']).find(|(at, _)| !marked(*at)) else {
             return false;
         };
         let (name, value) = token.split_at(at);

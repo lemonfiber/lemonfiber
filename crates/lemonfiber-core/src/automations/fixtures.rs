@@ -85,7 +85,7 @@ pub(super) fn installed(
 pub(super) fn unkeyed(ctx: &Ctx, service: &str) {
     let stack =
         project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref()).unwrap_or_default();
-    let _ = std::fs::remove_file(crate::plugin::key_file(&stack, service));
+    let _ = lemonfiber_platform::fs::remove_file(crate::plugin::key_file(&stack, service));
 }
 
 /// The same machine with its plugin register unreadable, so its stack cannot be read.

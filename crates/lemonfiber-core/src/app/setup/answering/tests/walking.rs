@@ -412,3 +412,18 @@ async fn a_rootless_engine_is_refused_before_the_first_question() {
     assert!(!paths.setup_progress().exists());
     assert!(walked(&context, SetupAction::Where).await.is_some());
 }
+
+/// Setup begun on an ordinary engine and gone on with on a rootless one is told as well.
+#[tokio::test]
+async fn setup_gone_on_with_on_a_rootless_engine_is_refused_too() {
+    let (_scratch, paths) = scratch("rootless-later");
+    let mut context = ctx(&paths);
+    assert!(walked(&context, SetupAction::Next).await.is_some());
+    assert!(paths.setup_progress().exists());
+    let engine = lemonfiber_fixtures::support::Reporting::default().saying_rootless(true);
+    context.seams.engine = std::sync::Arc::new(engine);
+
+    let met = refused(&context, SetupAction::Next).await;
+
+    assert_eq!(met, Some(crate::error::codes::env::ENGINE_ROOTLESS));
+}

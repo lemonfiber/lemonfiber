@@ -11,7 +11,10 @@
 //! has to be caught is the one where the operator did not know there was anything
 //! to look for.
 //!
-//! Nothing is said for a run against this machine. There is nothing to mistake, and
+//! A run of root's whose engine somebody else's Docker configuration chose says that as well,
+//! on this machine or another.
+//!
+//! Nothing else is said for a run against this machine. There is nothing to mistake, and
 //! a line under every command naming the machine it is already on is the kind of
 //! noise that teaches people to skip the first line.
 
@@ -36,15 +39,32 @@ static ANNOUNCED: OnceLock<()> = OnceLock::new();
 /// sentence is for a person only: a run whose whole output is one document must not
 /// have prose folded into it.
 pub(crate) fn settle(settings: &Settings) {
-    let Some(host) = settings.settle_host() else {
-        return;
-    };
-    if crate::say::for_a_parser() || ANNOUNCED.set(()).is_err() {
+    let host = settings.settle_host();
+    let chosen = settings.docker.chosen_for_root();
+    if (host.is_none() && chosen.is_none())
+        || crate::say::for_a_parser()
+        || ANNOUNCED.set(()).is_err()
+    {
         return;
     }
-    for line in said(&host, settings.docker.context()) {
+    let aimed = host.map(|host| said(&host, settings.docker.context()));
+    for line in aimed.into_iter().flatten().chain(for_root(chosen)) {
         say!("{line}");
     }
+}
+
+/// What a run of root's says of an engine somebody else's configuration `chosen` for it.
+fn for_root(chosen: Option<String>) -> Vec<String> {
+    chosen
+        .into_iter()
+        .flat_map(|chosen| {
+            [
+                format!("{chosen}."),
+                "To have root use its own, run it with sudo -H.".to_owned(),
+                String::new(),
+            ]
+        })
+        .collect()
 }
 
 /// What a run aimed at another machine says about it, before it does anything.

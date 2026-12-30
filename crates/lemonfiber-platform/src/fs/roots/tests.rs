@@ -42,10 +42,16 @@ fn roots(root: &Path, named: &[&str], now: bool) {
     }
 }
 
-/// Where each of `found` stands beneath `root`, and whether it is given back whole.
+/// Where `dir` is, no link on the way to it.
+fn real(dir: &Scratch) -> PathBuf {
+    std::fs::canonicalize(dir.path()).unwrap_or_default()
+}
+
+/// Where each of `found` that is beneath `root` stands there, and whether it is given back whole.
 fn told(found: &[Left], root: &Path) -> Vec<(PathBuf, bool)> {
     found
         .iter()
+        .filter(|one| one.at.starts_with(root))
         .map(|one| {
             let at = one.at.strip_prefix(root).unwrap_or(&one.at);
             (at.to_path_buf(), one.whole)
@@ -56,7 +62,7 @@ fn told(found: &[Left], root: &Path) -> Vec<(PathBuf, bool)> {
 #[test]
 fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is() {
     let dir = Scratch::new("left");
-    let root = dir.path().join("config");
+    let root = real(&dir).join("config");
     made(
         &root,
         &[
@@ -67,7 +73,7 @@ fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is
         ],
     );
 
-    let found = left_by_root(&root, &[root.join("stack")], marked);
+    let found = left_by_root(&root, &[root.join("stack")], marked).left;
 
     assert_eq!(
         told(&found, &root),
@@ -76,9 +82,11 @@ fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is
     assert!(found
         .iter()
         .all(|one| (one.to.uid, one.to.gid) == (1000, 1001)));
-    let alone = left_by_root(&root.join("settings"), &[], marked);
-    assert_eq!(alone.len(), 1);
-    assert!(left_by_root(&root.join("none"), &[], marked).is_empty());
+    let alone = left_by_root(&root.join("settings"), &[], marked).left;
+    assert_eq!(told(&alone, &root).len(), 1);
+    let none = left_by_root(&root.join("none"), &[], marked);
+    assert!(none.left.iter().all(|one| !one.at.starts_with(&root)));
+    assert!(none.unread.is_empty());
 }
 
 /// A directory of root's that holds something apart, or something of somebody else's, is
@@ -88,7 +96,7 @@ fn what_root_left_in_a_directory_of_somebody_elses_is_found_and_nothing_apart_is
 #[test]
 fn a_directory_of_roots_is_never_given_back_with_what_is_not_roots_in_it() {
     let dir = Scratch::new("left-whole");
-    let home = dir.path().join("home");
+    let home = real(&dir).join("home");
     made(
         &home,
         &[
@@ -103,7 +111,7 @@ fn a_directory_of_roots_is_never_given_back_with_what_is_not_roots_in_it() {
     let theirs = ["stack/own/deep", "stack/own", "stack/mixed", "stack"];
     roots(&home, &theirs, true);
 
-    let found = left_by_root(&home, &[home.join("stack/config")], marked);
+    let found = left_by_root(&home, &[home.join("stack/config")], marked).left;
 
     roots(&home, &theirs, false);
     assert_eq!(
@@ -116,4 +124,126 @@ fn a_directory_of_roots_is_never_given_back_with_what_is_not_roots_in_it() {
             ("stack/own".into(), true),
         ]
     );
+}
+
+/// A directory of root's above the one looked at is named, given back by itself, and what
+/// stands beneath it is held to whoever it goes back to.
+#[cfg(unix)]
+#[test]
+fn a_directory_of_roots_above_the_one_looked_at_is_named() {
+    let dir = Scratch::new("left-above");
+    let home = real(&dir).join("home");
+    made(&home, &[("settings/product/held", "root")]);
+    roots(&home, &["settings"], true);
+
+    let looked = left_by_root(&home.join("settings/product"), &[], marked);
+
+    roots(&home, &["settings"], false);
+    assert_eq!(
+        told(&looked.left, &home),
+        [
+            ("settings".into(), false),
+            ("settings/product/held".into(), false)
+        ]
+    );
+    assert!(looked.unread.is_empty());
+}
+
+/// A directory that cannot be looked into is said, unless it is root's and named already.
+#[cfg(unix)]
+#[test]
+fn a_directory_that_cannot_be_looked_into_is_said_and_never_passed_over() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if crate::host::running_as().is_some_and(|(user, _)| user == 0) {
+        return;
+    }
+    let dir = Scratch::new("left-closed");
+    let home = real(&dir).join("home");
+    made(&home, &[("theirs/held", "root"), ("roots/held", "root")]);
+    let closed = |mode: u32| {
+        for (name, mode) in [("theirs", mode | 0o200), ("roots", mode)] {
+            let permissions = std::fs::Permissions::from_mode(mode);
+            assert!(std::fs::set_permissions(home.join(name), permissions).is_ok());
+        }
+    };
+    closed(0o000);
+
+    let looked = left_by_root(&home, &[], marked);
+
+    closed(0o700);
+    assert_eq!(told(&looked.left, &home), [("roots".into(), false)]);
+    assert_eq!(looked.unread, [home.join("theirs")]);
+}
+
+/// A directory of root's that cannot be looked into is said nothing of where the one it stands in
+/// is root's too.
+#[cfg(unix)]
+#[test]
+fn a_closed_directory_of_roots_in_one_of_roots_is_not_said() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if crate::host::running_as().is_some_and(|(user, _)| user == 0) {
+        return;
+    }
+    let dir = Scratch::new("left-roots-closed");
+    let home = real(&dir).join("home");
+    made(&home, &[("closed/held", "root")]);
+    let closed = |mode: u32| {
+        let permissions = std::fs::Permissions::from_mode(mode);
+        assert!(std::fs::set_permissions(home.join("closed"), permissions).is_ok());
+    };
+    let looked = |whose: fn(&std::fs::Metadata) -> Option<Owned>| {
+        closed(0o000);
+        let looked = left_by_root(&home, &[], whose);
+        closed(0o700);
+        looked
+    };
+
+    let roots = looked(|_| {
+        Some(Owned {
+            uid: 0,
+            gid: 0,
+            mode: 0,
+        })
+    });
+    let somebodys = looked(|_| {
+        Some(Owned {
+            uid: 1000,
+            gid: 1000,
+            mode: 0,
+        })
+    });
+
+    assert!(
+        roots.left.is_empty() && roots.unread.is_empty(),
+        "{roots:?}"
+    );
+    assert_eq!(somebodys.unread, [home.join("closed")]);
+}
+
+/// What is reached through a link is named where it is, given back to whoever its real directory
+/// belongs to, and nothing is named by the link.
+#[cfg(unix)]
+#[test]
+fn what_a_link_leads_to_is_named_where_it_is() {
+    let dir = Scratch::new("left-linked");
+    let home = real(&dir).join("home");
+    let away = real(&dir).join("away");
+    made(&away, &[("settings/product/held", "root")]);
+    assert!(shared_directory(&home).is_ok());
+    let way = home.join("way");
+    assert!(std::os::unix::fs::symlink(away.join("settings"), &way).is_ok());
+    roots(&away, &["settings"], true);
+
+    let looked = left_by_root(&way.join("product"), &[], marked);
+
+    roots(&away, &["settings"], false);
+    assert_eq!(looked.real, away.join("settings/product"));
+    assert_eq!(
+        told(&looked.left, &away),
+        [
+            ("settings".into(), false),
+            ("settings/product/held".into(), false)
+        ]
+    );
+    assert!(looked.left.iter().all(|one| !one.at.starts_with(&home)));
 }

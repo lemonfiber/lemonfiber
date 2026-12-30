@@ -169,7 +169,7 @@ pub(super) fn write(
     }
     for name in found.keys() {
         if !generated.iter().any(|dashboard| &dashboard.name == name) && untouched(name) {
-            let _ = std::fs::remove_file(file_of(directory, name));
+            let _ = lemonfiber_platform::fs::remove_file(file_of(directory, name));
         }
     }
     crate::app::record::keep(Some(&record), &kept)

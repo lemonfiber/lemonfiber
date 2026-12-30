@@ -43,12 +43,42 @@ const BENEATH_HOME: &str = ".docker";
 /// values a test supplies.
 #[must_use]
 pub fn from_environment() -> Target {
-    resolved(
+    let docker = configuration();
+    let target = resolved(
         said(HOST).as_deref(),
         said(CONTEXT).as_deref(),
         said(TLS_VERIFY).is_some(),
-        configuration().as_deref(),
-    )
+        docker.as_deref(),
+    );
+    let owner = docker
+        .as_deref()
+        .and_then(|docker| std::fs::metadata(docker).ok())
+        .and_then(|held| lemonfiber_platform::fs::owned(&held))
+        .map(|owned| owned.uid);
+    let user = lemonfiber_platform::host::running_as().map(|(user, _)| user);
+    read_by(target, docker.as_deref(), user, owner)
+}
+
+/// `target`, said to be somebody else's choice where the user `user` is root and a context in
+/// `docker`, which `owner` owns and root does not, chose it.
+fn read_by(target: Target, docker: Option<&Path>, user: Option<u32>, owner: Option<u32>) -> Target {
+    let theirs = user == Some(0) && owner.is_some_and(|owner| owner != 0);
+    match (target, docker) {
+        (
+            Target {
+                reach,
+                origin: Origin::Context(context),
+            },
+            Some(docker),
+        ) if theirs => Target {
+            reach,
+            origin: Origin::Theirs {
+                context,
+                kept: docker.display().to_string(),
+            },
+        },
+        (target, _) => target,
+    }
 }
 
 /// Which engine these values point at.

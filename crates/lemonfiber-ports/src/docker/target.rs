@@ -73,6 +73,14 @@ pub enum Origin {
     Variable,
     /// A named Docker context, whether the environment or the configuration chose it.
     Context(String),
+    /// A named Docker context, where this run is root's and the configuration it was read from
+    /// is somebody else's.
+    Theirs {
+        /// The context's name.
+        context: String,
+        /// The configuration directory it was read from.
+        kept: String,
+    },
 }
 
 /// The engine this run talks to, and how it was chosen.
@@ -215,11 +223,27 @@ impl Target {
         self.endpoint().map(named)
     }
 
+    /// Which engine root talks to and whose configuration chose it, where that is somebody
+    /// else's.
+    #[must_use]
+    pub fn chosen_for_root(&self) -> Option<String> {
+        let Origin::Theirs { context, kept } = &self.origin else {
+            return None;
+        };
+        let engine = self
+            .endpoint()
+            .map_or_else(|| "no engine it can find".to_owned(), named);
+        Some(format!(
+            "This run is root's and talks to {engine}, because the Docker context {context} \
+             in {kept} says so, which is not root's configuration"
+        ))
+    }
+
     /// The context whose name put this run where it is, where a context did.
     #[must_use]
     pub fn context(&self) -> Option<&str> {
         match &self.origin {
-            Origin::Context(name) => Some(name),
+            Origin::Context(name) | Origin::Theirs { context: name, .. } => Some(name),
             Origin::Defaults | Origin::Variable => None,
         }
     }

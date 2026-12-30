@@ -40,18 +40,20 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
 }
 
 /// Take away each phone `member`, by their account's id, registered, with what it is still
-/// owed, as they leave the household.
-pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
-    if !owns_one(ctx, member) {
-        return;
+/// owed, as they leave the household; whether nothing of it is kept any more.
+pub(crate) fn forgotten(ctx: &Ctx, member: &str) -> bool {
+    let Ok(path) = super::run::kept_at(ctx) else {
+        return true;
+    };
+    if super::run::read_kept(&path).is_ok() && !owns_one(ctx, member) {
+        return true;
     }
-    if let Ok(path) = super::run::kept_at(ctx) {
-        let _ = crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
-            kept.endpoints
-                .retain(|one| one.owner.as_deref() != Some(member));
-            Ok(())
-        });
-    }
+    crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
+        kept.endpoints
+            .retain(|one| one.owner.as_deref() != Some(member));
+        Ok(())
+    })
+    .is_ok()
 }
 
 /// Every endpoint as a back-end the stack delivers to, by the host its distributor is on.

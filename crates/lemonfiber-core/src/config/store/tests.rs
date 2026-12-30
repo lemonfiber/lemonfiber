@@ -344,6 +344,7 @@ fn every_failure_says_something_and_offers_something() {
         Failure::Roots {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
+            at: "/tmp/x".into(),
             to: (1000, 1001),
         },
         Failure::NotWritten {
@@ -617,8 +618,52 @@ fn settings_of_roots_in_somebody_elses_directory_are_named_with_what_gives_them_
         .collect();
     assert_eq!(
         typed,
-        [format!("sudo chown -h 1000:1001 {}", path.display())]
+        [format!(
+            "sudo chown -h 1000:1001 {}",
+            std::fs::canonicalize(&path).unwrap_or_default().display()
+        )]
     );
     assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
     assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");
+}
+
+/// What is given back by a name no command can carry is named and never typed.
+#[cfg(unix)]
+#[test]
+fn a_name_that_cannot_be_typed_is_given_back_by_hand() {
+    use std::os::unix::ffi::OsStringExt as _;
+    let odd = std::path::PathBuf::from(std::ffi::OsString::from_vec(b"/srv/odd\xff".to_vec()));
+    let plain = std::path::PathBuf::from("/srv/plain");
+
+    let both = super::given_back((1000, 1001), &[odd.clone(), plain], &[]);
+    let alone = super::given_back((1000, 1001), &[], &[odd]);
+
+    assert_eq!(
+        both.detail.as_deref(),
+        Some("sudo chown -h 1000:1001 /srv/plain")
+    );
+    assert!(both.action.contains("by hand: /srv/odd"));
+    assert!(both.action.contains("when it was looked at"));
+    assert_eq!(alone.detail, None);
+    assert!(alone.action.contains("by hand: /srv/odd"));
+    assert!(!alone.action.contains("The command"));
+}
+
+/// Settings on a drive that has gone are gone and not made anew where the drive was.
+#[test]
+fn a_write_where_the_settings_drive_has_gone_makes_nothing_and_says_so() {
+    let path = scratch("drive-gone");
+    let at = path.with_file_name("drive");
+    let env = at.join("config/.env");
+    assert!(crate::config::store::write(&env, "A=1\n").is_ok());
+    lemonfiber_platform::fs::settle_root(&at.join("config"));
+    assert!(std::fs::remove_dir_all(&at).is_ok());
+
+    let written = crate::config::store::write(&env, "A=2\n");
+
+    assert!(
+        matches!(written, Err(Failure::Vanished { .. })),
+        "{written:?}"
+    );
+    assert!(!at.exists());
 }

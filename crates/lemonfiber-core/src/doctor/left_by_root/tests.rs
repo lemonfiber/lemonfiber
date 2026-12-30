@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use lemonfiber_platform::fs::{Left, Owned};
@@ -45,12 +45,15 @@ fn typed(said: &Verdict) -> Vec<String> {
 
 #[test]
 fn what_is_roots_is_named_with_the_command_that_gives_each_back_to_its_own() {
-    let said = verdict(&found(&[
-        ("/home/a/.env", 1000, false),
-        ("/home/a/it's", 1000, false),
-        ("/home/a/one", 1000, true),
-        ("/srv/stack/file", 1002, false),
-    ]));
+    let said = verdict(
+        &found(&[
+            ("/home/a/.env", 1000, false),
+            ("/home/a/it's", 1000, false),
+            ("/home/a/one", 1000, true),
+            ("/srv/stack/file", 1002, false),
+        ]),
+        &BTreeSet::new(),
+    );
 
     assert!(matches!(&said, Verdict::Fail(problem) if problem
         .summary
@@ -105,7 +108,8 @@ async fn a_stack_of_roots_is_given_back_without_the_services_files() {
 
     assert!(closed(false));
     let typed = said.as_ref().map(typed).unwrap_or_default();
-    let alone = format!("sudo chown -h 1000:1000 {}", stack.display());
+    let real = std::fs::canonicalize(&stack).unwrap_or_default();
+    let alone = format!("sudo chown -h 1000:1000 {}", real.display());
     assert_eq!(typed.first(), Some(&alone));
     assert!(typed.iter().all(|one| !one.contains("-hR")), "{typed:?}");
 }
@@ -129,4 +133,24 @@ async fn nothing_is_said_where_nothing_is_roots() {
         .iter()
         .all(|one| matches!(one.verdict, Verdict::Pass { .. })));
     assert_eq!(found.len(), 1);
+}
+
+#[test]
+fn what_could_not_be_looked_into_is_never_a_pass() {
+    let closed = BTreeSet::from([PathBuf::from("/home/a/closed")]);
+
+    let alone = verdict(&BTreeMap::new(), &closed);
+    let beside = verdict(&found(&[("/home/a/.env", 1000, false)]), &closed);
+
+    assert!(
+        matches!(&alone, Verdict::Unverified { reason, .. } if reason.contains("/home/a/closed")),
+        "{alone:?}"
+    );
+    assert!(
+        matches!(&beside, Verdict::Fail(problem) if problem
+            .detail
+            .as_deref()
+            .is_some_and(|detail| detail.contains("/home/a/closed"))),
+        "{beside:?}"
+    );
 }

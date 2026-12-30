@@ -35,8 +35,8 @@ pub(crate) fn note(dir: &Path, name: &str) -> Result<()> {
         return Ok(());
     }
     let at = dir.join(NOTED);
-    lemonfiber_platform::fs::prepared(&at, lemonfiber_platform::fs::SHARED_FILE)?;
-    let mut noted = std::fs::File::options().append(true).open(at)?;
+    let mut noted =
+        lemonfiber_platform::fs::opened(&at, lemonfiber_platform::fs::SHARED_FILE, true)?;
     noted.write_all(format!("{name}\n").as_bytes())?;
     noted.sync_all()
 }
@@ -44,5 +44,5 @@ pub(crate) fn note(dir: &Path, name: &str) -> Result<()> {
 /// Count every archive in `dir` again, once a restore of everything has put this machine
 /// back. A note that stays where it could not be removed only keeps an archive longer.
 pub(crate) fn settled(dir: &Path) {
-    let _ = std::fs::remove_file(dir.join(NOTED));
+    let _ = lemonfiber_platform::fs::remove_file(dir.join(NOTED));
 }

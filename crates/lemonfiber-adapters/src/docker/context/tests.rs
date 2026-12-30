@@ -170,3 +170,30 @@ fn a_connection_that_was_to_be_verified_is_refused_rather_than_made_in_the_clear
     assert_eq!(unverifiable(over_ssh.clone()), over_ssh);
     assert_eq!(unverifiable(Target::local()), Target::local());
 }
+
+#[test]
+fn a_context_root_reads_from_somebody_elses_configuration_is_said_to_be_theirs() {
+    let docker = std::path::Path::new("/home/ana/.docker");
+    let named = || Target::at("unix:///run/desk.sock", Origin::Context("desk".to_owned()));
+
+    let theirs = super::read_by(named(), Some(docker), Some(0), Some(1000));
+
+    assert_eq!(
+        theirs.origin,
+        Origin::Theirs {
+            context: "desk".to_owned(),
+            kept: "/home/ana/.docker".to_owned(),
+        }
+    );
+    for (user, owner) in [
+        (Some(0), Some(0)),
+        (Some(1000), Some(1000)),
+        (None, None),
+        (Some(0), None),
+    ] {
+        let own = super::read_by(named(), Some(docker), user, owner);
+        assert_eq!(own, named());
+    }
+    let local = super::read_by(Target::local(), Some(docker), Some(0), Some(1000));
+    assert_eq!(local, Target::local());
+}

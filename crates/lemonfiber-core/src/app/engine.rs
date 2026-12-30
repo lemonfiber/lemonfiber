@@ -19,7 +19,7 @@ mod admitting;
 pub(crate) use admitting::admitted;
 pub(crate) use gate::{holds, Chooser};
 mod before_start;
-pub(crate) use before_start::startable;
+pub(crate) use before_start::{before, startable};
 mod beside;
 mod composing;
 mod declared;
@@ -109,24 +109,6 @@ pub(crate) use switch::switch;
 pub(crate) async fn verified(ctx: &Ctx) -> Result<(), Box<Problem>> {
     remote::verified(ctx).await?;
     underneath::verified(ctx).await
-}
-
-/// What every action does just before it runs: a start or a restart refused where a
-/// directory the project mounts is reached through a link, then what the action brings
-/// back or takes away let go of.
-///
-/// # Errors
-///
-/// The refusal of a start or a restart over a directory reached through a link.
-pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result<(), Box<Problem>> {
-    if matches!(
-        action,
-        Action::Up | Action::Start(_) | Action::Restart(_) | Action::Once(_)
-    ) {
-        super::project::unlinked(ctx, addressed)?;
-    }
-    halted::before(ctx, action, addressed);
-    Ok(())
 }
 
 /// Whether this action brings services up, whichever way it was addressed.
@@ -439,7 +421,7 @@ async fn worked(
     // Let go of what is about to start before it runs, and write down what a stop
     // stopped once it has: a start that falls over must read as the failure it is,
     // and a stop the operator asked for must not.
-    before(ctx, action, &addressed)?;
+    before(ctx, action, &addressed).await?;
     let held = renewal
         .carried_out(ctx)
         .await?

@@ -172,7 +172,7 @@ pub(crate) async fn remove(
     // the same thing either way. What must not happen is the old record surviving, and
     // the write above is what settles that.
     if after.installed().is_empty() {
-        let _ = at.map(std::fs::remove_file);
+        let _ = at.map(lemonfiber_platform::fs::remove_file);
     }
     super::super::project::rewritten(
         ctx,

@@ -103,7 +103,7 @@ pub(super) async fn fetched(
         }
         Err(problem) => Err(problem),
     };
-    let _ = tokio::fs::remove_dir_all(&into).await;
+    let _ = lemonfiber_platform::fs::remove_whole(&into);
     result
 }
 
@@ -318,7 +318,7 @@ pub(super) fn checkout(ctx: &Ctx, commit: &str) -> Option<PathBuf> {
 /// rather than taken over: a directory somebody else made at the name between the two
 /// is refused rather than fetched into.
 pub(super) fn made_fresh(into: &Path) -> std::io::Result<()> {
-    let _ = std::fs::remove_dir_all(into);
+    let _ = lemonfiber_platform::fs::remove_whole(into);
     fs::private_directory(into.parent().unwrap_or(into), true)?;
     fs::private_directory(into, false)
 }

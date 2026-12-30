@@ -206,18 +206,22 @@ pub(crate) fn told_on(ctx: &Ctx, member: &str) -> Option<Vec<String>> {
 }
 
 /// Take `member`, by their account's id, off every back-end they receive on, with what is
-/// still owed them, as they leave the household.
-pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
-    let Some(path) = configured_at(ctx) else {
-        return;
+/// still owed them, as they leave the household; whether nothing of it is kept any more.
+pub(crate) fn forgotten(ctx: &Ctx, member: &str) -> bool {
+    let Some(path) = backends::at(ctx) else {
+        return true;
     };
-    let _ = backends::changed(&path, &mut |kept: &mut Kept| {
+    if backends::kept(&path).is_ok_and(|kept| kept.backends.is_empty()) {
+        return true;
+    }
+    backends::changed(&path, &mut |kept: &mut Kept| {
         for one in &mut kept.backends {
             one.receivers.retain(|receiver| receiver != member);
             one.owed.retain(|owed| owed.to.as_deref() != Some(member));
         }
         Ok(())
-    });
+    })
+    .is_ok()
 }
 
 /// How many messages raised at `before` or earlier, in seconds since the Unix epoch, the

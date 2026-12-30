@@ -105,7 +105,7 @@ fn a_tree_that_cannot_be_read_says_where() {
         assert!(
             handed
                 .as_ref()
-                .is_err_and(|why| why.contains("closed could not be read")),
+                .is_err_and(|why| why.contains("closed could not be handed to")),
             "{handed:?}"
         );
     }

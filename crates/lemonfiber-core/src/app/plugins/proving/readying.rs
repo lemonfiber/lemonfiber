@@ -41,7 +41,7 @@ pub(super) async fn readied(
 ) -> Result<(), Box<Problem>> {
     let proving = crate::app::engine::Chooser::Proving;
     crate::app::engine::admitted(ctx, start, Some(installed), proving)?;
-    crate::app::engine::before(ctx, start, services)?;
+    crate::app::engine::before(ctx, start, services).await?;
     let installing = (std::slice::from_ref(installed), Some(installed));
     picturing::renewed(ctx, installing, services, displaced, |gone| {
         invocation(ctx, addressed, stack, &Action::Remove(gone))

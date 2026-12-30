@@ -54,17 +54,14 @@ pub(crate) fn lent_whole(
 ///
 /// # Errors
 ///
-/// Why something beneath it could not be read or handed over.
-pub(crate) fn handed_over_whole(root: &Path, to: (u32, u32)) -> Result<(), String> {
-    chowned(root, to)?;
-    let unread = |why: std::io::Error| format!("{} could not be read: {why}", root.display());
-    if !std::fs::symlink_metadata(root).map_err(unread)?.is_dir() {
-        return Ok(());
-    }
-    for entry in std::fs::read_dir(root).map_err(unread)? {
-        handed_over_whole(&entry.map_err(unread)?.path(), to)?;
-    }
-    Ok(())
+/// Why it, or something beneath it, could not be read or handed over.
+pub(crate) fn handed_over_whole(root: &Path, (uid, gid): (u32, u32)) -> Result<(), String> {
+    lemonfiber_platform::fs::hand_over(root, uid, gid).map_err(|why| {
+        format!(
+            "{} could not be handed to {uid}:{gid}: {why}",
+            root.display()
+        )
+    })
 }
 
 /// The user and group owning `path`, read without following a link; nobody where the
@@ -72,17 +69,6 @@ pub(crate) fn handed_over_whole(root: &Path, to: (u32, u32)) -> Result<(), Strin
 pub(crate) fn owner(path: &Path) -> Option<(u32, u32)> {
     let held = std::fs::symlink_metadata(path).ok()?;
     lemonfiber_platform::fs::owned(&held).map(|owned| (owned.uid, owned.gid))
-}
-
-/// `path` given to `to`, without following a link; nothing to hand over where the
-/// platform names no owner.
-fn chowned(path: &Path, (uid, gid): (u32, u32)) -> Result<(), String> {
-    lemonfiber_platform::fs::hand_over(path, uid, gid).map_err(|why| {
-        format!(
-            "{} could not be handed to {uid}:{gid}: {why}",
-            path.display()
-        )
-    })
 }
 
 #[cfg(test)]

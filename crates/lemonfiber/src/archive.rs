@@ -30,9 +30,12 @@ use lemonfiber_core::instant::Instant;
 /// Where the manifest rides inside the archive.
 const MANIFEST: &str = "manifest.json";
 
-/// The name a half-written archive ends in, and an area being restored is staged under
-/// inside its target.
+/// The name a half-written archive ends in.
 const STAGING: &str = "restoring";
+
+/// How the name of the directory an area being restored is staged in begins, inside its
+/// target.
+const STAGED: &str = ".restoring-";
 
 /// How hard an archive is compressed: the fastest level there is.
 ///
@@ -45,8 +48,8 @@ const LEVEL: Compression = Compression::fast();
 mod unpack;
 
 use unpack::{
-    aside_of, beneath, fault, free_bytes, holds, left_aside, remove_any, something, stage,
-    staging_for, unwritten, write_staging,
+    aside_of, beneath, fault, free_bytes, holds, left_aside, something, stage, stagings, unwritten,
+    write_staging, Area,
 };
 
 /// A backup archive on the local filesystem, as a gzip-compressed tar.
@@ -80,7 +83,7 @@ fn atomically(
     own_dir(dest.parent().unwrap_or(dest)).map_err(fault)?;
 
     let staging = write_staging(dest);
-    let _ = fs::remove_file(&staging);
+    let _ = lemonfiber_platform::fs::remove_file(&staging);
 
     let result = (|| {
         let file = own_file(&staging)?;
@@ -92,10 +95,10 @@ fn atomically(
     })();
 
     if let Err(error) = result {
-        let _ = fs::remove_file(&staging);
+        let _ = lemonfiber_platform::fs::remove_file(&staging);
         return Err(fault(error));
     }
-    fs::rename(&staging, dest).map_err(fault)
+    lemonfiber_platform::fs::renamed(&staging, dest).map_err(fault)
 }
 
 /// A directory and everything beneath it that is a directory or a file, in name order,
@@ -206,7 +209,7 @@ fn skipped(item: &Item) -> Vec<PathBuf> {
     item.left_out
         .iter()
         .map(|path| item.source.join(path))
-        .chain([staging_for(&item.source)])
+        .chain(stagings(&item.source))
         .collect()
 }
 
@@ -297,7 +300,7 @@ fn listed(dir: &Path) -> Result<Vec<Existing>, Fault> {
 
 /// One archive taken away.
 fn removed(path: &Path) -> Result<(), Fault> {
-    fs::remove_file(path).map_err(fault)
+    lemonfiber_platform::fs::remove_file(path).map_err(fault)
 }
 
 /// The bytes an archive holds once it is unpacked from its compression.
@@ -332,72 +335,66 @@ fn extracted(
     // Each area is unpacked into a staging directory inside its target first; what the
     // targets hold is not touched until every entry has been read and found safe,
     // so a corrupt or hostile archive is refused with nothing overwritten.
-    let plan: Vec<(&str, &Path, PathBuf)> = targets
+    let mut areas: Vec<Area<'_>> = targets
         .iter()
-        .map(|(area, target)| (area.as_str(), target.as_path(), staging_for(target)))
+        .map(|(name, target)| Area::of(name, target))
         .collect();
-    // Cleared whatever shape an interrupted run left it in. A stop part-way can
-    // leave a staging that is a file rather than a directory, and clearing only
-    // directories would wedge every later restore of that area: `stage` would
-    // then be creating directories underneath a regular file.
-    for (_, _, staging) in &plan {
-        let _ = remove_any(staging);
+    for area in &areas {
+        area.swept();
     }
 
-    let staged = stage(src, &plan, meter)
-        .and_then(|()| something(&plan))
-        .and_then(|()| left_aside(&plan))
+    let staged = stage(src, &mut areas, meter)
+        .and_then(|()| something(&areas))
+        .and_then(|()| left_aside(&areas))
         .and_then(|()| ready());
     if let Err(error) = staged {
-        cleared(&plan);
+        cleared(&areas);
         return Err(error);
     }
 
-    committed(&plan).inspect_err(|fault| {
+    committed(&areas).inspect_err(|fault| {
         if !fault.committed {
-            cleared(&plan);
+            cleared(&areas);
         }
     })
 }
 
-/// Remove every staging of `plan`, whatever shape it is in.
-fn cleared(plan: &[(&str, &Path, PathBuf)]) {
-    for (_, _, staging) in plan {
-        let _ = remove_any(staging);
+/// Take the staging directory of each of `areas` away.
+fn cleared(areas: &[Area<'_>]) {
+    for (_, unpacking) in areas.iter().filter_map(Area::begun) {
+        let _ = unpacking.end();
     }
 }
 
-/// Commit each staged area of `plan` over its target, in order, one top-level child at a
-/// time, moving any existing child aside and deleting it once the new one is in place. A
-/// fault is raised writing, naming the path it was writing, and is marked committed once a
-/// child has been moved.
+/// Commit each staged area over its target, in order, one top-level child at a time, moving
+/// any existing child aside and deleting it once the new one is in place. A fault is raised
+/// writing, naming the path it was writing, and is marked committed once a child has been
+/// moved.
 ///
 /// Replacing children rather than the whole area keeps a single-service restore from
 /// wiping the other services, and every rename stays on one filesystem, since the staging
 /// is inside its target.
-fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
+fn committed(areas: &[Area<'_>]) -> Result<(), Fault> {
     let said = |began: bool, path: &Path| {
         let path = path.to_path_buf();
         move |error: std::io::Error| marked(unwritten(&path)(error), began)
     };
     let mut began = false;
-    for (_, target, staging) in plan {
-        if !staging.exists() {
-            continue;
-        }
-        for child in fs::read_dir(staging).map_err(said(began, staging))? {
-            let child = child.map_err(said(began, staging))?;
-            let landed = target.join(child.file_name());
-            let aside = aside_of(&landed);
-            if landed.symlink_metadata().is_ok() {
-                fs::rename(&landed, &aside).map_err(said(began, &landed))?;
+    for (target, unpacking) in areas.iter().filter_map(Area::begun) {
+        for child in unpacking.staged().map_err(said(began, unpacking.at()))? {
+            let landed = target.join(&child);
+            let aside = aside_of(&child);
+            if unpacking.stands(&child) {
+                unpacking
+                    .set_aside(&child, &aside)
+                    .map_err(said(began, &landed))?;
                 began = true;
             }
-            fs::rename(child.path(), &landed).map_err(said(began, &landed))?;
+            unpacking.place(&child).map_err(said(began, &landed))?;
             began = true;
-            let _ = remove_any(&aside);
+            let _ = unpacking.take_away(&aside);
         }
-        let _ = fs::remove_dir_all(staging);
+        let _ = unpacking.end();
     }
     Ok(())
 }

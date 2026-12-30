@@ -86,3 +86,15 @@ fn nothing_said_at_the_top_carries_a_credential() {
         "the host went with the password, leaving nothing to read"
     );
 }
+
+#[test]
+fn a_run_of_roots_says_whose_configuration_chose_its_engine() {
+    let said = super::for_root(Some("the context desk says so".to_owned()));
+
+    assert_eq!(
+        said.first().map(String::as_str),
+        Some("the context desk says so.")
+    );
+    assert!(said.iter().any(|line| line.contains("sudo -H")));
+    assert!(super::for_root(None).is_empty());
+}
