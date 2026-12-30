@@ -1,4 +1,4 @@
-use super::{listing, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE, NOTHING_ASKS};
+use super::{listed, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE, NOTHING_ASKS};
 use crate::app::{Filling, Linking, Outcome};
 use crate::error::codes::wire::ALREADY_FILLS;
 use crate::wiring::{Reaches, FILLS_KEY};
@@ -31,6 +31,13 @@ fn ctx(named: &str) -> (crate::app::Ctx, std::path::PathBuf) {
         ),
         at,
     )
+}
+
+/// What the stack wires to what, as `ctx` reads it.
+fn listing(
+    ctx: &crate::app::Ctx,
+) -> Result<crate::model::WiringReport, Box<crate::error::Problem>> {
+    listed(ctx).map(|(_, _, report)| report)
 }
 
 /// A choice of `service` for `capability`, with nothing said and no offer answered.
