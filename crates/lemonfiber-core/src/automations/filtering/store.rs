@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::recover::{journal_at, journalled};
 use crate::app::Ctx;
 use crate::config::held::Hold;
-use crate::config::paths::{ANNOUNCE_FILTERS, JOURNAL};
+use crate::config::paths::ANNOUNCE_FILTERS;
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
 use crate::journal::Change;
@@ -41,9 +41,9 @@ pub(crate) struct Filters {
     /// Each filter, in the order it was made.
     #[serde(default)]
     kept: Vec<KeptRule>,
-    /// The last change, where the journal is not known to hold it yet.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    owed: Option<Change>,
+    /// The entries of the last change, where the journal is not known to hold them yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    owed: Vec<Change>,
 }
 
 impl Filters {
@@ -96,16 +96,35 @@ impl Filters {
         (previous, Some(revision))
     }
 
-    /// Write the change still owed to `journal`, where it does not hold it.
+    /// Owe the journal `entries`, as a run that ended before it held them does.
+    #[cfg(test)]
+    pub(super) fn owe(&mut self, entries: Vec<Change>) {
+        self.owed = entries;
+    }
+
+    /// Write each entry still owed to `journal`, where it does not hold it.
     fn caught_up(&mut self, journal: &Path) -> Result<(), Failure> {
-        let Some(owed) = self.owed.take() else {
-            return Ok(());
-        };
-        if journal_at(journal)?.changes().contains(&owed) {
+        let owed = std::mem::take(&mut self.owed);
+        if owed.is_empty() {
             return Ok(());
         }
-        journalled(journal, &[owed])
+        journalled(journal, &beyond(journal_at(journal)?.changes(), owed))
     }
+}
+
+/// Each entry of `owed` that `held` does not hold.
+fn beyond(held: &[Change], owed: Vec<Change>) -> Vec<Change> {
+    owed.into_iter()
+        .filter(|owed| !held.contains(owed))
+        .collect()
+}
+
+/// `changes`, as the journal holds them, and after them each change made to a filter whose
+/// run ended before the journal held it; `changes` alone where the filters cannot be read.
+pub(crate) fn with_owed(ctx: &Ctx, changes: &[Change]) -> Vec<Change> {
+    let owed = kept(ctx).map(|kept| kept.owed).unwrap_or_default();
+    let owed = beyond(changes, owed);
+    changes.iter().cloned().chain(owed).collect()
 }
 
 /// Every filter kept.
@@ -117,9 +136,9 @@ pub(crate) fn kept(ctx: &Ctx) -> Result<Filters, Box<Problem>> {
     crate::app::record::read(crate::app::targets::beside_env(ctx, ANNOUNCE_FILTERS).as_deref())
 }
 
-/// A change made to the filters kept, answering the journal's entry of it, or none where
+/// A change made to the filters kept, answering the journal's entries of it, or none where
 /// nothing changed.
-type Changing<'a> = dyn FnMut(&mut Filters) -> Result<Option<Change>, Box<Problem>> + 'a;
+type Changing<'a> = dyn FnMut(&mut Filters) -> Result<Vec<Change>, Box<Problem>> + 'a;
 
 /// Make `change` to the filters kept and journal what it answers, held from the reading to
 /// the writing. A change the journal does not take is taken back; where that fails too, it
@@ -139,16 +158,17 @@ pub(super) fn amended(ctx: &Ctx, change: &mut Changing) -> Result<(), Box<Proble
         .caught_up(&journal)
         .map_err(|failure| Box::new(failure.problem()))?;
     let before = filters.clone();
-    let Some(made) = change(&mut filters)? else {
+    let made = change(&mut filters)?;
+    if made.is_empty() {
         return Ok(());
-    };
-    filters.owed = Some(made.clone());
+    }
+    filters.owed.clone_from(&made);
     crate::app::record::keep(Some(&at), &filters)?;
-    if let Err(failure) = journalled(&journal, &[made]) {
+    if let Err(failure) = journalled(&journal, &made) {
         let _ = crate::app::record::keep(Some(&at), &before);
         return Err(Box::new(failure.problem()));
     }
-    filters.owed = None;
+    filters.owed.clear();
     let _ = crate::app::record::keep(Some(&at), &filters);
     Ok(())
 }
@@ -161,43 +181,11 @@ fn held(at: &Path) -> Result<Hold, Failure> {
     })
 }
 
-/// Put the filter `id` back to `value`, or forget it where there is none, in the record
-/// beside `env_file`: only where what is kept is what the change `left` and no other filter
-/// has its name, and otherwise answering the name of the filter left as it is.
-///
-/// # Errors
-///
-/// Where the record cannot be read or written, or a change it still owes the journal cannot
-/// be journalled.
-pub(crate) fn refiltered(
-    env_file: &Path,
-    id: &str,
-    value: Option<&AnnounceRule>,
-    left: Option<&AnnounceRule>,
-) -> Result<Option<String>, Failure> {
-    let at = env_file.with_file_name(ANNOUNCE_FILTERS);
-    let unreadable = |reason: String| Failure::Unreadable {
-        path: at.clone(),
-        reason,
-    };
-    let _hold = held(&at)?;
-    let mut filters: Filters = match std::fs::read_to_string(&at) {
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Filters::default(),
-        Err(why) => return Err(unreadable(why.to_string())),
-        Ok(text) => serde_json::from_str(&text).map_err(|why| unreadable(why.to_string()))?,
-    };
-    filters.caught_up(&env_file.with_file_name(JOURNAL))?;
-    let now = filters.find(id).map(|kept| &kept.rule);
-    let taken = value.is_some_and(|value| {
-        filters
-            .iter()
-            .any(|kept| kept.rule.id != id && super::checking::same(&kept.rule.name, &value.name))
-    });
-    if now != left || taken {
-        let name = now.or(value).or(left).map_or(id, |rule| rule.name.as_str());
-        return Ok(Some(format!("the announce filter {name}")));
-    }
-    filters.settle(id, value.cloned());
-    crate::config::store::write(&at, &serde_json::to_string(&filters).unwrap_or_default())?;
-    Ok(None)
+/// Keep `rule` as it is given, owing the journal nothing.
+#[cfg(test)]
+pub(crate) fn kept_as(ctx: &Ctx, rule: &AnnounceRule) {
+    let at = crate::app::targets::beside_env(ctx, ANNOUNCE_FILTERS);
+    let mut filters: Filters = crate::app::record::kept(at.as_deref());
+    filters.settle(&rule.id, Some(rule.clone()));
+    assert!(crate::app::record::keep(at.as_deref(), &filters).is_ok());
 }

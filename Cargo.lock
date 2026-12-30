@@ -1937,6 +1937,7 @@ dependencies = [
  "crc32fast",
  "form_urlencoded",
  "futures-util",
+ "icu_normalizer",
  "include_dir",
  "jiff",
  "lemonfiber-adapters",

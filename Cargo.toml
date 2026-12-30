@@ -136,6 +136,7 @@ base64 = "0.23"
 # PromQL read into its syntax tree, for the metrics store's own evaluator to answer.
 promql-parser = { version = "0.11.2", default-features = false }
 # Encrypting what the store keeps at rest.
+icu_normalizer = { version = "2.2", default-features = false, features = ["compiled_data"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 crc32fast = "1"
 # A backup archive is a gzip-compressed tar. flate2's default `miniz_oxide` backend

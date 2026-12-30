@@ -4,7 +4,7 @@ use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::scratch::Scratch;
 use serde_json::json;
 
-use super::store::{kept, refiltered};
+use super::store::{kept, kept_as};
 use super::*;
 use crate::config::Settings;
 use crate::ports::service::{CapPer, ChoiceDestination, RuleCap};
@@ -308,37 +308,6 @@ fn a_filter_is_taken_over_as_it_was_read_and_names_its_original_ever_after() {
         &change.kind,
         Kind::Filtered { current: Some(rule), .. } if rule.original == original
     )));
-}
-
-#[test]
-fn a_change_is_undone_only_while_what_it_left_is_what_is_kept() {
-    let ctx = machine("filters-undone");
-    let held = holding(Vec::new());
-    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
-    assert!(removed(&ctx, &named(&ctx, "films"), Some(&held)).is_ok());
-    assert!(rules(&ctx).is_empty());
-    let env = ctx.settings.env_file.clone().unwrap_or_default();
-    let changes = journal(&ctx);
-    let undone: Vec<_> = changes
-        .iter()
-        .rev()
-        .filter_map(|change| match change.undo().action {
-            crate::journal::Action::Refilter { id, value, left } => {
-                refiltered(&env, &id, value.as_deref(), left.as_deref()).ok()
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(undone, vec![None, None]);
-    assert!(rules(&ctx).is_empty());
-    assert!(saved(&ctx, &drafted("films"), None, Some(&held)).is_ok());
-    let kept_now = rules(&ctx);
-    let left_as_it_is = kept_now
-        .first()
-        .and_then(|rule| refiltered(&env, &rule.id, None, None).ok())
-        .flatten();
-    assert_eq!(left_as_it_is.as_deref(), Some("the announce filter films"));
-    assert_eq!(rules(&ctx), kept_now);
 }
 
 #[test]

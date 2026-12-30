@@ -34,7 +34,9 @@ mod tests;
 pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
-pub(crate) use filtering::{refiltered, unfilterable, OPERATION as FILTERING};
+#[cfg(test)]
+pub(crate) use filtering::kept_as;
+pub(crate) use filtering::{refiltered, unfilterable, with_owed, OPERATION as FILTERING};
 pub use filtering::{
     Condition, DraftedFilter, DraftedLimit, FilterAction, FilterChange, Wanting, Which,
 };

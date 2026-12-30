@@ -657,9 +657,8 @@ async fn a_filter_lemonfiber_keeps_is_switched_and_the_report_says_what_that_cam
     let project = Scratch::new("announce-filter-switched");
     let mut ctx = machine(&project, watcher(None, caught(FILTER)));
     ctx.settings.stack_dir = Some(project.join("data").join("stack"));
-    let env = ctx.settings.env_file.clone().unwrap_or_default();
     let rule = crate::test_support::an_announce_rule(FILTER);
-    assert!(crate::automations::refiltered(&env, &rule.id, Some(&rule), None).is_ok());
+    crate::automations::kept_as(&ctx, &rule);
 
     let report = asked(
         &ctx,
