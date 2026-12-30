@@ -4,7 +4,8 @@
 //! Every read the web API answers is a rehearsal, so a reading keeps none of it. This is
 //! the run that does, on a beat its heartbeat holds it to, whether or not anybody is
 //! looking — and the one that hands the download clients a spent cap's limits, draws a
-//! cleanup plan where the data location is nearly full, and tests again each automation whose
+//! cleanup plan where the data location is nearly full, hands the announce watcher the filters
+//! lemonfiber keeps, and tests again each automation whose
 //! test did not hold.
 
 use std::time::Duration;
@@ -77,6 +78,7 @@ async fn woken(ctx: &Ctx) -> (UpkeepReport, Option<&'static str>) {
             }
         };
     crate::automations::cleanup_pressed(ctx).await;
+    Box::pin(crate::automations::filters_rehanded(ctx)).await;
     Box::pin(crate::automations::tested(ctx, true)).await;
     let report = UpkeepReport {
         line,

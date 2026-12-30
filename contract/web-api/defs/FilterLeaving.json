@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A filter lemonfiber no longer keeps with something still to do in the watcher.",
+  "type": "object",
+  "properties": {
+    "gone": {
+      "description": "Whether the watcher answered that it is gone.",
+      "type": "boolean"
+    },
+    "id": {
+      "description": "The id it was kept under.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Its name.",
+      "type": "string"
+    },
+    "original": {
+      "description": "The name of the filter it was made from, where that is still to be switched on again.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "gone"
+  ]
+}

@@ -391,8 +391,12 @@ async fn a_proved_watcher_reads_its_channels_its_destinations_and_its_caps() {
             grabs: 0,
             capped,
             last_matched: None,
+            set: None,
         },
         silent: false,
+        unlimited: true,
+        held: None,
+        kept: None,
     };
     let refusing = [AnnounceDestination {
         name: "qbittorrent".to_owned(),

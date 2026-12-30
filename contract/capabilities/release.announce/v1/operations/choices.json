@@ -1,0 +1,129 @@
+{
+  "post": {
+    "operationId": "choices",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "ChoiceDestination": {
+                  "additionalProperties": false,
+                  "description": "A destination a filter can deliver to.",
+                  "properties": {
+                    "curates": {
+                      "description": "Whether it is a curator, which follows what it is sent, rather than a download\nclient.",
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "description": "The name the watcher was handed it by.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "curates"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "What a filter can be made of.",
+              "properties": {
+                "codecs": {
+                  "description": "Each codec it knows.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "destinations": {
+                  "description": "Each destination it was handed.",
+                  "items": {
+                    "$ref": "#/$defs/ChoiceDestination"
+                  },
+                  "type": "array"
+                },
+                "resolutions": {
+                  "description": "Each resolution it knows.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "sources": {
+                  "description": "Each source it knows.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "trackers": {
+                  "description": "Each tracker the watcher holds.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "trackers",
+                "destinations",
+                "resolutions",
+                "sources",
+                "codecs"
+              ],
+              "title": "AnnounceChoices",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "release.announce/v1/openapi.json",
-      "sha256": "966958900e66bd7e4c4d7fc75e63ac448374074b678bda6d5e9019053f692ff9"
+      "sha256": "cf3ab71c88b7f4da618433461f385a7de6ecec777fbe7cf2f406f80ed7905411"
     },
     {
       "path": "release.announce/v1/operations/channels.json",
@@ -11,7 +11,7 @@
     },
     {
       "path": "release.announce/v1/operations/filters.json",
-      "sha256": "c160e19556376f65d7579dc92dcc6a6ab05f1c1085b10c18a2ca7db0b318c50c"
+      "sha256": "771e21218d60fb04fce7ec7a5d5a01d994a01c0c8bda7c2c3a38e2ee55ac86ac"
     },
     {
       "path": "release.announce/v1/operations/held.json",
@@ -27,7 +27,7 @@
     },
     {
       "path": "release.announce/v1/operations/reload.json",
-      "sha256": "77dc6a5b871424e8fcad3471298b9ef3a6a277d27126387459f21e8d2663e57d"
+      "sha256": "dc53c1dea693bd3329a7ef0d1c9a79dbe5b0b36cb6b56e72c5e50250e946f41c"
     },
     {
       "path": "release.announce/v1/operations/replay.json",
@@ -42,12 +42,24 @@
       "sha256": "a8efa59ac6cc123be21a80225052d5abd9c76ad90efce014c07c3d0ae9c7df15"
     },
     {
+      "path": "release.announce/v1/operations/choices.json",
+      "sha256": "170cda9991fee2f9b2ecb021dcc2e6367cfb8ff009989e259b720493723bec41"
+    },
+    {
+      "path": "release.announce/v1/operations/use_filters.json",
+      "sha256": "6f383ee60bb2fe8ea8046da379e947b9be0ad5d15701943a5488f442c953c681"
+    },
+    {
+      "path": "release.announce/v1/operations/switch_original.json",
+      "sha256": "f0d3f2bb32c9b58e9bec1c5c5c07ef6c919c77aeb223b8b6a6957f175aa9550e"
+    },
+    {
       "path": "release.announce/v1/holds.json",
       "sha256": "3580082212dbceb268e12e486c0ab7c92e82244edb10ad5e412ce24f514b9a96"
     },
     {
       "path": "release.announce/v1/conformance.json",
-      "sha256": "9f34ac756870269f576e49bb99905ed96e2cc106634128aa723f5039a0fdded2"
+      "sha256": "54a2567a13509c08a15b2dcbab4710f118dd6e8ee18be2a12bc59ede21b30e13"
     }
   ],
   "major": 1

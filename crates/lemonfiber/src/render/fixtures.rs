@@ -363,6 +363,8 @@ pub(crate) fn announcing(state: AnnounceState) -> AnnounceReport {
         proof: working(),
         channels: Vec::new(),
         filters: Vec::new(),
+        leaving: Vec::new(),
+        choices: None,
         held: Vec::new(),
         unparsed: 0,
         destinations: Vec::new(),

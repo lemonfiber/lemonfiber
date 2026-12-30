@@ -32,6 +32,24 @@
       "format": "uint32",
       "minimum": 0
     },
+    "held": {
+      "description": "Why it grabs nothing now though it is on, where what counts its cap does not answer.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kept": {
+      "description": "How lemonfiber keeps it; absent where somebody made it in the watcher's own screen.",
+      "anyOf": [
+        {
+          "$ref": "FilterKept.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "last_matched": {
       "description": "When it last matched, or none.",
       "anyOf": [
@@ -47,8 +65,23 @@
       "description": "Its name.",
       "type": "string"
     },
+    "set": {
+      "description": "What the watcher holds it as.",
+      "anyOf": [
+        {
+          "$ref": "AnnounceFilterSet.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "silent": {
       "description": "Whether it is enabled and matched nothing over the silence window.",
+      "type": "boolean"
+    },
+    "unlimited": {
+      "description": "Whether it holds no cap.",
       "type": "boolean"
     }
   },
@@ -58,6 +91,7 @@
     "destination",
     "grabs",
     "capped",
-    "silent"
+    "silent",
+    "unlimited"
   ]
 }

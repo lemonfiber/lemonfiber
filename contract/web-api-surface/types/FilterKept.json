@@ -1,0 +1,47 @@
+{
+  "fields": {
+    "handed_over": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "original": {
+      "type": [
+        "anyOf(null,ref:OriginalRead)"
+      ],
+      "required": false
+    },
+    "put_back": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "revision": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "rule": {
+      "type": [
+        "ref:HandedFilter"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a watcher holds one of its filters as.",
+  "type": "object",
+  "properties": {
+    "beyond": {
+      "description": "How many settings it holds that there is no field for.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "exact": {
+      "description": "Whether its cap holds exactly, rather than one a burst of matches can pass.",
+      "type": "boolean"
+    },
+    "id": {
+      "description": "The watcher's own id for it.",
+      "type": "string"
+    },
+    "made_as": {
+      "description": "The id lemonfiber gave it, where it was handed to the watcher; none where somebody made\nit in the watcher's own screen.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "priority": {
+      "description": "The order it is asked in, the highest first.",
+      "type": "integer",
+      "format": "int32"
+    },
+    "revision": {
+      "description": "What it is named as it stands by, another after every change of it.",
+      "type": "string"
+    },
+    "trackers": {
+      "description": "Each tracker it is held against, as the watcher names it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "wants": {
+      "description": "What it wants of a release, as far as there is a field for it.",
+      "$ref": "AnnounceWants.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "exact",
+    "trackers",
+    "wants",
+    "priority",
+    "beyond",
+    "revision"
+  ]
+}

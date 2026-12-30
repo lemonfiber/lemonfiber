@@ -7,6 +7,8 @@
 
 mod checking;
 mod command;
+mod handing;
+mod reading;
 mod store;
 mod undoing;
 
@@ -19,11 +21,13 @@ use crate::ports::service::{AnnounceChoices, AnnounceOriginal, AnnounceRule, Ann
 
 pub(crate) use command::commanded;
 pub use command::{Condition, FilterAction, FilterChange, Wanting, Which};
+pub(crate) use handing::{handed, Settling};
+pub(crate) use reading::{concerned, holds_of, own, seen_as, waiting};
 #[cfg(test)]
 pub(crate) use store::kept_as;
 pub(crate) use store::with_owed;
 use store::Filters;
-pub(crate) use undoing::{refiltered, unfilterable};
+pub(crate) use undoing::{foretold, held_elsewhere, refiltered, unfilterable};
 
 /// The operation the journal names a change to a filter by.
 pub(crate) const OPERATION: &str = "announce filters";
@@ -170,7 +174,8 @@ pub(crate) fn saved(
             was_on: seen.drafted.enabled,
         }),
     };
-    let revision = changed(ctx, &id, rehearsed, &mut |filters| {
+    let taken = foreign.map(|_| id.as_str());
+    let revision = changed(ctx, (&id, taken), rehearsed, &mut |filters| {
         if let Some(named) = own {
             rule.original = checking::unchanged(filters, named)?.original;
         } else {
@@ -178,6 +183,9 @@ pub(crate) fn saved(
         }
         if let Some(seen) = foreign {
             checking::untaken(filters, &seen.id)?;
+            if let Some(original) = rule.original.as_mut() {
+                original.was_on |= filters.to_be_on_again(&seen.id);
+            }
         }
         let original = rule.original.as_ref().map(|original| original.id.as_str());
         checking::name_free(
@@ -217,7 +225,7 @@ pub(crate) fn switched(
     holds: Option<&Holds>,
 ) -> Result<Switched, Box<Problem>> {
     let mut original = None;
-    let revision = changed(ctx, &named.id, ctx.dry_run, &mut |filters| {
+    let revision = changed(ctx, (&named.id, None), ctx.dry_run, &mut |filters| {
         let kept = checking::ours(filters, named, holds)?;
         if enabled {
             let holds = holds.ok_or_else(checking::unasked)?;
@@ -241,7 +249,7 @@ pub(crate) fn removed(
     holds: Option<&Holds>,
     rehearsed: bool,
 ) -> Result<(), Box<Problem>> {
-    changed(ctx, &named.id, rehearsed, &mut |filters| {
+    changed(ctx, (&named.id, None), rehearsed, &mut |filters| {
         checking::ours(filters, named, holds).map(|_| None)
     })
     .map(drop)
@@ -250,11 +258,14 @@ pub(crate) fn removed(
 /// Change what is kept of the filter `id` to what `decide` answers of those kept, journal
 /// it, and answer the revision it is at; where `rehearsed`, decide it and change nothing.
 ///
+/// One that `takes_over` a filter is noted as owing that one's switching off in the same
+/// write.
+///
 /// Decided, kept, journalled and answered under one hold, so two callers who read the same
 /// filter cannot both change it, and neither is answered with what the other left.
 fn changed(
     ctx: &Ctx,
-    id: &str,
+    (id, takes_over): (&str, Option<&str>),
     rehearsed: bool,
     decide: &mut Deciding,
 ) -> Result<Option<String>, Box<Problem>> {
@@ -268,6 +279,9 @@ fn changed(
         let current = decide(filters)?;
         let (previous, left) = filters.settle(id, current.clone());
         revision.clone_from(&left);
+        if let Some(taken) = takes_over {
+            filters.takes_over(taken);
+        }
         Ok(if previous == current {
             Vec::new()
         } else {
@@ -324,4 +338,4 @@ fn unnamed(why: &str) -> Box<Problem> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

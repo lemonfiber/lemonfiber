@@ -244,6 +244,7 @@ pub(crate) fn commanded(
                 original,
                 id: named.id,
                 handed_over: false,
+                why: None,
             })
         }
         FilterAction::Remove {
@@ -259,6 +260,7 @@ pub(crate) fn commanded(
                     id,
                     name,
                     handed_over: false,
+                    why: None,
                 }
             } else {
                 AnnounceFiltered::Unconfirmed { id, name }
@@ -296,6 +298,7 @@ fn saved(
             takes_everything,
             original,
             handed_over: false,
+            why: None,
         },
     })
 }

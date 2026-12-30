@@ -10,6 +10,17 @@
         "$ref": "AnnounceChannel.json"
       }
     },
+    "choices": {
+      "description": "What a filter can be made of; absent where the watcher did not say.",
+      "anyOf": [
+        {
+          "$ref": "AnnounceChoices.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "destinations": {
       "description": "Each download destination's credential.",
       "type": "array",
@@ -40,6 +51,13 @@
       "type": "array",
       "items": {
         "$ref": "HeldMatch.json"
+      }
+    },
+    "leaving": {
+      "description": "Each filter lemonfiber no longer keeps with something still to do in the watcher.",
+      "type": "array",
+      "items": {
+        "$ref": "FilterLeaving.json"
       }
     },
     "proof": {

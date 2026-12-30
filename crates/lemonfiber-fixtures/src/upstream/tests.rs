@@ -439,6 +439,52 @@ async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_
         upstream.told().last().map(String::as_str),
         Some("use_destinations true 0")
     );
+    the_filters_of_an_announce_watcher(&upstream).await;
+}
+
+/// Its filters are read, handed over and switched, each written down.
+async fn the_filters_of_an_announce_watcher(upstream: &Upstream) {
+    use lemonfiber_ports::service::{
+        AnnounceWants, Announcing, CapPer, HandedFilter, HandedFilters, OriginalSwitch, RuleCap,
+    };
+
+    assert!(upstream
+        .choices()
+        .await
+        .is_ok_and(|choices| choices.trackers == ["IPTorrents"]));
+    let given = HandedFilters {
+        dry_run: true,
+        filters: vec![HandedFilter {
+            id: "a".to_owned(),
+            name: "films".to_owned(),
+            enabled: true,
+            trackers: Vec::new(),
+            destination: "qbittorrent".to_owned(),
+            cap: RuleCap {
+                grabs: 1,
+                per: CapPer::Day,
+            },
+            wants: AnnounceWants::default(),
+            priority: 0,
+        }],
+    };
+    assert!(upstream
+        .use_filters(&given)
+        .await
+        .is_ok_and(|settled| settled.len() == 1));
+    let switch = OriginalSwitch {
+        id: "7".to_owned(),
+        enabled: false,
+        made_into: "a".to_owned(),
+    };
+    assert!(upstream
+        .switch_original(&switch)
+        .await
+        .is_ok_and(|standing| standing.there && !standing.enabled));
+    let told = upstream.told();
+    for one in ["choices", "use_filters true 1", "switch_original 7 false"] {
+        assert!(told.iter().any(|told| told == one), "{one}: {told:?}");
+    }
 }
 
 /// The upstream as an indexer hands each feed it searches and writes down that it was asked.

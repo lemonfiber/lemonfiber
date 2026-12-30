@@ -2,9 +2,11 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
-    AnnounceDestinations, AnnounceFilter, AnnounceReplay, AnnounceTested, AnnounceUnparsed,
-    Announcing, CredentialTaken, Failure, GrabCap, Handed, HeldBecause, HeldMatch, TEST_FILTER,
+    AnnounceChannel, AnnounceChannelState, AnnounceChoices, AnnounceDecision, AnnounceDestination,
+    AnnounceDestinations, AnnounceFilter, AnnounceFilterSet, AnnounceReplay, AnnounceTested,
+    AnnounceUnparsed, AnnounceWants, Announcing, ChoiceDestination, CredentialTaken, Failure,
+    FilterSettled, GrabCap, Handed, HandedFilters, HeldBecause, HeldMatch, OriginalStanding,
+    OriginalSwitch, SettledFilter, TEST_FILTER,
 };
 use lemonfiber_ports::Instant;
 
@@ -23,6 +25,16 @@ fn films() -> AnnounceFilter {
         grabs: 2,
         capped: false,
         last_matched: Some(Instant::from_seconds(1_800_000_000)),
+        set: Some(AnnounceFilterSet {
+            id: "7".to_owned(),
+            made_as: None,
+            exact: false,
+            trackers: vec!["IPTorrents".to_owned()],
+            wants: AnnounceWants::default(),
+            priority: 0,
+            beyond: 0,
+            revision: "a".to_owned(),
+        }),
     }
 }
 
@@ -88,5 +100,38 @@ impl Announcing for Upstream {
             given.destinations.len()
         ));
         Ok(Handed::OnRestart)
+    }
+    async fn choices(&self) -> Result<AnnounceChoices, Failure> {
+        self.tell("choices".to_owned());
+        Ok(AnnounceChoices {
+            trackers: vec!["IPTorrents".to_owned()],
+            destinations: vec![ChoiceDestination {
+                name: "qbittorrent".to_owned(),
+                curates: false,
+            }],
+            ..AnnounceChoices::default()
+        })
+    }
+    async fn use_filters(&self, given: &HandedFilters) -> Result<Vec<SettledFilter>, Failure> {
+        self.tell(format!(
+            "use_filters {} {}",
+            given.dry_run,
+            given.filters.len()
+        ));
+        Ok(given
+            .filters
+            .iter()
+            .map(|one| SettledFilter {
+                id: one.id.clone(),
+                came_to: FilterSettled::Made,
+            })
+            .collect())
+    }
+    async fn switch_original(&self, given: &OriginalSwitch) -> Result<OriginalStanding, Failure> {
+        self.tell(format!("switch_original {} {}", given.id, given.enabled));
+        Ok(OriginalStanding {
+            there: true,
+            enabled: given.enabled,
+        })
     }
 }

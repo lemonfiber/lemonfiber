@@ -3,7 +3,10 @@
 
 use async_trait::async_trait;
 
-use super::{Credential, CredentialTaken, Failure, Handed, Protocol};
+use super::{
+    AnnounceChoices, AnnounceFilterSet, Credential, CredentialTaken, Failure, Handed,
+    HandedFilters, OriginalStanding, OriginalSwitch, Protocol, SettledFilter,
+};
 use crate::instant::Instant;
 
 /// A download client or a curator an announce watcher delivers a match to.
@@ -101,6 +104,10 @@ pub struct AnnounceFilter {
     pub capped: bool,
     /// When it last matched, or none.
     pub last_matched: Option<Instant>,
+    /// What the watcher holds it as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<1>)]
+    pub set: Option<AnnounceFilterSet>,
 }
 
 /// Why a match is held.
@@ -296,4 +303,27 @@ pub trait Announcing: Send + Sync {
     ///
     /// Returns [`Failure`] where it is unreachable or refuses.
     async fn use_destinations(&self, given: &AnnounceDestinations) -> Result<Handed, Failure>;
+
+    /// What a filter can be made of.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn choices(&self) -> Result<AnnounceChoices, Failure>;
+
+    /// Hold exactly the filters `given` names of those it made, each whole, answering what
+    /// became of each; a filter it did not make is left as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or refuses.
+    async fn use_filters(&self, given: &HandedFilters) -> Result<Vec<SettledFilter>, Failure>;
+
+    /// Switch a filter it did not make on or off, changing nothing else of it, answering how
+    /// it stands.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable, refuses, or made that filter itself.
+    async fn switch_original(&self, given: &OriginalSwitch) -> Result<OriginalStanding, Failure>;
 }

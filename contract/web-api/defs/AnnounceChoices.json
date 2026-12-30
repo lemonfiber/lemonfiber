@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a filter can be made of.",
+  "type": "object",
+  "properties": {
+    "codecs": {
+      "description": "Each codec it knows.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "destinations": {
+      "description": "Each destination it was handed.",
+      "type": "array",
+      "items": {
+        "$ref": "ChoiceDestination.json"
+      }
+    },
+    "resolutions": {
+      "description": "Each resolution it knows.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "description": "Each source it knows.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "trackers": {
+      "description": "Each tracker the watcher holds.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "trackers",
+    "destinations",
+    "resolutions",
+    "sources",
+    "codecs"
+  ]
+}

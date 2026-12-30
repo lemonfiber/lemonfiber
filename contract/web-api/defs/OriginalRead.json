@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The filter in the watcher's own screen one lemonfiber keeps was made from.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The watcher's own id for it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Its name when it was taken over.",
+      "type": "string"
+    },
+    "state": {
+      "description": "How it stands now.",
+      "$ref": "OriginalState.json"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "state"
+  ]
+}

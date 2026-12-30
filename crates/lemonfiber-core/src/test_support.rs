@@ -57,6 +57,7 @@ pub mod torrent;
 #[path = "../../lemonfiber-testing/src/usenet.rs"]
 pub mod usenet;
 
+pub(crate) mod announcing;
 pub(crate) mod collecting;
 mod crossing;
 pub(crate) mod every_alert;

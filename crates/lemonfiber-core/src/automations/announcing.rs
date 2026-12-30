@@ -20,6 +20,7 @@ use crate::ports::service::{
 };
 use crate::wiring::Filler;
 
+mod keeping;
 mod proving;
 #[cfg(test)]
 mod tests;
@@ -65,7 +66,7 @@ pub(crate) async fn answered(ctx: &Ctx, action: AnnounceAction) -> Result<Outcom
     match (action, watcher.as_ref()) {
         (AnnounceAction::Show, _) => {}
         (AnnounceAction::Filter(action), _) => {
-            filtered = Some(super::filtering::commanded(ctx, action, None)?);
+            filtered = Some(keeping::commanded(ctx, filler, watcher.as_ref(), action).await?);
         }
         (AnnounceAction::Prove | AnnounceAction::Reload, _) if ctx.dry_run => {}
         (AnnounceAction::Prove, _) => proving::prove(ctx, filler, watcher.as_ref()).await,
@@ -116,6 +117,27 @@ pub(super) async fn tested(ctx: &Ctx, fillers: &crate::wiring::Fillers, failing:
     }
     let watcher = asked(ctx, filler).await;
     proving::prove(ctx, filler, watcher.as_ref()).await;
+}
+
+/// Hand the filters lemonfiber keeps to the watcher and take each step still owed it: why some
+/// of it is still to be done, or none where all of it is, or nothing here watches announces.
+pub(super) async fn rehanded(ctx: &Ctx, fillers: &crate::wiring::Fillers) -> Option<String> {
+    let (filler, _) = fillers.filling(announce::CAPABILITY)?;
+    keeping::rehanded(ctx, filler, asked(ctx, filler).await.as_ref()).await
+}
+
+/// Why `run` cannot be put back for what the watcher holds, with what it was made to; none
+/// where it can be, or the watcher does not say.
+pub(super) async fn held_elsewhere(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    run: &[&crate::journal::Change],
+) -> Option<(String, String)> {
+    let (filler, _) = fillers.filling(announce::CAPABILITY)?;
+    let holds = super::filtering::holds_of(&asked(ctx, filler).await?)
+        .await
+        .ok()?;
+    super::filtering::held_elsewhere(ctx, run, &holds.filters)
 }
 
 /// The watcher as the core asks it: over `release.announce`, and nothing where it cannot be
@@ -221,18 +243,40 @@ async fn reload(ctx: &Ctx, watcher: &announce::Adapter) -> Reloaded {
 
 /// Announce-driven grabbing as it stands.
 async fn report(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>) -> AnnounceReport {
-    let (channels, filters, held, unparsed, destinations) = match watcher {
+    let answered = match watcher {
+        Some(watcher) => watcher.filters().await.ok(),
+        None => None,
+    };
+    let choices = match watcher {
+        Some(watcher) if keeping::reached(filler) => watcher.choices().await.ok(),
+        _ => None,
+    };
+    let unanswered = answered.is_none().then(|| unasked(filler));
+    let kept = super::filtering::own(ctx, answered.as_deref());
+    let (channels, held, unparsed, destinations) = match watcher {
         Some(watcher) => (
             watcher.channels().await.unwrap_or_default(),
-            watcher.filters().await.unwrap_or_default(),
             watcher.held().await.unwrap_or_default(),
             watcher.unparsed().await.unwrap_or_default().lines,
             watcher.destinations().await.unwrap_or_default(),
         ),
         None => Default::default(),
     };
-    let proof = proof(ctx);
-    let filters = silences(ctx, filters);
+    let proof = match unanswered.as_ref().filter(|_| !kept.is_empty()) {
+        Some(why) => Proof {
+            state: ProofState::Unknown,
+            why: Some(format!(
+                "nothing is grabbed through the filters lemonfiber keeps: {why}"
+            )),
+            ..proof(ctx)
+        },
+        None => proof(ctx),
+    };
+    let filters = keeping::beside(
+        silences(ctx, answered.unwrap_or_default()),
+        kept,
+        unanswered.as_deref(),
+    );
     let state = state(ctx, proof.state, &channels, &filters, &destinations);
     AnnounceReport {
         state,
@@ -240,6 +284,8 @@ async fn report(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>)
         proof,
         channels,
         filters,
+        leaving: super::filtering::waiting(ctx),
+        choices,
         held,
         unparsed,
         destinations,
@@ -287,6 +333,9 @@ fn silences(ctx: &Ctx, filters: Vec<AnnounceFilter>) -> Vec<FilterRead> {
                 .max(matched);
             FilterRead {
                 silent: filter.enabled && now.saturating_sub(since) >= window,
+                unlimited: filter.cap.is_none(),
+                held: None,
+                kept: None,
                 filter,
             }
         })

@@ -143,6 +143,142 @@ impl AnnounceRule {
     pub const LONGEST_NAME: usize = 100;
 }
 
+/// One filter lemonfiber keeps, as a watcher is handed it.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct HandedFilter {
+    /// The id lemonfiber gave it, which never changes.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Whether it is on.
+    pub enabled: bool,
+    /// Each tracker it is held against, one or more, as the watcher names it.
+    pub trackers: Vec<String>,
+    /// The one destination it delivers to, by the name the watcher was handed it by.
+    pub destination: String,
+    /// Its cap, which holds exactly.
+    pub cap: RuleCap,
+    /// What it wants of a release.
+    pub wants: AnnounceWants,
+    /// The order it is asked in, the highest first.
+    pub priority: i32,
+}
+
+impl From<&AnnounceRule> for HandedFilter {
+    fn from(rule: &AnnounceRule) -> Self {
+        Self {
+            id: rule.id.clone(),
+            name: rule.name.clone(),
+            enabled: rule.enabled,
+            trackers: rule.trackers.clone(),
+            destination: rule.destination.clone(),
+            cap: rule.cap,
+            wants: rule.wants.clone(),
+            priority: rule.priority,
+        }
+    }
+}
+
+/// Every filter lemonfiber keeps, which a watcher holds of those it made and no other.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct HandedFilters {
+    /// Whether it changes nothing, answering what it would change.
+    pub dry_run: bool,
+    /// Each filter.
+    pub filters: Vec<HandedFilter>,
+}
+
+/// What handing a watcher one filter came to.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum FilterSettled {
+    /// It held it as given.
+    Unchanged,
+    /// It held none, and made it.
+    Made,
+    /// It held it otherwise, and wrote it over.
+    PutBack,
+    /// It held one it made that is no longer given, and removed it.
+    Removed,
+    /// It holds it otherwise than given, or still holds one no longer given.
+    Refused {
+        /// Why, in the watcher's words.
+        why: String,
+    },
+}
+
+/// One filter a watcher was handed, or made before and was not given again.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SettledFilter {
+    /// The id lemonfiber gave it.
+    pub id: String,
+    /// What became of it.
+    pub came_to: FilterSettled,
+}
+
+/// The one thing asked of a filter somebody made in the watcher's own screen: that it is on,
+/// or off.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct OriginalSwitch {
+    /// The watcher's own id for it.
+    pub id: String,
+    /// Whether it is to be on.
+    pub enabled: bool,
+    /// The id lemonfiber gave the filter made from it.
+    pub made_into: String,
+}
+
+/// How a filter somebody made in the watcher's own screen stands.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct OriginalStanding {
+    /// Whether the watcher holds it.
+    pub there: bool,
+    /// Whether it is on.
+    pub enabled: bool,
+}
+
+/// What a watcher holds one of its filters as.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct AnnounceFilterSet {
+    /// The watcher's own id for it.
+    pub id: String,
+    /// The id lemonfiber gave it, where it was handed to the watcher; none where somebody made
+    /// it in the watcher's own screen.
+    pub made_as: Option<String>,
+    /// Whether its cap holds exactly, rather than one a burst of matches can pass.
+    pub exact: bool,
+    /// Each tracker it is held against, as the watcher names it.
+    pub trackers: Vec<String>,
+    /// What it wants of a release, as far as there is a field for it.
+    pub wants: AnnounceWants,
+    /// The order it is asked in, the highest first.
+    pub priority: i32,
+    /// How many settings it holds that there is no field for.
+    pub beyond: u32,
+    /// What it is named as it stands by, another after every change of it.
+    pub revision: String,
+}
+
 /// A destination a filter can deliver to.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,

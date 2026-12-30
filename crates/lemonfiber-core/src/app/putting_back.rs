@@ -43,6 +43,7 @@ mod pausing;
 use pausing::{brought_back, halted};
 mod recorded;
 use recorded::{deleted, recording};
+mod rehanding;
 mod running;
 mod standing;
 use standing::standing_after;
@@ -333,6 +334,10 @@ async fn carried_out(
     agreed: &Agreed,
 ) -> Result<Reversal, Box<Problem>> {
     let mut noted = judged(ctx, changes, run, at)?;
+    if let Some((target, why)) = Box::pin(crate::automations::held_elsewhere(ctx, run)).await {
+        return Err(Box::new(cannot_succeed(at, &target, &why)));
+    }
+    noted.extend(rehanding::foretold(run));
 
     // Newest first, which is the order a reversal has to take and the order the
     // repair's own reversal already takes. A run that made a directory and then made
@@ -399,18 +404,16 @@ async fn carried_out(
             returned.failed.iter().all(|(copy, _)| copy != kept)
         })
         .collect();
-    let put = put_back(ctx, (paths, stack), (run, at), (&undos, deletes), leaving).await;
-    let left_out = |undo: &Undo| {
-        matches!(&undo.action,
-        crate::journal::Action::Resettle { name, .. }
-            if name == crate::settings::own::CROSS_SEED_EXCLUDED)
-    };
-    if put.is_ok() && undos.iter().any(left_out) {
-        let still = Box::pin(crate::seed::run::rehanded(ctx)).await;
-        noted.extend(still.into_iter().map(|one| Noted {
-            target: one.step,
-            because: one.why.followed_by(&format!(". {}", one.remedy.action)),
-        }));
+    let put = Box::pin(put_back(
+        ctx,
+        (paths, stack),
+        (run, at),
+        (&undos, deletes),
+        leaving,
+    ))
+    .await;
+    if put.is_ok() {
+        noted.extend(rehanding::rehanded(ctx, &undos).await);
     }
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
     leaving::settled(ctx, &reading, off, &returned, reversal)
@@ -432,9 +435,7 @@ async fn put_back(
     leaving: Option<&str>,
 ) -> Result<(Reversal, Vec<String>), Box<Problem>> {
     let stamp = ctx.stamp();
-    crate::automations::refiltered(ctx, run, stamp, &|target, why| {
-        cannot_succeed(named, target, why)
-    })?;
+    crate::automations::refiltered(ctx, run, (stamp, named), cannot_succeed)?;
     let (refiltered, undos): (Vec<Undo>, Vec<Undo>) = undos
         .iter()
         .cloned()

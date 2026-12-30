@@ -5,12 +5,14 @@
 //! What it watches, what each filter has done, what it holds and what it could not read
 //! are read; its filters are read again on the word; a line is replayed for the decision
 //! alone, never grabbed; and a known line of a tracker is run through a filter of the test's
-//! own, which proves the wiring. The core hands it every destination.
+//! own, which proves the wiring. The core hands it every destination, and every filter the
+//! operator made in lemonfiber.
 
 use lemonfiber_ports::service::{
-    AnnounceChannel, AnnounceDecision, AnnounceDestination, AnnounceDestinations, AnnounceFilter,
-    AnnounceReplay, AnnounceTarget, AnnounceTested, AnnounceUnparsed, Announcing, Credential,
-    Handed, HeldMatch, Protocol,
+    AnnounceChannel, AnnounceChoices, AnnounceDecision, AnnounceDestination, AnnounceDestinations,
+    AnnounceFilter, AnnounceReplay, AnnounceTarget, AnnounceTested, AnnounceUnparsed,
+    AnnounceWants, Announcing, CapPer, Credential, Handed, HandedFilter, HandedFilters, HeldMatch,
+    OriginalStanding, OriginalSwitch, Protocol, RuleCap, SettledFilter,
 };
 
 use super::NAMED;
@@ -19,6 +21,10 @@ use crate::conformance::Placeholder;
 /// How long the core waits for a line to be tested: past the watcher holding its filters
 /// anew and deciding the line.
 pub const TEST_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// How long the core waits for the watcher to hold every filter it is handed: past each of
+/// them read, written and read again.
+pub const SETTLING_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// The host the conformance cases hand an announce watcher a destination on.
 const DESTINATION_HOST: &str = "conformance-torrent";
@@ -43,6 +49,27 @@ fn destinations() -> AnnounceDestinations {
                 password: Placeholder::Minted.written(),
             },
             media_type: None,
+        }],
+    }
+}
+
+/// The filter the conformance cases hand the watcher, changing nothing, on a tracker it does
+/// not know.
+fn filters() -> HandedFilters {
+    HandedFilters {
+        dry_run: true,
+        filters: vec![HandedFilter {
+            id: NAMED.to_owned(),
+            name: NAMED.to_owned(),
+            enabled: false,
+            trackers: vec![NO_TRACKER.to_owned()],
+            destination: NAMED.to_owned(),
+            cap: RuleCap {
+                grabs: 1,
+                per: CapPer::Day,
+            },
+            wants: AnnounceWants::default(),
+            priority: 0,
         }],
     }
 }
@@ -78,12 +105,27 @@ crate::contract! {
             fn test_line(str tracker: &str) -> Option<AnnounceTested> where since = 1, deadline = TEST_DEADLINE, asks = Asked { tracker: NO_TRACKER.to_owned() };
             /// Deliver to the destinations given, and no other.
             fn use_destinations(refer given: &AnnounceDestinations as AnnounceDestinations) -> Handed where asks = Asked { given: destinations() };
+            /// What a filter can be made of.
+            fn choices() -> AnnounceChoices where since = 1, asks = Asked {};
+            /// Hold exactly the filters given of those it made, and leave every other.
+            fn use_filters(refer given: &HandedFilters as HandedFilters) -> Vec<SettledFilter> where since = 1, deadline = SETTLING_DEADLINE, asks = Asked { given: filters() };
+            /// Switch a filter it did not make on or off, and change nothing else of it.
+            fn switch_original(refer given: &OriginalSwitch as OriginalSwitch) -> OriginalStanding where since = 1, asks = Asked {
+                given: OriginalSwitch {
+                    id: NO_FILTER.to_owned(),
+                    enabled: false,
+                    made_into: NAMED.to_owned(),
+                },
+            };
         }
     }
 }
 
 /// An announce line no tracker announced, as every case replaying one asks for it.
 const NO_RELEASE: &str = "New Torrent Announcement: <Movies> Name:'No.Such.Release.2026.1080p.x264' uploaded by 'nobody'";
+
+/// An id no watcher gives a filter.
+const NO_FILTER: &str = "0";
 
 /// A tracker no watcher knows.
 const NO_TRACKER: &str = "no-such-tracker";

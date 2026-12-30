@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the filter one was made from stands in the watcher's own screen.",
+  "oneOf": [
+    {
+      "description": "It is off, as taking it over left it.",
+      "type": "string",
+      "const": "off"
+    },
+    {
+      "description": "It is still to be switched off, and the filter made from it grabs nothing until it is.",
+      "type": "string",
+      "const": "owed"
+    },
+    {
+      "description": "It is on.",
+      "type": "string",
+      "const": "on"
+    },
+    {
+      "description": "It is not there any more.",
+      "type": "string",
+      "const": "gone"
+    },
+    {
+      "description": "The watcher did not say.",
+      "type": "string",
+      "const": "unread"
+    }
+  ]
+}

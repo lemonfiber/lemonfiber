@@ -1376,6 +1376,55 @@
           }
         ]
       },
+      "AnnounceChoices": {
+        "additionalProperties": false,
+        "description": "What a filter can be made of.",
+        "properties": {
+          "codecs": {
+            "description": "Each codec it knows.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "destinations": {
+            "description": "Each destination it was handed.",
+            "items": {
+              "$ref": "#/components/schemas/ChoiceDestination"
+            },
+            "type": "array"
+          },
+          "resolutions": {
+            "description": "Each resolution it knows.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "description": "Each source it knows.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "trackers": {
+            "description": "Each tracker the watcher holds.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "trackers",
+          "destinations",
+          "resolutions",
+          "sources",
+          "codecs"
+        ],
+        "type": "object"
+      },
       "AnnounceDestination": {
         "additionalProperties": false,
         "description": "One download destination's credential.",
@@ -1392,6 +1441,63 @@
         "required": [
           "name",
           "credential"
+        ],
+        "type": "object"
+      },
+      "AnnounceFilterSet": {
+        "additionalProperties": false,
+        "description": "What a watcher holds one of its filters as.",
+        "properties": {
+          "beyond": {
+            "description": "How many settings it holds that there is no field for.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "exact": {
+            "description": "Whether its cap holds exactly, rather than one a burst of matches can pass.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The watcher's own id for it.",
+            "type": "string"
+          },
+          "made_as": {
+            "description": "The id lemonfiber gave it, where it was handed to the watcher; none where somebody made\nit in the watcher's own screen.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "description": "The order it is asked in, the highest first.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "What it is named as it stands by, another after every change of it.",
+            "type": "string"
+          },
+          "trackers": {
+            "description": "Each tracker it is held against, as the watcher names it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wants": {
+            "$ref": "#/components/schemas/AnnounceWants",
+            "description": "What it wants of a release, as far as there is a field for it."
+          }
+        },
+        "required": [
+          "id",
+          "exact",
+          "trackers",
+          "wants",
+          "priority",
+          "beyond",
+          "revision"
         ],
         "type": "object"
       },
@@ -1434,6 +1540,13 @@
               "takes_everything": {
                 "description": "Whether it takes everything its trackers announce, wanting nothing of a release.",
                 "type": "boolean"
+              },
+              "why": {
+                "description": "Why the watcher does not have it yet, where it is known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1492,6 +1605,13 @@
               "state": {
                 "const": "removed",
                 "type": "string"
+              },
+              "why": {
+                "description": "Why the watcher does not have it yet, where it is known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1561,6 +1681,17 @@
             },
             "type": "array"
           },
+          "choices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnounceChoices"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a filter can be made of; absent where the watcher did not say."
+          },
           "destinations": {
             "description": "Each download destination's credential.",
             "items": {
@@ -1590,6 +1721,13 @@
             "description": "Each match held.",
             "items": {
               "$ref": "#/components/schemas/HeldMatch"
+            },
+            "type": "array"
+          },
+          "leaving": {
+            "description": "Each filter lemonfiber no longer keeps with something still to do in the watcher.",
+            "items": {
+              "$ref": "#/components/schemas/FilterLeaving"
             },
             "type": "array"
           },
@@ -3846,6 +3984,25 @@
             "type": "string"
           }
         ]
+      },
+      "ChoiceDestination": {
+        "additionalProperties": false,
+        "description": "A destination a filter can deliver to.",
+        "properties": {
+          "curates": {
+            "description": "Whether it is a curator, which follows what it is sent, rather than a download\nclient.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name the watcher was handed it by.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "curates"
+        ],
+        "type": "object"
       },
       "Choosable": {
         "description": "One value a setting accepts.",
@@ -7788,6 +7945,93 @@
           }
         ]
       },
+      "FilterKept": {
+        "description": "A filter lemonfiber keeps, beside how the watcher holds it.",
+        "properties": {
+          "handed_over": {
+            "description": "Whether the watcher holds it as it is kept.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The id it is kept under.",
+            "type": "string"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginalRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The filter in the watcher's own screen it was made from."
+          },
+          "put_back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last put back after somebody changed or removed it in the watcher's own\nscreen."
+          },
+          "revision": {
+            "description": "The revision it is kept at, which a change of it names.",
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/HandedFilter",
+            "description": "The filter, whole, as lemonfiber keeps it."
+          },
+          "why": {
+            "description": "Why it does not, where it is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rule",
+          "id",
+          "revision",
+          "handed_over"
+        ],
+        "type": "object"
+      },
+      "FilterLeaving": {
+        "description": "A filter lemonfiber no longer keeps with something still to do in the watcher.",
+        "properties": {
+          "gone": {
+            "description": "Whether the watcher answered that it is gone.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The id it was kept under.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "original": {
+            "description": "The name of the filter it was made from, where that is still to be switched on again.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "gone"
+        ],
+        "type": "object"
+      },
       "FilterRead": {
         "description": "One filter, as the operator reads it.",
         "properties": {
@@ -7820,6 +8064,24 @@
             "minimum": 0,
             "type": "integer"
           },
+          "held": {
+            "description": "Why it grabs nothing now though it is on, where what counts its cap does not answer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilterKept"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How lemonfiber keeps it; absent where somebody made it in the watcher's own screen."
+          },
           "last_matched": {
             "anyOf": [
               {
@@ -7835,8 +8097,23 @@
             "description": "Its name.",
             "type": "string"
           },
+          "set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnounceFilterSet"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the watcher holds it as."
+          },
           "silent": {
             "description": "Whether it is enabled and matched nothing over the silence window.",
+            "type": "boolean"
+          },
+          "unlimited": {
+            "description": "Whether it holds no cap.",
             "type": "boolean"
           }
         },
@@ -7846,7 +8123,8 @@
           "destination",
           "grabs",
           "capped",
-          "silent"
+          "silent",
+          "unlimited"
         ],
         "type": "object"
       },
@@ -8757,6 +9035,59 @@
           "id",
           "name",
           "programmes"
+        ],
+        "type": "object"
+      },
+      "HandedFilter": {
+        "additionalProperties": false,
+        "description": "One filter lemonfiber keeps, as a watcher is handed it.",
+        "properties": {
+          "cap": {
+            "$ref": "#/components/schemas/RuleCap",
+            "description": "Its cap, which holds exactly."
+          },
+          "destination": {
+            "description": "The one destination it delivers to, by the name the watcher was handed it by.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it is on.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The id lemonfiber gave it, which never changes.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "priority": {
+            "description": "The order it is asked in, the highest first.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "trackers": {
+            "description": "Each tracker it is held against, one or more, as the watcher names it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wants": {
+            "$ref": "#/components/schemas/AnnounceWants",
+            "description": "What it wants of a release."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "trackers",
+          "destination",
+          "cap",
+          "wants",
+          "priority"
         ],
         "type": "object"
       },
@@ -14415,6 +14746,59 @@
           {
             "const": "lemonfiber",
             "description": "lemonfiber minted it, because the service offers nothing durable to read.",
+            "type": "string"
+          }
+        ]
+      },
+      "OriginalRead": {
+        "description": "The filter in the watcher's own screen one lemonfiber keeps was made from.",
+        "properties": {
+          "id": {
+            "description": "The watcher's own id for it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name when it was taken over.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OriginalState",
+            "description": "How it stands now."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "OriginalState": {
+        "description": "How the filter one was made from stands in the watcher's own screen.",
+        "oneOf": [
+          {
+            "const": "off",
+            "description": "It is off, as taking it over left it.",
+            "type": "string"
+          },
+          {
+            "const": "owed",
+            "description": "It is still to be switched off, and the filter made from it grabs nothing until it is.",
+            "type": "string"
+          },
+          {
+            "const": "on",
+            "description": "It is on.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It is not there any more.",
+            "type": "string"
+          },
+          {
+            "const": "unread",
+            "description": "The watcher did not say.",
             "type": "string"
           }
         ]

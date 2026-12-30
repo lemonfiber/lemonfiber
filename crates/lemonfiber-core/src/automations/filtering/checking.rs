@@ -7,7 +7,9 @@ use crate::error::codes::announce::{
     NO_FILTER_LIMIT, NO_SUCH_DESTINATION, NO_SUCH_FILTER, NO_SUCH_TRACKER, WATCHER_UNANSWERED,
 };
 use crate::error::{Code, Problem};
-use crate::ports::service::{AnnounceChoices, AnnounceRule, AnnounceWants, CapPer, RuleCap};
+use crate::ports::service::{
+    AnnounceChoices, AnnounceRule, AnnounceWants, CapPer, RuleCap, TEST_FILTER,
+};
 
 use super::super::announcing::AUTOMATION;
 use super::store::Filters;
@@ -21,7 +23,8 @@ const APART: char = ',';
 
 /// The refusal `code`, saying `why`.
 fn refused(code: Code, why: String) -> Box<Problem> {
-    super::super::refused(code, AUTOMATION, why)
+    let said = format!("{AUTOMATION} was given nothing: {why}");
+    Box::new(Problem::declared(code, said).with_detail(why))
 }
 
 /// The refusal of what was given as `field`, saying `why`.
@@ -221,7 +224,7 @@ fn holds_as_one(value: &str) -> bool {
 }
 
 /// Refuse `name` where another filter is drawn alike: one kept, but for the one saved again,
-/// `own`, or one the watcher holds that lemonfiber did not make, but for the `original` the
+/// `own`, the filter of the watcher's own test, or one the watcher holds that lemonfiber did not make, but for the `original` the
 /// filter was made from.
 ///
 /// # Errors
@@ -237,14 +240,18 @@ pub(super) fn name_free(
     let kept = filters
         .iter()
         .any(|kept| Some(kept.rule.id.as_str()) != own && same(&kept.rule.name, name));
-    let held = seen
-        .iter()
-        .any(|one| !one.ours && Some(one.id.as_str()) != original && same(&one.drafted.name, name));
-    if kept || held {
+    if kept || same(TEST_FILTER, name) || held_as(name, seen, original) {
         let why = format!("a filter named {name} is there already");
         return Err(Box::new(refused(FILTER_NAME_TAKEN, why).about("name")));
     }
     Ok(())
+}
+
+/// Whether the watcher holds a filter somebody made there, but for the one it holds as
+/// `original`, whose name is drawn like `name`.
+pub(super) fn held_as(name: &str, seen: &[Seen], original: Option<&str>) -> bool {
+    seen.iter()
+        .any(|one| !one.ours && Some(one.id.as_str()) != original && same(&one.drafted.name, name))
 }
 
 /// Refuse one filter more than lemonfiber keeps.

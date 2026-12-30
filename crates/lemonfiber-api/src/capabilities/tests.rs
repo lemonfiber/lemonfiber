@@ -143,9 +143,18 @@ fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
     );
 }
 
-/// Letting a device in asks the media server an operation its contract gained after its
-/// first minor, so it is absent where the media server does not declare that minor, to
-/// every credential, and nothing else is.
+/// Every action that asks its filler an operation the filler's contract gained after its
+/// first minor.
+const ASKING_LATER: [&str; 4] = [
+    "/api/actions/announce-filter-remove",
+    "/api/actions/announce-filter-save",
+    "/api/actions/announce-filter-switch",
+    "/api/actions/device-approve",
+];
+
+/// Letting a device in and making a filter ask an operation their contracts gained after the
+/// first minor, so each is absent where its filler does not declare that minor, to every
+/// credential, and nothing else is.
 #[test]
 fn an_action_asking_an_operation_its_filler_does_not_declare_is_absent() {
     let short = StackStanding {
@@ -154,20 +163,13 @@ fn an_action_asking_an_operation_its_filler_does_not_declare_is_absent() {
     };
     for caller in every_caller() {
         let declared = declared(&short, &caller);
-        assert!(
-            !declared
-                .capabilities
-                .contains_key("/api/actions/device-approve"),
-            "{caller:?}"
-        );
-        assert_eq!(
-            declared.capabilities.len(),
-            every_path().len() - 1,
-            "{caller:?}"
-        );
-        assert!(super::declared(&reaching(None), &caller)
-            .capabilities
-            .contains_key("/api/actions/device-approve"));
+        let whole = super::declared(&reaching(None), &caller).capabilities;
+        let absent: Vec<&String> = whole
+            .keys()
+            .filter(|path| !declared.capabilities.contains_key(*path))
+            .collect();
+        assert_eq!(absent, ASKING_LATER, "{caller:?}");
+        assert_eq!(whole.len(), every_path().len(), "{caller:?}");
     }
 }
 

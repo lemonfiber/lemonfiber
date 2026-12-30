@@ -7,6 +7,8 @@ use crate::test_support::adapted::{answered, asked_at, refused};
 use lemonfiber_contract::capabilities::indexer::search;
 use lemonfiber_contract::wire::Kind;
 
+mod filters;
+
 /// Where a cross-seed tool is handed its torrent client.
 const USE_CLIENT: &str = "/lemonfiber/torrent.crossseed/v1/use_client";
 

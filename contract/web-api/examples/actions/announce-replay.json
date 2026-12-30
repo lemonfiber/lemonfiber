@@ -35,7 +35,34 @@
           "grabs": 2,
           "last_matched": 1800000000,
           "name": "films",
-          "silent": false
+          "set": {
+            "beyond": 0,
+            "exact": false,
+            "id": "7",
+            "made_as": null,
+            "priority": 0,
+            "revision": "a",
+            "trackers": [
+              "IPTorrents"
+            ],
+            "wants": {
+              "categories": [],
+              "codecs": [],
+              "freeleech": false,
+              "groups": [],
+              "largest": null,
+              "resolutions": [],
+              "smallest": null,
+              "sources": [],
+              "titles": [],
+              "without": [],
+              "without_groups": [],
+              "words": [],
+              "years": []
+            }
+          },
+          "silent": false,
+          "unlimited": false
         }
       ],
       "held": [

@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "codecs": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "destinations": {
+      "type": [
+        "array[ref:ChoiceDestination]"
+      ],
+      "required": true
+    },
+    "resolutions": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "sources": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "trackers": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
