@@ -95,6 +95,8 @@ pub(crate) struct Kept {
     pub(crate) back: Vec<Member>,
     /// Whose older password works again among them.
     pub(crate) older: Older,
+    /// Whether the version that answers offers no way to try an account without a password.
+    pub(crate) is_untried: bool,
 }
 
 /// The `project` and each of the operator's overlays, with every service of `would` where this
@@ -297,6 +299,7 @@ pub(crate) async fn kept_out(
         said,
         back,
         older,
+        is_untried: !is_offered(would),
         joined: now
             .filter(|now| !all.iter().any(|one| one.id == now.id))
             .cloned()

@@ -48,7 +48,7 @@ impl Owed {
         (self.phase == Phase::Asking).then(|| HouseholdRestored {
             household_back: coming(&self.back),
             kept_out: named_out(&self.out),
-            ..stays_shut(unagreed())
+            ..stays_shut(unagreed(&self.plugin, self.untold.is_some()))
         })
     }
 }

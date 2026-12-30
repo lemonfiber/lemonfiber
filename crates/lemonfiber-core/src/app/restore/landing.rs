@@ -158,19 +158,20 @@ pub(super) async fn restored(
         preview.relocation.as_ref(),
     );
     let kept = match readied {
-        Ok(revoked) => kept_first(ctx, asked, scope, &copy)
+        Ok(revoked) => keeping::kept(ctx, asked.archive, scope, asked.without_backup)
             .await
-            .map(|kept| (revoked, kept)),
+            .map(|first| (revoked, first)),
         Err(refused) => Err(refused),
     };
-    let (revoked, (first, is_protected)) = match kept {
+    let (revoked, first) = match kept {
         Ok(kept) => kept,
         Err(refused) => return Err(turned_back(ctx, &copy, refused.into()).await),
     };
     let made = preview.manifest.created_at;
-    let placed = placed(ctx, paths, (&copy, made), owed, (is_whole, revoked)).await;
-    let landed = match placed {
-        Ok(landed) => landed,
+    let replacing = (is_whole, revoked, &first);
+    let placed = placed(ctx, paths, (&copy, made), owed, replacing).await;
+    let (landed, is_protected) = match placed {
+        Ok(placed) => placed,
         Err(refused) => {
             awaiting::returned(ctx);
             return Err(turned_back(ctx, &copy, refused).await);
@@ -214,7 +215,8 @@ pub(super) async fn restored(
 }
 
 /// `copy`, of a backup `made` then, put in the place of what it replaces, once who is to be kept out
-/// of it is known and what is `owed` to be forgotten is.
+/// of it is known, what it puts back is noted and what is `owed` to be forgotten is. Answers it with
+/// whether `first`, the backup of what it replaces, is the protected one.
 ///
 /// # Errors
 ///
@@ -224,34 +226,18 @@ async fn placed(
     paths: &Paths,
     (copy, made): (&Copy, Instant),
     owed: Option<crate::seed::run::owning::Forgetting>,
-    (is_whole, revoked): (bool, Revoked),
-) -> Result<Landed, Refused> {
+    (is_whole, revoked, first): (bool, Revoked, &First),
+) -> Result<(Landed, bool), Refused> {
     let leaving = household::asked(ctx, paths, copy, made).await?;
-    let forgot = forgetting::done(owed)?;
-    switched(paths, copy.places(), forgot, is_whole, (revoked, leaving))
-}
-
-/// The backup made of what the restore `asked` for, of `scope`, replaces with `copy`, and whether
-/// it is the protected one, once what that copy puts back is noted.
-///
-/// # Errors
-///
-/// Returns the refusal where it could not be made and that was not agreed to, or where what is
-/// put back could not be noted.
-async fn kept_first(
-    ctx: &Ctx,
-    asked: &Asked<'_>,
-    scope: &Scope,
-    copy: &Copy,
-) -> Result<(First, bool), Box<Problem>> {
-    let first = keeping::kept(ctx, asked.archive, scope, asked.without_backup).await?;
     let restoring = awaiting::Restoring {
         services: &copy.served(),
         backup: first.name(),
-        is_whole: *scope == Scope::WholeStack,
+        is_whole,
     };
     let is_protected = awaiting::noted(ctx, &restoring)?;
-    Ok((first, is_protected))
+    let forgot = forgetting::done(owed)?;
+    let landed = switched(paths, copy.places(), forgot, is_whole, (revoked, leaving))?;
+    Ok((landed, is_protected))
 }
 
 /// The refusal of a restore whose `copy` did not take its place, as `refused` says: the copy goes

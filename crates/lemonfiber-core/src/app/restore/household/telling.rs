@@ -26,16 +26,35 @@ pub(super) fn untold(plugin: &str, why: &str, reaches: bool) -> String {
     )
 }
 
-/// Said while the operator has not said yes to who comes back.
-pub(super) fn unagreed() -> HouseholdShut {
+/// Said while the operator has not said yes to who comes back: since who left is not known where
+/// `is_untold`, and otherwise since `plugin` cannot tell who has a password.
+pub(super) fn unagreed(plugin: &str, is_untold: bool) -> HouseholdShut {
     let (keep_out, agree) = (Choice::KeepOut.command(), Choice::Agree.command());
+    let (why, first) = if is_untold {
+        (
+            "This computer doesn't know who was removed after the backup was made".to_owned(),
+            format!(
+                "Keep somebody out with lemonfiber {keep_out} <name>, say yes to the others with \
+                 lemonfiber {agree}"
+            ),
+        )
+    } else {
+        (
+            format!(
+                "The {plugin} plugin cannot tell whether an account has a password, so whoever is \
+                 named as switched off comes back so"
+            ),
+            format!("Say yes to that list with lemonfiber {agree}"),
+        )
+    };
     HouseholdShut {
-        why: "This computer doesn't know who was removed after the backup was made, so the media \
-              server and what leads there stay stopped until you have said yes to who comes back"
-            .to_owned(),
+        why: format!(
+            "{why}, and the media server and what leads there stay stopped until you have said yes \
+             to who comes back"
+        ),
         remedy: format!(
-            "Keep somebody out with lemonfiber {keep_out} <name>, say yes to the others with \
-             lemonfiber {agree}, then run {AGAIN} to go on"
+            "{first}, then run {AGAIN} to go on. Whoever is switched off gets a new way in after \
+             that, with the command beside their name"
         ),
         stuck: Vec::new(),
     }

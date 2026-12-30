@@ -9,7 +9,7 @@ use lemonfiber_fixtures::support::{spoke, Recording};
 use super::foretelling::NOBODY_TO_ASK;
 use super::{chosen, foretold, reading, rehearsed, settled, shut, stands, unkept_of, AGAIN};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
-use crate::app::restore::{run, Consent, Kept, Report};
+use crate::app::restore::{awaiting, run, Consent, Kept, Report};
 use crate::app::staying::removals;
 use crate::app::{engine, Ctx};
 use crate::backup::Scope;
@@ -193,14 +193,20 @@ impl Machine {
 
     /// Put the backup back, cut off as the media server is first started on the restored data.
     async fn cut_off(&self) {
-        let on_the_restored = async {
-            while self.starts().len() < 2 {
+        self.cut_off_at(2).await;
+    }
+
+    /// Put the backup back, cut off as the media server is started for the `start`th time: the
+    /// first on what stands here, the second on the restored data.
+    async fn cut_off_at(&self, start: usize) {
+        let is_started = async {
+            while self.starts().len() < start {
                 tokio::time::sleep(COMMAND / 100).await;
             }
         };
         tokio::select! {
             biased;
-            () = on_the_restored => {}
+            () = is_started => {}
             done = self.restored() => unreachable!("it was cut off before {done:?}"),
         }
     }
@@ -328,6 +334,23 @@ async fn a_restore_cut_off_before_anybody_is_kept_out_is_finished_by_the_next_st
         assert_eq!(machine.asked("withdraw"), ["b8e4"]);
         assert_eq!(machine.asked("suspend"), ["c0c0"]);
         assert!(!stands(&machine.ctx));
+    }
+}
+
+/// Nothing is waited for of a restore cut off while the media server says who is in the household:
+/// nothing was replaced by then.
+#[tokio::test(start_paused = true)]
+async fn a_restore_cut_off_before_anything_is_replaced_leaves_nothing_to_wait_for() {
+    for (start, waited) in [(1, 0), (2, 1)] {
+        let house = Household::new();
+        let told = vec![answered(&house.now)];
+        let machine = Machine::answering("restored-unwaited", told, false);
+
+        machine.cut_off_at(start).await;
+
+        let standing = awaiting::standing(&machine.ctx).map(|all| all.len());
+        assert_eq!(standing.ok(), Some(waited), "cut off at start {start}");
+        assert_eq!(stands(&machine.ctx), waited > 0);
     }
 }
 

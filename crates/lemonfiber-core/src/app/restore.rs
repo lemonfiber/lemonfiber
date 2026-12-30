@@ -395,10 +395,10 @@ pub async fn inspect(
 
 /// One listing, naming itself.
 ///
-/// With [`Preview::naming`] the one way a [`Preview`] is built, so that the name and the words
-/// it is over cannot come apart: a listing assembled anywhere else could carry a name for a
-/// different reading of the same archive, and a consent checked against that would
-/// be checked against nothing.
+/// With [`Preview::naming`] and [`Preview::first`] the one way a [`Preview`] is built, so that the
+/// name and the words it is over cannot come apart: a listing assembled anywhere else could carry a
+/// name for a different reading of the same archive, and a consent checked against that would be
+/// checked against nothing.
 fn listing(
     manifest: Manifest,
     downgrade: bool,
@@ -458,6 +458,8 @@ impl Preview {
         if let Some(household) = &household {
             words.push(format!("{:?}", household.kept_out));
             words.extend(household.noted.clone());
+            let told = [&household.administrator, &household.untried];
+            words.extend(told.into_iter().flatten().cloned());
         }
         if !words.is_empty() {
             let words = words.iter().map(String::as_str);

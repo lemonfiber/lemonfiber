@@ -8,8 +8,8 @@ use crate::admission::Credential;
 use crate::instant::Instant;
 use crate::invitation::Offers;
 use crate::notify::backends;
-use crate::plugin::{Installed, Register};
-use crate::push;
+use crate::plugin::Register;
+use crate::{keys, push};
 
 /// What `bytes` say, or why they say nothing.
 fn told<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
@@ -63,25 +63,27 @@ fn register(bytes: &[u8]) -> Result<Register, String> {
     Register::parse(text).map_err(|why| why.to_string())
 }
 
-/// What each plugin that is installed now may reach: only what the backup allows and today's
-/// record does too.
+/// What each plugin of the backup may reach: of one that is installed now only what today's record
+/// allows too, and of one that is not everything but the core.
 pub(super) fn permissions(now: Option<&[u8]>, then: &[u8], _: Instant) -> Result<Compared, Unread> {
     let mut theirs = register(then).map_err(Unread::Then)?;
     let ours = now.map(register).transpose().map_err(Unread::Now)?;
     let mut names = Vec::new();
     for one in theirs.installed().to_vec() {
-        let stands = match &ours {
-            None => None,
-            Some(ours) => match ours.holds(&one.plugin) {
-                Some(stands) => Some(stands),
-                None => continue,
-            },
+        let stands = ours.as_ref().map(|ours| ours.holds(&one.plugin));
+        let is_gone = |grant: &crate::plugin::Grant| match stands {
+            None => true,
+            Some(None) => grant.reaching().is_some(),
+            Some(Some(stands)) => !stands.granted.iter().any(|one| one.alike(grant)),
         };
-        let is_gone = |grant: &crate::plugin::Grant| !is_held(stands, grant);
+        let was = match stands {
+            Some(Some(_)) => Was::Removed,
+            None | Some(None) => Was::Untold,
+        };
         let gone = one.granted.iter().filter(|grant| is_gone(grant));
         names.extend(gone.map(|grant| Named {
             name: called(grant, &one.plugin),
-            was: became(now, Was::Removed),
+            was,
         }));
         theirs.changing(&one.plugin, |held| held.granted.retain(|one| !is_gone(one)));
     }
@@ -103,9 +105,30 @@ fn called(grant: &crate::plugin::Grant, plugin: &str) -> String {
     }
 }
 
-/// Whether `stands`, a plugin as it is installed now, still has `grant`.
-fn is_held(stands: Option<&Installed>, grant: &crate::plugin::Grant) -> bool {
-    stands.is_some_and(|stands| stands.granted.iter().any(|one| one.alike(grant)))
+/// The keys for the web API of the backup that were revoked since; where this machine has no record
+/// of its own, each that opens what it opened again. Its revoking is done with the keys themselves.
+pub(super) fn api_keys(now: Option<&[u8]>, then: &[u8], at: Instant) -> Result<Compared, Unread> {
+    let theirs: keys::Kept = told(then).map_err(Unread::Then)?;
+    let (revived, was) = match now {
+        Some(now) => {
+            let ours = told(now).map_err(Unread::Now)?;
+            (theirs.restored_over(ours, at).again, Was::Removed)
+        }
+        None => {
+            let mut all = theirs.keys;
+            all.retain(|one| !one.is_revoked() && one.pending.is_none());
+            (all, Was::Untold)
+        }
+    };
+    let named = revived.into_iter().map(|one| Named {
+        name: one.name,
+        was,
+    });
+    Ok(Compared {
+        without: None,
+        names: named.collect(),
+        unnamed: 0,
+    })
 }
 
 /// The invitations of the backup that still stand today as they were made; of those that do not,

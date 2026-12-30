@@ -12,7 +12,7 @@ use crate::instant::Instant;
 
 use archived::Files;
 use comparing::{certificate, credentials, exposure, secrets};
-use correcting::{endpoints, invitations, password, permissions, receivers};
+use correcting::{api_keys, endpoints, invitations, password, permissions, receivers};
 
 mod archived;
 mod comparing;
@@ -27,8 +27,10 @@ pub(super) use archived::archived;
 pub enum Kind {
     /// The password the operator signs in with.
     OperatorPassword,
-    /// What a plugin that is installed now may reach.
+    /// What plugins may reach.
     Permissions,
+    /// Keys for the web API.
+    ApiKeys,
     /// Invitations somebody could still take up.
     Invitations,
     /// Phones that are woken.
@@ -168,7 +170,7 @@ struct Record {
 const CERTIFICATE: &str = "companion/certificate.pem";
 
 /// Everything compared, in the order it is said in.
-const RECORDS: [Record; 9] = [
+const RECORDS: [Record; 10] = [
     Record {
         file: crate::config::paths::ADMISSION,
         kind: Kind::OperatorPassword,
@@ -182,6 +184,13 @@ const RECORDS: [Record; 9] = [
         outcome: Outcome::StaysOut,
         is_counted: false,
         compare: permissions,
+    },
+    Record {
+        file: crate::config::paths::KEYS,
+        kind: Kind::ApiKeys,
+        outcome: Outcome::StaysOut,
+        is_counted: false,
+        compare: api_keys,
     },
     Record {
         file: crate::invitation::RECORD,

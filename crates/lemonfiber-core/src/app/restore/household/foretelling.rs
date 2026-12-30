@@ -69,7 +69,8 @@ fn untried(would: &Installed, is_alone: bool) -> String {
     };
     format!(
         "{}. Who that is can be named only once the restored accounts can be read, so the answer \
-         of the restore names them. {first} with lemonfiber reissue <name>. Where somebody \
+         of the restore names them, and the media server stays stopped until you have said yes to \
+         that list. {first} with lemonfiber reissue <name>. Where somebody \
          else alone administers the media server, only this machine reaches it until they have a \
          new password",
         untold(would)

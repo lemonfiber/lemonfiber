@@ -47,6 +47,7 @@ const fn called(kind: ReturnKind) -> &'static str {
     match kind {
         ReturnKind::OperatorPassword => "Your password for lemonfiber",
         ReturnKind::Permissions => "What plugins may reach",
+        ReturnKind::ApiKeys => "Keys for the web API",
         ReturnKind::Invitations => "Invitations",
         ReturnKind::PushEndpoints => "Phones that are woken",
         ReturnKind::Receivers => "Members who receive on a notification service",
@@ -60,6 +61,9 @@ const fn called(kind: ReturnKind) -> &'static str {
 const fn stays_out(kind: ReturnKind) -> &'static str {
     match kind {
         ReturnKind::OperatorPassword => "The one of today stays, and the backup's does not return.",
+        ReturnKind::Permissions => {
+            "They do not have this today, so it stays away until you allow it again."
+        }
         ReturnKind::Invitations => "These were withdrawn since and stay withdrawn.",
         ReturnKind::PushEndpoints => "Their address of then does not return.",
         _ => "This was taken away since and stays away.",

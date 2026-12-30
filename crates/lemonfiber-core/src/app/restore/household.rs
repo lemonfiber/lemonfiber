@@ -6,8 +6,8 @@
 //! |---------|-------------|----------------|
 //! | while the media server is asked | nothing was replaced | starts everything as it was |
 //! | once the restored data is in place | who is owed to be kept out | keeps them out first |
-//! | once they are out, all who left being known | what it came to | starts everything |
-//! | once they are out, who left not being known | who comes back | starts all but the media server, until the operator said yes to them |
+//! | once they are out, nothing being left to ask | what it came to | starts everything |
+//! | once they are out, who left not being known, or whether an account has a password | who comes back and who is out | starts all but the media server, until the operator said yes to them |
 
 use std::path::PathBuf;
 
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::plugins::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck, Unkept};
-use crate::app::staying::{holds_accounts, removals, Changes, Staying};
+use crate::app::staying::{holds_accounts, removals, Changes, Out, Staying};
 use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::config::paths::Paths;
 use crate::error::codes::restore::STILL_RUNNING;
@@ -105,10 +105,10 @@ pub(super) struct Owed {
     at: Instant,
     /// How far keeping them out is.
     phase: Phase,
-    /// Each who comes back switched on, where who left could not be told.
+    /// Each who comes back switched on, where a yes to them is waited for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     back: Vec<Back>,
-    /// Each who is kept out, by the media server's id for them, where who left could not be told.
+    /// Each who is kept out, by the media server's id for them, where a yes to that is waited for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     out: Vec<(String, KeptOut)>,
 }
@@ -377,8 +377,9 @@ pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
 /// the account that administers it has to be given a password first: then it stays on where only
 /// this machine reaches it.
 ///
-/// Where who left could not be told, everybody who comes back is named, and beside them everybody
-/// who is kept out, and what holds the accounts does not start before the operator has said yes.
+/// Where who left could not be told, or somebody is out since the plugin cannot try accounts,
+/// everybody who comes back is named, and beside them everybody who is kept out, and what holds the
+/// accounts does not start before the operator has said yes.
 pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<HouseholdRestored> {
     let owed = match loaded(ctx) {
         Ok(owed) => owed?,
@@ -401,7 +402,8 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
             let out = all_out(&kept, &owed.out);
             let mut came = came(owed.untold.clone(), &kept, &out);
             last::kept(ctx, (&kept, owed.at), out.clone(), owed.untold.clone());
-            if owed.untold.is_none() || owed.phase != Phase::Owed {
+            let is_asked = owed.untold.is_some() || is_unread(&kept);
+            if !is_asked || owed.phase != Phase::Owed {
                 forgotten(ctx);
                 return Some(came);
             }
@@ -411,7 +413,7 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
                 return Some(came);
             }
             came.household_back = coming(&back);
-            came.household_shut = Some(unagreed());
+            came.household_shut = Some(unagreed(&owed.plugin, owed.untold.is_some()));
             remembered(
                 ctx,
                 Owed {
@@ -441,6 +443,14 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
             stuck: Vec::new(),
         }),
     })
+}
+
+/// Whether somebody of the household is out in `kept` who may be so only since the plugin offers no
+/// way to tell whether their account has a password: also one who is off already, as whom a run that
+/// was cut off switched off is.
+fn is_unread(kept: &Kept) -> bool {
+    let mut out = kept.out.iter();
+    kept.is_untried && out.any(|(_, why)| matches!(why, Out::Untold(_) | Out::Shut))
 }
 
 /// Write `owed` down in place of what is there, so each surface says who could not be kept out:

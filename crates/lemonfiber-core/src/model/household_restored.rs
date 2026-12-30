@@ -27,7 +27,8 @@ pub struct HouseholdRestored {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub older_password_untold: Option<String>,
     /// Each account that comes back switched on, those that administer the media server first,
-    /// where who left the household could not be told. The media server stays stopped until the
+    /// where who left the household could not be told, or the media server's plugin cannot tell
+    /// whether an account of `kept_out` has a password. The media server stays stopped until the
     /// operator has said yes to them, and before that one is kept out by name.
     pub household_back: Vec<ComesBack>,
     /// Why the media server and what leads the household to it stay stopped, with what goes on,

@@ -1,7 +1,8 @@
 use super::super::{Compared, Unread, Was};
-use super::{endpoints, invitations, password, permissions, receivers};
+use super::{api_keys, endpoints, invitations, password, permissions, receivers};
 use crate::admission::Credential;
 use crate::instant::Instant;
+use crate::keys::{Kept, Minter, Purpose, Record, Scope, Secret};
 use crate::notify::backends;
 use crate::plugin::{Installed, Register};
 use crate::push;
@@ -75,7 +76,7 @@ fn the_password_of_today_takes_the_place_of_another_one() {
 }
 
 /// A plugin installed now keeps of the backup's only what it still has, whatever the moment it
-/// was granted at; one that is not installed now comes back as the backup has it.
+/// was granted at; one that is not installed now comes back without its approval to reach the core.
 #[test]
 fn a_permission_taken_away_since_is_left_out_and_named() {
     let then = register(vec![a_renderer_let_through()]);
@@ -92,10 +93,14 @@ fn a_permission_taken_away_since_is_left_out_and_named() {
 
     let none_left = told(permissions(Some(&register(vec![a_renderer()])), &then, NOW));
     assert_eq!(granted(&none_left), Some(Vec::new()));
-    for now in [then.clone(), register(Vec::new())] {
-        let alike = told(permissions(Some(&now), &then, NOW));
-        assert_eq!(alike, Compared::default());
-    }
+    assert_eq!(
+        told(permissions(Some(&then), &then, NOW)),
+        Compared::default()
+    );
+    let elsewhere = told(permissions(Some(&register(Vec::new())), &then, NOW));
+    assert_eq!(granted(&elsewhere), Some(Vec::new()));
+    assert!(names(&elsewhere).iter().all(|(_, was)| *was == Was::Untold));
+    assert_eq!(elsewhere.names.len(), 2);
     let untold = told(permissions(None, &then, NOW));
     assert!(names(&untold).iter().all(|(_, was)| *was == Was::Untold));
     assert_eq!(untold.names.len(), 2);
@@ -114,6 +119,38 @@ fn a_record_of_what_is_installed_that_cannot_be_read_is_told_apart_by_whose_it_i
             Err(Unread::Then(_))
         ));
     }
+}
+
+/// A key revoked since is named, though the files of keys keep it revoked themselves, and where this
+/// machine has no record each that still opens something is.
+#[test]
+fn a_key_revoked_since_is_named_before_the_yes() {
+    let key = |name: &str, byte: u8| {
+        let random = lemonfiber_fixtures::ports::Chance::exactly(Some(vec![byte; 32]));
+        let secret = Secret::mint(&random);
+        let secret = secret.unwrap_or_else(|| unreachable!("a source of randomness is there"));
+        let made = (Scope::Read, Purpose::HomeAssistant);
+        Record::minted(name, made.0, made.1, &secret, NOW, Minter::Operator)
+    };
+    let (stays, gone) = (key("stays", 1), key("gone", 2));
+    let kept = |keys: Vec<Record>| serde_json::to_vec(&Kept { keys }).unwrap_or_default();
+    let then = kept(vec![stays.clone(), gone.clone()]);
+    let revoked = Record {
+        revoked: Some(NOW),
+        ..gone
+    };
+    let now = kept(vec![stays, revoked]);
+
+    let since = told(api_keys(Some(&now), &then, NOW));
+    assert_eq!(names(&since), [("gone", Was::Removed)]);
+    assert_eq!(since.without, None);
+    assert_eq!(told(api_keys(Some(&then), &then, NOW)), Compared::default());
+    let untold = told(api_keys(None, &then, NOW));
+    assert_eq!(
+        names(&untold),
+        [("stays", Was::Untold), ("gone", Was::Untold)]
+    );
+    assert_eq!(told(api_keys(None, &now, NOW)).names.len(), 1);
 }
 
 /// An invitation is kept only as it stands today: one withdrawn, one made again since and one
@@ -242,7 +279,7 @@ fn a_member_who_stopped_receiving_does_not_receive_again() {
 
 #[test]
 fn a_record_that_does_not_read_is_no_empty_one() {
-    for compare in [invitations, endpoints, receivers] {
+    for compare in [invitations, endpoints, receivers, api_keys] {
         assert!(matches!(
             compare(Some(b"["), b"{}", NOW),
             Err(Unread::Now(_))

@@ -10,7 +10,7 @@ use crate::model::{Choice, HouseholdRestored, KeptOut};
 use crate::test_support::media;
 
 /// A yes to everybody names nobody.
-const NOBODY: &str = "";
+pub(super) const NOBODY: &str = "";
 
 /// A machine that cannot know who left since the backup, as a new one.
 fn elsewhere(name: &str) -> Machine {
@@ -29,7 +29,7 @@ fn named(came: &HouseholdRestored) -> Vec<(&str, bool)> {
 const EVERYBODY: [(&str, bool); 3] = [("Ada", false), ("Bea", true), ("Cas", true)];
 
 /// Start the stack of `machine`, as somebody asks for it or as a login does.
-async fn started(machine: &Machine, is_login: bool) {
+pub(super) async fn started(machine: &Machine, is_login: bool) {
     let forms = ["library".to_owned()];
     let up = crate::stack::compose::Action::Up;
     let _ = if is_login {
@@ -40,7 +40,7 @@ async fn started(machine: &Machine, is_login: bool) {
 }
 
 /// Whether `machine` started its media server where anybody reaches it.
-fn is_open(machine: &Machine) -> bool {
+pub(super) fn is_open(machine: &Machine) -> bool {
     let starts = machine.starts().into_iter();
     starts
         .filter(|argv| !is_alone(argv))

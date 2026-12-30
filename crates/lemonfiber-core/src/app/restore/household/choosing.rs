@@ -95,7 +95,7 @@ impl One<'_> {
     fn report(&self, done: bool) -> HouseholdChoice {
         let (choice, name, said) = match self {
             Self::Back(one) => (Choice::KeepOut, Some(&one.name), kept_out(&one.name)),
-            Self::All(..) => (Choice::Agree, None, EVERYBODY.to_owned()),
+            Self::All(_, out) => (Choice::Agree, None, everybody(out.is_empty())),
         };
         let (all, out) = match self {
             Self::All(all, out) => (*all, *out),
@@ -125,10 +125,20 @@ impl One<'_> {
     }
 }
 
-/// What follows from saying yes to everybody who comes back.
-const EVERYBODY: &str =
-    "Everybody named comes back with the password they had when the backup was \
-                         made, and can sign in once the stack is started";
+/// What follows from saying yes to everybody who comes back, `is_all` being whether nobody is kept
+/// out beside them.
+fn everybody(is_all: bool) -> String {
+    let back =
+        "Everybody named as coming back has the password they had when the backup was made, \
+                and can sign in once the stack is started";
+    if is_all {
+        return back.to_owned();
+    }
+    format!(
+        "{back}. Whoever is named as kept out cannot, until the command beside their name gives \
+         them a new way in"
+    )
+}
 
 /// What follows from keeping `name` out.
 fn kept_out(name: &str) -> String {
