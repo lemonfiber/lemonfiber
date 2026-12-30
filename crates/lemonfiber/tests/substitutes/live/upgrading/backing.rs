@@ -6,7 +6,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use super::super::core::{Core, Ran};
+use super::super::core::{strings_under, Core, Ran};
 use super::super::door::Behind;
 use super::super::{step, MEMBER};
 use super::{containers, documents, left_out, listed, running, settled, DOOR, FORMS, UP};
@@ -16,6 +16,18 @@ const FOREIGN: &str = "911:1911";
 
 /// The media server the household's accounts are on.
 const SERVER: &str = "jellyfin";
+
+/// The one who takes the household's requests, on the accounts of the media server.
+const REQUESTS: &str = "seerr";
+
+/// Somebody who administers the media server in the backup alone.
+const RULING: &str = "rosa";
+
+/// The setting the password of lemonfiber's own account on the media server is held under.
+const OWN: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
+
+/// The variable naming a checkout of the media server's plugin whose adapter takes the role.
+const NEWER: &str = "ROLE_NEWER";
 
 /// The password the member chooses, on a server made for this run.
 const CHOSEN: &str = "chosen-by-the-arm";
@@ -176,4 +188,88 @@ fn asked_first(core: &Core) {
     behind.refuses(MEMBER, "");
     let reissued = core.run(&["reissue", MEMBER], "");
     step(&reissued, "a new way in");
+    role_ended(core, &behind);
+}
+
+/// Restore the stack with somebody in it who has stopped administering the media server since: the
+/// installed copy of its plugin cannot take that role, so nobody but this machine reaches the
+/// media server and who it is about is named with what to do. Once the plugin is updated the next
+/// start takes the role, starts what was held back, asks what the update left owed and lets them in
+/// as a member.
+fn role_ended(core: &Core, behind: &Behind) {
+    let Some(newer) = std::env::var(NEWER).ok() else {
+        unreachable!("{NEWER} names no checkout");
+    };
+    let revealed = core.run(&["credentials", "--reveal", OWN, "--confirm"], "");
+    let own = strings_under(&revealed.said, "value");
+    let own = own.first().map(String::as_str).unwrap_or_default();
+    behind.rules(core, own, (RULING, CHOSEN), true);
+    step(&core.run(&["down", "--yes"], ""), "down");
+    let whole = core.run(&["backup"], "");
+    step(&whole, "a backup with a second administrator in it");
+    step(&core.approved_installs(&UP), "the stack after that");
+    behind.answers();
+    behind.rules(core, own, (RULING, CHOSEN), false);
+    step(&core.run(&["down", "--yes"], ""), "down");
+
+    let restored = core.run(&["restore", &filed(&whole)], "");
+    println!("{}", restored.printed);
+    assert!(!restored.succeeded, "the role cannot be taken");
+    let said = |ran: &Ran, at: &str| {
+        let mut all = documents(ran).filter_map(|one| one.pointer(at)?.as_str());
+        all.next().unwrap_or_default().to_owned()
+    };
+    let why = said(&restored, "/data/done/household_shut/why");
+    let remedy = said(&restored, "/data/done/household_shut/remedy");
+    assert!(
+        why.contains(RULING) && why.contains("must not come back that way"),
+        "{why}"
+    );
+    assert!(
+        remedy.contains("where only this computer reaches it"),
+        "{remedy}"
+    );
+    behind.is_shut();
+    let shut = |when: &str| {
+        let held = containers().unwrap_or_default();
+        for service in [DOOR, REQUESTS] {
+            assert!(
+                !held.get(service).is_some_and(settled),
+                "{service} runs {when}"
+            );
+        }
+    };
+    shut("after the restore");
+
+    let update = core.approved(&["plugin", "update", SERVER, &newer]);
+    println!("{}", update.printed);
+    step(&update, "the update of the plugin");
+    behind.is_shut();
+    shut("after the update alone");
+
+    let up = core.approved_installs(&UP);
+    println!("{}", up.printed);
+    step(&up, "the stack after the update");
+    let _ = running("this build after the role was taken", left_out(&up));
+    let ended = listed(&up, "/data/after_restore/household/role_ended");
+    let ended: Vec<(Option<&str>, Option<bool>)> = ended
+        .map(|one| {
+            let name = one.get("name").and_then(Value::as_str);
+            (name, one.get("kept_out").and_then(Value::as_bool))
+        })
+        .collect();
+    assert!(ended.contains(&(Some(RULING), Some(false))), "{ended:?}");
+    let proved = listed(&up, "/data/proved").count();
+    assert!(proved > 0, "nothing the update left owed was asked");
+    let owing = core.run(&["plugin", "installed"], "");
+    let owed = listed(&owing, "/data/installed").filter(|one| {
+        let owed = one.get("owed").and_then(Value::as_array);
+        owed.is_some_and(|owed| !owed.is_empty())
+    });
+    assert_eq!(owed.count(), 0, "{}", owing.printed);
+    behind.answers();
+    assert!(
+        !behind.is_ruled_by(core, RULING, CHOSEN),
+        "she administers it again"
+    );
 }

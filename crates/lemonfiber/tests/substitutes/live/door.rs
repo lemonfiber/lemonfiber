@@ -386,6 +386,65 @@ impl Behind {
         assert!(matches!(status, Ok(401 | 403)), "{member}: {status:?}");
     }
 
+    /// Have the account that administers that server, whose password is `own`, make `member`
+    /// administer it too or no more, made with `word` where nobody is called so.
+    ///
+    /// # Panics
+    ///
+    /// Where that server does not take it.
+    pub fn rules(&self, core: &Core, own: &str, (member, word): (&str, &str), rules: bool) {
+        let session = self.session(core, "admin", own);
+        let Some(session) = session else {
+            unreachable!("nobody administers that server");
+        };
+        let ask = |method: &str, path: &str, body: &str| {
+            self.asked((method, path), &session.presenting, body)
+        };
+        let all = document(&ask("GET", "/Users", ""), "who is in it");
+        let called = |one: &&serde_json::Value| {
+            one.get("Name").and_then(serde_json::Value::as_str) == Some(member)
+        };
+        let held = all.as_array().into_iter().flatten().find(called).cloned();
+        let held = held.unwrap_or_else(|| {
+            let new = serde_json::json!({ "Name": member, "Password": word }).to_string();
+            document(&ask("POST", "/Users/New", &new), "a new account")
+        });
+        let id = held.get("Id").and_then(serde_json::Value::as_str);
+        let id = id.unwrap_or_default();
+        let mut policy = held.get("Policy").cloned().unwrap_or_default();
+        if let Some(policy) = policy.as_object_mut() {
+            policy.insert("IsAdministrator".to_owned(), rules.into());
+        }
+        let written = ask("POST", &format!("/Users/{id}/Policy"), &policy.to_string());
+        let status = written.map(|answered| answered.status);
+        assert!(matches!(status, Ok(200..=299)), "the role: {status:?}");
+        assert_eq!(self.is_ruled_by(core, member, word), rules);
+    }
+
+    /// Whether `member`, signed in there with `word`, administers that server.
+    ///
+    /// # Panics
+    ///
+    /// Where they are not let in.
+    pub fn is_ruled_by(&self, core: &Core, member: &str, word: &str) -> bool {
+        let Some(session) = self.session(core, member, word) else {
+            unreachable!("{member} is not held there");
+        };
+        let account = self.read(&session, "");
+        let rules = account.pointer("/Policy/IsAdministrator");
+        rules.and_then(serde_json::Value::as_bool) == Some(true)
+    }
+
+    /// Hold the household's address to answering nothing.
+    ///
+    /// # Panics
+    ///
+    /// Where something answers there.
+    pub fn is_shut(&self) {
+        let answered = self.asked(("GET", "/System/Info/Public"), "", "");
+        assert!(answered.is_err(), "{answered:?}");
+    }
+
     /// The password `member`, whom `link` invites, chooses on its page, the server held to
     /// refusing them without one before that and after. Nothing where they are not
     /// [`Self::presented`].
