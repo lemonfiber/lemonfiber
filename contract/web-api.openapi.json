@@ -39695,14 +39695,6 @@
                       "null"
                     ]
                   },
-                  "agree_start_over": {
-                    "default": null,
-                    "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs names one that does.",
-                    "type": [
-                      "boolean",
-                      "null"
-                    ]
-                  },
                   "certificate": {
                     "default": null,
                     "description": "The SHA-256 of that server's certificate the operator agreed to, where no public\nauthority vouches for it.",
@@ -39779,6 +39771,14 @@
                     "description": "The address of a media server the operator runs themselves.",
                     "type": [
                       "string",
+                      "null"
+                    ]
+                  },
+                  "agree_start_over": {
+                    "default": null,
+                    "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs names one that does.",
+                    "type": [
+                      "boolean",
                       "null"
                     ]
                   },
