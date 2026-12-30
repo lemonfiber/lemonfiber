@@ -225,6 +225,7 @@ fn moved(
             moves: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             pulled_into: None,
             first,
         },
@@ -479,6 +480,7 @@ fn installed(
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
 }
@@ -534,6 +536,7 @@ fn only_a_proof_asked_again_that_did_not_hold_is_a_refusal() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
     };
@@ -576,6 +579,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
     };
@@ -664,6 +668,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
     };
@@ -704,6 +709,7 @@ fn reading_what_is_installed_always_succeeds() {
                 unvetted: None,
                 guards: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
                 unproxied: false,
             }
         ))),

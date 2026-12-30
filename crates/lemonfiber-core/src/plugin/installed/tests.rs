@@ -526,6 +526,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     };
     let done = Installs {
@@ -565,6 +566,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     };
     assert!(read.install.is_none());

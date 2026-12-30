@@ -589,7 +589,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
     );
     let taken = proxied_beside(&project, taking, installed(true));
 
-    let left = reinstalled(&refused).await;
+    let left = reinstalled(&refused).await.unsettled;
 
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(
@@ -597,7 +597,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
             && one.why.contains("its table was changed by hand")),
         "{left:?}"
     );
-    assert_eq!(reinstalled(&taken).await, Vec::new());
+    assert_eq!(reinstalled(&taken).await.unsettled, Vec::new());
 }
 
 /// A proxy that runs and is not asked is no proxy that is not there: it is left with why,
@@ -606,7 +606,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
 async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is_not() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-unasked");
     let ctx = proxied_beside(&project, refusing(), installed(true));
-    crate::app::plugins::conformance::witness(&ctx, "routed", "proxy.front")
+    crate::app::plugins::conformance::witness(&ctx, "routed", "proxy.front", None)
         .nonconforming("routing", "the answer did not read");
     let mut stopped = ctx.clone();
     stopped.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(

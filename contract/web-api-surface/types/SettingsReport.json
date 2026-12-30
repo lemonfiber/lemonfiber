@@ -53,6 +53,12 @@
         "array[ref:Waiting]"
       ],
       "required": true
+    },
+    "watched": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

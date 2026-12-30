@@ -108,6 +108,21 @@ fn every_seed_state_says_what_became_of_the_connection() {
 }
 
 #[test]
+fn a_connection_left_off_says_so_and_why() {
+    let report = seed_report(vec![wiring(
+        "q",
+        SeedState::LeftOff {
+            reason: "somebody switched it off there".to_owned(),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("  · q   left off\n      somebody switched it off there"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_connection_not_granted_names_the_credential_and_the_grant_that_cures_it() {
     let report = seed_report(vec![wiring(
         "q",

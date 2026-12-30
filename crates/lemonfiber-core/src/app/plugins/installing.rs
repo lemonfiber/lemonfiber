@@ -259,8 +259,7 @@ pub(super) async fn install(
             taking,
         })),
         agreement: Some(offer),
-        unsettled: took.unsettled,
-        ..Installs::default()
+        ..took.followed.into()
     })
 }
 

@@ -316,6 +316,10 @@ pub struct ResetReport {
     /// act owed none, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<super::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to the act, its history with it,
+    /// or would lose on a reading, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
     /// Each of lemonfiber's own guards this act moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.

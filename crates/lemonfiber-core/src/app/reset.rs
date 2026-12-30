@@ -35,6 +35,7 @@ pub(crate) async fn reset(
         reading(ctx, false).await?;
     let standing = offer(&reverted, &reverted_connections, &not_put_back);
     let Some(answered) = agreement else {
+        let guards = crate::app::plugins::guarding::rehearsed(ctx, &manifest).await;
         return Ok(ResetReport {
             rehearsed: false,
             reverted,
@@ -43,8 +44,9 @@ pub(crate) async fn reset(
             unstopped,
             confirmed: false,
             offer: standing,
-            guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
             unsettled: Vec::new(),
+            watched: crate::seed::run::lost(None, guards.iter()),
+            guards,
         });
     };
     let moved = crate::agreement::differs(&answered, &standing, &OFFERED);
@@ -63,6 +65,7 @@ pub(crate) async fn reset(
         confirmed: true,
         offer: standing,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
+        watched: crate::seed::run::lost(None, guards.iter()),
         guards,
     })
 }
@@ -98,6 +101,7 @@ const fn standing(state: &crate::seed::State) -> Option<&'static str> {
         State::Skipped { .. } => Some("skipped"),
         State::Unmatched { .. } => Some("unmatched"),
         State::NotGranted { .. } => Some("not granted"),
+        State::LeftOff { .. } => Some("left off"),
         State::Restarted { left: Some(_), .. } => Some("left as it is"),
         _ => None,
     }

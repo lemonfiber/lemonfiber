@@ -111,7 +111,7 @@ async fn repinned(
     key: &str,
     pins: &[String],
 ) -> State {
-    if let Err(failure) = decline.hold(key, pins).await {
+    if let Err(failure) = decline.hold(key, pins, None).await {
         return crate::seed::unreached(&failure);
     }
     let others: Vec<&String> = filed.iter().filter(|one| *one != key).collect();
@@ -156,7 +156,7 @@ async fn minted(
         Ok(key) => key,
         Err(state) => return state,
     };
-    if let Err(failure) = decline.hold(&key, pins).await {
+    if let Err(failure) = decline.hold(&key, pins, None).await {
         let _ = client.revoke(&key).await;
         return State::Failed {
             detail: format!(

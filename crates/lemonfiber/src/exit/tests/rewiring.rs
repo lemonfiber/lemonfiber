@@ -29,6 +29,7 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             guards: Vec::new(),
             signing_in: None,
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(
@@ -86,6 +87,7 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure_and_a_reading_that_says_s
             waiting: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(
@@ -131,6 +133,7 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure_and_a_rehearsal_that_says_
             waiting: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(
@@ -178,6 +181,7 @@ fn a_secret_whose_owed_proofs_did_not_hold_or_went_unasked_is_a_failure() {
             waiting: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(

@@ -55,7 +55,24 @@ impl Here {
 /// Where the stack cannot be read.
 pub(crate) async fn here(ctx: &Ctx, watched: &Watched) -> Result<Here, Box<Problem>> {
     let returning = crate::autostart::run::load(ctx);
-    standing(ctx, watched, (returning.last_started(), &[])).await
+    let register = super::plugins::read_or_empty(ctx);
+    let started = returning.last_started();
+    standing(ctx, watched, (started, &[]), register.installed()).await
+}
+
+/// What of `watched` an act that leaves `installed` as everything installed leaves in the
+/// stack here.
+///
+/// # Errors
+///
+/// Where the stack cannot be read.
+pub(crate) async fn leaving(
+    ctx: &Ctx,
+    watched: &Watched,
+    installed: &[Installed],
+) -> Result<Here, Box<Problem>> {
+    let returning = crate::autostart::run::load(ctx);
+    standing(ctx, watched, (returning.last_started(), &[]), installed).await
 }
 
 /// What of `watched` a start of `forms` leaves in the stack here, once it stopped each
@@ -69,17 +86,19 @@ pub(crate) async fn coming(
     watched: &Watched,
     (forms, stopping): (&[String], &[String]),
 ) -> Result<Here, Box<Problem>> {
-    standing(ctx, watched, (Some(forms), stopping)).await
+    let register = super::plugins::read_or_empty(ctx);
+    standing(ctx, watched, (Some(forms), stopping), register.installed()).await
 }
 
-/// What of `watched` is in the stack where `forms` were last started and each service of
-/// `stopping` is stopped.
+/// What of `watched` is in the stack where `forms` were last started, each service of
+/// `stopping` is stopped and `every` plugin is installed.
 async fn standing(
     ctx: &Ctx,
     watched: &Watched,
     (forms, stopping): (Option<&[String]>, &[String]),
+    every: &[Installed],
 ) -> Result<Here, Box<Problem>> {
-    let mut services = held(ctx, forms, &watched.installed).await?;
+    let mut services = held(ctx, forms, (&watched.installed, every)).await?;
     let mut stopped = BTreeSet::new();
     let unread = match ctx.seams.engine.list(&ctx.settings.project).await {
         Ok(containers) => {
@@ -111,20 +130,22 @@ async fn standing(
     })
 }
 
-/// Each service `forms`, the ones last started, hold, among the stack's own and those of `installed`:
+/// Each service `forms`, the ones last started, hold, among the stack's own and those of
+/// `installed`, with `every` plugin installed:
 /// what starting them now would bring up here, one that waits for the operator and one that
 /// runs at the times its schedule names among it, less each part never installed or run
 /// here. None where none was ever started.
 async fn held(
     ctx: &Ctx,
     forms: Option<&[String]>,
-    installed: &[Installed],
+    (installed, every): (&[Installed], &[Installed]),
 ) -> Result<BTreeSet<String>, Box<Problem>> {
     let Some(forms) = forms else {
         return Ok(BTreeSet::new());
     };
     let (manifest, plan) = super::engine::resolved(ctx, forms)?;
-    let beside = super::plugins::read_beside(ctx, &manifest);
+    let waiting = crate::settings::run::waiting(ctx, &manifest, every);
+    let beside = super::plugins::beside_waiting(ctx, &manifest, every, &waiting);
     let ran = Ran::here(ctx).await;
     let offered: BTreeSet<&str> = uninstalled(PINNED, installed)
         .into_iter()

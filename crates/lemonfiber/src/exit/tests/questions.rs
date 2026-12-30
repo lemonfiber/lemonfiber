@@ -302,6 +302,7 @@ fn an_unconfirmed_reset_that_found_edits_asks_to_be_confirmed() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert_ne!(
         format!("{:?}", settled(&Outcome::Reset(pending))),
@@ -317,6 +318,7 @@ fn an_unconfirmed_reset_that_found_edits_asks_to_be_confirmed() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert_eq!(
         format!("{:?}", settled(&Outcome::Reset(nothing))),
@@ -504,6 +506,7 @@ fn asking_where_something_is_is_never_a_failure_whatever_the_answer() {
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),
+            nonconforming: Vec::new(),
         }),
     ] {
         assert_eq!(format!("{:?}", settled(&outcome)), success());

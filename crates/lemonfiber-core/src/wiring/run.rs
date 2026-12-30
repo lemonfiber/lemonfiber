@@ -8,6 +8,7 @@
 //! for the same reason: an operator told afterwards that something stopped being
 //! filled has been told about a thing they can no longer choose.
 
+use crate::app::plugins::writing;
 use crate::error::{Problem, Remedy};
 use crate::settings::restarting::Unrestarted;
 
@@ -139,6 +140,7 @@ async fn substituting(
         unvetted: unvetted.clone(),
         unran,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
+        watched: crate::seed::run::lost(None, guards.iter()),
         guards,
         ended: ending.clone(),
         signing_in: signing_in.clone(),
@@ -155,8 +157,7 @@ async fn substituting(
         )));
     }
     let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
-    let overwrites =
-        crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
+    let overwrites = writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
     if ctx.dry_run {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
     }
@@ -172,13 +173,11 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
-    let overwrites = crate::app::plugins::writing::networked(
-        ctx, &manifest, &installed, &chosen, resolved, overwrites,
-    )
-    .await?;
+    let overwrites =
+        writing::networked(ctx, &manifest, &installed, &chosen, resolved, overwrites).await?;
     let stamp = ctx.stamp();
     let (mut changes, writes) = changed(&substitution, &held, (&filling.capability, reason), stamp);
-    crate::app::plugins::writing::unmoved(&overwrites, crate::app::plugins::writing::WIRING)?;
+    writing::unmoved(&overwrites, writing::WIRING)?;
     changes.extend(
         overwrites
             .iter()
@@ -189,11 +188,7 @@ async fn substituting(
     for (key, value) in writes {
         kept(path, key, &value)?;
     }
-    crate::app::plugins::writing::overwritten(
-        ctx,
-        &overwrites,
-        crate::app::plugins::writing::WIRING,
-    )?;
+    writing::overwritten(ctx, &overwrites, writing::WIRING)?;
     let mut register = installed.clone();
     crate::app::plugins::granting::ended(ctx, &mut register, &lapsing, stamp).await?;
     crate::app::project::secrets_written(ctx, &manifest, register.installed())
