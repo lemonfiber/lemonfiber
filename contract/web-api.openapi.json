@@ -21761,6 +21761,24 @@
             "type": "object"
           },
           {
+            "description": "Left off by the service that would follow it.",
+            "properties": {
+              "reason": {
+                "description": "Why it stays off, as the service's adapter says it.",
+                "type": "string"
+              },
+              "state": {
+                "const": "left-off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Prerequisite unavailable; a later run will complete it.",
             "properties": {
               "reason": {
