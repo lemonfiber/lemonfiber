@@ -781,23 +781,3 @@ async fn a_claim_that_names_nobody_is_taken_once_it_has_stood_for_minutes() {
         assert_eq!(said.contains("names no run"), freed, "{said}");
     }
 }
-
-/// What a stopped operation left running holds the stack only while it runs, whatever the run
-/// that wrote the claim has come to.
-#[tokio::test(start_paused = true)]
-async fn a_claim_that_names_only_what_has_ended_is_taken_at_once() {
-    let files = Arc::new(Remembering::default());
-    let heard = Arc::new(Heard::default());
-    let left = format!("{}\nleft 41 7 docker-compose", written(1, 2, "up"));
-    files.put(&lockfile(), &left);
-
-    let held = claimed(&ctx_narrating(&files, &heard), "down").await;
-
-    assert!(held.is_ok());
-    assert_eq!(
-        heard.said(),
-        ["everything an operation that was stopped had started has ended — taking the stack"]
-    );
-    let claim = files.at(&lockfile()).unwrap_or_default();
-    assert!(claim.ends_with("down"), "{claim}");
-}

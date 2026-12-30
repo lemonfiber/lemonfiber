@@ -9,9 +9,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_adapters::Local;
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::{claimed, dispatch, released, Command, Ctx};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::process::Runner as _;
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::stopping::Passing;
 
@@ -99,4 +100,29 @@ async fn a_start_ended_part_way_is_over_before_the_stack_is_given_back() {
 #[tokio::test]
 async fn a_start_read_as_it_goes_is_over_before_the_stack_is_given_back() {
     ended_part_way("start-read-as-it-goes", true).await;
+}
+
+#[tokio::test]
+async fn a_claim_that_names_only_what_has_ended_is_taken_at_once() {
+    let scratch = Scratch::new("only-what-has-ended");
+    let lock = scratch.path().join("lifecycle.lock");
+    let left = "1\n2\nup\nleft 4000000000 7 docker-compose";
+    assert!(std::fs::write(&lock, left).is_ok());
+    let heard = Arc::new(Heard::default());
+    let ctx =
+        machine(scratch.path(), Vec::new(), false).with_narrator(Arc::clone(&heard) as Arc<_>);
+
+    let held = claimed(&ctx, "down").await;
+
+    assert!(held.is_ok());
+    let claim = std::fs::read_to_string(&lock).unwrap_or_default();
+    assert!(claim.ends_with("down"), "{claim}");
+    assert_eq!(
+        heard.said(),
+        ["everything an operation that was stopped had started has ended — taking the stack"]
+    );
+    if let Ok(claim) = held {
+        released(claim).await;
+    }
+    assert!(!lock.exists());
 }
