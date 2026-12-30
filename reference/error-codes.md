@@ -418,6 +418,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `OPEN-1` | `TO_ANYBODY` | error | 1 | 500 | 0.20.0 | Raised where an account of the media server opens without a password. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `OPEN-2` | `RIGHT_OWED` | error | 1 | 500 | 0.20.0 | Raised where a reset that was cut off left an account without the right to administer the media server. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PAIR` — pairing a phone with the stack
 
