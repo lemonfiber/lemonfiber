@@ -135,10 +135,8 @@ fn a_key_revoked_since_is_named_before_the_yes() {
     let (stays, gone) = (key("stays", 1), key("gone", 2));
     let kept = |keys: Vec<Record>| serde_json::to_vec(&Kept { keys }).unwrap_or_default();
     let then = kept(vec![stays.clone(), gone.clone()]);
-    let revoked = Record {
-        revoked: Some(NOW),
-        ..gone
-    };
+    let mut revoked = gone;
+    revoked.revoked = Some(NOW);
     let now = kept(vec![stays, revoked]);
 
     let since = told(api_keys(Some(&now), &then, NOW));
