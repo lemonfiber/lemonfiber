@@ -1,0 +1,109 @@
+name: probe-own-server-acts
+on:
+  push:
+    branches: [probe/own-server-round]
+permissions:
+  contents: read
+concurrency:
+  group: probe-own-server-round
+  cancel-in-progress: true
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+jobs:
+  judged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Format and clippy
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+      - name: Every test
+        if: "!cancelled()"
+        run: |
+          cargo test --workspace --exclude lemonfiber-api --exclude lemonfiber --locked --no-fail-fast || first=$?
+          cargo test -p lemonfiber-api -p lemonfiber --locked --no-fail-fast
+          exit "${first:-0}"
+      - name: The reference and the contract are as generated
+        if: "!cancelled()"
+        run: |
+          cargo run --quiet --locked --example reference -p lemonfiber
+          cargo run --quiet --locked --example contract -p lemonfiber-api
+          cargo run --quiet --locked --example surface -p lemonfiber-api
+          cargo run --quiet --locked --example contracts -p lemonfiber-contract
+          cargo run --quiet --locked --example plugin_schema -p lemonfiber-core > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/plugin-manifest.schema.json
+          for which in extension_points:extension-points capabilities:capability-vocabulary shapes:shapes; do
+            cargo run --quiet --locked --example "${which%%:*}" -p lemonfiber-core > "$RUNNER_TEMP/one"
+            mv "$RUNNER_TEMP/one" "contract/${which#*:}.json"
+          done
+          cargo run --quiet --locked --example core_settings -p lemonfiber-core > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/core-settings.json
+          for which in root:stack-manifest service:stack-service; do
+            cargo run --quiet --locked --example stack_schema -p lemonfiber-core -- "${which%%:*}" > "$RUNNER_TEMP/one"
+            mv "$RUNNER_TEMP/one" "contract/${which#*:}.schema.json"
+          done
+          cargo run --quiet --locked --example codes -p lemonfiber -- json > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" contract/codes.json
+          cargo run --quiet --locked --example codes -p lemonfiber -- reference > "$RUNNER_TEMP/one" && mv "$RUNNER_TEMP/one" reference/error-codes.md
+          git add -A contract reference
+          git status --short
+          git diff --cached | gzip -9 | base64 -w 180 | sed "s/^/GENERATED /"
+          git diff --cached --exit-code --stat -- reference contract
+      - name: The core's own settings are the contract page's
+        if: "!cancelled()"
+        run: |
+          python3 scripts/settings_match_the_contract.py --self-test
+          python3 scripts/every_proof_runs.py
+          git clone --quiet --depth 1 --branch main https://github.com/lemonfiber/spec.git "$RUNNER_TEMP/spec"
+          git -C "$RUNNER_TEMP/spec" rev-parse HEAD
+          python3 scripts/settings_match_the_contract.py --spec "$RUNNER_TEMP/spec"
+      - name: Two tests fail without what they hold
+        if: "!cancelled()"
+        run: |
+          cat > "$RUNNER_TEMP/without.py" <<'P'
+          import sys
+          path, old, new = sys.argv[1:]
+          text = open(path).read()
+          assert text.count(old) == 1, (path, old, text.count(old))
+          open(path, "w").write(text.replace(old, new))
+          P
+          core=crates/lemonfiber-core/src
+          fails() {
+            local name=$1 said ended=0
+            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1) || ended=$?
+            printf '%s\n' "$said" | tail -40
+            [ "$ended" -ne 0 ]
+            case "$said" in *"$name ... FAILED"*) ;; *) echo "::error::$name did not fail"; return 1 ;; esac
+            case "$said" in *"could not compile"*) echo "::error::it did not compile"; return 1 ;; esac
+          }
+          for name in no_credential_of_lemonfibers_own_server_reaches_the_other_one a_seed_before_it_was_let_in_signs_in_nowhere; do
+            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1) || true
+            printf '%s\n' "$said" | tail -40
+            case "$said" in *"$name ... ok"*) echo "HELD $name" ;; *) echo "::error::$name is not green to begin with"; exit 1 ;; esac
+          done
+          cp $core/connecting/run.rs "$RUNNER_TEMP/run.rs"
+          python3 "$RUNNER_TEMP/without.py" $core/connecting/run.rs '.withhold_upstream(ctx)' '.withhold_nothing(ctx)'
+          cat >> $core/connecting/run.rs <<'R'
+
+          impl MediaServer {
+              fn withhold_nothing(&self, _ctx: &Ctx) -> Result<(), String> {
+                  Ok(())
+              }
+          }
+          R
+          fails no_credential_of_lemonfibers_own_server_reaches_the_other_one
+          echo "FAILS WITHOUT ITS CURE: the credential is withheld"
+          cp "$RUNNER_TEMP/run.rs" $core/connecting/run.rs
+          cp $core/app/targets/media.rs "$RUNNER_TEMP/media.rs"
+          python3 "$RUNNER_TEMP/without.py" $core/app/targets/media.rs 'Some(operated) => operated.account.as_deref(),' 'Some(operated) => operated.account.as_deref().or(Some(crate::config::MEDIA_SERVER_ADMIN_USER)),'
+          fails a_seed_before_it_was_let_in_signs_in_nowhere
+          echo "FAILS WITHOUT ITS CURE: nothing signs in before it is let in"
+          cp "$RUNNER_TEMP/media.rs" $core/app/targets/media.rs
+          git diff --exit-code -- $core
