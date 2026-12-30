@@ -8,8 +8,6 @@ use std::path::Path;
 
 use futures_util::future::BoxFuture;
 
-use futures_util::future::BoxFuture;
-
 use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
 use crate::app::engine::{self, Claim};
 use crate::app::scheduled::{rested, Rested};
