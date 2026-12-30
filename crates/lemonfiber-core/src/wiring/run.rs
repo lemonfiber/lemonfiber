@@ -109,6 +109,25 @@ async fn substituting(
     ctx: &Ctx,
     filling: &crate::app::Filling,
 ) -> Result<SubstitutionReport, Box<Problem>> {
+    let guarding = crate::seed::run::guard_in_force(ctx);
+    let mut made = Box::pin(chosen_for(ctx, filling)).await?;
+    if made.applied {
+        let anew = crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await;
+        made.unsettled.extend(anew);
+    }
+    Ok(made)
+}
+
+/// What [`substituting`] comes to before the stream guard it puts in force is handed what it
+/// enforces.
+///
+/// # Errors
+///
+/// What [`substituting`] returns.
+async fn chosen_for(
+    ctx: &Ctx,
+    filling: &crate::app::Filling,
+) -> Result<SubstitutionReport, Box<Problem>> {
     let reason = filling.reason.as_deref().filter(|said| !said.is_empty());
     if let Some(said) = reason {
         reasonable(said)?;
@@ -183,7 +202,6 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
-    let guarding = crate::seed::run::guard_in_force(ctx);
     let overwrites =
         writing::networked(ctx, &manifest, &installed, &chosen, resolved, overwrites).await?;
     let stamp = ctx.stamp();
@@ -207,10 +225,7 @@ async fn substituting(
         .map_err(crate::app::plugins::diagnosed)?;
 
     let unran = carried_out(ctx, &stack, &substitution).await;
-    let mut made = reading(true, unran, taken(ctx, &manifest).await);
-    made.unsettled
-        .extend(crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await);
-    Ok(made)
+    Ok(reading(true, unran, taken(ctx, &manifest).await))
 }
 
 /// What `chosen`, a choice for `capability`, would mean for who signs in and who can be

@@ -48,6 +48,27 @@ pub(crate) async fn remove(
     plugin: &str,
     consent: &super::Consent,
 ) -> Result<crate::plugin::Installs, Box<Problem>> {
+    let guarding = crate::seed::run::guard_in_force(ctx);
+    let mut came_to = Box::pin(taken_out(ctx, held, plugin, consent)).await?;
+    if came_to.removal.as_ref().is_some_and(|one| one.removed) {
+        let anew = crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await;
+        came_to.unsettled.extend(anew);
+    }
+    Ok(came_to)
+}
+
+/// What [`remove`] comes to before the stream guard it leaves in force is handed what it
+/// enforces.
+///
+/// # Errors
+///
+/// What [`remove`] returns.
+async fn taken_out(
+    ctx: &Ctx,
+    held: Register,
+    plugin: &str,
+    consent: &super::Consent,
+) -> Result<crate::plugin::Installs, Box<Problem>> {
     let going = super::absent::named(&held, plugin, NOTHING_TO_REMOVE, "Nothing was removed.")?;
 
     // Asked before anything is taken, which is the whole of what *before it happens*
@@ -155,7 +176,6 @@ pub(crate) async fn remove(
         others: others(ctx, (&directory, &stack.services), after.installed()),
     }
     .settled(&mut went_back);
-    let guarding = crate::seed::run::guard_in_force(ctx);
     let at = super::kept_at(ctx);
     super::super::record::keep(at.as_deref(), &after)
         .map_err(|why| Box::new(super::unrecordable(&going.plugin, *why, &went_back)))?;
@@ -185,9 +205,7 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    let mut followed = crate::seed::run::reinstalled(ctx).await;
-    let anew = crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await;
-    followed.unsettled.extend(anew);
+    let followed = crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
         after.installed().to_vec(),

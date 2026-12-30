@@ -109,7 +109,7 @@ pub(crate) async fn fitted(
         envelope.declared.token.known_at = None;
         return (envelope, true);
     }
-    let filed = filed(ctx, fillers).await;
+    let filed = Box::pin(filed(ctx, fillers)).await;
     let mut keys: Vec<String> = filed.keys.into_iter().map(|(_, key)| key).collect();
     if !filed.everywhere {
         keys.extend(held.iter().flat_map(|held| held.kept_out.iter().cloned()));

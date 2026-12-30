@@ -270,6 +270,7 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `GUARD-1` | `UNREFUSED` | warning | 1 | 500 | 0.20.0 | Raised when the stream guard does not refuse a key lemonfiber made at the media server for a service of its own. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GUARD-2` | `TRIED` | warning | 1 | 500 | 0.20.0 | Raised when somebody tried a key lemonfiber made at the media server through the stream guard, which refused it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `GUARD-3` | `BESIDE` | warning | 1 | 500 | 0.20.0 | Raised when a guard beside the one in force still enforces what it was once handed. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `HANDOFF` — pointing somebody's device at the stack
 

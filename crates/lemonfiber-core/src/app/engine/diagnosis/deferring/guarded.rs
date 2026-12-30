@@ -21,7 +21,10 @@ pub(in crate::app::engine::diagnosis) fn guarded_keys(
     let (ctx, manifest) = (ctx.clone(), manifest.clone());
     Deferred::new(Category::Services, CHECK_BUDGET, move || {
         let (ctx, manifest) = (ctx.clone(), manifest.clone());
-        async move { Box::new(GuardedKeysCheck::new(guard(&ctx, &manifest).await)) as Box<dyn Check> }
+        async move {
+            let guard = Box::pin(guard(&ctx, &manifest)).await;
+            Box::new(GuardedKeysCheck::new(guard)) as Box<dyn Check>
+        }
     })
 }
 
@@ -64,7 +67,7 @@ async fn guard(
         Spoken::Over(adapter) => Some(Arc::new(contract::Adapter(adapter)) as Arc<dyn Guarding>),
         Spoken::Unanswered | Spoken::Not => None,
     };
-    let filed = keeping_out::filed(ctx, &fillers).await;
+    let filed = Box::pin(keeping_out::filed(ctx, &fillers)).await;
     Ok(Some(Guard {
         plugin,
         keeps,

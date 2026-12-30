@@ -108,8 +108,8 @@ async fn envelope_through(
         let envelope = enveloped(fillers, served, declared);
         let state = match guard.guarding().await {
             Ok(held) => {
-                let (envelope, whole) =
-                    keeping_out::fitted(ctx, fillers, guarding, held.as_ref(), envelope).await;
+                let fitted = keeping_out::fitted(ctx, fillers, guarding, held.as_ref(), envelope);
+                let (envelope, whole) = Box::pin(fitted).await;
                 match applied(ctx, &guard, held, envelope).await {
                     State::Wired | State::AlreadyWired if !whole => State::Skipped {
                         reason: UNLISTED.to_owned(),
