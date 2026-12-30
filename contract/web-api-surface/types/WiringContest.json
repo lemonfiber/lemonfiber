@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "goes_on": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "now": {
       "type": [
         "anyOf(null,ref:WiringCandidate)"

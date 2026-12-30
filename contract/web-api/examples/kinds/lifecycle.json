@@ -6,39 +6,39 @@
     "condition": null,
     "installing": [
       {
-        "offer": "74002d11f8cb79884f64797f00a6b0f0-b59aad79-90bd3b5a-90bd3b5a-d202ef8d-90bd3b5a",
+        "offer": "74002d11f8cb79884f64797f00a6b0f0-b59aad79-78f4b0a5-90bd3b5a-d202ef8d-90bd3b5a",
         "plugin": "caddy"
       },
       {
-        "offer": "b1c55967804bdf6c10aa8d98398af35f-1e8dcd5a-90bd3b5a-829050d6-d202ef8d-90bd3b5a",
+        "offer": "b1c55967804bdf6c10aa8d98398af35f-1e8dcd5a-78f4b0a5-829050d6-d202ef8d-90bd3b5a",
         "plugin": "audiobookshelf"
       },
       {
-        "offer": "90308b4badc01ebbe30e5896e2a640bd-5a3fe540-90bd3b5a-499d55d2-d202ef8d-90bd3b5a",
+        "offer": "90308b4badc01ebbe30e5896e2a640bd-5a3fe540-78f4b0a5-499d55d2-d202ef8d-90bd3b5a",
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "763a9ac96cde9ddc736e2d99e812cf5f-5aa95d08-90bd3b5a-12ef0c0a-d202ef8d-90bd3b5a",
+        "offer": "763a9ac96cde9ddc736e2d99e812cf5f-5aa95d08-78f4b0a5-12ef0c0a-d202ef8d-90bd3b5a",
         "plugin": "decline"
       },
       {
-        "offer": "2ad2c22768c67d7d1eb016f36c4e522f-ca58b0a3-90bd3b5a-a50794fa-d202ef8d-90bd3b5a",
+        "offer": "2ad2c22768c67d7d1eb016f36c4e522f-ca58b0a3-78f4b0a5-a50794fa-d202ef8d-90bd3b5a",
         "plugin": "navidrome"
       },
       {
-        "offer": "6da3d9fa0ca51e801649b567cb9c7b89-8ad139bd-90bd3b5a-e9b37cae-d202ef8d-90bd3b5a",
+        "offer": "6da3d9fa0ca51e801649b567cb9c7b89-8ad139bd-78f4b0a5-e9b37cae-d202ef8d-90bd3b5a",
         "plugin": "door"
       },
       {
-        "offer": "b61a3a549cef9398d918eb374822d391-b8d8d888-90bd3b5a-f5713cff-d202ef8d-90bd3b5a",
+        "offer": "b61a3a549cef9398d918eb374822d391-b8d8d888-78f4b0a5-f5713cff-d202ef8d-90bd3b5a",
         "plugin": "request-gate"
       },
       {
-        "offer": "2e8ac24ed39e8cb2f07dd0a9dfeb5445-e9102281-90bd3b5a-f76e3866-d202ef8d-90bd3b5a",
+        "offer": "2e8ac24ed39e8cb2f07dd0a9dfeb5445-e9102281-78f4b0a5-f76e3866-d202ef8d-90bd3b5a",
         "plugin": "seerr"
       }
     ],
-    "offer": "1fa71099",
+    "offer": "d7d2e82d",
     "plan": {
       "dropped": [],
       "filtered": [],

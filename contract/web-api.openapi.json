@@ -23924,24 +23924,6 @@
         ],
         "type": "object"
       },
-      "SignedInApart": {
-        "description": "The two media servers of a household that watches through one and signs in through the\nother, by what people call them, each with its service beside it where both are called\nthe same.",
-        "properties": {
-          "signed_in": {
-            "description": "The one it signs in through.",
-            "type": "string"
-          },
-          "watched": {
-            "description": "The one it watches through.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "watched",
-          "signed_in"
-        ],
-        "type": "object"
-      },
       "SignedOut": {
         "description": "What signing out came to.",
         "properties": {
@@ -25646,17 +25628,6 @@
               "$ref": "#/components/schemas/Along"
             },
             "type": "array"
-          },
-          "apart": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SignedInApart"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The two media servers the household watches and signs in through once it is made,\nwhere they are not one."
           },
           "asked_by": {
             "description": "Every service that asks for it, so the reach of the change is visible.",
@@ -30435,6 +30406,10 @@
             },
             "type": "array"
           },
+          "goes_on": {
+            "description": "Whether what fills it until then goes on as it was last told while nobody is chosen,\nand takes no change: a guard of the media server's streams does.",
+            "type": "boolean"
+          },
           "now": {
             "anyOf": [
               {
@@ -30451,6 +30426,7 @@
           "by",
           "capability",
           "claimants",
+          "goes_on",
           "candidates"
         ],
         "type": "object"

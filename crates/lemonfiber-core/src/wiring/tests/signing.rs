@@ -98,8 +98,8 @@ fn servers_left(
 }
 
 /// A household that watches from `watched` and signs in through `signed_in`.
-fn both_named(watched: &str, signed_in: &str) -> Option<(String, String)> {
-    Some((watched.to_owned(), signed_in.to_owned()))
+fn both_named(watched: &str, signed_in: &str) -> (String, String) {
+    (watched.to_owned(), signed_in.to_owned())
 }
 
 /// The adapter and the upstream of `id`.
@@ -174,7 +174,7 @@ fn signing_in_through_another_server_stays_there_and_both_are_named() {
 
     assert_eq!(
         servers_left(manifest.as_ref(), &installed, made.as_ref()),
-        both_named("emby", "plex")
+        Some(both_named("emby", "plex"))
     );
     assert_eq!(
         made.map(|one| (one.along, one.setting)),
@@ -195,7 +195,7 @@ fn choosing_where_to_sign_in_alone_moves_nothing_else_and_names_both() {
 
     assert_eq!(
         servers_left(manifest.as_ref(), &installed, made.as_ref()),
-        both_named("jellyfin", "emby")
+        Some(both_named("jellyfin", "emby"))
     );
     assert_eq!(
         made.map(|one| (one.along, one.setting, one.stops)),
@@ -232,7 +232,7 @@ fn a_server_nobody_signs_in_through_takes_nothing_along() {
 
     assert_eq!(
         servers_left(manifest.as_ref(), &installed, made.as_ref()),
-        both_named("emby", "jellyfin")
+        Some(both_named("emby", "jellyfin"))
     );
     assert_eq!(
         made.map(|one| (one.along, one.stops)),

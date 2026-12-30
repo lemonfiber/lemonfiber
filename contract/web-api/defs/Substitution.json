@@ -10,17 +10,6 @@
         "$ref": "Along.json"
       }
     },
-    "apart": {
-      "description": "The two media servers the household watches and signs in through once it is made,\nwhere they are not one.",
-      "anyOf": [
-        {
-          "$ref": "SignedInApart.json"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "asked_by": {
       "description": "Every service that asks for it, so the reach of the change is visible.",
       "type": "array",
