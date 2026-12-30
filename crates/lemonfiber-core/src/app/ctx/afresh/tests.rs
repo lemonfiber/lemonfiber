@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
@@ -10,6 +11,23 @@ use crate::config::paths::{Paths, SECRETS, SETTINGS};
 use crate::config::{Surroundings, DATA_ROOT_KEY, OFFLINE_KEY};
 use crate::error::codes::config::CONFIG_UNREADABLE;
 use crate::test_support::a_context;
+
+impl Ctx {
+    /// Settings no reading of this run's gets past, until what this answers with is dropped.
+    pub(crate) fn unanswered(&self) -> Sender<()> {
+        let around = self.around.clone();
+        let (until, dropped) = channel::<()>();
+        let (taken, begun) = channel();
+        std::thread::spawn(move || {
+            let found = around.as_ref().map(|around| around.found.lock());
+            let _ = taken.send(());
+            let _ = dropped.recv();
+            drop(found);
+        });
+        let _ = begun.recv();
+        until
+    }
+}
 
 /// A run started on a machine nobody has set up, and where it keeps its files.
 fn unset(named: &str) -> (Scratch, Paths, Ctx) {

@@ -126,7 +126,7 @@ fn a_reading_of_a_reset_names_what_a_yes_stops_and_writes_and_offers_it_only_the
         !text.contains("--offer") && !text.contains("would"),
         "{text}"
     );
-    assert!(text.contains("Wrote the secrets file"), "{text}");
+    assert!(text.contains("Wrote /srv/secrets/answering.env"), "{text}");
 
     let unput = ResetReport {
         not_put_back: vec![wiring(

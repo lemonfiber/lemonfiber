@@ -100,7 +100,7 @@ fn untold(connection: String) -> crate::seed::Wiring {
         connection,
         crate::seed::State::Failed {
             detail: "the record of what lemonfiber last wrote is there and could not be read, so \
-                     nothing tells an edit from lemonfiber's own value; `lemonfiber adopt` takes \
+                     nothing tells an edit from lemonfiber's own value: lemonfiber adopt takes \
                      what stands as the record"
                 .to_owned(),
         },

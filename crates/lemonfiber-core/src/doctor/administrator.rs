@@ -229,11 +229,12 @@ fn refused(administrator: &Administrator) -> Problem {
     let Administrator { name, setting, .. } = administrator;
     let account = crate::config::MEDIA_SERVER_ADMIN_USER;
     let by_hand = Remedy::new(format!(
-        "Set a new password for {account} in {name} itself, record it here, and let \
-         lemonfiber hand it on"
+        "Set a new password for {account} in {name} itself, record it here, and run lemonfiber \
+         seed, which hands it on"
     ))
     .with_detail(format!(
-        "lemonfiber config set {setting} <password>, then lemonfiber seed"
+        "lemonfiber config set {} <password>",
+        crate::shell::word(setting)
     ));
     let raised = |first| {
         Problem::new(

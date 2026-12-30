@@ -58,14 +58,13 @@ async fn a_zone_the_database_does_not_name_is_refused() {
 /// The embedded stack declares the names something it runs reads, and none of the keys
 /// its plugins now mint; a stack on disk declares what its own file does, and one with no
 /// such file declares nothing.
-#[tokio::test]
-async fn the_embedded_stack_declares_what_it_reads_and_one_on_disk_its_own_file() {
+#[test]
+fn the_embedded_stack_declares_what_it_reads_and_one_on_disk_its_own_file() {
     for embedded in [
-        declared(crate::stack::Source::Embedded(&crate::stack::BUNDLED)).await,
+        declared(crate::stack::Source::Embedded(&crate::stack::BUNDLED)),
         declared(crate::stack::Source::Embedded(
             &crate::test_support::STACKLET,
-        ))
-        .await,
+        )),
     ] {
         for key in [
             "DATA_ROOT",
@@ -86,10 +85,10 @@ async fn the_embedded_stack_declares_what_it_reads_and_one_on_disk_its_own_file(
     let _ = std::fs::write(dir.join(".env.example"), "# ours\nOURS=1\n");
     let external = dir.leaked();
     assert_eq!(
-        declared(crate::stack::Source::External(external)).await,
+        declared(crate::stack::Source::External(external)),
         vec!["OURS"]
     );
-    assert!(declared(crate::test_support::nowhere()).await.is_empty());
+    assert!(declared(crate::test_support::nowhere()).is_empty());
 }
 
 /// The user and group the services run as are numbers, and never root's.

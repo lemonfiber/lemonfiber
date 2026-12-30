@@ -175,27 +175,34 @@ async fn a_journal_that_cannot_be_written_ends_no_stop() {
     assert_eq!(report, Some((true, vec!["jellyfin".to_owned()])));
 }
 
-/// Settings that answer nobody who reads them.
-#[cfg(unix)]
-fn never_answering(env: &Path) {
-    let made = std::process::Command::new("mkfifo").arg(env).status();
-    assert!(made.is_ok_and(|status| status.success()));
-}
-
 /// Settings on a drive that answers nothing hold up neither the guarding nor the stop.
-#[cfg(unix)]
 #[tokio::test]
 async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() {
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
     ctx.seams.engine = Arc::new(super::nothing_running());
-    let (held, ctx) = rereading(ctx, "watch-never-answers", never_answering);
-    let env = kept(&held).env_file();
+    let (_held, ctx) = rereading(ctx, "watch-never-answers", mine);
+    let unanswered = ctx.unanswered();
 
     let limit = Duration::from_secs(30);
     let report = tokio::time::timeout(limit, guarding(&ctx, &pulled())).await;
 
-    let answering = std::fs::OpenOptions::new().write(true).open(&env);
-    assert!(std::fs::remove_file(&env).is_ok());
-    drop(answering);
+    drop(unanswered);
     assert_eq!(report.ok().flatten().map(|one| one.stopped), Some(true));
+}
+
+/// A pipe where the settings were is refused at once, and holds up neither.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_pipe_in_place_of_the_settings_holds_up_neither_the_guarding_nor_the_stop() {
+    let mut ctx = watching(Ok(spoke("")), Some("/data"));
+    ctx.seams.engine = Arc::new(super::nothing_running());
+    let (_held, ctx) = rereading(ctx, "watch-piped", |env| {
+        let made = std::process::Command::new("mkfifo").arg(env).status();
+        assert!(made.is_ok_and(|status| status.success()));
+    });
+
+    assert!(ctx.at_a_wake().await.is_err());
+    let report = guarding(&ctx, &pulled()).await;
+
+    assert_eq!(report.map(|one| one.stopped), Some(true));
 }

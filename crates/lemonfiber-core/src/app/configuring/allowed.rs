@@ -25,7 +25,7 @@ pub(super) async fn refusal(ctx: &Ctx, held: &EnvFile, key: &str, value: &str) -
     if key == OVERLAY_KEY {
         return Some(retired(ctx));
     }
-    if !known(ctx, held, key).await {
+    if !known(ctx, held, key) {
         return Some(format!(
             "neither lemonfiber nor the stack reads a setting called {key}, so it is not written"
         ));
@@ -50,7 +50,7 @@ pub(super) async fn refusal(ctx: &Ctx, held: &EnvFile, key: &str, value: &str) -
 /// credential also where only its replacement is held.
 ///
 /// The stack's declaration is read only where none of the others answers.
-async fn known(ctx: &Ctx, held: &EnvFile, key: &str) -> bool {
+fn known(ctx: &Ctx, held: &EnvFile, key: &str) -> bool {
     SETTINGS.contains(&key)
         || held.get(key).is_some()
         || [
@@ -60,12 +60,12 @@ async fn known(ctx: &Ctx, held: &EnvFile, key: &str) -> bool {
         .iter()
         .filter_map(|key| crate::settings::legacy::held_as(key))
         .any(|name| crate::app::targets::stored_secret(ctx, &name).is_some())
-        || declared(ctx.stack).await.iter().any(|one| one == key)
+        || declared(ctx.stack).iter().any(|one| one == key)
 }
 
 /// Every setting the stack declares it reads: the embedded stack's are the names
 /// something it runs reads, and a stack on disk declares its own in its `.env.example`.
-async fn declared(stack: Source) -> Vec<String> {
+fn declared(stack: Source) -> Vec<String> {
     let path = match stack {
         Source::Embedded(_) => {
             return crate::settings::read_by_the_stack()

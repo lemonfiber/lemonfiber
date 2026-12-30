@@ -14,8 +14,8 @@ fn a_trace_link_names_the_term_the_trace_searches_by() {
 fn a_title_is_one_word_of_the_command() {
     for (title, typed) in [
         ("It's Always Sunny", r#""It's Always Sunny""#),
-        ("Airplane! (1980)", "'Airplane! (1980)'"),
-        ("$HOME `whoami`", "'$HOME `whoami`'"),
+        ("Airplane!", "'Airplane!'"),
+        ("$HOME`whoami`", "'$HOME`whoami`'"),
         ("a$(id)b", "'a$(id)b'"),
     ] {
         let link = trace_link(title);

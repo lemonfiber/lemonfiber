@@ -73,16 +73,18 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --workspace -- -D warnings
-      - name: What root writes in a directory of somebody else's is theirs
+      - name: What root writes and reads in a directory of somebody else's
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=LEMONFIBER_TESTED_BY_ROOT
           LEMONFIBER_TESTED_BY_ROOT: "1"
         run: |
           set -euo pipefail
-          cargo test -p lemonfiber-platform --lib --locked -- beneath::unix::owning beneath::unix::begun | tee "$RUNNER_TEMP/owning.txt"
+          cargo test -p lemonfiber-platform --lib --locked -- beneath::unix::owning beneath::unix::begun beneath::unix::reading | tee "$RUNNER_TEMP/owning.txt"
           grep -E '^test beneath::unix::owning::tests::a_directory_handed_to_a_service_and_all_written_into_it_after_are_the_services \.\.\. ok$' "$RUNNER_TEMP/owning.txt"
           grep -E '^test beneath::unix::begun::tests::what_root_writes_in_the_operators_directory_the_operator_reads_and_changes \.\.\. ok$' "$RUNNER_TEMP/owning.txt"
           grep -E '^test beneath::unix::begun::tests::root_is_led_nowhere_by_a_link_in_a_directory_of_somebody_elses \.\.\. ok$' "$RUNNER_TEMP/owning.txt"
+          grep -E '^test beneath::unix::reading::tests::root_reads_nothing_through_a_link_of_the_operators \.\.\. ok$' "$RUNNER_TEMP/owning.txt"
+          grep -E '^test beneath::unix::reading::tests::a_tree_being_copied_is_gone_through_by_its_handles \.\.\. ok$' "$RUNNER_TEMP/owning.txt"
       # The tests are not run here. `sonar` runs every one of them to measure coverage,
       # and these two jobs run at the same time — so a second execution shortened
       # nothing and cost a full codegen and link of around a hundred test binaries,

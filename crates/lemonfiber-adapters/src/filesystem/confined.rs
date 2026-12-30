@@ -118,9 +118,8 @@ enum Standing {
 /// Read `path`, a plain file beneath `within` no larger than [`READ_LIMIT`].
 pub(super) fn read(path: &Path, within: &Path) -> Beneath {
     let file = match fs::led(path) {
-        Ok(_) if led(path) => return Beneath::Escaped,
+        _ if led(path) => return Beneath::Escaped,
         Ok(file) => file,
-        Err(_) if led(path) => return Beneath::Escaped,
         Err(_) => return Beneath::Absent,
     };
     match standing(&file, path, within) {
