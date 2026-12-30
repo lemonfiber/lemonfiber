@@ -272,13 +272,26 @@ async fn moving(
     let held = renewal.carried_out(ctx).await?.installing(installed);
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
+    brought_up(ctx, forms, (&manifest, &addressed, &held), &started, report).await
+}
+
+/// What `report` says once the start of a switch to `forms` came to `started`: each service
+/// of `addressed` waited for where it went through, those of `held` judged as they stood
+/// before it.
+async fn brought_up(
+    ctx: &Ctx,
+    forms: &[String],
+    (manifest, addressed, held): (&Manifest, &[String], &super::recreated::Containers),
+    started: &crate::ports::process::Output,
+    mut report: LifecycleReport,
+) -> Result<LifecycleReport, Box<Problem>> {
     report.status = started.status;
-    report.compose_said = super::failing::said(ctx, &started);
+    report.compose_said = super::failing::said(ctx, started);
     crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
     crate::app::scheduled::started(ctx, &Action::Up, &report);
-    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, manifest).await;
     if !started.succeeded() {
-        report.first = super::first::started(ctx, &held, &addressed).await;
+        report.first = super::first::started(ctx, held, addressed).await;
         return Ok(report);
     }
 
@@ -286,13 +299,7 @@ async fn moving(
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    settled_into(
-        ctx,
-        &manifest,
-        &mut report,
-        (&Action::Up, &addressed, &held),
-    )
-    .await?;
+    settled_into(ctx, manifest, &mut report, (&Action::Up, addressed, held)).await?;
     Ok(report)
 }
 
