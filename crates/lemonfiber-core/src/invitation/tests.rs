@@ -271,22 +271,49 @@ fn an_offer_still_out_past_its_end_is_one_nobody_was_seen_to_take_up() {
     );
 }
 
-/// An account that was being made when a run was cut off is an offer that is unfinished once the
-/// media server holds it, whatever case its name is in, and one it holds none for is waited for.
+/// An account by the name of one that was being made when a run was cut off is no offer, whatever
+/// case its name is in: nothing of it runs out, however long ago that was.
 #[test]
-fn an_account_being_made_when_a_run_was_cut_off_is_found_again() {
-    let began = on("2026-08-01T09:00:00Z");
+fn an_account_by_the_name_of_one_being_made_is_no_offer() {
     let mut offers = Offers::default();
+    let began = on("2026-08-01T09:00:00Z");
     offers.making.insert("ana".to_owned(), began);
-    offers.making.insert("bo".to_owned(), began);
 
-    let found = offers.found_made(&[member("1", "Ana", false), member("2", "cy", false)]);
+    assert!(offers.cut_off(&member("1", "Ana", false)));
+    assert!(!offers.cut_off(&member("2", "bo", false)));
+    assert!(offers.is_empty());
 
-    assert_eq!(found.keys().collect::<Vec<_>>(), ["1"]);
-    assert!(found
-        .get("1")
-        .is_some_and(|one| one.unfinished && one.offered == began && one.claim.is_none()));
-    assert_eq!(found.making.keys().collect::<Vec<_>>(), ["bo"]);
+    let mut used = member("1", "Ana", false);
+    used.last_seen = Some(began);
+    assert!(!offers.cut_off(&used));
+    offers.insert("1".to_owned(), Offer::begun(began));
+    assert!(!offers.cut_off(&member("1", "Ana", false)));
+}
+
+/// The note that an account was being made is kept while the media server may still make it, and
+/// while it holds one by that name nobody has been in.
+#[test]
+fn what_was_being_made_is_forgotten_once_nothing_is_left_to_tell() {
+    let began = on("2026-08-01T09:00:00Z");
+    let mut used = member("3", "cy", true);
+    used.last_signed_in = Some(began);
+    let household = [member("1", "Ana", false), used];
+    let kept = |seconds: u64| {
+        let mut offers = Offers::default();
+        for name in ["ana", "bo", "cy"] {
+            offers.making.insert(name.to_owned(), began);
+        }
+        let seen = offers.clone();
+        let seen = Seen {
+            household: &household,
+            offers: &seen,
+        };
+        closed(&mut offers, &seen, began.later(seconds));
+        offers.making.into_keys().collect::<Vec<_>>()
+    };
+
+    assert_eq!(kept(60), ["ana", "bo", "cy"]);
+    assert_eq!(kept(3600), ["ana"]);
 }
 
 /// A record in another format is refused, never read as one that holds nothing.

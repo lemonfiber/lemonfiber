@@ -2,6 +2,7 @@
 
 use lemonfiber_contract::wire::{Kind, Refusal, PROBLEM};
 use lemonfiber_fixtures::heard::Heard;
+use lemonfiber_fixtures::passwords::{a_password, another_password};
 
 use super::super::returned;
 use super::*;
@@ -12,10 +13,14 @@ use crate::repair::Attempt;
 use crate::test_support::media;
 
 /// The password in force, unlike any word a sentence holds.
-const HELD: &str = "hold-4417-in-force";
+fn held() -> String {
+    a_password()
+}
 
 /// The one before it.
-const EARLIER: &str = "prior-9023-replaced";
+fn earlier() -> String {
+    another_password()
+}
 
 /// What a sign-in the server takes answers.
 fn signed() -> Answer {
@@ -62,7 +67,7 @@ impl Default for Answers {
     }
 }
 
-/// A machine whose media server's administrator's password [`HELD`] replaced [`EARLIER`].
+/// A machine whose media server's administrator's password [`held`] replaced [`earlier`].
 struct Machine {
     ctx: Ctx,
     server: MediaServer,
@@ -73,14 +78,14 @@ struct Machine {
 
 impl Machine {
     fn answering(name: &str, answers: Answers) -> Self {
-        Self::holding(name, Some(EARLIER), answers)
+        Self::holding(name, Some(&earlier()), answers)
     }
 
-    /// The same machine, [`HELD`] having replaced `earlier` where there was one.
+    /// The same machine, [`held`] having replaced `earlier` where there was one.
     fn holding(name: &str, earlier: Option<&str>, answers: Answers) -> Self {
         let (ctx, server, project, _) = left_part_way(name, earlier, Vec::new());
         forgotten(&ctx, &server.setting);
-        let _ = record_secret(&ctx, &server.setting, HELD, OPERATION);
+        let _ = record_secret(&ctx, &server.setting, &held(), OPERATION);
         let asked = asking(answers);
         let heard = Arc::new(Heard::default());
         let ctx = ctx.with_http(asked.clone()).with_narrator(heard.clone());
@@ -129,13 +134,21 @@ impl Machine {
         read.get(UPSTREAM_PASSWORD).cloned()
     }
 
-    /// What the store holds beside the password in force, which is still [`HELD`].
+    /// Whether that is the password in force.
+    fn is_handed(&self) -> bool {
+        self.handed().is_some_and(|handed| handed == held())
+    }
+
+    /// What the store holds beside the password in force, which is still [`held`].
     fn kept(&self) -> Option<String> {
-        assert_eq!(
-            recorded_secret(&self.ctx, &self.server.setting).as_deref(),
-            Some(HELD)
-        );
+        let in_force = recorded_secret(&self.ctx, &self.server.setting);
+        assert!(in_force.is_some_and(|in_force| in_force == held()));
         replaced_secret(&self.ctx, &self.server.setting)
+    }
+
+    /// Whether that is the [`earlier`] password.
+    fn keeps_the_earlier(&self) -> bool {
+        self.kept().is_some_and(|kept| kept == earlier())
     }
 
     /// Whether either password is in `said`, in anything narrated or in the record of changes.
@@ -147,7 +160,7 @@ impl Machine {
             .unwrap_or_default();
         assert!(!journal.is_empty(), "every recording is journalled");
         let everything = format!("{said}\n{}\n{journal}", self.heard.said().join("\n"));
-        everything.contains(HELD) || everything.contains(EARLIER)
+        everything.contains(&held()) || everything.contains(&earlier())
     }
 
     /// The doctor's check, asked by somebody, its server reached as any command does.
@@ -187,9 +200,9 @@ async fn the_password_in_force_is_set_again_where_the_server_takes_the_one_befor
     let came = returned(&machine.ctx, &machine.server).await;
 
     assert_eq!(came, Ok(()));
-    assert_eq!(machine.kept().as_deref(), Some(EARLIER));
-    assert_eq!(machine.handed().as_deref(), Some(HELD));
-    assert_eq!(machine.put_in_force(), vec![HELD]);
+    assert!(machine.keeps_the_earlier());
+    assert!(machine.is_handed());
+    assert!(machine.put_in_force().iter().eq([&held()]));
     assert_eq!(machine.asked_for("whoever"), 4);
     assert_eq!(machine.asked_for("standing"), 1);
     assert!(!last_refused(&machine.ctx, &machine.server.setting));
@@ -230,7 +243,7 @@ async fn it_is_done_only_once_the_earlier_one_is_refused_and_the_one_in_force_ta
         let said = came.err().unwrap_or_default();
         assert!(said.contains(says), "{name}: {said}");
         assert!(!machine.is_told(&said), "{name}");
-        assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
         assert!(
             last_refused(&machine.ctx, &machine.server.setting),
             "{name}"
@@ -276,7 +289,7 @@ async fn a_sign_in_the_server_did_not_end_is_said() {
         let said = came.err().unwrap_or_default();
         assert!(said.contains(says), "{name}: {said}");
         assert!(said.contains("refuses the one before it"), "{name}: {said}");
-        assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
     }
 }
 
@@ -286,7 +299,10 @@ async fn a_sign_in_the_server_did_not_end_is_said() {
 async fn a_run_cut_off_before_the_server_was_given_it_is_done_again() {
     let machine = Machine::answering("returned-cut-before", Answers::default());
     refused_now(&machine.ctx, &machine.server.setting);
-    assert_eq!(machine.server.hand_upstream(&machine.ctx, EARLIER), Ok(()));
+    assert_eq!(
+        machine.server.hand_upstream(&machine.ctx, &earlier()),
+        Ok(())
+    );
 
     let found = machine.check().await.run().await;
 
@@ -296,8 +312,8 @@ async fn a_run_cut_off_before_the_server_was_given_it_is_done_again() {
     );
     let machine = machine.next(Answers::default());
     assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
-    assert_eq!(machine.kept().as_deref(), Some(EARLIER));
-    assert_eq!(machine.handed().as_deref(), Some(HELD));
+    assert!(machine.keeps_the_earlier());
+    assert!(machine.is_handed());
 }
 
 /// Whether the next look at a run cut off once the server was given the password in force,
@@ -316,8 +332,8 @@ async fn finished_by_the_next(name: &str, holds: &str) -> bool {
     let came = returned(&machine.ctx, &machine.server).await;
 
     assert_eq!(came, Ok(()), "{name}");
-    assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
-    assert_eq!(machine.handed().as_deref(), Some(HELD), "{name}");
+    assert!(machine.keeps_the_earlier(), "{name}");
+    assert!(machine.is_handed(), "{name}");
     machine.put_in_force().is_empty() && !last_refused(&machine.ctx, &machine.server.setting)
 }
 
@@ -325,14 +341,14 @@ async fn finished_by_the_next(name: &str, holds: &str) -> bool {
 /// earlier one: the next hands the adapter the one in force and finishes it.
 #[tokio::test]
 async fn a_run_cut_off_before_the_adapter_was_handed_it_hands_it_over() {
-    assert!(finished_by_the_next("returned-cut-unhanded", EARLIER).await);
+    assert!(finished_by_the_next("returned-cut-unhanded", &earlier()).await);
 }
 
 /// **Cut off once the adapter was handed the one in force**, before anything was proven: the
 /// next proves it.
 #[tokio::test]
 async fn a_run_cut_off_once_the_adapter_was_handed_it_is_proven_by_the_next() {
-    assert!(finished_by_the_next("returned-cut-handed", HELD).await);
+    assert!(finished_by_the_next("returned-cut-handed", &held()).await);
 }
 
 /// **A server that fails as it is given the one in force**, whichever it then takes: what
@@ -347,7 +363,10 @@ async fn a_server_that_fails_as_it_is_given_it_is_finished_by_the_next() {
             1,
         ),
     ] {
-        let leaking = Refusal::new(Kind::Refused, format!("{EARLIER} to {HELD} was cut off"));
+        let leaking = Refusal::new(
+            Kind::Refused,
+            format!("{} to {} was cut off", earlier(), held()),
+        );
         let leaking = Answer::served(
             Kind::Refused.status(),
             PROBLEM,
@@ -362,10 +381,10 @@ async fn a_server_that_fails_as_it_is_given_it_is_finished_by_the_next() {
         );
         let came = returned(&machine.ctx, &machine.server).await;
         let said = came.err().unwrap_or_default();
-        assert!(said.contains("running this again"), "{name}: {said}");
-        assert!(!machine.is_told(&said), "{name}: {said}");
-        assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
-        assert_eq!(machine.handed().as_deref(), Some(HELD), "{name}");
+        assert!(said.contains("running this again"), "{name}");
+        assert!(!machine.is_told(&said), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
+        assert!(machine.is_handed(), "{name}");
 
         let machine = machine.next(Answers {
             signs_in: next,
@@ -374,8 +393,8 @@ async fn a_server_that_fails_as_it_is_given_it_is_finished_by_the_next() {
 
         assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
         assert_eq!(machine.asked_for("replace_admin_password"), sets, "{name}");
-        assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
-        assert_eq!(machine.handed().as_deref(), Some(HELD), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
+        assert!(machine.is_handed(), "{name}");
     }
 }
 
@@ -395,7 +414,7 @@ async fn a_server_that_does_not_say_is_asked_once_more_after_a_while() {
     assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
 
     assert!(began.elapsed() >= std::time::Duration::from_secs(60));
-    assert_eq!(machine.kept().as_deref(), Some(EARLIER));
+    assert!(machine.keeps_the_earlier());
     assert!(!machine.is_told(""));
 }
 
@@ -430,7 +449,7 @@ async fn a_server_that_takes_neither_or_does_not_say_is_left_as_it_is() {
         );
         assert_eq!(machine.asked_for("whoever"), asks, "{name}");
         assert_eq!(machine.asked_for("replace_admin_password"), 0, "{name}");
-        assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
         assert_eq!(machine.handed(), None, "{name}");
     }
 }
@@ -520,8 +539,8 @@ async fn older_data_brought_back_again_is_set_right_again() {
             Ok(()),
             "{time}"
         );
-        assert_eq!(machine.kept().as_deref(), Some(EARLIER), "{time}");
-        assert_eq!(machine.handed().as_deref(), Some(HELD), "{time}");
+        assert!(machine.keeps_the_earlier(), "{time}");
+        assert!(machine.is_handed(), "{time}");
         assert_eq!(machine.asked_for("replace_admin_password"), 1, "{time}");
         machine = machine.next(Answers::default());
     }
@@ -567,7 +586,7 @@ async fn the_doctor_offers_to_set_the_password_held_again_and_does() {
         unreachable!("the check mends");
     };
     assert_eq!(mender.mend(repair).await, Attempt::carried());
-    assert_eq!(machine.kept().as_deref(), Some(EARLIER));
+    assert!(machine.keeps_the_earlier());
     let passes = check.run().await;
     assert!(
         matches!(passes.as_slice(), [one] if matches!(one.verdict, Verdict::Pass { .. })),

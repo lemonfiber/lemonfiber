@@ -1,7 +1,7 @@
 //! What keeps an account from being offered with a personal link, each with nothing left behind
 //! that somebody could get in with and a refusal that says what to do.
 
-use lemonfiber_core::app::{Command, Outcome, Reissuing};
+use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome, Reissuing};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{Invitation, WayIn};
 use lemonfiber_core::ports::docker::Lifecycle;
@@ -160,43 +160,17 @@ async fn a_reset_lifts_the_hold_on_the_account() {
     assert_eq!(home.asked("reset"), ["9"]);
 }
 
-/// An account that was being made when a run was cut off is found the next time anybody is
-/// offered a way in, and put on record as an offer. One the media server does not hold stays on
-/// record as being made, since it may be about to make it.
+/// An account by the name of one whose making was cut off may be one somebody made by hand. Long
+/// after an invitation runs out it is listed as not known, and reading the household or inviting
+/// somebody else takes nothing back, switches nothing off and writes no offer of it.
 #[tokio::test]
-async fn an_account_whose_making_was_cut_off_is_put_on_record() {
-    let members = [
-        media::member("9", "ana", true),
-        media::member("7", "bo", true),
-    ];
-    for (tag, name, found) in [
-        ("cut-off-made", "ana", true),
-        ("cut-off-unmade", "cy", false),
-    ] {
-        let home = Home::of(tag, Lifecycle::Running, Vec::new(), &members);
-        let began = moment(-HOUR);
-        let held = serde_json::json!({ "format": 2, "offers": {}, "making": { name: began } });
-        home.offers(&held.to_string());
-
-        let bo = Reissuing::at_the_terminal("bo".to_owned());
-        assert!(home.run(Command::Reissue(bo)).await.is_ok(), "{tag}");
-
-        assert_eq!(home.offered(), found, "{tag}");
-        let kept = std::fs::read_to_string(home.env.with_file_name("invitations.json"));
-        assert_eq!(
-            kept.is_ok_and(|kept| kept.contains("making")),
-            !found,
-            "{tag}"
-        );
-    }
-}
-
-/// An account whose making was cut off is listed as one with no link, and as nobody's own: nobody
-/// was told the password it holds.
-#[tokio::test]
-async fn an_account_whose_making_was_cut_off_is_listed_as_nobodys_own() {
-    let home = Home::new("cut-off-listed", Lifecycle::Running, Vec::new());
-    let making = serde_json::json!({ "ana": moment(-HOUR) });
+async fn an_account_by_the_name_of_one_cut_off_is_named_and_never_acted_on() {
+    let by_hand = [Member {
+        last_seen: None,
+        ..media::member("9", "Ana", true)
+    }];
+    let home = Home::of("cut-off-by-hand", Lifecycle::Running, Vec::new(), &by_hand);
+    let making = serde_json::json!({ "ana": moment(-90 * 24 * HOUR) });
     let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
     home.offers(&held.to_string());
 
@@ -209,10 +183,102 @@ async fn an_account_whose_making_was_cut_off_is_listed_as_nobodys_own() {
     let entry = entry.unwrap_or_default();
     assert_eq!(
         (entry.way_in, entry.link_until),
-        (Some(WayIn::Invited), None)
+        (Some(WayIn::NotKnown), None)
     );
     let said = entry.way_said.unwrap_or_default();
-    assert!(said.contains("lemonfiber reissue ana gives one"), "{said}");
+    assert!(said.contains("lemonfiber reissue Ana"), "{said}");
+    let bo = home
+        .run(Command::Invite(Inviting {
+            name: "bo".to_owned(),
+            allowance: Allowance::default(),
+            confirm: true,
+            with_code: false,
+        }))
+        .await;
+    assert!(
+        matches!(&bo, Ok(Outcome::Invitation(made)) if made.withdrawn.is_empty() && made.suspended.is_empty()),
+        "{bo:?}"
+    );
+    assert_eq!((times(&home, "withdraw"), times(&home, "suspend")), (0, 0));
+}
+
+/// Every operation of the media server's contracts that changes something: each that answers
+/// nothing, and the one that makes an account.
+fn changing() -> Vec<String> {
+    let nothing = serde_json::json!("null");
+    lemonfiber_contract::capabilities::all()
+        .into_iter()
+        .filter(|held| ["identity.source", "media.serve"].contains(&held.name))
+        .flat_map(|held| held.operations)
+        .filter(|one| one.name == "invite" || one.answered.get("type") == Some(&nothing))
+        .map(|one| one.path())
+        .collect()
+}
+
+/// Reading the household once an invitation would have run out asks the media server to change
+/// nothing about an account somebody made by hand under the name left in the note, whether or not
+/// anybody was ever in it.
+#[tokio::test]
+async fn reading_the_household_changes_nothing_of_an_account_made_by_hand() {
+    let changing = changing();
+    for operation in [
+        "invite",
+        "withdraw",
+        "suspend",
+        "reset",
+        "claimable",
+        "allow",
+    ] {
+        let named = changing
+            .iter()
+            .any(|path| path.ends_with(&format!("/{operation}")));
+        assert!(named, "{operation}: {changing:?}");
+    }
+    for seen in [None, media::member("9", "ana", true).last_seen] {
+        let by_hand = [Member {
+            last_seen: seen,
+            ..media::member("9", "ana", true)
+        }];
+        let tag = format!("by-hand-read-{}", seen.is_some());
+        let home = Home::of(&tag, Lifecycle::Running, Vec::new(), &by_hand);
+        let making = serde_json::json!({ "ana": moment(-49 * HOUR) });
+        let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
+        home.offers(&held.to_string());
+
+        let listed = home.run(Command::Household { member: None }).await;
+
+        assert!(listed.is_ok(), "{listed:?}");
+        assert!(times(&home, "household") > 0);
+        let asked: Vec<String> = home
+            .http
+            .requests()
+            .into_iter()
+            .map(|request| request.url)
+            .filter(|url| changing.iter().any(|path| url.ends_with(path)))
+            .collect();
+        assert!(asked.is_empty(), "{asked:?}");
+        assert!(!home.offered());
+    }
+}
+
+/// Inviting somebody by that name gives the account no new password: it is refused, with the
+/// command that does, and that command puts the account on record as offered.
+#[tokio::test]
+async fn an_account_by_the_name_of_one_cut_off_is_given_a_way_in_only_by_a_reissue() {
+    let never_in = [Member {
+        last_seen: None,
+        ..media::member("9", "ana", true)
+    }];
+    let home = Home::of("cut-off-again", Lifecycle::Running, Vec::new(), &never_in);
+    let making = serde_json::json!({ "ana": moment(-HOUR) });
+    let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
+    home.offers(&held.to_string());
+
+    assert_eq!(code(home.invite().await), "INVITE-17");
+    assert_eq!(times(&home, "reset"), 0);
+    assert!(!home.offered());
+
+    assert!(home.reset(false, false).await.is_ok());
     assert!(home.offered());
 }
 
@@ -303,20 +369,6 @@ async fn a_reset_that_cannot_be_written_down_replaces_no_password() {
         assert!(refused.is_err(), "{tag}");
         assert_eq!(times(&home, "reset"), 0, "{tag}");
     }
-}
-
-/// Where an account whose making was cut off cannot be put on record, nobody is offered a way in.
-#[tokio::test]
-async fn a_making_that_cannot_be_put_on_record_offers_nobody_anything() {
-    let home = Home::new("cut-off-unwritten", Lifecycle::Running, Vec::new());
-    let making = serde_json::json!({ "ana": moment(-HOUR) });
-    let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
-    home.offers(&held.to_string());
-    let home = home.never_writing("invitations.json");
-
-    assert!(home.reset(false, false).await.is_err());
-
-    assert_eq!(times(&home, "reset"), 0);
 }
 
 /// An account the media server refused to make, and does not hold, is off the record again.

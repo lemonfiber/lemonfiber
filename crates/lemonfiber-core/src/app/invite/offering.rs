@@ -73,7 +73,7 @@ pub(super) fn as_it_was(ctx: &Ctx, member: &Member, before: Option<&Offer>) {
 /// Write down that an account called `name` is about to be made, or that it is not any more.
 ///
 /// Before the call that makes it: where the answer to that never comes, the account may be
-/// there all the same, and this is what finds it again.
+/// there all the same, and this is what has the operator told of it.
 ///
 /// # Errors
 ///

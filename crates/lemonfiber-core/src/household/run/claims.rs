@@ -106,6 +106,7 @@ pub(crate) fn entry(
         Stand::Out => invited(account, offer, now),
         Stand::Code => coded(account, offer, now),
         Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
+        Stand::Unsure if offer.is_none() => nobodys_yet(account),
         Stand::Unsure => untold(),
         Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
@@ -245,6 +246,17 @@ fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
 /// not known. The account holds one either way.
 fn untold() -> Told {
     let said = "whether somebody chose a password with their invitation is not known".to_owned();
+    Told::plain(WayIn::NotKnown, said)
+}
+
+/// What is said of an account by the name of one that was being made when a run was cut off.
+fn nobodys_yet(account: &Member) -> Told {
+    let said = format!(
+        "an invitation by this name was cut off while its account was being made, so whether this \
+         is that account, whose password nobody was told, or somebody's own is not known; \
+         lemonfiber leaves it as it is, and {} gives its person a way in",
+        crate::commands::reissue(&account.name)
+    );
     Told::plain(WayIn::NotKnown, said)
 }
 

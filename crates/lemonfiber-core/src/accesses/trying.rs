@@ -42,7 +42,7 @@ async fn tried(ctx: &Ctx) {
         return;
     };
     let read = server.household().await.map(|accounts| {
-        let offers = invitation::on_record_beside(ctx, &accounts);
+        let offers = invitation::on_record(ctx);
         (offers, accounts)
     });
     let Ok((Ok(offers), accounts)) = read else {

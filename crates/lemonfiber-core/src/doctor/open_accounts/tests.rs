@@ -151,9 +151,10 @@ async fn an_invited_account_of_which_it_is_not_known_is_not_sent_to_a_try() {
     assert!(!words.contains("--only services"), "{words}");
 }
 
-/// An account whose making was cut off is one nobody holds, and none anybody has to look at.
+/// An account by the name of one whose making was cut off is named with what settles whose it is,
+/// and nothing of it is written down.
 #[tokio::test]
-async fn an_account_whose_making_was_cut_off_is_not_one_nobody_knows_of() {
+async fn an_account_by_the_name_of_one_cut_off_is_named_with_what_settles_it() {
     let ctx = machine("cut-off", Some(&[account("1", None)]));
     let mut offers = Offers::default();
     offers
@@ -163,7 +164,13 @@ async fn an_account_whose_making_was_cut_off_is_not_one_nobody_knows_of() {
 
     let said = said(&found(&ctx).await);
 
-    assert_eq!(said, [(CHECK.to_owned(), "pass".to_owned())]);
+    let [(check, words)] = said.as_slice() else {
+        unreachable!("it is said once: {said:?}")
+    };
+    assert_eq!(check, CHECK);
+    assert!(words.starts_with("unknown"), "{words}");
+    assert!(words.contains("lemonfiber reissue somebody-1"), "{words}");
+    assert!(crate::invitation::on_record(&ctx).is_ok_and(|kept| kept == offers));
 }
 
 /// A media server that does not answer, or a record that cannot be read, leaves it not known.
