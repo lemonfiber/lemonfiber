@@ -317,6 +317,8 @@ pub struct WizardReport {
     /// because whether to use it anyway is the operator's to decide once they have read
     /// this.
     pub storage: Option<StorageFinding>,
+    /// The disk the data location is on, where one was just given and at the review.
+    pub disk: Option<DataDisk>,
     /// What proving the credential just given came to, where one was given.
     ///
     /// Setup tests an indexer key and a Usenet login against their live services as
@@ -337,6 +339,40 @@ pub struct WizardReport {
     /// applied; on a rehearsal, how each stands beside the answer it was given. Empty for
     /// every other step.
     pub background: Vec<BackgroundJob>,
+}
+
+/// The disk setup's data location is on, read from its nearest parent that exists where it
+/// does not exist yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct DataDisk {
+    /// The data location, as it was given.
+    pub location: String,
+    /// Where that disk is mounted, or nothing where the disk could not be read.
+    pub mounted_at: Option<String>,
+    /// Whether it is the disk the system runs from.
+    pub system: bool,
+    /// How many bytes are free on it, or nothing where the disk could not be read.
+    pub available: Option<u64>,
+}
+
+impl DataDisk {
+    /// What setup says of it before its plan is agreed to.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let location = &self.location;
+        let (Some(mounted_at), Some(available)) = (&self.mounted_at, self.available) else {
+            return format!("The disk {location} is on could not be read.");
+        };
+        let free = crate::bytes::humanize(available);
+        if self.system {
+            format!(
+                "{location} is on the system disk, the one this computer runs from \
+                 ({mounted_at}), with {free} free."
+            )
+        } else {
+            format!("{location} is on the disk mounted at {mounted_at}, with {free} free.")
+        }
+    }
 }
 
 /// What testing a data location for hardlinks found.

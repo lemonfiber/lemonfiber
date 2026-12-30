@@ -422,3 +422,28 @@ fn a_link_at_the_staging_name_is_never_created_through() {
         "a dangling link made nothing where it pointed"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_disk_is_listed_as_every_path_names_it() {
+    assert_eq!(super::system_disk(), std::path::Path::new("/"));
+    let path = std::path::Path::new("/srv/media");
+    assert_eq!(super::as_listed(path), path);
+}
+
+/// A resolved path begins as no disk is listed; one on a share is left as it is.
+#[cfg(windows)]
+#[test]
+fn a_disk_is_listed_as_every_path_names_it() {
+    use std::path::Path;
+
+    assert_eq!(super::system_disk().components().count(), 2);
+    for (path, listed) in [
+        (r"\\?\D:\media\films", r"D:\media\films"),
+        (r"D:\media", r"D:\media"),
+        (r"\\server\share\media", r"\\server\share\media"),
+        (r"media", r"media"),
+    ] {
+        assert_eq!(super::as_listed(Path::new(path)), Path::new(listed));
+    }
+}

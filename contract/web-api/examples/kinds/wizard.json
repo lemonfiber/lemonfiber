@@ -4,6 +4,7 @@
     "asks": false,
     "at": "welcome",
     "background": [],
+    "disk": null,
     "guard": [
       {
         "asks": "choice",

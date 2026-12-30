@@ -4,6 +4,8 @@
 //! told from a default that moved. It is the only part of seeding that has to survive
 //! between runs.
 
+use std::path::PathBuf;
+
 use super::{Ctx, Path};
 use crate::config::store;
 
@@ -143,6 +145,21 @@ pub(super) async fn escalate_broken_roots(
                 "create the directory, or point the folder at a path under the data root"
                     .to_owned(),
             );
+        }
+    }
+}
+
+/// The host data root a pass makes folders beneath and checks them against; or none, and
+/// what the report says of it, where it is not there or lost the mount it was on, since a
+/// folder made then is made on the disk underneath.
+pub(super) async fn rooted(ctx: &Ctx) -> (Option<PathBuf>, Option<crate::seed::Wiring>) {
+    match crate::app::engine::grounded::once(ctx).await {
+        Ok(()) => (crate::app::targets::data_root(ctx), None),
+        Err(refused) => {
+            let detail = format!("no folder was made: {}", refused.summary);
+            let state = crate::seed::State::Failed { detail };
+            let folders = "the media folders beneath the data root".to_owned();
+            (None, Some(crate::seed::Wiring::settled(folders, state)))
         }
     }
 }

@@ -8,6 +8,7 @@
 mod answering;
 mod background;
 mod guarding;
+mod located;
 mod proving;
 
 pub use answering::{setup, SetupAction};

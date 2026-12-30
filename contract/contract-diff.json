@@ -60,6 +60,7 @@
       "CrossSeedReport",
       "CrossSeedState",
       "CuratorId",
+      "DataDisk",
       "DataLocation",
       "DeviceKeyAssertion",
       "DeviceKeyMetadata",

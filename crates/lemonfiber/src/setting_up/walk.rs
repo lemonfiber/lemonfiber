@@ -109,6 +109,7 @@ async fn walking(
         let asked = report.asks && report.unanswered.contains(&report.at);
         report = match report.at {
             Step::Review => {
+                located(ctx, &report).await;
                 if !prompt.confirm(&report.plan) {
                     return Ok(Walked::Abandoned);
                 }
@@ -166,11 +167,19 @@ fn vpn(prompt: &dyn Prompt, report: &WizardReport) -> Vpn {
     }
 }
 
+/// Say which disk the data location is on, where `report` holds it.
+async fn located(ctx: &Ctx, report: &WizardReport) {
+    if let Some(disk) = &report.disk {
+        ctx.narrator.say(&disk.said()).await;
+    }
+}
+
 /// A data location, kept once it links or once the operator accepts what its test found.
 async fn location(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, Ended> {
     loop {
         let chosen = prompt.data_location();
         let report = answer(ctx, Answer::DataLocation(chosen.clone())).await?;
+        located(ctx, &report).await;
         match &report.storage {
             Some(StorageFinding::Links { inferred_from }) => {
                 prompt.hardlinks(&chosen, inferred_from.as_deref());

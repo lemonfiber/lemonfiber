@@ -79,7 +79,7 @@ pub(crate) mod sourcing;
 mod withholding;
 
 use applications::{seed_applications, skipped};
-use baseline::{escalate_broken_roots, wanted_roots, DATA_ROOT, SCHEMA_VERSION_FIELD};
+use baseline::{escalate_broken_roots, rooted, wanted_roots, DATA_ROOT, SCHEMA_VERSION_FIELD};
 use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
 // Reached by reconfiguration as well as by seeding: what the curators that file media
 // are, and the record of what lemonfiber last wrote. One answer to each, rather than a
@@ -208,7 +208,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // The host data root, read once, so each curator's root folders can be checked
     // against the filesystem they file into and a folder pointing nowhere raised as a
     // warning.
-    let data_root = crate::app::targets::data_root(ctx);
+    let (data_root, away) = rooted(ctx).await;
+    wirings.extend(away);
     // The expected-state baseline — what seeding last wrote into each service — is
     // loaded so this pass records against what earlier ones set, and saved once at
     // the end. Unlike the per-connection journal, it persists across runs: it is the
