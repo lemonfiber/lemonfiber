@@ -79,10 +79,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        on: [ubuntu-latest, windows-2022]
-    runs-on: ${{ matrix.on }}
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
+      - if: runner.os == 'Windows'
+        run: |
+          git config --system core.longpaths true
+          git config --system core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
