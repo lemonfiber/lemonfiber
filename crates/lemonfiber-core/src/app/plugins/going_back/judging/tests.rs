@@ -1,8 +1,10 @@
 use super::super::refused::withdrawn_since;
-use super::{again, moved, sentence};
+use super::{again, leaving, moved, sentence};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::Grant;
+use crate::plugin::{Asking, Grant, Installed};
+use crate::test_support::{a_context, a_placed, an_installed};
+use crate::wiring::Chosen;
 
 /// A grant of `credential`, of the service of the same name.
 fn grant(credential: &str) -> Grant {
@@ -90,4 +92,55 @@ fn a_version_withdrawn_since_is_named_with_why() {
 fn a_reason_is_said_as_a_sentence() {
     assert_eq!(sentence("what runs"), "What runs");
     assert_eq!(sentence(""), "");
+}
+
+/// A plugin of one service, both called `name`, providing `provides`.
+fn brought(name: &str, provides: &[&str]) -> Installed {
+    let mut one = an_installed(name, vec![a_placed(name, provides, None)]);
+    one.provides = provides.iter().map(|&word| word.to_owned()).collect();
+    one
+}
+
+/// Each capability only the version taken off fills is said with every service that asks for
+/// it, lemonfiber among them where it does, and one nothing is known to ask for says so of
+/// whatever does.
+#[test]
+fn a_capability_nothing_fills_any_more_is_said_with_what_asks_for_it() {
+    let watched = lemonfiber_contract::capabilities::status::watch::CAPABILITY;
+    let now = brought("shelf", &[watched, "shelf.only", "shelf.kept"]);
+    let would = brought("shelf", &["shelf.kept"]);
+    let mut readers = [brought("reader", &[]), brought("another", &[])];
+    for placed in readers.iter_mut().flat_map(|one| &mut one.services) {
+        placed.asks = vec![Asking {
+            capability: watched.to_owned(),
+            each: false,
+            native: None,
+            files: None,
+            media_types: Vec::new(),
+        }];
+    }
+    let mut stack = a_context()
+        .build()
+        .stack
+        .manifest()
+        .unwrap_or_else(|why| unreachable!("the carried stack reads: {why}"));
+    stack.services.clear();
+    stack.wirings.clear();
+
+    let said = leaving((&now, &would), (&readers, &stack), &Chosen::default());
+
+    let about = |capability: &str| {
+        let mut said = said.iter();
+        let one = said.find(|one| one.target == capability);
+        one.map(|one| one.because.clone()).unwrap_or_default()
+    };
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        about(watched).ends_with("these go without it: another, lemonfiber, reader"),
+        "{said:?}"
+    );
+    assert!(
+        about("shelf.only").contains("whatever asks for it goes without"),
+        "{said:?}"
+    );
 }
