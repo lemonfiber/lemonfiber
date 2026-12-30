@@ -107,14 +107,16 @@ fn closed(ctx: &Ctx) -> bool {
 
 #[tokio::test]
 async fn a_request_service_opens_once_it_takes_lemonfibers_key_and_not_before() {
-    for (name, answers, opens) in [
-        ("taken", taken(), true),
-        ("refused", refused(), false),
-        ("silent", Answer::Silent, false),
-        ("erring", Answer::reply(500, ""), false),
+    let yes = || Answer::reply(200, "true");
+    for (name, owned, answers, opens) in [
+        ("taken", yes(), taken(), true),
+        ("nobodys", Answer::reply(200, "false"), taken(), false),
+        ("refused", yes(), refused(), false),
+        ("silent", yes(), Answer::Silent, false),
+        ("erring", yes(), Answer::reply(500, ""), false),
     ] {
         let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("opening-{name}"));
-        let ctx = running(&project, saying(Answer::reply(200, "true"), answers), false);
+        let ctx = running(&project, saying(owned, answers), false);
         assert!(closed(&ctx), "{name}: nothing is recorded of it");
         let (_, _, fillers) = crate::seed::run::managed(&ctx).unwrap_or_default();
         let mut baseline = Baseline::new();
