@@ -147,7 +147,7 @@ async fn given_up(ctx: &Ctx) -> Result<ConnectionReport, Code> {
 
 /// What `asked` answers, or the code it is refused with.
 pub(super) async fn told(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport, Code> {
-    owning(ctx, asked).await.map_err(|why| why.code)
+    Box::pin(owning(ctx, asked)).await.map_err(|why| why.code)
 }
 
 /// What offering the server answers, and the name the offer goes by.
