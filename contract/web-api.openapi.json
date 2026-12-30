@@ -4577,6 +4577,13 @@
             "$ref": "#/components/schemas/ConnectionStanding",
             "description": "How it stands."
           },
+          "starts_over": {
+            "description": "The request service that starts over, where one is offered that would: every request,\neverybody it knows and the settings made in it are forgotten.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unwired": {
             "description": "How many connections of the services beside it could not be made yet.",
             "format": "uint",
@@ -39685,6 +39692,14 @@
                     "description": "The address of a media server the operator runs themselves.",
                     "type": [
                       "string",
+                      "null"
+                    ]
+                  },
+                  "agree_start_over": {
+                    "default": null,
+                    "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs names one that does.",
+                    "type": [
+                      "boolean",
                       "null"
                     ]
                   },

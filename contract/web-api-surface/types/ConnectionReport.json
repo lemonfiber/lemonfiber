@@ -78,6 +78,12 @@
       ],
       "required": true
     },
+    "starts_over": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "unwired": {
       "type": [
         "integer/uint"

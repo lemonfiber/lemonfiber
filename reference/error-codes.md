@@ -184,6 +184,9 @@ that it is a fault of the stack.
 | `CONNECT-24` | `ENGINE_REFUSES` | error | 1 | 409 | 0.20.0 | Said where the engine will not set what the program in front of the server needs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONNECT-25` | `NOT_A_FOLDER` | error | 1 | 400 | 0.20.0 | Said where what was given is no path a server could know a folder under. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONNECT-26` | `FOLDER_NOT_SEEN` | warning | 1 | 500 | 0.20.0 | Raised where the operator's own server does not see a media folder of the stack. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-27` | `START_OVER_UNAGREED` | error | 1 | 409 | 0.20.0 | Said where the request service starts over and that was not agreed to. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-28` | `NOTHING_STARTS_OVER` | error | 1 | 400 | 0.20.0 | Said where a start over was agreed to and nothing starts over. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-29` | `NOT_STARTED_OVER` | error | 1 | 409 | 0.20.0 | Said where the request service could not be backed up, emptied or started again. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `CRED` — credentials a service refuses
 

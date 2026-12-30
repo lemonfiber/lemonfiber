@@ -104,6 +104,13 @@
       "description": "How it stands.",
       "$ref": "ConnectionStanding.json"
     },
+    "starts_over": {
+      "description": "The request service that starts over, where one is offered that would: every request,\neverybody it knows and the settings made in it are forgotten.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "unwired": {
       "description": "How many connections of the services beside it could not be made yet.",
       "type": "integer",
