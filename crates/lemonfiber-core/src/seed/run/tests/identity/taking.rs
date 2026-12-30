@@ -136,17 +136,18 @@ async fn a_password_the_media_server_was_not_seen_to_take_waits_and_is_given_aga
 async fn a_password_in_force_is_given_again_where_the_first_run_is_not_done() {
     let held = a_password();
     let machine = Machine::holding("in-force", Some(&held));
-    let kept = (Some(held.clone()), None);
+    let keeps_it_alone =
+        |machine: &Machine| matches!(machine.kept(), (Some(kept), None) if kept == held);
 
     machine.wires().await;
 
-    assert!(machine.kept() == kept);
+    assert!(keeps_it_alone(&machine));
     assert!(machine.is_handed(&untouched()));
 
     machine.wires().await;
 
-    assert!(machine.kept() == kept);
-    assert!(asked_with(&machine.http) == [held.clone(), held.clone()]);
+    assert!(keeps_it_alone(&machine));
+    assert!(asked_with(&machine.http).iter().eq([&held, &held]));
     assert!(machine.is_handed(&held));
 }
 
@@ -187,7 +188,7 @@ async fn a_first_run_that_was_cut_off_is_finished_with_the_password_it_kept() {
             "{wirings:?}"
         );
         let recorded = |key: &str| crate::app::targets::recorded_secret(&ctx, key);
-        assert!(recorded(setting) == Some(a_password()));
+        assert!(recorded(setting).is_some_and(|kept| kept == a_password()));
         assert_eq!(recorded(&pending(setting)), None);
         let given: Vec<String> = http
             .requests()
