@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::{a_stopped_run, restoring};
-use crate::app::fixtures::{FakeArchive, CURRENT};
+use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
 use crate::archive::Fault;
 use crate::backup::SCHEMA;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
@@ -36,4 +36,41 @@ async fn a_restore_turned_back_answers_what_refused_it() {
 
         assert_eq!(*said, corrupt(), "{overwrote}");
     }
+}
+
+/// Any other command puts back what an update that was cut off kept, over what the restore
+/// replaced, so where that is and what goes on is said, and only where something was replaced.
+#[tokio::test]
+async fn a_restore_that_replaced_something_says_what_a_cut_off_update_still_keeps() {
+    let vault = Arc::new(FakeArchive::roomy());
+    let mut ctx = keeping_apart(crate::test_support::a_context().build(), &vault);
+    if let Some(archives) = &ctx.archives {
+        ctx.settings.env_file = Some(archives.paths.env_file());
+        ctx.settings.stack_dir = Some(archives.paths.stack());
+    }
+    let Some(layout) = crate::app::targets::layout(&ctx) else {
+        unreachable!("the run says where its files are")
+    };
+    let kept = layout.earlier().join("komga.coming");
+    assert!(std::fs::create_dir_all(&kept).is_ok());
+    let said = |overwrote| {
+        let refused = super::super::refused::Refused {
+            problem: Box::new(super::super::refusals::corrupt(&Fault::new("cut short"))),
+            overwrote,
+        };
+        let (ctx, copy) = (&ctx, super::super::copy::Copy::default());
+        async move {
+            super::super::landing::turned_back(ctx, &copy, refused)
+                .await
+                .meaning
+        }
+    };
+
+    let replaced = said(true).await;
+    let at = kept.display().to_string();
+    for part in ["an update of komga", at.as_str(), "restore again before"] {
+        assert!(replaced.contains(part), "{part}: {replaced}");
+    }
+    let untouched = said(false).await;
+    assert!(!untouched.contains("komga"), "{untouched}");
 }
