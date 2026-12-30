@@ -609,7 +609,8 @@ fn tags_watched(core: &Core) -> Result<BTreeMap<String, String>, String> {
 const TOLD_WITHIN: std::time::Duration = std::time::Duration::from_secs(90);
 
 /// `plugin`'s own watcher held to a monitor of each of `tags` and of no other service or entry
-/// point, asked itself and never through the core.
+/// point, asked itself and never through the core. One that does not answer is asked again, as
+/// Gatus answers nothing while it reads its configuration.
 ///
 /// # Errors
 ///
@@ -617,8 +618,11 @@ const TOLD_WITHIN: std::time::Duration = std::time::Duration::from_secs(90);
 fn holding(plugin: &str, tags: &BTreeMap<String, String>) -> Result<(), String> {
     let began = std::time::Instant::now();
     loop {
-        let itself = held_itself(plugin)?;
-        if itself.iter().eq(tags.keys()) {
+        let itself = held_itself(plugin);
+        if itself
+            .as_ref()
+            .is_ok_and(|held| held.iter().eq(tags.keys()))
+        {
             println!("{plugin} itself holds {itself:?}");
             return Ok(());
         }
