@@ -101,6 +101,37 @@ fn each_key_a_pin_names_is_checked_as_the_key_or_identity_it_is_for_its_service(
     );
 }
 
+/// Every file a plugin this build carries ships for a service to first start with is kept
+/// once its tree is gone, those of the request service among them.
+#[test]
+fn what_each_service_this_build_carries_first_starts_with_is_kept() {
+    use crate::app::plugins::{kept, writing::first_files};
+
+    let ctx = crate::app::fixtures::ctx_at("embedded-first-files");
+    let mut starting = Vec::new();
+    for one in lemonfiber_bundled::PINNED {
+        let plugin = one.first_party.plugin;
+        let Some(one) = pinned(plugin) else {
+            continue;
+        };
+        let into = lemonfiber_fixtures::scratch::Scratch::named(&format!("first-{plugin}"));
+        assert!(written(into.path(), one).is_ok(), "{plugin}");
+        let Ok(manifest) = lemonfiber_plugin::Manifest::from_toml(one.copy) else {
+            unreachable!("{plugin} is read");
+        };
+        let installed = crate::plugin::Installed::of(&manifest);
+        let shipped = crate::plugin::seeding::shipped_by(&installed, into.path());
+        kept::kept(&ctx, &installed, into.path());
+        for file in shipped.unwrap_or_default() {
+            let kept = first_files(&ctx, &installed, &file.service).unwrap_or_default();
+            assert!(kept.contains(&file), "{plugin}: {}", file.path);
+            starting.push(file.service);
+        }
+    }
+    let requests = crate::test_support::requests::REQUESTS.plugin;
+    assert!(starting.iter().any(|one| one == requests), "{starting:?}");
+}
+
 /// Every plugin this build installs or offers passes, from the tree it carries, the gate an
 /// install of it is held to: that tree holds nothing only a recording reads.
 #[tokio::test]

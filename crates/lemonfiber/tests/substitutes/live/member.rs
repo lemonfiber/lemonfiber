@@ -3,6 +3,7 @@
 
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use lemonfiber_sdk::contract::actions::AskAction;
@@ -17,6 +18,9 @@ const LISTENING_WITHIN: Duration = Duration::from_secs(60);
 
 /// How often a wait for it looks again.
 const LOOKING: Duration = Duration::from_millis(500);
+
+/// How many keys were minted for members, since a key's name is its own for good.
+static MINTED: AtomicUsize = AtomicUsize::new(0);
 
 /// What the member's key is minted as being for.
 const PURPOSE: &str = "other";
@@ -138,7 +142,7 @@ pub fn asked(
         &[
             "key",
             "mint",
-            &format!("{member}-asks"),
+            &format!("{member}-asks-{}", MINTED.fetch_add(1, Ordering::SeqCst)),
             "--scope",
             &format!("member:{member}"),
             "--purpose",

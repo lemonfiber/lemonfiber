@@ -13,12 +13,8 @@ use lemonfiber_error::codes::config::PART_UNCLAIMED;
 use super::core::{strings_under, Core};
 use super::{
     fixture, providing, started, step, undone, waited_every, Substitution, IDENTIFIES, LOOKING,
-    MEMBER,
+    MEMBER, NOTHING_FETCHED,
 };
-
-/// What setup is told to fetch over: nothing, which makes it a stack serving a library
-/// alone.
-const NOTHING_FETCHED: &str = "none";
 
 /// The state a wiring that did not come to what it should is in.
 const FAILED: &str = "failed";

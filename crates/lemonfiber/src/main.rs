@@ -373,7 +373,7 @@ async fn main() -> ExitCode {
         // requests rather than producing one value, so like the dashboard and the
         // log viewer it runs its own way instead of through dispatch. It takes the
         // context by value because every request it answers reaches through it.
-        Request::Ui(asked) => return serving(ctx, asked).await,
+        Request::Ui(asked) => return Box::pin(serving(ctx, asked)).await,
         Request::Pass(RawPass { config, listen }) => {
             return passing::answering(&config, listen).await
         }

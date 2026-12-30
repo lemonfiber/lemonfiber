@@ -543,6 +543,13 @@ fn the_emptied_request_service_is_set_up_again_by_the_seed() {
     live::anew::run(&scratch("requests-anew"), asked);
 }
 
+#[test]
+fn the_line_stands_in_the_place_of_the_media_server_as_the_core_writes_it() {
+    if std::env::var_os(live::lined::RUNS).is_some() {
+        live::lined::run(&scratch("line-stands"));
+    }
+}
+
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
 fn scratch(arm: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));

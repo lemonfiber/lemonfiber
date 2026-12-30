@@ -128,6 +128,37 @@ async fn the_upstream_key_is_minted_written_into_its_starting_file_and_handed_to
     );
 }
 
+/// A service whose starting files name no secret can be put back at its first start once its
+/// plugin's source is gone, as the request service is.
+#[tokio::test]
+async fn an_install_keeps_the_files_a_service_first_starts_with_where_none_names_a_secret() {
+    let name = "plain-starting";
+    let ctx = seeding(name);
+    let at = source(name, &speaking());
+    let _ = std::fs::create_dir_all(at.join("config/komga"));
+    let _ = std::fs::write(at.join("config/komga/settings.json"), "{}\n");
+    let outcome = installing(&ctx, &at).await;
+    assert!(outcome.is_ok(), "{outcome:?}");
+    let _ = std::fs::remove_dir_all(at.path());
+    let stack = stack_of(&ctx);
+    let settings = stack.join("config/komga/settings.json");
+    assert_eq!(read(&settings), "{}\n");
+    let _ = std::fs::remove_file(&settings);
+
+    let register = super::super::read(&ctx);
+    let installed = register
+        .ok()
+        .and_then(|held| held.installed().first().cloned());
+    let Some(installed) = installed else {
+        unreachable!("the plugin is on record");
+    };
+    let files = super::super::writing::first_files(&ctx, &installed, "komga");
+    let laid = files.and_then(|files| super::super::writing::laid(&ctx, &installed, &stack, files));
+
+    assert_eq!(laid, Ok(()));
+    assert_eq!(read(&settings), "{}\n");
+}
+
 /// Its adapter is handed the key the removal forgets, and is owed no file again for it.
 #[tokio::test]
 async fn a_plugin_whose_adapter_is_handed_a_minted_key_is_removed_with_the_key() {

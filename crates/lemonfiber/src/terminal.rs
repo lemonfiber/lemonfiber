@@ -60,7 +60,7 @@ use crate::setup::Bare;
 /// is here is only the doing of it: taking a terminal, or printing to one.
 pub(crate) async fn configured(ctx: Ctx, bare: Bare) -> ExitCode {
     match bare {
-        Bare::Dashboard => dashboard::shown(ctx).await,
+        Bare::Dashboard => Box::pin(dashboard::shown(ctx)).await,
         Bare::Guidance => {
             for line in crate::setup::already_set_up() {
                 say!("{line}");

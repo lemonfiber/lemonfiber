@@ -187,7 +187,9 @@ jobs:
                ["a_connected_server_is_signed_in_to_as_the_account_made_there_alone", "a_connected_server_is_tried_as_the_account_made_there_alone"]),
               ("LIVE the files each service first starts with are kept", [(S + "app/plugins/kept.rs",
                   "    for placed in &installed.services {", "    for placed in installed.services.iter().take(0) {")],
-               ["the_starting_files_of_each_service_are_kept_beside_the_record_and_go_with_it"]),
+               ["the_starting_files_of_each_service_are_kept_beside_the_record_and_go_with_it",
+                "an_install_keeps_the_files_a_service_first_starts_with_where_none_names_a_secret",
+                "what_each_service_this_build_carries_first_starts_with_is_kept"]),
               ("L1 to L5", [
                   (OPENED + "/holding.rs", "=> ledger.unminted(call)", "=> ledger.unminted(call).and(ledger.asking_of_a_key(call).map(drop))"),
                   (RUN + "leaving.rs", "        if asked_before {", "        if asked_before && account.id.is_empty() {"),
@@ -259,3 +261,40 @@ jobs:
         env:
           REQUESTS_ANEW: "1"
         run: cargo test --locked -p lemonfiber --test substitutes -- --nocapture the_emptied_request_service_is_set_up_again_by_the_seed
+  line:
+    needs: builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: The bundle that pins the image with the line in it
+        run: |
+          sed -i 's|^tag = "main-c9ea5e6c5e2e"|tag = "main-b8c3f2b42d26"|; s|sha256:7f7b7d8aa01eb9765e4197c1f8c1002f1d9f408d5bb86cce41876d560c41c7ec|sha256:e90ae7b1aa9858ce19577a510cf08d86bd45be069dd314940f6436d84fe2fd8d|' assets/plugins/bundle/bundle.toml
+          git -C assets/plugins diff
+          test "$(git -C assets/plugins diff --numstat | cut -f1)" = 2
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The line stands as the core writes it
+        env:
+          LINE_STANDS: "1"
+        run: cargo test --locked -p lemonfiber --test substitutes -- --nocapture the_line_stands_in_the_place_of_the_media_server_as_the_core_writes_it
+  line-refused:
+    needs: builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: A bundle whose egress image has no line is refused
+        env:
+          LINE_STANDS: "1"
+        run: |
+          grep -n 'main-c9ea5e6c5e2e' assets/plugins/bundle/bundle.toml
+          cargo test --locked -p lemonfiber --test substitutes -- --nocapture the_line_stands_in_the_place_of_the_media_server_as_the_core_writes_it 2>&1 | tee "$RUNNER_TEMP/said" || true
+          grep -F '1 failed' "$RUNNER_TEMP/said"
+          grep -F 'is not something it does' "$RUNNER_TEMP/said"
