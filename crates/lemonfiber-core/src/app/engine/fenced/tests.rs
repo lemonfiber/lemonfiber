@@ -15,6 +15,7 @@ fn project() -> Project {
         owing: Vec::new(),
         shut: Vec::new(),
         waiting: Vec::new(),
+        wanting: Vec::new(),
     }
 }
 

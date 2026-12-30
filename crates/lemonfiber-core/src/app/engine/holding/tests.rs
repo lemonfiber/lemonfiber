@@ -20,6 +20,7 @@ pub(in crate::app::engine) fn holding_back() -> crate::project::Project {
             "reader".to_owned(),
             "reader-beside".to_owned(),
         ],
+        wanting: vec!["reader".to_owned(), "reader-beside".to_owned()],
     }
 }
 

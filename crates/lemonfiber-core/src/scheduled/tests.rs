@@ -302,6 +302,7 @@ fn what_is_installed_reaches_a_key_with_each_mark_and_none_of_its_detail() {
     let marked = |stands: Stands, proofs| {
         let mut one = crate::test_support::an_installed("guard", Vec::new());
         one.mark(vec![Mark {
+            plugin: None,
             service: "tunnel".to_owned(),
             stands,
             proofs,

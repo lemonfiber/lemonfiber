@@ -224,12 +224,13 @@ codes! {
         status: 409,
         since: "0.20.0",
         meaning: "The service is held back: a proof its plugin owes was asked of it and did \
-            not hold. It is started only by an act that gives what it waits for or changes what \
-            it reads, which asks every proof owed it and stops it again where one does not hold, \
-            so it was not started.",
-        remedy: "The message names the service. Give it what it waits for with lemonfiber \
-            settings secret, or change what it reads with lemonfiber settings set: either starts \
-            it and asks every proof owed it again.",
+            not hold. It is started only by proving its plugin again, or by an act that gives \
+            what it waits for or changes what it reads: each asks every proof owed it and stops \
+            it again where one does not hold, so it was not started.",
+        remedy: "The message names the service, and lemonfiber status its plugin. Prove that \
+            plugin again with lemonfiber plugin prove, give the service what it waits for with \
+            lemonfiber settings secret, or change what it reads with lemonfiber settings set: \
+            each starts it and asks every proof owed it again.",
         household: fault,
     }
     /// Raised where a household member's act needs a service a mark is on, stopped again or
@@ -242,10 +243,11 @@ codes! {
             hold, so the service was stopped again, or left running where it could not be \
             stopped, and it is marked until those proofs are asked again and hold. A household \
             member is told that an act of theirs it serves is not working right now.",
-        remedy: "Run lemonfiber status, which names the service, each proof that did not hold \
-            and what it came to. Give it what it waits for with lemonfiber settings secret, or \
-            change what it reads with lemonfiber settings set: either starts it and asks every \
-            proof owed it again.",
+        remedy: "Run lemonfiber status, which names the service, its plugin, each proof that did \
+            not hold and what it came to. Prove that plugin again with lemonfiber plugin prove, \
+            give the service what it waits for with lemonfiber settings secret, or change what it \
+            reads with lemonfiber settings set: each starts it and asks every proof owed it \
+            again.",
         household: fault,
     }
     /// Raised where a start or a restart names a service held back until the operator gives

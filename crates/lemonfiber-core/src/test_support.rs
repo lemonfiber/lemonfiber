@@ -356,6 +356,7 @@ pub(crate) fn asking_every(named: &str, capability: &str) -> crate::plugin::Inst
 /// being stopped again.
 pub(crate) fn a_mark(service: &str) -> crate::plugin::Mark {
     crate::plugin::Mark {
+        plugin: None,
         service: service.to_owned(),
         stands: crate::plugin::Stands::Stopped,
         proofs: None,

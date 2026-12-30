@@ -13,6 +13,7 @@ fn proof(came_to: Verdict) -> MarkedProof {
 fn each_mark_names_its_service_where_it_was_left_and_every_proof_with_what_it_came_to() {
     let marks = [
         Mark {
+            plugin: Some("tunnelled".to_owned()),
             service: "tunnel".to_owned(),
             stands: Stands::Running {
                 because: Some("the container engine would not stop it: busy".to_owned()),
@@ -22,6 +23,7 @@ fn each_mark_names_its_service_where_it_was_left_and_every_proof_with_what_it_ca
             })]),
         },
         Mark {
+            plugin: None,
             service: "torrents".to_owned(),
             stands: Stands::Stopped,
             proofs: Some(vec![proof(Verdict::Unproven {
@@ -37,12 +39,13 @@ fn each_mark_names_its_service_where_it_was_left_and_every_proof_with_what_it_ca
          \x20   stop it with lemonfiber down --service tunnel\n\
          \x20   proof tunnel-speaks (tunnel answers the contracts it speaks) — did not hold: \
          answered 401\n\
+         \x20   ask them again with lemonfiber plugin prove tunnelled\n\
          \x20 torrents was stopped again\n\
          \x20   proof tunnel-speaks (tunnel answers the contracts it speaks) — established \
          nothing: it did not answer\n\
-         A mark clears once its proofs are asked again and hold: give what a service waits \
-         for with lemonfiber settings secret, or change what it reads with lemonfiber settings \
-         set."
+         A mark clears once its proofs are asked again and hold. Giving what a service waits for \
+         with lemonfiber settings secret, or changing what it reads with lemonfiber settings set, \
+         asks them too."
     );
 }
 
@@ -54,6 +57,7 @@ fn nothing_marked_says_nothing() {
 #[test]
 fn a_mark_read_without_its_detail_says_how_the_service_stands_and_nothing_more() {
     let marks = lemonfiber_core::plugin::undetailed(vec![Mark {
+        plugin: None,
         service: "tunnel".to_owned(),
         stands: Stands::Running {
             because: Some("busy".to_owned()),
@@ -67,8 +71,8 @@ fn a_mark_read_without_its_detail_says_how_the_service_stands_and_nothing_more()
         "\nMarked because a proof owed them did not hold:\n\
          \x20 tunnel is still running: it could not be stopped again\n\
          \x20   stop it with lemonfiber down --service tunnel\n\
-         A mark clears once its proofs are asked again and hold: give what a service waits \
-         for with lemonfiber settings secret, or change what it reads with lemonfiber settings \
-         set."
+         A mark clears once its proofs are asked again and hold. Giving what a service waits for \
+         with lemonfiber settings secret, or changing what it reads with lemonfiber settings set, \
+         asks them too."
     );
 }

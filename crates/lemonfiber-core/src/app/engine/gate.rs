@@ -33,7 +33,8 @@ impl<'a> Hold<'a> {
     pub(crate) fn of(project: &'a Project, service: &str) -> Vec<Self> {
         let shut = project.shut.iter().any(|one| one == service);
         let owed = project.owing.iter().any(|one| one == service);
-        let waiting = !(shut || owed) && project.waiting.iter().any(|one| one == service);
+        let among = |held: &[String]| held.iter().any(|one| one == service);
+        let waiting = among(&project.wanting) || !(shut || owed) && among(&project.waiting);
         let unfenced = project
             .unfenced
             .iter()
@@ -144,22 +145,25 @@ fn named(action: &Action) -> &[String] {
 ///
 /// # Errors
 ///
-/// The refusal for the first reason of the first service it names that is held back,
-/// `wanting` saying what each service held back waits for, with the rate limit an image of
-/// `given_up` was refused for beneath it where the engine was not asked over that.
+/// The refusal for the first reason of the first service it names that is held back, naming each
+/// other one beside it, `wanting` saying what each service held back waits for, with the rate limit
+/// an image of `given_up` was refused for beneath it where the engine was not asked over that.
 pub(super) fn gated(
     action: &Action,
     project: &Project,
     chooser: Chooser,
     given_up: &GivenUp,
-    wanting: impl FnOnce() -> Vec<Waiting>,
+    wanting: impl Fn() -> Vec<Waiting>,
 ) -> Result<(), Box<Problem>> {
     for service in named(action) {
-        if let Some(hold) = Hold::of(project, service)
-            .into_iter()
-            .find(|hold| !chooser.passes(*hold))
-        {
-            let refused = hold.refusal(service, wanting);
+        let mut holds = Hold::of(project, service);
+        holds.retain(|hold| !chooser.passes(*hold));
+        if let Some((hold, others)) = holds.split_first() {
+            let mut refused = hold.refusal(service, &wanting);
+            let others = others.iter().map(|hold| hold.refusal(service, &wanting));
+            let others = others.map(|other| other.detail.unwrap_or(other.summary));
+            let said: Vec<String> = refused.detail.take().into_iter().chain(others).collect();
+            refused.detail = (!said.is_empty()).then(|| said.join("; "));
             return Err(if hold.unanswered() {
                 Box::new(given_up.beneath(*refused))
             } else {
@@ -214,8 +218,10 @@ fn owed(service: &str) -> Box<Problem> {
         format!("{service} is held back until every proof owed it holds, so it was not started"),
         "A proof its plugin owes was asked of it and did not hold.",
         Remedy::new(
-            "Give it what it waits for with lemonfiber settings secret, or change what it reads \
-             with lemonfiber settings set: either starts it and asks every proof owed it again",
+            "Run lemonfiber plugin prove with the name of its plugin, which lemonfiber status \
+             gives: that starts it and asks every proof owed it again. So does giving it what it \
+             waits for with lemonfiber settings secret, or changing what it reads with lemonfiber \
+             settings set",
         ),
     ))
 }

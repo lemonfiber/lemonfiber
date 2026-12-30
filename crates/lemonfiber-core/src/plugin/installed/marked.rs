@@ -14,6 +14,11 @@ use super::Installed;
 pub struct Mark {
     /// The service it is on.
     pub service: String,
+    /// The plugin that service is of, whose proofs are asked again by its name.
+    ///
+    /// The operator's alone, as the proofs it names are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<String>,
     /// Whether it was stopped again, or left running and why.
     pub stands: Stands,
     /// Each proof owed it that did not hold, with what asking it came to: at least one.
@@ -62,7 +67,12 @@ pub struct MarkedProof {
 pub fn marks(installed: &[Installed]) -> Vec<Mark> {
     let mut marks: Vec<Mark> = installed
         .iter()
-        .flat_map(|one| one.marked.iter().cloned())
+        .flat_map(|one| {
+            one.marked.iter().cloned().map(|mark| Mark {
+                plugin: Some(one.plugin.clone()),
+                ..mark
+            })
+        })
         .collect();
     marks.sort_by_key(|mark| (matches!(mark.stands, Stands::Stopped), mark.service.clone()));
     marks
@@ -98,13 +108,14 @@ pub fn stalled(installed: &[Installed]) -> Vec<String> {
 }
 
 /// Each of `marks` as a credential other than the operator's is told it: the service and
-/// how it stands, without the proofs it names or why it could not be stopped.
+/// how it stands, without its plugin, the proofs it names or why it could not be stopped.
 #[must_use]
 pub fn undetailed(marks: Vec<Mark>) -> Vec<Mark> {
     marks
         .into_iter()
         .map(|mark| Mark {
             service: mark.service,
+            plugin: None,
             stands: match mark.stands {
                 Stands::Running { .. } => Stands::Running { because: None },
                 Stands::Stopped => Stands::Stopped,

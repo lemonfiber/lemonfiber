@@ -552,6 +552,10 @@ fn proved_again(asked: bool, cleared: bool) -> Installs {
             }],
             asked,
             cleared,
+            starts: Vec::new(),
+            runs: Vec::new(),
+            unstarted: None,
+            first: lemonfiber_core::model::FirstStart::default(),
         }),
         rehearsed: false,
         agreement: Some("a-reading".to_owned()),
@@ -565,6 +569,29 @@ fn proved_again(asked: bool, cleared: bool) -> Installs {
         guards: Vec::new(),
         unsettled: Vec::new(),
         unproxied: false,
+    }
+}
+
+/// Each service a proof did not hold for is named with whether it is started or still runs, and why
+/// one did not start.
+#[test]
+fn proving_again_names_each_service_a_proof_did_not_hold_for() {
+    let mut report = proved_again(true, false);
+    if let Some(proof) = &mut report.proof {
+        proof.starts = vec!["tunnel".to_owned()];
+        proof.runs = vec!["torrents".to_owned()];
+        proof.unstarted = Some("tunnel was not started".to_owned());
+    }
+    let said = installs(&report).text();
+    for expected in [
+        "starts     tunnel, held back: a proof owed it did not hold",
+        "still runs torrents, and is stopped where one does not hold again",
+        "tunnel was not started",
+    ] {
+        assert!(
+            said.contains(expected),
+            "{expected:?} missing from:\n{said}"
+        );
     }
 }
 

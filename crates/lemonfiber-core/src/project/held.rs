@@ -16,6 +16,8 @@ pub(super) struct Held {
     pub(super) shut: Vec<String>,
     /// Each of those, and each waiting for a value only the operator gives.
     pub(super) waiting: Vec<String>,
+    /// Each waiting for such a value, and each held back with one.
+    pub(super) wanting: Vec<String>,
 }
 
 impl Held {
@@ -33,6 +35,7 @@ impl Held {
         let named = |held: Vec<Waiting>| held.into_iter().map(|one| one.service).collect();
         Self {
             waiting: waiting(manifest, installed, reading, topology, &first),
+            wanting: waiting(manifest, installed, reading, topology, &[]),
             owing: named(owing),
             shut: named(shut),
         }

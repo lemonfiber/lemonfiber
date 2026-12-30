@@ -25,6 +25,19 @@ pub(super) fn proved(proof: &Reproof) -> Lines {
             kept.why
         ));
     }
+    let why = "a proof owed it did not hold";
+    for service in &proof.starts {
+        lines.put(format!("    starts     {service}, held back: {why}"));
+    }
+    for service in &proof.runs {
+        lines.put(format!(
+            "    still runs {service}, and is stopped where one does not hold again: {why}"
+        ));
+    }
+    lines.extend(crate::render::first::first(&proof.first));
+    if let Some(why) = &proof.unstarted {
+        lines.put(format!("    {why}"));
+    }
     lines.extend(super::proving(
         &proof.proofs,
         proof.asked.then_some(Evidence::Service),

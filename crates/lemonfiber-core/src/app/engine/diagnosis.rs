@@ -111,6 +111,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(crate::doctor::set_aside::SetAsideCheck::new(ctx.clone())),
         Box::new(crate::doctor::restored::RestoredCheck::new(ctx.clone())),
         Box::new(crate::doctor::untried::UntriedCheck::new(ctx.clone())),
+        Box::new(crate::doctor::unproven::UnprovenCheck::new(ctx.clone())),
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),

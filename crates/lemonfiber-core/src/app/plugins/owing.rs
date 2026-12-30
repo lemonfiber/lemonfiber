@@ -136,6 +136,7 @@ fn marks(services: &[String], stands: &Stands, proved: &[Proving]) -> Vec<Mark> 
     services
         .iter()
         .map(|service| Mark {
+            plugin: None,
             service: service.clone(),
             stands: stands.clone(),
             proofs: Some(proofs.clone()),

@@ -26,7 +26,7 @@ fn marks(machine: &Machine) -> Vec<Mark> {
 fn refused(marks: &[Mark], stands: fn(&Stands) -> bool) -> bool {
     matches!(
         marks,
-        [Mark { service, stands: stood, proofs: Some(proofs) }]
+        [Mark { service, plugin: Some(_), stands: stood, proofs: Some(proofs) }]
             if service == "answering"
                 && stands(stood)
                 && matches!(

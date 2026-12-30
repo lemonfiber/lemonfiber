@@ -27,6 +27,7 @@ mod opening;
 mod owing;
 mod own;
 mod plex_link;
+mod proving;
 mod reaching;
 mod recording_own;
 mod refusing_reach;

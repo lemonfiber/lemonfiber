@@ -15,6 +15,7 @@ fn proof(id: &str) -> MarkedProof {
 
 fn mark(service: &str, stands: Stands, proofs: &[&str]) -> Mark {
     Mark {
+        plugin: None,
         service: service.to_owned(),
         stands,
         proofs: Some(proofs.iter().map(|id| proof(id)).collect()),
@@ -182,11 +183,13 @@ fn a_mark_told_to_any_but_the_operator_keeps_how_it_stands_and_drops_its_detail(
         told.marked,
         vec![
             Mark {
+                plugin: None,
                 service: "relay".to_owned(),
                 stands: Stands::Stopped,
                 proofs: None,
             },
             Mark {
+                plugin: None,
                 service: "tunnel".to_owned(),
                 stands: Stands::Running { because: None },
                 proofs: None,

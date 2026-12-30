@@ -39,11 +39,16 @@ pub(super) fn marked(marks: &[Mark]) -> Lines {
                 super::plugin::machine::came_to(&one.came_to)
             ));
         }
+        if let Some(plugin) = &mark.plugin {
+            lines.put(format!(
+                "    ask them again with lemonfiber plugin prove {plugin}"
+            ));
+        }
     }
     lines.put(
-        "A mark clears once its proofs are asked again and hold: give what a service waits \
-         for with lemonfiber settings secret, or change what it reads with lemonfiber \
-         settings set.",
+        "A mark clears once its proofs are asked again and hold. Giving what a service waits for \
+         with lemonfiber settings secret, or changing what it reads with lemonfiber settings set, \
+         asks them too.",
     );
     lines
 }

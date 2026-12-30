@@ -108,15 +108,14 @@ pub struct Project {
     pub unrendered: Vec<String>,
     /// The way out of the machine handed to each service an egress is written beside, by id.
     pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
-    /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
-    /// of it and did not hold, and each placed inside one: started by no start that names it.
+    /// Each held back since a proof it owes was asked and did not hold, and each beside one.
     pub owing: Vec<String>,
-    /// Each held back under [`WAITING`] until whoever left the household is kept out of the
-    /// accounts a restore brought back, and each placed inside one.
+    /// Each held back until whoever left is kept out of restored accounts, and each beside one.
     pub shut: Vec<String>,
-    /// Each held back under [`WAITING`]: each waiting for a value only the operator gives, each
-    /// of [`Self::owing`] and [`Self::shut`], and each held back with one.
+    /// Each held back under [`WAITING`], for whatever reason.
     pub waiting: Vec<String>,
+    /// Each waiting for a value only the operator gives, and each beside one.
+    pub wanting: Vec<String>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -216,6 +215,7 @@ pub fn generated(
         owing: held.owing,
         shut: held.shut,
         waiting: held.waiting,
+        wanting: held.wanting,
     }
 }
 

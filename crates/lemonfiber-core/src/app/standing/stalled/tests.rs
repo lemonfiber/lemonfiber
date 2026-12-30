@@ -7,6 +7,7 @@ fn filling(provides: &[&str], marked: bool) -> crate::plugin::Installed {
     let mut one = an_installed("filler", vec![a_placed("filler", provides, None)]);
     if marked {
         one.mark(vec![Mark {
+            plugin: None,
             service: "filler".to_owned(),
             stands: Stands::Stopped,
             proofs: Some(Vec::new()),

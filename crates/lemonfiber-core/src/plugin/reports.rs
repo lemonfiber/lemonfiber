@@ -382,6 +382,21 @@ pub struct Reproof {
     /// Whether every answer kept against the plugin was cleared, which a proof that did
     /// not hold never does.
     pub cleared: bool,
+    /// Each service held back because a proof owed it did not hold that is started to ask it
+    /// again, or would be.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub starts: Vec<String>,
+    /// Each such service that runs, since it could not be stopped: asked as it runs, and stopped
+    /// where a proof does not hold.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<String>,
+    /// Why what it was to start did not start or come up, where it did not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unstarted: Option<String>,
+    /// What asking those came to: each claim, each proof owed, and each service stopped again or
+    /// left running because one did not hold.
+    #[serde(flatten)]
+    pub first: crate::model::FirstStart,
 }
 
 /// One answer a plugin's adapter gave outside a contract it speaks.
