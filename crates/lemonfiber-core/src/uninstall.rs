@@ -18,6 +18,7 @@
 
 mod backups;
 mod foreign;
+pub(crate) mod in_place;
 mod outside;
 pub(crate) mod run;
 mod tier;
@@ -147,6 +148,9 @@ pub struct Manifest {
     pub outside: Vec<Outside>,
     /// Whether a backup was offered before configuration is destroyed, and how.
     pub backup: Option<String>,
+    /// What going on without a backup comes to, where Docker does not answer and none can be
+    /// made of what this removal destroys. Nothing where one can be.
+    pub unbacked: Option<Unbacked>,
     /// The backups that stay on this machine, where this removal would otherwise take the
     /// directory they lie in.
     pub backups: Option<Backups>,
@@ -154,6 +158,32 @@ pub struct Manifest {
     pub confidence: Confidence,
     /// What this reading names itself, so an answer says which reading it answered.
     pub agreement: String,
+}
+
+/// What a removal without a backup loses for good.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "UninstallUnbacked")]
+pub struct Unbacked {
+    /// Each service whose own files go, with where they lie.
+    pub services: Vec<crate::stored::Service>,
+    /// Why there is no backup and what that loses, in the operator's words.
+    pub said: String,
+    /// What is true of the containers it cannot see.
+    pub unseen: Unseen,
+}
+
+/// That containers of the stack may be left which lemonfiber can neither see nor stop.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "UninstallUnseen")]
+pub struct Unseen {
+    /// What that means for a service that still runs or starts again, in the operator's words.
+    pub said: String,
+    /// The command that removes the containers and no volume, to run once Docker answers.
+    pub clean_up: String,
+    /// Each file left in the place of a directory of a service's own files, which keeps Docker
+    /// from giving the service an empty one. The next change lemonfiber makes takes them away,
+    /// once Docker answers and holds no container of the stack.
+    pub in_place: Vec<String>,
 }
 
 /// Something a removal could not take.
@@ -190,8 +220,8 @@ pub enum Removal {
         gone: Vec<String>,
         /// The credentials this destroyed, said rather than left to be inferred.
         credentials: Vec<String>,
-        /// Whether no backup was made of the configuration this destroyed, because no file
-        /// of it was there to copy.
+        /// Whether no backup was made of the configuration this destroyed: because no file of
+        /// it was there to copy, or on a yes to going on without one.
         not_backed_up: bool,
         /// The backups left on this machine, the one just made among them.
         backups: Option<Backups>,
@@ -203,8 +233,8 @@ pub enum Removal {
         gone: Vec<String>,
         /// The credentials this destroyed.
         credentials: Vec<String>,
-        /// Whether no backup was made of the configuration this destroyed, because no file
-        /// of it was there to copy.
+        /// Whether no backup was made of the configuration this destroyed: because no file of
+        /// it was there to copy, or on a yes to going on without one.
         not_backed_up: bool,
         /// The backups left on this machine, the one just made among them.
         backups: Option<Backups>,
@@ -224,6 +254,9 @@ pub struct Uninstall {
     /// ends by itself, so it is nothing the removal could not take.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub still_going: Vec<crate::model::StillGoing>,
+    /// What is true of the containers where Docker did not say that none is left. Nothing where
+    /// it did, and where this removal took no service's files.
+    pub unseen: Option<Unseen>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

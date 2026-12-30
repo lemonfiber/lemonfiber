@@ -9,7 +9,7 @@
 //! list is putting it where a long list buries it.
 
 use lemonfiber_core::instant::Instant;
-use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Sort, Uninstall};
+use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Sort, Uninstall, Unseen};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
 
@@ -23,7 +23,10 @@ pub(crate) fn removal(report: &Uninstall) -> Lines {
         .filter(|item| item.sort == Sort::Job)
         .map(|item| item.name.as_str())
         .collect();
-    lines.extend(became(&report.removal, &jobs));
+    lines.extend(became(&report.removal, &jobs, report.unseen.is_some()));
+    if let Some(unseen) = &report.unseen {
+        lines.extend(maybe_left(unseen));
+    }
     lines.extend(super::left_over::still_going(&report.still_going));
     lines
 }
@@ -128,8 +131,35 @@ fn waiting(manifest: &Manifest) -> Lines {
     if let Some(backup) = &manifest.backup {
         lines.spaced(backup.clone());
     }
+    if let Some(unbacked) = &manifest.unbacked {
+        lines.spaced(unbacked.said.clone());
+        lines.extend(maybe_left(&unbacked.unseen));
+        lines.put(format!(
+            "  to go on without a backup: lemonfiber uninstall {} --without-backup {}",
+            manifest.tier.name(),
+            manifest.agreement
+        ));
+    }
     if let Some(backups) = &manifest.backups {
         lines.extend(staying(backups));
+    }
+    lines
+}
+
+/// What is true of containers that may be left, what removes them, and each file left in the
+/// place of a service's directory.
+pub(super) fn maybe_left(unseen: &Unseen) -> Lines {
+    let mut lines = Lines::default();
+    lines.spaced(unseen.said.clone());
+    lines.put(format!("  {}", unseen.clean_up));
+    if !unseen.in_place.is_empty() {
+        lines.spaced(
+            "Until then these files stay, so that Docker gives no service an empty directory in \
+             their place. The next lemonfiber command that changes something takes them away:",
+        );
+        for at in &unseen.in_place {
+            lines.put(format!("  {at}"));
+        }
     }
     lines
 }
@@ -157,9 +187,9 @@ fn staying(backups: &Backups) -> Lines {
         s(backups.archives),
         humanize(backups.bytes)
     ));
-    if let Some(newest) = &backups.newest {
+    if let Some(command) = &backups.puts_back {
         lines.put(format!(
-            "  to put this machine back on a new install: lemonfiber restore {newest}"
+            "  to put this machine back on a new install: {command}"
         ));
         lines.put(format!(
             "  that one is the newest{}",
@@ -216,8 +246,9 @@ fn outside(manifest: &Manifest) -> Lines {
     lines
 }
 
-/// What became of the removal, where one was asked for, over a machine that keeps `jobs`.
-fn became(removal: &Removal, jobs: &[&str]) -> Lines {
+/// What became of the removal, where one was asked for, over a machine that keeps `jobs` and
+/// whose containers were `unseen`.
+fn became(removal: &Removal, jobs: &[&str], unseen: bool) -> Lines {
     let mut lines = Lines::default();
     match removal {
         Removal::Surveyed => {
@@ -233,7 +264,7 @@ fn became(removal: &Removal, jobs: &[&str]) -> Lines {
             backups,
         } => {
             lines.extend(went(gone, credentials, jobs));
-            lines.extend(unkept(*not_backed_up));
+            lines.extend(unkept(*not_backed_up, unseen));
             if let Some(left) = backups {
                 lines.extend(staying(left));
             }
@@ -251,7 +282,7 @@ fn became(removal: &Removal, jobs: &[&str]) -> Lines {
             left,
         } => {
             lines.extend(went(gone, credentials, jobs));
-            lines.extend(unkept(*not_backed_up));
+            lines.extend(unkept(*not_backed_up, unseen));
             if let Some(left) = backups {
                 lines.extend(staying(left));
             }
@@ -266,11 +297,16 @@ fn became(removal: &Removal, jobs: &[&str]) -> Lines {
     lines
 }
 
-/// That no backup was made, where none was.
-fn unkept(not_backed_up: bool) -> Lines {
+/// That no backup was made, where none was: on a yes to that where the containers were
+/// `unseen`, and otherwise for want of anything to copy.
+fn unkept(not_backed_up: bool, unseen: bool) -> Lines {
     let mut lines = Lines::default();
     if not_backed_up {
-        lines.spaced("No backup was made: no file of the configuration was there to copy.");
+        lines.spaced(if unseen {
+            "No backup was made: Docker did not answer, and you agreed to go on without one."
+        } else {
+            "No backup was made: no file of the configuration was there to copy."
+        });
     }
     lines
 }

@@ -221,8 +221,10 @@ fn a_removal(
     removal: lemonfiber_core::uninstall::Removal,
 ) -> lemonfiber_core::uninstall::Uninstall {
     lemonfiber_core::uninstall::Uninstall {
+        unseen: None,
         rehearsed: false,
         manifest: lemonfiber_core::uninstall::Manifest {
+            unbacked: None,
             tier: lemonfiber_core::uninstall::Tier::Stop,
             removes: String::new(),
             keeps: String::new(),

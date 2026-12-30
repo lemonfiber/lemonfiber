@@ -272,6 +272,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         download,
         kept,
         tier,
+        unseen,
         ..
     } = given;
     match action {
@@ -295,7 +296,10 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         }),
         // Unconfirmed it lists what would go, which is the same listing `/api/stored`
         // answers with — so what a browser agrees to is what it was shown.
-        "forget" => Ok(Command::Forget { confirm }),
+        "forget" => Ok(Command::Forget {
+            confirm,
+            unseen: filled(unseen),
+        }),
         // The same reading twice, over the operator's own disk: unconfirmed it is the
         // account `/api/space` answers with, and confirmed it takes only what that
         // account named as costing nothing.
@@ -305,7 +309,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // Unconfirmed it is the listing `/api/uninstall` answers with, so what a
         // browser agrees to is what it was shown. Which removal is required: one
         // with none named has lost the only part of it that decides what goes.
-        "uninstall" => removing(tier, confirm, offer, wait),
+        "uninstall" => removing(tier, confirm, (offer, without_backup), wait),
         "update" => Ok(updating(
             service,
             confirm,
@@ -407,7 +411,7 @@ fn unknown(action: &str) -> Refused {
 fn removing(
     tier: Option<String>,
     confirm: bool,
-    offer: Option<String>,
+    (offer, without_backup): (Option<String>, Option<String>),
     wait: Waiting,
 ) -> Result<Command, Refused> {
     let Some(named) = tier else {
@@ -425,6 +429,7 @@ fn removing(
         Removing::surveying(chosen)
             .confirmed(confirm)
             .agreeing(filled(offer))
+            .unbacked(filled(without_backup))
             .waiting(wait),
     ))
 }

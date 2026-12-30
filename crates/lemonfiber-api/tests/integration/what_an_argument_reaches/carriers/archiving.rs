@@ -1,6 +1,6 @@
-//! What a restore is asked with: the archive, and what is agreed to of it.
+//! What a restore is asked with: the archive, and the re-point agreed to with it.
 
-use super::super::acting::{Arguments, Command, ARCHIVE, OFFER};
+use super::super::acting::{Arguments, Command, ARCHIVE};
 use lemonfiber_core::app::restore::Kept;
 use lemonfiber_core::app::Restoring;
 
@@ -15,19 +15,10 @@ pub(super) fn carries_repoint(command: &Command) -> bool {
     matches!(command, Command::Restore(Restoring { repoint: true, .. }))
 }
 
-/// Whether the command has the restore that is agreed to without a backup in it.
-pub(super) fn carries_without_backup(command: &Command) -> bool {
-    matches!(command, Command::Restore(asked) if asked.without_backup.as_deref() == Some(OFFER))
-}
-
 pub(super) fn give_archive(given: &mut Arguments) {
     given.archive = Some(ARCHIVE.to_owned());
 }
 
 pub(super) fn give_repoint(given: &mut Arguments) {
     given.repoint = true;
-}
-
-pub(super) fn give_without_backup(given: &mut Arguments) {
-    given.without_backup = Some(OFFER.to_owned());
 }

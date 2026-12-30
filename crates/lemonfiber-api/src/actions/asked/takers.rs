@@ -345,8 +345,12 @@ pub const TAKES_INTERRUPTING: &[&str] = &["update"];
 /// with none named is a request that has lost the only part of it that decides what
 /// goes. Apart from every other list here because it is a different kind of subject —
 /// not a form, a service, a person or a setting, but which of four separate decisions
-/// about this machine was taken.
+/// about this machine was taken. The yes to going on without a backup is an answer to one of
+/// those, so the same action carries it.
 pub const TAKES_TIER: &[&str] = &["uninstall"];
+
+/// The action that removes all lemonfiber keeps though nothing says whether a service runs.
+pub const TAKES_UNSEEN: &[&str] = &["forget"];
 
 /// The actions whose command carries the one service it was given.
 ///
@@ -376,6 +380,9 @@ pub const TAKES_NOW: &[&str] = &["run"];
 /// for the archive being restored, and there is no archive being restored anywhere
 /// but here.
 pub const TAKES_ARCHIVE: &[&str] = &["restore"];
+
+/// The actions that go on without the backup they make first, on a yes of its own.
+pub const TAKES_UNBACKED: &[&str] = &["restore", "uninstall"];
 
 /// The actions that are about a person rather than a form, a file or a service.
 ///

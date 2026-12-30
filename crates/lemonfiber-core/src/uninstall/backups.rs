@@ -5,9 +5,13 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::app::engine::LOCKFILE;
+use crate::backup::puts_back;
 use crate::backup::run::spared::{spared, NOTED};
 use crate::config::paths::Paths;
 use crate::instant::Instant;
+use crate::platform::Environment;
+
+use super::in_place;
 
 /// What an archive's name ends in.
 const ARCHIVE: &str = ".tar.gz";
@@ -34,6 +38,10 @@ pub struct Backups {
     pub bytes: u64,
     /// The archive made last, where there is one: what a new install is given back from.
     pub newest: Option<String>,
+    /// The command that puts that one back on a new install, to be pasted into a shell of this
+    /// machine as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub puts_back: Option<String>,
     /// When that one was made, where the platform says.
     pub newest_made: Option<Instant>,
     /// Each archive a new install leaves when it prunes its own, by name.
@@ -46,15 +54,17 @@ pub struct Backups {
 }
 
 impl Backups {
-    /// What lies in the backups directory of `paths` now, removed as `by_hand` says.
+    /// What lies in the backups directory of `paths` now, on a machine of `environment`, removed
+    /// as `by_hand` says.
     #[must_use]
-    pub fn standing(paths: &Paths, by_hand: String) -> Self {
+    pub fn standing(paths: &Paths, environment: Environment, by_hand: String) -> Self {
         let at = &paths.backups();
         let mut held = Self {
             at: at.display().to_string(),
             archives: 0,
             bytes: 0,
             newest: None,
+            puts_back: None,
             newest_made: None,
             marked: Vec::new(),
             alone: false,
@@ -82,6 +92,7 @@ impl Backups {
             let made = (meta.modified().ok(), entry.path());
             if last.as_ref() < Some(&made) {
                 held.newest = Some(entry.path().display().to_string());
+                held.puts_back = Some(puts_back(environment, &entry.path()));
                 held.newest_made = written;
                 last = Some(made);
             }
@@ -99,9 +110,9 @@ impl Backups {
     }
 }
 
-/// Whether lemonfiber's own two directories hold nothing but the backups and the locks an
-/// operation holds the stack and its scheduled services with. One that cannot be read may
-/// hold more.
+/// Whether lemonfiber's own two directories hold nothing but the backups, the locks an
+/// operation holds the stack and its scheduled services with, and the files a removal left in
+/// the place of a service's directories. One that cannot be read may hold more.
 fn nothing_beside(paths: &Paths) -> bool {
     let left = [
         paths.backups(),
@@ -111,9 +122,12 @@ fn nothing_beside(paths: &Paths) -> bool {
     [paths.config_dir(), paths.data_dir()]
         .into_iter()
         .all(|root| match std::fs::read_dir(root) {
-            Ok(mut entries) => {
-                entries.all(|entry| entry.is_ok_and(|entry| left.contains(&entry.path())))
-            }
+            Ok(mut entries) => entries.all(|entry| {
+                entry.is_ok_and(|entry| {
+                    let at = entry.path();
+                    left.contains(&at) || (at == paths.stack() && in_place::alone(&at))
+                })
+            }),
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
 }

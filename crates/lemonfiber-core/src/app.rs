@@ -492,7 +492,9 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::SelfUpdate { to } => Ok(Outcome::SelfUpdate(stands(ctx, to.as_deref()).await)),
         // The one write here, and it is the same answer twice: unconfirmed it lists
         // what would go, confirmed it goes.
-        Command::Forget { confirm } => stored::forget(ctx, confirm).await.map(Outcome::Stored),
+        Command::Forget { confirm, unseen } => stored::forget(ctx, confirm, unseen.as_deref())
+            .await
+            .map(Outcome::Stored),
         // The same shape, over the operator's own disk: unconfirmed it accounts and offers,
         // confirmed it takes what the account named as costing nothing.
         Command::Space(asked) => reclaimed(ctx, asked).await,

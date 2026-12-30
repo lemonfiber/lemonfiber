@@ -83,6 +83,9 @@ pub(crate) async fn prepared(
             })
         };
     }
+    if starting && !ctx.dry_run {
+        crate::uninstall::in_place::cleared(ctx).await;
+    }
     let edits = materialised_with(ctx, &project.text, pass, starting.then_some(&hosting))
         .map_err(|failure| Box::new(failure.problem()))?
         .into_iter()

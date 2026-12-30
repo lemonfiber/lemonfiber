@@ -19,7 +19,7 @@ use crate::config::paths::Paths;
 use crate::ports::docker::Image;
 use crate::space::run::walked;
 use crate::uninstall::foreign::Walked;
-use crate::uninstall::{Backups, Coming, Confidence, Tier};
+use crate::uninstall::{Backups, Coming, Confidence, Tier, Unbacked};
 
 /// Everything one survey read, and what it could not.
 pub(super) struct Gathered {
@@ -50,6 +50,8 @@ pub(super) struct Gathered {
     pub(super) kept: Vec<(PathBuf, u64)>,
     /// The backups among that, which stay.
     pub(super) backups: Option<Backups>,
+    /// What going on without a backup loses, where none can be made.
+    pub(super) unbacked: Option<Unbacked>,
     /// What the data location's own volume is, where it is worth saying.
     pub(super) volume: Option<String>,
     /// What is still coming down.
@@ -108,6 +110,8 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         }
     };
 
+    let backups = super::removing::backups(ctx);
+
     Gathered {
         services,
         containers: engine.containers,
@@ -118,7 +122,8 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         root,
         walked,
         kept,
-        backups: super::removing::backups(ctx),
+        unbacked: super::unbacked::standing(ctx, tier, backups.as_ref()).await,
+        backups,
         volume,
         // Read for every tier rather than only the ones that stop things. Every
         // removal begins by stopping the services, because a service still writing

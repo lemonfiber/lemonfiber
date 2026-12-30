@@ -106,6 +106,7 @@ fn removing_asked(
     wait: bool,
 ) -> lemonfiber::cli::RawRemoving {
     lemonfiber::cli::RawRemoving {
+        without_backup: None,
         tier,
         confirm: true,
         agreed: agreed.map(str::to_owned),
@@ -716,4 +717,24 @@ fn a_job_is_taken_back_by_the_name_it_is_installed_under() {
             "{word}"
         );
     }
+}
+
+/// Going on without a backup is an answer of its own: the listing it names reaches the removal
+/// beside the ordinary yes, and a name of nothing but spaces is no answer.
+#[test]
+fn agreeing_to_go_without_a_backup_reaches_the_removal_as_an_answer_of_its_own() {
+    let asked = |named: &str| {
+        let mut asked = removing_asked(lemonfiber::cli::RawRemoval::Configuration, None, false);
+        asked.confirm = false;
+        asked.without_backup = Some(named.to_owned());
+        super::super::removing(asked)
+    };
+    let removal =
+        lemonfiber_core::app::Removing::surveying(lemonfiber_core::uninstall::Tier::Configuration);
+
+    assert_eq!(
+        asked("deadbeef"),
+        Command::Uninstall(removal.clone().unbacked(Some("deadbeef".to_owned())))
+    );
+    assert_eq!(asked("  "), Command::Uninstall(removal));
 }

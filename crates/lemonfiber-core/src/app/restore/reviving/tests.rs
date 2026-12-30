@@ -247,6 +247,9 @@ async fn the_cores_own_keys_come_back_from_neither_the_backup_nor_today() {
     assert_eq!(of_the_core(&restoring.copy), Some(2));
     let lock = restoring.copy.join(format!("{FILE}.lock"));
     assert!(std::fs::write(&lock, "").is_ok());
+    let runs = restoring.copy.join(crate::config::paths::RUN_LOCKS);
+    assert!(std::fs::create_dir(&runs).is_ok());
+    assert!(std::fs::write(runs.join("recyclarr.lock"), "").is_ok());
     let standing = restoring.standing().await;
 
     assert!(restoring.staged(&standing).is_ok());
@@ -257,6 +260,7 @@ async fn the_cores_own_keys_come_back_from_neither_the_backup_nor_today() {
         "a restore that is turned back would have dropped them"
     );
     assert!(!lock.exists(), "a file a hold is taken on was put back");
+    assert!(!runs.exists(), "a lock of a run was put back");
 
     restoring.committed();
     let landed = restoring.landed(&standing).await;

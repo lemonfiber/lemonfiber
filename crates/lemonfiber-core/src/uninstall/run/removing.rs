@@ -15,11 +15,12 @@
 //! that needs administrative rights to delete is a fault to understand rather than
 //! one to overrule.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::app::engine::Claim;
 use crate::app::hosting::jobs::{self, Job};
-use crate::app::{Ctx, Waiting};
+use crate::app::{Ctx, Removing, Waiting};
 use crate::autostart::run::halted;
 use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
@@ -28,7 +29,9 @@ use crate::error::{Problem, Remedy, State};
 use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::stack::compose::Action;
-use crate::uninstall::{Backups, Left, Manifest, Removal, Sort, Tier};
+use crate::uninstall::{in_place, Backups, Left, Manifest, Removal, Sort, Tier, Unseen};
+
+use super::unbacked;
 
 /// What a removal is called where it holds the stack.
 const REMOVAL: &str = "uninstall";
@@ -41,7 +44,12 @@ struct Went {
     not_backed_up: bool,
     backups: Option<Backups>,
     still_going: Vec<StillGoing>,
+    unseen: Option<Unseen>,
 }
+
+/// What a removal came to: what became of what it names, each run that went on, and what is
+/// true of containers that may be left.
+type Came = (Removal, Vec<StillGoing>, Option<Unseen>);
 
 impl Went {
     /// Record a step that worked, or the reason it did not with the way to finish it.
@@ -72,16 +80,15 @@ impl Went {
 /// backup taken before it. Nothing has been removed when it does.
 pub(super) async fn remove(
     ctx: &Ctx,
-    tier: Tier,
+    asked: &Removing,
     manifest: &Manifest,
-    waiting: Waiting,
-) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
-    if waiting == Waiting::ForTheDownloads {
+) -> Result<Came, Box<Problem>> {
+    if asked.waiting == Waiting::ForTheDownloads {
         crate::app::engine::drained(ctx, &[], &[]).await;
     }
 
     let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;
-    let removed = removed(ctx, &claim, tier, manifest).await;
+    let removed = removed(ctx, &claim, asked, manifest).await;
     crate::app::engine::released(claim).await;
     removed
 }
@@ -90,13 +97,15 @@ pub(super) async fn remove(
 /// the stop to after the last file has gone. A tier that takes the files keeps every service
 /// run on a schedule from running until they are copied and the jobs that go are off: the locks
 /// that keep it lie among what goes after that. Any other stops what a stop reaches, and answers
-/// with each run that went on.
+/// with each run that went on. Where Docker did not say that no container is left, a file goes
+/// in the place of each directory of a service's own files.
 async fn removed(
     ctx: &Ctx,
     claim: &Claim,
-    tier: Tier,
+    asked: &Removing,
     manifest: &Manifest,
-) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
+) -> Result<Came, Box<Problem>> {
+    let tier = asked.tier;
     let mut went = Went::default();
     let alone = backups(ctx).is_some_and(|left| left.alone);
     let rested = match tier {
@@ -115,13 +124,17 @@ async fn removed(
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            let copied = copied(ctx, claim, tier, alone).await;
+            let copied = copied(ctx, claim, asked, manifest, alone).await;
             went.not_backed_up = !copied.inspect_err(|_| halted(ctx))?;
             if tier == Tier::Configuration {
                 unhosted(ctx, &mut went).await;
             }
             drop(rested);
+            let places = held_open(ctx, tier).await;
             paths(ctx, claim, manifest, alone, &mut went).await;
+            if let Some(places) = places {
+                unseen(ctx, &places, &mut went).await;
+            }
         }
     }
 
@@ -142,15 +155,21 @@ async fn removed(
             left: went.left,
         }
     };
-    Ok((removal, went.still_going))
+    Ok((removal, went.still_going, went.unseen))
 }
 
 /// Take the backup that comes before a removal, unless the backups are all there is, and note
 /// the newest one for a new install where the settings go: whether what there was to copy is
 /// copied.
-async fn copied(ctx: &Ctx, claim: &Claim, tier: Tier, alone: bool) -> Result<bool, Box<Problem>> {
-    let copied = alone || captured(ctx, claim).await?;
-    if tier == Tier::Configuration {
+async fn copied(
+    ctx: &Ctx,
+    claim: &Claim,
+    asked: &Removing,
+    manifest: &Manifest,
+    alone: bool,
+) -> Result<bool, Box<Problem>> {
+    let copied = alone || captured(ctx, claim, asked, manifest).await?;
+    if asked.tier == Tier::Configuration {
         newest_noted(ctx)?;
     }
     Ok(copied)
@@ -175,14 +194,82 @@ async fn unhosted(ctx: &Ctx, went: &mut Went) {
     }
 }
 
-/// Take the backup that comes before a removal: whether there was a file of the
-/// configuration to copy.
-async fn captured(ctx: &Ctx, claim: &Claim) -> Result<bool, Box<Problem>> {
+/// Take the backup that comes before a removal: whether one was made. None is where there was
+/// no file of the configuration to copy, or where Docker does not answer and going on without
+/// one was agreed to.
+async fn captured(
+    ctx: &Ctx,
+    claim: &Claim,
+    asked: &Removing,
+    manifest: &Manifest,
+) -> Result<bool, Box<Problem>> {
     match crate::backup::run::behind(ctx, claim, None).await {
         Ok(_) => Ok(true),
         Err(problem) if problem.code == NOTHING_TO_KEEP => Ok(false),
-        Err(problem) => Err(Box::new(not_backed_up(&problem.summary))),
+        Err(problem) => {
+            if !(asked.tier.touches_configuration() && unbacked::is_unanswered(ctx, &problem).await)
+            {
+                return Err(Box::new(not_backed_up(&problem.summary)));
+            }
+            if asked.without_backup.is_some() {
+                return Ok(false);
+            }
+            let left = backups(ctx);
+            let lost = unbacked::standing(ctx, asked.tier, left.as_ref()).await;
+            Err(Box::new(lost.map_or_else(
+                || not_backed_up(&problem.summary),
+                |lost| unbacked::refused(&lost, &manifest.agreement),
+            )))
+        }
     }
+}
+
+/// Each place a directory of a service's own files is in, where a removal of `tier` takes them
+/// and Docker does not say that no container is left to be given an empty one there.
+async fn held_open(ctx: &Ctx, tier: Tier) -> Option<BTreeSet<PathBuf>> {
+    let paths = &ctx.archives.as_ref()?.paths;
+    if !tier.touches_configuration() {
+        return None;
+    }
+    let is_silent = !unbacked::answers(ctx).await;
+    let is_open = is_silent || (in_place::alone(&paths.stack()) && !unheld(ctx).await);
+    is_open.then(|| in_place::places(ctx, &paths.stack()))
+}
+
+/// What the containers that may be left are called.
+const CONTAINERS: &str = "the containers of the stack, where any are left";
+
+/// Leave a file in each of `places`, and name the containers as what is left to remove.
+async fn unseen(ctx: &Ctx, places: &BTreeSet<PathBuf>, went: &mut Went) {
+    let Some(archives) = ctx.archives.as_ref() else {
+        return;
+    };
+    let project = &ctx.settings.project;
+    let mut unseen = in_place::unseen(project);
+    for (at, outcome) in in_place::left(&archives.paths.stack(), places, project) {
+        match outcome {
+            Ok(()) => unseen.in_place.push(at.display().to_string()),
+            Err(why) => went.left.push(Left {
+                name: at.display().to_string(),
+                why: format!(
+                    "no file could be left here to keep Docker from giving a service an empty \
+                     directory: {why}"
+                ),
+                by_hand: unseen.clean_up.clone(),
+            }),
+        }
+    }
+    went.left.retain(|one| one.name != RUNNING);
+    went.left.push(Left {
+        name: CONTAINERS.to_owned(),
+        why: if unbacked::answers(ctx).await {
+            "Docker still holds them".to_owned()
+        } else {
+            "Docker does not answer, so lemonfiber can neither see nor remove them".to_owned()
+        },
+        by_hand: unseen.clean_up.clone(),
+    });
+    went.unseen = Some(unseen);
 }
 
 /// Note the newest backup there is as one a new install leaves when it prunes its own.
@@ -253,6 +340,9 @@ fn destroyed(manifest: &Manifest) -> Vec<String> {
         .collect()
 }
 
+/// What the services that run are called.
+const RUNNING: &str = "the running services";
+
 /// Stop the services, whatever else this tier does.
 ///
 /// Every tier begins here. A service still writing its database while its directory
@@ -272,7 +362,7 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
     let name = if tier == Tier::Services {
         "the containers and the network they were on"
     } else {
-        "the running services"
+        RUNNING
     };
 
     // Read off what Compose exited with rather than off the call having returned.
@@ -409,7 +499,7 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went:
 pub(crate) fn backups(ctx: &Ctx) -> Option<Backups> {
     let paths = &ctx.archives.as_ref()?.paths;
     let by_hand = by_hand(ctx.environment, &paths.backups());
-    Some(Backups::standing(paths, by_hand))
+    Some(Backups::standing(paths, ctx.environment, by_hand))
 }
 
 /// What a removal of `at` took, where it left `kept` in it.

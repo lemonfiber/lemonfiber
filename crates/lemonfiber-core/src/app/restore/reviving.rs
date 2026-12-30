@@ -321,14 +321,19 @@ const DOORS: [Door; 2] = [
     },
 ];
 
-/// Take every file a hold is taken on out of `copy`: one of today's is held open while the
-/// restore runs, and putting another in its place would let two hold it at once.
+/// Take every file a hold is taken on out of `copy`, those of the runs among them: one of
+/// today's is held open while the restore runs, and putting another in its place would let two
+/// hold it at once.
 fn unlocked(copy: &Path) -> std::io::Result<()> {
     for entry in std::fs::read_dir(copy)? {
         let path = entry?.path();
         if crate::config::held::holds(&path) {
             std::fs::remove_file(&path)?;
         }
+    }
+    let runs = copy.join(crate::config::paths::RUN_LOCKS);
+    if runs.is_dir() {
+        std::fs::remove_dir_all(runs)?;
     }
     Ok(())
 }

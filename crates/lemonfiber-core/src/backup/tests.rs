@@ -717,3 +717,22 @@ fn a_reading_carries_what_it_was_judged_against() {
 }
 
 mod grounds;
+
+#[test]
+fn the_command_that_puts_a_backup_back_is_quoted_for_the_shell_it_is_typed_in() {
+    let path = std::path::Path::new("/a b/one.tar.gz");
+    assert_eq!(
+        super::puts_back(crate::platform::Environment::MacOs, path),
+        format!(
+            "lemonfiber restore {}",
+            crate::shell::posix("/a b/one.tar.gz")
+        )
+    );
+    assert_eq!(
+        super::puts_back(crate::platform::Environment::Windows, path),
+        format!(
+            "lemonfiber restore {}",
+            crate::shell::powershell("/a b/one.tar.gz")
+        )
+    );
+}

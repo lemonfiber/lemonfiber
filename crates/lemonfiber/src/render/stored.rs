@@ -24,7 +24,10 @@ pub(crate) fn kept(report: &Stored) -> Lines {
     }
     match &report.removal {
         Removal::Done { gone, left } => {
-            let mut lines = removed(gone, left);
+            let mut lines = removed(gone, left, report.unseen.is_some());
+            if let Some(unseen) = &report.unseen {
+                lines.extend(super::uninstall::maybe_left(unseen));
+            }
             lines.extend(jobs(report));
             return lines;
         }
@@ -56,7 +59,16 @@ pub(crate) fn kept(report: &Stored) -> Lines {
     if matches!(report.removal, Removal::Unconfirmed) {
         lines.spaced(report.backup.clone());
         lines.extend(running(report.running.as_deref()));
-        lines.spaced("Nothing was removed. Add --confirm to remove it.");
+        if let Some(unseen) = &report.unseen {
+            lines.extend(super::uninstall::maybe_left(unseen));
+        }
+        lines.spaced(match &report.agreement {
+            Some(agreement) => format!(
+                "Nothing was removed. Start Docker and add --confirm to remove it. To remove it \
+                 all the same, add --unseen {agreement}: what goes is lost for good."
+            ),
+            None => "Nothing was removed. Add --confirm to remove it.".to_owned(),
+        });
     }
     lines
 }
@@ -148,8 +160,8 @@ fn untouched(report: &Stored) -> Lines {
     lines
 }
 
-/// What a confirmed removal took, and what it could not.
-fn removed(gone: &[String], left: &[lemonfiber_core::stored::Left]) -> Lines {
+/// What a confirmed removal took, and what it could not, over containers that were `unseen`.
+fn removed(gone: &[String], left: &[lemonfiber_core::stored::Left], unseen: bool) -> Lines {
     let mut lines = Lines::default();
     if gone.is_empty() {
         lines.put("Nothing was removed.");
@@ -160,7 +172,11 @@ fn removed(gone: &[String], left: &[lemonfiber_core::stored::Left]) -> Lines {
         }
     }
     if left.is_empty() {
-        lines.spaced("Your library, your downloads and the containers are untouched.");
+        lines.spaced(if unseen {
+            "Your library and your downloads are untouched."
+        } else {
+            "Your library, your downloads and the containers are untouched."
+        });
         return lines;
     }
     lines.spaced("Still here, and each will have to be removed by hand:");

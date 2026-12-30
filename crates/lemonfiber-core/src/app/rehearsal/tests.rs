@@ -418,7 +418,10 @@ fn always_reported() -> Vec<Command> {
         Command::Handoff {
             name: "ana".to_owned(),
         },
-        Command::Forget { confirm: true },
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
         Command::Space(crate::app::Reclaiming {
             agreement: Some("anything".to_owned()),
             only: Vec::new(),
@@ -436,6 +439,7 @@ fn always_reported() -> Vec<Command> {
             offer: None,
         }),
         Command::Uninstall(Removing {
+            without_backup: None,
             tier: crate::uninstall::Tier::Configuration,
             confirm: true,
             agreement: None,

@@ -20,6 +20,7 @@
 mod gathering;
 mod lines;
 mod removing;
+mod unbacked;
 
 pub(crate) use removing::backups;
 
@@ -56,11 +57,12 @@ pub(crate) async fn uninstall(ctx: &Ctx, asked: Removing) -> Result<Uninstall, B
         return Ok(answered(manifest, Removal::Confirmed));
     }
 
-    let removed = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
+    let removed = removing::remove(ctx, &asked, &manifest).await;
     ctx.unset();
-    let (removal, still_going) = removed?;
+    let (removal, still_going, unseen) = removed?;
     Ok(Uninstall {
         still_going,
+        unseen,
         ..answered(manifest, removal)
     })
 }
@@ -71,6 +73,7 @@ fn answered(manifest: Manifest, removal: Removal) -> Uninstall {
         manifest,
         removal,
         still_going: Vec::new(),
+        unseen: None,
         rehearsed: false,
     }
 }
@@ -90,7 +93,12 @@ fn held(asked: &Removing, manifest: &Manifest) -> Result<(), Box<Problem>> {
         Some(given) if given != manifest.agreement => {
             Err(Box::new(another_reading(&manifest.agreement)))
         }
-        None | Some(_) => Ok(()),
+        None | Some(_) => match asked.without_backup.as_deref() {
+            Some(given) if given != manifest.agreement => {
+                Err(Box::new(another_reading(&manifest.agreement)))
+            }
+            None | Some(_) => Ok(()),
+        },
     }
 }
 
@@ -117,6 +125,7 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
         backup: (tier.touches_configuration()
             && !gathered.backups.as_ref().is_some_and(|left| left.alone))
         .then(|| BACKUP.to_owned()),
+        unbacked: gathered.unbacked,
         backups: gathered
             .backups
             .filter(|_| matches!(tier, Tier::Configuration | Tier::Media))
@@ -166,7 +175,7 @@ fn needs_agreeing(agreement: &str, bytes: u64) -> Problem {
 }
 
 /// The agreement names a reading that is not the one standing now.
-fn another_reading(agreement: &str) -> Problem {
+pub(crate) fn another_reading(agreement: &str) -> Problem {
     Problem::new(
         ANOTHER_READING,
         "That agreement was given for a different reading of this machine",

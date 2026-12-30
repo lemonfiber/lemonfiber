@@ -352,10 +352,17 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
 /// What this machine keeps, and the commands that take it away or put it back.
 fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
     vec![
-        ("forget", Command::Forget { confirm: true }),
+        (
+            "forget",
+            Command::Forget {
+                confirm: true,
+                unseen: None,
+            },
+        ),
         (
             "uninstall",
             Command::Uninstall(Removing {
+                without_backup: None,
                 tier: lemonfiber_core::uninstall::Tier::Configuration,
                 confirm: true,
                 agreement: None,
