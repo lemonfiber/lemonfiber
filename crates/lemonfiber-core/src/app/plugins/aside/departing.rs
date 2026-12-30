@@ -21,9 +21,11 @@ pub(in crate::app::plugins) fn forgotten(ctx: &Ctx, plugin: &str) -> Option<Note
 /// What removing `plugin` does with what an act on it that was cut off kept, before it does.
 pub(in crate::app::plugins) fn leaving(ctx: &Ctx, plugin: &str) -> Option<Noted> {
     let kept = holding(ctx, plugin)?;
-    let becomes = "is moved out of the way, under another name in the same directory, and is not \
-                   deleted";
-    Some(said(plugin, &kept, becomes))
+    let becomes = format!(
+        "is moved from {} to another name beside it, out of the way, and is not deleted",
+        kept.display()
+    );
+    Some(said(plugin, &kept, &becomes))
 }
 
 /// Move what an act on `plugin` that was cut off kept out of the way of every later act, or

@@ -75,8 +75,9 @@ async fn a_removal_over_a_stuck_undo_keeps_what_was_stored_since() {
     let mut rehearsing = ctx.clone();
     rehearsing.dry_run = true;
     let before = said_removing(&rehearsing).await;
+    let at = root(&ctx).join("komga.coming").display().to_string();
     assert!(
-        before.contains("1.3.0 with its data, is moved out of the way"),
+        before.contains(&format!("1.3.0 with its data, is moved from {at}")),
         "{before}"
     );
     assert_eq!(kept(&ctx), vec!["komga", "komga.coming"]);
