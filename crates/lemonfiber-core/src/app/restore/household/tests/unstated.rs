@@ -1,10 +1,14 @@
 //! A restore where the media server's plugin does not say that an account can be tried without a
 //! password.
 
+use lemonfiber_fixtures::http::{Answer, Fake};
+
 use super::{answered, bea, foretold, media, names, removals, Household, KeptOutHow, Machine};
 use crate::backup::Scope;
 use crate::instant::Instant;
-use crate::ports::service::Member;
+use crate::model::HouseholdRestored;
+use crate::plugin::Installed;
+use crate::ports::service::{Member, Signed};
 
 /// A machine whose media server says of everybody that they have a password, and whose plugin
 /// offers no try; Bea is taken away by lemonfiber.
@@ -86,6 +90,65 @@ async fn a_plugin_that_states_nothing_leaves_it_shut_over_the_last_administrator
     let shut = done.household_shut.unwrap_or_default();
     assert!(shut.contains("Ada administers"), "{shut}");
     assert!(machine.asked("opens_without_password").is_empty());
+}
+
+/// The media server's plugin, its adapter claimed against an account of its own and saying nothing
+/// of where the accounts are held.
+fn claimed() -> Installed {
+    let installed = crate::test_support::plexing::plexed();
+    installed.unwrap_or_else(|| unreachable!("the bundle pins it"))
+}
+
+/// What a restore came to over [`claimed`], where asking it for a sign-in by password answers
+/// `signs`, and the machine.
+async fn restored_claimed(name: &str, signs: Answer) -> (Machine, HouseholdRestored) {
+    let house = Household::new();
+    let mut machine = machine(name, &house.now, &house.then);
+    let installed = claimed();
+    media::MOVED.moved_in_as(&machine.ctx, installed);
+    let since = Instant::from_seconds(1);
+    let before = foretold(&machine.ctx, &Scope::WholeStack, None, since);
+    let said = before.and_then(|one| one.untried).unwrap_or_default();
+    assert!(said.contains("does not say where the household's accounts are held"));
+    let mut routes = media::household(&house.then, &bea(), &[]);
+    routes.push((media::identity("whoever"), vec![signs]));
+    machine.http = Fake::by_path_in_turn(routes);
+    machine.ctx = machine.ctx.with_http(machine.http.clone());
+    let done = machine.restored().await.household;
+    (machine, done)
+}
+
+/// A plugin that does not say its accounts are held outside the stack yet, and signs nobody in by a
+/// password, has nobody switched off or taken out: that would change accounts at that host.
+#[tokio::test(start_paused = true)]
+async fn an_older_plugin_whose_accounts_are_held_outside_has_nobody_kept_out() {
+    let unsupported = media::refused(lemonfiber_contract::wire::Kind::Unsupported);
+    let (machine, done) = restored_claimed("restored-claimed", unsupported).await;
+
+    assert!(machine.asked("suspend").is_empty() && machine.asked("withdraw").is_empty());
+    assert!(done.kept_out.is_empty() && done.household_shut.is_none());
+    let mut noted = done.household_noted.iter();
+    assert!(noted.any(|one| one.because.contains("lemonfiber plugin update jellyfin")));
+}
+
+/// Where it does not say, nobody is switched off either, and it stays stopped.
+#[tokio::test(start_paused = true)]
+async fn a_claimed_media_server_that_does_not_say_stays_stopped_with_nobody_switched_off() {
+    let (machine, done) = restored_claimed("restored-unsaid", media::unavailable()).await;
+
+    assert!(machine.asked("suspend").is_empty() && machine.asked("withdraw").is_empty());
+    let shut = done.household_shut.map(|one| one.why).unwrap_or_default();
+    assert!(shut.contains("did not say whether its accounts are held outside"));
+}
+
+/// One that answers a sign-in by a password holds the accounts itself, so nobody can tell of any
+/// whether it has one, the last who administers it among them.
+#[tokio::test(start_paused = true)]
+async fn a_claimed_media_server_with_accounts_of_its_own_is_kept_as_any_other() {
+    let nobody = media::answered(&None::<Signed>);
+    let (_, done) = restored_claimed("restored-own-accounts", nobody).await;
+    let shut = done.household_shut.map(|one| one.why).unwrap_or_default();
+    assert!(shut.contains("Ada administers"), "{shut}");
 }
 
 /// Accounts a host outside the stack holds are not in the data, so nobody is tried or kept out,

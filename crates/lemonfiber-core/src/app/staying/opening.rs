@@ -28,8 +28,17 @@ pub(crate) fn is_offered(installed: &Installed) -> bool {
         .is_some_and(|minor| minor >= TRIED_FROM)
 }
 
-/// What comes of it where `plugin` offers no such try, said before its older data comes back.
-pub(crate) fn untold(plugin: &str) -> String {
+/// What comes of it where the plugin of `installed` offers no such try, said before its older data
+/// comes back.
+pub(crate) fn untold(installed: &Installed) -> String {
+    let plugin = &installed.plugin;
+    if super::is_claimed(installed) {
+        return format!(
+            "The {plugin} plugin does not say where the household's accounts are held. Where that \
+             is outside this computer they stay as they are, and otherwise every account that \
+             comes back is switched off, but an invitation nobody took up yet"
+        );
+    }
     format!(
         "The {plugin} plugin cannot tell whether an account has a password, so every account \
          that comes back is switched off, but lemonfiber's own and an invitation nobody took up \

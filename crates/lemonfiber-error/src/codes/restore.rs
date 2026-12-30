@@ -219,8 +219,9 @@ codes! {
         status: 409,
         since: "0.20.0",
         meaning: "The media server's plugin offers no way to try whether an account opens without \
-            a password. A restore of the household's accounts would switch every one of them off \
-            but lemonfiber's own, since nobody could tell which of them lets anybody in.",
+            a password. Where the household's accounts are held on this computer, a restore of \
+            them switches every one off but lemonfiber's own, since nobody could tell which of \
+            them lets anybody in.",
         remedy: "Update the plugin the message names.",
         household: fault,
     }

@@ -13,15 +13,16 @@ use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    came_back_reset, came_open, came_shut, came_untold, household, left_bare, left_on, left_open,
-    left_outside, left_unsure, own_secured, role_taken, switched_off, unlocked, Openings, Out,
-    Staying,
+    came_back_reset, came_open, came_shut, came_untold, household, is_claimed, is_offered,
+    left_bare, left_on, left_open, left_outside, left_unsure, own_secured, role_taken,
+    switched_off, unlocked, Openings, Out, Staying,
 };
 use crate::app::plugins::proving;
 use crate::app::putting_back::Noted;
 use crate::app::Ctx;
+use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::Installed;
-use crate::ports::service::Member;
+use crate::ports::service::{Failure, Member};
 
 /// What each file a service is started from while only this machine may reach it ends with:
 /// the project's, then each overlay's with its number before it.
@@ -231,6 +232,14 @@ pub(crate) async fn kept_out(
     came: &Came,
 ) -> Result<Kept, Unkept> {
     let (plugin, when) = (would.plugin.as_str(), came.when);
+    if is_claimed(would) && !is_offered(would) && is_held_outside(plugin, server).await? {
+        return Ok(Kept {
+            said: vec![unsaid_outside(plugin)],
+            back: Vec::new(),
+            joined: Vec::new(),
+            out: Vec::new(),
+        });
+    }
     let mut said = Vec::new();
     let opens = Openings::tried(ctx, (would, server), staying.asks_of(all)).await;
     let among = staying.among(all, &opens);
@@ -291,6 +300,35 @@ pub(crate) async fn kept_out(
             .collect(),
         out: kept,
     })
+}
+
+/// Whether `server`, claimed against an account of its own, signs nobody in by a password, which is
+/// how one answers whose accounts a host outside the stack holds.
+///
+/// # Errors
+///
+/// That it did not say, so switching somebody off might change an account outside the stack.
+async fn is_held_outside(plugin: &str, server: &dyn source::Fills) -> Result<bool, Unkept> {
+    let signed = server.whoever(MEDIA_SERVER_ADMIN_USER, "", crate::PRODUCT);
+    match signed.await {
+        Ok(_) => Ok(false),
+        Err(Failure::Unsupported { .. }) => Ok(true),
+        Err(why) => Err(Unkept::Somebody(format!(
+            "{plugin} did not say whether its accounts are held outside this computer: {why}"
+        ))),
+    }
+}
+
+/// What is said of `plugin`, whose accounts are held outside the stack though it does not say so.
+fn unsaid_outside(plugin: &str) -> Noted {
+    Noted {
+        target: plugin.to_owned(),
+        because: format!(
+            "it signs nobody in by a password, so the household's accounts are held outside this \
+             computer: they stay as they are and nobody is kept out. Update {plugin} with \
+             lemonfiber plugin update {plugin}, so that this is known beforehand"
+        ),
+    }
 }
 
 /// Take `member` out of `server` or switch them off there, as `out` says: whether they had an

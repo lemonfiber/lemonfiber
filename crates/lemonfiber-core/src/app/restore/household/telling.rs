@@ -113,14 +113,41 @@ pub(super) fn stays_shut(shut: HouseholdShut) -> HouseholdRestored {
     }
 }
 
-/// What `kept` came to, `untold` being what could not be told of who left.
-pub(super) fn came(untold: Option<String>, kept: &Kept) -> HouseholdRestored {
+/// Everybody `kept` out, by the media server's id for them, with whom of `earlier` it did not find
+/// to keep out any more; why one was kept out then stays said.
+pub(super) fn all_out(kept: &Kept, earlier: &[(String, KeptOut)]) -> Vec<(String, KeptOut)> {
+    let before = |id: &str| earlier.iter().find(|(one, _)| one == id);
+    let mut all: Vec<(String, KeptOut)> = kept
+        .out
+        .iter()
+        .map(|(who, out)| {
+            let mut one = said(&who.name, out);
+            let known = before(&who.id).and_then(|(_, one)| one.why.clone());
+            one.why = one.why.or(known);
+            (who.id.clone(), one)
+        })
+        .collect();
+    let gone = earlier
+        .iter()
+        .filter(|(id, _)| kept.out.iter().all(|(who, _)| who.id != *id));
+    all.extend(gone.cloned());
+    all
+}
+
+/// Each account of `out` as an answer names it.
+pub(super) fn named_out(out: &[(String, KeptOut)]) -> Vec<KeptOut> {
+    out.iter().map(|(_, one)| one.clone()).collect()
+}
+
+/// What `kept` came to, `out` being everybody kept out and `untold` what could not be told of who
+/// left.
+pub(super) fn came(
+    untold: Option<String>,
+    kept: &Kept,
+    out: &[(String, KeptOut)],
+) -> HouseholdRestored {
     HouseholdRestored {
-        kept_out: kept
-            .out
-            .iter()
-            .map(|(who, out)| said(&who.name, out))
-            .collect(),
+        kept_out: named_out(out),
         invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
         household_untold: untold,
         household_noted: kept.said.clone(),
@@ -139,9 +166,16 @@ pub(super) fn said(name: &str, out: &Out) -> KeptOut {
             Some(format!("lemonfiber reissue {name}")),
         ),
     };
+    let why = match out {
+        Out::Untold(why) => Some(format!(
+            "whether that account has a password could not be told: {why}"
+        )),
+        _ => None,
+    };
     KeptOut {
         name: name.to_owned(),
         how,
         again,
+        why,
     }
 }

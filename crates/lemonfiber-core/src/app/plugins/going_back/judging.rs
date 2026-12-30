@@ -125,7 +125,7 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
         because: format!(
             "{}. Each is named once it is done, and lemonfiber reissue with that name lets them \
              in again. Where somebody else alone administers it, the undo is turned back",
-            untold(&was.plugin)
+            untold(was)
         ),
     });
     let accounts = accounts.into_iter().chain(untried);

@@ -107,6 +107,8 @@ pub struct HouseholdChoice {
     pub name: Option<String>,
     /// Everybody the yes is about, where it is one to who comes back.
     pub names: Vec<ComesBack>,
+    /// Each account of the backup that is kept out, read beside those of `names`.
+    pub kept_out: Vec<KeptOut>,
     /// What is chosen.
     pub choice: Choice,
     /// Whether that is done. Until its offer is answered nothing is.
@@ -130,6 +132,9 @@ pub struct KeptOut {
     /// The command that gives them a new way in, where one does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<String>,
+    /// Why it could not be told whether it has a password, where it is switched off for that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
 }
 
 /// What a restore did with an account it kept out.

@@ -9,7 +9,7 @@ use crate::backup::Scope;
 use crate::config::paths::Paths;
 use crate::instant::Instant;
 use crate::model::{HouseholdForetold, HouseholdRestored, HouseholdToldBy as ToldBy};
-use crate::plugin::Register;
+use crate::plugin::{Installed, Register};
 
 /// How a restore of `scope` is to tell who left the household, where the backup, made at `made`,
 /// brings its accounts back: `then` being what the backup says is installed, where it holds that.
@@ -54,13 +54,14 @@ pub(in crate::app::restore) fn foretold(
         why,
         administrator: matches!(scope, Scope::Service { .. }).then(|| ADMINISTRATOR.to_owned()),
         untried: (!is_offered(would))
-            .then(|| untried(&would.plugin, matches!(scope, Scope::Service { .. }))),
+            .then(|| untried(would, matches!(scope, Scope::Service { .. }))),
     })
 }
 
-/// Said where `plugin`, as it comes back, offers no way to tell which accounts have a password,
+/// Said where the plugin of `would`, as it comes back, offers no way to tell which accounts have a password,
 /// `is_alone` being whether the media server alone comes back, under the plugin installed now.
-fn untried(plugin: &str, is_alone: bool) -> String {
+fn untried(would: &Installed, is_alone: bool) -> String {
+    let plugin = &would.plugin;
     let first = if is_alone {
         format!("Update {plugin} first and they can come back, or let each in by name afterwards")
     } else {
@@ -71,7 +72,7 @@ fn untried(plugin: &str, is_alone: bool) -> String {
          of the restore names them. {first} with lemonfiber reissue and the name. Where somebody \
          else alone administers the media server, only this machine reaches it until they have a \
          new password",
-        untold(plugin)
+        untold(would)
     )
 }
 

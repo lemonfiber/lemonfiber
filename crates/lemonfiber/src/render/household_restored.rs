@@ -100,6 +100,10 @@ pub(super) fn standing(household: Option<&HouseholdAfterRestore>) -> Lines {
 /// What a choice for whom a restore brought back follows with, or that it is made.
 pub(super) fn chosen(report: &HouseholdChoice) -> Lines {
     let mut lines = named(&report.names);
+    if !report.kept_out.is_empty() {
+        lines.spaced("These do not come back:");
+        lines.extend(kept_out(&report.kept_out, &[]));
+    }
     let name = report.name.as_deref().map(plain).unwrap_or_default();
     let command = report.choice.command();
     let (done, about) = match report.choice {
@@ -170,7 +174,9 @@ fn kept_out(kept_out: &[KeptOut], invite_again: &[String]) -> Lines {
         let again = one.again.as_ref().map_or_else(String::new, |again| {
             format!(". For a new way in: {}", plain(again))
         });
-        lines.put(format!("  {} {how}{again}", plain(&one.name)));
+        let why = one.why.as_ref();
+        let why = why.map_or_else(String::new, |why| format!(", because {}", plain(why)));
+        lines.put(format!("  {} {how}{why}{again}", plain(&one.name)));
     }
     if !invite_again.is_empty() {
         lines.put(format!(

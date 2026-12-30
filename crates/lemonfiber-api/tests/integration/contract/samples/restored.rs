@@ -14,6 +14,7 @@ pub(super) fn a_choice() -> Outcome {
         rehearsed: false,
         name: Some("ana".to_owned()),
         names: Vec::new(),
+        kept_out: Vec::new(),
         choice: Choice::KeepOut,
         done: false,
         said: "ana comes back with the backup.".to_owned(),

@@ -1,9 +1,12 @@
 use lemonfiber_fixtures::http::Answer;
 
-use super::{answered, bea, is_alone, reading, rehearsed, stands, Household, Machine};
+use super::{
+    answered, bea, is_alone, names, reading, rehearsed, stands, Household, KeptOutHow, Machine,
+    TRIED_FROM,
+};
 use crate::app::engine;
 use crate::error::codes::restore::{CHOICE_MOVED, CHOICE_REFUSED, NOT_NAMED};
-use crate::model::{Choice, HouseholdRestored};
+use crate::model::{Choice, HouseholdRestored, KeptOut};
 use crate::test_support::media;
 
 /// A yes to everybody names nobody.
@@ -132,4 +135,58 @@ async fn a_backup_with_nobody_else_in_it_asks_for_no_yes() {
 
     assert_eq!(done.household_shut, None);
     assert!(done.household_back.is_empty() && !stands(&machine.ctx));
+}
+
+/// Whether `out` marks everybody of the household but lemonfiber's own as switched off since the
+/// plugin cannot try them, each with the way back in.
+fn is_marked(out: &[KeptOut]) -> bool {
+    let off = |name| (name, KeptOutHow::SwitchedOff);
+    let mut all = names(out);
+    all.sort_by_key(|(name, _)| *name);
+    all == [off("Ada"), off("Bea"), off("Cas")]
+        && out.iter().all(|one| {
+            let why = one.why.as_deref().unwrap_or_default();
+            why.contains("the jellyfin plugin cannot try")
+                && one.again == Some(format!("lemonfiber reissue {}", one.name))
+        })
+}
+
+/// Whoever comes back switched off because the plugin cannot try them is marked by name, with why
+/// and the way back in, on every list that is read before the media server starts, and it starts on
+/// none of them before the yes, though lemonfiber's own account alone comes back.
+#[tokio::test(start_paused = true)]
+async fn who_could_not_be_tried_is_marked_on_the_list_before_the_media_server_starts() {
+    let mut own = bea();
+    own.id = "own".to_owned();
+    own.name = crate::config::MEDIA_SERVER_ADMIN_USER.to_owned();
+    own.access.administrator = true;
+    let mut then = Household::new().then;
+    then.push(own);
+    let told = vec![Answer::reply(500, "{}"), answered(&then)];
+    let machine = Machine::answering("restored-marked", told, false);
+    match media::speaking(TRIED_FROM - 1) {
+        Some(installed) => media::MOVED.moved_in_as(&machine.ctx, installed),
+        None => unreachable!("the bundle pins it"),
+    }
+
+    let done = machine.restored().await.household;
+
+    assert_eq!(named(&done), [("admin", false)]);
+    assert!(is_marked(&done.kept_out), "{:?}", done.kept_out);
+    assert!(done.household_shut.is_some());
+    let said = rehearsed(&machine.ctx).unwrap_or_default();
+    assert!(is_marked(&said.kept_out), "{:?}", said.kept_out);
+    started(&machine, false).await;
+    let waiting = machine.next_start().await.unwrap_or_default();
+    assert!(is_marked(&waiting.kept_out), "{:?}", waiting.kept_out);
+    let read = reading(&machine.ctx, None).map(|one| one.kept_out);
+    assert!(read.is_some_and(|out| is_marked(&out)));
+    let asked = machine.choosing(Choice::Agree, NOBODY, None).await;
+    assert!(asked.is_ok_and(|one| !one.done && is_marked(&one.kept_out)));
+    assert!(!is_open(&machine), "{:?}", machine.starts());
+
+    assert!(machine.chose(Choice::Agree, NOBODY).await.is_ok());
+    started(&machine, false).await;
+
+    assert!(is_open(&machine), "{:?}", machine.starts());
 }

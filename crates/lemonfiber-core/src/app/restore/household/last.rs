@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{coming, loaded, said, stuck_in};
+use super::{coming, loaded, stuck_in};
 use crate::app::staying::alone::Kept;
 use crate::app::{record, Ctx};
 use crate::instant::Instant;
@@ -24,8 +24,14 @@ struct Last {
     untold: Option<String>,
 }
 
-/// Write down what `kept` came to, in place of what an earlier restore did.
-pub(super) fn kept(ctx: &Ctx, (kept, at): (&Kept, Instant), untold: Option<String>) {
+/// Write down what `kept` came to, `out` being everybody kept out, in place of what an earlier
+/// restore did.
+pub(super) fn kept(
+    ctx: &Ctx,
+    (kept, at): (&Kept, Instant),
+    out: Vec<(String, KeptOut)>,
+    untold: Option<String>,
+) {
     let Some(path) = ctx
         .archives
         .as_ref()
@@ -35,11 +41,7 @@ pub(super) fn kept(ctx: &Ctx, (kept, at): (&Kept, Instant), untold: Option<Strin
     };
     let last = Last {
         at,
-        kept_out: kept
-            .out
-            .iter()
-            .map(|(who, out)| (who.id.clone(), said(&who.name, out)))
-            .collect(),
+        kept_out: out,
         invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
         untold,
     };

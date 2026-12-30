@@ -21,11 +21,13 @@ fn two() -> Vec<KeptOut> {
             name: "Bea".to_owned(),
             how: KeptOutHow::Removed,
             again: None,
+            why: None,
         },
         KeptOut {
             name: "Cas".to_owned(),
             how: KeptOutHow::SwitchedOff,
             again: Some("lemonfiber reissue Cas".to_owned()),
+            why: Some("nobody could try it".to_owned()),
         },
     ]
 }
@@ -89,7 +91,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
     }));
     for part in [
         "Bea was removed again",
-        "Cas is switched off. For a new way in: lemonfiber reissue Cas",
+        "Cas is switched off, because nobody could try it. For a new way in: lemonfiber reissue Cas",
         "invite them again: Dirk.",
         "Not all could be told.",
         "Ada: she stays on",
@@ -164,6 +166,7 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
                 rehearsed: false,
                 name: (!is_all).then(|| "Bea".to_owned()),
                 names: if is_all { all } else { Vec::new() },
+                kept_out: if is_all { two() } else { Vec::new() },
                 choice,
                 done,
                 said: "It follows".to_owned(),
@@ -185,7 +188,11 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
     );
     let asked = made(Choice::Agree, false);
     assert!(
-        asked.starts_with("These accounts come back: Bea It follows."),
+        asked.starts_with("These accounts come back: Bea These do not come back: Bea was removed"),
+        "{asked}"
+    );
+    assert!(
+        asked.contains("Cas is switched off, because nobody could try it. For a new way in"),
         "{asked}"
     );
     assert!(

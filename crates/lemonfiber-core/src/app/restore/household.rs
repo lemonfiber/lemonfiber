@@ -17,30 +17,33 @@ use serde::{Deserialize, Serialize};
 use crate::app::plugins::proving;
 use crate::app::putting_back::Noted;
 use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck, Unkept};
-use crate::app::staying::{holds_accounts, is_own, removals, Staying};
+use crate::app::staying::{holds_accounts, removals, Staying};
 use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::config::paths::Paths;
 use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
-use crate::model::{ComesBack, HouseholdRestored, HouseholdShut};
+use crate::model::{HouseholdRestored, HouseholdShut, KeptOut};
 use crate::plugin::{Installed, Register};
-use crate::ports::service::Member;
 
 use super::copy::Copy;
 use super::RESTORE;
 
 mod administrator;
+mod back;
 mod choosing;
 mod foretelling;
 mod last;
 mod telling;
 
 use administrator::Unrighted;
+use back::{coming, may_go, Back};
 pub(crate) use choosing::chosen;
 pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::reading;
-use telling::{came, giving, said, stays_shut, stuck_in, unagreed, unkept, unlocking, untold};
+use telling::{
+    all_out, came, giving, named_out, stays_shut, stuck_in, unagreed, unkept, unlocking, untold,
+};
 
 /// What brought the older data back, as what is said of whoever is kept out names it.
 const RESTORED: Came = Came {
@@ -104,6 +107,9 @@ pub(super) struct Owed {
     /// Each who comes back switched on, where who left could not be told.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     back: Vec<Back>,
+    /// Each who is kept out, by the media server's id for them, where who left could not be told.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    out: Vec<(String, KeptOut)>,
 }
 
 /// How far keeping out whoever left is.
@@ -117,40 +123,6 @@ enum Phase {
     Asking,
     /// The operator said yes to them, and whom they keep out is not out yet.
     Agreed,
-}
-
-/// One who comes back switched on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Back {
-    /// The media server's id for their account.
-    id: String,
-    /// The name it has.
-    name: String,
-    /// Whether it administers the media server.
-    administers: bool,
-    /// Whether it is the account lemonfiber signs in with.
-    is_own: bool,
-}
-
-/// Each of `back` as an answer names them, those that administer the media server first.
-fn coming(back: &[Back]) -> Vec<ComesBack> {
-    let (first, then): (Vec<&Back>, Vec<&Back>) = back.iter().partition(|one| one.administers);
-    first
-        .into_iter()
-        .chain(then)
-        .map(|one| ComesBack {
-            name: one.name.clone(),
-            administers: one.administers,
-            may_keep_out: may_go(back, one),
-        })
-        .collect()
-}
-
-/// Whether `one` of `back` can be kept out: never lemonfiber's own account, nor the only one of
-/// them that administers the media server.
-fn may_go(back: &[Back], one: &Back) -> bool {
-    let mut others = back.iter().filter(|other| other.id != one.id);
-    !one.is_own && (!one.administers || others.any(|other| other.administers))
 }
 
 /// Who is to be kept out of what `copy` brings back, from the media server as it is now: nothing
@@ -208,6 +180,7 @@ pub(super) async fn asked(
             at: ctx.stamp(),
             phase: Phase::Owed,
             back: Vec::new(),
+            out: Vec::new(),
         },
         stood,
     }))
@@ -397,8 +370,8 @@ pub(crate) fn rehearsed(ctx: &Ctx) -> Option<HouseholdRestored> {
 /// the account that administers it has to be given a password first: then it stays on where only
 /// this machine reaches it.
 ///
-/// Where who left could not be told, everybody who comes back is named, and what holds the
-/// accounts does not start before the operator has said yes to them.
+/// Where who left could not be told, everybody who comes back is named, and beside them everybody
+/// who is kept out, and what holds the accounts does not start before the operator has said yes.
 pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<HouseholdRestored> {
     let owed = match loaded(ctx) {
         Ok(owed) => owed?,
@@ -418,14 +391,15 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
     }
     Some(match kept {
         Ok(kept) => {
-            let mut came = came(owed.untold.clone(), &kept);
-            last::kept(ctx, (&kept, owed.at), came.household_untold.clone());
+            let out = all_out(&kept, &owed.out);
+            let mut came = came(owed.untold.clone(), &kept, &out);
+            last::kept(ctx, (&kept, owed.at), out.clone(), owed.untold.clone());
             if owed.untold.is_none() || owed.phase != Phase::Owed {
                 forgotten(ctx);
                 return Some(came);
             }
             let back: Vec<Back> = kept.back.iter().map(Back::of).collect();
-            if back.iter().all(|one| one.is_own) {
+            if out.is_empty() && back.iter().all(|one| one.is_own) {
                 forgotten(ctx);
                 return Some(came);
             }
@@ -435,6 +409,7 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
                 ctx,
                 Owed {
                     back,
+                    out,
                     phase: Phase::Asking,
                     stuck: Vec::new(),
                     ..owed
@@ -459,29 +434,6 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
             stuck: Vec::new(),
         }),
     })
-}
-
-impl Owed {
-    /// What is said while the operator has not said yes to who comes back; nothing where no yes
-    /// is waited for.
-    fn asking(&self) -> Option<HouseholdRestored> {
-        (self.phase == Phase::Asking).then(|| HouseholdRestored {
-            household_back: coming(&self.back),
-            ..stays_shut(unagreed())
-        })
-    }
-}
-
-impl Back {
-    /// `member`, who comes back switched on.
-    fn of(member: &Member) -> Self {
-        Self {
-            id: member.id.clone(),
-            name: member.name.clone(),
-            administers: member.access.administrator,
-            is_own: is_own(member),
-        }
-    }
 }
 
 /// Write `owed` down in place of what is there, so each surface says who could not be kept out:

@@ -4,7 +4,7 @@
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::staying::{holds_accounts, is_offered};
+use crate::app::staying::{holds_accounts, is_offered, untold};
 use crate::app::Ctx;
 use crate::error::codes::restore::PASSWORDS_UNTOLD;
 use crate::error::{Problem, Remedy};
@@ -41,13 +41,7 @@ impl UntriedCheck {
             return Verdict::Pass { note: None };
         }
         let plugin = &holding.plugin;
-        let mut problem = Problem::declared(
-            PASSWORDS_UNTOLD,
-            format!(
-                "The {plugin} plugin cannot tell which accounts have a password, so a restore of \
-                 them would switch everybody off"
-            ),
-        );
+        let mut problem = Problem::declared(PASSWORDS_UNTOLD, untold(holding));
         problem.remedies = vec![Remedy::new(format!("Update {plugin}"))
             .with_detail(format!("lemonfiber plugin update {plugin}"))];
         Verdict::Warn(problem)

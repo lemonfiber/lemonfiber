@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use lemonfiber_contract::capabilities::identity::source;
+use lemonfiber_contract::capabilities::{identity::source, owner::claim};
 use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
 
@@ -301,6 +301,16 @@ fn role_lost(member: &Member, plugin: &str) -> String {
 /// Whether `placed` answers for the household's accounts.
 fn answers_for_accounts(placed: &Placed) -> bool {
     placed.provides.iter().any(|one| one == source::CAPABILITY)
+}
+
+/// Whether the service of `installed` that answers for the accounts is claimed against an account
+/// its adapter signs in as itself: nobody signs in to it as lemonfiber.
+pub(crate) fn is_claimed(installed: &Installed) -> bool {
+    let mut services = installed.services.iter();
+    let answering = services.find(|placed| answers_for_accounts(placed));
+    answering.is_some_and(|one| {
+        lemonfiber_contract::speaks(&one.speaks, claim::CAPABILITY, claim::MAJOR)
+    })
 }
 
 /// Whether the data of a service of `installed` holds the household's accounts.
