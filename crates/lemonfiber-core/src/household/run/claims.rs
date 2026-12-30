@@ -228,7 +228,7 @@ fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
     } else {
         format!(
             "the link to choose one has run out, and {} gives a new one",
-            crate::shell::reissue(&account.name)
+            crate::commands::reissue(&account.name)
         )
     };
     let said =

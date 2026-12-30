@@ -1,6 +1,7 @@
 //! `invite.decline` across its contract: one script run against a decline service in
 //! process and through the contract, which must answer alike and be told alike.
 
+use lemonfiber_fixtures::passwords::{a_password, another_password};
 use lemonfiber_ports::service::{ActedOn, Claimed, Declinable, Declining, Invitations};
 
 use super::{crosses_alike, decline};
@@ -36,21 +37,20 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
         address: "https://media:8920".to_owned(),
     };
     let pins = ["ab".repeat(32)];
+    let (key, chosen) = (a_password(), another_password());
+    let short: String = chosen.chars().take(5).collect();
     vec![
-        format!("{:?}", decline.hold("decline-key", &pins, None).await),
-        format!(
-            "{:?}",
-            decline.hold("decline-key", &pins, Some(server)).await
-        ),
+        format!("{:?}", decline.hold(&key, &pins, None).await),
+        format!("{:?}", decline.hold(&key, &pins, Some(server)).await),
         format!("{:?}", decline.held().await),
         format!("{:?}", decline.apply_invitations(&invitations).await),
         format!("{:?}", decline.refusals().await),
         format!("{:?}", decline.lapses().await),
-        format!("{:?}", decline.claim("used", "chosen-one").await),
-        format!("{:?}", decline.claim("closed", "chosen-one").await),
-        format!("{:?}", decline.claim("unanswered", "chosen-one").await),
-        format!("{:?}", decline.claim("open", "short").await),
-        format!("{:?}", decline.claim("open", "chosen-one").await),
+        format!("{:?}", decline.claim("used", &chosen).await),
+        format!("{:?}", decline.claim("closed", &chosen).await),
+        format!("{:?}", decline.claim("unanswered", &chosen).await),
+        format!("{:?}", decline.claim("open", &short).await),
+        format!("{:?}", decline.claim("open", &chosen).await),
         format!("{:?}", decline.claims().await),
         format!("{:?}", decline.locks().await),
         format!("{:?}", decline.page().await),

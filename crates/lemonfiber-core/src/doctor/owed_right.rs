@@ -125,7 +125,7 @@ fn owed(account: &Member, since: Instant) -> Problem {
         "A reset takes that right for a moment, and one was cut off before it gave it back. \
          Where somebody took it away on purpose since, take it away again afterwards.",
         Remedy::new("Finish that reset, which gives it back and shows a new password once")
-            .with_detail(crate::shell::reissue(name)),
+            .with_detail(crate::commands::reissue(name)),
     )
 }
 

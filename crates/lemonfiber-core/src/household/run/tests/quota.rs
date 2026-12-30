@@ -23,6 +23,7 @@ fn record_of(ctx: &Ctx) -> std::path::PathBuf {
 fn asking_household(held: Answer, given: Answer) -> Fake {
     Fake {
         account: Some("5"),
+        may_ask: request_service::answered(&Holding { taken: 32 }),
         holding: (held, given),
         ..Fake::default()
     }
@@ -30,10 +31,13 @@ fn asking_household(held: Answer, given: Answer) -> Fake {
 
 /// [`asking_household`], taking `taken` away and giving anything back.
 fn taking(taken: u64) -> Fake {
-    asking_household(
-        request_service::answered(&Holding { taken }),
-        request_service::taken(),
-    )
+    Fake {
+        may_ask: request_service::answered(&Holding { taken }),
+        ..asking_household(
+            request_service::answered(&Holding { taken }),
+            request_service::taken(),
+        )
+    }
 }
 
 /// The member the request service was asked to take the asking of, in order.
@@ -133,10 +137,76 @@ async fn a_service_that_will_not_stop_the_asking_says_so() {
             .any(|said| said.said.contains("would not stop the household asking")),
         "{report:?}"
     );
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
     assert!(
-        !record_of(&context).exists(),
-        "nothing was taken and somebody was written down as held back anyway"
+        kept.contains(r#""5":32"#),
+        "what may have been taken was not written down: {kept}"
     );
+}
+
+/// Nothing is taken from somebody whose permissions the request service does not say.
+#[tokio::test]
+async fn nothing_is_taken_where_what_a_member_may_ask_for_cannot_be_read() {
+    for (tag, unread) in [
+        ("unread", request_service::unavailable()),
+        (
+            "unsupported",
+            crate::test_support::media::refused(lemonfiber_contract::wire::Kind::Unsupported),
+        ),
+    ] {
+        let (context, transport) = no_room_with(
+            &Fake {
+                may_ask: unread,
+                ..taking(32)
+            },
+            tag,
+        );
+
+        let report = household(&context, None).await.unwrap_or_default();
+
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|said| said.said.contains("would not stop the household asking")),
+            "{tag}: {report:?}"
+        );
+        assert!(held_back(&transport).is_empty(), "{tag}");
+        assert!(!record_of(&context).exists(), "{tag}");
+    }
+}
+
+/// Somebody nothing came off, who could ask a moment before, stays written down with what they
+/// could ask for.
+#[tokio::test]
+async fn somebody_nothing_came_off_stays_written_down() {
+    let (context, transport) = no_room_with(
+        &asking_household(
+            request_service::answered(&Holding { taken: 0 }),
+            request_service::taken(),
+        ),
+        "nothing-came-off",
+    );
+
+    let _ = household(&context, None).await;
+
+    assert_eq!(held_back(&transport), ["5"]);
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert!(kept.contains(r#""5":32"#), "{kept}");
+}
+
+/// Somebody written down who may ask for something is left as they are.
+#[tokio::test]
+async fn somebody_who_may_ask_already_is_given_nothing_and_forgotten() {
+    let transport = taking(128).transport();
+    let context = ctx_over(Arc::clone(&transport), "may-already", false);
+    let _ = std::fs::write(record_of(&context), r#"{"5":32}"#);
+
+    let _ = household(&context, None).await;
+
+    assert!(given_back(&transport).is_empty());
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert_eq!(kept, "{}");
 }
 
 /// A member nothing was taken from, as the request service answers for an owner, is not
@@ -158,10 +228,13 @@ async fn an_owner_is_not_written_down_as_held_back() {
 #[tokio::test]
 async fn a_service_that_will_not_give_it_back_keeps_the_record() {
     let context = ctx_over(
-        asking_household(
-            request_service::answered(&Holding { taken: 0 }),
-            request_service::refusing(),
-        )
+        Fake {
+            may_ask: request_service::answered(&Holding { taken: 0 }),
+            ..asking_household(
+                request_service::answered(&Holding { taken: 0 }),
+                request_service::refusing(),
+            )
+        }
         .transport(),
         "still-held",
         false,
@@ -184,13 +257,38 @@ async fn a_service_that_will_not_give_it_back_keeps_the_record() {
     );
 }
 
+/// Where what somebody may ask for cannot be read, nothing is given back and the record is kept.
+#[tokio::test]
+async fn nothing_is_given_back_where_what_a_member_may_ask_for_cannot_be_read() {
+    let transport = Fake {
+        may_ask: request_service::unavailable(),
+        ..taking(32)
+    }
+    .transport();
+    let context = ctx_over(Arc::clone(&transport), "still-unread", false);
+    let _ = std::fs::write(record_of(&context), r#"{"5":32}"#);
+
+    let report = household(&context, None).await.unwrap_or_default();
+
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|said| said.said.contains("give the household back")),
+        "{report:?}"
+    );
+    assert!(given_back(&transport).is_empty());
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert!(kept.contains(r#""5":32"#), "{kept}");
+}
+
 /// A record that cannot be written is said out loud rather than swallowed.
 ///
 /// Silence there would leave an operator believing a household could be let go
 /// again from a note that was never made.
 #[tokio::test]
 async fn a_record_that_cannot_be_written_is_said_out_loud() {
-    let (context, _) = no_room_with(&taking(32), "unwritable");
+    let (context, transport) = no_room_with(&taking(32), "unwritable");
     // A directory standing where the record goes, which is the one way to make the
     // write fail without making the settings unreachable as well.
     let _ = std::fs::create_dir_all(record_of(&context));
@@ -203,6 +301,10 @@ async fn a_record_that_cannot_be_written_is_said_out_loud() {
             .iter()
             .any(|said| said.said.contains("could not be written down")),
         "{report:?}"
+    );
+    assert!(
+        held_back(&transport).is_empty(),
+        "somebody was held back with nothing written down to give it back from"
     );
 }
 
@@ -277,11 +379,22 @@ async fn somebody_linked_on_a_full_disk_is_held_back_and_given_back_exactly_that
     let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
     assert!(kept.contains(r#""5":32"#), "{kept}");
 
-    let said =
-        super::super::holding::as_the_disk_stands(&context, requests, &["5"], false, false).await;
+    let room = taking(0).transport();
+    let context = context.with_http(room.clone());
+    let Some(access) = crate::app::targets::household_requests(&context, &manifest).await else {
+        unreachable!("the request service could not be reached");
+    };
+    let said = super::super::holding::as_the_disk_stands(
+        &context,
+        access.requests.as_ref(),
+        &["5"],
+        false,
+        false,
+    )
+    .await;
 
     assert!(said.is_empty(), "{said:?}");
-    assert_eq!(given_back(&transport), [("5".to_owned(), 32)]);
+    assert_eq!(given_back(&room), [("5".to_owned(), 32)]);
     let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
     assert_eq!(kept, "{}");
 }

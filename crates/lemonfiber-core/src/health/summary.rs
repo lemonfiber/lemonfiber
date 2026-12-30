@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Reach, Standing};
 use crate::condition::Condition;
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 
 /// How long a fault must have been gone before the summary calls it gone, in
@@ -61,7 +61,7 @@ pub struct Affected {
     /// supposed to save them.
     pub meaning: String,
     /// What to do about it, most likely first.
-    pub remedies: Vec<String>,
+    pub remedies: Vec<Remedy>,
     /// What is also wrong because of this, counted with it rather than again.
     pub downstream: Vec<String>,
     /// How the service it is about exited, where it has and the engine said.

@@ -1,6 +1,7 @@
 use super::{off, switched_off, NEEDED};
 use crate::app::Command;
 use crate::config::REACH_REGISTRY_KEY;
+use crate::settings::own::BROWSER_PUSH;
 
 /// A context where `refused` is switched off, or nothing is.
 fn reaching(refused: Option<&'static str>) -> crate::app::Ctx {
@@ -32,7 +33,7 @@ fn a_command_that_needs_no_setting_is_never_unconfigured() {
 }
 
 #[test]
-fn every_setting_a_command_needs_is_listed_where_it_is_off_and_nowhere_else() {
+fn every_setting_something_needs_is_listed_where_it_is_off_and_nowhere_else() {
     let pull = Command::Pull {
         forms: vec!["library".to_owned()],
     };
@@ -41,7 +42,7 @@ fn every_setting_a_command_needs_is_listed_where_it_is_off_and_nowhere_else() {
         .is_some_and(|setting| NEEDED.contains(&setting)));
     assert_eq!(
         switched_off(&reaching(Some(REACH_REGISTRY_KEY))),
-        [REACH_REGISTRY_KEY]
+        [REACH_REGISTRY_KEY, BROWSER_PUSH]
     );
-    assert!(switched_off(&reaching(None)).is_empty());
+    assert_eq!(switched_off(&reaching(None)), [BROWSER_PUSH]);
 }

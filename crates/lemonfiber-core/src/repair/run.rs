@@ -339,7 +339,7 @@ fn asked_about(repair: &Repair) -> String {
         let _ = writeln!(question, "  {effect}");
     }
     if !repair.reversible {
-        question.push_str("  This one cannot be undone.\n");
+        let _ = writeln!(question, "  {}", super::IRREVERSIBLE);
     }
     let _ = write!(question, "{}? [y/N]:", repair.does);
     question
