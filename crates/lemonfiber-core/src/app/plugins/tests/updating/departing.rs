@@ -9,13 +9,14 @@ use lemonfiber_fixtures::support::{spoke, Recording};
 
 use super::super::{removal, removing};
 use super::keeping::{
-    archived, cut_off, database, held, kept, machine, root, updated, EARLIER, NEWER,
+    archived, cut_off, database, files_in, handed, held, kept, machine, root, updated, EARLIER,
+    KEEPING, NEWER,
 };
-use super::undoing::{holding_accounts, last, moved, why};
+use super::undoing::{holding_accounts, last, moved, why, PUTTING_BACK};
 use crate::app::plugins::aside::{self, Aside};
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
-use crate::archive::Fault;
+use crate::archive::Space;
 
 /// What the household stored on the version that is on now.
 const STORED: &str = "stored by the household since";
@@ -27,8 +28,8 @@ fn left(ctx: &Ctx) -> Option<(String, Option<String>)> {
         .into_iter()
         .find(|one| one.starts_with("komga.left-"))?;
     let at = root(ctx).join(name);
-    let copy = at.join("state/komga.tar.gz/config/komga/database.sqlite");
-    Some((at.display().to_string(), std::fs::read_to_string(copy).ok()))
+    let stored = files_in(&at.join("state/komga.tar.gz")).remove("config/komga/database.sqlite");
+    Some((at.display().to_string(), stored))
 }
 
 /// Everything a removal of the plugin says beyond what goes back.
@@ -45,12 +46,9 @@ async fn stuck_undo(name: &str) -> Ctx {
     let ctx = moved(name).await;
     assert!(std::fs::write(database(&ctx), STORED).is_ok());
     let (ctx, _) = holding_accounts(ctx);
-    let ctx = archived(ctx, |vault| {
-        vault.extract = Err(Fault::new("the disk is full"));
-        vault.unpacks = 1;
-    });
+    let ctx = handed(ctx, Some(KEEPING + PUTTING_BACK));
     let refused = why(undo(&ctx, last(&ctx)).await.err());
-    assert!(refused.contains("the disk is full"), "{refused}");
+    assert!(refused.contains("it stopped answering"), "{refused}");
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
     ctx
 }
@@ -169,7 +167,10 @@ async fn what_was_stored_since_an_act_was_cut_off_is_kept() {
 async fn what_cannot_be_kept_of_it_is_said_and_nothing_else_is_left() {
     let (ctx, heard) = cut_off_in_use("departing-full").await;
     let ctx = archived(ctx, |vault| {
-        vault.write = Err(Fault::new("no room for it"));
+        vault.space = Ok(Space {
+            needed: 10,
+            available: 10,
+        });
     });
     let about = root(&ctx).join("komga.coming/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();

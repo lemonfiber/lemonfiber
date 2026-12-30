@@ -105,6 +105,7 @@ fn a_choice_that_waits_for_its_offer_is_told_apart_from_one_that_is_made() {
             name: Some("Bea".to_owned()),
             names: Vec::new(),
             kept_out: Vec::new(),
+            role_ended: Vec::new(),
             choice: Choice::KeepOut,
             done,
             said: String::new(),

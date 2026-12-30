@@ -200,6 +200,7 @@ fn each_service_written_without_its_render_devices_is_said_to_run_without_hardwa
         owing: Vec::new(),
         shut: Vec::new(),
         waiting: Vec::new(),
+        wanting: Vec::new(),
     };
     assert_eq!(
         super::unrendered(&project),

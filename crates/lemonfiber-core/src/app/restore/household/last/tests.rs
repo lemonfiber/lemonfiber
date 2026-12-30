@@ -35,7 +35,7 @@ fn a_name_stands_until_that_person_is_back() {
     kept(
         &ctx,
         (&came, crate::instant::Instant::from_seconds(5)),
-        all_out(&came, &[]),
+        (all_out(&came, &[]), Vec::new()),
         None,
     );
 
@@ -69,7 +69,7 @@ fn a_name_stands_until_that_person_is_back() {
     kept(
         &ctx,
         (&Kept::default(), at),
-        Vec::new(),
+        (Vec::new(), Vec::new()),
         Some("nobody said".to_owned()),
     );
     let untold = standing(&ctx, Some(&[])).and_then(|one| one.untold);

@@ -14,7 +14,6 @@ use super::keeping::{
     cut_off, database, files_in, handed, held, kept, machine, root, updated, EARLIER, KEEPING,
     NEWER,
 };
-use crate::app::fixtures::FakeArchive;
 use crate::app::plugins::aside::{self, Aside, Since};
 use crate::app::{dispatch, engine, Command, Ctx};
 use crate::ports::docker::{Health, Lifecycle};
@@ -152,7 +151,7 @@ const STACKS: &str = "navidrome";
 /// What `name`'s newer version is taken off to, its service having moved in place of
 /// `replaced`: what was left undone, whether the version put back runs, and each start.
 async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Started)> {
-    let mut ctx = archived(stuck(name).await, |_| ());
+    let mut ctx = handed(stuck(name).await, None);
     std::fs::write(database(&ctx), NEWER).ok()?;
     ctx.seams.engine = Arc::new(Reporting::holding(
         &["komga", STACKS, "audiobookshelf"],

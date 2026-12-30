@@ -25,7 +25,7 @@ use crate::test_support::media;
 
 /// How often the engine is asked to put back what a service kept: once to unpack it and once
 /// to read back what it unpacked.
-const PUTTING_BACK: usize = 2;
+pub(super) const PUTTING_BACK: usize = 2;
 /// The id of the image the engine says the plugin runs.
 pub(super) const RUNS: &str = "image-komga";
 

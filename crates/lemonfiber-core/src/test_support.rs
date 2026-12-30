@@ -540,5 +540,6 @@ pub(crate) fn a_project(text: &str) -> crate::project::Project {
         owing: Vec::new(),
         shut: Vec::new(),
         waiting: Vec::new(),
+        wanting: Vec::new(),
     }
 }

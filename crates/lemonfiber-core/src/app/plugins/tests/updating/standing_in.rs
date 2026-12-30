@@ -7,7 +7,7 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording};
 
 use super::super::{answering, on};
-use super::keeping::{database, held, kept, root, EARLIER};
+use super::keeping::{database, files_in, held, kept, root, EARLIER};
 use super::undoing::{describing, last, moved, why};
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
@@ -59,8 +59,9 @@ async fn what_the_stacks_own_service_stored_since_is_kept_by_the_undo() {
 
     assert!(undone.is_ok(), "{:?}", undone.err());
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
-    let copy = root(&ctx).join("komga/state/komga.tar.gz/config/komga/database.sqlite");
-    assert_eq!(std::fs::read_to_string(copy).ok().as_deref(), Some(STACKS));
+    let copied = files_in(&root(&ctx).join("komga/state/komga.tar.gz"));
+    let data = copied.get("config/komga/database.sqlite");
+    assert_eq!(data.map(String::as_str), Some(STACKS));
     let seen = runner.seen();
     let at = |verb: &str| {
         let carries = |argv: &Vec<String>, word: &str| argv.iter().any(|one| one == word);
