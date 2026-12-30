@@ -203,8 +203,11 @@ fn nothing_is_parted_where_no_one_service_fills_either_ask() {
     assert_eq!(parted(&installed, &both, None), None);
     assert_eq!(unknown(&installed, &both), None);
 
-    let nobody = reaching(settled, source::CAPABILITY, &[]);
+    let nobody = reaching(settled.clone(), source::CAPABILITY, &[]);
     assert_eq!(parted(&installed, &nobody, None), None);
+
+    let unasked: Vec<Wired> = settled.into_iter().filter(|one| one.by != "ombi").collect();
+    assert_eq!(parted(&installed, &unasked, None), None);
 }
 
 /// A request service in none of the forms that run is not in use; where nothing is known to
