@@ -148,12 +148,7 @@ fn a_second_stream_guard_stands_by_for_the_one_the_stack_chose_and_contests_noth
         )])
     );
     assert_eq!(
-        manifest.zip(adding).map(|(manifest, adding)| contested_by(
-            &manifest,
-            (&[], &[]),
-            &adding,
-            &Chosen::default()
-        )),
+        manifest.map(|manifest| contested_by(&manifest, (&[], &[]), &adding, &Chosen::default())),
         Some(Vec::new())
     );
 }
