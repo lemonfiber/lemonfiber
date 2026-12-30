@@ -361,7 +361,7 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
     let said = super::role_ended(&bob, "jellyfin").because;
     assert!(
-        said.contains("a role taken from them since") && said.contains("in jellyfin itself"),
+        said.contains("lemonfiber reissue Bob") && said.contains("can give the role again"),
         "{said}"
     );
 }

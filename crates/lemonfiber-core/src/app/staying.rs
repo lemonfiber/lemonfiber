@@ -159,15 +159,19 @@ impl Staying {
     }
 }
 
-/// What is said of `member`, who administers `plugin` in the older data alone and lost that role
-/// again before anybody could reach it.
+/// What is said of `member`, who administers `plugin` in the older data alone and is switched off,
+/// which is the one way the adapter takes that role, with what lets them in and gives it again.
 pub(crate) fn role_ended(member: &Member, plugin: &str) -> Noted {
+    let name = &member.name;
     Noted {
-        target: member.name.clone(),
+        target: name.clone(),
         because: format!(
             "their account administered {plugin} in the data that came back, a role taken from \
-             them since, so it was taken again. Where they are to have it all the same, give it \
-             in {plugin} itself"
+             them since, so it was taken again. {plugin} loses it only by switching the account \
+             off, so it is switched off too. Run lemonfiber reissue {name} to switch it on again \
+             as a member's with everything in it, and they choose a new password. Where they are \
+             to administer {plugin} all the same, {plugin} itself can give the role again after \
+             that"
         ),
     }
 }

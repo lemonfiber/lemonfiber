@@ -26,7 +26,7 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::Unsettled;
 use crate::plugin::Installed;
-use crate::ports::service::{Allowed, Member};
+use crate::ports::service::Member;
 use crate::stack::compose::Action;
 
 /// What each file a service is started from while only this machine may reach it ends with:
@@ -154,9 +154,8 @@ pub(in crate::app::plugins) async fn closing(
         target: was.plugin.clone(),
         because: format!(
             "accounts in {} are switched off, each named in the answer with what lets them in \
-             again: of whoever is not in the household now, and of whoever lost their password or \
-             chose their first one since. Whoever has stopped administering it since comes back \
-             as a member",
+             again: of whoever is not in the household now, and of whoever lost their password, \
+             chose their first one or stopped administering it since",
             was.plugin
         ),
     };
@@ -358,6 +357,7 @@ async fn removed(
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
         if staying.ended_role(member) {
             said.push(role_ended(member, &would.plugin));
+            demoted.push(member.clone());
         }
         let member = &staying.without_ended_role(member);
         match out {
@@ -366,34 +366,32 @@ async fn removed(
             Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
             Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
             Out::Off => said.extend(role_taken(member, &would.plugin)),
-            Out::Demoted => demoted.push(member.clone()),
-            Out::Removed => {}
+            Out::Demoted | Out::Removed => {}
         }
     }
-    let_back_in(server.as_ref(), &demoted).await?;
+    demoted_held(server.as_ref(), &demoted).await?;
     Ok(said)
 }
 
-/// Switch each of `demoted` on again as the member they are now, once `server` says that the role
-/// it was switched off for is gone.
+/// Hold each of `demoted`, which was switched off to take its role, to administering `server` no
+/// more.
 ///
 /// # Errors
 ///
-/// Naming who administers the service still, or could not be switched on.
-async fn let_back_in(server: &dyn source::Fills, demoted: &[Member]) -> Result<(), String> {
+/// Naming who administers it still, or why nobody can tell.
+async fn demoted_held(server: &dyn source::Fills, demoted: &[Member]) -> Result<(), String> {
     if demoted.is_empty() {
         return Ok(());
     }
     let all = server.household().await.map_err(|why| why.to_string())?;
-    for one in demoted {
-        let is_member = |now: &Member| now.id == one.id && !now.access.administrator;
-        if !all.iter().any(is_member) {
-            return Err(format!("{} still administers it", one.name));
-        }
-        let on = server.claimable(&one.id, &Allowed::default()).await;
-        on.map_err(|why| format!("{}: {why}", one.name))?;
+    let is_member = |one: &&Member| {
+        let mut now = all.iter();
+        now.any(|now| now.id == one.id && !now.access.administrator)
+    };
+    match demoted.iter().find(|one| !is_member(one)) {
+        Some(still) => Err(format!("{} still administers it", still.name)),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// What is said of `plugin`, set up anew since the older data was copied, `noted` being whether
