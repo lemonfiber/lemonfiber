@@ -67,6 +67,8 @@ pub struct Link {
     /// Whether the routes through the device are back once it is, rather than only once they
     /// are put back.
     pub keeps_route: bool,
+    /// Whether the guard itself brings the device back up as soon as it is taken down.
+    pub springs_back: bool,
     /// What the client's address probe answers while the tunnel is down. `None`
     /// is traffic that stopped, which is the killswitch holding.
     pub leaks_as: Option<&'static str>,
@@ -90,6 +92,7 @@ impl Link {
             movable: true,
             restore: Restore::Works,
             keeps_route: true,
+            springs_back: false,
             leaks_as: None,
             probe_hangs: false,
             route_takes: 0,
@@ -110,6 +113,8 @@ pub struct Fake {
     pub dropped: std::sync::atomic::AtomicBool,
     /// Whether the routes went with the device and were not put back.
     pub unrouted: std::sync::atomic::AtomicBool,
+    /// Whether a device that is not the one traffic leaves by was ever moved.
+    pub misplaced: std::sync::atomic::AtomicBool,
     /// Whether the tunnel device has been taken down at any point in this run.
     ///
     /// Apart from `dropped` because the two answer different questions. A check
@@ -130,6 +135,7 @@ impl Fake {
             link: None,
             dropped: std::sync::atomic::AtomicBool::new(false),
             unrouted: std::sync::atomic::AtomicBool::new(false),
+            misplaced: std::sync::atomic::AtomicBool::new(false),
             disturbed: std::sync::atomic::AtomicBool::new(false),
         }
     }
@@ -178,8 +184,12 @@ impl Fake {
             };
         };
         let asks = |word: &str| argv.iter().any(|arg| arg == word);
-        if asks("route") || asks("address") {
+        if asks("route") || asks("address") || asks("show") {
             return self.answer_read(link, asks);
+        }
+        if !link.device.is_some_and(asks) {
+            self.misplaced
+                .store(true, std::sync::atomic::Ordering::Relaxed);
         }
         let up = argv.last().is_some_and(|arg| arg == "up");
         if !link.movable || (up && link.restore != Restore::Works) {
@@ -202,9 +212,10 @@ impl Fake {
         }
     }
 
-    /// The tunnel container's answer to an `ip` command over routes or addresses, whose words
-    /// `asks` holds: the machine's own way out is its default route, and the tunnel's stands in
-    /// a table of its own. Nothing through a device is held or put back while it is down.
+    /// The tunnel container's answer to an `ip` command that reads, or puts back a route or an
+    /// address, whose words `asks` holds: the machine's own way out is the default route of the
+    /// main table, and the tunnel's stands in a table of its own. Nothing through a device is
+    /// held or put back while it is down.
     fn answer_read(&self, link: Link, asks: impl Fn(&str) -> bool) -> ExecOutput {
         let (dropped, relaxed) = (self.is_dropped(), std::sync::atomic::Ordering::Relaxed);
         if asks("replace") {
@@ -214,6 +225,28 @@ impl Fake {
             return ExecOutput {
                 status: Some(if dropped { 2 } else { 0 }),
                 stdout: String::new(),
+            };
+        }
+        if asks("link") {
+            let kind = if link.device == Some("eth0") {
+                "BROADCAST,MULTICAST"
+            } else {
+                "POINTOPOINT,NOARP"
+            };
+            let up = if dropped && !link.springs_back {
+                ""
+            } else {
+                ",UP,LOWER_UP"
+            };
+            return ExecOutput {
+                status: Some(0),
+                stdout: format!("3: <{kind}{up}> mtu 1320 \n"),
+            };
+        }
+        if asks("route") && !asks("get") && !asks("table") {
+            return ExecOutput {
+                status: Some(0),
+                stdout: "default via 172.18.0.1 dev eth0 \n".to_owned(),
             };
         }
         let device = link

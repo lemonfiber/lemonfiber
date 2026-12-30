@@ -1,8 +1,8 @@
 use super::super::leak::Reach;
 use super::super::Verdict;
 use super::{
-    held_from, not_asked_for, not_attempted, put_addresses, put_routes, read_addresses, read_route,
-    read_routes, set_link, tunnel_device, verdict, Held,
+    held_from, marked, not_asked_for, not_attempted, proven, put_addresses, put_routes,
+    read_addresses, read_link, read_route, read_routes, set_link, tunnel_device, verdict, Held,
 };
 
 #[test]
@@ -62,6 +62,7 @@ fn only_what_goes_with_the_tunnel_is_put_back_and_in_the_table_it_stood_in() {
 #[test]
 fn the_commands_read_and_move_the_link() {
     assert_eq!(read_route().join(" "), "ip route get 192.0.2.1");
+    assert_eq!(read_link("tun0").join(" "), "ip link show dev tun0");
     assert_eq!(read_routes("-6").join(" "), "ip -6 route show table all");
     assert_eq!(
         read_addresses("wg0").join(" "),
@@ -76,6 +77,32 @@ fn the_commands_read_and_move_the_link() {
         Some("up")
     );
     assert!(set_link("wg0", true).contains(&"wg0".to_owned()));
+}
+
+#[test]
+fn a_tunnels_own_device_and_one_that_is_up_are_told_by_their_marks() {
+    let up = "3: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1320 qdisc noqueue";
+    let down = "4: wg0: <POINTOPOINT,NOARP> mtu 1420 qdisc noqueue state DOWN";
+    let machines = "2: eth0@if8: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500";
+    assert!(marked(up, super::TUNNELS_OWN) && marked(up, super::IS_UP));
+    assert!(marked(down, super::TUNNELS_OWN) && !marked(down, super::IS_UP));
+    assert!(!marked(machines, super::TUNNELS_OWN));
+    assert!(!marked("", super::IS_UP), "a device that is not there");
+}
+
+#[test]
+fn traffic_that_stops_proves_nothing_unless_the_tunnel_was_seen_to_be_away() {
+    let before = Reach::Address("185.65.1.1".to_owned());
+    let elsewhere = Reach::Address("203.0.113.7".to_owned());
+    assert_eq!(proven(&Reach::Blocked, &before, true), Held::Yes);
+    for reached in [&Reach::Blocked, &Reach::Down, &before] {
+        let held = proven(reached, &before, false);
+        assert!(matches!(held, Held::NotAttempted { .. }), "{held:?}");
+    }
+    for gone in [true, false] {
+        let held = proven(&elsewhere, &before, gone);
+        assert!(matches!(held, Held::No { .. }), "{held:?}");
+    }
 }
 
 /// A verdict as it reads, so a test can assert on its kind and its contents

@@ -21,8 +21,17 @@ fn a_dropped_device_carries_no_route_until_it_is_back_up() {
     let ip =
         |args: &[&str]| fake.answer_ip(&args.iter().map(ToString::to_string).collect::<Vec<_>>());
 
+    let shown = |of: &Fake| {
+        let read = ["ip", "link", "show", "dev", "tun0"].map(str::to_owned);
+        of.answer_ip(&read).stdout
+    };
+    assert!(shown(&fake).contains("POINTOPOINT,NOARP,UP"));
+    assert!(ip(&["ip", "route", "show", "default"])
+        .stdout
+        .contains("dev eth0"));
     assert_eq!(ip(&["ip", "link", "set", "tun0", "down"]).status, Some(0));
-    assert!(fake.is_dropped());
+    assert!(fake.is_dropped() && !shown(&fake).contains("UP"));
+    assert!(!fake.misplaced.load(std::sync::atomic::Ordering::Relaxed));
     assert_eq!(ip(&["ip", "route", "get", "192.0.2.1"]).stdout, "");
 
     assert_eq!(ip(&["ip", "link", "set", "tun0", "up"]).status, Some(0));

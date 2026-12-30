@@ -95,6 +95,49 @@ async fn a_killswitch_that_holds_is_proven_by_taking_the_tunnel_away() {
     );
 }
 
+/// The device taken down is the one traffic leaves by, though the default route names another,
+/// as it does where a guard keeps the machine's own way out beside its tunnel.
+#[tokio::test]
+async fn the_device_taken_away_is_the_tunnels_and_never_the_machines_own() {
+    let engine = Arc::new(Fake::linked(contained(), Link::holding()));
+    let findings = asking_engine(Arc::clone(&engine))
+        .disruptive()
+        .check()
+        .run()
+        .await;
+    assert!(matches!(
+        verdict(&findings, "vpn.killswitch"),
+        Some(Verdict::Pass { .. })
+    ));
+    assert!(engine.was_dropped() && !engine.is_dropped());
+    assert!(!engine.misplaced.load(std::sync::atomic::Ordering::Relaxed));
+}
+
+#[tokio::test]
+async fn a_killswitch_is_not_proven_where_the_tunnel_was_not_seen_to_be_away() {
+    let machines = Link {
+        device: Some("eth0"),
+        ..Link::holding()
+    };
+    let engine = Arc::new(Fake::linked(contained(), machines));
+    let findings = asking_engine(Arc::clone(&engine))
+        .disruptive()
+        .check()
+        .run()
+        .await;
+    assert!(unverified_reason(&findings, "vpn.killswitch")
+        .is_some_and(|reason| reason.contains("a device that is no tunnel")));
+    assert!(!engine.was_dropped(), "what is no tunnel is left alone");
+
+    let back = Link {
+        springs_back: true,
+        ..Link::holding()
+    };
+    let findings = checking(Fake::linked(contained(), back)).run().await;
+    assert!(unverified_reason(&findings, "vpn.killswitch")
+        .is_some_and(|reason| reason.contains("not seen to stay down")));
+}
+
 #[tokio::test]
 async fn a_guard_standing_in_is_compared_and_its_route_put_back() {
     let behaviors = vec![

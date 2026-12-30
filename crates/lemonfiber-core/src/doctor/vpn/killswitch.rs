@@ -25,10 +25,14 @@
 //! default route is not: a guard may keep the machine's own there and lead everything into
 //! the tunnel by a rule and a table of its own. Every route through the device goes with it,
 //! and so does its IPv6 address, so each is put back as it was read.
+//!
+//! Nothing is proven by any other device: one that is no tunnel's own is left alone, and
+//! traffic that stopped counts only where the tunnel's device was still down once the client
+//! had been asked.
 
 use std::time::Duration;
 
-use tokio::time::{timeout, Instant};
+use tokio::time::{timeout, timeout_at, Instant};
 
 use crate::error::Remedy;
 
@@ -88,6 +92,10 @@ const FAR: &str = "192.0.2.1";
 /// Each family routes are read and put back in.
 const FAMILIES: [&str; 2] = ["-4", "-6"];
 
+/// How `ip` marks a device that is one end of a tunnel, and one that is up.
+const TUNNELS_OWN: &str = "POINTOPOINT";
+const IS_UP: &str = "UP";
+
 /// What the kernel marks a route with that it brings back with the device itself.
 const KERNELS_OWN: &str = "proto kernel";
 
@@ -109,6 +117,19 @@ pub(super) fn read_routes(family: &str) -> Vec<String> {
 /// The command that lists the IPv6 addresses of `device`.
 pub(super) fn read_addresses(device: &str) -> Vec<String> {
     command(["ip", "-6", "address", "show", "dev", device])
+}
+
+/// The command that says what `device` is and whether it is up.
+pub(super) fn read_link(device: &str) -> Vec<String> {
+    command(["ip", "link", "show", "dev", device])
+}
+
+/// Whether `listed`, a device as `ip link show` writes it, is marked `mark`.
+pub(super) fn marked(listed: &str, mark: &str) -> bool {
+    listed
+        .split_once('<')
+        .and_then(|(_, rest)| rest.split_once('>'))
+        .is_some_and(|(marks, _)| marks.split(',').any(|one| one == mark))
 }
 
 /// The command that takes `device` down, and the one that puts it back.
@@ -188,6 +209,26 @@ pub(super) fn held_from(reach: &Reach) -> Held {
         Reach::Unknown => Held::NotAttempted {
             reason: "the download client could not be asked while the tunnel was down".to_owned(),
         },
+    }
+}
+
+/// What the client's answer `reached` proves, asked with the tunnel taken away: `gone` is
+/// whether the tunnel's device was still down afterwards, and `before` what the client
+/// answered through the tunnel.
+///
+/// Traffic that stopped proves nothing where the tunnel was not seen to be away, and neither
+/// does traffic that still leaves as it did through the tunnel. Traffic that leaves from
+/// another address did not go through it, whatever its device did.
+pub(super) fn proven(reached: &Reach, before: &Reach, gone: bool) -> Held {
+    let beside = matches!(reached, Reach::Address(_)) && reached != before;
+    if gone || beside {
+        held_from(reached)
+    } else {
+        not_attempted(
+            true,
+            "the tunnel's own device was not seen to stay down while the download client was \
+             asked, so nothing was proven",
+        )
     }
 }
 
@@ -351,6 +392,13 @@ impl super::VpnCheck {
                 "the tunnel container carries no route to the internet to drop",
             );
         };
+        if !self.marked(gateway, &carrying.device, TUNNELS_OWN).await {
+            return not_attempted(
+                true,
+                "what the tunnel container sends to the internet leaves by a device that is no \
+                 tunnel, so there was no tunnel to drop",
+            );
+        }
         // Everything above this only read. Below it the stack is disturbed, and the
         // whole disturbance has to fit in what is left of the run: a run that ends
         // mid-probe ends by dropping this future, which restores nothing.
@@ -375,10 +423,14 @@ impl super::VpnCheck {
         // is also the likeliest thing in this check to stop answering altogether,
         // which is why the asking is bounded and the answer to a bound reached is
         // the same as the answer to a probe that failed: nothing was proven.
-        let reached = timeout(PROBE_BUDGET, self.reach(Some(client), echo))
+        let until = Instant::now() + PROBE_BUDGET;
+        let reached = timeout_at(until, self.reach(Some(client), echo))
             .await
             .unwrap_or(Reach::Unknown);
-        let held = held_from(&reached);
+        let still_up = timeout_at(until, self.marked(gateway, &carrying.device, IS_UP))
+            .await
+            .unwrap_or(true);
+        let held = proven(&reached, client_now, !still_up);
         if self.restored(gateway, &carrying).await {
             held
         } else {
@@ -422,6 +474,13 @@ impl super::VpnCheck {
     /// called.
     async fn routed(&self, gateway: &Container) -> Option<String> {
         tunnel_device(&self.printed(gateway, &read_route()).await?)
+    }
+
+    /// Whether the gateway's `device` is marked `mark`; where it could not be asked, that it is
+    /// up and is no tunnel's.
+    async fn marked(&self, gateway: &Container, device: &str, mark: &str) -> bool {
+        let listed = self.printed(gateway, &read_link(device)).await;
+        listed.map_or(mark == IS_UP, |listed| marked(&listed, mark))
     }
 
     /// What `command` printed in the gateway, where the engine ran it.
