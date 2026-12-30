@@ -421,6 +421,18 @@
       },
       {
         "category": "services",
+        "check": "services.owed-right",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Administrators a reset left without their right",
+        "verdict": {
+          "note": "no reset left anybody without it",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.waiting",
         "onset": 1893456000,
         "origin": {
