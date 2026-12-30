@@ -127,9 +127,9 @@ pub(crate) async fn recorded_held(ctx: &Ctx, fillers: &Fillers, baseline: &mut B
 /// Whether a part is asked who owns it, by its id and that of the service speaking for it.
 type Judging<'a> = &'a (dyn Fn(&str, &str) -> bool + Sync);
 
-/// Each part the household reaches that is `judged`, that `baseline` recorded as lemonfiber's and that says itself nobody owns it, by its
-/// id, recorded in `baseline` as not held. One whose key is refused, that somebody else owns or
-/// that does not answer is left as it is recorded.
+/// Each part the household reaches that is `judged`, that `baseline` recorded as lemonfiber's and
+/// that says itself nobody owns it, by its id, recorded in `baseline` as not held. One whose key is
+/// refused, that somebody else owns or that does not answer is left as it is recorded.
 async fn recorded_lost(
     ctx: &Ctx,
     (services, installed, fillers): (&[Service], &[Installed], &Fillers),

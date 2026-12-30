@@ -304,8 +304,6 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(quality::seed_quality(ctx, &fillers).await);
     wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
 
-    // Written down before the proxy is handed a route, so a seed cut off between the two
-    // leaves no name leading to a part its record calls closed.
     let keeps = (!lost || adopt) && !ctx.dry_run;
     if keeps {
         save_baseline(ctx, &baseline);
