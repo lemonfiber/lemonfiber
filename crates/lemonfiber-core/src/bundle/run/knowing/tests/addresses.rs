@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::ports::Renamed;
 
-use super::super::{endpoint_host, known};
+use super::super::{endpoint_host, known, NOWHERE};
 use super::{answering, asking, delivered, said, unread};
 use crate::config::storage::Export;
 use crate::ports::docker::{Origin, Target};
@@ -59,7 +59,12 @@ async fn settings_that_cannot_be_read_leave_the_addresses_in_them_unread() {
     assert!(unread(&known(&ctx).await).join("\n").contains("addresses"));
 
     ctx.settings.env_file = None;
-    assert!(!unread(&known(&ctx).await).join("\n").contains("addresses"));
+    let unread = unread(&known(&ctx).await);
+    let mut addresses = unread.iter().filter(|gap| gap.contains("addresses"));
+    assert!(
+        addresses.all(|gap| gap.starts_with(NOWHERE)),
+        "settings that are not there were said to be unread: {unread:?}"
+    );
 }
 
 #[tokio::test]

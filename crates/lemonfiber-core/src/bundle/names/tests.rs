@@ -581,6 +581,7 @@ fn a_letter_built_up_of_others_is_the_letter_it_builds() {
             (Kind::Title, "がっこうぐらし"),
             (Kind::Title, "기생충"),
             (Kind::Member, "Đặng"),
+            (Kind::Member, "Νικ\u{1f79}λας"),
         ],
         &[
             ("nguyen", "<member-1>"),
@@ -591,6 +592,7 @@ fn a_letter_built_up_of_others_is_the_letter_it_builds() {
                 "<title-1>",
             ),
             ("dang", "<member-1>"),
+            ("ΝΙΚΟΛΑΣ and Νικ\u{3cc}λας", "<member-1> and <member-1>"),
         ],
     );
 }

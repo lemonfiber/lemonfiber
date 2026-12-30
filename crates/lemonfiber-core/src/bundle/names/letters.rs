@@ -6,9 +6,9 @@ use icu_normalizer::properties::{
     CanonicalDecompositionBorrowed, Decomposed,
 };
 
-/// Each letter that is another with something drawn through it or two written as one, by
-/// what it reads as.
-const FOLDED: [(&str, &str); 11] = [
+/// Each letter that is another with something drawn through it, two written as one, or
+/// another shape of one that has two small ones, by what it reads as.
+const FOLDED: [(&str, &str); 13] = [
     ("ae", "æ"),
     ("d", "đð"),
     ("h", "ħ"),
@@ -17,9 +17,11 @@ const FOLDED: [(&str, &str); 11] = [
     ("n", "ŉ"),
     ("o", "ø"),
     ("oe", "œ"),
+    ("s", "ſ"),
     ("ss", "ß"),
     ("t", "ŧ"),
     ("th", "þ"),
+    ("σ", "ς"),
 ];
 
 /// The characters of scripts whose words have no boundary to look for: Thai, Lao, Burmese,
