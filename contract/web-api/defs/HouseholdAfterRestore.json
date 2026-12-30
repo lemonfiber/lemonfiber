@@ -28,6 +28,20 @@
         "$ref": "RestoreKeptOut.json"
       }
     },
+    "older_password": {
+      "description": "Each account whose password of before the restore does not open it any more, by name, for\nas long as they have not chosen another since.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "older_password_untold": {
+      "description": "Why there may be more of them, or why none can be named, where either is so.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "stuck": {
       "description": "Each account that could not be kept out, for which the media server stays stopped.",
       "type": "array",
@@ -47,6 +61,7 @@
     "at",
     "kept_out",
     "invite_again",
+    "older_password",
     "back",
     "stuck"
   ]

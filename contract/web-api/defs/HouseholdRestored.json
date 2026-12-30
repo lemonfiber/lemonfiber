@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "household_back": {
-      "description": "Each account that comes back switched on, those that administer the media server first,\nwhere who left the household could not be told. The media server stays stopped until the\noperator has said yes to them, and before that one is kept out by name.",
+      "description": "Each account that comes back switched on, those that administer the media server first,\nwhere who left the household could not be told, or the media server's plugin cannot tell\nwhether an account of `kept_out` has a password. The media server stays stopped until the\noperator has said yes to them, and before that one is kept out by name.",
       "type": "array",
       "items": {
         "$ref": "RestoreComesBack.json"
@@ -48,12 +48,27 @@
       "items": {
         "$ref": "RestoreKeptOut.json"
       }
+    },
+    "older_password": {
+      "description": "Each account whose password of today does not open it any more, by name: they changed it\nsince the backup was made, and the one they had then opens it again. The media server may\nnot remember every change.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "older_password_untold": {
+      "description": "Why there may be more of them, or why none can be named, where either is so.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
     "kept_out",
     "invite_again",
     "household_noted",
+    "older_password",
     "household_back"
   ]
 }

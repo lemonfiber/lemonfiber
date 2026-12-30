@@ -8,9 +8,14 @@
       "const": "operator-password"
     },
     {
-      "description": "What a plugin that is installed now may reach.",
+      "description": "What plugins may reach.",
       "type": "string",
       "const": "permissions"
+    },
+    {
+      "description": "Keys for the web API.",
+      "type": "string",
+      "const": "api-keys"
     },
     {
       "description": "Invitations somebody could still take up.",

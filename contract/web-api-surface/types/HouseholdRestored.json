@@ -35,6 +35,18 @@
         "array[ref:RestoreKeptOut]"
       ],
       "required": true
+    },
+    "older_password": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "older_password_untold": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

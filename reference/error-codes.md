@@ -165,6 +165,7 @@ that it is a fault of the stack.
 | `CRED-5` | `ASTRAY` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a key or account under one of the stack's services' names that lemonfiber did not make or no longer knows. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.2 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-8` | `ADMINISTRATOR_REFUSED` | error | 1 | 500 | 0.20.0 | Raised where the media server takes none of the passwords lemonfiber holds for its administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 
@@ -642,7 +643,12 @@ that it is a fault of the stack.
 | `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept is still where a restore of everything moved it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-15` | `NEWER_DATA` | error | 1 | 409 | 0.20.0 | Raised when an archive holds a service's files of a later release than the one this machine runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-16` | `NOT_BACKED_UP` | error | 1 | 409 | 0.20.0 | Raised where the backup a restore first makes of what it replaces cannot be made. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-17` | `NOT_RECONCILED` | warning | 1 | 409 | 0.20.0 | Raised while a restore still owes a service its connections with the others, or a try of the credentials it put back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-18` | `NOT_NAMED` | error | 1 | 404 | 0.20.0 | Raised when a choice for somebody a restore brought back names nobody it can be made for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-19` | `CHOICE_REFUSED` | error | 1 | 409 | 0.20.0 | Raised when a choice for somebody a restore brought back cannot be made for them. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-20` | `CHOICE_MOVED` | error | 1 | 400 | 0.20.0 | Raised when a choice for somebody a restore brought back answers an offer that has moved. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-21` | `NOT_HEALTHY_SINCE` | warning | 1 | 409 | 0.20.0 | Raised while what a restore put back has not been healthy since. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-22` | `PASSWORDS_UNTOLD` | warning | 1 | 409 | 0.20.0 | Raised while the media server's plugin cannot tell which accounts have a password. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 
@@ -752,6 +758,7 @@ that it is a fault of the stack.
 | `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-25` | `LEFT_OVER` | warning | 1 | 409 | 0.20.0 | Raised where the engine holds a container of the project of a service nothing declares. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-32` | `SERVICE_SHUT` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service that stays stopped until whoever left the household is kept out of the accounts a restore brought back. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

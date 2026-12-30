@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "household": {
+      "type": [
+        "anyOf(null,ref:HouseholdForetold)"
+      ],
+      "required": false
+    },
     "keeps_first": {
       "type": [
         "anyOf(null,ref:RestoreKeepsFirst)"
@@ -35,6 +41,12 @@
         "anyOf(null,ref:Relocation)"
       ],
       "required": false
+    },
+    "returns": {
+      "type": [
+        "array[ref:RestoreReturning]"
+      ],
+      "required": true
     },
     "unbacked": {
       "type": [

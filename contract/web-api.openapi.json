@@ -1057,6 +1057,65 @@
         ],
         "type": "object"
       },
+      "AfterRestore": {
+        "description": "What a start did of what the last restore owes, and what is still owed after it.",
+        "properties": {
+          "credentials": {
+            "description": "Each credential the backup held for what runs now, and whether it works.",
+            "items": {
+              "$ref": "#/components/schemas/RestoredCredential"
+            },
+            "type": "array"
+          },
+          "household": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseholdRestored"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom this start kept out of the household's accounts the restore brought back, or why it\ncould not, where that was still to be done."
+          },
+          "owed": {
+            "description": "What is still to be done, service by service.",
+            "items": {
+              "$ref": "#/components/schemas/OwedAfterRestore"
+            },
+            "type": "array"
+          },
+          "reconciled": {
+            "description": "Each connection between the services that was made again.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "undone": {
+            "description": "Why the connections were not made or the credentials not checked at all, where they were\nnot.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unmade": {
+            "description": "Each connection that could not be made, with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unmade"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reconciled",
+          "unmade",
+          "credentials",
+          "undone",
+          "owed"
+        ],
+        "type": "object"
+      },
       "Airing": {
         "additionalProperties": false,
         "description": "A programme in a channel's guide.",
@@ -9257,6 +9316,176 @@
         ],
         "type": "object"
       },
+      "HouseholdAfterRestore": {
+        "description": "What the last restore of the household's accounts came to, for as long as somebody named in\nit is not back.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was."
+          },
+          "back": {
+            "description": "Each account that comes back switched on, for as long as the media server waits for the\noperator's yes to them.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreComesBack"
+            },
+            "type": "array"
+          },
+          "invite_again": {
+            "description": "Each who was in the household before it and has not been invited again, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kept_out": {
+            "description": "Each account it kept out that is still out.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreKeptOut"
+            },
+            "type": "array"
+          },
+          "older_password": {
+            "description": "Each account whose password of before the restore does not open it any more, by name, for\nas long as they have not chosen another since.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "older_password_untold": {
+            "description": "Why there may be more of them, or why none can be named, where either is so.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stuck": {
+            "description": "Each account that could not be kept out, for which the media server stays stopped.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreStuckIn"
+            },
+            "type": "array"
+          },
+          "untold": {
+            "description": "What could not be told of who left the household.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "kept_out",
+          "invite_again",
+          "older_password",
+          "back",
+          "stuck"
+        ],
+        "type": "object"
+      },
+      "HouseholdChoice": {
+        "description": "What choosing for the accounts a restore brought back comes to, or came to.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/RestoreChoice",
+            "description": "What is chosen."
+          },
+          "done": {
+            "description": "Whether that is done. Until its offer is answered nothing is.",
+            "type": "boolean"
+          },
+          "kept_out": {
+            "description": "Each account of the backup that is kept out, read beside those of `names`.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreKeptOut"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Whose account it is, where it is about one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "description": "Everybody the yes is about, where it is one to who comes back.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreComesBack"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The command that goes on after it.",
+            "type": "string"
+          },
+          "offer": {
+            "description": "The offer that is answered to go ahead.",
+            "type": "string"
+          },
+          "rehearsed": {
+            "description": "Whether this run only said what it would do.",
+            "type": "boolean"
+          },
+          "said": {
+            "description": "What follows from it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rehearsed",
+          "names",
+          "kept_out",
+          "choice",
+          "done",
+          "said",
+          "offer",
+          "next"
+        ],
+        "type": "object"
+      },
+      "HouseholdForetold": {
+        "description": "How a restore will tell who left the household since the backup was made, said before it\nbegins.",
+        "properties": {
+          "administrator": {
+            "description": "What may keep the media server stopped afterwards, where its data comes back without the\npasswords of that day.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept_out": {
+            "$ref": "#/components/schemas/HouseholdToldBy",
+            "description": "What tells it."
+          },
+          "noted": {
+            "description": "Each member lemonfiber removed since the backup was made, by name: they are removed\nagain.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "untried": {
+            "description": "That whether an account has a password cannot be told, and what comes of it, where the\nmedia server's plugin offers no way to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "Why the media server is not asked, where it is not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kept_out",
+          "noted"
+        ],
+        "type": "object"
+      },
       "HouseholdMember": {
         "description": "One household member: who they are, what they may watch, when they were last\nseen, and everything they have asked for.",
         "properties": {
@@ -9511,6 +9740,17 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "restored": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseholdAfterRestore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last restore did with the household's accounts, for as long as somebody named in\nit is not back. Written for the operator alone, so a member's own reading carries none."
+          },
           "signs_in_itself": {
             "anyOf": [
               {
@@ -9531,6 +9771,125 @@
           "rehearsed"
         ],
         "type": "object"
+      },
+      "HouseholdRestored": {
+        "description": "Who was kept out of the accounts a restore brought back, and what could not be told.",
+        "properties": {
+          "household_back": {
+            "description": "Each account that comes back switched on, those that administer the media server first,\nwhere who left the household could not be told, or the media server's plugin cannot tell\nwhether an account of `kept_out` has a password. The media server stays stopped until the\noperator has said yes to them, and before that one is kept out by name.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreComesBack"
+            },
+            "type": "array"
+          },
+          "household_noted": {
+            "description": "What is said of each account that was kept out, or that stays though the backup or the\nmedia server says otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/UndoNoted"
+            },
+            "type": "array"
+          },
+          "household_shut": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseholdShut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the media server and what leads the household to it stay stopped, with what goes on,\nwhere they do."
+          },
+          "household_untold": {
+            "description": "Why who left the household could not be told, or not wholly, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invite_again": {
+            "description": "Each who is in the household now and not in what came back, by name: they need a new\ninvitation.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kept_out": {
+            "description": "Each account that was kept out before anybody could reach the media server.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreKeptOut"
+            },
+            "type": "array"
+          },
+          "older_password": {
+            "description": "Each account whose password of today does not open it any more, by name: they changed it\nsince the backup was made, and the one they had then opens it again. The media server may\nnot remember every change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "older_password_untold": {
+            "description": "Why there may be more of them, or why none can be named, where either is so.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kept_out",
+          "invite_again",
+          "household_noted",
+          "older_password",
+          "household_back"
+        ],
+        "type": "object"
+      },
+      "HouseholdShut": {
+        "description": "Why the media server stays stopped after a restore, and what goes on.",
+        "properties": {
+          "remedy": {
+            "description": "What the operator does to go on.",
+            "type": "string"
+          },
+          "stuck": {
+            "description": "Each account that could not be kept out.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreStuckIn"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "Why.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "remedy",
+          "stuck"
+        ],
+        "type": "object"
+      },
+      "HouseholdToldBy": {
+        "description": "What tells a restore who left the household.",
+        "oneOf": [
+          {
+            "const": "asked",
+            "description": "The media server, asked before anything is replaced: whoever is not in it stays out.",
+            "type": "string"
+          },
+          {
+            "const": "noted",
+            "description": "What lemonfiber noted alone: only whom it removed itself stays out.",
+            "type": "string"
+          },
+          {
+            "const": "untold",
+            "description": "Nothing that reaches back to the backup: only whom lemonfiber removed since it began to\nnote that stays out.",
+            "type": "string"
+          }
+        ]
       },
       "ImportReport": {
         "description": "What copying an operator's own records across came to, or would come to.",
@@ -10673,6 +11032,17 @@
           "action": {
             "description": "The Compose subcommand that was run.",
             "type": "string"
+          },
+          "after_restore": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AfterRestore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the start did of what the last restore owes: the connections it made again, the\ncredentials it checked, and what is still to be done; on a rehearsal, what is owed now.\nAbsent where no restore owes anything, and for every action but a start."
           },
           "claimed": {
             "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
@@ -14142,6 +14512,36 @@
             "type": "string"
           }
         ]
+      },
+      "OwedAfterRestore": {
+        "description": "What a restore still owes one service.",
+        "properties": {
+          "credentials": {
+            "description": "Whether the credentials the backup held for it are still to be checked.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "What it is called in front of an operator.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service, by its id, or nothing for the credentials of what is outside the stack.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wiring": {
+            "description": "Whether its connections with the others are still to be made again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "wiring",
+          "credentials"
+        ],
+        "type": "object"
       },
       "Owner": {
         "description": "Whose a setting or a secret is.",
@@ -18412,6 +18812,17 @@
             "description": "Whether the archive is old enough that a compatibility warning applies.",
             "type": "boolean"
           },
+          "household": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseholdForetold"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this restore will tell who left the household since the backup was made, where it\nbrings its accounts back."
+          },
           "keeps_first": {
             "anyOf": [
               {
@@ -18438,6 +18849,13 @@
             ],
             "description": "The data-root difference, where the archive was taken against another one."
           },
+          "returns": {
+            "description": "Each kind of thing of lemonfiber's own in which the backup differs from what stands today,\nor in which that cannot be told, and whether it stays out or comes back: none where\nnothing differs, and none of a backup of one service, which holds none of it.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreReturning"
+            },
+            "type": "array"
+          },
           "unbacked": {
             "anyOf": [
               {
@@ -18453,6 +18871,7 @@
         "required": [
           "manifest",
           "downgrade",
+          "returns",
           "agreement"
         ],
         "type": "object"
@@ -20799,6 +21218,44 @@
         ],
         "type": "object"
       },
+      "RestoreChoice": {
+        "description": "What an operator chooses for the accounts a restore brought back.",
+        "oneOf": [
+          {
+            "const": "keep-out",
+            "description": "Keep somebody out before the media server starts.",
+            "type": "string"
+          },
+          {
+            "const": "agree",
+            "description": "Say yes to everybody who comes back, as they are named.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoreComesBack": {
+        "description": "One account that comes back switched on with a restore.",
+        "properties": {
+          "administers": {
+            "description": "Whether it administers the media server.",
+            "type": "boolean"
+          },
+          "may_keep_out": {
+            "description": "Whether it can be kept out before the yes: not the account lemonfiber signs in\nwith, and not the only one left that administers the media server.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Whose it is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "administers",
+          "may_keep_out"
+        ],
+        "type": "object"
+      },
       "RestoreCrossing": {
         "description": "That a service's files are of another release than the one that is to read them.",
         "properties": {
@@ -20826,6 +21283,21 @@
         ],
         "type": "object"
       },
+      "RestoreDiffers": {
+        "description": "Whether something of a kind differs.",
+        "oneOf": [
+          {
+            "const": "yes",
+            "description": "It does.",
+            "type": "string"
+          },
+          {
+            "const": "untold",
+            "description": "It could not be told, so nothing of it is kept out.",
+            "type": "string"
+          }
+        ]
+      },
       "RestoreKeepsFirst": {
         "description": "The backup a restore makes first, said before it begins.",
         "properties": {
@@ -20847,6 +21319,68 @@
           "bytes"
         ],
         "type": "object"
+      },
+      "RestoreKeptOut": {
+        "description": "One account a restore kept out.",
+        "properties": {
+          "again": {
+            "description": "The command that gives them a new way in, where one does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "how": {
+            "$ref": "#/components/schemas/RestoreKeptOutHow",
+            "description": "What was done with it."
+          },
+          "name": {
+            "description": "Whose it is.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it could not be told whether it has a password, where it is switched off for that.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "how"
+        ],
+        "type": "object"
+      },
+      "RestoreKeptOutHow": {
+        "description": "What a restore did with an account it kept out.",
+        "oneOf": [
+          {
+            "const": "removed",
+            "description": "It was removed again, as lemonfiber had removed it since the backup.",
+            "type": "string"
+          },
+          {
+            "const": "switched-off",
+            "description": "It was switched off, with everything in it.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoreOutcome": {
+        "description": "What a restore does with what differs.",
+        "oneOf": [
+          {
+            "const": "stays-out",
+            "description": "It is left out: what stands today goes on.",
+            "type": "string"
+          },
+          {
+            "const": "comes-back",
+            "description": "It comes back as the backup has it.",
+            "type": "string"
+          }
+        ]
       },
       "RestoreReport": {
         "description": "What a restore did.",
@@ -20890,6 +21424,45 @@
             },
             "type": "array"
           },
+          "household_back": {
+            "description": "Each account that comes back switched on, those that administer the media server first,\nwhere who left the household could not be told, or the media server's plugin cannot tell\nwhether an account of `kept_out` has a password. The media server stays stopped until the\noperator has said yes to them, and before that one is kept out by name.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreComesBack"
+            },
+            "type": "array"
+          },
+          "household_noted": {
+            "description": "What is said of each account that was kept out, or that stays though the backup or the\nmedia server says otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/UndoNoted"
+            },
+            "type": "array"
+          },
+          "household_shut": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseholdShut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the media server and what leads the household to it stay stopped, with what goes on,\nwhere they do."
+          },
+          "household_untold": {
+            "description": "Why who left the household could not be told, or not wholly, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invite_again": {
+            "description": "Each who is in the household now and not in what came back, by name: they need a new\ninvitation.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kept_first": {
             "anyOf": [
               {
@@ -20901,6 +21474,13 @@
             ],
             "description": "The backup made first of what this restore replaced. Absent where nothing was there to\nkeep, or where it went on without one."
           },
+          "kept_out": {
+            "description": "Each account that was kept out before anybody could reach the media server.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreKeptOut"
+            },
+            "type": "array"
+          },
           "keys_again": {
             "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
             "items": {
@@ -20911,6 +21491,20 @@
           "nothing_leads_back": {
             "description": "Whether it went on without that backup, so nothing leads back.",
             "type": "boolean"
+          },
+          "older_password": {
+            "description": "Each account whose password of today does not open it any more, by name: they changed it\nsince the backup was made, and the one they had then opens it again. The media server may\nnot remember every change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "older_password_untold": {
+            "description": "Why there may be more of them, or why none can be named, where either is so.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "outdated": {
             "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
@@ -20984,7 +21578,147 @@
           "stranded",
           "give_back",
           "core_keys",
-          "nothing_leads_back"
+          "nothing_leads_back",
+          "kept_out",
+          "invite_again",
+          "household_noted",
+          "older_password",
+          "household_back"
+        ],
+        "type": "object"
+      },
+      "RestoreReturnKind": {
+        "description": "A kind of thing a backup would bring back.",
+        "oneOf": [
+          {
+            "const": "operator-password",
+            "description": "The password the operator signs in with.",
+            "type": "string"
+          },
+          {
+            "const": "permissions",
+            "description": "What plugins may reach.",
+            "type": "string"
+          },
+          {
+            "const": "api-keys",
+            "description": "Keys for the web API.",
+            "type": "string"
+          },
+          {
+            "const": "invitations",
+            "description": "Invitations somebody could still take up.",
+            "type": "string"
+          },
+          {
+            "const": "push-endpoints",
+            "description": "Phones that are woken.",
+            "type": "string"
+          },
+          {
+            "const": "receivers",
+            "description": "Members who receive on a notification service.",
+            "type": "string"
+          },
+          {
+            "const": "credentials",
+            "description": "Passwords and keys lemonfiber holds for services.",
+            "type": "string"
+          },
+          {
+            "const": "exposure",
+            "description": "Settings that open something which is not open now.",
+            "type": "string"
+          },
+          {
+            "const": "certificate",
+            "description": "The certificate phones were paired with.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoreReturned": {
+        "description": "One thing of a kind, by name and never by value.",
+        "properties": {
+          "name": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "was": {
+            "$ref": "#/components/schemas/RestoreReturnedWas",
+            "description": "What became of it since the backup was made."
+          }
+        },
+        "required": [
+          "name",
+          "was"
+        ],
+        "type": "object"
+      },
+      "RestoreReturnedWas": {
+        "description": "What became of one thing since the backup was made.",
+        "oneOf": [
+          {
+            "const": "removed",
+            "description": "It was taken away.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "It was changed.",
+            "type": "string"
+          },
+          {
+            "const": "untold",
+            "description": "That could not be told.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoreReturning": {
+        "description": "One kind in which the backup differs from what stands today, or in which that cannot be told.",
+        "properties": {
+          "count": {
+            "description": "How many there are, for a kind whose things have no name.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "differs": {
+            "$ref": "#/components/schemas/RestoreDiffers",
+            "description": "Whether something differs, or that this cannot be told."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RestoreReturnKind",
+            "description": "Which kind."
+          },
+          "names": {
+            "description": "Each of them that has a name, all of them; empty where the kind has none. Of permissions\nand of what is exposed, only what would become allowed or open.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreReturned"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RestoreOutcome",
+            "description": "Whether it stays out or comes back. What cannot be told comes back."
+          },
+          "why": {
+            "description": "Why it cannot be told, where it cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "differs",
+          "outcome",
+          "names"
         ],
         "type": "object"
       },
@@ -21003,6 +21737,24 @@
         "required": [
           "plugin",
           "at"
+        ],
+        "type": "object"
+      },
+      "RestoreStuckIn": {
+        "description": "One account a restore could not keep out.",
+        "properties": {
+          "name": {
+            "description": "Whose it is.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it could not be.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why"
         ],
         "type": "object"
       },
@@ -21073,6 +21825,58 @@
           {
             "const": "untold",
             "description": "Its service may have come back with one that was replaced since, which cannot be told.",
+            "type": "string"
+          }
+        ]
+      },
+      "RestoredCredential": {
+        "description": "A credential a restore put back, once it was tried.",
+        "properties": {
+          "credential": {
+            "description": "The credential, by what it is for.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service it belongs to, or nothing where it is for something outside the stack.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/RestoredCredentialState",
+            "description": "Whether it works."
+          },
+          "why": {
+            "description": "What was observed, or why it is not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "credential",
+          "state"
+        ],
+        "type": "object"
+      },
+      "RestoredCredentialState": {
+        "description": "Whether a credential a restore put back works.",
+        "oneOf": [
+          {
+            "const": "valid",
+            "description": "What it is for took it.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "What it is for answered and refused it.",
+            "type": "string"
+          },
+          {
+            "const": "not-known",
+            "description": "Nothing answered, so nobody can say.",
             "type": "string"
           }
         ]
@@ -25757,6 +26561,13 @@
             },
             "type": "array"
           },
+          "owed": {
+            "description": "What the last restore still owes each service: its connections with the others made\nagain, and the credentials the backup held for it checked. The next start of it does both.",
+            "items": {
+              "$ref": "#/components/schemas/OwedAfterRestore"
+            },
+            "type": "array"
+          },
           "scheduled": {
             "description": "Each run-and-exit service, with how its last run ended.\n\nApart from the services, which are kept running: one of these has a container\nonly while a run of it is going, and its health is the exit of its last run.",
             "items": {
@@ -29087,6 +29898,24 @@
           }
         ]
       },
+      "Unmade": {
+        "description": "A connection between two services a start after a restore could not make.",
+        "properties": {
+          "connection": {
+            "description": "The connection, such as `SABnzbd into Sonarr`.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it was not made.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "why"
+        ],
+        "type": "object"
+      },
       "UnmanagedReport": {
         "description": "One area the operator declared unmanaged, as it covers things now.",
         "properties": {
@@ -30714,6 +31543,26 @@
               "service"
             ],
             "type": "object"
+          },
+          {
+            "description": "That whoever left the household is kept out of the accounts a restore brought back,\nwhich `lemonfiber up` does first.",
+            "properties": {
+              "kind": {
+                "const": "household",
+                "type": "string"
+              },
+              "why": {
+                "description": "Who could not be, and why, where that was tried.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -32235,6 +33084,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-household"
+          },
+          {
+            "$ref": "#/components/schemas/kind-household-choice"
           },
           {
             "$ref": "#/components/schemas/kind-import"
@@ -34282,6 +35134,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/HouseholdReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-household-choice": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/HouseholdChoice",
             "description": "The payload."
           },
           "host": {
@@ -39583,6 +40475,61 @@
         }
       }
     },
+    "/api/actions/household-agree": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/household-allow": {
       "post": {
         "requestBody": {
@@ -39794,6 +40741,69 @@
                   "name": {
                     "default": null,
                     "description": "Who an action addressed to somebody in the household is for, as they sign in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/household-keep-out": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "default": null,
+                    "description": "Who an action addressed to somebody in the household is for, as they sign in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
                     "type": [
                       "string",
                       "null"
@@ -44833,6 +45843,9 @@
                       "$ref": "#/components/schemas/kind-household"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-household-choice"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-import"
                     },
                     {
@@ -45041,6 +46054,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-household"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-household-choice"
                     },
                     {
                       "$ref": "#/components/schemas/kind-import"
@@ -45253,6 +46269,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-household"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-household-choice"
                     },
                     {
                       "$ref": "#/components/schemas/kind-import"

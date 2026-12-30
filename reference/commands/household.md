@@ -302,7 +302,7 @@ Options:
 ```text
 Keep out somebody the last restore brought back, before the media server starts.
 
-For a restore on a computer that does not know who left since the backup. Their account is switched off before anybody can sign in.
+For a restore that waits for a yes to who comes back. Their account is switched off before anybody can sign in.
 
 Usage: lemonfiber household keep-out [OPTIONS] <NAME>
 
@@ -341,7 +341,7 @@ Options:
 ```text
 Say yes to everybody the last restore brings back.
 
-For a restore on a computer that does not know who left since the backup: the media server stays stopped until then. Keep out first whoever is not to come back, then answer the offer this prints with the names. Nothing starts: `lemonfiber up` goes on.
+For a restore on a computer that does not know who left since the backup, or whose media server's plugin cannot tell who has a password: the media server stays stopped until then. Whoever comes back switched off is named too. Keep out first whoever is not to come back, then answer the offer this prints with the names. Nothing starts: `lemonfiber up` goes on.
 
 Usage: lemonfiber household agree [OPTIONS]
 

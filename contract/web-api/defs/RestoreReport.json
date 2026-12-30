@@ -42,6 +42,45 @@
         "type": "string"
       }
     },
+    "household_back": {
+      "description": "Each account that comes back switched on, those that administer the media server first,\nwhere who left the household could not be told, or the media server's plugin cannot tell\nwhether an account of `kept_out` has a password. The media server stays stopped until the\noperator has said yes to them, and before that one is kept out by name.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreComesBack.json"
+      }
+    },
+    "household_noted": {
+      "description": "What is said of each account that was kept out, or that stays though the backup or the\nmedia server says otherwise.",
+      "type": "array",
+      "items": {
+        "$ref": "UndoNoted.json"
+      }
+    },
+    "household_shut": {
+      "description": "Why the media server and what leads the household to it stay stopped, with what goes on,\nwhere they do.",
+      "anyOf": [
+        {
+          "$ref": "HouseholdShut.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "household_untold": {
+      "description": "Why who left the household could not be told, or not wholly, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "invite_again": {
+      "description": "Each who is in the household now and not in what came back, by name: they need a new\ninvitation.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "kept_first": {
       "description": "The backup made first of what this restore replaced. Absent where nothing was there to\nkeep, or where it went on without one.",
       "anyOf": [
@@ -53,6 +92,13 @@
         }
       ]
     },
+    "kept_out": {
+      "description": "Each account that was kept out before anybody could reach the media server.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreKeptOut.json"
+      }
+    },
     "keys_again": {
       "description": "Each key an operator made for a program that opens what it opened again, where this\nmachine kept no record to tell whether it was revoked since; empty where it did, since\nevery key revoked before the restore is revoked after it.",
       "type": "array",
@@ -63,6 +109,20 @@
     "nothing_leads_back": {
       "description": "Whether it went on without that backup, so nothing leads back.",
       "type": "boolean"
+    },
+    "older_password": {
+      "description": "Each account whose password of today does not open it any more, by name: they changed it\nsince the backup was made, and the one they had then opens it again. The media server may\nnot remember every change.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "older_password_untold": {
+      "description": "Why there may be more of them, or why none can be named, where either is so.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "outdated": {
       "description": "Each command that goes on with the settings and the certificate it started with, once\nlemonfiber's own were put back: the web console, where one runs, and each hosted command\nthat could not be started again.",
@@ -136,6 +196,11 @@
     "stranded",
     "give_back",
     "core_keys",
-    "nothing_leads_back"
+    "nothing_leads_back",
+    "kept_out",
+    "invite_again",
+    "household_noted",
+    "older_password",
+    "household_back"
   ]
 }

@@ -457,6 +457,30 @@
         "why": "Each service by name, with the backup made before it was replaced, so that backup is kept until what was restored works. It goes once everything has been healthy. Removing it before then lets that backup be pruned like any other."
       },
       {
+        "at": "/srv/lemonfiber/restored.json",
+        "secret": false,
+        "what": "what the last restore still owes the services",
+        "why": "Each service a restore put back whose connections with the others are still to be made again, or whose credentials are still to be checked, by its name alone. The next start of it does both. Removing it leaves that undone, with nothing to say so."
+      },
+      {
+        "at": "/srv/lemonfiber/household-owed.json",
+        "secret": true,
+        "what": "whom the last restore still has to keep out",
+        "why": "Who was in the household before a restore brought older accounts back, by name and by the media server's id. The media server starts only once whoever is not among them is kept out of it, and this goes then. Removing it before that lets in whoever left since the backup."
+      },
+      {
+        "at": "/srv/lemonfiber/household-restored.json",
+        "secret": true,
+        "what": "what the last restore did with the household's accounts",
+        "why": "Who was kept out, who has to be invited again, whose older password works again and what could not be told, by name and by the media server's id, so the household reading can still say it. Removing it forgets that alone."
+      },
+      {
+        "at": "/srv/lemonfiber/removed.json",
+        "secret": true,
+        "what": "whom you removed from the household",
+        "why": "Each member lemonfiber removed, by name, by the media server's id and with when, so a backup made before that does not let them in again. It is in no backup. Removing it leaves a restore to ask the media server alone."
+      },
+      {
         "at": "/srv/lemonfiber/plugin-earlier",
         "secret": true,
         "what": "the version of each plugin its last update replaced",

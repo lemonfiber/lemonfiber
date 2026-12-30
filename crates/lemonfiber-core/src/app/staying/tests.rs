@@ -400,7 +400,7 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
             now: Some(older.to_vec()),
             removed: Vec::new(),
             opens: now,
-            barred: Vec::new(),
+            ..Staying::default()
         };
         let among = staying.among(&older, &back);
         let kept: Vec<_> = among.out.into_iter().map(|(_, why)| why).collect();

@@ -22,6 +22,17 @@
       "description": "Whether the archive is old enough that a compatibility warning applies.",
       "type": "boolean"
     },
+    "household": {
+      "description": "How this restore will tell who left the household since the backup was made, where it\nbrings its accounts back.",
+      "anyOf": [
+        {
+          "$ref": "HouseholdForetold.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "keeps_first": {
       "description": "The backup this restore first makes of what it replaces. Absent where nothing is there to\nkeep, or where it cannot be made.",
       "anyOf": [
@@ -48,6 +59,13 @@
         }
       ]
     },
+    "returns": {
+      "description": "Each kind of thing of lemonfiber's own in which the backup differs from what stands today,\nor in which that cannot be told, and whether it stays out or comes back: none where\nnothing differs, and none of a backup of one service, which holds none of it.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreReturning.json"
+      }
+    },
     "unbacked": {
       "description": "Why that backup cannot be made, where it cannot: the restore then goes on only where that\nis agreed to by an answer of its own.",
       "anyOf": [
@@ -63,6 +81,7 @@
   "required": [
     "manifest",
     "downgrade",
+    "returns",
     "agreement"
   ]
 }
