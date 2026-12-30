@@ -1,0 +1,9 @@
+{
+  "fields": {},
+  "variants": [
+    "\"empty\"",
+    "\"not-asked\"",
+    "\"not-seen\"",
+    "\"seen\""
+  ]
+}

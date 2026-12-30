@@ -16,7 +16,7 @@ use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
-use crate::doctor::own_folders::OwnFoldersCheck;
+use crate::doctor::own_folders::{OwnFoldersCheck, Seeing};
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
@@ -403,23 +403,36 @@ pub(super) fn seasons(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> De
     })
 }
 
+/// The operator's own media server, asked through the stack.
+struct Asked {
+    ctx: Ctx,
+    connected: crate::app::targets::connected::Connected,
+}
+
+#[async_trait::async_trait]
+impl Seeing for Asked {
+    async fn folders(&self) -> Vec<crate::model::ConnectionFolder> {
+        crate::connecting::run::folders(&self.ctx, &self.connected).await
+    }
+}
+
 /// Whether the operator's own media server sees the stack's media folders, asked when it runs.
 pub(super) fn own_folders(ctx: &Ctx) -> Deferred {
     let ctx = ctx.clone();
     Deferred::new(Category::Services, CHECK_BUDGET, move || {
         let ctx = ctx.clone();
         async move {
-            let connected = crate::app::targets::connected::recorded(&ctx)
+            let server = crate::app::targets::connected::recorded(&ctx)
                 .ok()
-                .flatten();
-            let folders = match &connected {
-                Some(connected) => crate::connecting::run::folders(&ctx, connected).await,
-                None => Vec::new(),
-            };
-            Box::new(OwnFoldersCheck::new(
-                connected.map(|connected| connected.service),
-                folders,
-            )) as Box<dyn Check>
+                .flatten()
+                .map(|connected| {
+                    let service = connected.service.clone();
+                    (
+                        service,
+                        Arc::new(Asked { ctx, connected }) as Arc<dyn Seeing>,
+                    )
+                });
+            Box::new(OwnFoldersCheck::new(server)) as Box<dyn Check>
         }
     })
 }

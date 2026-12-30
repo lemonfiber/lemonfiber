@@ -11,6 +11,13 @@
       "description": "Whether it answers.",
       "type": "boolean"
     },
+    "folders": {
+      "description": "Each media folder of the stack, and whether it sees it.",
+      "type": "array",
+      "items": {
+        "$ref": "ConnectionFolder.json"
+      }
+    },
     "name": {
       "description": "The name its owner gave it.",
       "type": "string"
@@ -19,6 +26,7 @@
   "required": [
     "name",
     "address",
-    "answers"
+    "answers",
+    "folders"
   ]
 }

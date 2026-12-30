@@ -64,3 +64,6 @@ pub const KEY_CALLABLE: &[ByAKey] = &[
         moved: Some(rate::PAUSING_MOVED),
     },
 ];
+
+#[cfg(test)]
+mod tests;

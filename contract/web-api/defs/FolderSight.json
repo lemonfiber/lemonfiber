@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the operator's own server sees a media folder of the stack.",
+  "oneOf": [
+    {
+      "description": "It sees a file that is in the folder.",
+      "type": "string",
+      "const": "seen"
+    },
+    {
+      "description": "It sees no such file at the path it was asked about.",
+      "type": "string",
+      "const": "not-seen"
+    },
+    {
+      "description": "The folder holds no file yet, so there is nothing to ask about.",
+      "type": "string",
+      "const": "empty"
+    },
+    {
+      "description": "It was not asked, or did not answer.",
+      "type": "string",
+      "const": "not-asked"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "compared_exactly": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "libraries": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "seen": {
+      "type": [
+        "ref:FolderSight"
+      ],
+      "required": true
+    },
+    "there": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

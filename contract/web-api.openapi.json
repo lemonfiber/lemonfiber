@@ -4270,6 +4270,42 @@
         ],
         "type": "object"
       },
+      "ConnectionFolder": {
+        "description": "A media folder of the stack, and whether the operator's own server sees it.",
+        "properties": {
+          "compared_exactly": {
+            "description": "Whether that server does not say which system it runs on, so its libraries were told by\ntheir paths as they are written, capital letters and slashes too.",
+            "type": "boolean"
+          },
+          "libraries": {
+            "description": "The name of each library there reading it, where that server answered.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "description": "The folder on this machine.",
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/FolderSight",
+            "description": "Whether that server sees it."
+          },
+          "there": {
+            "description": "The path that server is asked about it under.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "there",
+          "seen",
+          "libraries",
+          "compared_exactly"
+        ],
+        "type": "object"
+      },
       "ConnectionLeaving": {
         "description": "What leaving the server takes out of it, or took.",
         "properties": {
@@ -4445,6 +4481,13 @@
             ],
             "description": "When that code can be approved no more."
           },
+          "folders": {
+            "description": "Each media folder of the stack, where this reads how a connected server stands.",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionFolder"
+            },
+            "type": "array"
+          },
           "guessing": {
             "anyOf": [
               {
@@ -4478,6 +4521,13 @@
             "description": "Everything lemonfiber makes there.",
             "items": {
               "$ref": "#/components/schemas/ConnectionMaking"
+            },
+            "type": "array"
+          },
+          "reads": {
+            "description": "What lemonfiber asks there about the stack's media folders, in words, where the server\nis offered.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -4518,6 +4568,8 @@
           "rehearsed",
           "standing",
           "makes",
+          "reads",
+          "folders",
           "unwired"
         ],
         "type": "object"
@@ -7633,6 +7685,31 @@
           "active"
         ],
         "type": "object"
+      },
+      "FolderSight": {
+        "description": "Whether the operator's own server sees a media folder of the stack.",
+        "oneOf": [
+          {
+            "const": "seen",
+            "description": "It sees a file that is in the folder.",
+            "type": "string"
+          },
+          {
+            "const": "not-seen",
+            "description": "It sees no such file at the path it was asked about.",
+            "type": "string"
+          },
+          {
+            "const": "empty",
+            "description": "The folder holds no file yet, so there is nothing to ask about.",
+            "type": "string"
+          },
+          {
+            "const": "not-asked",
+            "description": "It was not asked, or did not answer.",
+            "type": "string"
+          }
+        ]
       },
       "Footprint": {
         "description": "The memory the stack estimates a set of services needs.\n\nAn estimate by name as well as by description, because a figure read as a\nmeasurement is one an operator believes and acts on. It is the sum of what each\nservice declares and its fence holds; nothing here has looked at anything running.",
@@ -13884,6 +13961,13 @@
             "description": "Whether it answers.",
             "type": "boolean"
           },
+          "folders": {
+            "description": "Each media folder of the stack, and whether it sees it.",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionFolder"
+            },
+            "type": "array"
+          },
           "name": {
             "description": "The name its owner gave it.",
             "type": "string"
@@ -13892,7 +13976,8 @@
         "required": [
           "name",
           "address",
-          "answers"
+          "answers",
+          "folders"
         ],
         "type": "object"
       },
@@ -39455,6 +39540,61 @@
                   "offer": {
                     "default": null,
                     "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/media-server-folder": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "folder_there": {
+                    "default": null,
+                    "description": "The path a media server the operator runs knows the stack's media folder under.",
                     "type": [
                       "string",
                       "null"

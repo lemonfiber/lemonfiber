@@ -1,4 +1,8 @@
-use super::{OwnFoldersCheck, CHECK};
+use std::sync::Arc;
+
+use async_trait::async_trait;
+
+use super::{OwnFoldersCheck, Seeing, CHECK};
 use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::error::codes::connect::FOLDER_NOT_SEEN;
 use crate::model::{ConnectionFolder, FolderSight};
@@ -13,15 +17,25 @@ fn folder(seen: FolderSight, libraries: &[&str]) -> ConnectionFolder {
     }
 }
 
+/// A server that answers these folders.
+struct Told(Vec<ConnectionFolder>);
+
+#[async_trait]
+impl Seeing for Told {
+    async fn folders(&self) -> Vec<ConnectionFolder> {
+        self.0.clone()
+    }
+}
+
 async fn ran(folders: Vec<ConnectionFolder>) -> Vec<Finding> {
-    let check = OwnFoldersCheck::new(Some("media".to_owned()), folders);
+    let check = OwnFoldersCheck::new(Some(("media".to_owned(), Arc::new(Told(folders)))));
     assert_eq!(check.category(), Category::Services);
     check.run().await
 }
 
 #[tokio::test]
 async fn nothing_is_asked_where_none_is_connected_or_the_stack_keeps_no_folder() {
-    let none = OwnFoldersCheck::new(None, Vec::new()).run().await;
+    let none = OwnFoldersCheck::new(None).run().await;
     for found in [none, ran(Vec::new()).await] {
         assert!(found.len() == 1 && found.iter().all(|one| one.check == CHECK));
         assert!(found
