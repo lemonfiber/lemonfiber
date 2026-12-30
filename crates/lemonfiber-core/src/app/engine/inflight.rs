@@ -45,6 +45,7 @@ use crate::ports::service::Download;
 use crate::stack::closure::{everything, resolve};
 use crate::stack::compose::Action;
 use crate::wiring::Fillers;
+use lemonfiber_manifest::Manifest;
 
 /// Whether a teardown lets what is still coming down finish before it stops.
 ///
@@ -122,6 +123,8 @@ fn interrupting(again: &str, downloads: usize) -> String {
 /// What the download clients inside these forms are still working on: every one the forms
 /// hold where `services` names none, and only those it names where it names some.
 ///
+/// Services named with no form are asked wherever they sit.
+///
 /// Empty where the forms hold no client, where the clients hold nothing, where none
 /// of them will answer, and where the stack cannot be read at all — the cases a
 /// teardown should proceed through without comment. Nothing here is worth failing a
@@ -132,32 +135,17 @@ pub async fn in_flight(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<
         let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
             return Vec::new();
         };
-        // Naming no form asks about everything, which is what an empty list means
-        // everywhere else a plan is resolved. It did not mean it here, and the cost
-        // was silent: `lemonfiber down --wait` with no form named waited for the
-        // downloads inside no services at all and stopped immediately.
-        let resolved = if forms.is_empty() {
-            everything(&manifest, ctx.settings.supported())
+        let (stopping, beside) = if forms.is_empty() && !services.is_empty() {
+            (manifest, installed(ctx))
         } else {
-            resolve(&manifest, forms, ctx.settings.supported())
+            let Some(held) = held_by(ctx, manifest, forms) else {
+                return Vec::new();
+            };
+            held
         };
-        let Ok(plan) = resolved else {
-            return Vec::new();
-        };
-        let plan = crate::stack::closure::joined(plan, &manifest, &joining(ctx));
-        let profiles: Vec<String> = plan.profiles.into_iter().collect();
-        let mut stopping = manifest;
-        stopping
-            .services
-            .retain(|service| profiles.contains(&service.profile));
         let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-        let fillers = Fillers::of(
-            &stopping,
-            &stopped_beside(ctx, &profiles),
-            &chosen_fillers(ctx),
-            project.as_deref(),
-        )
-        .numbered(crate::app::targets::ordinals(ctx));
+        let fillers = Fillers::of(&stopping, &beside, &chosen_fillers(ctx), project.as_deref())
+            .numbered(crate::app::targets::ordinals(ctx));
         download_targets(ctx, &fillers)
             .await
             .into_iter()
@@ -188,6 +176,27 @@ pub async fn in_flight(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<
                 })
         })
         .collect()
+}
+
+/// The part of `manifest` that a stop of `forms` stops, every form where none is named, with
+/// each plugin that stops with it: none where the forms resolve to no plan.
+fn held_by(
+    ctx: &Ctx,
+    manifest: Manifest,
+    forms: &[String],
+) -> Option<(Manifest, Vec<crate::plugin::Installed>)> {
+    let plan = if forms.is_empty() {
+        everything(&manifest, ctx.settings.supported())
+    } else {
+        resolve(&manifest, forms, ctx.settings.supported())
+    };
+    let plan = crate::stack::closure::joined(plan.ok()?, &manifest, &joining(ctx));
+    let profiles: Vec<String> = plan.profiles.into_iter().collect();
+    let mut stopping = manifest;
+    stopping
+        .services
+        .retain(|service| profiles.contains(&service.profile));
+    Some((stopping, stopped_beside(ctx, &profiles)))
 }
 
 /// Every installed plugin whose services sit in one of `profiles`, and so stop with them:

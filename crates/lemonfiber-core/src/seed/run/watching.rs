@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Watched;
-use crate::app::ctx::AskedBy;
 use crate::app::watcher::covering::{wanted, Wanted};
 use crate::app::watcher::kept::{self, Kept, Made};
 use crate::app::Ctx;
@@ -126,7 +125,7 @@ const SURPLUS: &str = "The outside watcher's monitors of what is not in the stac
 /// Why no monitor is taken away now, where none may be: nobody asked for this start, or
 /// the forms last started have not come up whole for somebody who started them.
 fn withheld(ctx: &Ctx) -> Option<String> {
-    if ctx.asked_by == AskedBy::Nobody {
+    if ctx.asker.is_nobody() {
         return Some(BY_ITSELF.to_owned());
     }
     let returning = crate::autostart::run::load(ctx);

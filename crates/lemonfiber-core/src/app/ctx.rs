@@ -32,19 +32,12 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
+mod asker;
 pub(crate) use afresh::Wakes;
+pub use asker::Asker;
 mod machine;
 mod moment;
 pub(crate) use moment::instant;
-
-/// Who asked for what a run starts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AskedBy {
-    /// Somebody did, now.
-    Somebody,
-    /// Nobody did, as when the machine comes back after a restart.
-    Nobody,
-}
 
 /// Everything a command needs that is not part of the command itself.
 ///
@@ -60,8 +53,6 @@ pub struct Ctx {
     pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Whether a plugin's install or update here is one part of a larger act.
     pub parted: bool,
-    /// Who asked for what this run starts.
-    pub asked_by: AskedBy,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -110,6 +101,8 @@ pub struct Ctx {
     /// line could have. A run whose surface is not listening holds a narrator that
     /// says nothing, so there is no second code path for the case where nobody is.
     pub narrator: Arc<dyn Narrator>,
+    /// What this run said once already, which is not said again.
+    pub said: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// Where a walk says what it has just done, for the surface to render.
     ///
     /// Beside the narrator rather than the same port, because the two carry
@@ -142,6 +135,8 @@ pub struct Ctx {
     /// silently — so the surface answers, and today it answers with what it can
     /// see until the engine adapter can tell it the rest.
     pub environment: Environment,
+    /// Whether somebody asks for this now, or a surface or a job by itself.
+    pub asker: Asker,
     /// Where this run keeps archives, and what writes them.
     ///
     /// Optional because where lemonfiber's own files live is the surface's answer
@@ -229,7 +224,6 @@ impl Ctx {
             force: false,
             coming: Arc::default(),
             parted: false,
-            asked_by: AskedBy::Somebody,
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),
@@ -244,6 +238,7 @@ impl Ctx {
             // thing that would listen exists in both surfaces, and a default that
             // said something would have to guess where.
             narrator: Arc::new(Silent),
+            said: Arc::default(),
             // Nobody either, and for the same reason.
             steps: Arc::new(Unheard),
             // Nobody to ask, until a surface with a person at a keyboard says so.
@@ -252,6 +247,7 @@ impl Ctx {
             stack,
             settings,
             around: None,
+            asker: Asker::Somebody,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's
@@ -435,6 +431,7 @@ impl Ctx {
     #[must_use]
     pub fn with_narrator(mut self, narrator: Arc<dyn Narrator>) -> Self {
         self.narrator = narrator;
+        self.said = Arc::default();
         self
     }
 
@@ -513,13 +510,6 @@ impl Ctx {
     #[must_use]
     pub fn rehearsing(mut self) -> Self {
         self.dry_run = true;
-        self
-    }
-
-    /// The same context, for a start nobody asked for.
-    #[must_use]
-    pub(crate) fn by_itself(mut self) -> Self {
-        self.asked_by = AskedBy::Nobody;
         self
     }
 

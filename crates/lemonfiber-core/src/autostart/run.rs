@@ -25,7 +25,6 @@ use crate::autostart::Returning;
 use crate::model::LifecycleReport;
 use crate::stack::compose::Action;
 
-use crate::app::ctx::AskedBy;
 use crate::app::Ctx;
 
 use crate::config::paths::AUTOSTART as RECORD;
@@ -104,7 +103,7 @@ pub(crate) fn noted(ctx: &Ctx, action: &Action, forms: &[String], report: &Lifec
 /// Write down that what a start of whole forms named came up, where somebody asked for that
 /// start rather than the machine coming back.
 pub(crate) fn stood(ctx: &Ctx, action: &Action) {
-    if ctx.dry_run || ctx.asked_by == AskedBy::Nobody || action != &Action::Up {
+    if ctx.dry_run || ctx.asker.is_nobody() || action != &Action::Up {
         return;
     }
     let mut returning = load(ctx);

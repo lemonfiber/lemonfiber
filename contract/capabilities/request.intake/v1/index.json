@@ -3,11 +3,15 @@
   "files": [
     {
       "path": "request.intake/v1/openapi.json",
-      "sha256": "f7586e722691bfce52e53d9ae3cd287c1c86987b3b19a1ad441709257d396d35"
+      "sha256": "14c8fa4049ad83294f8a329add78ed188fd79dcda5a182c776b1cbe8d765760b"
     },
     {
       "path": "request.intake/v1/operations/establish.json",
       "sha256": "81da33c5e4ecdd0503607a7f355fe5e140127181881f5300c0f2c1ae131b5144"
+    },
+    {
+      "path": "request.intake/v1/operations/owner_due.json",
+      "sha256": "6819d3ebadf3b528beaaa843962357fa9eaae30a775c19391a1511590e414cc5"
     },
     {
       "path": "request.intake/v1/operations/initialized.json",
@@ -90,6 +94,18 @@
       "sha256": "cbba6d34e5f67cc2ad2cee143e2f35fc0711c93fae661398bc39faed60fdd69c"
     },
     {
+      "path": "request.intake/v1/operations/owned.json",
+      "sha256": "fd87c04d94dd54b5568f9fc51804d05c75d13f8a71264ce4a2d3a50fa0c386cc"
+    },
+    {
+      "path": "request.intake/v1/operations/end_sessions.json",
+      "sha256": "d8dfe161e3e9a5b4b5046b534fc105d082641f6d9d4546fca89598fe2eba54b7"
+    },
+    {
+      "path": "request.intake/v1/operations/follow_arrivals.json",
+      "sha256": "be05fff19ab1c5ed302f8b52186d9ae590b9819ae280c43e2b6e35ca1e6e54d0"
+    },
+    {
       "path": "request.intake/v1/operations/asking.json",
       "sha256": "7220a180622810e0a7bd7ee1203e2972636a1be65f3e9b4a65fe97c2c9610f83"
     },
@@ -112,6 +128,10 @@
     {
       "path": "request.intake/v1/operations/decide.json",
       "sha256": "afe6c82380a7b9a24d52d9f7fe0b2902bb4882d7ccd1d27339845055ee09d669"
+    },
+    {
+      "path": "request.intake/v1/operations/may_ask.json",
+      "sha256": "cdb0f1cde1984a3dbf09918deb503d9195d70a149a8e5e2d6467c2250512ab1e"
     },
     {
       "path": "request.intake/v1/operations/hold_requests.json",
@@ -155,7 +175,7 @@
     },
     {
       "path": "request.intake/v1/conformance.json",
-      "sha256": "325ef526a6094a8cf27d83a3caf934298c6553b5f6ceda69b3c10003e97395f2"
+      "sha256": "5efbac44361b48da81a98fa8c543a2cc22f2d56133fe81ef8acb63b3f26473ba"
     }
   ],
   "major": 1

@@ -128,8 +128,8 @@ pub use recorded::{Answer, Asked, Recording};
 pub use recording::{record, Failed, Recorded, Recorder, Retaking, Taken, Took};
 pub use register::{Already, Register, Unreadable as Unrecorded};
 pub use reports::{
-    Demand, Fetchable, Install, Installs, Nonconforming, Removal, Reproof, Restored, Sourced,
-    Substituted, Unfilled, Update,
+    prove_command, Demand, Fetchable, Install, Installs, Nonconforming, Removal, Reproof, Restored,
+    Sourced, Substituted, Unfilled, Update,
 };
 pub use source::{unspoken, Source, SPOKEN};
 pub use stating::{

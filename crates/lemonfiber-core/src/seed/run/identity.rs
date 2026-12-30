@@ -9,8 +9,9 @@
 //! here changing, which is the test of whether the wiring was really converted.
 
 use super::Ctx;
+use crate::app::credentials::pending::{pending, promoted, settle};
 use crate::app::credentials::Replacing;
-use crate::app::targets::MediaServer;
+use crate::app::targets::{record_secret, recorded_secret, MediaServer};
 use crate::instant::Instant;
 
 /// The media server's administrator, as the first half of the identity left it: how the
@@ -23,7 +24,7 @@ pub(super) struct Admin {
     /// The request service that asks for the server, as the gate cleared it, where one
     /// does.
     requests: Option<crate::wiring::Filler>,
-    /// Whether lemonfiber recorded the administrator's password before this run.
+    /// Whether the administrator's password was recorded as in force before this run.
     held: bool,
 }
 
@@ -43,9 +44,10 @@ enum Signing {
 /// Nothing where nothing fills the identity source. Minted whether or not a request
 /// service asks for the server, since the server's adapter signs in with it. The admin
 /// password is the one credential minted rather than read — recorded under the server's
-/// own setting on the run that mints it, before the setup is given it, and read back on a
-/// later run. Recorded here, before the second half, so the steps between the two can
-/// sign in with it.
+/// pending setting on the run that mints it, before the setup is given it, moved to the
+/// server's own setting once the server took it, and read back on a later run. One that a
+/// run cut off left pending is settled first, since the server may have finished the setup
+/// by itself. Moved here, before the second half, so the steps between the two can sign in with it.
 pub(super) async fn seed_media_server_admin(
     ctx: &Ctx,
     server: Option<&MediaServer>,
@@ -71,48 +73,66 @@ pub(super) async fn seed_media_server_admin(
             held: false,
         });
     };
+    settle(ctx, server).await;
     let recorded = server.recorded_password(ctx);
-    let keep = |password: &str| server.record_password(ctx, password);
+    let replacing = pending(&server.setting);
+    let minted = recorded_secret(ctx, &replacing);
+    let keep = |password: &str| {
+        record_secret(ctx, &replacing, password, crate::seed::OPERATION)
+            .map_err(|failure| failure.to_string())
+    };
     let administered = crate::seed::wire_media_server_admin(
         client.as_ref(),
         ctx.seams.random.as_ref(),
-        recorded.as_deref(),
+        crate::seed::Left {
+            in_force: recorded.as_deref(),
+            pending: minted.as_deref(),
+        },
         ctx.dry_run,
         &keep,
     )
     .await
     .and_then(|password| handed(ctx, server, recorded.as_deref(), password))
     .map(Signing::Administrator);
+    let held = matches!(&administered, Ok(Signing::Administrator(password))
+        if recorded.as_ref() == Some(password));
     Some(Admin {
         administered,
         requests,
-        held: recorded.is_some(),
+        held,
     })
 }
 
-/// `password`, once the server's adapter holds it.
+/// `password`, once it is recorded as the one in force and the server's adapter holds it.
 ///
 /// One recorded on an earlier run is handed to the adapter again, so an adapter that has
 /// never held it, as one moved in place has not, signs in with the password in force. One
-/// minted on this run was handed over as it was recorded, and a rehearsal writes nothing.
+/// the server took on this run is moved into place first, and a rehearsal writes nothing.
 fn handed(
     ctx: &Ctx,
     server: &MediaServer,
     recorded: Option<&str>,
     password: String,
 ) -> Result<String, crate::seed::State> {
-    if ctx.dry_run || recorded != Some(password.as_str()) {
+    if ctx.dry_run {
         return Ok(password);
     }
-    server
-        .hand_upstream(ctx, &password)
-        .map(|()| password)
-        .map_err(|why| crate::seed::State::Failed {
-            detail: format!(
-                "{} could not be handed its administrator's password: {why}",
-                server.name()
-            ),
+    let placed = if recorded == Some(password.as_str()) {
+        Ok(())
+    } else {
+        promoted(ctx, &server.setting, &password, crate::seed::OPERATION)
+    };
+    placed
+        .and_then(|()| {
+            server.hand_upstream(ctx, &password).map_err(|why| {
+                format!(
+                    "{} could not be handed its administrator's password: {why}",
+                    server.name()
+                )
+            })
         })
+        .map(|()| password)
+        .map_err(|detail| crate::seed::State::Failed { detail })
 }
 
 /// The second half: the request service signed in through the media server — at the

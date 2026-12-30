@@ -19,6 +19,7 @@ fn offered(withdrawn: Vec<String>) -> Invitation {
         rehearsed: false,
         standing: InvitationStanding::Made,
         linked: Linked::Made,
+        entry: lemonfiber_core::model::InvitationEntry::default(),
         applied: None,
     }
 }

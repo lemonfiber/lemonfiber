@@ -129,12 +129,26 @@ async fn filled_serve(ctx: &Ctx, fillers: &Fillers) -> Option<Arc<dyn serve::Fil
     if crate::seed::run::owning::off(fillers, filler, &kept_off) {
         return None;
     }
-    asked_to_serve(ctx, filler).await
+    match MediaServer::at(fillers, filler) {
+        Some(server) => server.administering(ctx).await,
+        None => asked_to_serve(ctx, filler).await,
+    }
 }
 
 /// `filler` asked over `media.serve`, where it can be.
 pub(crate) async fn asked_to_serve(ctx: &Ctx, filler: &Filler) -> Option<Arc<dyn serve::Fills>> {
-    match Box::pin(spoken(ctx, filler, serve::CAPABILITY, serve::MAJOR)).await {
+    asked_to_serve_with(ctx, filler, None).await
+}
+
+/// [`asked_to_serve`], for a `filler` that signs in with the credential recorded for
+/// `credential`.
+pub(super) async fn asked_to_serve_with(
+    ctx: &Ctx,
+    filler: &Filler,
+    credential: Option<&str>,
+) -> Option<Arc<dyn serve::Fills>> {
+    let contract = (serve::CAPABILITY, serve::MAJOR);
+    match Box::pin(spoken_with(ctx, filler, contract, credential)).await {
         Spoken::Over(adapter) => Some(Arc::new(serve::Adapter(adapter))),
         Spoken::Unanswered | Spoken::Not => None,
     }
@@ -157,18 +171,35 @@ pub(crate) enum Spoken {
     Not,
 }
 
-/// How `filler` is asked for `capability` at `major`.
+/// How `filler` is asked for `capability` at `major`, saying once why its plugin is asked
+/// nothing where an answer is kept against it.
 pub(crate) async fn spoken(ctx: &Ctx, filler: &Filler, capability: &str, major: u32) -> Spoken {
+    spoken_with(ctx, filler, (capability, major), None).await
+}
+
+/// [`spoken`], for a `filler` that signs in with the credential recorded for `credential`:
+/// not asked where nobody asks for it now and its upstream refused that one when it was last
+/// asked.
+pub(super) async fn spoken_with(
+    ctx: &Ctx,
+    filler: &Filler,
+    (capability, major): (&str, u32),
+    credential: Option<&str>,
+) -> Spoken {
     if !filler.contracted(capability, major) {
         return Spoken::Not;
     }
-    let Some(named) = filler
-        .brought_by()
-        .filter(|named| conformance::fills(ctx, named, capability))
-    else {
+    let Some(named) = filler.brought_by() else {
         return Spoken::Unanswered;
     };
-    let witness = conformance::witness(ctx, named, capability);
+    if let Some(why) = conformance::against(ctx, named, capability) {
+        ctx.said_once(&why).await;
+        return Spoken::Unanswered;
+    }
+    if ctx.asker.is_nobody() && credential.is_some_and(|one| super::last_refused(ctx, one)) {
+        return Spoken::Unanswered;
+    }
+    let witness = conformance::witness(ctx, named, capability, credential);
     match crate::plugin::reaching::filling(ctx, filler).await {
         Ok(adapter) => Spoken::Over(adapter.witnessed_by(witness)),
         Err(_) => Spoken::Unanswered,

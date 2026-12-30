@@ -363,6 +363,10 @@ async fn a_member_taken_up_while_the_disk_has_no_room_is_held_back() {
         vec![
             made_once_asked(),
             (
+                intake("may_ask"),
+                vec![answered(&crate::ports::service::Holding { taken: 32 })],
+            ),
+            (
                 intake("hold_requests"),
                 vec![answered(&crate::ports::service::Holding { taken: 32 })],
             ),
