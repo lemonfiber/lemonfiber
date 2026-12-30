@@ -105,8 +105,16 @@ pub(super) fn begun(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
         return Err(Box::new(refused::unsettled(plugin)));
     }
     let _ = std::fs::remove_dir_all(&at);
-    lemonfiber_platform::fs::private_directory(&at, true).map_err(|why| unwritten(&at, &why))?;
-    Ok(())
+    Ok(made(&at)?)
+}
+
+/// Make the directory `at`, which its owner alone may read.
+///
+/// # Errors
+///
+/// Where it could not be.
+fn made(at: &Path) -> Result<(), Failure> {
+    lemonfiber_platform::fs::private_directory(at, true).map_err(|why| unwritten(at, &why))
 }
 
 /// The moment an update that begins now is journalled under: now, or the first second after

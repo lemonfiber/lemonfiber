@@ -182,8 +182,7 @@ async fn copied(
     (stack, services): (&Path, &[String]),
     into: &Path,
 ) -> Result<bool, Box<Problem>> {
-    lemonfiber_platform::fs::private_directory(into, true)
-        .map_err(|why| super::unwritten(into, &why))?;
+    super::made(into)?;
     let every = aside.to.services.iter().chain(&aside.was.services);
     let named = |service: &String| every.clone().find(|one| one.service == *service);
     let mut held = false;

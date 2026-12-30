@@ -242,6 +242,12 @@ fn the_last_who_administers_the_server_stays() {
     off.access.disabled = true;
     let (stays, _) = last(&[&is_in], &[], &[&carl, &off, &is_in]);
     assert_eq!(stays.as_deref(), Some("carl"));
+
+    let mut shut = carl.clone();
+    shut.access.disabled = true;
+    let (stays, gone) = last(&[&is_in, &shut], &[], &[&dora, &carl, &is_in]);
+    assert_eq!(stays.as_deref(), Some("carl"));
+    assert_eq!(gone, [out("dora", Out::Gone)]);
 }
 
 /// Whoever is switched off is told the step that switches them on again, and one who

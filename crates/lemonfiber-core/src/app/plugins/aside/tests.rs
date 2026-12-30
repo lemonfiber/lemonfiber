@@ -81,6 +81,7 @@ fn what_is_moved_out_of_the_way_never_takes_a_name_in_use() {
     let ctx = crate::test_support::a_context()
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
+            stack_dir: Some(env_file.with_file_name("data").join("stack")),
             ..crate::config::Settings::default()
         })
         .holding(env_file)
@@ -91,4 +92,33 @@ fn what_is_moved_out_of_the_way_never_takes_a_name_in_use() {
     let second = super::left_for(&ctx, "komga").unwrap_or_default();
 
     assert!(first != second && first.parent() == second.parent());
+}
+
+/// A service is taken back from the stack only where the version coming back stands in its place,
+/// its data comes back and the version on has none of it.
+#[test]
+fn a_service_the_version_on_still_has_is_not_taken_back() {
+    use crate::test_support::{a_placed, an_installed};
+
+    let mut placed = a_placed("komga", &[], None);
+    placed.replaces = Some("komga".to_owned());
+    let was = an_installed("komga", vec![placed]);
+    let aside = super::Aside {
+        stamp: crate::instant::Instant::from_seconds(1),
+        was: was.clone(),
+        to: was.clone(),
+        claimed: Vec::new(),
+        credentials: std::collections::BTreeMap::new(),
+        state: std::iter::once(("komga".to_owned(), Vec::new())).collect(),
+        withdrawn: Vec::new(),
+        shut: Vec::new(),
+    };
+    let returning = super::Returning {
+        aside: &aside,
+        at: std::path::Path::new("nowhere"),
+    };
+    let another = an_installed("komga", vec![a_placed("another", &[], None)]);
+
+    assert_eq!(super::taken_back(&another, &returning), ["komga"]);
+    assert!(super::taken_back(&was, &returning).is_empty());
 }
