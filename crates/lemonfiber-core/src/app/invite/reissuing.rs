@@ -167,9 +167,7 @@ impl Renewing<'_> {
             port,
             asked,
         } = *self;
-        let reachable = super::household_address(ctx, port)
-            .await
-            .ok_or_else(|| Box::new(super::refusals::nowhere_to_send()))?;
+        let reachable = super::sendable(ctx, port).await?;
         let name = member.name.clone();
         let page = super::served(ctx, manifest).await?;
         if rehearsed {
@@ -252,8 +250,8 @@ fn would_sign_out(
 /// which asks the media server on their own session and where every key made for them is
 /// `revoked`.
 fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, revoked: bool) -> Vec<ResetSignedOut> {
-    let server = crate::app::targets::server_named(ctx, manifest)
-        .unwrap_or_else(|| "the media server".to_owned());
+    let named = crate::app::targets::server_named(ctx, manifest);
+    let server = named.as_deref().unwrap_or("the media server");
     let sessions = if revoked {
         "Every device of theirs is signed out of lemonfiber."
     } else {

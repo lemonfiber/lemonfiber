@@ -172,3 +172,17 @@ async fn accounts_held_outside_the_stack_are_said_once_to_be_untold() {
     assert_eq!(check, CHECK);
     assert!(reason.contains("accounts.example"), "{reason}");
 }
+
+/// What to do about a record that cannot be read is what its problem says first, or to look at it.
+#[test]
+fn a_record_that_cannot_be_read_always_says_what_to_do() {
+    let mut problem = super::open(&account("1", Some(false)), "is open");
+    let first = problem.remedies.first().map(|remedy| remedy.action.clone());
+    assert_eq!(Some(super::what_to_do(&problem).action), first);
+
+    problem.remedies.clear();
+    assert_eq!(
+        super::what_to_do(&problem).action,
+        "Look at the file it names"
+    );
+}

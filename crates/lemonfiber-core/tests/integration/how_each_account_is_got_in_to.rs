@@ -232,3 +232,28 @@ async fn a_member_is_told_nothing_of_their_own_way_in() {
         "{entries:?}"
     );
 }
+
+/// What a new account may watch is read without reading anybody's way in.
+#[tokio::test]
+async fn the_defaults_of_the_household_name_nobody() {
+    let answers = (claimed(), media::changed(&[]));
+    let read = read("defaults", Some(Whom::Defaults), 60, answers, None).await;
+
+    let named = |report: HouseholdReport| report.members.into_iter().map(|member| member.name);
+    let names: Vec<String> = read.report.into_iter().flat_map(named).collect();
+    assert_eq!(names, [""]);
+    assert!(read.taken.is_empty() && read.accesses.is_empty());
+}
+
+/// Claims that could not be read are said to be, and nothing is written down of them.
+#[tokio::test]
+async fn claims_that_are_not_read_are_said_to_be() {
+    let refusing = claimed().refusing(&["claims"]);
+    let answers = (refusing, media::changed(&[]));
+    let read = read("unclaimed", None, 2, answers, None).await;
+
+    assert!(read
+        .noted()
+        .contains("the service people choose their password at did not say who did"));
+    assert!(read.accesses.is_empty(), "{}", read.accesses);
+}

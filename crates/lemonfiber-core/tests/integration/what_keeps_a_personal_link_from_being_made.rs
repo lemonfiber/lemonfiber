@@ -253,3 +253,53 @@ async fn a_media_server_nobody_set_up_offers_nothing() {
 
     assert_eq!(code(home.invite().await), "INVITE-2");
 }
+
+/// Where what a reset does cannot be written down first, nobody's password is replaced.
+#[tokio::test]
+async fn a_reset_that_cannot_be_written_down_replaces_no_password() {
+    for (tag, administers) in [("unwritten", false), ("unwritten-administrator", true)] {
+        let mut ana = media::member("9", "ana", true);
+        ana.access.administrator = administers;
+        let home =
+            Home::of(tag, Lifecycle::Running, Vec::new(), &[ana]).never_writing("accesses.json");
+
+        let refused = home.reset(false, false).await;
+
+        assert!(refused.is_err(), "{tag}");
+        assert_eq!(times(&home, "reset"), 0, "{tag}");
+    }
+}
+
+/// Where an account whose making was cut off cannot be put on record, nobody is offered a way in.
+#[tokio::test]
+async fn a_making_that_cannot_be_put_on_record_offers_nobody_anything() {
+    let home = Home::new("cut-off-unwritten", Lifecycle::Running, Vec::new());
+    let making = serde_json::json!({ "ana": moment(-HOUR) });
+    let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
+    home.offers(&held.to_string());
+    let home = home.never_writing("invitations.json");
+
+    assert!(home.reset(false, false).await.is_err());
+
+    assert_eq!(times(&home, "reset"), 0);
+}
+
+/// An account the media server refused to make, and does not hold, is off the record again.
+#[tokio::test]
+async fn an_account_that_was_not_made_leaves_nothing_on_record() {
+    let refusing = vec![(media::identity("invite"), vec![media::refusing()])];
+    let home = Home::of("unmade", Lifecycle::Running, refusing, &[]);
+
+    let refused = home.invite().await.err();
+
+    assert!(refused.is_some_and(|problem| problem
+        .remedies
+        .iter()
+        .all(|remedy| !remedy.action.contains("may have been made all the same"))));
+    let kept = std::fs::read_to_string(home.env.with_file_name("invitations.json"));
+    assert!(
+        kept.as_ref().is_ok_and(|kept| !kept.contains("ana")),
+        "{kept:?}"
+    );
+    assert_eq!(times(&home, "withdraw"), 0);
+}

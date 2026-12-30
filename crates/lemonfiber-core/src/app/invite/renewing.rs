@@ -42,8 +42,7 @@ pub(super) async fn renewed(
     crate::accesses::noted(ctx, member, &mut |access| {
         reset_before = access.reset.replace(now);
     })?;
-    let began = offering::begun(ctx, held, member)
-        .ok_or_else(|| Box::new(super::refusals::would_not_renew(&member.name)))?;
+    let began = offering::begun(ctx, held, member, super::refusals::would_not_renew)?;
     if handed_over(ctx, server, page, member).await.is_none() {
         offering::as_it_was(ctx, member, held.offers.get(&member.id));
         let _ = crate::accesses::noted(ctx, member, &mut |access| access.reset = reset_before);

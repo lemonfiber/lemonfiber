@@ -221,9 +221,7 @@ pub(super) async fn page(
         });
     }
     let port = filler.published.ok_or_else(unserved)?;
-    let reachable = super::household_address(ctx, port)
-        .await
-        .ok_or_else(|| Box::new(super::refusals::nowhere_to_send()))?;
+    let reachable = super::sendable(ctx, port).await?;
     let base = reachable.url.trim_end_matches('/');
     if asked_for_health(ctx, base).await.is_some_and(sends_on) {
         return Err(Box::new(sent_on(base)));

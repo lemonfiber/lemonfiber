@@ -742,8 +742,8 @@ fn a_proof_is_debugged_without_what_proves_it() {
     );
 }
 
-/// A machine that keeps no keys has none of anybody's to revoke, and one whose journal takes
-/// nothing revokes none and says so.
+/// A machine that keeps no keys has none of anybody's to revoke, one that keeps them revokes
+/// every one of theirs and says so, and one whose journal takes nothing revokes none.
 #[tokio::test]
 async fn every_key_of_somebody_is_revoked_or_said_not_to_be() {
     assert!(revoked_for(&a_context().build(), "9").await.is_ok());
@@ -756,4 +756,35 @@ async fn every_key_of_somebody_is_revoked_or_said_not_to_be() {
     assert!(revoked_for(&ctx, "9").await.is_err());
 
     assert!(kept(&ctx).keys.iter().all(|key| !key.is_revoked()));
+}
+
+#[tokio::test]
+async fn every_key_of_somebody_and_nobody_elses_is_revoked() {
+    let (ctx, heard) = a_machine("revoked-theirs", Some(ana()));
+    for (name, scope) in [
+        ("tv", "member:ana"),
+        ("phone", "member:ana"),
+        ("ha", "read"),
+    ] {
+        let minted = mint(&ctx, name, scope, "other", &Minter::Operator, None).await;
+        assert!(minted.is_ok(), "{:?}", minted.err());
+    }
+    assert!(revoked_for(&ctx, "9").await.is_ok());
+
+    let kept = kept(&ctx).keys;
+    let mut revoked: Vec<&str> = kept
+        .iter()
+        .filter(|key| key.is_revoked())
+        .map(|key| key.name.as_str())
+        .collect();
+    revoked.sort_unstable();
+    assert_eq!(revoked, ["phone", "tv"]);
+    for name in revoked {
+        let summary = format!("The key named {name} was revoked");
+        assert!(
+            heard.said().iter().any(|line| line.contains(&summary)),
+            "{:?}",
+            heard.said()
+        );
+    }
 }
