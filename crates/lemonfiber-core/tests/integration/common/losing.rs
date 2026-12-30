@@ -19,7 +19,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{stamp, Chance, HOUR};
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_fixtures::support::{Recording, Reporting};
+use lemonfiber_fixtures::support::{refused, Question, Recording, Reporting};
 use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::adapted::Adapted;
 use lemonfiber_testing::requests::{self, REQUESTS};
@@ -29,6 +29,9 @@ use super::household::recorded_admin;
 
 /// The request service itself, which its adapter fronts.
 const SERVICE: &str = "seerr";
+
+/// Where an adapter says whether what it fronts answers.
+const READY: &str = "/lemonfiber/adapter/v1/ready";
 
 /// A household of ana alone, with everything it asks and runs written down.
 pub struct Home {
@@ -61,6 +64,7 @@ impl Home {
         let addressed = std::fs::write(stack.join("fence.addresses"), "192.168.65.254\n");
         assert!(addressed.is_ok(), "{addressed:?}");
         let mut routes = first;
+        routes.push((READY, vec![media::answered(&true)]));
         routes.extend(media::household(
             members,
             &media::member("9", "ana", true),
@@ -120,6 +124,60 @@ impl Home {
         self
     }
 
+    /// The same house, `plugin`'s adapter asked over no contract of `capability`.
+    pub fn never_speaking(self, plugin: Adapted, capability: &str) -> Self {
+        let Some(mut installed) = plugin.installed() else {
+            unreachable!("the bundle pins {}", plugin.plugin)
+        };
+        for placed in &mut installed.services {
+            placed
+                .speaks
+                .retain(|one| one.split('@').next() != Some(capability));
+        }
+        plugin.moved_in_as(&self.ctx, installed);
+        self
+    }
+
+    /// The same house, `plugin`'s adapter holding no key it can be asked with.
+    pub fn unkeyed(mut self, plugin: Adapted) -> Self {
+        let removed = plugin.key_at(&self.ctx).map(std::fs::remove_file);
+        assert!(removed.is_some_and(|removed| removed.is_ok()));
+        self.ctx.seams.confined = lemonfiber_testing::a_context().build().seams.confined;
+        self
+    }
+
+    /// The same house, its container engine answering nothing.
+    pub fn without_an_engine(mut self) -> Self {
+        self.ctx.seams.engine = Arc::new(Reporting::absent().refusing(&[Question::List]));
+        self
+    }
+
+    /// The same house, its container engine carrying out no command.
+    pub fn stopping_nothing(mut self) -> Self {
+        self.ctx.seams.runner = Arc::new(Recording::answering(Ok(refused("not now"))));
+        self
+    }
+
+    /// The same house, the stack gone from where it was written.
+    pub fn without_a_stack(self) -> Self {
+        let removed = self
+            .ctx
+            .settings
+            .stack_dir
+            .as_ref()
+            .map(std::fs::remove_dir_all);
+        assert!(removed.is_some_and(|removed| removed.is_ok()));
+        self
+    }
+
+    /// The same house, nothing recorded of the account lemonfiber administers its media server
+    /// with.
+    pub fn unadministered(self) -> Self {
+        let written = std::fs::write(&self.env, "");
+        assert!(written.is_ok(), "{written:?}");
+        self
+    }
+
     /// The same house on a machine that gives no randomness.
     pub fn without_randomness(mut self) -> Self {
         self.ctx = self.ctx.with_random(Arc::new(Chance::exactly(None)));
@@ -128,11 +186,16 @@ impl Home {
 
     /// Invite ana.
     pub async fn invite(&self) -> Result<Invitation, Box<Problem>> {
+        self.inviting(false).await
+    }
+
+    /// Invite ana, with a one-time code where `with_code`.
+    pub async fn inviting(&self, with_code: bool) -> Result<Invitation, Box<Problem>> {
         let inviting = Inviting {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
-            with_code: false,
+            with_code,
         };
         let invited = self.run(Command::Invite(inviting)).await;
         invited.map(|outcome| match outcome {

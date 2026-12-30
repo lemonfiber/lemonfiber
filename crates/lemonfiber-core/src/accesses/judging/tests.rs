@@ -1,8 +1,14 @@
-use super::{marked, merged, stand, Stand};
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::scratch::Scratch;
+
+use super::{changes, claims_read, marked, merged, stand, Stand};
 use crate::accesses::{Access, Accesses, Answered, Chosen, OnRecord, Tried, Way};
 use crate::instant::Instant;
 use crate::invitation::{Offer, Offers};
 use crate::ports::service::{ClaimMade, ClaimedAt, Claims, CodeUsed, Member, PasswordsChanged};
+use crate::test_support::{a_context, media};
 
 const fn at(seconds: u64) -> Instant {
     Instant::from_seconds(seconds)
@@ -266,4 +272,64 @@ fn an_offer_cut_off_half_way_is_still_out() {
         ..Access::default()
     });
     assert_eq!(stand(&account(None), &offers, &held, None), Stand::Out);
+}
+
+/// A machine with a media server and a service that answers invitations, answering `routes`.
+fn machine(tag: &str, routes: Vec<(&'static str, Answer)>) -> (crate::app::Ctx, Arc<Fake>) {
+    let scratch = Scratch::named(&format!("judging-{tag}"));
+    let _ = std::fs::create_dir_all(&scratch);
+    let (env, stack) = (scratch.join(".env"), scratch.join("stack"));
+    let http = Fake::by_path(routes);
+    let ctx = a_context()
+        .holding(scratch)
+        .settings(crate::config::Settings {
+            env_file: Some(env),
+            stack_dir: Some(stack),
+            ..crate::config::Settings::default()
+        })
+        .build()
+        .with_http(http.clone());
+    (media::inviting(ctx), http)
+}
+
+/// Claims that could not be read are said to be, so nobody is judged as though there were none.
+#[tokio::test]
+async fn claims_that_cannot_be_read_are_said_to_be() {
+    let refusing = vec![(media::declining("claims"), media::refusing())];
+    let (ctx, http) = machine("unclaimed", refusing);
+
+    let (_, read) = claims_read(&ctx).await;
+
+    assert!(!read);
+    assert!(http.asked_for(media::declining("claims")));
+}
+
+/// A record of changed passwords that starts after the first offer is asked again from each
+/// later one.
+#[tokio::test]
+async fn changes_are_asked_from_each_offer_the_record_does_not_reach_back_to() {
+    let short = PasswordsChanged {
+        reaches_back: false,
+        changed: Vec::new(),
+    };
+    let answers = vec![(
+        media::identity("passwords_changed"),
+        media::answered(&short),
+    )];
+    let (ctx, http) = machine("unreached", answers);
+    let Some(server) = crate::app::members::household(&ctx).await else {
+        unreachable!("the machine has a media server to ask")
+    };
+    let mut offers = offered();
+    let mut later = offers.get("1").cloned().unwrap_or_else(|| unreachable!());
+    later.offered = at(150);
+    offers.insert("2".to_owned(), later);
+    let mut second = account(None);
+    second.id = "2".to_owned();
+
+    let found = changes(server.as_ref(), &[account(None), second], &offers).await;
+
+    assert_eq!(found.len(), 2);
+    let asked = media::asked(&http.requests(), "passwords_changed");
+    assert_eq!(asked.len(), 2, "{asked:?}");
 }

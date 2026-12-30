@@ -4,7 +4,7 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{at, list, mint, revoke, undone, used_at};
+use super::{at, list, mint, revoke, revoked_for, undone, used_at};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::codes::key::{
@@ -740,4 +740,20 @@ fn a_proof_is_debugged_without_what_proves_it() {
             .all(|secret| !said.contains(secret)),
         "{said}"
     );
+}
+
+/// A machine that keeps no keys has none of anybody's to revoke, and one whose journal takes
+/// nothing revokes none and says so.
+#[tokio::test]
+async fn every_key_of_somebody_is_revoked_or_said_not_to_be() {
+    assert!(revoked_for(&a_context().build(), "9").await.is_ok());
+
+    let (ctx, _) = a_machine("revoked-for", Some(ana()));
+    let minted = mint(&ctx, "tv", "member:ana", "other", &Minter::Operator, None).await;
+    assert!(minted.is_ok(), "{:?}", minted.err());
+    let _ = crate::test_support::blocking_the_journal(&ctx);
+
+    assert!(revoked_for(&ctx, "9").await.is_err());
+
+    assert!(kept(&ctx).keys.iter().all(|key| !key.is_revoked()));
 }

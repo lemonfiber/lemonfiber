@@ -236,14 +236,15 @@ fn would_sign_out(
 ) -> Vec<ResetSignedOut> {
     let mut places = here(ctx, manifest, true);
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    if let Some(filler) = crate::app::targets::request_service(&fillers) {
+    let requests = crate::app::targets::request_service(&fillers).map(|filler| {
         let served = fillers.fronted_by(filler).unwrap_or(filler);
-        places.push(if lost {
+        if lost {
             losing::would_end(filler, served)
         } else {
             losing::left(served)
-        });
-    }
+        }
+    });
+    places.extend(requests);
     places
 }
 

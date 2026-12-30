@@ -340,17 +340,47 @@ async fn seed_leaves_each_curators_already_present_download_clients() {
         .iter()
         .all(|wiring| wiring.state == crate::seed::State::Unmanaged);
     assert!(none_rewired, "a present client is left, not re-registered");
-    let completed: Vec<&str> = report
+    let completed = completed_folders(&report);
+    assert_eq!(
+        completed.len(),
+        6,
+        "each client's folder into each curator: {completed:?}"
+    );
+}
+
+/// Every connection of `report` that hands a curator a client's completed folder.
+fn completed_folders(report: &crate::seed::Report) -> Vec<&str> {
+    report
         .wirings
         .iter()
         .map(|wiring| wiring.connection.as_str())
         .filter(|connection| connection.contains(super::COMPLETED))
-        .collect();
-    assert_eq!(
-        completed.len(),
-        4,
-        "each client's folder into the two curators that take one: {completed:?}"
-    );
+        .collect()
+}
+
+/// A curator declaring the contract from before it carried the folder is handed none.
+#[tokio::test]
+async fn a_curator_from_before_completed_folders_is_handed_none() {
+    use crate::test_support::curators::MUSIC;
+    let env = config_scratch("curator-before-completed");
+    let ctx = seed_ctx(true, Some(vec![0x11; 24]), Some(env.to_path_buf()))
+        .with_http(seeding_curated(Vec::new()));
+    let ctx = curating(minting_torrent(minting_usenet(ctx)), true);
+    let mut older = MUSIC
+        .installed()
+        .unwrap_or_else(|| unreachable!("the bundle pins it"));
+    for placed in &mut older.services {
+        placed
+            .speaks
+            .retain(|one| !one.starts_with("library.curate@"));
+        placed.speaks.push("library.curate@1.9".to_owned());
+    }
+    MUSIC.moved_in_as(&ctx, older);
+
+    let report = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
+
+    let completed = completed_folders(&report);
+    assert_eq!(completed.len(), 4, "{completed:?}");
 }
 
 #[tokio::test]
