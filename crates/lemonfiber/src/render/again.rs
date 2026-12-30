@@ -14,8 +14,8 @@ pub(super) fn said(created: &[CreatedAgain], rehearsed: bool) -> Lines {
         return lines;
     }
     lines.put(format!(
-        "{} again before starting, because a network it was on is gone: {}. What is stored \
-         stays.",
+        "{} again before starting, because a network it was on is gone or is made anew by \
+         this start: {}. What is stored stays.",
         if rehearsed {
             "would be created"
         } else {

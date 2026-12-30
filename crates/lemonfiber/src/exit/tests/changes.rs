@@ -200,35 +200,44 @@ fn moved(
     halted: Option<&str>,
     first: lemonfiber_core::model::FirstStart,
 ) -> String {
-    shown(settled(&Outcome::from(
-        lemonfiber_core::update::run::Report {
-            rehearsed: false,
-            state,
-            changes: Vec::new(),
-            in_flight: Vec::new(),
-            interrupted: Vec::new(),
-            interrupts: Vec::new(),
-            proxy: None,
-            backs_up: false,
-            confirmed: true,
-            backup: None,
-            stack_edits: Vec::new(),
-            applied: Vec::new(),
-            halted: halted.map(str::to_owned),
-            held: Vec::new(),
-            stayed_down: Vec::new(),
-            left_stopped: Vec::new(),
-            changelog: lemonfiber_core::changelog::Notes::unread(),
-            offer: String::new(),
-            unvetted: None,
-            moved: Vec::new(),
-            moves: Vec::new(),
-            guards: Vec::new(),
-            unsettled: Vec::new(),
-            pulled_into: None,
-            first,
-        },
-    )))
+    let run = a_run(state, (halted, first), Vec::new());
+    shown(settled(&Outcome::from(run)))
+}
+
+/// An update run that ended `state`, with `halted`, having first started `first` and left each
+/// step of `unsettled`.
+pub(super) fn a_run(
+    state: lemonfiber_core::update::State,
+    (halted, first): (Option<&str>, lemonfiber_core::model::FirstStart),
+    unsettled: Vec<lemonfiber_core::model::Unsettled>,
+) -> lemonfiber_core::update::run::Report {
+    lemonfiber_core::update::run::Report {
+        rehearsed: false,
+        state,
+        changes: Vec::new(),
+        in_flight: Vec::new(),
+        interrupted: Vec::new(),
+        interrupts: Vec::new(),
+        proxy: None,
+        backs_up: false,
+        confirmed: true,
+        backup: None,
+        stack_edits: Vec::new(),
+        applied: Vec::new(),
+        halted: halted.map(str::to_owned),
+        held: Vec::new(),
+        stayed_down: Vec::new(),
+        left_stopped: Vec::new(),
+        changelog: lemonfiber_core::changelog::Notes::unread(),
+        offer: String::new(),
+        unvetted: None,
+        moved: Vec::new(),
+        moves: Vec::new(),
+        guards: Vec::new(),
+        unsettled,
+        pulled_into: None,
+        first,
+    }
 }
 
 #[test]

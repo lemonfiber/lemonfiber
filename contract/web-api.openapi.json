@@ -24339,7 +24339,7 @@
             "type": "array"
           },
           "unsettled": {
-            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "description": "Each step after the act that did not come through, with why and what to do about it, a\ncontainer the stack no longer holds among them that the backup stopped and that does not\nrun again. The act held and is not undone for it. Absent where every such step came\nthrough, where the act owed none, and on a rehearsal.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },

@@ -207,9 +207,10 @@ pub struct Report {
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<Moved>,
-    /// Each step after the act that did not come through, with why and what to do about it. The
-    /// act held and is not undone for it. Absent where every such step came through, where the
-    /// act owed none, and on a rehearsal.
+    /// Each step after the act that did not come through, with why and what to do about it, a
+    /// container the stack no longer holds among them that the backup stopped and that does not
+    /// run again. The act held and is not undone for it. Absent where every such step came
+    /// through, where the act owed none, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
     /// Where the container engine keeps what the run pulled, as read before the pull:
@@ -347,7 +348,8 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         Vec::new()
     };
     let ports = Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
-    let mut unsettled = crate::seed::run::left(Vec::new(), guards.iter().chain(&moved));
+    let mut unsettled =
+        crate::seed::run::left(report.unsettled.clone(), guards.iter().chain(&moved));
     unsettled.extend(ports);
     let left_stopped = if ctx.dry_run || report.halted.is_some() {
         Vec::new()

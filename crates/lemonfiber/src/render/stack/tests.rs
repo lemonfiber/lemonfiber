@@ -730,7 +730,7 @@ fn a_container_created_again_is_named_with_why_and_what_stays() {
 
     assert!(
         made.contains(
-            "created again before starting, because a network it was on is gone: gluetun, qbittorrent"
+            "created again before starting, because a network it was on is gone or is made anew by this start: gluetun, qbittorrent"
         ),
         "{made}"
     );

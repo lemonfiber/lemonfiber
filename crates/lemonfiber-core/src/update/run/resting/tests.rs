@@ -55,8 +55,9 @@ async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_start
 
     let held = parked(&ctx, &manifest).await;
     let ids: Vec<String> = held.iter().map(|one| one.id.clone()).collect();
-    unparked(&ctx, &held).await;
+    let down = unparked(&ctx, &held).await;
 
+    assert!(down.is_empty(), "{down:?}");
     assert_eq!(ids, vec!["id-orphan".to_owned()]);
     assert_eq!(
         asked(&runner),
@@ -77,8 +78,7 @@ async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_net
         ("gone", &[][..], false),
     ] {
         let runner = Arc::new(Recording::answering(Ok(spoke(""))));
-        let heard = Arc::new(Heard::default());
-        let mut ctx = machine(&runner).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+        let mut ctx = machine(&runner);
         let Ok(manifest) = crate::test_support::stack().manifest() else {
             unreachable!("the carried stack has a manifest");
         };
@@ -92,7 +92,7 @@ async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_net
             Health::None,
         ));
 
-        unparked(&ctx, &parked).await;
+        let down = unparked(&ctx, &parked).await;
 
         let ran = asked(&runner);
         let verbs: Vec<&str> = ran
@@ -105,13 +105,21 @@ async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_net
             &["stop"]
         };
         assert_eq!(verbs, expected, "{name}");
-        let said = heard.said();
-        assert_eq!(
-            said.iter()
-                .any(|line| line.contains("a network it was on is gone")),
-            !started,
-            "{name}: {said:?}"
+        let named: Vec<(&str, bool)> = down
+            .iter()
+            .map(|one| {
+                (
+                    one.step.as_str(),
+                    one.why.contains("a network it was on is gone"),
+                )
+            })
+            .collect();
+        let orphan = (
+            "starting orphan again, which the stack no longer holds",
+            true,
         );
+        let expected: &[(&str, bool)] = if started { &[] } else { &[orphan] };
+        assert_eq!(named, expected, "{name}");
     }
 }
 
@@ -121,22 +129,19 @@ async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_net
 async fn a_container_the_engine_would_not_stop_or_start_again_is_told_apart() {
     let willing = Arc::new(Recording::answering(Ok(spoke(""))));
     let unwilling = Arc::new(Recording::answering(Ok(refused("no"))));
-    let heard = Arc::new(Heard::default());
-    let ctx = machine(&unwilling).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let ctx = machine(&unwilling);
     let Ok(manifest) = crate::test_support::stack().manifest() else {
         unreachable!("the carried stack has a manifest");
     };
 
     assert!(parked(&ctx, &manifest).await.is_empty());
     let held = parked(&machine(&willing), &manifest).await;
-    unparked(&ctx, &held).await;
+    let down = unparked(&ctx, &held).await;
     assert!(
-        heard
-            .said()
-            .iter()
-            .any(|line| line.contains("the container of orphan")),
-        "{:?}",
-        heard.said()
+        matches!(down.as_slice(), [one]
+            if one.step.contains("orphan")
+                && one.remedy.detail.as_deref().is_some_and(|run| run.ends_with("start id-orphan"))),
+        "{down:?}"
     );
 }
 
