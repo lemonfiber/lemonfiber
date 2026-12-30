@@ -187,6 +187,30 @@ async fn what_a_service_was_saying_is_quoted_with_no_credential_in_it() {
     );
 }
 
+/// **A sentence quoting a value the secret store holds loses it**, though nothing in the shape
+/// of the line says it is one; and a line is withheld whole where the store cannot be read.
+#[tokio::test]
+async fn what_a_service_was_saying_is_quoted_with_no_stored_value_in_it() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("walk-withheld");
+    let value = ["kept", "for", "the", "store"].concat();
+    let mut ctx = ctx_with(&Fake::default());
+    ctx.settings.env_file = Some(dir.join(".env"));
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["sonarr"], Lifecycle::Running, Health::Healthy)
+            .saying("sonarr", &format!("Sintel: signed in with {value} at last")),
+    );
+    let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(crate::settings::lapsing(&store, "server:key", &value, 1).is_ok());
+
+    let held = what_was_said(&ctx, &curators(), "Sintel").await;
+    let _ = std::fs::remove_file(&store);
+    assert!(std::fs::create_dir_all(&store).is_ok());
+    let unread = what_was_said(&ctx, &curators(), "Sintel").await;
+
+    assert_eq!(held, ["sonarr: Sintel: signed in with <withheld> at last"]);
+    assert_eq!(unread, ["sonarr: <withheld>"]);
+}
+
 #[tokio::test]
 async fn a_failure_with_nothing_said_about_the_item_quotes_what_there_is() {
     // Something is better than a silent failure: the recent output is where the

@@ -16,7 +16,8 @@
 //! with an envelope, for the reason `/api/logs` answers with a document per line:
 //! what was asked for is not a value. It is offered no more widely than the
 //! bundle's own request is — the same token, carried in the same header, so it is
-//! fetched rather than linked; the same loopback; and a directory only a bundle
+//! fetched rather than linked; whoever may not read the services' logs is refused it, since
+//! it holds lines of them; the same loopback; and a directory only a bundle
 //! asked for through this surface is ever written into.
 
 use axum::body::Body;
@@ -30,7 +31,7 @@ use crate::admission::Caller;
 use crate::read::table::{wanted, BUNDLE};
 use crate::router::Serving;
 use crate::routing::Serves;
-use crate::serve::{carrying, operator_only};
+use crate::serve::{carrying, log_readers_only};
 
 use super::went_wrong;
 
@@ -64,7 +65,7 @@ async fn bundle(
     Path(name): Path<String>,
     RawQuery(query): RawQuery,
 ) -> Response {
-    if let Some(refusal) = operator_only(&caller) {
+    if let Some(refusal) = log_readers_only(&caller) {
         return refusal;
     }
     if let Err(problem) = wanted(BUNDLE, query.as_deref()) {

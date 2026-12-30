@@ -1,6 +1,10 @@
-use super::{Hiding, UNREAD};
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::{Hiding, AGAIN, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::SECRETS;
+use crate::ports::docker::{LogLine, Stream};
 use crate::test_support::a_context;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -71,4 +75,78 @@ fn a_store_that_cannot_be_read_is_said_once_and_hides_every_line_whole() {
 
     assert!(std::fs::create_dir_all(&store).is_ok());
     assert!(hiding.renewed(&ctx).is_some(), "said again");
+}
+
+/// What a follow hands on where a secret held as the first of `values` is replaced by each
+/// next one while nothing is written, `apart` from one another, and one line then quotes
+/// them all.
+async fn quoted_after(name: &str, values: &[&str], apart: Duration) -> Vec<String> {
+    let (_dir, ctx) = keeping(name);
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let ctx = ctx.with_narrator(heard.clone());
+    let (sender, lines) = tokio::sync::mpsc::channel(1);
+    let mut values_in_turn = values.iter();
+    if let Some(first) = values_in_turn.next() {
+        stored(&ctx, "server:key", first);
+    }
+    let mut hiding = Hiding::new();
+    assert_eq!(hiding.renewed(&ctx), None);
+
+    let (seen, ()) = tokio::join!(hiding.handed_on(&ctx, lines), async {
+        for value in values_in_turn {
+            stored(&ctx, "server:key", value);
+            tokio::time::sleep(apart).await;
+        }
+        let said = LogLine {
+            service: "server".to_owned(),
+            stream: Stream::Stdout,
+            stamped: None,
+            line: values.join(", "),
+        };
+        assert!(sender.send(said).await.is_ok());
+        drop(sender);
+    });
+
+    assert_eq!(seen, 1);
+    heard.log_lines()
+}
+
+/// **A value replaced on a service that has said nothing is hidden from its first line**, and
+/// so is one stored and replaced again between two lines.
+#[tokio::test(start_paused = true)]
+async fn a_value_replaced_while_nothing_is_written_is_hidden_from_the_next_line() {
+    let replaced = quoted_after(
+        "hiding-quiet",
+        &["first-of-two", "the-second-one"],
+        Duration::ZERO,
+    );
+    assert_eq!(replaced.await, ["<withheld>, <withheld>"]);
+
+    let twice = quoted_after(
+        "hiding-quiet-twice",
+        &["first-of-three", "the-one-between", "the-third-one"],
+        AGAIN * 2,
+    );
+    assert_eq!(twice.await, ["<withheld>, <withheld>, <withheld>"]);
+}
+
+/// **A store that stops being readable while nothing is written is said then**, not with the
+/// next line.
+#[tokio::test(start_paused = true)]
+async fn a_store_lost_while_nothing_is_written_is_said_before_the_next_line() {
+    let (dir, ctx) = keeping("hiding-lost");
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let ctx = ctx.with_narrator(heard.clone());
+    let (sender, lines) = tokio::sync::mpsc::channel(1);
+    let mut hiding = Hiding::new();
+    assert_eq!(hiding.renewed(&ctx), None);
+
+    let (seen, ()) = tokio::join!(hiding.handed_on(&ctx, lines), async {
+        assert!(std::fs::create_dir_all(dir.join(SECRETS)).is_ok());
+        tokio::time::sleep(AGAIN * 2).await;
+        assert_eq!(heard.log_lines(), [UNREAD]);
+        drop(sender);
+    });
+
+    assert_eq!(seen, 0);
 }
