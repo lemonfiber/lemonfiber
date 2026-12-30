@@ -61,7 +61,6 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
             "Answering claimed",
             lemonfiber_core::seed::State::Failed {
                 detail: "nothing says lemonfiber or somebody else holds answering".to_owned(),
-                ..ResetReport::default()
             },
         )],
         unstopped: vec![lemonfiber_core::model::Unstopped {
@@ -72,6 +71,7 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
         confirmed: true,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        ..ResetReport::default()
     };
 
     let text = reset(&report).text();

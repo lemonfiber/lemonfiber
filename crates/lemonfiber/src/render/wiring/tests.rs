@@ -376,7 +376,7 @@ fn a_reason_is_said_and_handed_back_quoted() {
     assert!(
         said.contains(&format!(
             "--reason {} --offer",
-            super::here(&[r#"it's "faster" at $5 \ `month`"#])
+            lemonfiber_platform::shell::here(&[r#"it's "faster" at $5 \ `month`"#])
         )),
         "{said}"
     );

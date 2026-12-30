@@ -210,12 +210,12 @@ fn within(line: &Command, typed: &str) -> Vec<usize> {
         } else if at == 0 {
             break;
         } else if let Some(argument) = command.get_positionals().nth(filled) {
-            let values = marks(word);
-            if many(argument) && values.is_empty() {
+            let places = marks(word);
+            if many(argument) && places.is_empty() {
                 break;
             }
             filled += usize::from(!many(argument));
-            found.extend(values);
+            found.extend(places);
         } else {
             break;
         }

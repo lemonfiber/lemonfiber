@@ -70,6 +70,7 @@ fn a_step_that_did_not_follow_is_named_with_why_and_what_to_do() {
         remedy: lemonfiber_error::Remedy {
             action: "Do what it says".to_owned(),
             detail: command.map(str::to_owned),
+            by_hand: false,
         },
     };
 
