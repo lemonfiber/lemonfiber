@@ -170,6 +170,8 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         forget: None,
         household_address: None,
         certificate: None,
+        // An errand of its own beside the offer, so the sweep gives it.
+        agree_start_over: None,
         folder_there: takes(TAKES_FOLDER).then(|| "/media".to_owned()),
         server_password: takes(TAKES_SERVER_PASSWORD).then(|| Handed("a password".to_owned())),
         // Never handed here: a rehearsal is carried on the run rather than on the

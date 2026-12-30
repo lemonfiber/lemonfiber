@@ -71,6 +71,88 @@ pub(crate) fn read_unlinked(
     }
 }
 
+/// Take away `at` with everything in it, a link inside taken away as the link alone.
+///
+/// # Errors
+///
+/// Where something in it cannot be read or taken away, which leaves the rest of it.
+pub(crate) fn removed(at: &Path) -> std::io::Result<()> {
+    cleared(at)?;
+    std::fs::remove_dir(at)
+}
+
+/// Take away everything in the directory `at`, a link taken away as the link alone, and keep
+/// `at` itself.
+///
+/// # Errors
+///
+/// Where something in it cannot be read or taken away, which leaves the rest of it.
+pub(crate) fn cleared(at: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(at)? {
+        taken(&entry?.path())?;
+    }
+    Ok(())
+}
+
+/// Move everything in the directory `from` into the directory `to`, each by one rename. What
+/// stands in `to` by the same name is kept, and the one in `from` taken away.
+///
+/// # Errors
+///
+/// Where something in it cannot be read, moved or taken away, which leaves the rest of it.
+pub(crate) fn emptied_into(from: &Path, to: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let landed = to.join(entry.file_name());
+        if stands(&landed) {
+            taken(&entry.path())?;
+        } else {
+            std::fs::rename(entry.path(), landed)?;
+        }
+    }
+    Ok(())
+}
+
+/// Bring everything in the directory `from` back into the directory `to`, over what stands
+/// there by the same name. Each is copied, and moved where it cannot be copied as it is.
+///
+/// Docker on macOS keeps showing a container nothing at the name a file was moved back to,
+/// and shows it a copy.
+///
+/// # Errors
+///
+/// Where something in it can neither be copied nor moved, which leaves it in `from`.
+pub(crate) fn brought_back(from: &Path, to: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let landed = to.join(entry.file_name());
+        if stands(&landed) {
+            taken(&landed)?;
+        }
+        if lemonfiber_platform::tree::copied(&entry.path(), &landed).is_err() {
+            if stands(&landed) {
+                taken(&landed)?;
+            }
+            std::fs::rename(entry.path(), landed)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether anything is at `path`, a link itself included.
+pub(crate) fn stands(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// Take away what stands at `path`, a directory with everything in it.
+fn taken(path: &Path) -> std::io::Result<()> {
+    if std::fs::symlink_metadata(path)?.is_dir() {
+        removed(path)
+    } else {
+        std::fs::remove_file(path)
+    }
+}
+
 /// The directory a file sits in, which is what a file lemonfiber writes into a
 /// container's directory is held beneath.
 ///

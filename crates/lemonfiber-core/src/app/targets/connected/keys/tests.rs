@@ -52,6 +52,7 @@ fn connection(holding: bool) -> Connected {
         inviting: Vec::new(),
         leaving: None,
         code: None,
+        starting_over: None,
     }
 }
 

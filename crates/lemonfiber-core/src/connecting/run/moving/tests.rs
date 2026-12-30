@@ -18,6 +18,7 @@ fn moving(agreement: Option<&str>) -> Owning {
         household: None,
         certificate: None,
         agreement: agreement.map(str::to_owned),
+        agree_start_over: false,
     })
 }
 
@@ -150,6 +151,7 @@ async fn the_households_address_stays_unless_another_is_given() {
             household: given.map(str::to_owned),
             certificate: None,
             agreement: None,
+            agree_start_over: false,
         });
         let offered = told(&ctx, &asked).await;
         assert_eq!(

@@ -1,10 +1,12 @@
 //! The volumes the engine keeps for a service, asked after and copied out over the
-//! Engine API.
+//! Engine API, and a directory of this machine it is made to read anew.
 //!
-//! A volume is reached through a container, so one is created with the volume mounted
+//! Either is reached through a container, so one is created with it mounted
 //! read-only, never started, asked for an archive of the mount, and removed. The volume
 //! itself is never written and never removed. The image the container is created from is
 //! the service's own, fetched first where the engine does not hold it and may.
+
+use std::path::Path;
 
 use async_trait::async_trait;
 use bollard::models::{ContainerCreateBody, HostConfig, Mount, MountType};
@@ -18,7 +20,7 @@ use lemonfiber_ports::docker::{EngineVolumes, Failure, Uncopied, VolumeCopy};
 
 use super::Daemon;
 
-/// Where the volume is mounted in the container that reaches it.
+/// Where what is read is mounted in the container that reaches it.
 const FROM: &str = "/from";
 
 /// The status the engine answers a volume or an image it has not got with.
@@ -38,6 +40,22 @@ impl EngineVolumes for Daemon {
             })
         })
     }
+
+    async fn read_anew(&self, directory: &Path, image: &str) -> Result<(), Failure> {
+        read_anew(self, directory, image).await
+    }
+}
+
+/// Everything in `directory` read by the engine and dropped.
+async fn read_anew(daemon: &Daemon, directory: &Path, image: &str) -> Result<(), Failure> {
+    let docker = daemon.client().await?;
+    let mount = (MountType::BIND, directory.display().to_string());
+    let created = create(docker, mount, image)
+        .await
+        .map_err(|error| daemon.refused(&error))?;
+    let read = each_chunk(daemon, docker, &created.id, &mut |_| Ok(())).await;
+    taken_away(docker, &created.id).await;
+    read
 }
 
 /// Whether the engine keeps the volume `name`.
@@ -56,7 +74,8 @@ async fn kept(daemon: &Daemon, name: &str) -> Result<bool, Failure> {
 /// fetching its image first where the engine does not hold it and may, and removed after.
 async fn handed_over(daemon: &Daemon, copy: &VolumeCopy<'_>) -> Result<Vec<u8>, Uncopied> {
     let docker = daemon.client().await?;
-    let created = match create(docker, copy.name, copy.image).await {
+    let volume = || (MountType::VOLUME, copy.name.to_owned());
+    let created = match create(docker, volume(), copy.image).await {
         Err(bollard::errors::Error::DockerResponseServerError {
             status_code: NOT_THERE,
             ..
@@ -71,41 +90,46 @@ async fn handed_over(daemon: &Daemon, copy: &VolumeCopy<'_>) -> Result<Vec<u8>, 
                 .map_err(|error| Uncopied::Unfetched {
                     reason: super::wording(&error),
                 })?;
-            create(docker, copy.name, copy.image).await
+            create(docker, volume(), copy.image).await
         }
         other => other,
     }
     .map_err(|error| daemon.refused(&error))?;
     let archive = archived(daemon, docker, &created.id).await;
-    let options = RemoveContainerOptionsBuilder::default().force(true).build();
-    let _ = docker.remove_container(&created.id, Some(options)).await;
+    taken_away(docker, &created.id).await;
     Ok(archive?)
 }
 
-/// Create the container that reaches the volume `name`, unstarted.
+/// Remove the container `id`.
+async fn taken_away(docker: &Docker, id: &str) {
+    let options = RemoveContainerOptionsBuilder::default().force(true).build();
+    let _ = docker.remove_container(id, Some(options)).await;
+}
+
+/// Create the container that reaches `mount`, unstarted.
 async fn create(
     docker: &Docker,
-    name: &str,
+    mount: (MountType, String),
     image: &str,
 ) -> Result<bollard::models::ContainerCreateResponse, bollard::errors::Error> {
     docker
         .create_container(
             None::<bollard::query_parameters::CreateContainerOptions>,
-            reaching(name, image),
+            reaching(mount, image),
         )
         .await
 }
 
-/// The container that reaches the volume `name`: created from `image`, the volume
-/// mounted read-only, and no network.
-fn reaching(name: &str, image: &str) -> ContainerCreateBody {
+/// The container that reaches a volume by its name or a directory by its path: created from
+/// `image`, that mounted read-only, and no network.
+fn reaching((typ, source): (MountType, String), image: &str) -> ContainerCreateBody {
     ContainerCreateBody {
         image: Some(image.to_owned()),
         network_disabled: Some(true),
         host_config: Some(HostConfig {
             mounts: Some(vec![Mount {
-                typ: Some(MountType::VOLUME),
-                source: Some(name.to_owned()),
+                typ: Some(typ),
+                source: Some(source),
                 target: Some(FROM.to_owned()),
                 read_only: Some(true),
                 ..Mount::default()
@@ -132,16 +156,30 @@ pub(super) async fn pulled(docker: &Docker, image: &str) -> Result<(), bollard::
 /// The archive of what the container `id` sees at the volume's mount, refused where it
 /// is larger than lemonfiber unpacks.
 async fn archived(daemon: &Daemon, docker: &Docker, id: &str) -> Result<Vec<u8>, Failure> {
+    let mut archive = Vec::new();
+    each_chunk(daemon, docker, id, &mut |chunk| {
+        archive.extend_from_slice(chunk);
+        bounded(archive.len(), ARCHIVED_AT_MOST)
+    })
+    .await?;
+    Ok(archive)
+}
+
+/// Hand `taking` the archive of what the container `id` sees at its mount, piece by piece.
+async fn each_chunk(
+    daemon: &Daemon,
+    docker: &Docker,
+    id: &str,
+    taking: &mut (dyn FnMut(&[u8]) -> Result<(), Failure> + Send),
+) -> Result<(), Failure> {
     let options = DownloadFromContainerOptionsBuilder::default()
         .path(FROM)
         .build();
     let mut chunks = docker.download_from_container(id, Some(options));
-    let mut archive = Vec::new();
     while let Some(chunk) = chunks.next().await {
-        archive.extend_from_slice(&chunk.map_err(|error| daemon.refused(&error))?);
-        bounded(archive.len(), ARCHIVED_AT_MOST)?;
+        taking(&chunk.map_err(|error| daemon.refused(&error))?)?;
     }
-    Ok(archive)
+    Ok(())
 }
 
 /// The most an archive of a volume may hold before it is refused: room for the headers

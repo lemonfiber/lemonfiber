@@ -35,6 +35,7 @@ pub(in super::super) fn a_connection() -> lemonfiber_core::model::ConnectionRepo
             compared_exactly: true,
         }],
         replaces: Some("Media server".to_owned()),
+        starts_over: Some("Requests".to_owned()),
         guessing: Some(lemonfiber_core::ports::service::Guessing::LocksNone),
         guessing_said: Some("Use long passwords there.".to_owned()),
         code: Some("482913".to_owned()),

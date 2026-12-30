@@ -59,6 +59,7 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
                 household: filled(given.household_address),
                 certificate: filled(given.certificate),
                 agreement: filled(given.offer),
+                agree_start_over: given.agree_start_over.unwrap_or(false),
             };
             if action == "media-server-connect" {
                 Owning::Connect(connecting)

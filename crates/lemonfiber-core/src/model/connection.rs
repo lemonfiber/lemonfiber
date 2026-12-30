@@ -149,6 +149,9 @@ pub struct ConnectionReport {
     /// place: nobody watches through the stack from the yes until the offered one lets
     /// lemonfiber in.
     pub replaces: Option<String>,
+    /// The request service that starts over, where one is offered that would: every request,
+    /// everybody it knows and the settings made in it are forgotten.
+    pub starts_over: Option<String>,
     /// What the release it runs is known to do with somebody who keeps guessing passwords,
     /// where the server was just proved.
     pub guessing: Option<Guessing>,

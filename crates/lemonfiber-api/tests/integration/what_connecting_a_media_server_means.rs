@@ -32,6 +32,7 @@ fn a_connection_carries_the_address_as_given_and_the_offer_it_answers() {
             household: None,
             certificate: None,
             agreement: Some("a1b2c3-00".to_owned()),
+            agree_start_over: false,
         })))
     );
 }
@@ -79,6 +80,34 @@ fn a_sign_in_there_names_both_halves_or_neither() {
     );
     assert_eq!(asked(Some("ana"), None), missing("server_password"));
     assert_eq!(asked(None, Some("theirs")), missing("name"));
+}
+
+/// Agreeing that the request service starts over is said by its own argument, and by no other.
+#[test]
+fn agreeing_to_a_start_over_is_carried_by_connecting_alone() {
+    let given = |agree| Arguments {
+        address: Some("http://192.168.1.20:8096".to_owned()),
+        agree_start_over: Some(agree),
+        ..Arguments::default()
+    };
+    for agree in [true, false] {
+        let command = named("media-server-connect", given(agree));
+        assert!(matches!(
+            command,
+            Ok(Command::Wiring(Linking::Own(Owning::Connect(one)))) if one.agree_start_over == agree
+        ));
+    }
+    assert_eq!(
+        named("media-server-address", given(true)),
+        Err(Refused::Unwanted {
+            action: "media-server-address".to_owned(),
+            argument: "agree_start_over".to_owned(),
+        })
+    );
+    let misnamed = serde_json::from_value::<Arguments>(serde_json::json!({
+        "address": "http://192.168.1.20:8096", "starts_over": true,
+    }));
+    assert!(misnamed.is_err());
 }
 
 #[test]

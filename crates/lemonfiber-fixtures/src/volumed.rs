@@ -1,7 +1,8 @@
-//! The volumes a test says the engine keeps, and which of them a run copied out.
+//! The volumes a test says the engine keeps, which of them a run copied out, and which
+//! directories it had the engine read anew.
 
 use std::collections::VecDeque;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -17,6 +18,7 @@ pub struct Volumed {
     silent: bool,
     unfetched: Mutex<VecDeque<String>>,
     copied: Mutex<Vec<(String, String)>>,
+    anew: Mutex<Vec<(PathBuf, String)>>,
 }
 
 impl Volumed {
@@ -53,6 +55,7 @@ impl Volumed {
             silent: false,
             unfetched: Mutex::new(reasons.iter().map(|&reason| reason.to_owned()).collect()),
             copied: Mutex::new(Vec::new()),
+            anew: Mutex::default(),
         })
     }
 
@@ -68,6 +71,7 @@ impl Volumed {
             silent: false,
             unfetched: Mutex::default(),
             copied: Mutex::new(Vec::new()),
+            anew: Mutex::default(),
         })
     }
 
@@ -80,6 +84,7 @@ impl Volumed {
             silent: true,
             unfetched: Mutex::default(),
             copied: Mutex::new(Vec::new()),
+            anew: Mutex::default(),
         })
     }
 
@@ -89,6 +94,15 @@ impl Volumed {
         self.copied
             .lock()
             .map(|copied| copied.clone())
+            .unwrap_or_default()
+    }
+
+    /// Every directory read anew, with the image it was reached through, in order.
+    #[must_use]
+    pub fn read_again(&self) -> Vec<(PathBuf, String)> {
+        self.anew
+            .lock()
+            .map(|anew| anew.clone())
             .unwrap_or_default()
     }
 }
@@ -103,9 +117,26 @@ impl EngineVolumes for Volumed {
         self.held_image(copy)?;
         Ok(self.handing_over(copy.name, copy.image, copy.into)?)
     }
+
+    async fn read_anew(&self, directory: &Path, image: &str) -> Result<(), Failure> {
+        self.reading(directory, image)
+    }
 }
 
 impl Volumed {
+    /// Record `directory` as read anew through `image`, unless this engine refuses or cannot
+    /// be reached.
+    fn reading(&self, directory: &Path, image: &str) -> Result<(), Failure> {
+        if self.refusing || self.silent {
+            return Err(failed(format!("{} was not read", directory.display())));
+        }
+        let _ = self
+            .anew
+            .lock()
+            .map(|mut anew| anew.push((directory.to_path_buf(), image.to_owned())));
+        Ok(())
+    }
+
     /// Whether the volume `name` is kept, unless this engine cannot be reached.
     fn keeps(&self, name: &str) -> Result<bool, Failure> {
         if self.silent {

@@ -492,6 +492,7 @@ pub(super) fn unwritable(at: &Path, why: &str) -> Problem {
 mod keeping;
 pub(super) use keeping::begun;
 mod seeding;
+pub(crate) use seeding::{first_files, laid};
 
 #[cfg(test)]
 mod tests;

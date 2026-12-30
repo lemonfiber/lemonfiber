@@ -31,6 +31,7 @@ fn a_connection_carries_what_was_given_and_a_blank_offer_answers_none() {
             household: Some("https://films.example.org".to_owned()),
             certificate: None,
             agreement: agreement.map(str::to_owned),
+            agree_start_over: false,
         }))
     };
 
@@ -94,6 +95,7 @@ fn another_address_is_asked_for_as_a_connection_is() {
             household: None,
             certificate: Some("0011".to_owned()),
             agreement: None,
+            agree_start_over: false,
         }))
     );
 }

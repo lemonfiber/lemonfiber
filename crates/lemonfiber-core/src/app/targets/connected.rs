@@ -151,6 +151,24 @@ pub(crate) struct Connected {
     /// The code its owner can approve there, until lemonfiber is let in.
     #[serde(default)]
     pub(crate) code: Option<Code>,
+    /// The request service that starts over once lemonfiber is let in, until it has.
+    #[serde(default)]
+    pub(crate) starting_over: Option<StartingOver>,
+}
+
+/// A request service that knows the people of another media server, whose backup was found
+/// readable.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct StartingOver {
+    /// The id of the service.
+    pub(crate) service: String,
+    /// What it is called.
+    pub(crate) name: String,
+    /// The plugin that brings it.
+    pub(crate) plugin: String,
+    /// Whether it stands as at its first start.
+    #[serde(default)]
+    pub(crate) emptied: bool,
 }
 
 /// The server lemonfiber is connected to, as it was proved.

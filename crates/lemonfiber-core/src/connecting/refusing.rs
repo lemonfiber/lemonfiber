@@ -172,9 +172,56 @@ pub(crate) fn our_own(address: &str) -> Problem {
 pub(crate) fn requests_in_use(name: &str) -> Problem {
     Problem::new(
         connect::REQUESTS_IN_USE,
-        format!("{name} is already set up with the media server lemonfiber runs"),
+        format!("{name} is already set up with another media server, and cannot start over"),
         format!("It knows the people of that server, and none of yours. {UNCHANGED}"),
         Remedy::new("Keep using the media server lemonfiber runs"),
+    )
+}
+
+/// The refusal where the request service, called `name`, would start over and the operator did
+/// not agree to that.
+pub(crate) fn start_over_unagreed(name: &str) -> Problem {
+    Problem::new(
+        connect::START_OVER_UNAGREED,
+        format!("{name} starts over, and you did not agree to that yet"),
+        format!(
+            "Every request, everybody it knows and the settings you made in it are forgotten, and \
+             everybody is invited again. {UNCHANGED}"
+        ),
+        Remedy::new("Agree to it beside the offer").with_detail("--agree-start-over"),
+    )
+    .in_state(crate::error::State::Guided)
+}
+
+/// The refusal where the operator agreed to a start over and nothing starts over.
+pub(crate) fn nothing_starts_over() -> Problem {
+    Problem::new(
+        connect::NOTHING_STARTS_OVER,
+        "nothing starts over, and you agreed to it",
+        format!("The request service was never set up, or there is none. {UNCHANGED}"),
+        Remedy::new("Read the offer again, and answer it as it stands"),
+    )
+    .in_state(crate::error::State::Guided)
+}
+
+/// The refusal where the request service, called `name`, could not start over for `why`.
+pub(crate) fn not_started_over(name: &str, why: &str) -> Problem {
+    Problem::new(
+        connect::NOT_STARTED_OVER,
+        format!("{name} could not start over: {}", cut(why, LONGEST_SAID)),
+        "It keeps what it holds, and a backup that was made of it stays.",
+        Remedy::new("Put right what it names, and do this again"),
+    )
+}
+
+/// The refusal where what the request service, called `name`, held could not be put back for
+/// `why`, which names where it is.
+pub(crate) fn not_put_back(name: &str, why: &str) -> Problem {
+    Problem::new(
+        connect::NOT_STARTED_OVER,
+        format!("{name} is stopped: {}", cut(why, LONGEST_SAID)),
+        "Nothing it held is lost, and a backup that was made of it stays.",
+        Remedy::new("Put right what it names, and do this again"),
     )
 }
 

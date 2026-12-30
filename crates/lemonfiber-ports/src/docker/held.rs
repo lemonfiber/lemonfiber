@@ -221,10 +221,10 @@ pub enum Uncopied {
     Failed(#[from] Failure),
 }
 
-/// Reading the volumes the engine keeps on a service's behalf, and copying one out.
+/// Reading what the engine mounts on a service's behalf: the volumes it keeps, copying one
+/// out, and a directory of this machine.
 ///
-/// A trait of its own for the reason [`Networks`] is: one step asks it, before a start,
-/// and nothing else does.
+/// A trait of its own for the reason [`Networks`] is: only what comes before a start asks it.
 #[async_trait]
 pub trait EngineVolumes: Send + Sync {
     /// Whether the engine keeps a volume named `name`.
@@ -243,4 +243,15 @@ pub trait EngineVolumes: Send + Sync {
     /// Returns [`Uncopied`] where the engine does not hold or cannot fetch the image, cannot
     /// be reached or refuses, and where what it hands over cannot be written.
     async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied>;
+
+    /// Have the engine read everything in `directory` of this machine anew, through a
+    /// container created from `image` and never started, so a container started next is
+    /// shown what is there now. An engine that runs in a virtual machine otherwise shows
+    /// what was there before, for a while.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses, one that
+    /// does not hold `image` among them.
+    async fn read_anew(&self, directory: &std::path::Path, image: &str) -> Result<(), Failure>;
 }

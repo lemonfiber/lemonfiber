@@ -227,7 +227,7 @@ impl Using {
 /// `path`, made for `service`, taken away with what it holds, or why it is left.
 fn taken(using: &Using, stack: &Path, path: &Path, service: &str) -> Result<(), &'static str> {
     judged(using, stack, path, service)?;
-    removed(path).map_err(|()| UNREMOVED)
+    crate::within::removed(path).map_err(|_| UNREMOVED)
 }
 
 /// Whether `path`, made for `service`, may be taken away, or why it is left.
@@ -298,20 +298,6 @@ fn lexically_within(root: &Path, path: &Path) -> bool {
         }
     }
     worked.starts_with(root)
-}
-
-/// `at` taken away with everything in it, a link inside taken away as the link alone.
-fn removed(at: &Path) -> Result<(), ()> {
-    for entry in std::fs::read_dir(at).map_err(|_| ())? {
-        let entry = entry.map_err(|_| ())?;
-        let path = entry.path();
-        if entry.file_type().map_err(|_| ())?.is_dir() {
-            removed(&path)?;
-        } else {
-            std::fs::remove_file(&path).map_err(|_| ())?;
-        }
-    }
-    std::fs::remove_dir(at).map_err(|_| ())
 }
 
 /// A directory left, at `target`, with `because`.

@@ -23,8 +23,9 @@ pub use takers::{
     TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
     TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVER_PASSWORD, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_START_OVER, TAKES_STREAM,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
+    TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -283,6 +284,9 @@ pub struct Arguments {
     /// The SHA-256 of that server's certificate the operator agreed to, where no public
     /// authority vouches for it.
     pub certificate: Option<String>,
+    /// Whether the operator agrees that the request service starts over, where the offer to
+    /// connect a media server of theirs names one that does.
+    pub agree_start_over: Option<bool>,
     /// The path a media server the operator runs knows the stack's media folder under.
     pub folder_there: Option<String>,
     /// The password of the account named, at a media server the operator runs: used for one

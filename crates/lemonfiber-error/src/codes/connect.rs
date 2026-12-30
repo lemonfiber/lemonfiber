@@ -260,4 +260,34 @@ codes! {
             lemonfiber media-server folder. Otherwise give your server the folder.",
         household: fault,
     }
+    /// Said where the request service starts over and that was not agreed to.
+    START_OVER_UNAGREED = "CONNECT-27" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Connecting makes the request service start over, and that was not agreed to. \
+            Nothing was changed.",
+        remedy: "Agree to it beside the offer, or keep the media server you have.",
+        household: fault,
+    }
+    /// Said where a start over was agreed to and nothing starts over.
+    NOTHING_STARTS_OVER = "CONNECT-28" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "It was agreed that the request service starts over, and nothing here does. \
+            Nothing was changed.",
+        remedy: "Read the offer again, and answer it as it stands.",
+        household: fault,
+    }
+    /// Said where the request service could not be backed up, emptied or started again.
+    NOT_STARTED_OVER = "CONNECT-29" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The request service could not be backed up or could not start over. It keeps \
+            what it holds.",
+        remedy: "Put right what the message names, and do this again.",
+        household: fault,
+    }
 }

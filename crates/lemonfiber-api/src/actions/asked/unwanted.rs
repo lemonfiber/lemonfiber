@@ -13,8 +13,9 @@ use super::takers::{
     TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
     TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVER_PASSWORD, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_START_OVER, TAKES_STREAM,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
+    TAKES_WISH,
 };
 use super::Arguments;
 use crate::actions::Refused;
@@ -223,6 +224,11 @@ pub(crate) const TAKEN: &[Taken] = &[
         name: "certificate",
         takers: TAKES_ADDRESS,
         given: |arguments| arguments.certificate.is_some(),
+    },
+    Taken {
+        name: "agree_start_over",
+        takers: TAKES_START_OVER,
+        given: |arguments| arguments.agree_start_over.is_some(),
     },
     Taken {
         name: "folder_there",
