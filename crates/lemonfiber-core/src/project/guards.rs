@@ -34,7 +34,9 @@ impl Guard {
             return None;
         }
         let (guard, inside) = (&self.service, self.inside.join(", "));
-        let after = format!("Each service inside it waits until it is, and starts after: {inside}");
+        let after = format!(
+            "Each service inside it waits until that network is closed, and starts after: {inside}"
+        );
         if self.last_rules.is_none() {
             return Some(format!("{} {after}", unruled(guard)));
         }
