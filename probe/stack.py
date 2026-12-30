@@ -288,6 +288,19 @@ class Watching:
             seen("  after seconds", one)
 
 
+def keeper(binary, when):
+    """Whether the adapter still holds the administrator's credential, whether Jellyfin takes it, and whether lemonfiber gets through; none of it printed."""
+    listed = shell("sudo", "find", str(ROOT), "-path", "*/config/jellyfin-adapter/upstream.json", "-type", "f").split()
+    if not must(f"{when}: the adapter's credential is there", len(listed) == 1, listed):
+        return
+    held = json.loads(shell("sudo", "cat", listed[0]) or "{}")
+    must(f"{when}: Jellyfin takes the credential the adapter holds", signed(held.get("username"), held.get("password"))[0] == 200)
+    code, said, printed = run(binary, "household")
+    names = {n.get("name") for n in walk(said) if isinstance(n, dict)}
+    must(f"{when}: lemonfiber reads the household through the adapter", code == 0 and "ana" in names, told(said, "")[:800])
+    seen(f"{when}: the adapter runs on", shell("docker", "inspect", container("jellyfin-adapter-1"), "--format", "{{.Config.Image}} {{.State.Status}}"))
+
+
 def standing(binary, when):
     code, said, printed = run(binary, "doctor")
     failed = [(n.get("check"), n.get("service"), (n.get("verdict") or {}).get("outcome"), str(n.get("summary") or n.get("detail") or (n.get("verdict") or {}))[:200]) for n in walk(said) if isinstance(n, dict) and isinstance(n.get("verdict"), dict) and n["verdict"].get("outcome") in ("fail", "warn")]
@@ -346,6 +359,7 @@ for item in http(DOOR + f"/Items?userId={who}&Recursive=true&IncludeItemTypes=Mo
     http(DOOR + f"/UserPlayedItems/{item['Id']}?userId={who}", "POST", {}, token=token)
 used("10.11.11")
 standing(TEN, "10.11.11")
+keeper(TEN, "10.11.11")
 
 code, said, printed = run(TWELVE, "up", "library")
 seen("the next lemonfiber starts the same stack", (code, told(said, printed)[:600] if code else ""))
@@ -363,6 +377,7 @@ print(printed[-5000:])
 seen("the media server answers through the door after", answering())
 used("12.4 after the update")
 standing(TWELVE, "12.4 after the update")
+keeper(TWELVE, "12.4 after the update")
 code, said, printed = run(TWELVE, "seed")
 seen("12.4 after the update: a seed exits with", (code, told(said, "")[:600]))
 seen("12.4 after the update: the household", [{k: n.get(k) for k in ("name", "standing", "claimed", "state")} for n in walk(run(TWELVE, "household")[1]) if isinstance(n, dict) and n.get("name") in ("ana", "bob", "open")])
@@ -379,4 +394,5 @@ if stamp:
     seen("the media server answers through the door after", answering())
     used("10.11.11 after the undo")
     standing(TWELVE, "10.11.11 after the undo")
+    keeper(TWELVE, "10.11.11 after the undo")
 finish()

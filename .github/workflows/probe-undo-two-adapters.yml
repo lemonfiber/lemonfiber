@@ -1,0 +1,100 @@
+name: probe-undo-two-adapters
+# The undo of a plugin update, on the whole stack with Jellyfin 10.11.11 and 12.4. The update is there to be undone:
+# lemonfiber promises no move of older data. The adapter's image moves too, so what it keeps goes back as well.
+on:
+  push:
+    branches: [probe/undo-two-adapters]
+permissions:
+  contents: read
+concurrency:
+  group: probe-undo-two-adapters-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  built:
+    name: lemonfiber with each Jellyfin
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber/lemonfiber
+          ref: 69cf0c0c8431f44b4d626cf4fa05742690a727be
+          path: core
+          persist-credentials: false
+          submodules: recursive
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+      - name: With 10.11.11, as the bundle pins it
+        run: |
+          mkdir bin
+          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
+          cp core/target/debug/lemonfiber bin/ten
+          strip bin/ten
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ten
+          path: bin/ten
+          retention-days: 5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/jellyfin
+          ref: 54a3f5439739128a858e99d2e11f7972a377d7be
+          path: plugin
+          persist-credentials: false
+      - name: The bundle's Jellyfin plugin, every case recorded from 12.4
+        run: |
+          sed -i -e 's/sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db/sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771/' -e 's/"10.11.11"/"12.4"/' -e '0,/^version     = "0.19.2"/s//version     = "0.20.0"/' plugin/plugin.toml
+          git -C plugin fetch -q --depth 1 origin 1a74e7c8bc2ef887e5b9d9984d83c3d0cb0bc4ea
+          git -C plugin checkout -q FETCH_HEAD -- stand-ins
+          sed -i '/^health .*Users.Public/a stand_ins   = { "repo.jellyfin.org" = "stand-ins/repo.jellyfin.org.json" }\ntrusts      = "/etc/ssl/certs/ca-certificates.crt"' plugin/plugin.toml
+          git -C plugin --no-pager diff -- plugin.toml
+          docker pull -q docker.io/jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+          docker build -q -t jellyfin-adapter:pr plugin
+          bin/ten plugin record plugin --adapter jellyfin-adapter:pr | tee recorded.txt || true
+          grep -q ': written' recorded.txt
+          if grep -E 'not recorded|: refused' recorded.txt; then exit 1; fi
+          grep 'empty note' recorded.txt || true
+          git -C plugin status --short
+          git -C plugin --no-pager diff -U0 -- conformance fixtures | grep -E '^[-+]' | grep -v recorded_from | cut -c1-300
+      - name: With 12.4
+        run: |
+          python3 probe/pinned.py
+          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
+          cp core/target/debug/lemonfiber bin/twelve
+          strip bin/twelve
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bin
+          path: bin
+          retention-days: 5
+  stack:
+    name: the undo on a whole stack, no promised move
+    needs: built
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [moved, update, undo]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin
+          path: bin
+      - run: chmod +x bin/* && python3 probe/${{ matrix.how == 'moved' && 'stack' || 'cutoff' }}.py ${{ matrix.how }} 40
+      - name: What the containers said
+        if: failure()
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
+            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
+            echo "::endgroup::"
+          done
