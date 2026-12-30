@@ -3,7 +3,7 @@
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
     FormsReport, LifecycleReport, RunHealth, RunReport, ScheduledService, StatusReport,
-    SupervisionReport, VersionReport,
+    VersionReport,
 };
 use lemonfiber_core::scheduled::kept::ScheduledRun;
 
@@ -12,6 +12,7 @@ use super::built::{
     where_this_copy_stands,
 };
 use super::configured::the_configuration;
+use super::watched::a_guard_that_stopped;
 
 /// What running the stack answers with.
 pub(crate) fn samples() -> Vec<Outcome> {
@@ -119,13 +120,7 @@ fn standing() -> Vec<Outcome> {
 fn changing() -> Vec<Outcome> {
     vec![
         Outcome::Wizard(a_setup_part_way()),
-        Outcome::Watch(SupervisionReport {
-            rehearsed: false,
-            forms: vec!["media".to_owned()],
-            reason: "the data location went away".to_owned(),
-            stopped: true,
-            would: None,
-        }),
+        Outcome::Watch(a_guard_that_stopped()),
         Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {
             line: Some(a_shared_line()),
             unread: Some("the download client would not answer".to_owned()),

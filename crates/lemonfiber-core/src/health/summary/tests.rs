@@ -1,6 +1,6 @@
 use super::{Reach, Standing, Summary, STEADY};
 use crate::condition::{Condition, Fault};
-use crate::error::Severity;
+use crate::error::{Remedy, Severity};
 use crate::instant::Instant;
 
 /// When the faults in these tests were raised.
@@ -298,12 +298,12 @@ fn a_symptom_is_not_folded_into_a_cause_the_summary_has_stopped_counting() {
 fn the_expansion_carries_what_to_do_about_each_thing() {
     let stalled = wrong("queue.stalled", Severity::Warning, "nothing is moving");
     let summary = Summary::of(Reach::Running, &[&stalled], SETTLED);
-    let remedies: Vec<Vec<String>> = summary
+    let remedies: Vec<Vec<Remedy>> = summary
         .affected
         .iter()
         .map(|item| item.remedies.clone())
         .collect();
-    assert_eq!(remedies, vec![vec!["look at it".to_owned()]]);
+    assert_eq!(remedies, vec![vec![Remedy::new("look at it")]]);
 }
 
 #[test]

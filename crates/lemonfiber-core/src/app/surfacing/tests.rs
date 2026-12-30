@@ -20,6 +20,7 @@ fn each_answer_is_written_and_described_under_its_own_kind() {
             Answer::Exported(Exported {
                 path: "lemonfiber-logs-1-1.txt".to_owned(),
                 rehearsed: false,
+                unreplaced: crate::app::exporting::UNREPLACED.to_owned(),
             }),
             kind::LOGS_EXPORTED,
         ),

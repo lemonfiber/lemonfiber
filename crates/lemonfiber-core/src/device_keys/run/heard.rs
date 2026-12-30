@@ -4,7 +4,7 @@
 
 use crate::alert::{Alert, Moment};
 use crate::app::Ctx;
-use crate::error::{Problem, Severity};
+use crate::error::{Problem, Remedy, Severity};
 use crate::PRODUCT;
 
 use super::super::authenticator::PREFIX;
@@ -53,7 +53,8 @@ pub(super) enum Heard {
 /// A revoke names every key the device key proved that still stands, since those stay.
 pub(super) async fn heard(ctx: &Ctx, record: &Record, heard: &Heard) {
     let check = format!("{CHECK}{}", record.name);
-    let (summary, mut meaning, mut remedy) = said(record, heard);
+    let (summary, mut meaning, remedy) = said(record, heard);
+    let mut remedies = vec![remedy];
     if matches!(heard, Heard::Revoked(_)) {
         let proved = proved(ctx, &record.name);
         if !proved.is_empty() {
@@ -61,14 +62,13 @@ pub(super) async fn heard(ctx: &Ctx, record: &Record, heard: &Heard) {
                 "{meaning} It proved the mint of the keys {}, which still stand.",
                 proved.join(", ")
             );
-            remedy = format!(
-                "If those keys should go too, revoke them: {}",
-                proved
-                    .iter()
-                    .map(|name| format!("{PRODUCT} key revoke {name}"))
-                    .collect::<Vec<_>>()
-                    .join("; ")
-            );
+            remedies = proved
+                .iter()
+                .map(|name| {
+                    Remedy::new(format!("If the key {name} should go too, revoke it"))
+                        .with_detail(format!("{PRODUCT} key revoke {name}"))
+                })
+                .collect();
         }
     }
     let happened = match heard {
@@ -77,7 +77,7 @@ pub(super) async fn heard(ctx: &Ctx, record: &Record, heard: &Heard) {
         Heard::Misproved => format!("misproved-{}", ctx.stamp()),
         Heard::Copied => format!("copied-{}", ctx.stamp()),
     };
-    raised(ctx, &check, &happened, summary, meaning, remedy).await;
+    raised(ctx, &check, &happened, summary, meaning, remedies).await;
 }
 
 /// Tell the operator that registering a device key under `name` was refused, and why.
@@ -93,7 +93,9 @@ pub(super) async fn refused(ctx: &Ctx, name: &str, why: &Problem) {
              was refused: {}",
             why.summary
         ),
-        "If nobody here asked, change the password: whoever asked knows it".to_owned(),
+        vec![Remedy::new(
+            "If nobody here asked, change the password: whoever asked knows it",
+        )],
     )
     .await;
 }
@@ -130,7 +132,9 @@ pub(super) async fn app(ctx: &Ctx, setting: &str, identity: &str, added: bool) {
         ),
         summary,
         meaning,
-        format!("If nobody here changed it, look at {setting} in {PRODUCT} settings"),
+        vec![Remedy::new(format!(
+            "If nobody here changed it, look at {setting} in {PRODUCT} settings"
+        ))],
     )
     .await;
 }
@@ -154,7 +158,9 @@ pub(super) async fn imported(ctx: &Ctx, serial: u64, revoked: &[String]) {
         &format!("imported-{}", ctx.stamp()),
         format!("Authenticator metadata numbered {serial} was imported"),
         meaning,
-        "If nobody here imported it, change the password: whoever did knows it".to_owned(),
+        vec![Remedy::new(
+            "If nobody here imported it, change the password: whoever did knows it",
+        )],
     )
     .await;
 }
@@ -173,7 +179,7 @@ fn proved(ctx: &Ctx, device: &str) -> Vec<String> {
 }
 
 /// The sentences an alert about `record` says.
-fn said(record: &Record, heard: &Heard) -> (String, String, String) {
+fn said(record: &Record, heard: &Heard) -> (String, String, Remedy) {
     let name = &record.name;
     match heard {
         Heard::Registered => (
@@ -186,7 +192,7 @@ fn said(record: &Record, heard: &Heard) -> (String, String, String) {
                  revoked. It was made by {}.",
                 record.app
             ),
-            "If nobody here registered it, revoke it and change the password".to_owned(),
+            Remedy::new("If nobody here registered it, revoke it and change the password"),
         ),
         Heard::Revoked(why) => (
             format!("The device key named {name} was revoked"),
@@ -214,7 +220,7 @@ fn said(record: &Record, heard: &Heard) -> (String, String, String) {
                      again."
                     .to_owned(),
             },
-            "Register the key again if it should still prove the operator".to_owned(),
+            Remedy::new("Register the key again if it should still prove the operator"),
         ),
         Heard::Misproved => (
             format!("A mint carried a signature the device key named {name} did not make"),
@@ -222,7 +228,7 @@ fn said(record: &Record, heard: &Heard) -> (String, String, String) {
                 "Somebody holding an operator session asked {PRODUCT} for a key and could not \
                  prove it with that phone. Nothing was minted."
             ),
-            "If nobody here asked, change the password".to_owned(),
+            Remedy::new("If nobody here asked, change the password"),
         ),
         Heard::Copied => (
             format!("A mint carried a count the device key named {name} had passed"),
@@ -231,7 +237,7 @@ fn said(record: &Record, heard: &Heard) -> (String, String, String) {
                  higher than the last, which is what a copy of it would show. Nothing was \
                  minted, and {PRODUCT} cannot tell the copy from the original."
             ),
-            "If nobody here copied it, revoke it and register the security key again".to_owned(),
+            Remedy::new("If nobody here copied it, revoke it and register the security key again"),
         ),
     }
 }
@@ -243,7 +249,7 @@ async fn raised(
     happened: &str,
     summary: String,
     meaning: String,
-    remedy: String,
+    remedies: Vec<Remedy>,
 ) {
     let alert = Alert {
         id: Some(Alert::named(check, happened)),
@@ -254,7 +260,7 @@ async fn raised(
         severity: Severity::Warning,
         summary,
         meaning,
-        remedies: vec![remedy],
+        remedies,
         affected: vec![check.to_owned()],
         exit: None,
     };

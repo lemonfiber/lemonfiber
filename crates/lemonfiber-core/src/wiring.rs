@@ -30,6 +30,7 @@ use crate::error::codes::wire::{
 use crate::error::Code;
 use crate::instant::Instant;
 
+mod apart;
 mod carrying;
 mod chosen;
 mod curating;
@@ -43,6 +44,7 @@ mod serving;
 mod settling;
 mod substituting;
 
+pub(crate) use apart::{apart, Apart};
 pub use carrying::LeftBehind;
 pub use chosen::{Chosen, REASON_MOST};
 pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};

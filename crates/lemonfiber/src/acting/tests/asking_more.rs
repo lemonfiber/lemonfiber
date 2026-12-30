@@ -123,6 +123,7 @@ fn an_offer() -> lemonfiber_core::model::Invitation {
         rehearsed: true,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::NotTried,
+        entry: lemonfiber_core::model::InvitationEntry::default(),
         applied: None,
     }
 }

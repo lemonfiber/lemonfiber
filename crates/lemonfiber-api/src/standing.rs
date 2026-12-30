@@ -10,6 +10,11 @@ pub(crate) async fn standing(ctx: &Ctx) -> StackStanding {
     stood(dispatch(Command::Surface(Surfacing::Standing), ctx).await)
 }
 
+/// The same, with each action this machine is not set up for.
+pub(crate) async fn weighed(ctx: &Ctx) -> StackStanding {
+    stood(dispatch(Command::Surface(Surfacing::Weighed), ctx).await)
+}
+
 /// What a standing read answered, and nothing standing where it answered anything else.
 fn stood(answered: Result<Outcome, Box<Problem>>) -> StackStanding {
     match answered {
