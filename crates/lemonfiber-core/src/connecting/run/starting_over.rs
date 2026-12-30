@@ -177,7 +177,7 @@ async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>>
         }
         noted(
             ctx,
-            Some(StartingOver {
+            Some(&StartingOver {
                 emptied: true,
                 ..over.clone()
             }),
@@ -251,10 +251,10 @@ pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Pro
 }
 
 /// Write down how far the request service is with starting over.
-fn noted(ctx: &Ctx, over: Option<StartingOver>) -> Result<(), Box<Problem>> {
+fn noted(ctx: &Ctx, over: Option<&StartingOver>) -> Result<(), Box<Problem>> {
     record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
         if let Some(connected) = kept {
-            connected.starting_over.clone_from(&over);
+            connected.starting_over = over.cloned();
         }
     })
 }
