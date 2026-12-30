@@ -329,7 +329,7 @@ fn shut(dir: &Path, error: &std::io::Error) -> std::io::Error {
 /// where only a link does.
 fn holds_beneath(tree: &Tree, left_out: &[PathBuf]) -> std::io::Result<Found> {
     let mut linked = None;
-    for inside in tree.entries().map_err(|error| shut(tree.at(), &error))? {
+    for inside in tree.entries()? {
         let at = tree.at().join(&inside.name);
         if left_out.contains(&at) {
             continue;

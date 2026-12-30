@@ -199,3 +199,16 @@ fn the_vpn_step_asks_what_the_guard_its_adapter_fronts_needs() {
         "{asked:?}"
     );
 }
+
+/// Root as the user the services run as is refused saying why, what to give instead, and that
+/// nothing was recorded.
+#[test]
+fn root_as_the_user_of_the_services_is_refused_with_what_to_give() {
+    let refused = super::does_not_apply(crate::wizard::Rejected::ServiceUserIsRoot);
+    let (why, instead) = crate::wizard::not_as_root();
+
+    let said = format!("{refused:?}");
+    assert_eq!(refused.summary, "The services do not run as root");
+    assert!(said.contains(&why) && said.contains(&instead), "{said}");
+    assert!(said.contains("The answer was not recorded"), "{said}");
+}

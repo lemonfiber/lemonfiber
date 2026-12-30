@@ -167,3 +167,34 @@ fn a_file_of_the_operators_own_stack_directory_is_written_back() {
     assert_eq!(held.ok().as_deref(), Some("before\n"));
     assert!(!reach.holds(&stack));
 }
+
+/// A region in a file of lemonfiber's own that a link stands in place of is not taken out, and
+/// what the link leads to is left as it is.
+#[cfg(unix)]
+#[test]
+fn a_region_behind_a_link_is_not_taken_out() {
+    let dir = Scratch::unmade("linked-region");
+    let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    let theirs = dir.join("theirs");
+    let held = crate::region::put("root\n", "plugin komga", "ours\n");
+    assert!(std::fs::write(&theirs, &held).is_ok());
+    let link = paths.config_dir().join("Caddyfile");
+    assert!(std::os::unix::fs::symlink(&theirs, &link).is_ok());
+    let withdraw = undoing(Action::Withdraw {
+        path: said(&link),
+        key: "config/caddy/Caddyfile".to_owned(),
+        owner: "plugin komga".to_owned(),
+        written: crate::materialised::checksum(b"ours\n"),
+    });
+
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &[withdraw],
+        &Reach::of(&paths),
+        Vec::new(),
+    );
+
+    assert_eq!(carried.err().map(|why| why.code), Some(NOT_WITHDRAWN));
+    assert_eq!(std::fs::read_to_string(&theirs).ok(), Some(held));
+}

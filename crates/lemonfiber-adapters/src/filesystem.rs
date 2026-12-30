@@ -276,16 +276,18 @@ async fn emptied_but(path: &Path, leaving: &[PathBuf]) -> Result<(), Fault> {
 /// The path of everything directly in `directory`.
 async fn listed(directory: &Path) -> std::io::Result<Vec<PathBuf>> {
     let directory = directory.to_path_buf();
-    let listed = tokio::task::spawn_blocking(move || fs::listing(directory)).await;
-    let entries = listed.unwrap_or_else(|stopped| Err(std::io::Error::other(stopped)))?;
+    let entries = tokio::task::spawn_blocking(move || fs::listing(directory)).await??;
     Ok(entries.iter().map(fs::Entry::path).collect())
 }
 
 /// The reading and the removal that [`Eraser::erase`] is.
 async fn erased(path: &Path) -> Result<(), Fault> {
-    let path = path.to_path_buf();
-    let removed = tokio::task::spawn_blocking(move || fs::remove_whole(path)).await;
-    gone(removed.unwrap_or_else(|stopped| Err(std::io::Error::other(stopped))))
+    gone(taken_away(path.to_path_buf()).await)
+}
+
+/// `path` removed with all it holds, away from the thread that asked.
+async fn taken_away(path: PathBuf) -> std::io::Result<()> {
+    tokio::task::spawn_blocking(move || fs::remove_whole(path)).await?
 }
 
 /// What a removal's answer means, once it has been given.

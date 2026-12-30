@@ -174,3 +174,21 @@ fn root_goes_into_no_directory_that_changed_hands() {
     assert!(crate::fs::hand_over(&own, 1000, 1000).is_ok());
     assert!(crate::fs::write_shared(&own.join("file"), b"ours").is_ok());
 }
+
+/// A path that names nothing is taken for no directory.
+#[test]
+fn a_path_that_names_nothing_is_no_directory_of_lemonfibers() {
+    let nothing = std::path::Path::new("");
+    settle_root(nothing);
+
+    assert_eq!(beneath_a_root(nothing), None);
+}
+
+/// A path that steps back out of what is not there stays as it is said.
+#[cfg(unix)]
+#[test]
+fn a_path_whose_way_cannot_be_told_stays_as_it_is_said() {
+    let nowhere = std::path::Path::new("/lemonfiber-is-not-here/..");
+
+    assert_eq!(super::as_far(nowhere), nowhere);
+}

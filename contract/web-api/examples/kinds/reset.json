@@ -2,11 +2,15 @@
   "api_version": 1,
   "data": {
     "confirmed": false,
-    "offer": "00000000-00000000-00000000-00000000-00000000-00000000",
-    "pending": false,
+    "offer": "00000000-00000000-00000000-00000000-557b920c-00000000",
+    "pending": true,
     "rehearsed": false,
     "reverted": [],
-    "reverted_connections": []
+    "reverted_connections": [],
+    "writes": [
+      "/srv/lemonfiber/stack/compose.generated.yml",
+      "/srv/lemonfiber/stack/.env"
+    ]
   },
   "kind": "reset"
 }

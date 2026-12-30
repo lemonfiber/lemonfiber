@@ -670,3 +670,24 @@ fn a_write_where_the_settings_drive_has_gone_makes_nothing_and_says_so() {
 
 #[cfg(unix)]
 mod led;
+
+/// Settings their reader may not open are said to be unreadable, and never taken for none.
+#[cfg(unix)]
+#[test]
+fn settings_closed_to_their_reader_are_never_taken_for_none() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0) {
+        return;
+    }
+    let path = scratch("closed");
+    assert!(set(&path, "TZ", "UTC").is_ok());
+    let closed = std::fs::Permissions::from_mode(0o000);
+    assert!(std::fs::set_permissions(&path, closed).is_ok());
+
+    let looked = read(&path);
+
+    assert!(
+        matches!(&looked, Err(Failure::Unreadable { path: named, .. }) if **named == *path),
+        "{looked:?}"
+    );
+}

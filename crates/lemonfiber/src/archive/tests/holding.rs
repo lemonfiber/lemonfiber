@@ -168,6 +168,42 @@ async fn a_source_whose_place_cannot_be_settled_is_a_fault_rather_than_nothing_t
 #[cfg(unix)]
 #[tokio::test]
 async fn what_is_neither_a_file_nor_a_directory_holds_nothing() {
+    let root = scratch("held-neither");
+    let paths = install(&root);
+    let pipe = root.join("piped/pipe");
+    assert!(std::fs::create_dir_all(root.join("piped")).is_ok());
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.is_ok_and(|status| status.success()));
     let device = item(PathBuf::from("/dev/null"), "device", &[]);
-    assert_eq!(Tar.found(&[device]).await, Ok(vec![Found::Empty]));
+    let piped = item(root.join("piped"), "piped", &[]);
+    let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
+    let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
+    let dest = root.join("backups/device.tar.gz");
+
+    let found = Tar.found(&[device.clone(), piped]).await;
+    let written = Tar.write(&dest, &manifest, &[device], unmetered()).await;
+
+    assert_eq!(found, Ok(vec![Found::Empty; 2]));
+    let said = written.err().map(|fault| fault.message);
+    let said = said.unwrap_or_default();
+    assert!(said.contains("/dev/null is neither"), "{said}");
+    assert!(!dest.exists());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_directory_beneath_a_source_that_will_not_open_is_named_with_whose_it_is() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let root = scratch("held-shut-beneath");
+    let shut = root.join("services/sonarr");
+    write_file(&shut.join("config.xml"), "<Config/>");
+    let to = |mode: u32| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(mode));
+    assert!(to(0o000).is_ok());
+
+    let said = Tar.found(&[item(root.join("services"), "at", &[])]).await;
+
+    assert!(to(0o700).is_ok());
+    let said = said.err().map(|fault| fault.message).unwrap_or_default();
+    let named = format!("{}, owned by user", shut.display());
+    assert!(said.contains(&named), "{said}");
 }

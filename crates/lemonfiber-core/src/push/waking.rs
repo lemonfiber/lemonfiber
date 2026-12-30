@@ -122,10 +122,8 @@ async fn delivered(ctx: &Ctx, path: &Path, name: &str) {
             unsent(path, name, goes, crate::notify::now(ctx));
             return;
         }
-        let Some((record, saying)) = next_owed(path, name, browsers) else {
-            return;
-        };
-        let Some(id) = super::woken::fresh(ctx) else {
+        let next = next_owed(path, name, browsers).zip(super::woken::fresh(ctx));
+        let Some(((record, saying), id)) = next else {
             return;
         };
         let (outcome, gone) = woke(ctx, &record, &id).await;

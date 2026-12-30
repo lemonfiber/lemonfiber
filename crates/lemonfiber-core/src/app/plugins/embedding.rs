@@ -184,10 +184,8 @@ fn taken_away(into: &Path, outermost: &Path) {
 /// `pinned`'s manifest and tree, written into `into` made fresh.
 fn written(into: &std::path::Path, pinned: &Pinned) -> std::io::Result<()> {
     fetching::made_fresh(into)?;
-    lemonfiber_platform::fs::write_shared(
-        &into.join(lemonfiber_bundle::MANIFEST),
-        pinned.copy.as_ref(),
-    )?;
+    let manifest = into.join(lemonfiber_bundle::MANIFEST);
+    lemonfiber_platform::fs::write_shared(&manifest, pinned.copy.as_ref())?;
     for (path, bytes) in pinned.files {
         let at = into.join(path);
         lemonfiber_platform::fs::shared_directory(at.parent().unwrap_or(into))?;

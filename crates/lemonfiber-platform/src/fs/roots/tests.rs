@@ -247,3 +247,30 @@ fn what_a_link_leads_to_is_named_where_it_is() {
     );
     assert!(looked.left.iter().all(|one| !one.at.starts_with(&home)));
 }
+
+/// A file in a directory that may be listed and not entered is said to be unread, and what
+/// stands above a path that is not there is passed over.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_looked_at_is_said_and_a_way_that_is_not_there_is_not() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if crate::host::running_as().is_some_and(|(user, _)| user == 0) {
+        return;
+    }
+    let dir = Scratch::new("left-listed");
+    let home = real(&dir).join("home");
+    made(&home, &[("theirs/held", "somebody's")]);
+    let theirs = home.join("theirs");
+    let to = |mode: u32| std::fs::set_permissions(&theirs, std::fs::Permissions::from_mode(mode));
+    assert!(to(0o600).is_ok());
+
+    let looked = left_by_root(&home, &[], marked);
+
+    assert!(to(0o700).is_ok());
+    assert_eq!(looked.unread, [theirs.join("held")]);
+    let gone = left_by_root(&home.join("gone/deeper/still"), &[], marked);
+    assert_eq!(
+        (gone.unread, told(&gone.left, &home)),
+        (Vec::new(), Vec::new())
+    );
+}

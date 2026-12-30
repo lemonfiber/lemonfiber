@@ -169,9 +169,8 @@ pub(super) fn written(
         path,
         within,
     )?;
-    if standing(&file, path, within) != Standing::Plain {
-        return Err(Fault::escaped(path, within));
-    }
+    let plain = standing(&file, path, within) == Standing::Plain;
+    plain.then_some(()).ok_or(Fault::escaped(path, within))?;
     landed(
         fs::set_mode(&file, kept(readable).file)
             .and_then(|()| file.set_len(0))

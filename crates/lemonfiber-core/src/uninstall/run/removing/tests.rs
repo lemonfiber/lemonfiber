@@ -242,3 +242,15 @@ async fn a_stop_that_did_not_work_names_what_still_runs() {
         "{stopped:?}"
     );
 }
+
+/// A path no line can carry is told as text, beside whose account takes it away.
+#[test]
+fn a_path_no_line_can_carry_is_told_to_be_typed_by_hand() {
+    let said = by_hand(Environment::LinuxNative, Path::new("/srv/a\tb"));
+
+    assert!(
+        said.starts_with("As the account that owns it: rm"),
+        "{said}"
+    );
+    assert!(crate::shell::is_by_hand(&said), "{said}");
+}

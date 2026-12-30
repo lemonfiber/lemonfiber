@@ -285,3 +285,18 @@ fn a_clients_own_link_is_offered_as_a_code_of_its_own() {
         "a client opened at the address was drawn twice: {said}"
     );
 }
+
+/// A name no line can carry is told as text, and stands in no command to copy.
+#[test]
+fn a_name_no_line_can_carry_is_told_to_be_typed_by_hand() {
+    let said = handoff(&Handoff {
+        name: "a\tb".to_owned(),
+        state: HandoffState::Failed,
+        remedy: Some(HandoffRemedy::Invite),
+        ..issued()
+    })
+    .text();
+
+    assert!(said.contains("To invite them: lemonfiber invite"), "{said}");
+    assert!(lemonfiber_platform::shell::is_by_hand(&said), "{said}");
+}

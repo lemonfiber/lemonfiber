@@ -13,3 +13,14 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 # whether the suite finishes.
 [profile.ci]
 slow-timeout = { period = "60s", terminate-after = 5 }
+
+# What only root can ask: the walk that writes and reads for root, and what a change of a
+# setting and a backup by root come to. `just by-root` runs it, and so does the coverage job,
+# since a line only root reaches is measured by no ordinary run.
+[profile.by-root]
+slow-timeout = { period = "60s", terminate-after = 5 }
+default-filter = """
+(package(=lemonfiber-platform) and test(/^(beneath|fs)::/))
+or (package(=lemonfiber-core) and test(/^config::store::tests::led::/))
+or (package(=lemonfiber) and test(/^archive::tests::led::/))
+"""

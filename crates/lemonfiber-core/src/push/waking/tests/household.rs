@@ -109,4 +109,6 @@ async fn the_phones_of_somebody_removed_are_taken_away_and_nobody_elses() {
 
     let left: Vec<String> = phones(&path).into_iter().map(|one| one.name).collect();
     assert_eq!(left, ["bos", "operators"]);
+    let nowhere = crate::test_support::a_context().build();
+    assert!(forgotten(&nowhere, "ada"));
 }

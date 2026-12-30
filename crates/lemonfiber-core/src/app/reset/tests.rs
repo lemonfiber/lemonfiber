@@ -408,3 +408,22 @@ fn the_offer_of_a_reset_names_every_service_it_stops() {
     );
     assert_eq!(read, offered(&["answering"]));
 }
+
+/// A guard a reset would move is something its yes changes, and one it cannot move is not.
+#[test]
+fn a_guard_to_move_waits_for_a_yes_and_one_that_cannot_be_moved_does_not() {
+    let read = |why: Option<&str>| crate::model::ResetReport {
+        guards: vec![crate::update::run::Moved {
+            plugin: "sonarr".to_owned(),
+            service: "sonarr".to_owned(),
+            from: None,
+            taken: false,
+            why: why.map(str::to_owned),
+            unsettled: Vec::new(),
+        }],
+        ..crate::model::ResetReport::default()
+    };
+
+    assert!(read(None).would_change());
+    assert!(!read(Some("the engine did not answer")).would_change());
+}

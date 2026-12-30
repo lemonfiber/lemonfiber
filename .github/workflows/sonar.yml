@@ -62,7 +62,7 @@ jobs:
     # again and rounded up: the tests 27.4 minutes, reckoned at the pace of a run cut off
     # at 26 with 14,287 of its 15,121 done, and each `report`, which re-reads the whole
     # profile, 5.9.
-    timeout-minutes: 63
+    timeout-minutes: 68
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,6 +93,13 @@ jobs:
       - name: Tests
         timeout-minutes: 35
         run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      # A line only root reaches is measured by no run of anybody else's.
+      - name: Tests only root can ask, by root
+        if: success() || failure()
+        timeout-minutes: 5
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile by-root --no-report
       - name: Coverage (100% on applicable code)
         if: success() || failure()
         timeout-minutes: 8

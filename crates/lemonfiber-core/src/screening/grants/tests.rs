@@ -95,6 +95,7 @@ fn with_nowhere_to_keep_them_grants_are_neither_read_nor_written() {
     let ctx = a_context().build();
     let _ = renewed(&ctx, "a7f3");
     assert!(read(&ctx).is_empty());
+    assert!(forgotten(&ctx, "a7f3"));
 }
 
 /// A grant as kept: renewed on `renewed`, keeping `ids`.

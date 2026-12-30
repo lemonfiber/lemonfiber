@@ -52,8 +52,8 @@ the logic and the rendering must stay separate.
   `just test` runs the suite through `nextest`, which is about three times quicker
   than `cargo test` here.
 
-`just coverage` is the line `sonar` runs, character for character,
-`--no-fail-fast` included; `just ci` is everything the `build` job reads plus
+`just coverage` runs the lines `sonar` runs, character for character,
+`--no-fail-fast` included, and asks for `sudo` where root's own tests are measured; `just ci` is everything the `build` job reads plus
 spelling and the scripts, and the `justfile` names what it leaves out. When
 coverage comes back red, run `just uncovered`: it re-reads the profile already
 gathered, naming the lines first and then the functions the run never entered.

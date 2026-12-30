@@ -133,6 +133,8 @@ async fn reading(
 ) -> Result<(ResetReport, lemonfiber_manifest::Manifest), Box<Problem>> {
     let record = super::targets::beside_env(ctx, crate::config::paths::MATERIALISED);
     let into = ctx.settings.stack_dir.as_deref();
+    let refused = |failure: crate::stack::Failure| Box::new(failure.problem());
+    let unkept = |failure: crate::config::store::Failure| Box::new(failure.problem());
 
     let super::materialise::Reverting {
         edits: mut reverted,
@@ -154,11 +156,8 @@ async fn reading(
             &ctx.settings.unmanaged,
         )
     }
-    .map_err(|failure| Box::new(failure.problem()))?;
-    let manifest = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    .map_err(refused)?;
+    let manifest = ctx.stack.checked_manifest(ctx.today()).map_err(refused)?;
     super::project::rooted(ctx)?;
     let register = super::plugins::read(ctx)?;
     let project = super::project::current(ctx, &manifest, register.installed());
@@ -167,17 +166,10 @@ async fn reading(
     } else {
         super::project::Pass::Preview
     };
+    writes.extend(super::project::unwritten(ctx, &project.text).map_err(refused)?);
+    reverted.extend(super::project::materialised(ctx, &project.text, pass).map_err(refused)?);
     writes.extend(
-        super::project::unwritten(ctx, &project.text)
-            .map_err(|failure| Box::new(failure.problem()))?,
-    );
-    reverted.extend(
-        super::project::materialised(ctx, &project.text, pass)
-            .map_err(|failure| Box::new(failure.problem()))?,
-    );
-    writes.extend(
-        super::project::secrets_unwritten(ctx, &manifest, register.installed())
-            .map_err(|failure| Box::new(failure.problem()))?,
+        super::project::secrets_unwritten(ctx, &manifest, register.installed()).map_err(unkept)?,
     );
     let writes = writes
         .into_iter()
@@ -185,8 +177,7 @@ async fn reading(
         .collect();
     if confirm {
         super::project::overlaid(ctx)?;
-        super::project::secrets_written(ctx, &manifest, register.installed())
-            .map_err(|failure| Box::new(failure.problem()))?;
+        super::project::secrets_written(ctx, &manifest, register.installed()).map_err(unkept)?;
     }
 
     // The connections a drifted service value reverts — the download-client categories the

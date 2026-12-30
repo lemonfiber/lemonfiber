@@ -127,4 +127,31 @@ async fn somebody_removed_receives_on_nothing_and_whoever_stays_does() {
     assert_eq!(house.receivers, ["bo"]);
     let to: Vec<Option<&str>> = house.owed.iter().map(|one| one.to.as_deref()).collect();
     assert_eq!(to, [Some("bo")]);
+    let nowhere = crate::test_support::a_context().build();
+    assert!(forgotten(&nowhere, "ada"));
+}
+
+/// What is owed somebody who left and cannot be struck off is tried once, sent to nobody, and
+/// ends the delivery.
+#[cfg(unix)]
+#[tokio::test]
+async fn what_is_owed_somebody_who_left_ends_a_delivery_that_cannot_strike_it_off() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0) {
+        return;
+    }
+    let http = Fake::always(Answer::reply(200, "{}"));
+    let ctx = machine("notify-closed", Arc::clone(&http));
+    let ctx = held_by(&ctx, Recognising::knowing_nobody());
+    let path = keeping(&ctx, &chosen(&["ada"]));
+    ready(&ctx, "ada");
+    let within = path.parent().unwrap_or(&path);
+    let to = |mode: u32| std::fs::set_permissions(within, std::fs::Permissions::from_mode(mode));
+    assert!(to(0o500).is_ok());
+
+    delivered(&ctx, &path, "house").await;
+
+    assert!(to(0o700).is_ok());
+    assert!(http.requests().is_empty());
+    assert_eq!(house(&ctx).owed.len(), 1);
 }
