@@ -15,6 +15,11 @@ name: substitutes
 #
 # Beside the arms, one job sets a stack up with the last released lemonfiber and starts it
 # with this build, as an operator who takes the update does.
+#
+# Two more hold what connecting a media server of the operator's own rests on: the egress
+# image the bundle pins runs the line in the place of the stack's media server, so a build
+# whose image has none is refused, and the request service starts over and is set up again by
+# the seed.
 on:
   pull_request:
   merge_group:
@@ -262,6 +267,62 @@ jobs:
         if: env.RUNS == 'true'
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
       - name: What every container said, where the upgrade failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
+
+  own-media-server:
+    name: ${{ matrix.held }}
+    needs: scope
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - held: own-media-server-line
+            variable: LINE_STANDS
+            test: the_line_stands_in_the_place_of_the_media_server_as_the_core_writes_it
+          - held: own-media-server-requests
+            variable: REQUESTS_ANEW
+            test: the_emptied_request_service_is_set_up_again_by_the_seed
+    steps:
+      - name: Why it does not run
+        if: env.RUNS != 'true'
+        env:
+          HELD: ${{ matrix.held }}
+        run: echo "::notice title=${HELD} is skipped::Nothing it reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: Held live
+        if: env.RUNS == 'true'
+        env:
+          VARIABLE: ${{ matrix.variable }}
+          TEST: ${{ matrix.test }}
+        run: |
+          set -euo pipefail
+          export "${VARIABLE}=1"
+          cargo test --locked -p lemonfiber --test substitutes -- --nocapture "${TEST}" | tee "${RUNNER_TEMP}/held"
+          grep --fixed-strings "test result: ok. 1 passed" "${RUNNER_TEMP}/held"
+      - name: What every container said, where it failed, anything token-like withheld
         if: failure()
         env:
           WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
