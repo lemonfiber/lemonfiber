@@ -8,6 +8,7 @@ use super::*;
 fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
     use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
     use lemonfiber_core::backup::{Manifest, Scope, SCHEMA};
+    use lemonfiber_core::model::{HouseholdRestored, HouseholdShut};
 
     let would = Preview {
         crossing: None,
@@ -38,10 +39,10 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         })))),
         shown(std::process::ExitCode::from(VALIDATION))
     );
-    assert_eq!(
+    let ended = |household| {
         shown(settled(&Outcome::Restore(Box::new(Restoration {
             rehearsed: false,
-            would,
+            would: would.clone(),
             data_location: None,
             done: Some(Restored {
                 scope: Scope::WholeStack,
@@ -61,10 +62,22 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 core_keys_unread: None,
                 kept_first: None,
                 nothing_leads_back: false,
-                household: lemonfiber_core::model::HouseholdRestored::default(),
+                household,
             }),
-        })))),
-        success()
+        }))))
+    };
+    let shut = HouseholdShut {
+        why: "somebody may be in it still".to_owned(),
+        remedy: "Run lemonfiber up".to_owned(),
+        stuck: Vec::new(),
+    };
+    assert_eq!(ended(HouseholdRestored::default()), success());
+    assert_eq!(
+        ended(HouseholdRestored {
+            household_shut: Some(shut),
+            ..HouseholdRestored::default()
+        }),
+        shown(std::process::ExitCode::from(FAILURE))
     );
 }
 

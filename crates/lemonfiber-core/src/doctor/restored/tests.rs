@@ -71,3 +71,33 @@ async fn a_record_that_cannot_be_read_leaves_it_unverified() {
         Some(Verdict::Unverified { .. })
     ));
 }
+
+/// While whoever left is not kept out of the restored accounts, that is what is found, with who
+/// it is about and why where that was tried.
+#[tokio::test]
+async fn a_household_not_kept_out_of_its_restored_accounts_is_a_failure() {
+    let stuck = serde_json::json!({
+        "plugin": "jellyfin",
+        "services": ["jellyfin"],
+        "staying": { "now": null, "removed": [], "opens": {} },
+        "stuck": [{ "id": "b8e4", "name": "Bea", "why": "it refused" }],
+        "at": crate::instant::Instant::from_seconds(5),
+        "phase": "owed",
+    });
+    for (record, named) in [(stuck.to_string(), true), ("{".to_owned(), false)] {
+        let ctx = machine(None);
+        let at = ctx
+            .archives
+            .as_ref()
+            .map(|kept| kept.paths.household_owed());
+        assert!(at.is_some_and(|at| crate::config::store::write(&at, &record).is_ok()));
+
+        let Some(Verdict::Fail(problem)) = found(&ctx).await else {
+            unreachable!("nobody signs in on those accounts");
+        };
+
+        assert_eq!(problem.code, crate::error::codes::stack::SERVICE_SHUT);
+        let detail = problem.detail.unwrap_or_default();
+        assert_eq!(detail.contains("Bea: it refused"), named, "{detail}");
+    }
+}

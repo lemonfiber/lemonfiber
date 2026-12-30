@@ -144,3 +144,27 @@ fn a_partial_removal_names_the_half_that_is_left() {
     assert!(text.contains("The request service's is not"), "{text}");
     assert!(text.contains("! the request service still holds"), "{text}");
 }
+
+/// A choice for somebody a restore brought back is said as one, and any other answer is not.
+#[test]
+fn a_choice_before_a_restore_lets_anybody_in_is_said_beside_a_removal() {
+    use lemonfiber_core::app::Outcome;
+    use lemonfiber_core::model::{Choice, HouseholdChoice};
+
+    let choice = HouseholdChoice {
+        rehearsed: false,
+        name: Some("Bea".to_owned()),
+        names: Vec::new(),
+        kept_out: Vec::new(),
+        role_ended: Vec::new(),
+        choice: Choice::KeepOut,
+        done: true,
+        said: "Bea is kept out".to_owned(),
+        offer: "00000000".to_owned(),
+        next: "lemonfiber up".to_owned(),
+    };
+    let said = super::going(&Outcome::HouseholdChoice(choice)).text();
+    assert!(said.contains("Bea is kept out"), "{said}");
+    let gone = super::going(&Outcome::Removal(asked(0))).text();
+    assert!(gone.contains("Removing ana"), "{gone}");
+}

@@ -62,3 +62,18 @@ fn what_a_start_did_after_a_restore_and_what_is_left_are_said() {
         assert!(said.contains(line), "{line:?} is not in:\n{said}");
     }
 }
+
+/// Whom a start kept out of the restored accounts is said with the rest of what it did.
+#[test]
+fn whom_a_start_kept_out_is_said_too() {
+    let household = lemonfiber_core::model::HouseholdRestored {
+        invite_again: vec!["Dirk".to_owned()],
+        ..lemonfiber_core::model::HouseholdRestored::default()
+    };
+    let said = after_restore(Some(&AfterRestore {
+        household: Some(household),
+        ..AfterRestore::default()
+    }))
+    .text();
+    assert!(said.contains("Dirk"), "{said}");
+}

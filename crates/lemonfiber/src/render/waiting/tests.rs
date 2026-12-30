@@ -96,3 +96,18 @@ fn a_start_names_each_service_it_holds_back_the_way_status_does() {
         "{text}"
     );
 }
+
+/// What stays stopped since a restore names the start that goes on, and asks for no value.
+#[test]
+fn what_waits_for_the_household_names_the_start_that_goes_on() {
+    let held = [Waiting {
+        service: "jellyfin".to_owned(),
+        wants: vec![Wanted::Household { why: None }],
+    }];
+    let said = super::waiting(&held).text();
+    assert!(
+        said.ends_with("lemonfiber up keeps whoever left the household out first, then starts it."),
+        "{said}"
+    );
+    assert!(!said.contains("Give a"), "{said}");
+}
