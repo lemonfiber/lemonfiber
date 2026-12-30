@@ -4,7 +4,7 @@ use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::watching::Watching;
 
-use super::{kept, own_secured, Secured, Unsecured};
+use super::{own_secured, Secured, Unsecured};
 use crate::app::targets::hosted;
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -82,7 +82,7 @@ async fn came(name: &str, holds: bool, signs: Vec<Answer>, replacing: Answer) ->
     let Ok(manifest) = ctx.stack.manifest() else {
         unreachable!("the stack has a manifest")
     };
-    assert!(!holds || kept(&ctx, &own, HELD).is_ok());
+    assert!(!holds || own.record_password(&ctx, HELD).is_ok());
 
     let of = own_secured(&ctx, &manifest).await;
 
