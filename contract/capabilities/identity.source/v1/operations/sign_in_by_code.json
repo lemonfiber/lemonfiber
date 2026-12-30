@@ -50,7 +50,7 @@
                   "type": "string"
                 },
                 "id": {
-                  "description": "What [`Household::signed_by_code`] is asked with to learn whom the code proved.",
+                  "description": "What [`super::Household::signed_by_code`] is asked with to learn whom the code proved.",
                   "type": "string"
                 },
                 "lapses_at": {

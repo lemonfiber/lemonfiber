@@ -71,11 +71,38 @@ async fn a_location_nothing_runs_over_is_let_go_of() {
 /// name for it, and holds the watch on that drive all the same.
 #[tokio::test]
 async fn a_location_a_desktop_engine_names_its_own_way_is_guarded_too() {
-    let on = Presence::On(9);
-    let drives = moving(&[on, on, on, Presence::Gone], &[Presence::On(4)]);
-    let desktop = "/host_mnt/data";
-    let reason = ended("watch-desktop", "DATA_ROOT=/moved\n", desktop, &drives).await;
-    assert!(reason.is_some_and(|why| why.contains("no longer present")));
+    for desktop in ["/host_mnt/data", "/run/desktop/mnt/host/data"] {
+        let on = Presence::On(9);
+        let drives = moving(&[on, on, on, Presence::Gone], &[Presence::On(4)]);
+        let reason = ended("watch-desktop", "DATA_ROOT=/moved\n", desktop, &drives).await;
+        assert!(
+            reason.is_some_and(|why| why.contains("no longer present")),
+            "{desktop}"
+        );
+    }
+}
+
+/// A lettered drive is known by the name Docker Desktop has for it beneath its own mount of
+/// this machine, and no other drive or directory is.
+#[tokio::test]
+async fn a_lettered_drive_is_known_by_the_name_a_desktop_engine_has_for_it() {
+    for (mounted, on) in [
+        ("/run/desktop/mnt/host/d/Media/library", true),
+        ("/host_mnt/d/Media", true),
+        ("/run/desktop/mnt/host/c/Media", false),
+        ("/run/desktop/mnt/host/d/MediaElsewhere", false),
+        ("/d/other", false),
+    ] {
+        let engine = Reporting::holding(&["sonarr"], Lifecycle::Running, Health::Healthy)
+            .mounting(&[(mounted, "/data")]);
+        let mut ctx = watching(Ok(spoke("")), Some("D:\\Media"));
+        ctx.seams.engine = Arc::new(engine);
+        assert_eq!(
+            super::super::held::used(&ctx, Path::new("D:\\Media")).await,
+            on,
+            "{mounted}"
+        );
+    }
 }
 
 /// A container that stands still writes nothing, so one left over a location holds no watch

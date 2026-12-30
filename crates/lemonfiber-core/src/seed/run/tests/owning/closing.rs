@@ -551,3 +551,53 @@ async fn a_reset_whose_stop_fails_says_each_service_it_left_running() {
     let seen = runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
+
+/// How a part recorded claimed stands after a seed on a machine whose engine is `engine`, with
+/// what the seed asked it.
+async fn seeded_beside(
+    name: &str,
+    engine: crate::test_support::Reporting,
+    answer: Answer,
+) -> (Vec<crate::seed::Wiring>, Baseline, usize, Vec<Vec<String>>) {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let http = Fake::by_path(vec![(OWNER, answer)]);
+    let runner = done();
+    let mut ctx = closing_ctx(&project, http.clone(), runner.clone());
+    ctx.seams.engine = Arc::new(engine);
+    let mut baseline = recorded();
+    let wirings = owned_over(&project, &ctx, &mut baseline).await;
+    (wirings, baseline, asked_at(&http, OWNER), runner.seen())
+}
+
+/// A part lemonfiber claimed and that does not run is named as such and asked nothing, its
+/// record as it was and nothing failed for it.
+#[tokio::test(start_paused = true)]
+async fn a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing() {
+    let nothing = crate::test_support::contracted_engine(&[]);
+
+    let (wirings, baseline, asked, seen) =
+        seeded_beside("owning-closing-stopped", nothing, holding("theirs")).await;
+
+    assert!(
+        matches!(the_state(&wirings), Some(state @ crate::seed::State::NotRunning { reason })
+            if state.is_settled() && reason.contains("is not running, so who holds it was not asked")),
+        "{wirings:?}"
+    );
+    assert_eq!((asked, kept_as(&baseline)), (0, Some("ours")));
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+/// Where the engine does not say whether it runs, it is one that could not be checked, and the
+/// seed fails for it.
+#[tokio::test(start_paused = true)]
+async fn a_part_recorded_claimed_the_engine_says_nothing_of_could_not_be_checked() {
+    let silent = crate::test_support::contracted_engine(&[SERVICE])
+        .refusing(&[lemonfiber_fixtures::support::Question::List]);
+
+    let (wirings, baseline, _, seen) =
+        seeded_beside("owning-closing-unlisted", silent, Answer::reply(500, "no")).await;
+
+    assert!(unchecked(the_state(&wirings)), "{wirings:?}");
+    assert_eq!(kept_as(&baseline), Some("ours"));
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}

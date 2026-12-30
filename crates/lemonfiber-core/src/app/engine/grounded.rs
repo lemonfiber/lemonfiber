@@ -69,9 +69,33 @@ pub(crate) const AGAIN: Duration = Duration::from_secs(2);
 /// # Errors
 ///
 /// Returns the [`Problem`] a surface should render where the data location never
-/// appeared.
+/// appeared, or where nobody asks for the start and the guard stopped the stack because it was
+/// gone.
 pub(crate) async fn grounded(ctx: &Ctx, action: &Action) -> Result<(), Box<Problem>> {
-    waited(ctx, action, LOOKS, AGAIN).await
+    waited(ctx, action, LOOKS, AGAIN).await?;
+    if super::starts(action) {
+        crate::app::boot::left_stopped(ctx).await
+    } else {
+        Ok(())
+    }
+}
+
+/// Look again once a start came up, and keep where the location is mounted: it may have gone
+/// while the start ran, and what was started then runs over whatever is left there.
+///
+/// # Errors
+///
+/// Where the location is gone, or is not on the mount it was kept on.
+pub(crate) async fn came_up(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let Some(root) = ctx.settings.data_root.as_deref() else {
+        return Ok(());
+    };
+    let looking = standing(ctx, ctx.seams.volume.as_ref(), root);
+    if let Ok(Standing::Away(why)) = tokio::time::timeout(mounted::WITHIN, looking).await {
+        return Err(Box::new(went(root, &why)));
+    }
+    mounted::kept(ctx).await;
+    Ok(())
 }
 
 /// The same thing with the waiting spelled out, so a test can drive it without
@@ -266,6 +290,23 @@ fn never_appeared(root: &Path) -> Problem {
             .with_detail(
                 "If the location has moved for good, run setup and choose where it is now",
             ),
+    )
+    .in_state(State::Guided)
+}
+
+/// What to tell an operator whose data location went, for `why`, while a start over it ran.
+fn went(root: &Path, why: &Problem) -> Problem {
+    Problem::new(
+        NO_DATA_LOCATION,
+        format!(
+            "The data location {} went away while the stack was starting: {}",
+            root.display(),
+            why.summary
+        ),
+        "What was started runs, and what it writes lands on this machine's own disk in place of \
+         the drive. Nothing starts over it again until the drive is back.",
+        Remedy::new("Stop the stack, connect the drive, then start it again")
+            .with_detail(format!("{} down", crate::PRODUCT)),
     )
     .in_state(State::Guided)
 }

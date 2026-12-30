@@ -4,14 +4,15 @@
 //! key. What comes back is read only if it is one of the answers the contract declares: a
 //! success whose body decodes as the operation's answer, or a refusal whose body decodes
 //! as one. Anything else, a status nobody declared, a body past the operation's bound
-//! ([`LARGEST`] unless it declares more), an answer after its deadline ([`DEADLINE`]
-//! unless it declares longer) from an adapter that took the call, a field the type does
-//! not have, is refused, never read, and told to the [`Witness`], so the plugin's standing
-//! records that it answered outside its contract. An adapter that refused the connection
-//! or could not be reached is absent, and nothing is told.
+//! ([`LARGEST`] unless it declares more), a field the type does not have, is refused, never
+//! read, and told to the [`Witness`], so the plugin's standing records that it answered
+//! outside its contract. A call no whole answer came to is no answer, and nothing is told
+//! of it: an adapter that refused the connection or could not be reached is absent, and one
+//! that took the call and was cut off, or did not answer within its deadline ([`DEADLINE`]
+//! unless it declares longer), failed that call alone.
 //!
 //! The deadline travels on the request and the transport applies it, so a call that was
-//! taken and answered late is told apart from one that never connected.
+//! taken and never answered in full is told apart from one that never connected.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -59,10 +60,15 @@ impl Bounds {
     };
 }
 
-/// Who is told when an adapter answers outside its contract.
+/// Who is told when an adapter answers outside its contract, or that its upstream refused
+/// the credential it asks with.
 pub trait Witness: Send + Sync {
     /// The adapter answered `operation` outside its contract, for `why`.
     fn nonconforming(&self, operation: &str, why: &str);
+
+    /// The adapter refused `operation` since its upstream refused the credential it asks
+    /// with.
+    fn credential_refused(&self, _operation: &str) {}
 }
 
 /// Told nothing: for a client nothing keeps standing for.
@@ -128,8 +134,8 @@ impl Contracted {
     ///
     /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
     /// reached; the failure a declared refusal names; [`Failure::Unauthorised`] where the
-    /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract,
-    /// one after the deadline included.
+    /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract, and
+    /// where the adapter took the call and gave no whole answer.
     pub async fn call<A, R>(
         &self,
         capability: &str,
@@ -145,7 +151,7 @@ impl Contracted {
         let path = crate::path(capability, major, operation);
         let written = Some(serde_json::to_string(asked));
         let fetched = self
-            .exchange(Method::Post, &path, operation, written, bounds, true)
+            .exchange(Method::Post, &path, written, bounds, true)
             .await?;
         let answer = self.answer(operation, &fetched)?;
         serde_json::from_str(answer)
@@ -182,7 +188,6 @@ impl Contracted {
         self.exchange(
             Method::Post,
             &operation.path(),
-            operation.name,
             asked,
             Bounds::STANDARD,
             false,
@@ -198,7 +203,7 @@ impl Contracted {
         name: &str,
     ) -> Result<R, Failure> {
         let fetched = self
-            .exchange(Method::Get, path, name, None, Bounds::STANDARD, true)
+            .exchange(Method::Get, path, None, Bounds::STANDARD, true)
             .await?;
         let answer = self.answer(name, &fetched)?;
         serde_json::from_str(answer)
@@ -214,7 +219,6 @@ impl Contracted {
         &self,
         method: Method,
         path: &str,
-        operation: &str,
         written: Option<serde_json::Result<String>>,
         bounds: Bounds,
         keyed: bool,
@@ -240,20 +244,17 @@ impl Contracted {
         self.http
             .fetch(&request, bounds.largest)
             .await
-            .map_err(|unreached| self.unanswered(operation, bounds.deadline, &unreached))
+            .map_err(|unreached| self.unanswered(bounds.deadline, &unreached))
     }
 
-    /// What a call that drew no answer reads as: outside the contract where the adapter
-    /// took it, absent where it never connected.
-    fn unanswered(&self, operation: &str, deadline: Duration, unreached: &Unreachable) -> Failure {
+    /// What a call that drew no whole answer reads as: failed where the adapter took it,
+    /// absent where it never connected. Neither is an answer, so neither is witnessed.
+    fn unanswered(&self, deadline: Duration, unreached: &Unreachable) -> Failure {
         if unreached.connected {
-            return self.outside(
-                operation,
-                &format!(
-                    "it took the call and gave no whole answer within {deadline:?}: {}",
-                    unreached.reason
-                ),
-            );
+            return self.refused(&format!(
+                "it took the call and gave no whole answer within {deadline:?}: {}",
+                unreached.reason
+            ));
         }
         Failure::Unavailable {
             service: self.service.clone(),
@@ -277,6 +278,9 @@ impl Contracted {
             }),
             status if is_problem(fetched) => match serde_json::from_str::<Refusal>(body) {
                 Ok(refusal) if refusal.kind.status() == status => {
+                    if refusal.kind == wire::Kind::Unauthorised {
+                        self.witness.credential_refused(operation);
+                    }
                     Err(refusal.failure(&self.service))
                 }
                 _ => Err(self.outside(operation, &format!("a refusal at {status} did not read"))),

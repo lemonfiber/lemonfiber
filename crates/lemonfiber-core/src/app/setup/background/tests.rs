@@ -189,3 +189,53 @@ async fn a_rehearsal_says_what_was_asked_and_hands_the_machine_nothing() {
     assert_eq!(wanted, [true, false]);
     assert!(placed(&manager).is_empty() && manager.withdrawn().is_empty());
 }
+
+/// The start at boot runs as soon as it is placed, so the restart this machine is in counts
+/// as dealt with before: setup starts nothing it did not say.
+#[tokio::test]
+async fn the_start_at_boot_starts_nothing_when_it_is_placed() {
+    let manager = Fake::with(Manager::Systemd);
+    let started = lemonfiber_fixtures::machine::Booted {
+        at: Some(1_000),
+        power: None,
+    };
+    let ctx = machine("background-at-once", &manager)
+        .with_started(Arc::new(started) as Arc<dyn crate::ports::machine::Started>);
+    let mut returning = crate::autostart::Returning::default().answering(true);
+    returning.started(&["library".to_owned()]);
+    crate::autostart::run::save(&ctx, &returning);
+
+    let _ = settled(&ctx, &answered(true, false)).await;
+    let ran = crate::app::boot::at_boot(&ctx).await;
+
+    assert!(
+        ran.as_ref().is_ok_and(|one| one
+            .held
+            .as_deref()
+            .is_some_and(|said| said.contains("has not restarted since"))),
+        "{ran:?}"
+    );
+}
+
+/// A yes leaves the job of another installation as it is and says whose it is, as a no does.
+#[tokio::test]
+async fn a_yes_replaces_only_a_job_of_this_installation() {
+    for (records, replaced) in [("/records", true), ("/elsewhere/records", false)] {
+        let manager = Fake::holding(Manager::Systemd, "watch", guard_of(Path::new(records)));
+        let ctx = machine("background-whose", &manager);
+
+        let jobs = settled(&ctx, &answered(false, true)).await;
+
+        assert_eq!(
+            placed(&manager).contains(&"watch".to_owned()),
+            replaced,
+            "{records}"
+        );
+        let why = jobs.last().and_then(|job| job.why.as_deref());
+        assert_eq!(
+            why.is_some_and(|why| why.contains("/elsewhere, not of this one")),
+            !replaced,
+            "{why:?}"
+        );
+    }
+}

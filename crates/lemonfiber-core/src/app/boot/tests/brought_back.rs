@@ -118,6 +118,94 @@ async fn a_drive_away_with_no_engine_to_ask_stops_nothing() {
     assert!(told(&runner, "stop").is_empty());
 }
 
+/// An engine that answers only at the second wait still has what it brought back stopped.
+#[tokio::test(start_paused = true)]
+async fn an_engine_that_answers_late_has_what_it_brought_back_stopped() {
+    let (mut ctx, runner) = machine("boot-late-engine", &[], vec![Presence::Gone], spoke(""));
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+            .mounting(&[("/data", "/data")])
+            .waking_after(4),
+    );
+
+    let refused = run(&ctx).await.err();
+
+    assert!(refused.is_some_and(|one| one.summary.contains("Stopped: jellyfin")));
+    assert!(!told(&runner, "stop").is_empty() && !runner.ran("up"));
+}
+
+/// A drive that does not answer the first look is looked for again: stopped over where it is
+/// then away, and left alone where it only answered late.
+#[tokio::test(start_paused = true)]
+async fn a_drive_silent_at_first_is_looked_for_again() {
+    for (name, looks, stopped) in [
+        ("boot-silent-away", vec![Presence::Gone], true),
+        ("boot-silent-there", vec![Presence::On(9)], false),
+    ] {
+        let (ctx, runner) = machine(name, &["jellyfin"], Vec::new(), spoke(""));
+        let slow = Drive::settling(looks).starting(Duration::from_secs(60));
+        let _ = run(&ctx.with_volume(Arc::new(slow))).await;
+        assert_eq!(!told(&runner, "stop").is_empty(), stopped, "{name}");
+        assert!(told(&runner, "restart").is_empty(), "{name}");
+    }
+}
+
+/// A drive that is back right before the stop has what ran over it restarted, and the start
+/// goes on.
+#[tokio::test(start_paused = true)]
+async fn a_drive_back_before_the_stop_has_what_came_back_restarted() {
+    let gone = Presence::Gone;
+    let looks = vec![gone, gone, gone, Presence::On(9)];
+    let (ctx, runner) = machine("boot-back", &["jellyfin"], looks, spoke(""));
+
+    let _ = run(&ctx).await;
+
+    assert!(told(&runner, "stop").is_empty());
+    assert_eq!(told(&runner, "restart"), ["docker restart id-jellyfin"]);
+    assert!(runner.ran("up"));
+}
+
+/// What the guard stopped at this restart is started by nobody but somebody: not by the start
+/// at boot once the drive is back, and by an operator who asks.
+#[tokio::test(start_paused = true)]
+async fn what_the_guard_stopped_is_not_started_again_by_the_boot() {
+    let (ctx, runner) = machine("boot-guarded", &[], vec![Presence::On(9)], spoke(""));
+    super::super::guard_stops(&ctx).await;
+
+    let refused = run(&ctx).await.err();
+
+    assert!(
+        refused.as_ref().is_some_and(|one| {
+            one.summary
+                .contains("the guard stopped what ran over /data")
+                && one.remedies.first().and_then(|one| one.detail.as_deref())
+                    == Some("lemonfiber up library")
+        }),
+        "{refused:?}"
+    );
+    assert!(!runner.ran("up"), "nothing is started");
+
+    let rehearsed = ctx.clone().rehearsing();
+    assert!(super::super::left_stopped(&rehearsed).await.is_ok());
+    let by_itself = ctx.clone().by_itself();
+    assert!(super::super::left_stopped(&by_itself).await.is_err());
+    assert!(super::super::left_stopped(&ctx).await.is_ok());
+    assert!(
+        super::super::left_stopped(&by_itself).await.is_ok(),
+        "somebody started it since"
+    );
+}
+
+/// What it stopped before the last restart, or on a machine that does not say when it started,
+/// holds nothing back.
+#[tokio::test]
+async fn what_the_guard_stopped_before_this_restart_holds_nothing_back() {
+    let (ctx, _) = machine("boot-guarded-before", &[], vec![Presence::On(9)], spoke(""));
+    super::super::guard_stops(&ctx).await;
+    let later = ctx.with_started(Arc::new(plugged_in(2_000))).by_itself();
+    assert!(super::super::left_stopped(&later).await.is_ok());
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_rehearsed_boot_stops_nothing_over_a_drive_that_is_away() {
     let (ctx, runner) = machine(

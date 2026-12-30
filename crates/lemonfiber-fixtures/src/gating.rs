@@ -5,13 +5,14 @@
 //! and answers the refusals and lapses a test gives it.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use async_trait::async_trait;
 use lemonfiber_ports::digest::sha256;
 use lemonfiber_ports::service::{
-    Admitted, Declined, Declining, Failure, GateEntry, GateRecord, Gated, Gating, Invitations,
-    KeyHeld, Lapsed,
+    ActedOn, Admitted, Claiming, Claims, Declined, Declining, Failure, GateEntry, GateRecord,
+    Gated, Gating, Invitations, KeyHeld, Lapsed, LockedOuts,
 };
 
 /// What the request gate's refusals name it as.
@@ -45,6 +46,28 @@ fn refusal(
     Ok(())
 }
 
+/// What `service` answers once it took what it was handed: nothing, the once it is cut off.
+fn answered(service: &str, cut_off: &AtomicBool) -> Result<(), Failure> {
+    if cut_off.swap(false, Ordering::Relaxed) {
+        return Err(Failure::Refused {
+            service: service.to_owned(),
+            detail: "it took the call and gave no whole answer".to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// What `service` answers once it was cut off for good, where it was: nothing.
+fn vanished(service: &str, gone: &AtomicBool, cut_off: &AtomicBool) -> Result<(), Failure> {
+    if gone.load(Ordering::Relaxed) && !cut_off.load(Ordering::Relaxed) {
+        return Err(Failure::Refused {
+            service: service.to_owned(),
+            detail: "it is gone".to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// The request gate, as its plugin answers `request.gate`.
 #[derive(Default)]
 pub struct Gate {
@@ -56,6 +79,10 @@ pub struct Gate {
     record: Vec<GateEntry>,
     /// The operations it refuses.
     refused: BTreeSet<&'static str>,
+    /// Whether the next key it takes is taken and never answered.
+    cut_off: AtomicBool,
+    /// Whether it answers nothing once it was cut off.
+    gone: AtomicBool,
 }
 
 impl Gate {
@@ -86,6 +113,21 @@ impl Gate {
     #[must_use]
     pub fn refusing(mut self, operations: &[&'static str]) -> Self {
         self.refused.extend(operations);
+        self
+    }
+
+    /// The same gate, gone for good as it takes the next routes: it never says so, and
+    /// answers nothing after it.
+    #[must_use]
+    pub fn gone(self) -> Self {
+        self.gone.store(true, Ordering::Relaxed);
+        self.cut_off()
+    }
+
+    /// The same gate, cut off once: it takes the next routes and never says so.
+    #[must_use]
+    pub fn cut_off(self) -> Self {
+        self.cut_off.store(true, Ordering::Relaxed);
         self
     }
 
@@ -124,12 +166,14 @@ impl Gate {
 impl Gating for Gate {
     async fn admit(&self, routes: &[Gated]) -> Result<(), Failure> {
         refusal(GATE, &self.refused, "admit")?;
+        vanished(GATE, &self.gone, &self.cut_off)?;
         write(&self.routes, routes.to_vec());
-        Ok(())
+        answered(GATE, &self.cut_off)
     }
 
     async fn admitted(&self) -> Result<Vec<Admitted>, Failure> {
         refusal(GATE, &self.refused, "admitted")?;
+        vanished(GATE, &self.gone, &self.cut_off)?;
         Ok(self
             .fixed
             .clone()
@@ -160,6 +204,8 @@ impl Gating for Gate {
 pub struct Decline {
     /// The key it was handed and the certificates it accepts, the key itself.
     key: Mutex<Option<(String, Vec<String>)>>,
+    /// The media server it was last told it acts on.
+    server: Mutex<Option<ActedOn>>,
     /// The key it answers it holds whatever it is handed, where a test fixes that.
     fixed: Option<String>,
     /// The invitations it was last handed.
@@ -170,10 +216,20 @@ pub struct Decline {
     refusals: Vec<Declined>,
     /// The invitations it took back, or looked at and left, as their windows closed.
     lapses: Vec<Lapsed>,
-    /// Where it serves the page an invitation is declined on.
+    /// What it answers a claim with.
+    claiming: Option<Claiming>,
+    /// The claims it recorded.
+    claims: Claims,
+    /// The accounts the media server locked.
+    locks: LockedOuts,
+    /// Where it serves the page an invitation is answered on.
     page: String,
     /// The operations it refuses.
     refused: BTreeSet<&'static str>,
+    /// Whether the next key it takes is taken and never answered.
+    cut_off: AtomicBool,
+    /// Whether it answers nothing once it was cut off.
+    gone: AtomicBool,
 }
 
 impl Decline {
@@ -224,6 +280,21 @@ impl Decline {
         self
     }
 
+    /// The same service, answering every claim with `claiming` and `claims` as those made.
+    #[must_use]
+    pub fn claiming(mut self, claiming: Claiming, claims: Claims) -> Self {
+        self.claiming = Some(claiming);
+        self.claims = claims;
+        self
+    }
+
+    /// The same service, answering that the media server locked `locks`.
+    #[must_use]
+    pub fn locking(mut self, locks: LockedOuts) -> Self {
+        self.locks = locks;
+        self
+    }
+
     /// The same service, serving its page at `page`.
     #[must_use]
     pub fn paging(mut self, page: &str) -> Self {
@@ -235,6 +306,21 @@ impl Decline {
     #[must_use]
     pub fn refusing(mut self, operations: &[&'static str]) -> Self {
         self.refused.extend(operations);
+        self
+    }
+
+    /// The same service, gone for good as it takes the next key: it never says so, and
+    /// answers nothing after it.
+    #[must_use]
+    pub fn gone(self) -> Self {
+        self.gone.store(true, Ordering::Relaxed);
+        self.cut_off()
+    }
+
+    /// The same service, cut off once: it takes the next key and never says so.
+    #[must_use]
+    pub fn cut_off(self) -> Self {
+        self.cut_off.store(true, Ordering::Relaxed);
         self
     }
 
@@ -269,17 +355,26 @@ fn handed(service: &Decline, invitations: &Invitations) -> Result<(), Failure> {
 
 #[async_trait]
 impl Declining for Decline {
-    async fn hold(&self, key: &str, pins: &[String]) -> Result<(), Failure> {
+    async fn hold(
+        &self,
+        key: &str,
+        pins: &[String],
+        server: Option<ActedOn>,
+    ) -> Result<(), Failure> {
         refusal(DECLINE, &self.refused, "hold")?;
+        vanished(DECLINE, &self.gone, &self.cut_off)?;
         write(&self.key, Some((key.to_owned(), pins.to_vec())));
-        Ok(())
+        write(&self.server, server.or_else(|| read(&self.server)));
+        answered(DECLINE, &self.cut_off)
     }
 
     async fn held(&self) -> Result<Option<KeyHeld>, Failure> {
         refusal(DECLINE, &self.refused, "held")?;
+        vanished(DECLINE, &self.gone, &self.cut_off)?;
         Ok(read(&self.key).map(|(key, pins)| KeyHeld {
             key: sha256(self.fixed.as_deref().unwrap_or(&key)),
             pins,
+            server: read(&self.server),
         }))
     }
 
@@ -297,8 +392,26 @@ impl Declining for Decline {
         Ok(self.lapses.clone())
     }
 
+    async fn claim(&self, _: &str, _: &str) -> Result<Claiming, Failure> {
+        refusal(DECLINE, &self.refused, "claim")?;
+        Ok(self.claiming.unwrap_or(Claiming::NotOpen))
+    }
+
+    async fn claims(&self) -> Result<Claims, Failure> {
+        refusal(DECLINE, &self.refused, "claims")?;
+        Ok(self.claims.clone())
+    }
+
+    async fn locks(&self) -> Result<LockedOuts, Failure> {
+        refusal(DECLINE, &self.refused, "locks")?;
+        Ok(self.locks.clone())
+    }
+
     async fn page(&self) -> Result<String, Failure> {
         refusal(DECLINE, &self.refused, "page")?;
         Ok(self.page.clone())
     }
 }
+
+#[cfg(test)]
+mod tests;

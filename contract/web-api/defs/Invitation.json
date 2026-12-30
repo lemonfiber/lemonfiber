@@ -25,13 +25,28 @@
         "null"
       ]
     },
-    "decline": {
-      "description": "Where they can decline it instead, where the stack runs the decline service.\n\nA page on the household's own network that refuses this invitation and nothing\nelse, and switches the account made for it off. Its token is in this address\nalone: offering the same person again mints a new one, and the old address stops\ndeclining anything. Absent on a rehearsal, for somebody already in the household,\nand where the stack runs no decline service.",
+    "code": {
+      "description": "The one-time code, answered only to the act that asked for one.",
       "type": [
         "string",
         "null"
       ],
       "x-lemonfiber-secret": true
+    },
+    "decline": {
+      "description": "Where they can decline it instead, where the stack runs the decline service.\n\nA page on the household's own network that refuses this invitation and nothing\nelse, and switches the account made for it off. Its token is in this address\nalone: offering the same person again mints a new one, and the old address stops\ndeclining anything. Absent on a rehearsal, for somebody already in the household,\nand where the stack runs no decline service.\nThe page behind `link` declines it too, and takes the place of this.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-lemonfiber-secret": true
+    },
+    "encrypted": {
+      "description": "Whether what is typed on the link's page is encrypted on its way. Absent where there\nis no link.",
+      "type": [
+        "boolean",
+        "null"
+      ]
     },
     "hours": {
       "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
@@ -46,6 +61,25 @@
       ],
       "x-lemonfiber-secret": true
     },
+    "link": {
+      "description": "The personal link: a page where they choose their password or decline. Whoever holds\nit can. Absent on a rehearsal, and for somebody already in the household.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-lemonfiber-secret": true
+    },
+    "link_until": {
+      "description": "When the link stops being good. Absent where there is none.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "linked": {
       "description": "Whether the request service knows about the household yet.\n\nSeparate from `standing`, which is about the media-server account alone. The\ntwo can disagree — an account made while the request service was unreachable\nis `Made` and `NotYet` — and that disagreement is the state this reports.",
       "$ref": "Linked.json"
@@ -57,6 +91,13 @@
     "rehearsed": {
       "description": "Whether the account was made, or only described.\n\nA rehearsal can say the whole answer without writing any of it — the name is\nthe one asked for, the address is the stack's, and what has run out has just\nbeen read — so the only thing separating it from the real run is this.",
       "type": "boolean"
+    },
+    "signed_out": {
+      "description": "After a reset, where the person was signed out and where not. Empty otherwise.",
+      "type": "array",
+      "items": {
+        "$ref": "ResetSignedOut.json"
+      }
     },
     "standing": {
       "description": "What was found where this was going.",
@@ -76,6 +117,10 @@
         "null"
       ]
     },
+    "with_code": {
+      "description": "Whether a one-time code was asked for.",
+      "type": "boolean"
+    },
     "withdrawn": {
       "description": "Invitations nobody claimed in time, removed on the way past.\n\nReported rather than done quietly: an operator who invited somebody last\nweek and hears nothing would otherwise have no way to learn the account is\ngone. On a rehearsal these are the ones that *would* be removed.",
       "type": "array",
@@ -92,6 +137,8 @@
     "suspended",
     "rehearsed",
     "standing",
-    "linked"
+    "linked",
+    "with_code",
+    "signed_out"
   ]
 }

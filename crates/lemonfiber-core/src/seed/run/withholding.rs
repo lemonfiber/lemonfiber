@@ -259,11 +259,33 @@ pub(crate) fn declared(
 ///
 /// Where the stack or the record of what is installed cannot be read.
 fn read(ctx: &crate::app::Ctx) -> Result<ActedOn, Box<crate::error::Problem>> {
+    over(ctx, &crate::app::plugins::read(ctx)?)
+}
+
+/// What a pass acts on, as the stack reads now, were `register` the record of what is
+/// installed.
+///
+/// # Errors
+///
+/// Where the stack cannot be read.
+fn over(
+    ctx: &crate::app::Ctx,
+    register: &crate::plugin::Register,
+) -> Result<ActedOn, Box<crate::error::Problem>> {
     let manifest = declared(ctx)?;
-    let register = crate::app::plugins::read(ctx)?;
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    Ok(acted_on(ctx, manifest, &register, project.as_deref()))
+    Ok(acted_on(ctx, manifest, register, project.as_deref()))
+}
+
+/// [`watched`], were `register` the record of what is installed.
+pub(crate) fn watched_over(
+    ctx: &crate::app::Ctx,
+    register: &crate::plugin::Register,
+) -> Option<(Watched, crate::wiring::Fillers)> {
+    over(ctx, register)
+        .ok()
+        .map(|acted| (acted.watched, acted.fillers))
 }
 
 /// The stack's services and what is installed here, each less what the operator declared

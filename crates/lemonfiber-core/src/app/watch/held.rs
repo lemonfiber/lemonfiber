@@ -1,7 +1,7 @@
 //! What a watch goes by: the settings as last read, and what its forms hold under them.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,8 +29,8 @@ const CONTAINER: Duration = Duration::from_secs(60);
 /// What stops a container.
 const STOP: &str = "stop";
 
-/// Where Docker Desktop puts this machine's own paths.
-const DESKTOP: &str = "/host_mnt";
+/// Where Docker Desktop may say this machine's own paths are, inside the machine it runs.
+const DESKTOP: [&str; 2] = ["/host_mnt", "/run/desktop/mnt/host"];
 
 /// One reading of the settings, with the services the forms come to under it.
 struct Reading {
@@ -64,7 +64,7 @@ impl<'a> Held<'a> {
     /// answer in time.
     pub(super) async fn of(run: &'a Ctx, told: &'a [String]) -> Self {
         let wakes = Wakes::of(run, GUARD).await;
-        let held = Arc::new(run.clone());
+        let held = Arc::new(run.clone().by_itself());
         let (ctx, named) = (Arc::clone(&held), told.to_vec());
         let at = Handle::current();
         let reaching = tokio::task::spawn_blocking(move || at.block_on(over(ctx, &named)));
@@ -128,6 +128,9 @@ impl<'a> Held<'a> {
     pub(super) async fn stop(&mut self, lost: &Path) -> Halt {
         let readable = self.read().await;
         let before = running(self.ctx()).await;
+        if before.as_ref().is_none_or(|ran| !ran.is_empty()) {
+            recording::guarded(self.ctx()).await;
+        }
         let down = readable && self.brought_down().await;
         let after = if down {
             running(self.ctx()).await
@@ -265,7 +268,7 @@ pub(super) async fn used(ctx: &Ctx, root: &Path) -> bool {
 }
 
 async fn read(run: &Ctx, told: &[String]) -> Result<Reading, Box<Problem>> {
-    Ok(over(run.as_it_stands(true).await?, told).await)
+    Ok(over(run.at_a_wake().await?, told).await)
 }
 
 /// What a guard told `told` goes by under `ctx`.
@@ -294,11 +297,33 @@ const fn runs(container: &Container) -> bool {
     )
 }
 
+/// Whether `container` mounts something on `root`, named as this machine does or as Docker
+/// Desktop does.
 pub(super) fn lies_on(container: &Container, root: &Path) -> bool {
+    let named = [Some(root.to_path_buf()), on_a_drive(root)];
     container.mounts.iter().any(|mount| {
         let source = &mount.source;
-        let here = source.strip_prefix(DESKTOP);
-        source.starts_with(root)
-            || here.is_ok_and(|rest| Path::new("/").join(rest).starts_with(root))
+        let inside = DESKTOP
+            .iter()
+            .filter_map(|desktop| source.strip_prefix(desktop).ok())
+            .map(|rest| Path::new("/").join(rest));
+        std::iter::once(source.clone())
+            .chain(inside)
+            .any(|source| named.iter().flatten().any(|root| source.starts_with(root)))
+    })
+}
+
+/// `root` on a lettered drive, as `D:\Media`, the way Docker Desktop names it beneath its own
+/// mount of this machine, as `/d/Media`; nothing where it is on none.
+fn on_a_drive(root: &Path) -> Option<PathBuf> {
+    let named = root.to_str()?;
+    let (letter, rest) = named.split_once(':')?;
+    let lettered = letter.len() == 1 && letter.chars().all(|one| one.is_ascii_alphabetic());
+    lettered.then(|| {
+        PathBuf::from(format!(
+            "/{}{}",
+            letter.to_ascii_lowercase(),
+            rest.replace('\\', "/")
+        ))
     })
 }

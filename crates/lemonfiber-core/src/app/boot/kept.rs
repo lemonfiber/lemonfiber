@@ -35,6 +35,10 @@ pub(super) struct Acted {
     /// since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     declined: Option<Declined>,
+    /// The restart at which the guard stopped what ran over a data location that was gone,
+    /// where nobody started anything since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    guarded: Option<u64>,
 }
 
 /// Why a run started nothing, against the restart it came after.
@@ -62,6 +66,28 @@ pub(super) async fn acted(ctx: &Ctx) {
     }
     let at = ctx.started.at().await;
     kept(ctx, |record| record.at = at);
+}
+
+/// Write down at which restart the guard stopped what ran over a data location that was gone;
+/// nothing where this machine does not say when it started.
+pub(super) async fn guarded(ctx: &Ctx) {
+    let at = ctx.started.at().await;
+    kept(ctx, |record| record.guarded = at);
+}
+
+/// Whether the guard stopped the stack at this restart and nobody started it since.
+pub(super) async fn was_left_stopped(ctx: &Ctx) -> bool {
+    let Some(at) = held(ctx).guarded else {
+        return false;
+    };
+    ctx.started.at().await == Some(at)
+}
+
+/// Forget that the guard stopped the stack, since somebody starts it now.
+pub(super) fn taken_up(ctx: &Ctx) {
+    if held(ctx).guarded.is_some() {
+        kept(ctx, |record| record.guarded = None);
+    }
 }
 
 /// Keep what a run that reached the stack came to: `report` where the start answered one,

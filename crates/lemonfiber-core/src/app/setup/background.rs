@@ -53,8 +53,18 @@ fn asked(answers: &Answers, what: Hostable) -> bool {
     answer.unwrap_or(false)
 }
 
-/// Install `what`, and why it could not be, where it could not.
+/// Install `what`, and why it could not be, where it could not. One another installation put
+/// there is left as it is. This restart counts as dealt with before the start at boot is
+/// placed, which runs at once and then starts nothing.
 async fn installed(ctx: &Ctx, what: Hostable) -> Option<String> {
+    match standing_job(ctx, what).await {
+        Err(why) => return Some(why),
+        Ok(Some(job)) if !job.ours() => return job.elsewhere,
+        Ok(_) => {}
+    }
+    if what == Hostable::Boot {
+        crate::app::boot::dealt_with(ctx).await;
+    }
     let installing = Keeping::Install {
         what,
         forms: Vec::new(),
@@ -65,14 +75,10 @@ async fn installed(ctx: &Ctx, what: Hostable) -> Option<String> {
 
 /// Take `what` off where this installation put it there, and why it stayed, where it did.
 async fn taken_off(ctx: &Ctx, what: Hostable) -> Option<String> {
-    if !ctx.seams.hosting.manager().configurable() {
-        return None;
-    }
-    let jobs = match jobs::standing(ctx).await {
-        Ok(jobs) => jobs,
+    let job = match standing_job(ctx, what).await {
+        Ok(job) => job?,
         Err(why) => return Some(why),
     };
-    let job = jobs.into_iter().find(|job| job.name == what.name())?;
     if !job.ours() {
         return job.elsewhere;
     }
@@ -80,6 +86,20 @@ async fn taken_off(ctx: &Ctx, what: Hostable) -> Option<String> {
         .await
         .err()?;
     Some(because(&refused))
+}
+
+/// The job that stands under the name of `what`, whichever installation put it there; none
+/// where this machine has no service manager to hold one.
+///
+/// # Errors
+///
+/// Why this machine does not say which jobs stand.
+async fn standing_job(ctx: &Ctx, what: Hostable) -> Result<Option<jobs::Job>, String> {
+    if !ctx.seams.hosting.manager().configurable() {
+        return Ok(None);
+    }
+    let jobs = jobs::standing(ctx).await?;
+    Ok(jobs.into_iter().find(|job| job.name == what.name()))
 }
 
 /// A refusal in one line: what happened, and the machine's own words where it gave any.

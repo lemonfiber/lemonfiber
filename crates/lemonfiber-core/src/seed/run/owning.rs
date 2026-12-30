@@ -30,6 +30,7 @@ use lemonfiber_contract::capabilities::owner::claim;
 
 use super::restarting::Restarting;
 use super::Ctx;
+use crate::app::engine::Containers;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
@@ -53,7 +54,7 @@ pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};
 pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
 pub(super) use unsure::said_unchecked;
-use unsure::{unchecked, unlapsed};
+use unsure::{stopped, unchecked, unlapsed};
 
 /// The field of the baseline that records lemonfiber claimed a part.
 pub(crate) const FIELD: &str = "claimed";
@@ -131,7 +132,8 @@ fn connection(name: &str) -> String {
 }
 
 /// Claim every part nobody holds, among the stack's services and `installed`'s, and say
-/// how each stands, and what its stops of the parts it could not claim came to.
+/// how each stands, and what its stops of the parts it could not claim came to. A part
+/// recorded as lemonfiber's that does not run is asked nothing.
 pub(super) async fn owned(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -141,9 +143,16 @@ pub(super) async fn owned(
     let at = ctx.stamp();
     let left = Left::default();
     let mut wirings = Vec::new();
-    for (claimable, asked) in parts(ctx, fillers).await {
-        let held =
-            ours(baseline, &claimable.part.id, claimable.speaker.installed_at) && !ctx.dry_run;
+    let running = Containers::read(ctx).await;
+    for claimable in claimables(fillers) {
+        let (part, claimed_at) = (&claimable.part.id, claimable.speaker.installed_at);
+        let recorded = ours(baseline, part, claimed_at);
+        if recorded && !running.unread() && !running.living().contains(part) {
+            wirings.push(stopped(&claimable.part.name));
+            continue;
+        }
+        let asked = asked(ctx, claimable.speaker).await;
+        let held = recorded && !ctx.dry_run;
         let (wiring, certain, _) = one(
             ctx,
             (fillers, installed),

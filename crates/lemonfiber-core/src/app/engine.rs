@@ -403,6 +403,7 @@ async fn worked(
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    report.watched = crate::seed::run::lost(installed.watched, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -487,7 +488,7 @@ async fn worked(
     // that failed is not waited on, and still says where what it addressed stands.
     if starts(action) {
         if output.succeeded() {
-            grounded::mounted::kept(ctx).await;
+            grounded::came_up(ctx).await?;
             settled_into(ctx, &manifest, &mut report, (action, &addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report, &addressed).await;

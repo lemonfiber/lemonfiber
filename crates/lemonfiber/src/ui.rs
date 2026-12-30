@@ -497,6 +497,7 @@ fn unrecorded(why: Option<&str>) -> Vec<String> {
 /// Close the live streams whose passes lapsed unrenewed, every
 /// [`lemonfiber_core::screening::UNTUNED_EVERY`] for as long as this surface serves.
 async fn untuning(ctx: Arc<Ctx>) {
+    let ctx = Ctx::clone(&ctx).by_itself();
     loop {
         tokio::time::sleep(lemonfiber_core::screening::UNTUNED_EVERY).await;
         drop(dispatch(Command::Surface(Surfacing::Untune), &ctx).await);

@@ -54,7 +54,7 @@ const ELSEWHERE: &str = "sha256:000000000000000000000000000000000000000000000000
 
 /// Each guard's plugin answering as its proofs ask, its account of itself listing a
 /// release at the digest its image is pinned by where `at_its_pin` and at another where
-/// not, and every contract call refused without its key.
+/// not, every contract call refused without its key, and the gate holding no route yet.
 fn answering(at_its_pin: bool) -> Arc<Fake> {
     saying(at_its_pin, "")
 }
@@ -62,6 +62,17 @@ fn answering(at_its_pin: bool) -> Arc<Fake> {
 /// Each guard's plugin answering as [`answering`] does, its account of itself naming
 /// its contract with `written` after the major.
 fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
+    let gate = Arc::new(guards::Gate::default());
+    holding(&gate, Vec::new(), (at_its_pin, written))
+}
+
+/// Each guard's plugin answering as [`saying`] says, `request.gate` answered from `held` and
+/// each path of `others` as it says.
+fn holding(
+    held: &Arc<guards::Gate>,
+    others: Vec<(&'static str, Answer)>,
+    (at_its_pin, written): (bool, &str),
+) -> Arc<Fake> {
     let (gate, decline) = (guards::GATE.contract(), guards::DECLINE.contract());
     let spoken = |capability: &str, major: u32| {
         format!(
@@ -69,7 +80,7 @@ fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
             lemonfiber_contract::spoken(capability, major)
         )
     };
-    Fake::by_path(vec![
+    let own = vec![
         (
             asked_about(gate),
             about(
@@ -88,7 +99,9 @@ fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
         ),
         ("/health", Answer::reply(200, r#"{"key":null}"#)),
         ("/lemonfiber/", Answer::reply(401, "")),
-    ])
+    ];
+    let beside = Fake::by_path(others.into_iter().chain(own).collect());
+    guards::Serving::beside(beside).gate(held).transport()
 }
 
 /// A machine running both guards as the stack's own services, which this build moves
@@ -142,6 +155,7 @@ fn both_moved() -> Vec<Moved> {
             taken: true,
             why: None,
             unsettled: Vec::new(),
+            watched: None,
         })
         .collect()
 }
@@ -726,3 +740,4 @@ async fn an_up_moves_the_guards_once_and_its_rehearsal_takes_none() {
 }
 
 mod behind;
+mod routed;

@@ -33,6 +33,16 @@ pub(super) async fn recorded(ctx: &Ctx, by: &'static str, services: &[String]) {
     .await;
 }
 
+/// Write down that the guard stops what runs over a data location that is gone, before it does,
+/// so nothing by itself starts it again at this restart of the machine.
+pub(super) async fn guarded(ctx: &Ctx) {
+    let stopping = ctx.clone();
+    in_time(ctx, async move {
+        crate::app::boot::guard_stops(&stopping).await;
+    })
+    .await;
+}
+
 /// Write down in the journal what `by` did to `services`, each as `kind` has it, as
 /// [`recorded`] does.
 pub(super) async fn noted(

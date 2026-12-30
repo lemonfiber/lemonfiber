@@ -104,10 +104,14 @@ pub(crate) async fn unlooked(ctx: &Ctx) -> Option<&'static str> {
 
 mod drive;
 mod kept;
+mod reaching;
 mod telling;
 
-use drive::{over_a_missing_drive, WROTE_ELSEWHERE};
+pub(crate) use drive::{guard_stops, left_stopped};
+use drive::{over_a_missing_drive, Drive, WROTE_ELSEWHERE};
 pub(crate) use kept::booted;
+pub(super) use reaching::engine_in_time;
+use reaching::reachable;
 pub(crate) use telling::reported;
 
 /// Bring back what this machine was running, if anything should come back at all.
@@ -121,6 +125,12 @@ pub(crate) use telling::reported;
 /// it, and the report says which.
 pub(crate) async fn at_boot(ctx: &Ctx) -> Result<LifecycleReport, Box<Problem>> {
     waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN).await
+}
+
+/// Count this restart as dealt with, so a start at boot placed now starts nothing before the
+/// next one.
+pub(crate) async fn dealt_with(ctx: &Ctx) {
+    kept::acted(ctx).await;
 }
 
 /// `report` less what its start left unsettled, which the run at boot keeps with what it came
@@ -141,12 +151,16 @@ async fn waited(
     tries: u32,
     between: Duration,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    if let Some(missing) = over_a_missing_drive(ctx, (looks, again)).await {
-        raised(ctx, &missing.summary, WROTE_ELSEWHERE);
-        kept::acted(ctx).await;
-        let said = Some(missing.summary.as_str());
-        kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
-        return Err(missing);
+    match over_a_missing_drive(ctx, (looks, again)).await {
+        Drive::Settled => {}
+        Drive::Unasked => return Ok(engine_never_came(ctx).await),
+        Drive::Missing(missing) => {
+            raised(ctx, &missing.summary, WROTE_ELSEWHERE);
+            kept::acted(ctx).await;
+            let said = Some(missing.summary.as_str());
+            kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
+            return Err(missing);
+        }
     }
     if already(ctx).await {
         return Ok(nothing_started(ALREADY_DONE));
@@ -164,9 +178,7 @@ async fn waited(
     // down as acted on here: an engine that never came up is a boot worth trying
     // again, and the operator running anything at all is when it gets tried.
     if !reachable(ctx, looks, again).await {
-        raised(ctx, ENGINE_NEVER_CAME, NOTHING_CAME_BACK);
-        kept::declined(ctx, ENGINE_NEVER_CAME).await;
-        return Ok(nothing_started(ENGINE_NEVER_CAME));
+        return Ok(engine_never_came(ctx).await);
     }
 
     let outcome = tried(ctx, &forms, tries, between).await;
@@ -197,6 +209,13 @@ async fn waited(
             Ok(kept_apart(outcome))
         }
     }
+}
+
+/// The report of a run whose engine never turned up, once that is raised and kept.
+async fn engine_never_came(ctx: &Ctx) -> LifecycleReport {
+    raised(ctx, ENGINE_NEVER_CAME, NOTHING_CAME_BACK);
+    kept::declined(ctx, ENGINE_NEVER_CAME).await;
+    nothing_started(ENGINE_NEVER_CAME)
 }
 
 /// What to say where the engine never turned up.
@@ -261,32 +280,6 @@ async fn on_battery(ctx: &Ctx) -> bool {
     !ctx.settings.autostart_on_battery && matches!(ctx.power.source().await, Some(Power::Battery))
 }
 
-/// Wait until the container engine answers, or give up.
-///
-/// Asked through the ordinary listing rather than through a probe of its own: what
-/// this needs to know is whether the thing every later step talks to is talking, and
-/// a second way of asking would be a second answer to disagree with.
-pub(super) async fn engine_in_time(ctx: &Ctx) -> bool {
-    reachable(ctx, LOOKS, AGAIN).await
-}
-
-/// [`engine_in_time`], with its waiting spelled out.
-async fn reachable(ctx: &Ctx, looks: u32, again: Duration) -> bool {
-    if ctx.seams.engine.list(&ctx.settings.project).await.is_ok() {
-        return true;
-    }
-    ctx.narrator
-        .say("waiting for the container engine to start")
-        .await;
-    for _ in 0..looks {
-        tokio::time::sleep(again).await;
-        if ctx.seams.engine.list(&ctx.settings.project).await.is_ok() {
-            return true;
-        }
-    }
-    false
-}
-
 /// Start the forms, trying again while there is budget left.
 ///
 /// The ordinary start, run again rather than a start with a retry built into it: what
@@ -317,7 +310,7 @@ async fn tried(
         .map_or(Action::Up, |(started, _)| Action::Start(started.clone()));
     let mut outcome = super::engine::booted(ctx, forms, &action).await;
     for attempt in 1..tries {
-        if outcome.as_ref().is_ok_and(came_up) {
+        if outcome.as_ref().is_ok_and(came_up) || kept::was_left_stopped(ctx).await {
             break;
         }
         ctx.narrator

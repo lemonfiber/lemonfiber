@@ -15,6 +15,7 @@ use crate::listener::Drawing;
 mod again;
 mod aggregators;
 mod applications;
+mod arriving;
 mod automating;
 mod baseline;
 mod clients;
@@ -44,6 +45,7 @@ pub(crate) mod gate;
 mod keys;
 mod managing;
 mod minted;
+mod outside;
 pub(crate) mod owning;
 pub(crate) mod provider;
 mod published;
@@ -91,7 +93,10 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
+pub(crate) use following::{
+    aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
+    rewatched, Followed,
+};
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
@@ -105,11 +110,11 @@ pub(crate) use subtitles::television_at;
 pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
-pub(crate) use watching::{remonitored, unwatching};
+pub(crate) use watching::{joined, losing, remonitored, surplus_said, unwatching};
 use withholding::{acted_on, ActedOn};
 pub(crate) use withholding::{
     declared, filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
-    unmanaged_here, watched, Watched,
+    unmanaged_here, watched, watched_over, Watched,
 };
 
 /// Wire the stack, and try each connection the pass found not answering again after the
@@ -297,6 +302,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
+    wirings.extend(outside::kept(ctx));
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the
@@ -344,6 +350,7 @@ async fn seed_requests(
     taken_back::note_held(ctx, services, fillers, baseline).await;
     let mut wirings = seed_fulfilment_targets(ctx, services, fillers).await;
     wirings.extend(taken_back::seed_taken_back(ctx, services, fillers, baseline).await);
+    wirings.extend(arriving::seed_arrivals(ctx, fillers).await);
     wirings
 }
 

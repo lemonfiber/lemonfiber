@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{starts_again, Over};
+use super::{starts_again, Ended, Over};
 use crate::app::watch::{recording, supervise, ALREADY_GONE};
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -236,19 +236,93 @@ async fn a_drive_that_falls_silent_stops_and_restarts_nothing() {
     assert!(told(&machine.runner).is_empty());
 }
 
-/// An engine that does not say what runs leaves nothing to stop or restart.
+/// An engine that does not answer is waited for, however long it takes, and what it then runs
+/// over the missing drive is stopped.
 #[tokio::test(start_paused = true)]
-async fn an_engine_that_does_not_answer_is_waited_for_and_leaves_nothing_done() {
+async fn an_engine_that_answers_late_has_what_it_brought_back_stopped() {
+    let mut machine = machine("over-engine-late", &[], spoke(""), None);
+    machine.ctx.seams.engine = Arc::new(
+        Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+            .mounting(&MOUNTS)
+            .waking_after(400),
+    );
+    let began = tokio::time::Instant::now();
+
+    let report = guarding(&machine.ctx, &Drive::playing(Vec::new())).await;
+
+    assert!(
+        began.elapsed() >= Duration::from_secs(600),
+        "{:?}",
+        began.elapsed()
+    );
+    assert!(report.is_ok_and(|one| one.services == ["jellyfin"]));
+}
+
+/// An engine that never answers leaves nothing done, and the guard goes on waiting.
+#[tokio::test(start_paused = true)]
+async fn an_engine_that_never_answers_leaves_nothing_done() {
     let mut machine = machine("over-engineless", &[], spoke(""), None);
     machine.ctx.seams.engine = Arc::new(Reporting::absent());
-    let refused = guarding(&machine.ctx, &Drive::playing(Vec::new()))
-        .await
-        .err();
-    assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
+
+    let drive = Drive::playing(Vec::new());
+    let guarding = guarding(&machine.ctx, &drive);
+    let ended = tokio::time::timeout(Duration::from_secs(3_600), guarding).await;
+    assert!(ended.is_err(), "it goes on waiting");
 
     Over::services(&machine.ctx, Path::new("/data"), None, recording::WATCH)
         .restart()
         .await;
+    assert!(told(&machine.runner).is_empty());
+}
+
+/// What `stop` over `/data` comes to where the drive answers `looks` in turn.
+async fn stopping(machine: &Machine, looks: Vec<Presence>) -> Ended {
+    let mine = Some(vec!["jellyfin".to_owned()]);
+    Over::services(&machine.ctx, Path::new("/data"), mine, recording::WATCH)
+        .stop(&Drive::settling(looks), Duration::from_secs(2))
+        .await
+}
+
+/// A drive that is back right before the stop has what ran over it restarted, and nothing is
+/// stopped.
+#[tokio::test(start_paused = true)]
+async fn a_drive_that_is_back_before_the_stop_means_a_restart() {
+    let machine = machine("over-back", &["jellyfin"], spoke(""), None);
+
+    let ended = stopping(&machine, vec![Presence::On(9)]).await;
+
+    assert!(matches!(ended, Ended::Back(9)));
+    assert_eq!(told(&machine.runner), ["docker restart id-jellyfin"]);
+}
+
+/// One that is back before the second pass has nothing more stopped, and what was stopped is
+/// said.
+#[tokio::test(start_paused = true)]
+async fn a_drive_that_is_back_between_two_passes_is_not_stopped_over_again() {
+    let machine = machine("over-between", &["jellyfin"], spoke(""), None);
+
+    let ended = stopping(&machine, vec![Presence::Gone, Presence::On(9)]).await;
+
+    assert!(matches!(ended, Ended::Stopped(halt) if halt.services == ["jellyfin"]));
+    let stops = told(&machine.runner);
+    assert_eq!(
+        stops
+            .iter()
+            .filter(|one| *one == "docker stop id-jellyfin")
+            .count(),
+        1,
+        "{stops:?}"
+    );
+}
+
+/// One that stops answering right before the stop has nothing stopped over it.
+#[tokio::test(start_paused = true)]
+async fn a_drive_that_says_nothing_before_the_stop_has_nothing_stopped() {
+    let machine = machine("over-unsaid", &["jellyfin"], spoke(""), None);
+
+    let ended = stopping(&machine, vec![Presence::Unknown]).await;
+
+    assert!(matches!(ended, Ended::Quiet));
     assert!(told(&machine.runner).is_empty());
 }
 

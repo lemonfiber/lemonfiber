@@ -128,3 +128,164 @@ jobs:
         if: failure()
         timeout-minutes: 8
         run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines || true
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: enable windows longpaths, and check files out as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy, on every target of every crate the binary is built from
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
+      - name: Tests, on the platform crate and the engine's transport
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
+      - name: The system disk and a resolved path are read
+        run: cargo test -p lemonfiber-adapters --lib --locked the_system_disk_and_a_resolved_path
+  uncured:
+    needs: generated
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Each cure taken out
+        run: |
+          python3 - <<'PY'
+          import os
+          root = "crates/lemonfiber-core/src/"
+          for path, cure, without in [
+              ('autostart.rs', 'if self.last_run.is_none() {\n            return Err(Held::NeverStarted);', 'if false {\n            return Err(Held::NeverStarted);'),
+              ('app/setup/background.rs', 'crate::app::boot::dealt_with(ctx).await;', 'if false { crate::app::boot::dealt_with(ctx).await; }'),
+              ('app/setup/background.rs', 'Ok(Some(job)) if !job.ours() => return job.elsewhere,', 'Ok(Some(job)) if false && !job.ours() => return job.elsewhere,'),
+              ('app/engine/grounded.rs', '    if let Ok(Standing::Away(why)) = tokio::time::timeout(mounted::WITHIN, looking).await {\n        return', '    if let (true, Ok(Standing::Away(why))) = (false, tokio::time::timeout(mounted::WITHIN, looking).await) {\n        return'),
+              ('app/engine/grounded/mounted.rs', 'if before.lost(location, &point) {', 'if false && before.lost(location, &point) {'),
+              ('app/watch/over.rs', 'Some(Standing::On(volume)) => {\n                    self.restart().await;', 'Some(Standing::On(volume)) if false => {\n                    self.restart().await;'),
+              ('app/watch/over.rs', 'Some(Standing::Away(_)) => {}\n                Some(Standing::On(volume)) if false', 'Some(Standing::Away(_) | Standing::On(_)) if true => {}\n                Some(Standing::On(volume)) if false'),
+              ('app/watch/over.rs', '                Some(Standing::Unsaid) | None => {\n                    ended', '                _ => {\n                    ended'),
+              ('app/watch.rs', 'Turned::Away(why) if super::boot::engine_in_time(ctx).await => {', 'Turned::Away(why) if super::boot::engine_in_time(ctx).await || true => {'),
+              ('app/watch.rs', 'Ended::Quiet => {}\n                }', 'Ended::Quiet => return Err(Unbegun::Refused),\n                }'),
+              ('app/boot/drive.rs', 'const WAITS: u32 = 2;', 'const WAITS: u32 = 1;'),
+              ('app/boot/drive.rs', '        None => false,\n', '        None => return Drive::Settled,\n'),
+              ('app/boot/drive.rs', 'if !kept::was_left_stopped(ctx).await {', 'if true || !kept::was_left_stopped(ctx).await {'),
+              ('seed/run/owning.rs', 'if recorded && !running.unread()', 'if false && recorded && !running.unread()'),
+          ]:
+              text = open(root + path).read()
+              assert text.count(cure) == 1, (path, cure, text.count(cure))
+              open(root + path, "w").write(text.replace(cure, without))
+          PY
+          git diff
+      - name: Its tests fall
+        run: |
+          set -uo pipefail
+          RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --no-fail-fast -- a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing 2>&1 | tee told
+          for test in a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing; do
+            grep -E "^test .*$test \.\.\. FAILED" told || { echo "$test did not fall"; exit 1; }
+          done
+  placed:
+    needs: generated
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The binary, and the one without the cure
+        run: |
+          cargo build -p lemonfiber --locked
+          mkdir -p "$HOME/bin" && cp target/debug/lemonfiber "$HOME/bin/lemonfiber"
+          python3 - <<'PY'
+          for path, cure, without in [
+              ("autostart.rs", "if self.last_run.is_none() {\n            return Err(Held::NeverStarted);", "if false {\n            return Err(Held::NeverStarted);"),
+              ("app/setup/background.rs", "crate::app::boot::dealt_with(ctx).await;", "if false { crate::app::boot::dealt_with(ctx).await; }"),
+          ]:
+              at = "crates/lemonfiber-core/src/" + path
+              text = open(at).read()
+              assert text.count(cure) == 1, path
+              open(at, "w").write(text.replace(cure, without))
+          PY
+          cargo build -p lemonfiber --locked
+          cp target/debug/lemonfiber "$HOME/bin/uncured"
+      - name: systemd starts nothing where setup placed the job
+        if: runner.os == 'Linux'
+        run: |
+          set -uo pipefail
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          for _ in $(seq 30); do systemctl --user is-system-running && break; sleep 1; done
+          placed() {
+            local binary=$1 home=$HOME/$2
+            mkdir -p "$home/media"
+            export XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data
+            timeout 900 "$binary" setup --yes --json --protocols none --library docker --data-location "$home/media" \
+              --household false --notifications problems --autostart true > "$home/setup.out" 2>&1 &
+            local setup=$!
+            unit=
+            for _ in $(seq 300); do
+              unit=$(systemctl --user list-unit-files --no-legend 2>/dev/null | awk '/lemonfiber/ && /boot/ {print $1}' | head -1)
+              [ -n "$unit" ] && break
+              kill -0 "$setup" 2>/dev/null || break
+              sleep 1
+            done
+            [ -n "$unit" ] || { cat "$home/setup.out"; echo "no job was placed"; return 2; }
+            sleep 45
+            echo "== $2: $unit"
+            systemctl --user status "$unit" --no-pager -l || true
+            systemctl --user show "$unit" -p ActiveState -p ExecMainStartTimestamp -p ExecMainStatus
+            find "$home" -name 'boot*.log' -exec sh -c 'echo "-- $1"; cat "$1"' _ {} \;
+            state=$(systemctl --user show "$unit" -p ActiveState --value)
+            said=$(find "$home" -name 'boot*.log' -exec cat {} +)
+            kill "$setup" 2>/dev/null; wait "$setup" 2>/dev/null
+            systemctl --user stop "$unit"; systemctl --user disable "$unit"
+            docker ps -a --format '{{.Names}} {{.Image}}'
+          }
+          placed "$HOME/bin/lemonfiber" cured || exit 1
+          grep -q "has not restarted since" <<< "$said" || { echo "the job did not say it starts nothing"; exit 1; }
+          [ "$state" = inactive ] || { echo "the job goes on: $state"; exit 1; }
+          [ -z "$(docker ps -aq)" ] || { echo "something was started"; exit 1; }
+          placed "$HOME/bin/uncured" uncured || exit 1
+          if grep -qE "has not restarted since|nothing was ever started" <<< "$said"; then echo "the uncured one did not start"; exit 1; fi
+          [ "$state" != inactive ] || [ -n "$(docker ps -aq)" ] || { echo "the uncured one started nothing either"; exit 1; }
+      - name: launchd starts nothing where nothing was ever started
+        if: runner.os == 'macOS'
+        run: |
+          set -uo pipefail
+          for one in lemonfiber uncured; do
+            export HOME_WAS=$HOME
+            home=$RUNNER_TEMP/$one; mkdir -p "$home"
+            export XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data
+            "$HOME/bin/$one" hosting install boot; echo "exit $?"
+            sleep 30
+            launchctl print "gui/$(id -u)" | grep -i lemonfiber || true
+            logs=$(find "$HOME" "$home" -name 'boot*.log' 2>/dev/null)
+            echo "$logs"
+            said=$(cat $logs)
+            echo "== $one"; echo "$said"
+            "$HOME/bin/$one" hosting remove boot || true
+            if [ "$one" = lemonfiber ]; then
+              grep -q "nothing was ever started" <<< "$said" || { echo "the job did not say it starts nothing"; exit 1; }
+            else
+              if grep -q "nothing was ever started" <<< "$said"; then echo "the uncured one starts nothing either"; exit 1; fi
+            fi
+            [ -z "$logs" ] || rm -f $logs
+          done

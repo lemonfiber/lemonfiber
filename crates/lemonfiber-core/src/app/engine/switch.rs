@@ -98,6 +98,10 @@ async fn answered(
     }
     let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    if !ctx.dry_run {
+        let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
+        report.watched = crate::seed::run::joined(earlier, report.watched.take());
+    }
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
@@ -277,6 +281,8 @@ async fn moving(
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
     }
+
+    super::grounded::came_up(ctx).await?;
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.

@@ -62,13 +62,27 @@ fn what_comes_back_is_the_last_form_run_unless_one_is_pinned() {
 }
 
 #[test]
-fn a_machine_that_has_run_nothing_yet_asks_for_every_form() {
-    // Naming no form means the whole stack everywhere else in this product, and
-    // it has to mean the same here: an operator who answered yes during setup and
-    // then rebooted before ever running `up` is asking for their stack, not for
-    // nothing at all.
-    let returning = Returning::default().answering(true);
-    assert_eq!(returning.at_boot().ok(), Some([].as_slice()));
+fn a_machine_that_never_started_anything_has_nothing_to_bring_back() {
+    let mut returning = Returning::default().answering(true);
+    assert_eq!(returning.at_boot(), Err(Held::NeverStarted));
+    assert!(Held::NeverStarted
+        .said()
+        .contains("nothing was ever started"));
+
+    returning.pin(&["tv".to_owned()]);
+    assert_eq!(
+        returning.at_boot(),
+        Err(Held::NeverStarted),
+        "pinned or not"
+    );
+
+    returning.pin(&[]);
+    returning.started(&[]);
+    assert_eq!(
+        returning.at_boot().ok(),
+        Some([].as_slice()),
+        "a start that named none was of every form"
+    );
 }
 
 #[test]
@@ -121,8 +135,8 @@ fn the_answer_setup_wrote_before_any_of_this_existed_still_reads() {
         Some(Wanted::answered(true))
     );
     assert_eq!(
-        read.and_then(|read| read.at_boot().ok().map(<[String]>::len)),
-        Some(0)
+        read.map(|read| read.at_boot().map(<[String]>::len)),
+        Some(Err(Held::NeverStarted))
     );
 }
 

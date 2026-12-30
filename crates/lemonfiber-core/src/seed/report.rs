@@ -143,6 +143,20 @@ pub enum State {
         /// The command that grants it.
         cure: String,
     },
+    /// Left off by the service that would follow it.
+    LeftOff {
+        /// Why it stays off, as the service's adapter says it.
+        reason: String,
+    },
+    /// A part lemonfiber recorded as claimed that does not run, so nobody was asked who holds
+    /// it and its record stays as it is.
+    ///
+    /// Settled, because nobody reaches a part that is stopped: the start that brings it back
+    /// asks.
+    NotRunning {
+        /// What was not asked, and why.
+        reason: String,
+    },
     /// Prerequisite unavailable; a later run will complete it.
     Skipped {
         /// Why it could not be attempted.
@@ -190,6 +204,8 @@ impl State {
                 | Self::Observed { .. }
                 | Self::Unmatched { .. }
                 | Self::NotGranted { .. }
+                | Self::LeftOff { .. }
+                | Self::NotRunning { .. }
         )
     }
 }

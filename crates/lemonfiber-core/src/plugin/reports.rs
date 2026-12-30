@@ -331,6 +331,10 @@ pub struct Installs {
     /// act owed none, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to the act, its history with it,
+    /// or would lose on a reading, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
     /// Each of lemonfiber's own guards this run moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.
@@ -387,6 +391,29 @@ pub struct Nonconforming {
     /// When it answered so.
     #[serde(deserialize_with = "crate::instant::kept")]
     pub at: crate::instant::Instant,
+}
+
+impl Nonconforming {
+    /// What the plugin is asked nothing of, why and since when, and what lets it answer again.
+    #[must_use]
+    pub fn said(&self) -> String {
+        format!(
+            "{} is asked nothing over {}: on {} it answered {} outside that contract ({}). {} \
+             asks it again, and clears this where it answers as it should.",
+            self.plugin,
+            self.capability,
+            self.at.said(),
+            self.operation,
+            self.why,
+            prove_command(&self.plugin)
+        )
+    }
+}
+
+/// The command that proves `plugin` again.
+#[must_use]
+pub fn prove_command(plugin: &str) -> String {
+    format!("lemonfiber plugin prove {plugin}")
 }
 
 /// Whether one installed plugin's source can still be fetched.

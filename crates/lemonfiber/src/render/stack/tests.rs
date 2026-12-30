@@ -19,6 +19,7 @@ fn a_reset_names_every_change_it_would_revert() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     let text = reset(&report).text();
     assert!(text.contains("would revert these 2 change(s)"));
@@ -42,6 +43,7 @@ fn a_reset_names_every_change_it_would_revert() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert!(reset(&clean).text().contains("already lemonfiber's own"));
 }
@@ -512,6 +514,7 @@ fn a_status_report_leads_with_the_condition() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
     };
     let text = status(&report).text();
     assert!(text.starts_with("running, and something needs attention"));
@@ -590,6 +593,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
     };
     let text = status(&report).text();
 
@@ -627,6 +631,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
     };
     let text = status(&report).text();
 
@@ -653,6 +658,7 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
     };
 
     assert!(!status(&report).text().contains("does not declare"));
@@ -678,6 +684,7 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
         confirmed: true,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
 
     let text = reset(&report).text();
