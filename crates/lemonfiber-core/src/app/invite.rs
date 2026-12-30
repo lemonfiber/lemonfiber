@@ -372,9 +372,7 @@ async fn reaching(ctx: &Ctx, name: &str) -> Result<Reaching, Box<crate::error::P
         port,
         manifest,
     } = hosting(ctx, name).await?;
-    let Some(reachable) = household_address(ctx, port).await else {
-        return Err(Box::new(nowhere_to_send()));
-    };
+    let reachable = sendable(ctx, port).await?;
     Ok(Reaching {
         server,
         reachable,
@@ -445,6 +443,20 @@ pub(crate) async fn household_address(ctx: &Ctx, port: u16) -> Option<crate::doo
         ctx.environment,
         port,
     )
+}
+
+/// [`household_address`], for a message that is sent only where there is one.
+///
+/// # Errors
+///
+/// Where there is none.
+async fn sendable(
+    ctx: &Ctx,
+    port: u16,
+) -> Result<crate::door::Address, Box<crate::error::Problem>> {
+    household_address(ctx, port)
+        .await
+        .ok_or_else(|| Box::new(nowhere_to_send()))
 }
 
 #[cfg(test)]

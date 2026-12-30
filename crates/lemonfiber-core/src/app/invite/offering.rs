@@ -19,9 +19,17 @@ use super::standing::Held;
 ///
 /// Written into the record as it stands on disk. Offers no longer out are taken off it only
 /// where the household was read: a media server that did not answer has closed nothing. A
-/// record this program cannot read is not one it writes over, and nothing comes back.
-#[must_use]
-pub(super) fn begun(ctx: &Ctx, held: &Held, member: &Member) -> Option<Instant> {
+/// record this program cannot read is not one it writes over.
+///
+/// # Errors
+///
+/// What `refused` says of the account's name, where it cannot be written down.
+pub(super) fn begun(
+    ctx: &Ctx,
+    held: &Held,
+    member: &Member,
+    refused: fn(&str) -> Problem,
+) -> Result<Instant, Box<Problem>> {
     let now = ctx.stamp();
     let seen = held.household.as_ref().map(|household| Seen {
         household,
@@ -34,8 +42,8 @@ pub(super) fn begun(ctx: &Ctx, held: &Held, member: &Member) -> Option<Instant> 
         offers.making.remove(&member.name.to_lowercase());
         offers.insert(member.id.clone(), Offer::begun(now));
     })
-    .ok()
     .map(|()| now)
+    .map_err(|_| Box::new(refused(&member.name)))
 }
 
 /// Write down that the account of `member` is as it was offered, so the offer stands.

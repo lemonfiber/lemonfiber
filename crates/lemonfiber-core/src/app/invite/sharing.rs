@@ -29,8 +29,7 @@ pub(super) async fn shared(
     allowed: Option<&Allowed>,
 ) -> Result<Member, Box<Problem>> {
     if let Some(member) = already {
-        offering::begun(ctx, held, &member)
-            .ok_or_else(|| Box::new(refusals::would_not_renew(&member.name)))?;
+        offering::begun(ctx, held, &member, refusals::would_not_renew)?;
         if let Err(refusal) = offering::guarded(server, &member, allowed, false).await {
             offering::as_it_was(ctx, &member, held.offers.get(&member.id));
             return Err(refusal);
@@ -65,8 +64,7 @@ async fn readied(
     member: &Member,
     allowed: Option<&Allowed>,
 ) -> Result<(), Box<Problem>> {
-    offering::begun(ctx, held, member)
-        .ok_or_else(|| Box::new(offering::unrecorded(&member.name)))?;
+    offering::begun(ctx, held, member, offering::unrecorded)?;
     offering::guarded(server, member, allowed, true).await?;
     offering::settled(ctx, member)
 }

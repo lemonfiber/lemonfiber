@@ -147,15 +147,19 @@ fn open(account: &Member, said: &str) -> Problem {
 
 /// Said where what says who has a password cannot be read.
 fn unread(problem: &Problem) -> Verdict {
-    let remedy = problem.remedies.first().cloned();
-    let remedy = remedy.unwrap_or_else(|| Remedy::new("Look at the file it names"));
     unknown(
         &format!(
             "whether any account opens without a password is not known: {}",
             problem.summary
         ),
-        remedy,
+        what_to_do(problem),
     )
+}
+
+/// The first thing to do about `problem`, a record that cannot be read.
+pub(super) fn what_to_do(problem: &Problem) -> Remedy {
+    let first = problem.remedies.first().cloned();
+    first.unwrap_or_else(|| Remedy::new("Look at the file it names"))
 }
 
 fn unknown(reason: &str, remedy: Remedy) -> Verdict {

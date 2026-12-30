@@ -65,13 +65,12 @@ async fn found(ctx: &Ctx) -> Vec<(String, Verdict)> {
         OnRecord::Read(held) => held,
         OnRecord::Missing => return whole(nobody()),
         OnRecord::Unreadable(problem) => {
-            let remedy = problem.remedies.first().cloned();
             return whole(Verdict::Unverified {
                 reason: format!(
                     "whether a reset left anybody without that right is not known: {}",
                     problem.summary
                 ),
-                remedy: remedy.unwrap_or_else(|| Remedy::new("Look at the file it names")),
+                remedy: super::open_accounts::what_to_do(&problem),
             });
         }
     };
