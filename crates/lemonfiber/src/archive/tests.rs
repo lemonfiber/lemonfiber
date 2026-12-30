@@ -744,6 +744,8 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
 mod committed;
 mod holding;
 mod leaving;
+#[cfg(unix)]
+mod led;
 mod metered;
 #[cfg(unix)]
 mod placed;

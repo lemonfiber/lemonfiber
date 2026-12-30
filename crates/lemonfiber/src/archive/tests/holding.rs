@@ -21,7 +21,7 @@ fn item(source: PathBuf, name: &str, left_out: &[&str]) -> Item {
 }
 
 /// The name of every entry of the archive at `dest`.
-fn entries(dest: &Path) -> Vec<String> {
+pub(super) fn entries(dest: &Path) -> Vec<String> {
     let Ok(file) = std::fs::File::open(dest) else {
         unreachable!("the archive was written")
     };

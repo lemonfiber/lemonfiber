@@ -667,3 +667,6 @@ fn a_write_where_the_settings_drive_has_gone_makes_nothing_and_says_so() {
     );
     assert!(!at.exists());
 }
+
+#[cfg(unix)]
+mod led;
