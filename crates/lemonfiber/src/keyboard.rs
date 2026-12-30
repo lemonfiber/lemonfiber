@@ -8,12 +8,30 @@
 
 use std::io::IsTerminal as _;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::prompt::Prompt;
 use lemonfiber_core::platform::Environment;
 
 use crate::prompt::{Answers, Terminal};
 use crate::setup::Surface;
+
+/// Whether somebody is being waited for at this keyboard.
+static WAITING: AtomicBool = AtomicBool::new(false);
+
+/// Whether this process is waiting for somebody at its keyboard, which holds the thread that
+/// would otherwise hear that it is to end.
+pub(crate) fn waiting() -> bool {
+    WAITING.load(Ordering::Acquire)
+}
+
+/// What `read` answers, waited for at this keyboard.
+fn waited<T>(read: impl FnOnce() -> T) -> T {
+    WAITING.store(true, Ordering::Release);
+    let said = read();
+    WAITING.store(false, Ordering::Release);
+    said
+}
 
 /// Answers typed by whoever is running this.
 pub(crate) struct Keyboard;
@@ -22,7 +40,7 @@ impl Answers for Keyboard {
     fn ask(&self, question: &str) -> String {
         crate::say::asked(&format!("{question} "));
         let mut line = String::new();
-        let _ = std::io::stdin().read_line(&mut line);
+        let _ = waited(|| std::io::stdin().read_line(&mut line));
         line.trim().to_owned()
     }
 
@@ -35,7 +53,8 @@ impl Answers for Keyboard {
     fn secret(&self, prompt: &str) -> String {
         // Written by the password crate rather than by the funnel, so the folding the
         // funnel would have done is done to the text before handing it over.
-        rpassword::prompt_password(crate::say::rendered(&format!("{prompt} ")))
+        let prompt = crate::say::rendered(&format!("{prompt} "));
+        waited(|| rpassword::prompt_password(prompt))
             .unwrap_or_default()
             .trim()
             .to_owned()
@@ -50,7 +69,7 @@ pub(crate) fn entered(secret: &str) -> String {
         return Answers::secret(&Keyboard, &format!("The value of {secret}:"));
     }
     let mut given = String::new();
-    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut given);
+    let _ = waited(|| std::io::Read::read_to_string(&mut std::io::stdin(), &mut given));
     let line = given.strip_suffix('\n').unwrap_or(&given);
     line.strip_suffix('\r').unwrap_or(line).to_owned()
 }

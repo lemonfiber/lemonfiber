@@ -58,18 +58,18 @@
 //! is in flight would make the safe command the awkward one.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
-use crate::ports::process::Survivor;
-use crate::ports::{FileSystem, Runner};
+use crate::ports::process::{Stopped, Survivor};
+use crate::ports::{FileSystem, Narrator, Runner};
 
 pub(crate) mod left;
 mod said;
-use said::{abandoned, beside, counted, meanwhile, refusal};
+use said::{abandoned, beside, counted, meanwhile, refusal, unnamed};
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";
@@ -114,39 +114,93 @@ const TOOK_IT: &str = "the other operation finished — taking the stack now";
 /// out its whole turn and be refused until the server restarted.
 pub struct Claim(Option<Held>);
 
+impl Claim {
+    /// `ctx` as the operation that holds this claim works with it: what may still run of a
+    /// program it stops is what this claim names, and no other one does.
+    #[must_use]
+    pub fn working(&self, ctx: &Ctx) -> Ctx {
+        let mut working = ctx.clone();
+        let own = self.0.as_ref();
+        if let Some(runner) = own.and_then(|held| ctx.seams.runner.under(&held.stopped)) {
+            working.seams.runner = runner;
+        }
+        working
+    }
+}
+
 /// The claim file, and the filesystem it is removed through.
+#[derive(Clone)]
 struct Held {
     path: PathBuf,
     /// What this operation wrote, so a claim another took by force is not removed with it.
     written: String,
     filesystem: Arc<dyn FileSystem>,
-    /// Asked for what may still run of what this operation stopped.
+    /// Asked which of what this operation stopped still runs.
     runner: Arc<dyn Runner>,
+    /// What may still run of what this operation stopped.
+    stopped: Stopped,
+    /// Told what is left where the claim cannot be made to name it.
+    narrator: Arc<dyn Narrator>,
+    /// Whether nothing is left to do about it.
+    given: bool,
+}
+
+/// Every claim an operation let go of that nothing gave back, since what was to do that was
+/// ended first.
+static OWED: Mutex<Vec<Held>> = Mutex::new(Vec::new());
+
+/// Give back every claim whose operation was ended with what was to give it back, as this
+/// process ends.
+pub async fn given_back() {
+    let owed = std::mem::take(&mut *OWED.lock().unwrap_or_else(PoisonError::into_inner));
+    for held in owed {
+        held.given_back().await;
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if !self.given {
+            OWED.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(self.clone());
+        }
+    }
 }
 
 impl Held {
     /// Remove the claim, where it is still the one this operation wrote. One cut short after
     /// it was written, as by a disk that filled up, still is. Where something of what was
     /// stopped may still run, the claim stays and names it.
-    async fn given_back(self) {
+    async fn given_back(mut self) {
+        self.let_go().await;
+        self.given = true;
+    }
+
+    /// Remove the claim, or have it name what may still run.
+    async fn let_go(&self) {
         let standing = self.filesystem.read(&self.path).await;
         if !standing.is_some_and(|standing| self.written.starts_with(&standing)) {
             return;
         }
-        let left = self.runner.remaining().await;
+        let left = self.runner.standing(&self.stopped.left()).await;
         if left.is_empty() {
             self.filesystem.remove(&self.path).await;
-        } else {
-            let naming = left::naming(&self.written, &left);
-            self.filesystem.write(&self.path, &naming).await;
+            return;
+        }
+        let naming = left::naming(&self.written, &left);
+        self.filesystem.write(&self.path, &naming).await;
+        let named = self.filesystem.read(&self.path).await;
+        if named.as_deref() != Some(naming.as_str()) {
+            self.narrator.say(&unnamed(&self.path, &left)).await;
         }
     }
 }
 
 impl Drop for Claim {
     /// Dropping cannot wait, so the removal is handed to the runtime the work was
-    /// running on. Outside a runtime there is nothing to hand it to, and the claim
-    /// stays for `--force` or the next run that finds its process gone.
+    /// running on. Outside a runtime there is nothing to hand it to, and the claim is owed
+    /// until [`given_back`] is asked for.
     fn drop(&mut self) {
         if let (Some(held), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
             runtime.spawn(async move { held.given_back().await });
@@ -172,7 +226,9 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
     };
     if ctx.dry_run {
         if ctx.seams.filesystem.read(&path).await.is_some() {
-            ctx.narrator.say(&beside(ctx, &path).await).await;
+            if let Some(said) = beside(ctx, &path).await {
+                ctx.narrator.say(&said).await;
+            }
         }
         return Ok(Claim(None));
     }
@@ -223,6 +279,9 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
                 written,
                 filesystem: Arc::clone(&ctx.seams.filesystem),
                 runner: Arc::clone(&ctx.seams.runner),
+                stopped: Stopped::default(),
+                narrator: Arc::clone(&ctx.narrator),
+                given: false,
             })));
         }
         // Checked after the attempt rather than before it, so the last look before

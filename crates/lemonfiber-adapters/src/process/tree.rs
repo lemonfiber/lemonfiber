@@ -7,19 +7,19 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::process::ExitStatus;
-use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use lemonfiber_platform::together::{told, Held, Told};
 use lemonfiber_ports::digest::hex;
-use lemonfiber_ports::process::Survivor;
+use lemonfiber_ports::process::{Stopped, Survivor};
 use lemonfiber_ports::random::Random as _;
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::runtime::{Handle, RuntimeFlavor};
 
-use crate::system::{process, processes, Listed, Marked};
+use crate::system::{booted, process, processes, Listed, Marked};
 
 /// The variable that carries the mark.
-const MARK: &str = "LEMONFIBER_STARTED";
+pub(super) const MARK: &str = "LEMONFIBER_STARTED";
 
 /// How many random bytes a mark is made of.
 const MARKED_BY: usize = 16;
@@ -34,15 +34,14 @@ const BETWEEN: Duration = Duration::from_millis(20);
 /// count it from a clock that was set meanwhile.
 const SLACK: u64 = 2;
 
-/// Every process a stop could not prove ended.
-static LEFT: Mutex<Vec<Survivor>> = Mutex::new(Vec::new());
-
 /// A running program that is stopped with everything it started where it is dropped before it
 /// ended by itself.
 #[derive(Debug)]
 pub(super) struct Running {
     held: Option<Held>,
     leader: Leader,
+    /// Where what a stop could not prove ended is noted.
+    stopped: Stopped,
 }
 
 /// The program at the top of a tree.
@@ -56,8 +55,9 @@ struct Leader {
 }
 
 impl Running {
-    /// Start `command`, marked.
-    pub(super) fn start(mut command: Command) -> io::Result<Self> {
+    /// Start `command`, marked, for the operation that notes in `stopped` what may still run
+    /// of it.
+    pub(super) fn start(mut command: Command, stopped: &Stopped) -> io::Result<Self> {
         let mark = drawn().map_or_else(String::new, |value| {
             command.env(MARK, &value);
             format!("{MARK}={value}")
@@ -78,6 +78,7 @@ impl Running {
                 name,
                 mark,
             },
+            stopped: stopped.clone(),
         })
     }
 
@@ -93,30 +94,45 @@ impl Running {
         self.held.as_mut()?.stderr()
     }
 
-    /// Wait for the program itself to end; what it left running is left running.
+    /// Wait for the program itself to end. What it left running is left running where it
+    /// ended by itself.
     pub(super) async fn wait(&mut self) -> Option<ExitStatus> {
         let status = self.held.as_mut()?.wait().await.ok()?;
-        if let Some(held) = self.held.take() {
-            held.let_run();
-        }
+        self.stop();
         Some(status)
     }
 
-    /// Stop the program and everything it started, and note what may still run.
+    /// Stop the program and everything it started, and note what may still run. One that
+    /// ended by itself is let go of with what it left running; one that a signal ended did
+    /// not.
     pub(super) fn stop(&mut self) {
-        let Some(held) = self.held.take() else {
+        let Some(mut held) = self.held.take() else {
             return;
         };
-        let left = emptied(held, &self.leader);
-        LEFT.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .extend(left);
+        if held.over().is_some_and(|status| status.code().is_some()) {
+            held.let_run();
+            return;
+        }
+        let left = blocking(|| emptied(held, &self.leader));
+        self.stopped.note(left);
     }
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+/// Do `work`, which holds its thread, with whatever else this thread was to run handed to
+/// another where the runtime has one.
+fn blocking<T>(work: impl FnOnce() -> T) -> T {
+    let several = Handle::try_current()
+        .is_ok_and(|runtime| runtime.runtime_flavor() == RuntimeFlavor::MultiThread);
+    if several {
+        tokio::task::block_in_place(work)
+    } else {
+        work()
     }
 }
 
@@ -132,17 +148,19 @@ const fn at_once(one: u64, other: u64) -> bool {
 
 /// Which of `these` still run, a number that is another process's now not among them.
 pub(super) fn standing(these: &[Survivor]) -> Vec<Survivor> {
+    let booted = booted();
     let still = |one: &&Survivor| {
-        process(one.pid, "").is_some_and(|listed| at_once(listed.started, one.started))
+        process(one.pid, "").is_some_and(|listed| is_still(one, &survivor(&listed, booted)))
     };
     these.iter().filter(still).cloned().collect()
 }
 
-/// Every process a stop could not prove ended that still runs.
-pub(super) fn remaining() -> Vec<Survivor> {
-    let mut left = LEFT.lock().unwrap_or_else(PoisonError::into_inner);
-    *left = standing(&left);
-    left.clone()
+/// Whether the process `now` has the number of `one` as that one itself: started when it did,
+/// or as long after this machine did and called the same, where its clock was set meanwhile.
+fn is_still(one: &Survivor, now: &Survivor) -> bool {
+    let after = |one: &Survivor| one.started.saturating_sub(one.booted);
+    at_once(now.started, one.started)
+        || (one.booted > 0 && now.name == one.name && at_once(after(now), after(one)))
 }
 
 /// Those of `listing` that belong to the program `leader`: itself, whatever it or anything in
@@ -170,9 +188,12 @@ fn belonging<'l>(
         })
         .collect();
     let mut from = 0;
-    while let Some(parent) = within.get(from).map(|one| one.pid) {
+    while let Some((parent, since)) = within.get(from).map(|one| (one.pid, one.started)) {
         for one in listing {
-            let started_by = one.parent == Some(parent) && one.pid != own && one.pid > 1;
+            let started_by = one.parent == Some(parent)
+                && one.started + SLACK >= since
+                && one.pid != own
+                && one.pid > 1;
             if started_by && !within.iter().any(|held| held.pid == one.pid) {
                 within.push(one);
             }
@@ -182,12 +203,13 @@ fn belonging<'l>(
     within
 }
 
-/// `listed` as it is said to be left.
-fn survivor(listed: &Listed) -> Survivor {
+/// `listed` as it is said to be left, on a machine that started when it says it was `booted`.
+fn survivor(listed: &Listed, booted: u64) -> Survivor {
     Survivor {
         pid: listed.pid,
         started: listed.started,
         name: listed.name.clone(),
+        booted,
     }
 }
 
@@ -197,6 +219,7 @@ fn unlisted(leader: &Leader) -> Vec<Survivor> {
         pid: leader.pid,
         started: leader.started,
         name: leader.name.clone(),
+        booted: booted(),
     }]
 }
 
@@ -242,7 +265,8 @@ fn cleared(leader: &Leader, us: Option<&str>, look: &mut dyn FnMut() -> Look) ->
         }
         let within = within.unwrap_or_default();
         if !within.is_empty() {
-            left = within.iter().map(|one| survivor(one)).collect();
+            let booted = booted();
+            left = within.iter().map(|one| survivor(one, booted)).collect();
         }
         end(&within, &mut known, nth + LAST >= LOOKS, &leader.mark);
         std::thread::sleep(BETWEEN);

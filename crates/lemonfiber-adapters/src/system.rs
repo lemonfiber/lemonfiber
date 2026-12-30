@@ -64,6 +64,11 @@ pub(crate) struct Listed {
     pub marked: Marked,
 }
 
+/// When this machine started, in whole seconds since the epoch, as its clock counts it now.
+pub(crate) fn booted() -> u64 {
+    System::boot_time().unwrap_or_default()
+}
+
 /// Every process on this machine that has not ended, and whether it carries `mark`; nothing
 /// where the machine does not say, which a list without this process is too.
 pub(crate) fn processes(mark: &str) -> Option<Vec<Listed>> {

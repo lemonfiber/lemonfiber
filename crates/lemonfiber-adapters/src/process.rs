@@ -19,7 +19,9 @@ use tokio::process::{ChildStdin, ChildStdout, Command};
 use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::task::JoinHandle;
 
-use lemonfiber_ports::process::{Emitted, Emitting, Failure, Output, Progress, Runner, Survivor};
+use lemonfiber_ports::process::{
+    Emitted, Emitting, Failure, Output, Progress, Runner, Stopped, Survivor,
+};
 
 mod tree;
 use tree::Running;
@@ -43,27 +45,57 @@ pub struct Local;
 #[async_trait]
 impl Runner for Local {
     async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        ran(argv, &[]).await
+        ran(argv, &[], &Stopped::default()).await
     }
 
     async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
-        ran(argv, env).await
+        ran(argv, env, &Stopped::default()).await
     }
 
     async fn stream(&self, argv: &[String]) -> Result<Emitted, Failure> {
-        stream(argv).map(Emitted::of)
+        stream(argv, &Stopped::default()).map(Emitted::of)
     }
 
     async fn run_apart(&self, argv: &[String]) -> Result<Output, Failure> {
         apart(argv).await
     }
 
-    async fn remaining(&self) -> Vec<Survivor> {
-        tree::remaining()
+    fn under(&self, stopped: &Stopped) -> Option<Arc<dyn Runner>> {
+        Some(Arc::new(Under(stopped.clone())))
     }
 
     async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
         tree::standing(these)
+    }
+}
+
+/// Runs the programs of one operation, which notes what may still run of those it stopped.
+struct Under(Stopped);
+
+#[async_trait]
+impl Runner for Under {
+    async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
+        ran(argv, &[], &self.0).await
+    }
+
+    async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+        ran(argv, env, &self.0).await
+    }
+
+    async fn stream(&self, argv: &[String]) -> Result<Emitted, Failure> {
+        stream(argv, &self.0).map(Emitted::of)
+    }
+
+    async fn run_apart(&self, argv: &[String]) -> Result<Output, Failure> {
+        Local.run_apart(argv).await
+    }
+
+    fn under(&self, stopped: &Stopped) -> Option<Arc<dyn Runner>> {
+        Local.under(stopped)
+    }
+
+    async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
+        Local.standing(these).await
     }
 }
 
@@ -73,12 +105,7 @@ const APART_WITHIN: Duration = Duration::from_secs(10);
 /// Run a program that is never stopped: unmarked, and on its own once it was waited for.
 async fn apart(argv: &[String]) -> Result<Output, Failure> {
     let (program, arguments) = named(argv)?;
-    let mut child = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(false)
+    let mut child = unmarked(program, arguments)
         .spawn()
         .map_err(|err| started(program, &err))?;
     let status = match tokio::time::timeout(APART_WITHIN, child.wait()).await {
@@ -90,6 +117,20 @@ async fn apart(argv: &[String]) -> Result<Output, Failure> {
         stdout: String::new(),
         stderr: String::new(),
     })
+}
+
+/// `program` with `arguments` as it is run apart: without the mark this process may itself
+/// carry, and left running where this one lets go of it.
+fn unmarked(program: &str, arguments: &[String]) -> Command {
+    let mut command = Command::new(program);
+    command
+        .args(arguments)
+        .env_remove(tree::MARK)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(false);
+    command
 }
 
 /// The program `argv` names, and its arguments.
@@ -107,7 +148,11 @@ fn named(argv: &[String]) -> Result<(&String, &[String]), Failure> {
 /// when it outlasts [`RUN_WITHIN`]. Either way what it had written is kept, and a program
 /// stopped this way has no exit status, which every caller reads as a run that did not
 /// succeed.
-async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+async fn ran(
+    argv: &[String],
+    env: &[(String, String)],
+    stopped: &Stopped,
+) -> Result<Output, Failure> {
     let (program, arguments) = named(argv)?;
 
     let mut command = Command::new(program);
@@ -117,7 +162,7 @@ async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failur
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = Running::start(command).map_err(|err| started(program, &err))?;
+    let mut child = Running::start(command, stopped).map_err(|err| started(program, &err))?;
 
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let status = waited(&mut child, &mut stdout, &mut stderr).await;
@@ -219,14 +264,14 @@ async fn handed(streaming: &mut Streaming) -> Option<Progress> {
 
 /// Start a program whose lines are read as they land, both of its outputs side by side, so
 /// that what it writes to one is not held back until the other closes.
-fn stream(argv: &[String]) -> Result<Streaming, Failure> {
+fn stream(argv: &[String], stopped: &Stopped) -> Result<Streaming, Failure> {
     let (program, arguments) = named(argv)?;
     let mut command = Command::new(program);
     command
         .args(arguments)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = Running::start(command).map_err(|err| started(program, &err))?;
+    let mut child = Running::start(command, stopped).map_err(|err| started(program, &err))?;
     let (sender, lines) = channel(BACKLOG);
     if let Some(out) = child.stdout() {
         tokio::spawn(forward(out, sender.clone()));
@@ -308,7 +353,8 @@ pub(crate) fn bridged(argv: &[String]) -> Result<Bridged, Failure> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = Running::start(command).map_err(|err| started(program, &err))?;
+    let mut child =
+        Running::start(command, &Stopped::default()).map_err(|err| started(program, &err))?;
     let said = Arc::new(Mutex::new(Vec::new()));
     let reading = child
         .stderr()

@@ -132,9 +132,9 @@ pub use rehearsal::{carried, permitted, Asked, Rehearsal};
 pub use setup::SetupAction;
 
 pub use engine::{
-    claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
-    unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
-    Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    claimed, diagnose, given_back, in_flight_report, offline, pull_progress, released,
+    start_progress, started, unstarted, Claim, Containers, InFlightReport, InstallOffered,
+    InstallsAgreed, LogsReport, Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};

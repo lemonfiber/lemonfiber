@@ -6,14 +6,15 @@
 //! [`awake`] reads the clock that stands still while the machine sleeps,
 //! [`fs`] holds the single file operations that differ, [`beneath`] the walk beneath a
 //! directory somebody else can write, through each step's own handle, [`shell`] how a word
-//! is quoted for whichever shell reads it, and [`together`] a program held with what it
-//! starts. Everything else calls these and never
+//! is quoted for whichever shell reads it, [`together`] a program held with what it starts,
+//! and [`ending`] how this process is told to end. Everything else calls these and never
 //! asks, which an architecture test holds.
 //!
 //! It depends on nothing of ours, so every crate of the workspace may reach it.
 
 pub mod awake;
 pub mod beneath;
+pub mod ending;
 pub mod fs;
 pub mod host;
 pub mod shell;

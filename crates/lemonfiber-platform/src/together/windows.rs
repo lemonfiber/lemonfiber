@@ -59,6 +59,11 @@ impl Held {
         self.0.inner_mut().wait().await
     }
 
+    /// How the program itself ended, where it has, whatever else is in its job.
+    pub fn over(&mut self) -> Option<ExitStatus> {
+        self.0.inner_mut().try_wait().ok().flatten()
+    }
+
     /// Let go of a program that ended by itself. A job with something left in it is left
     /// open until this process ends, since closing it ends what is in it.
     pub fn let_run(mut self) {

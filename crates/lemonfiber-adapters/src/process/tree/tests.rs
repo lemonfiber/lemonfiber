@@ -81,6 +81,16 @@ fn a_number_that_is_another_process_now_does_not_belong() {
 }
 
 #[test]
+fn one_that_ran_before_what_has_the_number_of_its_parent_does_not_belong() {
+    let listing = [
+        one(100, 1, 50, ME, Marked::Without),
+        one(101, 100, 40, ME, Marked::Without),
+        one(102, 100, 49, ME, Marked::Without),
+    ];
+    assert_eq!(within(&listing, &BTreeMap::new()), [100, 102]);
+}
+
+#[test]
 fn this_process_and_the_first_one_never_belong() {
     let own = std::process::id();
     let listing = [
@@ -103,8 +113,13 @@ fn what_does_not_end_is_named_and_the_program_itself_where_nothing_is_listed() {
     let stuck = one(u32::MAX, 1, 60, ME, Marked::Carries);
     let another = one(300, 1, 60, ME, Marked::Without);
     let named = left_of(false, Some(&[stuck.clone(), another]));
-    assert_eq!(named, [survivor(&stuck)]);
-    assert_eq!(left_of(false, None), unlisted(&leader()));
+    let named: Vec<u32> = named.iter().map(|one| one.pid).collect();
+    assert_eq!(named, [stuck.pid]);
+    let itself = left_of(false, None);
+    assert_eq!(itself.len(), 1);
+    assert!(itself
+        .iter()
+        .all(|one| one.pid == 100 && one.name == "docker"));
     assert!(left_of(true, None).is_empty());
 }
 
@@ -114,7 +129,7 @@ async fn running(script: &str) -> Option<Running> {
     command
         .args(["-c", script])
         .stdout(std::process::Stdio::piped());
-    Running::start(command).ok()
+    Running::start(command, &Stopped::default()).ok()
 }
 
 /// What `running` writes until it holds a line.
@@ -154,7 +169,7 @@ fn numbered(written: &str) -> Vec<Survivor> {
     written
         .split_whitespace()
         .filter_map(|number| process(number.parse().ok()?, ""))
-        .map(|listed| survivor(&listed))
+        .map(|listed| survivor(&listed, booted()))
         .collect()
 }
 
@@ -171,11 +186,129 @@ async fn a_program_stopped_takes_what_it_started_with_it() {
 
     started.stop();
 
+    assert!(started.stopped.left().is_empty());
     assert!(Local.standing(&both).await.is_empty(), "{both:?}");
     let listing = processes(&leader.mark).unwrap_or_default();
     let after = belonging(&listing, &leader, &BTreeMap::new(), us().as_deref());
     assert!(after.is_empty(), "{after:?}");
-    assert!(remaining().is_empty());
+}
+
+/// End each of `these`, which a test had go on.
+fn ended(these: &[Survivor]) {
+    for one in these {
+        told(one.pid, Told::End, &|| !standing(these).is_empty());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_ended_by_itself_leaves_running_what_still_writes_for_it() {
+    let script = "sleep 300 & all=$!; sleep 1; \
+                  { read number < /proc/$all/winpid; } 2>/dev/null || number=$all; \
+                  echo $number; exit 0";
+    let asked = argv(&[&shell().await, "-c", script]);
+    let stream = Local.stream(&asked).await;
+    assert!(stream.is_ok());
+    let Ok(mut stream) = stream else { return };
+    let written = match stream.recv().await {
+        Some(lemonfiber_ports::process::Progress::Line(line)) => line,
+        other => format!("{other:?}"),
+    };
+    let left = numbered(&written);
+    assert_eq!(left.len(), 1, "{written}");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    drop(stream);
+
+    let after = Local.standing(&left).await;
+    ended(&left);
+    assert_eq!(after, left, "what it left running was ended");
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_a_signal_ended_leaves_nothing_of_it_running() {
+    let started = running(&starting(1, "kill -KILL $$")).await;
+    assert!(started.is_some());
+    let Some(mut started) = started else { return };
+    let written = said(&mut started).await;
+    let left = numbered(&written);
+    assert_eq!(left.len(), 1, "{written}: {left:?}");
+
+    let mark = started.leader.mark.clone();
+    let told_apart = left
+        .iter()
+        .filter_map(|one| process(one.pid, &mark))
+        .all(|one| one.marked == Marked::Carries);
+
+    let status = started.wait().await;
+
+    let after = Local.standing(&left).await;
+    ended(&left);
+    assert!(status.is_some_and(|status| status.code().is_none()));
+    assert_eq!(after.is_empty(), told_apart, "{after:?}");
+}
+
+#[tokio::test]
+async fn what_an_operation_runs_is_run_as_any_other_and_nothing_is_left_of_it() {
+    let stopped = Stopped::default();
+    let under = Local.under(&stopped).and_then(|one| one.under(&stopped));
+    assert!(under.is_some());
+    let Some(under) = under else { return };
+    let shell = shell().await;
+    let said = argv(&[&shell, "-c", "echo said; echo \"$OURS\""]);
+
+    let plain = under.run(&said).await.map(|output| output.stdout);
+    assert_eq!(plain.ok().as_deref(), Some("said\n\n"));
+    let ours = [("OURS".to_owned(), "set".to_owned())];
+    let set = under.run_with(&said, &ours).await;
+    assert_eq!(
+        set.map(|output| output.stdout).ok().as_deref(),
+        Some("said\nset\n")
+    );
+    assert!(under.run_apart(&said).await.is_ok());
+    let first = match under.stream(&said).await {
+        Ok(mut stream) => stream.recv().await,
+        Err(_) => None,
+    };
+    let line = lemonfiber_ports::process::Progress::Line("said".to_owned());
+    assert_eq!(first, Some(line));
+    assert!(under.standing(&[]).await.is_empty());
+    assert!(stopped.left().is_empty());
+}
+
+#[test]
+fn a_program_run_apart_is_not_given_the_mark_this_process_carries() {
+    let command = super::super::unmarked("open", &["it".to_owned()]);
+    let taken = command
+        .as_std()
+        .get_envs()
+        .any(|(name, value)| name == MARK && value.is_none());
+    assert!(taken, "{command:?}");
+}
+
+#[test]
+fn a_process_is_the_same_one_after_the_clock_of_its_machine_was_set() {
+    let one = Survivor {
+        pid: 41,
+        started: 1_000,
+        name: "docker".to_owned(),
+        booted: 900,
+    };
+    let now = |started, booted, name: &str| Survivor {
+        started,
+        booted,
+        name: name.to_owned(),
+        ..one.clone()
+    };
+    assert!(is_still(&one, &now(1_001, 900, "docker")));
+    assert!(is_still(&one, &now(5_000, 4_900, "docker")));
+    assert!(!is_still(&one, &now(5_000, 4_900, "ssh")));
+    assert!(!is_still(&one, &now(5_000, 900, "docker")));
+    let unsaid = Survivor {
+        booted: 0,
+        ..one.clone()
+    };
+    assert!(!is_still(&unsaid, &now(5_000, 4_000, "docker")));
 }
 
 #[tokio::test]
@@ -192,9 +325,7 @@ async fn what_a_program_that_ended_by_itself_left_running_goes_on() {
 
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(Local.standing(&left).await, left);
-    for one in &left {
-        told(one.pid, Told::End, &|| !standing(&left).is_empty());
-    }
+    ended(&left);
 }
 
 /// What a shell started as `apart` says or not finds in its environment of the mark.
@@ -235,7 +366,7 @@ async fn each_program_is_given_a_mark_of_its_own() {
 
 #[test]
 fn a_process_whose_number_belongs_to_another_does_not_stand() {
-    let own = process(std::process::id(), "").map(|one| survivor(&one));
+    let own = process(std::process::id(), "").map(|one| survivor(&one, booted()));
     assert!(own.is_some());
     let own: Vec<Survivor> = own.into_iter().collect();
     assert_eq!(standing(&own), own);

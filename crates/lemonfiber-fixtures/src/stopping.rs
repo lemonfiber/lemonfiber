@@ -1,16 +1,19 @@
 //! Runners for what becomes of a program that is stopped.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use lemonfiber_ports::process::{Emitted, Failure, Output, Progress, Runner, Survivor};
+use lemonfiber_ports::process::{Emitted, Failure, Output, Progress, Runner, Stopped, Survivor};
 use tokio::sync::mpsc::channel;
 
 use crate::support::spoke;
 
-/// A runner that runs nothing, and that says what it could not end is still running.
+/// A runner that runs nothing, and that could not end what the first operation it is handed
+/// to started.
 pub struct Leaving {
     left: Mutex<Vec<Survivor>>,
+    noted: AtomicBool,
 }
 
 impl Leaving {
@@ -19,6 +22,7 @@ impl Leaving {
     pub fn these(left: &[Survivor]) -> Self {
         Self {
             left: Mutex::new(left.to_vec()),
+            noted: AtomicBool::new(false),
         }
     }
 
@@ -45,14 +49,33 @@ impl Runner for Leaving {
         })
     }
 
-    async fn remaining(&self) -> Vec<Survivor> {
-        self.left()
+    fn under(&self, stopped: &Stopped) -> Option<Arc<dyn Runner>> {
+        if !self.noted.swap(true, Ordering::Relaxed) {
+            stopped.note(self.left());
+        }
+        None
     }
 
     async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
         let left = self.left();
         let still = these.iter().filter(|one| left.contains(one));
         still.cloned().collect()
+    }
+}
+
+/// A runner that runs only what is never stopped, and answers it as having succeeded.
+pub struct Apart;
+
+#[async_trait]
+impl Runner for Apart {
+    async fn run(&self, _argv: &[String]) -> Result<Output, Failure> {
+        Err(Failure::NotFound {
+            program: "nothing".to_owned(),
+        })
+    }
+
+    async fn run_apart(&self, _argv: &[String]) -> Result<Output, Failure> {
+        Ok(spoke(""))
     }
 }
 
@@ -85,8 +108,13 @@ impl Runner for Passing {
         emitted(self, argv).await
     }
 
-    async fn remaining(&self) -> Vec<Survivor> {
-        self.over.remaining().await
+    fn under(&self, stopped: &Stopped) -> Option<Arc<dyn Runner>> {
+        Some(Arc::new(Self {
+            word: self.word,
+            program: self.program.clone(),
+            streamed: self.streamed,
+            over: self.over.under(stopped)?,
+        }))
     }
 
     async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {

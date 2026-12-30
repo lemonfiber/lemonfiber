@@ -8,6 +8,7 @@ use crate::app::Ctx;
 use crate::error::codes::life::ALREADY_WORKING;
 use crate::error::{Problem, Remedy};
 use crate::plural::s;
+use crate::ports::process::Survivor;
 
 /// What is said when the stack is taken from a run that has gone.
 pub(super) fn abandoned(held: &Holder) -> String {
@@ -28,7 +29,11 @@ pub(super) fn abandoned(held: &Holder) -> String {
 /// The one sentence the spec asks a second client to be shown: that something else is
 /// in progress, and that this is waiting rather than stuck.
 pub(super) async fn meanwhile(ctx: &Ctx, path: &Path) -> String {
-    let held = holder(ctx, path).await;
+    let mut held = holder(ctx, path).await;
+    let standing = ctx.seams.runner.standing(&held.left).await;
+    if !standing.is_empty() {
+        held.left = standing;
+    }
     if !held.left.is_empty() {
         return format!("{} — waiting for it to end", still_runs(&held));
     }
@@ -40,19 +45,34 @@ pub(super) async fn meanwhile(ctx: &Ctx, path: &Path) -> String {
 }
 
 /// What a rehearsal says where another run holds the stack: what it answers with was read
-/// beside work still going on, and the run it rehearses waits for that work.
-pub(super) async fn beside(ctx: &Ctx, path: &Path) -> String {
-    let held = holder(ctx, path).await;
-    if !held.left.is_empty() {
-        return format!(
+/// beside work still going on, and the run it rehearses waits for that work. Nothing where
+/// everything a stopped operation left running has ended, since that run would not wait.
+pub(super) async fn beside(ctx: &Ctx, path: &Path) -> Option<String> {
+    let mut held = holder(ctx, path).await;
+    if held.left.is_empty() {
+        return Some(format!(
+            "{} is working on this stack{} — what this rehearses would wait for it to finish",
+            another(&held.pid),
+            about(&held.doing)
+        ));
+    }
+    held.left = ctx.seams.runner.standing(&held.left).await;
+    (!held.left.is_empty()).then(|| {
+        format!(
             "{} — what this rehearses would wait for it to end",
             still_runs(&held)
-        );
-    }
+        )
+    })
+}
+
+/// What is said where the claim at `path` could not be made to name `left`, which the next
+/// operation therefore does not wait for.
+pub(super) fn unnamed(path: &Path, left: &[Survivor]) -> String {
     format!(
-        "{} is working on this stack{} — what this rehearses would wait for it to finish",
-        another(&held.pid),
-        about(&held.doing)
+        "this may still run of what was stopped: {}. It could not be written down at {}, so \
+         end it or wait until it has ended before the stack is worked on again",
+        left::listed(left),
+        path.display()
     )
 }
 

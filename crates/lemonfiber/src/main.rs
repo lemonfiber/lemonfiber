@@ -201,7 +201,7 @@ async fn brought_up(ctx: &Ctx, up: RawUp, json: bool) -> ExitCode {
 /// Four arms of the table below wrote the same three lines around a translation that can
 /// come back a usage error, and the repetition is what put the table past what a
 /// function may be. A macro rather than a function because what it does on a refusal is
-/// leave `main`, which nothing `main` calls can do for it.
+/// leave [`carried_out`], which nothing it calls can do for it.
 macro_rules! taken {
     ($translated:expr) => {
         match $translated {
@@ -227,8 +227,12 @@ const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
     Command::Space(lemonfiber_core::app::Reclaiming { agreement, only })
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    terminal::ending::unless_told(carried_out())
+}
+
+/// Carry out what the command line asks, and answer with the code it ends with.
+async fn carried_out() -> ExitCode {
     // Settled before anything is printed, because it decides how everything is.
     say::settle(locale().as_deref());
     let mut cli = Cli::parse();
@@ -472,7 +476,7 @@ async fn serving(ctx: Ctx, asked: RawUi) -> ExitCode {
 /// Say what a word means, or list what there is to ask about, and record what this
 /// operator has been told.
 ///
-/// Kept apart from the fall-through in [`main`] by the record it writes: an
+/// Kept apart from the fall-through in [`carried_out`] by the record it writes: an
 /// explanation a person read is recorded, and one a script fetched is not. A word
 /// with no entry is refused by the core through the same error model as everything
 /// else, so it carries a code and a way forward rather than being this one
