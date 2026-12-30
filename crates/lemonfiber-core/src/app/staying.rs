@@ -40,6 +40,8 @@ pub(crate) enum Out {
     Open,
     /// In it, and with a password in the older data that was taken off since.
     Reset,
+    /// In it, and administering the service in the older data alone.
+    Demoted,
 }
 
 /// Everybody of the older data who does not belong in the household.
@@ -112,10 +114,26 @@ impl Staying {
         }
     }
 
+    /// Whether `member` of the older data administers the service there and is in the household
+    /// without that role now.
+    fn ended_role(&self, member: &Member) -> bool {
+        let mut now = self.now.iter().flatten();
+        member.access.administrator
+            && now.any(|one| one.id == member.id && !one.access.administrator)
+    }
+
+    /// `member` of the older data as they are named: no administrator where that role was taken
+    /// from them since, so nobody is told to give it back.
+    pub(crate) fn without_ended_role(&self, member: &Member) -> Member {
+        let mut named = member.clone();
+        named.access.administrator &= !self.ended_role(member);
+        named
+    }
+
     /// Why `member` of the older data does not belong in the household as that data holds them,
     /// where they do not: never the account lemonfiber signs in with. Where only one of the two
     /// has a password on it, they do not either, nor where the older data alone holds them
-    /// switched off, which may be how it was locked.
+    /// switched off, which may be how it was locked, nor where it alone has them administer it.
     fn out(&self, member: &Member) -> Option<Out> {
         if is_own(member) {
             return None;
@@ -130,6 +148,7 @@ impl Staying {
             Some(Some((false, _))) if is_off => Some(Out::Shut),
             Some(Some((_, true))) if !member.claimed => Some(Out::Open),
             Some(Some((_, false))) if member.claimed => Some(Out::Reset),
+            Some(Some(_)) if self.ended_role(member) => Some(Out::Demoted),
             Some(Some(_)) => None,
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
             Some(None) => Some(Out::Gone),
@@ -137,6 +156,22 @@ impl Staying {
             None if !member.claimed => Some(Out::Open),
             None => None,
         }
+    }
+}
+
+/// What is said of `member`, whose role as administrator of `plugin` was taken from them before
+/// `came` brought the older data back, which holds it still, with the step that switches them
+/// on again.
+pub(crate) fn role_ended(member: &Member, plugin: &str, came: &str) -> Noted {
+    let name = &member.name;
+    Noted {
+        target: name.clone(),
+        because: format!(
+            "when {came}, their account in {plugin} came back as an administrator's, a role taken \
+             from them since. Switching the account off is what takes it again, so it is \
+             switched off and is a member's. Run lemonfiber reissue {name} to switch it on again \
+             with everything in it, and they choose a new password"
+        ),
     }
 }
 
@@ -164,13 +199,20 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
     {
         return None;
     }
-    [Out::Off, Out::Gone, Out::Reset, Out::Open, Out::Removed]
-        .into_iter()
-        .find_map(|why| {
-            out.iter()
-                .find(|(one, said)| *said == why && administers(one))
-        })
-        .map(|(one, _)| *one)
+    [
+        Out::Demoted,
+        Out::Off,
+        Out::Gone,
+        Out::Reset,
+        Out::Open,
+        Out::Removed,
+    ]
+    .into_iter()
+    .find_map(|why| {
+        out.iter()
+            .find(|(one, said)| *said == why && administers(one))
+    })
+    .map(|(one, _)| *one)
 }
 
 /// What is said beside it where `member` administered `plugin`, whose account is switched off.

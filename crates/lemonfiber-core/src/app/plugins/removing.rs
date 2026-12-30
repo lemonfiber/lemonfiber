@@ -110,8 +110,11 @@ pub(crate) async fn remove(
     // judges it whole and touches nothing, and stop there: a run that stopped a
     // container here would have changed the machine it only said it would.
     if !acting {
-        let went_back =
+        let mut went_back =
             super::super::putting_back::everything(&ctx.clone().rehearsing(), &at, &whose).await?;
+        went_back
+            .noted
+            .extend(super::aside::leaving(ctx, &going.plugin));
         return Ok(answering(
             held.installed().to_vec(),
             Removal {
@@ -183,7 +186,8 @@ pub(crate) async fn remove(
     )?;
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
-    forget_kept(ctx, &going, &kept, &mut went_back.left);
+    let moved = forget_kept(ctx, &going, &kept, &mut went_back.left);
+    went_back.noted.extend(moved);
     let unsettled = crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
@@ -217,18 +221,18 @@ async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
 /// Forget everything kept for `going`: the credentials `kept` for its services, which the
 /// next service to take one of their ids would otherwise be handed, its settings and
 /// secrets, taken out of `left` too, its files as shipped, and the version its last update
-/// replaced.
+/// replaced: what is said of what an act on it that was cut off kept, which is moved away.
 fn forget_kept(
     ctx: &Ctx,
     going: &Installed,
     kept: &[String],
     left: &mut Vec<crate::app::putting_back::Left>,
-) {
+) -> Option<crate::app::putting_back::Noted> {
     forget_credentials(ctx, &going.plugin, kept);
     crate::settings::forgotten(ctx, going);
     forget_left(ctx, &going.plugin, left);
     super::kept::forgotten(ctx, &going.plugin);
-    super::aside::forgotten(ctx, &going.plugin);
+    super::aside::forgotten(ctx, &going.plugin)
 }
 
 /// Every path the journal says `plugin` made, each of which its removal takes away.

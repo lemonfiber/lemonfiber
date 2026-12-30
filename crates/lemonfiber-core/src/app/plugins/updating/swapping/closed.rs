@@ -20,7 +20,7 @@ use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
+    own_refused, own_shut_out, role_ended, role_taken, switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -80,7 +80,8 @@ impl From<String> for Unkept {
 /// # Errors
 ///
 /// Where whoever was removed since cannot be told, or the version coming back cannot first be
-/// started where nobody else reaches it, with nothing changed.
+/// started where nobody else reaches it, or accounts would come back in a service the stack
+/// runs itself, with nothing changed.
 pub(in crate::app::plugins) async fn staying(
     ctx: &Ctx,
     returning: &Returning<'_>,
@@ -88,6 +89,14 @@ pub(in crate::app::plugins) async fn staying(
 ) -> Result<Option<Staying>, Box<Problem>> {
     let aside = returning.aside;
     let plugin = aside.was.plugin.as_str();
+    if aside::holds_the_stacks(aside) && holds_accounts(&aside.to) {
+        return Err(cannot(
+            plugin,
+            "It would put older data of a service the stack runs itself back, which holds the \
+             household's accounts, so whoever left the household since could come in again",
+            "Leave it as it is, or restore a whole backup",
+        ));
+    }
     if !holds_accounts(&aside.was) || aside.state.is_empty() {
         return Ok(None);
     }
@@ -117,6 +126,42 @@ pub(in crate::app::plugins) async fn staying(
     Ok(Some(staying))
 }
 
+/// What undoing the update `returning` was kept for stops of what leads the household to the
+/// service that holds its accounts, and whose accounts it switches off: nothing where no
+/// accounts come back with it.
+pub(in crate::app::plugins) async fn closing(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    (manifest, installed): (&Manifest, &[Installed]),
+) -> Vec<Noted> {
+    let was = &returning.aside.was;
+    if !holds_accounts(was) || returning.aside.state.is_empty() {
+        return Vec::new();
+    }
+    let leading = leading(manifest, installed);
+    let running = crate::settings::running(ctx, &leading).await;
+    let shut = running.unwrap_or(leading);
+    let doors = (!shut.is_empty()).then(|| Noted {
+        target: shut.join(", "),
+        because: format!(
+            "{}: stopped until nobody who must stay out is left in the data of {} that comes \
+             back, and nobody reaches anything through it until then",
+            shut.join(", "),
+            was.plugin
+        ),
+    });
+    let accounts = Noted {
+        target: was.plugin.clone(),
+        because: format!(
+            "accounts in {} are switched off, each named in the answer with what lets them in \
+             again: of whoever is not in the household now, and of whoever lost their password, \
+             chose their first one or stopped administering it since",
+            was.plugin
+        ),
+    };
+    doors.into_iter().chain([accounts]).collect()
+}
+
 /// Keep out again everybody of the older data who is not in the household as `staying`
 /// says, `noted` being whether every removal since that data was copied could be noted and
 /// `would` holding its accounts: started where this machine alone reaches it, with
@@ -138,7 +183,8 @@ pub(super) async fn withdrawn(
             target: would.plugin.clone(),
             because: "it did not say who was in the household before the update was undone, so \
                       only whoever lemonfiber removed since, and whoever had no password when \
-                      its data was copied, is kept out of it"
+                      its data was copied, is kept out of it, and somebody who has stopped \
+                      administering it since does so again"
                 .to_owned(),
         });
     }
@@ -303,16 +349,18 @@ async fn removed(
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset => {
+            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset | Out::Demoted => {
                 server.suspend(&member.id).await
             }
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
+        let member = &staying.without_ended_role(member);
         match out {
             Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
             Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
             Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
             Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
+            Out::Demoted => said.push(role_ended(member, &would.plugin, UNDONE)),
             Out::Off => said.extend(role_taken(member, &would.plugin)),
             Out::Removed => {}
         }
@@ -337,7 +385,8 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
         target: plugin.to_owned(),
         because: "it had been set up anew since the update and held none of the accounts that \
                   came back, so only whoever lemonfiber removed since, and whoever had no \
-                  password when its data was copied, is kept out of it"
+                  password when its data was copied, is kept out of it, and somebody who has \
+                  stopped administering it since does so again"
             .to_owned(),
     })
 }

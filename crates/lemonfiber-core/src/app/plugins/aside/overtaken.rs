@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::mending::{begun, plugin_of};
 use super::refused::unmoved;
-use super::LEFT;
+use super::{left_for, LEFT};
 use crate::app::Ctx;
 use crate::error::Problem;
 
@@ -31,7 +31,7 @@ pub(crate) fn overtaken(ctx: &Ctx) -> Result<Vec<SetAside>, Box<Problem>> {
     super::unlaid(ctx);
     for from in begun(ctx) {
         let plugin = plugin_of(&from);
-        let into = from.with_file_name(format!("{plugin}{LEFT}{}", ctx.stamp().seconds()));
+        let into = left_for(ctx, &plugin).unwrap_or_default();
         std::fs::rename(&from, &into).map_err(|why| Box::new(unmoved(&plugin, &from, &why)))?;
         moved.push(SetAside {
             plugin,
@@ -41,7 +41,7 @@ pub(crate) fn overtaken(ctx: &Ctx) -> Result<Vec<SetAside>, Box<Problem>> {
     Ok(moved)
 }
 
-/// Everything a restore of everything moved out of the way that is still here, by where it is.
+/// Everything moved out of the way that is still here, by where it is.
 ///
 /// # Errors
 ///

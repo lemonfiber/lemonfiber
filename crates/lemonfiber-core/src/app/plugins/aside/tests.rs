@@ -73,3 +73,22 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
     assert!(!coming.is_symlink() && coming.is_dir());
     assert!(elsewhere.join("mine").exists());
 }
+
+/// Two things moved out of the way in one second go by names of their own.
+#[test]
+fn what_is_moved_out_of_the_way_never_takes_a_name_in_use() {
+    let env_file = crate::test_support::env_at("aside-left", "a-password");
+    let ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env_file.to_path_buf()),
+            ..crate::config::Settings::default()
+        })
+        .holding(env_file)
+        .build();
+    let first = super::left_for(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::create_dir_all(&first).is_ok());
+
+    let second = super::left_for(&ctx, "komga").unwrap_or_default();
+
+    assert!(first != second && first.parent() == second.parent());
+}

@@ -14,7 +14,7 @@ use crate::instant::Instant;
 use crate::model::Unsettled;
 use crate::plugin::{Install, Installed, Register, Update};
 
-use super::super::aside::Returning;
+use super::super::aside::{Returning, Since};
 use super::super::writing::{carry_out, unwritable};
 use super::super::{aside, proving, verifying};
 use super::owing;
@@ -23,9 +23,11 @@ use super::refused::stuck;
 use super::restored;
 
 mod closed;
+mod giving_up;
 pub(super) mod running;
 use closed::KeptOut;
-pub(in crate::app::plugins) use closed::{opened, staying, unlaid};
+pub(in crate::app::plugins) use closed::{closing, opened, staying, unlaid};
+use giving_up::{given_again, given_up, GivenUp};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {
@@ -135,13 +137,16 @@ async fn moved(
     // stops, so the sentence is never about a stop that did not happen.
     ctx.narrator.say(swapping.saying).await;
 
+    let over = &given_up(ctx, stack, (was, swapping.returning)).await?;
+
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
     if !proving::removed(ctx, was, stack).await {
         aside::dropped(ctx, &was.plugin);
+        given_again(ctx, over).await;
         return Err(Box::new(stuck(was)));
     }
-    let aside = &keeping(ctx, (was, would), held, stack, stamp).await?;
+    let aside = &keeping(ctx, (was, would), held, (stack, over), stamp).await?;
     // From here the containers are off, so nothing may leave by `?`: an error now would
     // report a refusal about a machine that is neither version. The judgement above has
     // already passed, so what can still go wrong is the disk, and the answer to that is
@@ -151,6 +156,7 @@ async fn moved(
         Err(why) => {
             account.stopped = Some(untaken(was, *why));
             let back = restored(ctx, (was, held.installed()), stack, stamp).await;
+            given_again(ctx, over).await;
             if back.placed {
                 aside::dropped(ctx, &was.plugin);
             }
@@ -204,7 +210,7 @@ async fn moved(
         account.stopped = Some(why);
     }
     account.install.recorded = false;
-    let (back, restored) = aside::put_back(ctx, aside, held, stack).await;
+    let (back, restored) = aside::put_back(ctx, aside, held, (stack, Since::Goes)).await;
     account.install.reversed = Some(back);
     if restored.placed {
         let unrisen = opened(ctx, &std::mem::take(&mut out.shut)).await;
@@ -341,6 +347,9 @@ async fn on(
             return Came::Stopped(why);
         }
     }
+    if let Err(why) = aside::came_on(ctx, &coming.would.plugin) {
+        return Came::from(why);
+    }
     if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
         return Came::Stopped(why);
     }
@@ -435,22 +444,24 @@ fn handed(
 }
 
 /// Keep `was`, which the update stamped `stamp` replaces with `would`, before anything of it
-/// is written over.
+/// is written over, and what each service of `over` holds beside it.
 ///
 /// # Errors
 ///
-/// Where it could not be kept: it is started again as `held`, the record, names it.
+/// Where it could not be kept: it is started again as `held`, the record, names it, and so is
+/// what was stopped of `over`, which the stack runs itself.
 async fn keeping(
     ctx: &Ctx,
     (was, would): (&Installed, &Installed),
     held: &Register,
-    stack: &Path,
+    (stack, over): (&Path, &GivenUp),
     stamp: Instant,
 ) -> Result<aside::Aside, Box<Problem>> {
-    match aside::kept(ctx, (was, would), stack, stamp).await {
+    match aside::kept(ctx, (was, would), (stack, &over.taken), stamp).await {
         Ok(aside) => Ok(aside),
         Err(why) => {
             let restored = restored(ctx, (was, held.installed()), stack, stamp).await;
+            given_again(ctx, over).await;
             Err(Box::new(aside::unkept(was, &restored, *why)))
         }
     }
@@ -474,7 +485,8 @@ async fn unwound(
     held: &Register,
     coming: &Coming<'_>,
 ) -> Box<Problem> {
-    let (back, restored) = aside::put_back(ctx, coming.aside, held, coming.stack).await;
+    let (back, restored) =
+        aside::put_back(ctx, coming.aside, held, (coming.stack, Since::Goes)).await;
     Box::new(unfollowed.problem(
         &coming.would.plugin,
         super::brought_back(&coming.would.plugin, &back, &restored),

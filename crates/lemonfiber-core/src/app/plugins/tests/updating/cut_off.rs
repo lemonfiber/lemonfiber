@@ -14,7 +14,7 @@ use super::keeping::{
     archived, cut_off, database, held, kept, machine, root, updated, EARLIER, NEWER,
 };
 use crate::app::fixtures::FakeArchive;
-use crate::app::plugins::aside::{self, Aside};
+use crate::app::plugins::aside::{self, Aside, Since};
 use crate::app::{dispatch, engine, Command, Ctx};
 use crate::archive::Fault;
 use crate::ports::docker::{Health, Lifecycle};
@@ -173,7 +173,8 @@ async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Sta
     }
     let seen = starting(&mut ctx);
     let names = crate::app::plugins::read_or_empty(&ctx);
-    let (back, restored) = aside::put_back(&ctx, &aside, &names, &stack_of(&ctx)).await;
+    let (back, restored) =
+        aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
     let left = back.left.into_iter().map(|one| one.because).collect();
     let seen = seen.lock().ok()?.clone();
     Some((left, restored.running, seen))
@@ -278,8 +279,10 @@ async fn an_update_whose_proofs_held_is_finished_where_it_was_cut_off_once_recor
 }
 
 #[tokio::test]
-async fn what_an_update_left_of_a_plugin_no_longer_installed_goes() {
-    let ctx = machine("kept-gone").await;
+async fn what_an_update_left_of_a_plugin_no_longer_installed_is_moved_out_of_the_way() {
+    let mut ctx = machine("kept-gone").await;
+    let heard = Arc::new(Heard::default());
+    ctx.narrator = heard.clone();
     assert!(updated(&ctx, "kept-gone").await.is_some());
     cut_off(&ctx);
     let record = record_of(&ctx);
@@ -288,7 +291,15 @@ async fn what_an_update_left_of_a_plugin_no_longer_installed_goes() {
     assert!(crate::app::record::keep(Some(&record), &register).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
 
-    assert_eq!(kept(&ctx), Vec::<String>::new());
+    let left = kept(&ctx);
+    assert!(
+        left.len() == 1 && left.iter().all(|one| one.starts_with("komga.left-")),
+        "{left:?}"
+    );
+    assert!(heard
+        .said()
+        .iter()
+        .any(|line| line.contains("was moved to")));
 }
 
 /// Where the record of what is installed is gone or empty, what the update kept stays, the
@@ -519,7 +530,8 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     let staging = record.with_file_name(staging);
     assert!(std::fs::create_dir_all(&staging).is_ok());
 
-    let (back, restored) = aside::put_back(&ctx, &aside, &names, &stack_of(&ctx)).await;
+    let (back, restored) =
+        aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
 
     assert!(!restored.placed);
     assert!(back
@@ -531,7 +543,7 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 
     assert!(std::fs::remove_dir(&staging).is_ok());
-    let (_, restored) = aside::put_back(&ctx, &aside, &names, &stack_of(&ctx)).await;
+    let (_, restored) = aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
     assert!(restored.placed);
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
