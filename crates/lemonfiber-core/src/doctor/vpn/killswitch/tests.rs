@@ -1,8 +1,8 @@
 use super::super::leak::Reach;
 use super::super::Verdict;
 use super::{
-    held_from, marked, not_asked_for, not_attempted, proven, put_addresses, put_routes,
-    read_addresses, read_link, read_route, read_routes, set_link, tunnel_device, verdict, Held,
+    marked, not_asked_for, not_attempted, proven, put_addresses, put_routes, read_addresses,
+    read_link, read_route, read_routes, set_link, tunnel_device, verdict, Held, Left,
 };
 
 #[test]
@@ -90,19 +90,27 @@ fn a_tunnels_own_device_and_one_that_is_up_are_told_by_their_marks() {
     assert!(!marked("", super::IS_UP), "a device that is not there");
 }
 
+/// What the client still reached with the tunnel away.
+fn out() -> Left {
+    Left::To(std::net::Ipv4Addr::new(34, 160, 111, 145).into())
+}
+
+/// What the world sees the client as through the tunnel.
+fn through() -> Reach {
+    Reach::Address("185.65.1.1".to_owned())
+}
+
 #[test]
 fn traffic_that_stops_proves_nothing_unless_the_tunnel_was_seen_to_be_away() {
-    let before = Reach::Address("185.65.1.1".to_owned());
-    let elsewhere = Reach::Address("203.0.113.7".to_owned());
-    assert_eq!(proven(&Reach::Blocked, &before, true), Held::Yes);
-    for reached in [&Reach::Blocked, &Reach::Down, &before] {
-        let held = proven(reached, &before, false);
-        assert!(matches!(held, Held::NotAttempted { .. }), "{held:?}");
+    let unseen = (&Reach::Unknown, &through());
+    assert_eq!(proven(&Left::Nothing, unseen, true), Held::Yes);
+    assert!(shown(&verdict(&Held::Yes)).starts_with("Pass"));
+    for left in [Left::Nothing, Left::Unasked, out()] {
+        let said = shown(&verdict(&proven(&left, unseen, false)));
+        assert!(said.contains("not seen to stay down"), "{said}");
     }
-    for gone in [true, false] {
-        let held = proven(&elsewhere, &before, gone);
-        assert!(matches!(held, Held::No { .. }), "{held:?}");
-    }
+    let same = proven(&out(), (&through(), &through()), false);
+    assert!(matches!(same, Held::NotAttempted { .. }), "{same:?}");
 }
 
 /// A verdict as it reads, so a test can assert on its kind and its contents
@@ -114,63 +122,32 @@ fn shown(said: &Verdict) -> String {
 
 #[test]
 fn traffic_that_leaves_while_the_tunnel_is_down_is_the_leak_this_exists_to_find() {
-    let leaked = held_from(&Reach::Address("203.0.113.7".to_owned()));
-    assert_eq!(
-        leaked,
-        Held::No {
-            seen: "203.0.113.7".to_owned()
-        }
-    );
-    // And it is a failure, with the address the world saw attached — that
-    // being the operator's own is the whole point.
-    let said = shown(&verdict(&leaked));
-    assert!(said.starts_with("Fail"), "{said}");
-    assert!(
-        said.contains("203.0.113.7"),
-        "the address the world saw: {said}"
-    );
-}
-
-#[test]
-fn traffic_that_stops_is_the_guarantee_proven_rather_than_assumed() {
-    assert_eq!(held_from(&Reach::Blocked), Held::Yes);
-    assert_eq!(held_from(&Reach::Down), Held::Yes);
-    assert!(shown(&verdict(&Held::Yes)).starts_with("Pass"));
-}
-
-#[test]
-fn a_client_that_answered_unreadably_is_not_a_killswitch_that_held() {
-    // The dangerous half of two states that are easy to read as one. "wget
-    // could not transfer" is `Blocked`; "wget transferred and the body is not an
-    // address" is a completed round trip to a public host while the tunnel was
-    // down, and reading it as `Blocked` would report the guarantee proven.
-    //
-    // A captive portal, an ISP interception page, an echo answering JSON, and
-    // any 4xx or 5xx from a server that did answer all produce it.
-    let unreadable = held_from(&Reach::Unreadable);
-    assert_ne!(
-        unreadable,
-        Held::Yes,
-        "the client reached something, which is the opposite of traffic stopping"
-    );
-    let said = shown(&verdict(&unreadable));
-    assert!(said.starts_with("Unverified"), "{said}");
-    assert!(
-        !said.starts_with("Pass"),
-        "nothing about this proves the killswitch: {said}"
-    );
+    // A failure, with the address the world saw attached — that being the operator's own is
+    // the whole point — and with the address reached where the world could not be asked.
+    let own = Reach::Address("203.0.113.7".to_owned());
+    for gone in [true, false] {
+        let said = shown(&verdict(&proven(&out(), (&own, &through()), gone)));
+        assert!(said.starts_with("Fail"), "{said}");
+        assert!(said.contains("the world saw 203.0.113.7"), "{said}");
+    }
+    for unread in [Reach::Unknown, Reach::Blocked, Reach::Unreadable] {
+        let said = shown(&verdict(&proven(&out(), (&unread, &through()), true)));
+        assert!(said.starts_with("Fail"), "{said}");
+        assert!(said.contains("still reached 34.160.111.145"), "{said}");
+    }
 }
 
 #[test]
 fn a_probe_that_could_not_run_accuses_nobody() {
     // Saying a stack leaks on the strength of a failed command would be a
     // fault report about the checker.
-    let unknown = held_from(&Reach::Unknown);
-    assert!(
-        unknown != Held::Yes,
-        "a failed probe is not a proven killswitch"
-    );
-    assert!(shown(&verdict(&unknown)).starts_with("Unverified"));
+    let said = shown(&verdict(&proven(
+        &Left::Unasked,
+        (&Reach::Unknown, &through()),
+        true,
+    )));
+    assert!(said.starts_with("Unverified"), "{said}");
+    assert!(said.contains("could not be asked"), "{said}");
 }
 
 #[test]

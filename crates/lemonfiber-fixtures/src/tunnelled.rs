@@ -338,6 +338,20 @@ fn list(fake: &Fake, _project: &str) -> Result<Vec<Container>, Failure> {
         .collect())
 }
 
+/// The address service's one address, of the older family, which a lookup of the newer lists
+/// written as one of its own.
+fn looked_up(argv: &[String]) -> ExecOutput {
+    let mapped = if argv.iter().any(|arg| arg == "ahostsv6") {
+        "::ffff:"
+    } else {
+        ""
+    };
+    ExecOutput {
+        status: Some(0),
+        stdout: format!("{mapped}34.160.111.145  STREAM ifconfig.me\n"),
+    }
+}
+
 /// How `Fake` answers `exec`.
 async fn exec(fake: &Fake, container: &str, argv: &[String]) -> Result<ExecOutput, Failure> {
     let behavior = fake
@@ -350,6 +364,9 @@ async fn exec(fake: &Fake, container: &str, argv: &[String]) -> Result<ExecOutpu
     if argv.first().is_some_and(|arg| arg == "ip") {
         fake.dawdle(argv).await;
         return Ok(fake.answer_ip(argv));
+    }
+    if argv.first().is_some_and(|arg| arg == "getent") {
+        return Ok(looked_up(argv));
     }
     let wants_country = argv.last().is_some_and(|arg| arg.ends_with("/country-iso"));
     if wants_country {

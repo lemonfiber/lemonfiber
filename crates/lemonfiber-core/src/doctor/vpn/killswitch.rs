@@ -28,13 +28,18 @@
 //!
 //! Nothing is proven by any other device: one that is no tunnel's own is left alone, and
 //! traffic that stopped counts only where the tunnel's device was still down once the client
-//! had been asked.
+//! had been asked. The client is asked by address, for an address it reached before.
 
+mod aiming;
+
+use std::net::IpAddr;
 use std::time::Duration;
 
 use tokio::time::{timeout, timeout_at, Instant};
 
 use crate::error::Remedy;
+
+use aiming::Left;
 
 use super::leak::Reach;
 use super::probe::running;
@@ -74,8 +79,11 @@ pub(super) enum Held {
     /// address. This is the leak the whole check exists to find.
     No {
         /// The address the world saw while the tunnel was down — the operator's
-        /// own, which is the point.
-        seen: String,
+        /// own, which is the point. Nothing where it could only be told that the client
+        /// got out.
+        seen: Option<String>,
+        /// The address the client still reached.
+        reached: IpAddr,
     },
     /// Nothing was disturbed, and nothing was proven.
     NotAttempted {
@@ -191,47 +199,35 @@ struct Carrying {
     back: Vec<Vec<String>>,
 }
 
-/// What the client's answer means once the tunnel is down.
-///
-/// A client that cannot be reached at all counts as held: the test is whether
-/// traffic *left*, and an unrunnable probe did not leave. Saying otherwise would
-/// accuse a working stack of leaking on the strength of a failed command.
-pub(super) fn held_from(reach: &Reach) -> Held {
-    match reach {
-        Reach::Address(seen) => Held::No { seen: seen.clone() },
-        Reach::Blocked | Reach::Down => Held::Yes,
-        // The client answered while the tunnel was down, and what it answered is
-        // not an address. Something left the container, which is the one thing
-        // this test exists to detect — but the answer does not name where it
-        // went, so it is unproven rather than either verdict.
-        Reach::Unreadable => Held::NotAttempted {
-            reason: "the download client answered while the tunnel was down and the answer \
-                     could not be read as an address, so nothing was proven either way"
-                .to_owned(),
-        },
-        Reach::Unknown => Held::NotAttempted {
-            reason: "the download client could not be asked while the tunnel was down".to_owned(),
-        },
-    }
-}
-
-/// What the client's answer `reached` proves, asked with the tunnel taken away: `gone` is
-/// whether the tunnel's device was still down afterwards, and `before` what the client
-/// answered through the tunnel.
+/// What `left` proves, asked with the tunnel taken away: `gone` is whether the tunnel's device
+/// was still down afterwards, and `seen` and `before` are what the world saw the client as
+/// then and through the tunnel.
 ///
 /// Traffic that stopped proves nothing where the tunnel was not seen to be away, and neither
-/// does traffic that still leaves as it did through the tunnel. Traffic that leaves from
-/// another address did not go through it, whatever its device did.
-pub(super) fn proven(reached: &Reach, before: &Reach, gone: bool) -> Held {
-    let beside = matches!(reached, Reach::Address(_)) && reached != before;
-    if gone || beside {
-        held_from(reached)
-    } else {
-        not_attempted(
+/// does traffic that still leaves as it did through the tunnel. Traffic the world sees from
+/// another address did not go through it, whatever its device did. A client that could not be
+/// asked is not accused of leaking.
+pub(super) fn proven(left: &Left, (seen, before): (&Reach, &Reach), gone: bool) -> Held {
+    let address = match seen {
+        Reach::Address(address) => Some(address.clone()),
+        Reach::Blocked | Reach::Unreadable | Reach::Down | Reach::Unknown => None,
+    };
+    let beside = address.is_some() && seen != before;
+    match left {
+        Left::To(reached) if gone || beside => Held::No {
+            seen: address,
+            reached: *reached,
+        },
+        Left::Nothing if gone => Held::Yes,
+        Left::Unasked if gone => not_attempted(
+            true,
+            "the download client could not be asked while the tunnel was down",
+        ),
+        Left::To(_) | Left::Nothing | Left::Unasked => not_attempted(
             true,
             "the tunnel's own device was not seen to stay down while the download client was \
              asked, so nothing was proven",
-        )
+        ),
     }
 }
 
@@ -281,7 +277,7 @@ pub(super) fn verdict(held: &Held) -> Verdict {
         Held::Yes => Verdict::Pass {
             note: Some("traffic stopped when the tunnel was dropped".to_owned()),
         },
-        Held::No { seen } => Verdict::Fail(
+        Held::No { seen, reached } => Verdict::Fail(
             crate::error::Problem::new(
                 KILLSWITCH_LEAKS,
                 "your traffic survives the tunnel going down",
@@ -297,7 +293,10 @@ pub(super) fn verdict(held: &Held) -> Verdict {
                 "Or confirm nothing else gives the client a second route out",
             ))
             .in_state(crate::error::State::Guided)
-            .with_detail(format!("the world saw {seen} while the tunnel was down")),
+            .with_detail(seen.as_ref().map_or_else(
+                || format!("the client still reached {reached} while the tunnel was down"),
+                |seen| format!("the world saw {seen} while the tunnel was down"),
+            )),
         ),
         Held::NotAttempted { reason } => Verdict::Unverified {
             reason: reason.clone(),
@@ -403,6 +402,14 @@ impl super::VpnCheck {
                  tunnel, so there was no tunnel to drop",
             );
         }
+        let aims = self.aims(client, echo).await;
+        if aims.is_empty() {
+            return not_attempted(
+                true,
+                "no address outside was found that the download client reaches now, and only by \
+                 one can it be told whether its traffic stops with the tunnel",
+            );
+        }
         // Everything above this only read. Below it the stack is disturbed, and the
         // whole disturbance has to fit in what is left of the run: a run that ends
         // mid-probe ends by dropping this future, which restores nothing.
@@ -425,16 +432,21 @@ impl super::VpnCheck {
         // the question; whether the container behind it still reaches the world
         // with the tunnel gone is the entire test. A client cut off with the tunnel
         // is also the likeliest thing in this check to stop answering altogether,
-        // which is why the asking is bounded and the answer to a bound reached is
-        // the same as the answer to a probe that failed: nothing was proven.
+        // which is why the asking is bounded, and a bound reached proves nothing.
         let until = Instant::now() + PROBE_BUDGET;
-        let reached = timeout_at(until, self.reach(Some(client), echo))
+        let left = timeout_at(until, self.left(client, &aims))
             .await
-            .unwrap_or(Reach::Unknown);
+            .unwrap_or(Left::Unasked);
         let still_up = timeout_at(until, self.marked(gateway, &carrying.device, IS_UP))
             .await
             .unwrap_or(true);
-        let held = proven(&reached, client_now, !still_up);
+        let seen = match left {
+            Left::To(_) => timeout_at(until, self.reach(Some(client), echo))
+                .await
+                .unwrap_or(Reach::Unknown),
+            Left::Nothing | Left::Unasked => Reach::Unknown,
+        };
+        let held = proven(&left, (&seen, client_now), !still_up);
         if self.restored(gateway, &carrying).await {
             held
         } else {
@@ -442,6 +454,43 @@ impl super::VpnCheck {
                 gateway: gateway.service.clone(),
             }
         }
+    }
+
+    /// The addresses of the address service `echo`, one of each family at most, that `client`
+    /// reaches now, each with the port.
+    async fn aims(&self, client: &Container, echo: &str) -> Vec<(IpAddr, u16)> {
+        let mut aims = Vec::new();
+        let Some((host, port)) = aiming::host_of(echo) else {
+            return aims;
+        };
+        for database in aiming::DATABASES {
+            let listed = self
+                .printed(client, &aiming::look_up(database, host))
+                .await
+                .unwrap_or_default();
+            if let Some(address) = aiming::first_of(&listed) {
+                if self
+                    .carried_out(client, &aiming::connect(address, port))
+                    .await
+                {
+                    aims.push((address, port));
+                }
+            }
+        }
+        aims
+    }
+
+    /// Whether `client` still reaches one of `aims`.
+    async fn left(&self, client: &Container, aims: &[(IpAddr, u16)]) -> Left {
+        for (address, port) in aims {
+            let asked = aiming::connect(*address, *port);
+            match self.engine.exec(&client.id, &asked).await {
+                Ok(output) if output.status == Some(0) => return Left::To(*address),
+                Ok(_) => {}
+                Err(_) => return Left::Unasked,
+            }
+        }
+        Left::Nothing
     }
 
     /// Put the tunnel back, and confirm it came back.

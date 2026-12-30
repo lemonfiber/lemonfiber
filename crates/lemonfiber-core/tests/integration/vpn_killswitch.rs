@@ -79,6 +79,22 @@ async fn a_killswitch_is_not_proven_where_the_tunnel_was_not_seen_to_be_away() {
         .is_some_and(|reason| reason.contains("not seen to stay down")));
 }
 
+/// The client is asked by address: with none it reaches, its traffic stopping could not be told
+/// from a name that was not looked up, so the tunnel is left alone.
+#[tokio::test]
+async fn a_client_that_can_be_asked_by_no_address_leaves_the_tunnel_alone() {
+    let engine = Arc::new(Fake::linked(contained(), Link::holding()));
+    let findings = asking_engine(Arc::clone(&engine))
+        .echoing(&["ifconfig.me"])
+        .disruptive()
+        .check()
+        .run()
+        .await;
+    assert!(unverified_reason(&findings, "vpn.killswitch")
+        .is_some_and(|reason| reason.contains("no address outside was found")));
+    assert!(!engine.was_dropped());
+}
+
 #[tokio::test]
 async fn a_guard_standing_in_is_compared_and_its_route_put_back() {
     let behaviors = vec![
