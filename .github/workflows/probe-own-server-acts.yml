@@ -193,3 +193,16 @@ jobs:
           P
           python3 "$RUNNER_TEMP/cures.py"
           git diff --exit-code --stat
+  anew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: The real request service, emptied and seeded by lemonfiber
+        env:
+          REQUESTS_ANEW: "1"
+        run: cargo test --locked -p lemonfiber --test substitutes -- --nocapture the_emptied_request_service_is_set_up_again_by_the_seed

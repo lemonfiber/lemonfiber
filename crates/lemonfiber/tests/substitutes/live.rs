@@ -13,6 +13,7 @@
 //! the core's trace reaches the import, and the files are read in the curator's library.
 
 mod album;
+pub mod anew;
 pub mod applied;
 pub mod core;
 mod door;

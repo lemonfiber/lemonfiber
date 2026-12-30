@@ -531,6 +531,18 @@ fn a_stack_the_last_release_set_up_moves_behind_its_fences_under_this_build() {
     live::upgrading::run(Path::new(&release), &scratch("upgrade"));
 }
 
+#[test]
+fn the_emptied_request_service_is_set_up_again_by_the_seed() {
+    if std::env::var_os(live::anew::RUNS).is_none() {
+        return;
+    }
+    let asked = live::ASKED.iter().find(|asked| asked.media == "movies");
+    let Some(asked) = asked else {
+        unreachable!("the household asks for a film");
+    };
+    live::anew::run(&scratch("requests-anew"), asked);
+}
+
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
 fn scratch(arm: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));
