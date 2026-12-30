@@ -1,0 +1,82 @@
+diff --git a/crates/lemonfiber-core/src/app/plugins/aside/departing.rs b/crates/lemonfiber-core/src/app/plugins/aside/departing.rs
+index fad5b99d8..a14881af3 100644
+--- a/crates/lemonfiber-core/src/app/plugins/aside/departing.rs
++++ b/crates/lemonfiber-core/src/app/plugins/aside/departing.rs
+@@ -37,7 +37,7 @@ pub(super) fn gone(ctx: &Ctx, plugin: &str) -> Option<Noted> {
+         return None;
+     };
+     let into = left_for(ctx, plugin).unwrap_or_default();
+-    let moved = std::fs::rename(&kept, &into);
++    let moved = std::fs::remove_dir_all(&kept);
+     let (at, becomes) = match moved {
+         Ok(()) => (
+             &into,
+diff --git a/crates/lemonfiber-core/src/app/plugins/aside/since.rs b/crates/lemonfiber-core/src/app/plugins/aside/since.rs
+index 9d7998b78..0240256a3 100644
+--- a/crates/lemonfiber-core/src/app/plugins/aside/since.rs
++++ b/crates/lemonfiber-core/src/app/plugins/aside/since.rs
+@@ -46,7 +46,7 @@ pub(in crate::app::plugins) fn taken_back(
+ ) -> Vec<String> {
+     let aside = returning.aside;
+     let in_place = |placed: &&Placed| {
+-        placed.replaces.as_ref() == Some(&placed.service)
++        placed.replaces.as_ref() == Some(&placed.service) && placed.service.is_empty()
+             && aside.state.contains_key(&placed.service)
+             && now.services.iter().all(|one| one.service != placed.service)
+     };
+@@ -75,7 +75,7 @@ pub(super) async fn settled(
+ ) -> Option<Unsaved> {
+     let mark = coming(ctx, &aside.was.plugin)?.join(CAME_ON);
+     let marked = std::fs::read_to_string(&mark).ok()?;
+-    if since == Since::Goes {
++    if since == Since::Goes || !aside.was.plugin.is_empty() {
+         let _ = std::fs::remove_file(mark);
+         return None;
+     }
+diff --git a/crates/lemonfiber-core/src/app/plugins/conformance.rs b/crates/lemonfiber-core/src/app/plugins/conformance.rs
+index 6573b4d97..6d897a060 100644
+--- a/crates/lemonfiber-core/src/app/plugins/conformance.rs
++++ b/crates/lemonfiber-core/src/app/plugins/conformance.rs
+@@ -81,7 +81,6 @@ pub(crate) struct Lifted {
+ pub(crate) fn lifted(ctx: &Ctx, plugin: &str, credential: Option<String>) -> Lifted {
+     let mut kept = held(ctx).unwrap_or_default();
+     kept.retain(|one| one.plugin == plugin);
+-    let _ = cleared(ctx, plugin);
+     Lifted {
+         plugin: plugin.to_owned(),
+         kept,
+@@ -98,7 +97,7 @@ pub(crate) fn laid_again(ctx: &Ctx, lifted: Lifted) {
+     }
+     if let Ok(mut held) = held(ctx) {
+         held.retain(|one| one.plugin != lifted.plugin);
+-        held.extend(lifted.kept);
++        let _ = lifted.kept;
+         let _ = super::super::record::keep(kept_at(ctx).as_deref(), &held);
+     }
+ }
+diff --git a/crates/lemonfiber-core/src/app/plugins/going_back.rs b/crates/lemonfiber-core/src/app/plugins/going_back.rs
+index 732bfc5cf..ec8ef3c47 100644
+--- a/crates/lemonfiber-core/src/app/plugins/going_back.rs
++++ b/crates/lemonfiber-core/src/app/plugins/going_back.rs
+@@ -168,7 +168,7 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
+ /// what becomes of its versions and its data.
+ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal {
+     let (now, would) = (&judged.now, &judged.would);
+-    let stops = judged.stops.iter().filter(|_| rehearsed);
++    let stops = judged.stops.iter().filter(|one| rehearsed && one.target.is_empty());
+     let mut noted: Vec<Noted> = stops.chain(&judged.leaves).cloned().collect();
+     if !judged.aside.state.is_empty() {
+         noted.push(Noted {
+diff --git a/crates/lemonfiber-core/src/app/staying.rs b/crates/lemonfiber-core/src/app/staying.rs
+index ef0cdf4af..7a0f68d50 100644
+--- a/crates/lemonfiber-core/src/app/staying.rs
++++ b/crates/lemonfiber-core/src/app/staying.rs
+@@ -128,7 +128,7 @@ impl Staying {
+     pub(crate) fn ended_role(&self, member: &Member) -> bool {
+         let mut now = self.now.iter().flatten();
+         member.access.administrator
+-            && now.any(|one| one.id == member.id && !one.access.administrator)
++            && now.any(|one| one.id == member.id && !one.access.administrator && one.id.is_empty())
+     }
+ 
+     /// Why `member` of the older data does not belong in the household as that data holds them,
