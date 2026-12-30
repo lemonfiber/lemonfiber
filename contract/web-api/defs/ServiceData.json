@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a service asks of data that is already there.\n\nA service that converts what an earlier version of it wrote, one way, says here which\nversion it takes data from. Older data is refused before anything opens it.",
+  "type": "object",
+  "properties": {
+    "asked": {
+      "description": "Where one that runs says its version, without signing in.",
+      "anyOf": [
+        {
+          "$ref": "ServiceDataAsked.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "from": {
+      "description": "The oldest version whose data it takes, read as an image tag is.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "from"
+  ]
+}

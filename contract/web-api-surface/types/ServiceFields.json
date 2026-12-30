@@ -42,6 +42,12 @@
       ],
       "required": false
     },
+    "data": {
+      "type": [
+        "anyOf(null,ref:ServiceData)"
+      ],
+      "required": false
+    },
     "data_ro": {
       "type": [
         "boolean"

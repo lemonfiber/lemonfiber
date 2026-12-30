@@ -1,0 +1,71 @@
+{
+  "fields": {
+    "directory": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "found": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "keeping": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "kept": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "lost": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "oldest": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "plugin": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "steps": {
+      "type": [
+        "array[ref:Going]"
+      ],
+      "required": true
+    },
+    "unknown": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

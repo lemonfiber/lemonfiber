@@ -665,6 +665,14 @@
           "minimum": 0
         },
         "criticality": {"description": "How much its absence costs.", "$ref": "#/$defs/PluginCriticality"},
+        "data": {
+          "description": "What it asks of data that is already there when it starts.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceData"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
         "data_ro": {"description": "Whether the data mount is read-only, where it takes it.", "type": "boolean", "default": false},
         "digest": {"description": "`sha256:…`. What actually runs.\n\nA tag is not a pin: it is a name the publisher can repoint, so the image\nreviewed and the image run can differ with nothing in the manifest changing.\nThe digest is what lemonfiber writes into the generated entry.", "type": "string"},
         "discovery": {
@@ -785,7 +793,7 @@
         },
         "posture": {"description": "How tightly the container is held.", "$ref": "#/$defs/ServicePosture", "default": "standard"},
         "provides": {
-          "description": "The capabilities this service claims.\n\nA core name comes from the published vocabulary and means the contracted thing\nthat vocabulary defines; a plugin's own must be namespaced with the plugin's id\nand is inert until something asks for it.",
+          "description": "The capabilities it claims: names of the published vocabulary, meaning what it\ndefines, and its own, namespaced with the plugin's id and inert until asked for.",
           "type": "array",
           "default": [],
           "items": {"type": "string"}
@@ -1124,6 +1132,32 @@
         {"description": "An integer.", "type": "integer", "format": "int64"},
         {"description": "A boolean.", "type": "boolean"}
       ]
+    },
+    "ServiceData": {
+      "description": "What a service asks of data that is already there.\n\nA service that converts what an earlier version of it wrote, one way, says here which\nversion it takes data from. Older data is refused before anything opens it.",
+      "type": "object",
+      "properties": {
+        "asked": {
+          "description": "Where one that runs says its version, without signing in.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceDataAsked"},
+            {"type": "null"}
+          ]
+        },
+        "from": {"description": "The oldest version whose data it takes, read as an image tag is.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["from"]
+    },
+    "ServiceDataAsked": {
+      "description": "Where a service that runs says its version.",
+      "type": "object",
+      "properties": {
+        "field": {"description": "The field at the top of that answer that holds it.", "type": "string"},
+        "path": {"description": "The path on the service's own port that answers it as JSON.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["path", "field"]
     },
     "ServiceEgress": {
       "description": "The hosts outside the machine a service reaches, and the only ones.",

@@ -21,6 +21,13 @@
     "to": {
       "description": "The version it goes back to.",
       "type": "string"
+    },
+    "watching": {
+      "description": "The one of its services the household watches on, where one is: nobody watches while it\nis stopped.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

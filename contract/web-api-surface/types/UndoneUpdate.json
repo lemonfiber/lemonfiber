@@ -23,6 +23,12 @@
         "string"
       ],
       "required": true
+    },
+    "watching": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

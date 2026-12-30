@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "command": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "moves": {
+      "type": [
+        "anyOf(null,ref:Moving)"
+      ],
+      "required": false
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

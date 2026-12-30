@@ -101,6 +101,7 @@ fn a_first_setup_names_the_whole_command_that_goes_on() {
     let said = first_over(
         InstallOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: vec!["render@jellyfin".to_owned(), "two words@door".to_owned()],
             plugin: "jellyfin".to_owned(),
             offer: Some("a-part".to_owned()),
@@ -124,6 +125,7 @@ fn a_first_setup_whose_install_could_not_be_read_names_the_start_alone() {
     let said = first_over(
         InstallOffered {
             taking: Vec::new(),
+            reaching: Vec::new(),
             approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: None,

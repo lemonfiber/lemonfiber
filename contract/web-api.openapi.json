@@ -7897,6 +7897,38 @@
           }
         ]
       },
+      "Going": {
+        "description": "One step of going on without the data in the way.",
+        "properties": {
+          "command": {
+            "description": "The command that does it, word by word.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "moves": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moving"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it moves, for a machine whose shell moves a directory another way."
+          },
+          "said": {
+            "description": "What it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "said",
+          "command"
+        ],
+        "type": "object"
+      },
       "Gone": {
         "description": "What became of a download the client was asked to let go.",
         "properties": {
@@ -9539,6 +9571,78 @@
         },
         "required": [
           "downloads"
+        ],
+        "type": "object"
+      },
+      "InTheWay": {
+        "description": "A service that would start on data of a version it does not take, and what to do about\nit: with that data, or without it.",
+        "properties": {
+          "directory": {
+            "description": "The whole path of the directory its data is in.",
+            "type": "string"
+          },
+          "found": {
+            "description": "The version that wrote its data, where one is found.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keeping": {
+            "description": "How to go on with its data; nothing where lemonfiber ran the service that wrote it,\nsince this version cannot take that data over.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept": {
+            "description": "What starting without its data leaves alone.",
+            "type": "string"
+          },
+          "lost": {
+            "description": "What starting without its data loses.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What it is called in front of an operator.",
+            "type": "string"
+          },
+          "oldest": {
+            "description": "The oldest version whose data it takes.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin that brings it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "What to run, in turn, to start without its data.",
+            "items": {
+              "$ref": "#/components/schemas/Going"
+            },
+            "type": "array"
+          },
+          "unknown": {
+            "description": "Why no one version is found, where none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "plugin",
+          "service",
+          "name",
+          "oldest",
+          "directory",
+          "lost",
+          "kept",
+          "steps"
         ],
         "type": "object"
       },
@@ -12795,6 +12899,24 @@
         },
         "required": [
           "service",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "Moving": {
+        "description": "A directory moved out of the way.",
+        "properties": {
+          "from": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Where it goes, a name that is not there yet.",
+            "type": "string"
+          }
+        },
+        "required": [
           "from",
           "to"
         ],
@@ -22677,6 +22799,50 @@
         ],
         "description": "A value written exactly as declared."
       },
+      "ServiceData": {
+        "additionalProperties": false,
+        "description": "What a service asks of data that is already there.\n\nA service that converts what an earlier version of it wrote, one way, says here which\nversion it takes data from. Older data is refused before anything opens it.",
+        "properties": {
+          "asked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceDataAsked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where one that runs says its version, without signing in."
+          },
+          "from": {
+            "description": "The oldest version whose data it takes, read as an image tag is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "type": "object"
+      },
+      "ServiceDataAsked": {
+        "additionalProperties": false,
+        "description": "Where a service that runs says its version.",
+        "properties": {
+          "field": {
+            "description": "The field at the top of that answer that holds it.",
+            "type": "string"
+          },
+          "path": {
+            "description": "The path on the service's own port that answers it as JSON.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "field"
+        ],
+        "type": "object"
+      },
       "ServiceEgress": {
         "additionalProperties": false,
         "description": "The hosts outside the machine a service reaches, and the only ones.",
@@ -22823,6 +22989,17 @@
               "string",
               "null"
             ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it asks of data that is already there, where it declares it."
           },
           "data_ro": {
             "description": "Whether its data mount is read-only.",
@@ -25179,6 +25356,13 @@
             },
             "type": "array"
           },
+          "in_the_way": {
+            "description": "Each service that would start on data of a version it does not take, with how to go on\nwith its data and without it.",
+            "items": {
+              "$ref": "#/components/schemas/InTheWay"
+            },
+            "type": "array"
+          },
           "interrupted": {
             "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
             "items": {
@@ -25226,7 +25410,7 @@
             "type": "array"
           },
           "proxy": {
-            "description": "The one of [`Self::interrupts`] that answers at the household's names, where one does:\nnone of them answers while it is stopped.",
+            "description": "The one of `interrupts` that answers at the household's names, where one does: none of\nthem answers while it is stopped.",
             "type": [
               "string",
               "null"
@@ -25267,6 +25451,13 @@
           },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "then": {
+            "description": "The command to run once nothing stands in the way, word by word.",
             "items": {
               "type": "string"
             },
@@ -25317,6 +25508,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run would start, and held to nothing lemonfiber vets."
+          },
+          "watching": {
+            "description": "The one of `interrupts` the household watches on, where one does: nobody watches while\nit is stopped.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -28341,6 +28539,13 @@
           "to": {
             "description": "The version it goes back to.",
             "type": "string"
+          },
+          "watching": {
+            "description": "The one of its services the household watches on, where one is: nobody watches while it\nis stopped.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

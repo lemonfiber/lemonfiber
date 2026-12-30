@@ -57,6 +57,17 @@
         "null"
       ]
     },
+    "data": {
+      "description": "What it asks of data that is already there, where it declares it.",
+      "anyOf": [
+        {
+          "$ref": "ServiceData.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "data_ro": {
       "description": "Whether its data mount is read-only.",
       "type": "boolean"

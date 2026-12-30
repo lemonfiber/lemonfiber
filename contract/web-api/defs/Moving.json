@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A directory moved out of the way.",
+  "type": "object",
+  "properties": {
+    "from": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "to": {
+      "description": "Where it goes, a name that is not there yet.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "from",
+    "to"
+  ]
+}

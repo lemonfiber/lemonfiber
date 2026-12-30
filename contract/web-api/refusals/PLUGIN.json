@@ -249,6 +249,21 @@
     "status": 500,
     "description": "There is no stack on this machine to put a plugin's container in."
   },
+  "PLUGIN-61": {
+    "name": "DATA_TOO_OLD",
+    "status": 409,
+    "description": "Raised when data already there was written by an older version than a service takes."
+  },
+  "PLUGIN-62": {
+    "name": "DATA_CONTRADICTED",
+    "status": 409,
+    "description": "Raised when two sources say two versions wrote the data already there."
+  },
+  "PLUGIN-63": {
+    "name": "DATA_UNDATED",
+    "status": 409,
+    "description": "Raised when nothing says which version wrote the data already there."
+  },
   "PLUGIN-7": {
     "name": "UNWRITABLE",
     "status": 500,

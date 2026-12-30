@@ -66,6 +66,12 @@
       ],
       "required": true
     },
+    "in_the_way": {
+      "type": [
+        "array[ref:InTheWay]"
+      ],
+      "required": false
+    },
     "interrupted": {
       "type": [
         "array[string]"
@@ -150,6 +156,12 @@
       ],
       "required": false
     },
+    "then": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "unasked": {
       "type": [
         "null|string"
@@ -183,6 +195,12 @@
     "unvetted": {
       "type": [
         "anyOf(null,ref:Unvetted)"
+      ],
+      "required": false
+    },
+    "watching": {
+      "type": [
+        "null|string"
       ],
       "required": false
     }

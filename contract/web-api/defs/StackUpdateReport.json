@@ -71,6 +71,13 @@
         "type": "string"
       }
     },
+    "in_the_way": {
+      "description": "Each service that would start on data of a version it does not take, with how to go on\nwith its data and without it.",
+      "type": "array",
+      "items": {
+        "$ref": "InTheWay.json"
+      }
+    },
     "interrupted": {
       "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
       "type": "array",
@@ -118,7 +125,7 @@
       }
     },
     "proxy": {
-      "description": "The one of [`Self::interrupts`] that answers at the household's names, where one does:\nnone of them answers while it is stopped.",
+      "description": "The one of `interrupts` that answers at the household's names, where one does: none of\nthem answers while it is stopped.",
       "type": [
         "string",
         "null"
@@ -159,6 +166,13 @@
     },
     "stopped": {
       "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "then": {
+      "description": "The command to run once nothing stands in the way, word by word.",
       "type": "array",
       "items": {
         "type": "string"
@@ -208,6 +222,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "watching": {
+      "description": "The one of `interrupts` the household watches on, where one does: nobody watches while\nit is stopped.",
+      "type": [
+        "string",
+        "null"
       ]
     }
   },

@@ -496,6 +496,9 @@ that it is a fault of the stack.
 | `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-58` | `CORE_UNAPPROVED` | error | 1 | 403 | 0.20.0 | Raised when an install or an update brings a service that has to reach lemonfiber from behind its fence and does not approve it, or a plugin asks for that approval itself. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-59` | `CORE_HELD_OFF` | warning | 1 | 409 | 0.20.0 | Raised where a service that reaches lemonfiber from behind its fence is not let to, or its fence is not opened to where lemonfiber answers. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-61` | `DATA_TOO_OLD` | error | 1 | 409 | 0.20.0 | Raised when data already there was written by an older version than a service takes. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-62` | `DATA_CONTRADICTED` | error | 1 | 409 | 0.20.0 | Raised when two sources say two versions wrote the data already there. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-63` | `DATA_UNDATED` | error | 1 | 409 | 0.20.0 | Raised when nothing says which version wrote the data already there. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 

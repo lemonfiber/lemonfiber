@@ -253,6 +253,12 @@
         "why": "Each plugin you installed, and what installing it settled: the images it runs, the digest that fixes each one, the tier each is published on and where inside its container it keeps its own state. It is the only record that a stranger's service is on this machine, so losing it does not leave you with no plugins — it leaves you with plugins nothing can account for."
       },
       {
+        "at": "/srv/lemonfiber/data-versions.json",
+        "secret": false,
+        "what": "the release each service last wrote its data at",
+        "why": "A service may convert its data as it starts, and an earlier release cannot read what a later one wrote. This is what refuses to start one on data its release does not take, and it stays when a plugin goes, since its data does."
+      },
+      {
         "at": "/srv/lemonfiber/nonconforming.json",
         "secret": false,
         "what": "what a plugin answered outside its contract",

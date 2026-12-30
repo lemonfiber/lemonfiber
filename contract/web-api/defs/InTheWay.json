@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service that would start on data of a version it does not take, and what to do about\nit: with that data, or without it.",
+  "type": "object",
+  "properties": {
+    "directory": {
+      "description": "The whole path of the directory its data is in.",
+      "type": "string"
+    },
+    "found": {
+      "description": "The version that wrote its data, where one is found.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "keeping": {
+      "description": "How to go on with its data; nothing where lemonfiber ran the service that wrote it,\nsince this version cannot take that data over.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kept": {
+      "description": "What starting without its data leaves alone.",
+      "type": "string"
+    },
+    "lost": {
+      "description": "What starting without its data loses.",
+      "type": "string"
+    },
+    "name": {
+      "description": "What it is called in front of an operator.",
+      "type": "string"
+    },
+    "oldest": {
+      "description": "The oldest version whose data it takes.",
+      "type": "string"
+    },
+    "plugin": {
+      "description": "The plugin that brings it.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    },
+    "steps": {
+      "description": "What to run, in turn, to start without its data.",
+      "type": "array",
+      "items": {
+        "$ref": "Going.json"
+      }
+    },
+    "unknown": {
+      "description": "Why no one version is found, where none is.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "plugin",
+    "service",
+    "name",
+    "oldest",
+    "directory",
+    "lost",
+    "kept",
+    "steps"
+  ]
+}

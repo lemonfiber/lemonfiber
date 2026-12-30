@@ -13,13 +13,13 @@ const PLUGINS: [&str; 2] = ["comics", "books"];
 
 /// The version of `plugin` on offer: its one service, of the same name, takes data from
 /// version 12 on.
-fn pinned(plugin: &str) -> Option<Installed> {
+fn pinned(plugin: &str) -> Installed {
     let mut placed = a_placed(plugin, &[], None);
     placed.fields.data = Some(Data {
         from: "12".to_owned(),
         asked: None,
     });
-    Some(an_installed(plugin, vec![placed]))
+    an_installed(plugin, vec![placed])
 }
 
 /// The update of `plugin`, read.
@@ -75,9 +75,18 @@ fn machine(name: &str, holding: &[&str]) -> Ctx {
 async fn every_service_in_the_way_is_named_in_one_answer() {
     let read = PLUGINS.map(offered);
 
-    let both = over(&machine("barring-both", &PLUGINS), &read, pinned).await;
-    let one = over(&machine("barring-one", &PLUGINS[..1]), &read, pinned).await;
-    let none = over(&machine("barring-none", &[]), &read, pinned).await;
+    let both = over(&machine("barring-both", &PLUGINS), &read, |plugin| {
+        Some(pinned(plugin))
+    })
+    .await;
+    let one = over(&machine("barring-one", &PLUGINS[..1]), &read, |plugin| {
+        Some(pinned(plugin))
+    })
+    .await;
+    let none = over(&machine("barring-none", &[]), &read, |plugin| {
+        Some(pinned(plugin))
+    })
+    .await;
 
     let named = |barring: &Barring| -> Vec<String> {
         let found = barring.in_the_way.iter();
@@ -94,7 +103,10 @@ async fn every_service_in_the_way_is_named_in_one_answer() {
 #[tokio::test]
 async fn an_update_something_stands_in_the_way_of_takes_nothing() {
     let read = PLUGINS.map(offered);
-    let barring = over(&machine("barring-taken", &PLUGINS), &read, pinned).await;
+    let barring = over(&machine("barring-taken", &PLUGINS), &read, |plugin| {
+        Some(pinned(plugin))
+    })
+    .await;
 
     for (confirm, state) in [
         (true, Standing::Failed),

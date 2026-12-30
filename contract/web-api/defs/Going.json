@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One step of going on without the data in the way.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "description": "The command that does it, word by word.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "moves": {
+      "description": "What it moves, for a machine whose shell moves a directory another way.",
+      "anyOf": [
+        {
+          "$ref": "Moving.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "said": {
+      "description": "What it does.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "said",
+    "command"
+  ]
+}

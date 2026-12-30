@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a service that runs says its version.",
+  "type": "object",
+  "properties": {
+    "field": {
+      "description": "The field at the top of that answer that holds it.",
+      "type": "string"
+    },
+    "path": {
+      "description": "The path on the service's own port that answers it as JSON.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "field"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "asked": {
+      "type": [
+        "anyOf(null,ref:ServiceDataAsked)"
+      ],
+      "required": false
+    },
+    "from": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
