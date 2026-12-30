@@ -240,8 +240,8 @@ pub(super) fn still_on(
         }
         Unswitched::Tried { .. } => "The media server did not say that it switched it off.",
         Unswitched::Untold => {
-            "The media server did not say who holds an account, so which one is theirs could not \
-             be told."
+            "The media server did not say who is in the household, so which account is theirs \
+             could not be told, and none was switched off."
         }
     };
     let devices = match how {

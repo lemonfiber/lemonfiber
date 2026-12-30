@@ -10,24 +10,27 @@ use lemonfiber_manifest::Manifest;
 
 use super::refusals::{again, of_keys, share_stays, still_on, switched_off, Here, Unswitched};
 use super::{named, of_the_request_service};
-use crate::accesses::{on_record, OnRecord};
+use crate::accesses::on_record;
 use crate::app::invite::offering;
 use crate::app::Ctx;
 use crate::error::{codes, Problem, Remedy};
 use crate::ports::service::{Member, TakenOut};
 
 /// Whose device is lost.
-enum Whose {
+enum Whose<'s> {
     /// This account's, which administers the media server where `runs_it`.
     Theirs {
-        /// The account, no more than its id and name where the media server did not answer.
+        /// The media server that named it.
+        server: &'s dyn source::Fills,
+        /// The account.
         account: Box<Member>,
         /// Whether it administers the media server, or is owed that right.
         runs_it: bool,
     },
     /// Nobody's: the media server holds no account by that name.
     Nobodys,
-    /// It could not be told.
+    /// The media server did not say who is in the household. Whoever had the name before may
+    /// have been renamed since, so what is on record of it names nobody.
     Untold,
 }
 
@@ -61,8 +64,12 @@ impl Shutting<'_> {
         let shut = match &whose {
             Whose::Nobodys => return why,
             _ if self.rehearsed => return would(self.name, why),
-            Whose::Theirs { account, runs_it } => {
-                let shut = self.switched(ctx, &manifest, account, *runs_it).await;
+            Whose::Theirs {
+                server,
+                account,
+                runs_it,
+            } => {
+                let shut = switched(ctx, *server, &manifest, (account, *runs_it)).await;
                 crate::screening::leaving(ctx, &manifest, &account.id).await;
                 if shut.is_ok() {
                     crate::screening::grants::forgotten(ctx, &account.id);
@@ -119,67 +126,47 @@ impl Shutting<'_> {
         share_stays(self.name, (host, taken_out), (here, requests))
     }
 
-    /// Whose device it is: from the media server, or from what is on record of its accounts
-    /// where it does not answer.
-    async fn whose(&self, ctx: &Ctx) -> Whose {
-        let record = on_record(ctx);
-        let household = match self.server {
-            Some(server) => server.household().await.ok(),
-            None => None,
-        };
-        if let Some(household) = household {
-            return named(&household, self.name).map_or(Whose::Nobodys, |account| {
-                let owed = record
-                    .of(&account.id)
-                    .is_some_and(|held| held.owed.is_some());
-                Whose::Theirs {
-                    runs_it: account.access.administrator || owed,
-                    account: Box::new(account.clone()),
-                }
-            });
-        }
-        let OnRecord::Read(held) = record else {
+    /// Whose device it is, as the media server says now.
+    async fn whose(&self, ctx: &Ctx) -> Whose<'_> {
+        let Some(server) = self.server else {
             return Whose::Untold;
         };
-        let wanted = self.name.to_lowercase();
-        held.accounts
-            .into_iter()
-            .find(|(_, access)| access.name.to_lowercase() == wanted)
-            .map_or(Whose::Untold, |(id, access)| Whose::Theirs {
-                runs_it: access.owed.is_some(),
-                account: Box::new(Member {
-                    id,
-                    name: access.name,
-                    ..Member::default()
-                }),
-            })
-    }
-
-    /// Switch `account` off, or where that is not to be done or does not happen sign every
-    /// device out that the media server names for it.
-    ///
-    /// One that administers the media server, `runs_it`, is left on: switching it off would
-    /// take that right from it.
-    async fn switched(
-        &self,
-        ctx: &Ctx,
-        manifest: &Manifest,
-        account: &Member,
-        runs_it: bool,
-    ) -> Result<(), Unswitched> {
-        let Some(server) = self.server else {
-            return Err(Unswitched::Tried { devices: false });
+        let Ok(household) = server.household().await else {
+            return Whose::Untold;
         };
-        if !runs_it && server.suspend(&account.id).await.is_ok() {
-            return Ok(());
-        }
-        let devices = devices_out(ctx, server, manifest, &account.id).await;
-        Err(if runs_it {
-            Unswitched::RunsIt { devices }
-        } else {
-            Unswitched::Tried { devices }
+        named(&household, self.name).map_or(Whose::Nobodys, |account| {
+            let owed = on_record(ctx)
+                .of(&account.id)
+                .is_some_and(|held| held.owed.is_some());
+            Whose::Theirs {
+                server,
+                runs_it: account.access.administrator || owed,
+                account: Box::new(account.clone()),
+            }
         })
     }
+}
+
+/// Switch `account` off, or where that is not to be done or does not happen sign every
+/// device out that the media server names for it.
+///
+/// One that administers the media server, `runs_it`, is left on: switching it off would
+/// take that right from it.
+async fn switched(
+    ctx: &Ctx,
+    server: &dyn source::Fills,
+    manifest: &Manifest,
+    (account, runs_it): (&Member, bool),
+) -> Result<(), Unswitched> {
+    if !runs_it && server.suspend(&account.id).await.is_ok() {
+        return Ok(());
+    }
+    let devices = devices_out(ctx, server, manifest, &account.id).await;
+    Err(if runs_it {
+        Unswitched::RunsIt { devices }
+    } else {
+        Unswitched::Tried { devices }
+    })
 }
 
 /// End what `account` has open at lemonfiber: every session, live stream and grant. Whether the
@@ -193,7 +180,7 @@ async fn out_of_lemonfiber(ctx: &Ctx, manifest: &Manifest, account: &Member) -> 
 
 /// Revoke every key made for whoever `whose` names, and what is said of that. Nothing where it
 /// names nobody. After their sessions ended, since an open one can make another key.
-async fn keys_of(ctx: &Ctx, whose: &Whose) -> Option<&'static str> {
+async fn keys_of(ctx: &Ctx, whose: &Whose<'_>) -> Option<&'static str> {
     let Whose::Theirs { account, .. } = whose else {
         return None;
     };
