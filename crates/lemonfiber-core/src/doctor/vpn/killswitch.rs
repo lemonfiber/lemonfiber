@@ -83,7 +83,10 @@ pub(super) enum Held {
         reason: String,
     },
     /// It was disturbed, and putting it back could not be confirmed.
-    NotRestored,
+    NotRestored {
+        /// The service that provides it.
+        gateway: String,
+    },
 }
 
 /// An address out on the internet that no host has, set aside for documentation.
@@ -302,14 +305,15 @@ pub(super) fn verdict(held: &Held) -> Verdict {
                 "Confirm the tunnel and the client are both up, then run this again",
             ),
         },
-        Held::NotRestored => Verdict::Fail(
+        Held::NotRestored { gateway } => Verdict::Fail(
             crate::error::Problem::new(
                 TUNNEL_NOT_RESTORED,
                 "the tunnel was dropped for the test and did not come back",
                 "This check takes the tunnel away on purpose and puts it back. Putting it \
                  back could not be confirmed, so the stack is left without one — and \
                  whether traffic is flowing outside it is exactly what is now unknown.",
-                Remedy::new("Restart the tunnel container now"),
+                Remedy::new("Restart the tunnel now, and with it what runs inside it")
+                    .with_detail(format!("lemonfiber restart {gateway}")),
             )
             .in_state(crate::error::State::Guided),
         ),
@@ -434,7 +438,9 @@ impl super::VpnCheck {
         if self.restored(gateway, &carrying).await {
             held
         } else {
-            Held::NotRestored
+            Held::NotRestored {
+                gateway: gateway.service.clone(),
+            }
         }
     }
 

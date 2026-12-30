@@ -177,9 +177,12 @@ fn a_probe_that_could_not_run_accuses_nobody() {
 fn a_tunnel_that_did_not_come_back_is_reported_as_the_fault_it_is() {
     // This check breaks something on purpose. Failing to put it back is not a
     // footnote — the operator is now without a tunnel and does not know it.
-    let said = shown(&verdict(&Held::NotRestored));
+    let said = shown(&verdict(&Held::NotRestored {
+        gateway: "gluetun".to_owned(),
+    }));
     assert!(said.starts_with("Fail"), "{said}");
     assert!(said.contains("did not come back"), "{said}");
+    assert!(said.contains("lemonfiber restart gluetun"), "{said}");
 }
 
 /// What it disturbs and for how long, both stated before anything is dropped.

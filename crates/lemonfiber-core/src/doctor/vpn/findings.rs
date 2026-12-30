@@ -45,11 +45,11 @@ pub(super) fn assemble(
 /// verdict would report whichever was written last.
 pub(super) fn killswitch_findings(held: &Held) -> Vec<Finding> {
     let mut findings = vec![killswitch::judged(held)];
-    if matches!(held, Held::NotRestored) {
+    if matches!(held, Held::NotRestored { .. }) {
         findings.push(finding(
             "vpn.tunnel-restored",
             "tunnel restored after the test",
-            killswitch::verdict(&Held::NotRestored),
+            killswitch::verdict(held),
         ));
     }
     findings

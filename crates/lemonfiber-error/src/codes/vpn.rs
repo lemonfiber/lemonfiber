@@ -68,7 +68,8 @@ codes! {
         meaning: "The killswitch test dropped the tunnel and could not confirm putting it back. \
             The stack is left without one, and whether traffic is flowing outside it is exactly \
             what is now unknown.",
-        remedy: "Restart the tunnel container now.",
+        remedy: "Restart the tunnel now, and with it what runs inside it: lemonfiber restart \
+            <gateway>.",
         household: fault,
     }
     /// Raised when the client is listening somewhere other than the forwarded port.
