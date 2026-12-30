@@ -169,6 +169,7 @@ fn an_action_is_aimed_at_what_it_names_or_else_at_its_plan() {
         Action::Start(one.clone()),
         Action::Stop(one.clone()),
         Action::Remove(one.clone()),
+        Action::Create(one.clone()),
         Action::Restart(one.clone()),
     ] {
         assert_eq!(super::addressed(&action, &plan), one, "{action:?}");
@@ -179,6 +180,7 @@ fn an_action_is_aimed_at_what_it_names_or_else_at_its_plan() {
         Action::Start(Vec::new()),
         Action::Stop(Vec::new()),
         Action::Remove(Vec::new()),
+        Action::Create(Vec::new()),
         Action::Restart(Vec::new()),
         Action::Pull(Vec::new()),
         Action::Config,
