@@ -244,6 +244,26 @@ async fn a_change_asked_to_wait_lets_what_is_coming_down_finish_before_it_weighs
     );
 }
 
+/// A wait asked of a change that drops no way of downloading waits for nothing.
+#[tokio::test]
+async fn a_change_that_drops_no_protocol_waits_for_nothing() {
+    let path = env_at("waited-for-nothing", "DATA_ROOT=/srv/old\n");
+    let ctx = ctx(path.to_path_buf());
+    let outcome = set(
+        &ctx,
+        Setting::to(crate::config::DATA_ROOT_KEY, "/srv/new")
+            .agreed(true)
+            .waiting(Waiting::ForTheDownloads),
+    )
+    .await;
+
+    assert_eq!(stance(&outcome), Some(Stance::Applied));
+    assert_eq!(
+        on_disk(&path, crate::config::DATA_ROOT_KEY).as_deref(),
+        Some("/srv/new")
+    );
+}
+
 #[tokio::test]
 async fn a_setting_already_holding_what_was_asked_for_has_nothing_to_do() {
     // Writing it again would move the file's own timestamp, which afterwards

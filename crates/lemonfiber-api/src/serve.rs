@@ -65,25 +65,6 @@ pub fn answered(rendered: String) -> Response<Body> {
     carrying(StatusCode::OK, JSON, Body::from(rendered))
 }
 
-/// The refusal a member gets at a door that answers the operator alone, or nothing
-/// where the caller is not a member.
-///
-/// For the routes that are not a command and so never reach [`crate::entitled::may`]:
-/// a bundle, the logs and the event stream. Each carries what the operator is
-/// shown — a whole support bundle, every container's log lines — and none of it is
-/// narrowed to a member, so a member is refused outright rather than handed the
-/// operator's copy. A key scoped to
-/// a member is that member here as everywhere, and is refused the same way; a `read` or
-/// `act` key is admitted, since the served reads and the stream are what it is for, and
-/// it passes over what the stream says to the operator alone.
-#[must_use]
-pub fn operator_only(caller: &crate::admission::Caller) -> Option<Response<Body>> {
-    caller
-        .member()
-        .is_some()
-        .then(|| crate::refusal::not_yours(None))
-}
-
 /// The refusal where `caller` may not read the lines the services wrote, and nothing where
 /// they may: the one ruling of every answer holding such lines, the logs and a support
 /// bundle.
