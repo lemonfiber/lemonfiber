@@ -230,7 +230,8 @@ async fn a_connected_server_is_tried_as_the_account_made_there_alone() {
     let asked = media::asked(&machine.asked.requests(), "whoever");
     assert_eq!(asked.len(), 2);
     for body in asked {
-        assert_eq!(body["name"], "lemonfiber-a1b2c3");
+        let named = body.get("name").and_then(serde_json::Value::as_str);
+        assert_eq!(named, Some("lemonfiber-a1b2c3"));
     }
 }
 

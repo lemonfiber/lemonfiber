@@ -165,6 +165,9 @@ jobs:
                   (S + "app/credentials/reinstating.rs", ".whoever(&self.account,", ".whoever(crate::config::MEDIA_SERVER_ADMIN_USER,"),
                   (S + "doctor/administrator.rs", ".whoever(&administrator.account,", ".whoever(crate::config::MEDIA_SERVER_ADMIN_USER,")],
                ["a_connected_server_is_signed_in_to_as_the_account_made_there_alone", "a_connected_server_is_tried_as_the_account_made_there_alone"]),
+              ("LIVE the files each service first starts with are kept", [(S + "app/plugins/kept.rs",
+                  "    for placed in &installed.services {", "    for placed in installed.services.iter().take(0) {")],
+               ["the_starting_files_of_each_service_are_kept_beside_the_record_and_go_with_it"]),
               ("L1 to L5", [
                   (OPENED + "/holding.rs", "=> ledger.unminted(call)", "=> ledger.unminted(call).and(ledger.asking_of_a_key(call).map(drop))"),
                   (RUN + "leaving.rs", "        if asked_before {", "        if asked_before && account.id.is_empty() {"),

@@ -432,9 +432,13 @@ async fn nothing_is_emptied_without_a_backup_of_what_it_held_last() {
 
 #[tokio::test(start_paused = true)]
 async fn a_backup_unpacked_by_a_run_that_was_cut_off_is_taken_away() {
-    let used = Used::new("over-proof", FakeArchive::roomy(), false);
-    let proof = used.ctx.archives.as_ref().map(|one| one.paths.backups());
-    let proof = proof.unwrap_or_default().join(super::PROOF);
+    let mut used = Used::new("over-proof", FakeArchive::roomy(), false);
+    let beneath = used.at.with_file_name("lemonfibers-own");
+    let paths = crate::config::paths::Paths::rooted(&beneath, &beneath);
+    let proof = paths.backups().join(super::PROOF);
+    if let Some(archives) = &mut used.ctx.archives {
+        archives.paths = paths;
+    }
     written(&proof.join("settings.json"), THEIRS);
 
     assert!(resumed(&used.ctx.clone().rehearsing()).await.is_ok());

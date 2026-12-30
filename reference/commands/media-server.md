@@ -227,6 +227,9 @@ Options:
       --forget
           End the connection though the server does not answer or something stays there
 
+      --agree-start-over
+          Agree that the request service starts over, where the offer says it does: every request, everybody it knows and the settings made in it are forgotten
+
       --force
           Take the stack from a run that claimed it and did not give it back
 
