@@ -22,6 +22,11 @@ mod announcing;
 mod cleanup;
 mod command;
 mod crossseeding;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no command asks for a change to a filter")
+)]
+mod filtering;
 #[cfg(test)]
 mod fixtures;
 mod kept;
@@ -33,6 +38,7 @@ mod tests;
 pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
+pub(crate) use filtering::{refiltered, OPERATION as FILTERING};
 use kept::{Came, Proved};
 pub use metrics::querying as metrics_query;
 pub(crate) use metrics::rendering_seeded;
@@ -40,7 +46,7 @@ pub use metrics::MetricsAction;
 pub use playback::PlaybackStatsAction;
 
 /// Every refusal an automation's request can be answered with.
-pub const REFUSALS: [Code; 12] = [
+pub const REFUSALS: [Code; 22] = [
     NOT_RUN,
     codes::automation::QUERY_REFUSED,
     codes::metrics::NO_SUCH_DASHBOARD,
@@ -51,6 +57,16 @@ pub const REFUSALS: [Code; 12] = [
     codes::cleanup::HELD,
     codes::announce::NO_LINE,
     codes::announce::NO_SUCH_FILTER,
+    codes::announce::NO_LIMIT,
+    codes::announce::BAD_LIMIT,
+    codes::announce::BAD_FILTER,
+    codes::announce::NAME_TAKEN,
+    codes::announce::NO_SUCH_TRACKER,
+    codes::announce::NO_SUCH_DESTINATION,
+    codes::announce::FILTER_CHANGED,
+    codes::announce::WATCHER_UNANSWERED,
+    codes::announce::SET_IN_WATCHER,
+    codes::announce::NOT_OURS,
     codes::xseed::HALTED,
     codes::xseed::CROSS_DEVICE,
 ];

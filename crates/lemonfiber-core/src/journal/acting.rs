@@ -215,6 +215,15 @@ pub enum Action {
         /// The environment file's setting it goes back to, where it was moved out of one.
         filed: Option<String>,
     },
+    /// Put an announce filter lemonfiber keeps back to what it was.
+    Refilter {
+        /// The filter, by the id lemonfiber gave it.
+        id: String,
+        /// What to put back, or `None` to remove it.
+        value: Option<Box<crate::ports::service::AnnounceRule>>,
+        /// What the change left, which has to still be kept.
+        left: Option<Box<crate::ports::service::AnnounceRule>>,
+    },
     /// Ask a curator to grab a release again by its fingerprint and lift its blocklist
     /// entry.
     Regrab {

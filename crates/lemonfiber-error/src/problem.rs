@@ -189,6 +189,9 @@ pub struct Problem {
     /// How many whole seconds to wait before asking again, where the refusal says.
     #[schemars(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
+    /// The argument that was refused, spelled as the request spells it, where one was.
+    #[schemars(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
     /// The lines of a service it quotes, which only the operator is handed.
     #[schemars(skip)]
     lines: Vec<String>,
@@ -197,7 +200,9 @@ pub struct Problem {
 /// Written out as the operator is told it: the detail, and after it every line it quotes.
 impl Serialize for Problem {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let beside = usize::from(!self.steps.is_empty()) + usize::from(self.retry_after.is_some());
+        let beside = usize::from(!self.steps.is_empty())
+            + usize::from(self.retry_after.is_some())
+            + usize::from(self.field.is_some());
         let mut said = serializer.serialize_struct("Problem", 8 + beside)?;
         said.serialize_field("code", &self.code)?;
         said.serialize_field("severity", &self.severity)?;
@@ -212,6 +217,9 @@ impl Serialize for Problem {
         }
         if let Some(left) = &self.retry_after {
             said.serialize_field("retry_after", left)?;
+        }
+        if let Some(field) = &self.field {
+            said.serialize_field("field", field)?;
         }
         said.end()
     }
@@ -292,6 +300,7 @@ impl Problem {
             steps: Vec::new(),
             retry_after: code.declaration().and_then(Declared::retry_after),
             lines: Vec::new(),
+            field: None,
         }
     }
 
@@ -399,6 +408,13 @@ impl Problem {
     #[must_use]
     pub fn waiting(mut self, left: std::time::Duration) -> Self {
         self.retry_after = Some(left.as_secs().max(1));
+        self
+    }
+
+    /// Name the argument that was refused, spelled as the request spells it.
+    #[must_use]
+    pub fn about(mut self, field: impl Into<String>) -> Self {
+        self.field = Some(field.into());
         self
     }
 

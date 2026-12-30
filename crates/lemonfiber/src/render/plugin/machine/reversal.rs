@@ -80,6 +80,7 @@ pub(super) fn undone(undo: &Undo) -> String {
         Action::Reinstate { name } => format!("made the key {name} good again"),
         Action::RevokeDevice { name } => format!("revoked the device key {name}"),
         Action::PushEndpoint { name } => format!("left the push endpoint {name} as it stands"),
+        Action::Refilter { .. } => format!("put the announce filter {} back", undo.target),
         Action::LeaveCleaned { path } => format!("left {path} cleaned out of the library"),
         Action::LetIn { member } => format!("left the device {member} let in as it stands"),
         Action::KeepMetadata { serial } => {

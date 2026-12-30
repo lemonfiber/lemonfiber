@@ -73,6 +73,8 @@ pub(crate) const SUBTITLES: &str = "subtitles.json";
 pub(crate) const CROSS_SEED: &str = "cross-seed.json";
 /// When each announce filter was loaded, and what the announce proof came to.
 pub(crate) const ANNOUNCE: &str = "announce.json";
+/// The announce filters the operator made, each whole.
+pub(crate) const ANNOUNCE_FILTERS: &str = "announce-filters.json";
 /// What a subtitle fetch holds while it runs.
 pub(crate) const SUBTITLES_FETCH: &str = "subtitles-fetch.lock";
 /// The operator's notification choice.

@@ -184,6 +184,7 @@ pub fn described(change: &Change) -> String {
         Kind::Cleaned { path, .. } => format!("the deletion of {path} by library cleanup"),
         Kind::Asked { kept, .. } => format!("the ask {kept}"),
         Kind::Deleted { files } => format!("the deletion of the files of {}", files.title),
+        Kind::Filtered { id, .. } => format!("the announce filter {id}"),
     }
 }
 

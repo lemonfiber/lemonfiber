@@ -35,7 +35,7 @@ pub(crate) use sealing::{scrubbed, store_of};
 /// plugin's bare id, and whether such an entry is the plugin's is asked by whether that
 /// id is one of these. An operation missing here is one a plugin of the same name
 /// could take changes from on its way out.
-pub const OPERATIONS: [&str; 12] = [
+pub const OPERATIONS: [&str; 13] = [
     crate::wizard::APPLY,
     crate::app::project::OPERATION,
     crate::overlay::OPERATION,
@@ -48,6 +48,7 @@ pub const OPERATIONS: [&str; 12] = [
     crate::settings::OPERATION,
     crate::app::credentials::OPERATION,
     crate::quality::OPERATION,
+    crate::automations::FILTERING,
 ];
 
 /// A change lemonfiber made, recorded so it can be reversed — exactly this one.
@@ -313,6 +314,16 @@ pub enum Kind {
         /// The environment file's setting it was moved out of, where it was.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filed: Option<String>,
+    },
+    /// An announce filter lemonfiber keeps was made, changed or removed. Undoing puts back
+    /// what was kept, only where what this change left is still kept.
+    Filtered {
+        /// The filter, by the id lemonfiber gave it.
+        id: String,
+        /// What was kept before, if anything.
+        previous: Option<Box<crate::ports::service::AnnounceRule>>,
+        /// What is kept now, or nothing where it was removed.
+        current: Option<Box<crate::ports::service::AnnounceRule>>,
     },
     /// A credential of another service was granted to a third-party plugin, or a grant
     /// it held was ended, recorded by the setting the credential is held under.

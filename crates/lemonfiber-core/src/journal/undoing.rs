@@ -277,6 +277,15 @@ impl Change {
                 kept: current.clone(),
                 filed: filed.clone(),
             },
+            Kind::Filtered {
+                id,
+                previous,
+                current,
+            } => Action::Refilter {
+                id: id.clone(),
+                value: previous.clone(),
+                left: current.clone(),
+            },
             Kind::Granted {
                 plugin,
                 grant,
