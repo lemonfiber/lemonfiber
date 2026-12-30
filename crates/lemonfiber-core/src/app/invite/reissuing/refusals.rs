@@ -292,3 +292,6 @@ fn finishing(why: Problem, mut said: Problem) -> Problem {
     said.detail = why.detail;
     said
 }
+
+#[cfg(test)]
+mod tests;

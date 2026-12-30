@@ -1,6 +1,7 @@
 //! A reset for a lost device: everybody is signed out of the request service, which can end
 //! no one person's sessions, once that is agreed to and never without starting it again.
 
+use lemonfiber_contract::wire::Kind;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{Invitation, ResetSignedOut, SignedOutHow, SignedOutOf};
 use lemonfiber_core::ports::docker::Lifecycle;
@@ -69,7 +70,11 @@ async fn what_it_costs_everybody_is_said_before_anything_is_done() {
     assert!(ran.invitation.as_ref().is_some_and(|one| one.rehearsed));
     assert!(ran.requests().is_some_and(|one| one
         .said
-        .contains("everybody in the household signs in there again")));
+        .contains("everybody in the household signs in there again")
+        && one.how == SignedOutHow::NotKnown
+        && one
+            .said
+            .contains("Where it cannot, a lost device stays signed in there")));
     assert!(media::asked(&ran.sent, "reset").is_empty() && !ran.ended());
     assert_eq!(ran.at("stop"), None);
 }
@@ -101,6 +106,21 @@ async fn a_service_that_ends_nothing_is_started_again_all_the_same() {
         ran.requests().map(|one| one.how),
         Some(SignedOutHow::StillSignedIn)
     );
+}
+
+/// A service that does not offer to end them is started again and said to keep a lost device
+/// signed in, with no word that asking once more would help.
+#[tokio::test]
+async fn a_service_that_offers_no_ending_is_said_to_keep_the_device() {
+    let unoffered = lemonfiber_testing::adapted::refused(Kind::Unsupported);
+    let ran = resetting("lost-unoffered", true, Lifecycle::Running, unoffered).await;
+
+    assert!(ran.at("stop").is_some() && ran.at("stop") < ran.at("up"));
+    assert!(ran.requests().is_some_and(|one| {
+        one.how == SignedOutHow::StillSignedIn
+            && one.said.contains("does not sign anybody out when asked")
+            && !one.said.contains("again")
+    }));
 }
 
 /// A service the operator stopped is told to end them and left stopped, so whether it did is

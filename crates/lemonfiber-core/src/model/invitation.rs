@@ -273,3 +273,15 @@ pub struct HouseholdRemoval {
     /// its wording alone.
     pub rehearsed: bool,
 }
+
+impl HouseholdRemoval {
+    /// The command that goes ahead with it, to be copied into a shell.
+    #[must_use]
+    pub fn going_ahead(&self) -> String {
+        format!(
+            "{} --offer {}",
+            crate::shell::remove(&self.name),
+            self.offer
+        )
+    }
+}

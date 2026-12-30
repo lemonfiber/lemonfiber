@@ -43,6 +43,11 @@ fn a_one_time_code_is_shown_in_two_groups_and_a_rehearsal_shows_none() {
         ..InvitationEntry::default()
     };
     assert!(shown(|lines| code(lines, &given)).contains("bcdfg hjkmn"));
+    let undivided = InvitationEntry {
+        code: Some("\u{e9}".to_owned()),
+        ..given.clone()
+    };
+    assert!(shown(|lines| code(lines, &undivided)).contains("\u{e9}"));
     let rehearsed = InvitationEntry {
         code: None,
         ..given
@@ -58,9 +63,18 @@ fn a_lost_device_is_told_the_command_that_ends_it() {
     for how in [SignedOutHow::StillSignedIn, SignedOutHow::NotKnown] {
         assert!(said(how, false).contains("lemonfiber reissue ana --lost"));
     }
-    assert!(said(SignedOutHow::SignedOut, true).contains("reissue ana --lost --confirm"));
+    for how in [SignedOutHow::SignedOut, SignedOutHow::NotKnown] {
+        assert!(said(how, true).contains("To go ahead: lemonfiber reissue ana --lost --confirm"));
+    }
     assert!(!said(SignedOutHow::SignedOut, false).contains("--lost"));
     assert_eq!(shown(|lines| signed_out(lines, "ana", (&[], false))), "");
+    let two = [
+        requests(SignedOutHow::SignedOut),
+        requests(SignedOutHow::SignedOut),
+    ]
+    .concat();
+    let both = shown(|lines| signed_out(lines, "ana", (&two, false)));
+    assert_eq!(both.matches("The request service was asked.").count(), 2);
 }
 
 #[test]
@@ -72,7 +86,8 @@ fn an_administrators_new_password_is_shown_with_what_to_do_with_it() {
         signed_out: Vec::new(),
         rehearsed: false,
     };
-    let told = administrator(&report).text();
+    let outcome = lemonfiber_core::app::Outcome::AdministratorReset(report.clone());
+    let told = super::super::offered(&outcome).text();
     assert!(told.contains("the-new-one") && told.contains("change it at the media server"));
     assert!(told.contains("an administrator again"), "{told}");
     let rehearsed = AdministratorReset {

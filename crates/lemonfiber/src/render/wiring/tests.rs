@@ -502,3 +502,12 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
     );
     assert!(!said.contains("was "), "{said}");
 }
+
+#[test]
+fn what_wired_nothing_shows_nothing() {
+    let other =
+        lemonfiber_core::app::Outcome::Password(lemonfiber_core::app::password::PasswordReport {
+            device_keys_revoked: false,
+        });
+    assert_eq!(super::shown(&other).text(), "");
+}

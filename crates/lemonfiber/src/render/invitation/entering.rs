@@ -85,7 +85,7 @@ pub(super) fn signed_out(
         let Some(command) = place.for_a_lost_device(name, rehearsed) else {
             continue;
         };
-        let lead = if place.how == SignedOutHow::SignedOut {
+        let lead = if rehearsed && place.how != SignedOutHow::StillSignedIn {
             "To go ahead"
         } else {
             "For a lost device"
