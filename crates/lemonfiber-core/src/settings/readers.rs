@@ -92,7 +92,8 @@ impl Readers {
     }
 
     /// Each secret only the operator holds, a code it claims its part with among them, that
-    /// `placed`, an adapter of `plugin`, is handed in its `upstream.json`, read by it under the field it is handed as.
+    /// `placed`, an adapter of `plugin`, is handed in its `upstream.json`, read by it under the
+    /// field it is handed as.
     fn handed(
         &mut self,
         plugin: &Installed,

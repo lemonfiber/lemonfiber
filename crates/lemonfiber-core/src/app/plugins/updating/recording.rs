@@ -56,5 +56,7 @@ pub(super) async fn recorded(
     unsettled.extend(crate::seed::run::reinstalled(ctx).await);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
+    let own = |one: &crate::settings::run::Awaited| one.installed.plugin == would.plugin;
+    unsettled.extend(super::super::uncoded::asked(ctx, &own).await);
     Ok((after, unsettled))
 }

@@ -108,7 +108,7 @@ async fn seeded_between(
         ctx,
         &services(),
         &fillers,
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
         server.as_ref(),
         admin,
     )

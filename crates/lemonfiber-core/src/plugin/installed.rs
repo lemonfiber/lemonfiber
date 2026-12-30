@@ -21,15 +21,15 @@
 //! group a tier belongs to is the stack's answer rather than the format's, so nothing
 //! declared is kept as nothing declared.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_manifest::container::Fields;
 use lemonfiber_plugin::{Manifest, Service};
 use serde::{Deserialize, Serialize};
 
 mod answering;
 mod asking;
+mod held;
 mod marked;
 mod offering;
 mod owing;
@@ -397,36 +397,6 @@ pub struct Installed {
 }
 
 impl Installed {
-    /// The id of each of its services that an adapter of its speaking `request.intake@1` fronts.
-    #[must_use]
-    pub(crate) fn requested(&self) -> BTreeSet<&str> {
-        self.services
-            .iter()
-            .filter(|placed| placed.answers(intake::CAPABILITY, intake::MAJOR))
-            .filter_map(|placed| placed.fronts.as_deref())
-            .collect()
-    }
-
-    /// The id of each code `placed`, one of its services, is claimed with, or is handed to
-    /// claim the service it fronts with.
-    #[must_use]
-    pub(crate) fn codes(&self, placed: &Placed) -> BTreeSet<String> {
-        let handed = |one: &Placed, id: &str| one.upstream.values().any(|handed| handed == id);
-        self.declared
-            .secrets
-            .iter()
-            .filter(|secret| secret.lapses_s.is_some())
-            .filter(|secret| {
-                handed(placed, &secret.id)
-                    || self.services.iter().any(|one| {
-                        one.fronts.as_deref() == Some(placed.service.as_str())
-                            && handed(one, &secret.id)
-                    })
-            })
-            .map(|secret| secret.id.clone())
-            .collect()
-    }
-
     /// The service of this plugin `speaker` answers its contracts for: the one it
     /// `fronts`, or itself where it fronts none.
     #[must_use]

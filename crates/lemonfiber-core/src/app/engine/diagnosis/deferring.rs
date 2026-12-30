@@ -17,6 +17,7 @@ use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
+use crate::doctor::keys_left::KeysLeftCheck;
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
@@ -441,6 +442,11 @@ pub(super) fn owned(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Defe
 /// each asked who owns it when the check runs.
 pub(super) fn unowned(ctx: &Ctx) -> UnownedCheck {
     UnownedCheck::new(Arc::new(crate::seed::run::owning::Standings::of(ctx)))
+}
+
+/// The media servers the household left that keys lemonfiber filed may still open.
+pub(super) fn keys_left(ctx: &Ctx) -> KeysLeftCheck {
+    KeysLeftCheck::new(Arc::new(crate::seed::run::left::Known::of(ctx)))
 }
 
 /// Whether every series the media server holds opens onto its seasons, built when it runs.

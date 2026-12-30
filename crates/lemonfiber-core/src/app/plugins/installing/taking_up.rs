@@ -7,6 +7,7 @@ use crate::error::Problem;
 use crate::model::Unsettled;
 use crate::plugin::running::Ran;
 use crate::plugin::Installed;
+use crate::settings::run::Awaited;
 
 /// What a recorded install took up once it held.
 #[derive(Default)]
@@ -41,6 +42,8 @@ pub(super) async fn took_up(
     let _ = crate::app::plugins::conformance::cleared(ctx, &would.plugin);
     unsettled.extend(crate::seed::run::reinstalled(ctx).await);
     let awaits = crate::app::plugins::proving::waiting(ctx, stack_manifest, would, stack).await;
+    let own = |one: &Awaited| one.installed.plugin == would.plugin;
+    unsettled.extend(crate::app::plugins::uncoded::asked(ctx, &own).await);
     recipes_ran.extend(
         crate::app::plugins::claimed::recorded(ctx, manifest, would, stack_manifest).await?,
     );

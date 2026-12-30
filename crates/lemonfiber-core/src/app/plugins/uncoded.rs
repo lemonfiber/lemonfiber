@@ -3,10 +3,11 @@
 
 use std::path::Path;
 
-use crate::app::Ctx;
+use crate::app::{Ctx, Entered, Settling};
 use crate::error::Remedy;
 use crate::model::Unsettled;
 use crate::plugin::{Installed, Placed, Proving, Verdict};
+use crate::settings::run::Awaited;
 
 /// Each part of `would` that one of `proofs` read open for want of the code its claim takes,
 /// stopped again with each service started with it, and how it stands.
@@ -40,6 +41,38 @@ pub(super) async fn stopped(ctx: &Ctx, would: &Installed, proofs: &[Proving]) ->
         });
     }
     said
+}
+
+/// Each code that one of `among` waits for asked of the operator, where there is one to ask, and
+/// entered where they give it, which starts and claims its part where a form that holds it runs;
+/// each that could not be entered.
+pub(crate) async fn asked(ctx: &Ctx, among: &(dyn Fn(&Awaited) -> bool + Sync)) -> Vec<Unsettled> {
+    let mut unsettled = Vec::new();
+    if ctx.dry_run || !ctx.asking.present() {
+        return unsettled;
+    }
+    for one in crate::settings::run::awaited(ctx) {
+        if !among(&one) {
+            continue;
+        }
+        let typed = ctx.asking.secret(&format!("{} ({})", one.why, one.setting));
+        if typed.is_empty() {
+            continue;
+        }
+        let entering = Settling::Secret {
+            secret: one.setting.clone(),
+            value: Entered::new(typed),
+        };
+        if let Err(refused) = Box::pin(crate::settings::run::settings(ctx, &entering)).await {
+            unsettled.push(Unsettled {
+                step: format!("{} entered", one.setting),
+                why: crate::app::engine::worded(&refused),
+                remedy: Remedy::new("Put that right, then enter a code again")
+                    .with_detail(format!("lemonfiber settings secret {}", one.setting)),
+            });
+        }
+    }
+    unsettled
 }
 
 /// Where the code `adapter` claims `part` of `would` with is shown, and the command that enters

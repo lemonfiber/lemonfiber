@@ -109,4 +109,17 @@ codes! {
             with lemonfiber config set.",
         household: fault,
     }
+    /// Raised where a key lemonfiber filed at a media server the household left is not known to
+    /// be gone.
+    KEYS_LEFT = "CRED-10" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The household was moved to another media server, and the one it left could not \
+            be asked then, so a key filed there for the request service or the request gate may \
+            still open it whenever it runs.",
+        remedy: "Start that media server and run lemonfiber seed, which revokes them, or delete \
+            them in the media server itself, under its API keys.",
+        household: fault,
+    }
 }

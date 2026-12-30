@@ -1,5 +1,5 @@
 //! The codes parts are claimed with, as the rules for waiting read them: a part whose claim
-//! takes one runs only once it has been entered, or once somebody holds the part.
+//! takes one runs only once it has been entered, or where somebody may hold the part.
 
 use std::collections::BTreeMap;
 
@@ -9,7 +9,8 @@ use crate::plugin::Installed;
 /// How one code stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Code {
-    /// The part it claims is recorded as held, by lemonfiber or by somebody else.
+    /// The part it claims may be held: it is recorded so, by lemonfiber or by somebody else, or
+    /// who holds it is to be asked again.
     Settled,
     /// It was entered, and the seconds it holds have not passed.
     Entered,
@@ -25,18 +26,18 @@ impl Codes {
     /// Every code of `installed` as the record of who holds each part and the secret store
     /// stand now.
     pub(super) fn of(ctx: &Ctx, installed: &[Installed]) -> Self {
-        let coded = |one: &Installed| {
+        let takes_one = |one: &Installed| {
             one.declared
                 .secrets
                 .iter()
                 .any(|secret| secret.lapses_s.is_some())
         };
-        if !installed.iter().any(coded) {
+        if !installed.iter().any(takes_one) {
             return Self::default();
         }
         let secrets = super::Stores::of(ctx).secrets;
         let now = ctx.seconds();
-        let held = crate::seed::run::owning::held_by_somebody(ctx);
+        let held = crate::seed::run::owning::may_be_held(ctx);
         let codes = installed.iter().flat_map(|one| {
             let (secrets, held) = (&secrets, &held);
             one.declared.secrets.iter().filter_map(move |secret| {

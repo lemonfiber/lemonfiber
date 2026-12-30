@@ -187,7 +187,7 @@ async fn seeded_with(
         ctx,
         services,
         &fillers,
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
         server.as_ref(),
         admin,
     )

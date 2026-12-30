@@ -68,10 +68,10 @@ async fn cleared(
     stack: &Path,
     stamp: Instant,
 ) -> Result<cut_off::Running, Box<Problem>> {
-    let running = cut_off::running(ctx, &would.plugin).await?;
-    writing::unlinked(ctx, would, stack)?;
     crate::seed::run::owning::unvouched(ctx, would)
         .map_err(|failure| Box::new(failure.problem()))?;
+    let running = cut_off::running(ctx, &would.plugin).await?;
+    writing::unlinked(ctx, would, stack)?;
     writing::begun(ctx, would, stamp)?;
     Ok(running)
 }

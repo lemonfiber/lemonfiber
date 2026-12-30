@@ -15,14 +15,16 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::seed::run::owning;
-use crate::seed::{State, Wiring};
 use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
+mod open;
 mod ready;
 mod refusing;
 pub(crate) mod withheld;
 
+use open::uncoded;
+pub(crate) use open::{stopped_open, uncoded_judged};
 pub(crate) use refusing::{carried, refusal, refused};
 
 /// What first starting each service held back or owed a proof that runs now came to,
@@ -55,6 +57,7 @@ pub(crate) async fn halting(
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
     let mut opened = crate::app::plugins::cut_off::said(ctx).await;
+    opened.extend(crate::seed::run::left::brought_up(ctx, before).await);
     opened.extend(Box::pin(owning::shut(ctx, &|part| before.installed(part))).await);
     let unopened = owning::unopened_now(ctx);
     let mut addressed = addressed.to_vec();
@@ -77,43 +80,6 @@ pub(crate) async fn answered(ctx: &Ctx, before: &Containers, mut first: FirstSta
     first.opened = owning::joined(owning::joined(first.opened, closed), opened);
     first.unowned = owning::unowned_here(ctx, owning::Asking::BesideTheClaimed).await;
     first
-}
-
-/// Each service held back until the code its part is claimed with is entered that `before`, or
-/// the engine now, may hold running all the same: judged with what a start addressed, so none
-/// runs on unclaimed.
-fn uncoded(ctx: &Ctx, before: &Containers) -> Vec<String> {
-    crate::settings::run::uncoded(ctx)
-        .into_iter()
-        .filter(|service| !before.installed(service) && (before.unread() || before.live(service)))
-        .collect()
-}
-
-/// Each part that runs while the code its claim takes is still waited for, judged as a start
-/// judges one it addressed: claimed, where the operator enters the code or its adapter says
-/// somebody holds it, or stopped again; how each stands.
-pub(crate) async fn uncoded_judged(ctx: &Ctx) -> Vec<Wiring> {
-    let now = Containers::read(ctx).await;
-    let running = uncoded(ctx, &now);
-    if ctx.dry_run || running.is_empty() {
-        return Vec::new();
-    }
-    let (first, _) = Box::pin(judged(ctx, &now, &running)).await;
-    let unstopped = first.unstopped;
-    let unclaimed = first.unclaimed.into_iter().map(|one| {
-        let left = unstopped.iter().find(|left| left.service == one.service);
-        let detail = left.map_or_else(
-            || format!("{}, so lemonfiber stopped it again", one.why),
-            |left| {
-                format!(
-                    "{}, and stopping it again failed: {}",
-                    one.why, left.because
-                )
-            },
-        );
-        Wiring::settled(format!("{} claimed", one.service), State::Failed { detail })
-    });
-    first.claimed.into_iter().chain(unclaimed).collect()
 }
 
 /// What [`halting`] came to, before anything is withheld from it.
@@ -389,10 +355,20 @@ async fn proved(ctx: &Ctx, first: &mut FirstStart, left: &[String]) {
 /// Each part `unclaimed` names stopped again with what started with it, and recorded in
 /// `first` as unclaimed, or, with each service declared `with` it, as still running and
 /// why where the engine did not stop it:
-/// every service the stop reached. Where the project cannot be written to stop them, as
+/// every service the stop reached. Where the record of who holds each part could not be read,
+/// each says so and names it. Where the project cannot be written to stop them, as
 /// where what is installed cannot be read, each is stopped by its container alone.
-async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>) -> Vec<String> {
+async fn stop_again(
+    ctx: &Ctx,
+    first: &mut FirstStart,
+    mut unclaimed: Vec<Unclaimed>,
+) -> Vec<String> {
     let mut reached = Vec::new();
+    if let Some(unread) = owning::unread_record(ctx) {
+        for one in &mut unclaimed {
+            one.why = format!("{}; {unread}", one.why);
+        }
+    }
     if !unclaimed.is_empty() && !ctx.dry_run {
         let parts: Vec<String> = unclaimed.iter().map(|one| one.service.clone()).collect();
         match stopped(ctx, &parts).await {
@@ -499,31 +475,6 @@ pub(crate) async fn ran_or_judged(
     };
     let first = started(ctx, before, addressed).await;
     Err(carried(problem, &first))
-}
-
-/// Why `part`, held by neither lemonfiber nor somebody else, as `because` says, was stopped
-/// again with each service started with it, and that the stop failed where it did; and
-/// each service that stop left running, with why.
-pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> (String, Vec<Unstopped>) {
-    let held = withheld::held(ctx);
-    let because = withheld::text(held.as_deref(), because);
-    let why = format!("nothing says lemonfiber or somebody else holds {part}: {because}");
-    let mut first = FirstStart::default();
-    stop_again(ctx, &mut first, unknown(&[part.to_owned()], &why)).await;
-    let left: Vec<Unstopped> = first
-        .unstopped
-        .into_iter()
-        .map(|one| Unstopped {
-            because: withheld::text(held.as_deref(), &one.because),
-            ..one
-        })
-        .collect();
-    let failed = left
-        .iter()
-        .map(|one| format!(", which failed: {}", one.because))
-        .collect::<Vec<_>>()
-        .concat();
-    (format!("{why}, so lemonfiber stops it again{failed}"), left)
 }
 
 /// `parts` stopped, with each service declared `with` one of them: every service the stop

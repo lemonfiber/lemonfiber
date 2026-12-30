@@ -2,7 +2,7 @@ use super::{resting, unrestoring, Unforgotten};
 use crate::app::Ctx;
 use crate::baseline::Baseline;
 use crate::plugin::Installed;
-use crate::seed::run::owning::{FIELD, UNDER};
+use crate::seed::run::owning::{FIELD, UNDER, UNKNOWN};
 use crate::test_support::{a_placed, an_installed};
 
 /// The part whose state lives in its database.
@@ -218,4 +218,22 @@ mod unwritable {
         drop(unwritable);
         assert_eq!(forgotten, Err("unwritten".to_owned()));
     }
+}
+
+/// **A part that was held is asked again after its state was put back**, rather than taken for one
+/// that never was; one nothing was recorded of is left so.
+#[test]
+fn a_restore_leaves_each_part_that_was_held_to_be_asked_again() {
+    let ctx = holding("unrestored-to-ask", &[PART]);
+
+    let forgotten = unrestored(&ctx, resting(None, PART).as_deref());
+
+    assert!(forgotten.is_ok());
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    let to_ask = |id| baseline.expected(id, UNKNOWN).is_some();
+    assert!(to_ask(PART));
+    assert!(!to_ask(QUEUE));
+    let held = crate::seed::run::owning::may_be_held(&ctx);
+    assert!(held(PART));
+    assert!(!held(QUEUE));
 }

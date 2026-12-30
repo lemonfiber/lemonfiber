@@ -265,7 +265,7 @@ async fn the_request_service_is_set_up_through_the_gates_emby_route_in_embys_pro
         &ctx,
         &services(),
         &fillers,
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
         server.as_ref(),
         admin,
     )

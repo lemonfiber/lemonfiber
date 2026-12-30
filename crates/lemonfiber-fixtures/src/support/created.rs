@@ -50,11 +50,9 @@ impl Created {
                 .collect(),
         );
     }
-}
 
-#[async_trait]
-impl Engine for Created {
-    async fn list(&self, project: &str) -> Result<Vec<Container>, EngineFailure> {
+    /// An engine holding what this one runs.
+    fn holding(&self) -> Reporting {
         let mut engine = Reporting::holding(&[], Lifecycle::Running, Health::Healthy);
         for one in self.running() {
             let ports: Vec<(&str, &str, u16, u16)> = one
@@ -70,7 +68,14 @@ impl Engine for Created {
                     .labelled(&one.service, one.entry.as_deref(), &[]),
             );
         }
-        engine.list(project).await
+        engine
+    }
+}
+
+#[async_trait]
+impl Engine for Created {
+    async fn list(&self, project: &str) -> Result<Vec<Container>, EngineFailure> {
+        self.holding().list(project).await
     }
 
     async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, EngineFailure> {

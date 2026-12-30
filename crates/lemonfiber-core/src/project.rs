@@ -17,6 +17,7 @@ mod held;
 mod hosted;
 mod housed;
 mod inputs;
+mod listening;
 pub mod overlay;
 mod profiled;
 mod proxying;
@@ -24,6 +25,7 @@ mod reading;
 mod restarted;
 
 pub use hosted::closed;
+use listening::listening;
 pub use reading::Reading;
 pub(crate) use restarted::unmet;
 
@@ -531,23 +533,6 @@ fn address(
         _ => (*reached).to_owned(),
     };
     Some(format!("http://{host}:{port}"))
-}
-
-/// The port the named service answers on inside the project's networks.
-fn listening(manifest: &Manifest, installed: &[Installed], id: &str) -> Option<u16> {
-    let bundled = manifest
-        .services
-        .iter()
-        .find(|service| service.id == id)
-        .map(|service| service.listens.or(service.port));
-    let brought = || {
-        installed
-            .iter()
-            .flat_map(|one| &one.services)
-            .find(|placed| placed.service == id)
-            .map(|placed| placed.listens.or_else(|| placed.published()))
-    };
-    bundled.or_else(brought).flatten()
 }
 
 #[cfg(test)]

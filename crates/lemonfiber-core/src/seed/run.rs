@@ -70,7 +70,7 @@ mod handing;
 mod plex_linking;
 // The request service signed in as the media server's administrator, the password that
 // hands it, and the keys left at a media server the household does not watch on.
-mod left;
+pub(crate) mod left;
 mod owed;
 mod signing_in;
 // The request gate's tokens, one per route, held raw by the request service alone.
@@ -131,6 +131,11 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     closed.extend(Box::pin(owning::shut(ctx, &|_| false)).await);
     closed.extend(Box::pin(crate::app::engine::first::uncoded_judged(ctx)).await);
+    let unentered = Box::pin(crate::app::plugins::uncoded::asked(ctx, &|_| true)).await;
+    closed.extend(unentered.into_iter().map(|one| {
+        let detail = one.why;
+        crate::seed::Wiring::settled(one.step, crate::seed::State::Failed { detail })
+    }));
     let before = owning::unopened_now(ctx);
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;

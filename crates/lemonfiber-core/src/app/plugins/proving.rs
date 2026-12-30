@@ -23,6 +23,7 @@
 mod addressed;
 mod asking;
 mod declaring;
+mod fetching;
 mod healthy;
 mod inside;
 mod owed;
@@ -32,6 +33,7 @@ mod waiting;
 
 pub(in crate::app::plugins) use addressed::{addressing, Addressed};
 pub(super) use asking::answering;
+pub(super) use fetching::fetched;
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
@@ -175,16 +177,6 @@ pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> b
     let standing = addressed.standing(ctx, installed);
     let command = invocation(ctx, &addressed, stack, &Action::Remove(standing));
     matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
-}
-
-/// Fetch the image of each of `services` of `installed`, as far as this machine may and can.
-pub(super) async fn fetched(ctx: &Ctx, installed: &Installed, stack: &Path, services: Vec<String>) {
-    let action = Action::Pull(services);
-    if super::super::engine::fetching_refused(ctx, &action) {
-        return;
-    }
-    let command = invocation(ctx, &Addressed::of(ctx, installed), stack, &action);
-    let _ = pulled(ctx, &command).await;
 }
 
 /// The Compose invocation for what `addressed` names.

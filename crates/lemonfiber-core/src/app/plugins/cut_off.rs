@@ -5,9 +5,11 @@
 //! It is found by the record an install keeps of itself until the register holds it, and by
 //! that alone. An install holds a lock beside lemonfiber's own data for as long as it runs,
 //! which the operating system lets go of however the run ends, so one still running is told
-//! from one cut off without asking after a process.
+//! from one cut off without asking after a process. Where the filesystem keeps no lock, the
+//! install writes so into the lock file, and what it left is refused rather than guessed at.
 
 use std::fs::{File, TryLockError};
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use super::writing::unwritable;
@@ -26,7 +28,7 @@ const LOCK: &str = "lock";
 /// The lock an install of one plugin holds for as long as this lives.
 #[derive(Debug)]
 pub(super) struct Running {
-    /// Nothing where the filesystem locks no file.
+    /// Nothing where this machine keeps no data of lemonfiber's.
     _lock: Option<File>,
 }
 
@@ -40,8 +42,8 @@ fn lock_of(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
 ///
 /// # Errors
 ///
-/// Where it cannot be made, or another install of the plugin holds it for longer than a
-/// restart is waited on.
+/// Where it cannot be made or written, or another install of the plugin holds it for longer
+/// than a restart is waited on.
 pub(super) async fn running(ctx: &Ctx, plugin: &str) -> Result<Running, Box<Problem>> {
     let Some(at) = lock_of(ctx, plugin) else {
         return Ok(Running { _lock: None });
@@ -56,11 +58,26 @@ pub(super) async fn running(ctx: &Ctx, plugin: &str) -> Result<Running, Box<Prob
             )
             .await;
     }
-    match asked {
-        Ok(()) => Ok(Running { _lock: Some(file) }),
-        Err(TryLockError::WouldBlock) => Err(Box::new(underway(plugin))),
-        Err(TryLockError::Error(_)) => Ok(Running { _lock: None }),
+    if matches!(asked, Err(TryLockError::WouldBlock)) {
+        return Err(Box::new(underway(plugin)));
     }
+    let keeps = asked.is_ok() && matches!(standing(&at), Standing::Runs);
+    noted(&file, keeps).map_err(|why| Box::new(unwritable(&at, &why.to_string())))?;
+    Ok(Running { _lock: Some(file) })
+}
+
+/// What the lock file holds where the filesystem it is on keeps no lock, so that nothing there
+/// tells an install that runs from one cut off.
+const UNKEPT: &[u8] = b"no lock is kept here";
+
+/// Whether the filesystem `file` is on `keeps` the lock taken on it, written into it.
+fn noted(file: &File, keeps: bool) -> std::io::Result<()> {
+    file.set_len(0)?;
+    if keeps {
+        return Ok(());
+    }
+    let mut file = file;
+    file.write_all(UNKEPT)
 }
 
 /// The lock file at `at`, made where it is not there.
@@ -80,15 +97,25 @@ enum Standing {
     Untold(String),
 }
 
-/// How the install whose lock is at `at` stands.
+/// How the install whose lock is at `at` stands: one that left no lock file kept none, and one
+/// on a filesystem that keeps no lock is not told.
 fn standing(at: &Path) -> Standing {
-    let file = match File::open(at) {
+    let mut file = match File::open(at) {
         Ok(file) => file,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Standing::CutOff(None),
         Err(why) => return Standing::Untold(why.to_string()),
     };
     match file.try_lock_shared() {
-        Ok(()) => Standing::CutOff(Some(file)),
+        Ok(()) => {
+            let mut holds = Vec::new();
+            match file.read_to_end(&mut holds) {
+                Ok(0) => Standing::CutOff(Some(file)),
+                Ok(_) => Standing::Untold(
+                    "lemonfiber's data is on a filesystem that keeps no lock".to_owned(),
+                ),
+                Err(why) => Standing::Untold(why.to_string()),
+            }
+        }
         Err(TryLockError::WouldBlock) => Standing::Runs,
         Err(TryLockError::Error(why)) => Standing::Untold(why.to_string()),
     }
@@ -161,7 +188,7 @@ pub(crate) async fn stopped(ctx: &Ctx) -> Result<Vec<Wiring>, Box<Problem>> {
             .map_err(|why| Box::new(unstopped(installed, &why)))?;
         said.push(Wiring::settled(
             format!("{} kept stopped", named(installed)),
-            State::Skipped {
+            State::LeftOff {
                 reason: format!(
                     "its install was cut off before it was done, so nobody holds it for certain; \
                      {} installs it again",

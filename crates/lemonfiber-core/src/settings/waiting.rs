@@ -158,7 +158,13 @@ fn wanted(
             })
             .map(|secret| Wanted::Secret {
                 secret: secret.name.clone(),
-                shown: secret.code.then(|| secret.why.to_owned()),
+                shown: secret.code.then(|| {
+                    format!(
+                        "{}. Where the part turns out to be held already, any code entered \
+                         starts it and settles that",
+                        secret.why
+                    )
+                }),
             }),
     );
     wants

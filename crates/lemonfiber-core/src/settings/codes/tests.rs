@@ -93,10 +93,11 @@ fn a_part_waits_with_its_adapter_until_its_code_is_entered_and_again_once_it_lap
 /// has lapsed; nor does any where nothing says who holds it, since it may be held.
 #[test]
 fn a_part_that_is_held_waits_for_no_code() {
-    use crate::seed::run::owning::{ELSEWHERE, FIELD};
+    use crate::seed::run::owning::{ELSEWHERE, FIELD, UNKNOWN};
     for (name, field, value, waits) in [
         ("ours", FIELD, "ours", false),
         ("theirs", ELSEWHERE, "somebody-else", false),
+        ("to-ask", UNKNOWN, "to-ask", false),
         ("nobodys", FIELD, "not-ours", true),
     ] {
         let scratch = lemonfiber_fixtures::scratch::Scratch::new(&format!("codes-{name}"));

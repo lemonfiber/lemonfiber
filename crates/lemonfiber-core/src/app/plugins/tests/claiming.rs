@@ -82,6 +82,7 @@ fn answering_claims(owner: &[&str], claimed: &str, handed: u16) -> Arc<Fake> {
                 &about(r#"["media.serve@1","owner.claim@1"]"#, UPSTREAM),
             ),
         ),
+        ("/lemonfiber/adapter/v1/ready", reply(200, "true")),
         (UNKEYED, reply(401, "")),
         (
             OWNER,
@@ -150,6 +151,14 @@ async fn seeded(ctx: &Ctx) -> Vec<(String, State)> {
         .collect()
 }
 
+/// Record at `ctx` that lemonfiber holds the part.
+fn recorded_ours(ctx: &Ctx) {
+    let mut baseline = crate::baseline::Baseline::new();
+    let field = crate::seed::run::owning::FIELD;
+    baseline.record("komga", field, "ours", ctx.stamp());
+    crate::seed::run::save_baseline(ctx, &baseline);
+}
+
 /// Where the baseline is kept.
 fn baseline_of(ctx: &Ctx) -> PathBuf {
     record_of(ctx).with_file_name(crate::config::paths::BASELINE)
@@ -208,6 +217,7 @@ async fn a_claim_recipe_waits_while_its_part_is_open_and_runs_at_the_first_seed_
     assert!(seeded(&ctx).await.is_empty(), "the part is still open");
     assert_eq!(asked(&http, FURNISHED), 0);
 
+    recorded_ours(&ctx);
     let held = answering_claims(&["ours"], "ours", 200);
     ctx.seams.http = Arc::clone(&held) as Arc<dyn Http>;
     let engine = Arc::clone(&ctx.seams.engine);
@@ -364,6 +374,7 @@ async fn a_seed_that_only_says_what_it_would_do_or_cannot_read_its_record_runs_n
         &source("claim-unrun", &format!("{}{FURNISH}", coded())),
     )
     .await;
+    recorded_ours(&ctx);
     let held = answering_claims(&["ours"], "ours", 200);
     ctx.seams.http = Arc::clone(&held) as Arc<dyn Http>;
 
