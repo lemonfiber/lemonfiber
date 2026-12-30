@@ -11,6 +11,7 @@
 
 use lemonfiber_manifest::Manifest;
 
+use super::gate::Chooser;
 use super::{compose, halted, lock, settled_into, Composed};
 use crate::app::Ctx;
 use crate::docker::{stopping_order, survey_beside, Service, State};
@@ -190,13 +191,7 @@ async fn moving(
         networking,
         renewal,
         ..
-    } = Box::pin(compose(
-        ctx,
-        forms,
-        &Action::Up,
-        super::gate::Chooser::Naming,
-    ))
-    .await?;
+    } = Box::pin(compose(ctx, forms, &Action::Up, Chooser::Naming)).await?;
 
     let running = standing(ctx, &manifest).await?;
     let switched = stopping_off(ctx, (&project, &stack), &running, (&plan, &addressed));

@@ -361,13 +361,14 @@ async fn put_back_from(
     (confirm, baseline): (bool, &Baseline),
     records: &mut Baseline,
 ) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
-    super::super::super::owning::put_back(
+    let (wirings, unstopped, _) = super::super::super::owning::put_back(
         ctx,
         (&beside(project, &first_party(PLUGIN)), &[claimer()]),
         (baseline, records, ctx.stamp()),
         confirm,
     )
-    .await
+    .await;
+    (wirings, unstopped)
 }
 
 /// The part recorded as claimed and then found not to be lemonfiber's.

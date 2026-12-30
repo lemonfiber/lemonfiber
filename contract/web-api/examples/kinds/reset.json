@@ -2,7 +2,8 @@
   "api_version": 1,
   "data": {
     "confirmed": false,
-    "offer": "00000000-00000000-00000000",
+    "offer": "00000000-00000000-00000000-00000000-00000000-00000000",
+    "pending": false,
     "rehearsed": false,
     "reverted": [],
     "reverted_connections": []
