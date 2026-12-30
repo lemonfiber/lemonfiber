@@ -1,0 +1,133 @@
+name: probe-closed-arms
+on:
+  push:
+    branches: [probe/closed-arms]
+permissions:
+  contents: read
+concurrency:
+  group: probe-closed-arms
+  cancel-in-progress: true
+jobs:
+  arm:
+    name: ${{ matrix.arm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUNS: 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arm:
+          - identity-source-emby
+          - media-serve-emby
+    steps:
+      - name: Why the arm does not run
+        if: env.RUNS != 'true'
+        env:
+          ARM: ${{ matrix.arm }}
+        run: echo "::notice title=${ARM} is skipped::Nothing an arm reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Where the arm's substitute is pinned
+        if: env.RUNS == 'true'
+        id: pinned
+        env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re, sys, tomllib
+          with open("substitutes.toml", "rb") as file:
+              pinned = tomllib.load(file)
+          arms = pinned["substitute"] + pinned.get("curator", [])
+          one = next(arm for arm in arms if arm["arm"] == os.environ["ARM"])
+          repository = one["origin"].removeprefix("https://github.com/")
+          if not re.fullmatch(r"lemonfiber-plugins/[a-z0-9]+(-[a-z0-9]+)*", repository):
+              sys.exit(f"{one['arm']}: {one['origin']} is not a first-party plugin's repository")
+          if not re.fullmatch(r"[0-9a-f]{40}", one["revision"]):
+              sys.exit(f"{one['arm']}: {one['revision']} is not a full commit")
+          print(f"repository={repository}")
+          print(f"revision={one['revision']}")
+          PY
+      - name: The substitute, at its pin
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pinned.outputs.repository }}
+          ref: ${{ steps.pinned.outputs.revision }}
+          path: .substitute
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The arm
+        if: env.RUNS == 'true'
+        env:
+          SUBSTITUTE_ARM: ${{ matrix.arm }}
+          SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
+          SUBSTITUTES_CHALLENGE_SITE: ${{ vars.SUBSTITUTES_CHALLENGE_SITE }}
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the arm failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
+      - name: How names resolve on the runner and from inside each adapter, where the arm failed
+        if: failure() && env.RUNS == 'true'
+        env:
+          LOOKER: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          LOOKED_UP: example.com
+          ENDGROUP: '::endgroup::'
+        run: |
+          echo "::group::The runner's resolver"
+          head -n 5 /etc/resolv.conf
+          echo "${ENDGROUP}"
+          echo "::group::What the engine said of names"
+          sudo journalctl -u docker --since "-90min" --no-pager | grep -i -E 'dns|resolv|forward' | tail -n 80 || true
+          echo "${ENDGROUP}"
+          echo "::group::The engine's networks, and who is on each"
+          docker network ls -q | xargs docker network inspect --format \
+            '{{.Name}} {{.Id}} {{range .IPAM.Config}}{{.Subnet}} via {{.Gateway}} {{end}}internal={{.Internal}} {{json .Options}}{{range .Containers}} {{.Name}}={{.IPv4Address}}{{end}}' || true
+          echo "${ENDGROUP}"
+          echo "::group::The runner's links, addresses, routes and neighbours"
+          ip -br link || true
+          ip -4 -br address || true
+          ip -4 route show table all || true
+          ip -4 neighbour || true
+          echo "${ENDGROUP}"
+          echo "::group::What the runner forwards and masquerades"
+          sysctl net.ipv4.ip_forward net.ipv4.conf.all.rp_filter || true
+          sudo iptables-save -c || true
+          sudo nft list ruleset || true
+          echo "${ENDGROUP}"
+          echo "::group::The runner's tracked name lookups"
+          sudo cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max || true
+          sudo grep 'dport=53 ' /proc/net/nf_conntrack || sudo conntrack -L -p udp --dport 53 || true
+          echo "${ENDGROUP}"
+          for container in $(docker ps -q --filter "name=-adapter-"); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${LOOKED_UP} looked up from inside ${name}"
+            docker run --rm --network "container:${container}" --env LOOKED_UP "${LOOKER}" sh -c '
+              grep -v "^#" /etc/resolv.conf
+              ip -4 address
+              ip -4 route
+              for attempt in 1 2 3; do
+                started="$(date +%s)"
+                getent hosts "${LOOKED_UP}" || echo "not resolved"
+                echo "attempt ${attempt} took $(( $(date +%s) - started ))s"
+              done
+              nslookup "${LOOKED_UP}" || true
+            ' || true
+            echo "${ENDGROUP}"
+          done
+
