@@ -30,6 +30,24 @@ pub(super) async fn stuck(name: &str) -> Ctx {
     ctx
 }
 
+/// An act that writes the record of what is installed does not begin while an update that was cut
+/// off cannot be settled.
+#[tokio::test]
+async fn an_act_on_the_record_does_not_begin_over_an_update_that_cannot_be_settled() {
+    let ctx = stuck("kept-held").await;
+    let begun = std::sync::atomic::AtomicBool::new(false);
+    let act = Box::pin(async {
+        begun.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+
+    let refused = crate::app::plugins::while_held(&ctx, "credentials", act).await;
+
+    let code = refused.err().map(|one| one.code.to_string());
+    assert_eq!(code.as_deref(), Some("UPDATE-7"));
+    assert!(!begun.load(std::sync::atomic::Ordering::SeqCst));
+}
+
 #[tokio::test]
 async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything_starts() {
     let ctx = archived(machine("kept-stuck").await, |vault| {

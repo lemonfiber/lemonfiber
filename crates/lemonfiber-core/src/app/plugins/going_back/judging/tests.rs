@@ -1,5 +1,5 @@
 use super::super::refused::withdrawn_since;
-use super::{again, is_withdrawn, leaving, moved, sentence, stopping};
+use super::{again, ended, is_withdrawn, leaving, moved, sentence, stopping};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Asking, Grant, Installed};
@@ -196,6 +196,12 @@ fn an_approval_for_the_core_withdrawn_since_stays_withdrawn() {
     assert!(!since(&[credential.clone(), elsewhere]));
     assert!(since(&[core(2, "newer", false), credential]));
     assert!(!since(&[core(2, "newer", false), core(3, "newer", true)]));
+
+    let mut all = of_the_update.to_vec();
+    let given_back = ended(&all, &update);
+    assert_eq!(given_back, [Grant::of_the_core("older", "metrics.render")]);
+    all.push(core(2, "newer", false));
+    assert!(ended(&all, &update).is_empty());
 }
 
 /// What runs inside the network of the plugin's services, or starts again with them for any other

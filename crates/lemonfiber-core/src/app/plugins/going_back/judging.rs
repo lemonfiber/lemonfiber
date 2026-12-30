@@ -310,10 +310,7 @@ fn granted(
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .unwrap_or_default();
     let given = moved(journal.changes(), update, true);
-    let mut ended = moved(journal.changes(), update, false);
-    if is_withdrawn(journal.changes(), update) {
-        ended.retain(|grant| grant.reaching().is_none());
-    }
+    let ended = ended(journal.changes(), update);
     let trusted = crate::plugin::first_party::TRUSTED;
     let asked = super::super::granting::asked(ctx, stack, without.installed(), would, trusted);
     again(&asked, &now.granted, (&given, &ended))
@@ -329,6 +326,15 @@ fn moved(changes: &[Change], update: &Change, give: bool) -> Vec<Grant> {
             _ => None,
         })
         .collect()
+}
+
+/// Each grant that `update` ended and its undo gives back, as `changes` say: none letting a
+/// service reach the core where that approval was withdrawn since.
+fn ended(changes: &[Change], update: &Change) -> Vec<Grant> {
+    let is_over = is_withdrawn(changes, update);
+    let mut ended = moved(changes, update, false);
+    ended.retain(|grant| !is_over || grant.reaching().is_none());
+    ended
 }
 
 /// Whether the last word on the core that `changes` hold of `update`'s plugin after `update` ended
