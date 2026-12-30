@@ -1,6 +1,7 @@
 //! Diagnoses, removals, credentials and what is already here, as commands.
 
 use super::*;
+use crate::translate::forgetting;
 use lemonfiber_core::app::Diagnosing;
 
 /// The start a login makes is asked for by the same word as the other two, and
