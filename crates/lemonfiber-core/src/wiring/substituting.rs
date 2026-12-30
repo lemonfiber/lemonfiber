@@ -9,7 +9,7 @@ use serde::Serialize;
 use super::settling::claimants;
 use super::{
     carrying, curating, filled, replaced, serving, settle, signing, unfilled, Along, Chosen,
-    LeftBehind, Reaches, SignedInApart, Unfilled, Wired,
+    LeftBehind, Reaches, Unfilled, Wired,
 };
 use crate::plugin::Installed;
 
@@ -82,9 +82,6 @@ pub struct Substitution {
     pub asked_by: Vec<String>,
     /// Each capability `now` fills from then on as well, in the same act.
     pub along: Vec<Along>,
-    /// The two media servers the household watches and signs in through once it is made,
-    /// where they are not one.
-    pub apart: Option<SignedInApart>,
     /// What this would leave with nothing filling it, each naming what asked.
     ///
     /// The one thing an operator cannot find out afterwards. A service filling two
@@ -297,7 +294,6 @@ pub fn substitute(
         now: service.to_owned(),
         asked_by,
         along,
-        apart: signing::apart((manifest, installed), &after, capability),
         leaves_unfilled: unfilled(&after)
             .into_iter()
             .filter(|one| !standing.contains(&(one.by.clone(), one.capability.clone())))

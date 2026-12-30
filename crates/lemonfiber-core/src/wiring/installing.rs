@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use lemonfiber_contract::capabilities::stream::guard;
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
@@ -93,9 +94,13 @@ pub fn contested_by(
                 .iter()
                 .any(|was| was.by == one.by && was.capability == one.capability)
         })
-        .map(|one| Contest {
-            now: only(&before, &one.capability).map(|now| candidate(manifest, standing, now)),
-            ..one
+        .map(|one| {
+            let now = only(&before, &one.capability).map(|now| candidate(manifest, standing, now));
+            Contest {
+                goes_on: now.is_some() && one.capability == guard::CAPABILITY,
+                now,
+                ..one
+            }
         })
         .collect()
 }
@@ -158,6 +163,7 @@ fn contests(wired: &[Wired], (manifest, installed): (&Manifest, &[Installed])) -
                 capability: capability.clone(),
                 claimants: claimants.clone(),
                 now: None,
+                goes_on: false,
                 candidates: origins
                     .keys()
                     .map(|one| candidate(manifest, installed, one))

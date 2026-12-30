@@ -116,6 +116,7 @@ fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
             capability: "media.serve".to_owned(),
             claimants: vec!["server".to_owned(), "kavita (plugin kavita)".to_owned()],
             now: Some(candidate("server", "server")),
+            goes_on: false,
             candidates: vec![candidate("kavita", "Komga"), candidate("server", "server")],
         }])
     );
@@ -180,4 +181,28 @@ fn a_link_that_says_neither_what_it_asks_for_nor_what_it_names_is_left_out() {
         manifest.map(|manifest| settle(&manifest, &[], &Chosen::default())),
         Some(Vec::new())
     );
+}
+
+/// A second guard of the media server's streams leaves the first enforcing what it was last
+/// told, and a contest over anything else stops what filled it.
+#[test]
+fn only_a_contested_guard_goes_on_until_one_is_chosen() {
+    for (capability, on) in [("stream.guard", true), ("media.serve", false)] {
+        let [first, second] = ["first", "second"].map(|id| plugin_filling(id, id, capability));
+        let manifest = written(&format!(
+            "{}\n[[wiring]]\nby = \"asker\"\nasks = \"{capability}\"\n",
+            service("asker", "")
+        ));
+        let here = std::slice::from_ref(&first);
+        let contests = manifest.map(|manifest| {
+            contested_by(&manifest, (here, here), &second, &Chosen::default())
+                .into_iter()
+                .map(|one| (one.capability, one.now.map(|now| now.service), one.goes_on))
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(
+            contests,
+            Some(vec![(capability.to_owned(), Some("first".to_owned()), on)])
+        );
+    }
 }

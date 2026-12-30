@@ -353,7 +353,6 @@ fn a_substitution_names_the_capability_both_services_and_everything_that_asked()
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
             along: Vec::new(),
-            apart: None,
             leaves_unfilled: Vec::new(),
             leaves_behind: vec![
                 LeftBehind {

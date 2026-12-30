@@ -409,6 +409,7 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
                 capability: "identity.source".to_owned(),
                 claimants: vec!["jellyfin".to_owned(), "komga (plugin komga)".to_owned()],
                 now: Some(candidate("jellyfin", "Jellyfin")),
+                goes_on: false,
                 candidates: vec![
                     candidate("jellyfin", "Jellyfin"),
                     candidate("komga", "Komga"),
@@ -453,6 +454,7 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
             capability: "identity.source".to_owned(),
             claimants: Vec::new(),
             now: Some(candidate("jellyfin", "Jellyfin")),
+            goes_on: false,
             candidates: Vec::new(),
         }],
         true,
@@ -463,6 +465,34 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
         "{done}"
     );
     assert!(done.contains("Jellyfin did this and has stopped"), "{done}");
+}
+
+/// A guard of the media server's streams a second one contests is not said to stop.
+#[test]
+fn a_contested_guard_is_said_to_go_on_and_to_take_no_change() {
+    let contest = lemonfiber_core::wiring::Contest {
+        by: "lemonfiber".to_owned(),
+        capability: "stream.guard".to_owned(),
+        claimants: Vec::new(),
+        now: Some(candidate("door", "The door")),
+        goes_on: true,
+        candidates: vec![candidate("door", "The door"), candidate("gate", "Gate")],
+    };
+    for (recorded, heading) in [
+        (false, "What would take no change until you choose:"),
+        (true, "What takes no change until you choose:"),
+    ] {
+        let said = super::super::contesting(std::slice::from_ref(&contest), recorded).text();
+        assert!(said.contains(heading), "{said}");
+        assert!(
+            said.contains("The door goes on as it was last told"),
+            "{said}"
+        );
+        assert!(said.contains("wiring fill stream.guard gate"), "{said}");
+        for untrue in ["What nothing", "stop"] {
+            assert!(!said.contains(untrue), "{untrue}: {said}");
+        }
+    }
 }
 
 /// `service` as it can be chosen, by what people call it.

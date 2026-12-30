@@ -12,6 +12,8 @@ mod bringing;
 mod unasked;
 mod unserved;
 
+use lemonfiber_contract::capabilities::{identity::source, media::serve};
+
 use crate::error::{Problem, Remedy};
 use crate::settings::restarting::Unrestarted;
 
@@ -80,12 +82,13 @@ pub fn listing(ctx: &Ctx) -> Result<WiringReport, Box<Problem>> {
 ///
 /// The choice itself is one of them: an answer carried over to a different service or
 /// capability is not an answer to this reading, however much else it shares.
-const OFFERED: [&str; 5] = [
+const OFFERED: [&str; 6] = [
     "the choice itself",
     "what fills it now",
     "what asks for it",
     "what it would leave unfilled",
     "where the household would watch and sign in",
+    "what it stops and starts",
 ];
 
 /// Choose which service fills a capability, and say what that costs.
@@ -126,7 +129,6 @@ async fn substituting(
     .map_err(|refused| Box::new(problem(ctx, &refused, (&manifest, installed.installed()))))?;
     substitution.why = reason.map(str::to_owned);
 
-    let standing = offer(&substitution);
     let unvetted = crate::overlay::unvetted(ctx);
     let chosen = held.recorded(&substitution.setting);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
@@ -135,7 +137,8 @@ async fn substituting(
         (installed.installed(), installed.installed()),
         (&held, &chosen),
     );
-    let signing_in = signing_in(ctx, &manifest, &installed, &chosen);
+    let signing_in = signing_in(ctx, &manifest, &installed, (&filling.capability, &chosen));
+    let standing = offer(&substitution, signing_in.as_deref());
     let created_again = crate::app::project::loose(ctx, &substitution.starts, &[]).await;
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
@@ -211,17 +214,21 @@ async fn substituting(
     Ok(reading(true, unran, taken(ctx, &manifest).await))
 }
 
-/// What `chosen` would mean for who signs in and who can be invited, where it leaves the
-/// household watching from a media server that holds none of the accounts lemonfiber makes.
+/// What `chosen`, a choice for `capability`, would mean for who signs in and who can be
+/// invited, where it leaves the household watching from a media server that holds none of the
+/// accounts lemonfiber makes; nothing where the choice is of neither.
 fn signing_in(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &crate::plugin::Register,
-    chosen: &super::Chosen,
+    (capability, chosen): (&str, &super::Chosen),
 ) -> Option<String> {
+    if ![serve::CAPABILITY, source::CAPABILITY].contains(&capability) {
+        return None;
+    }
     let fillers = super::Fillers::of(manifest, installed.installed(), chosen, None);
     crate::app::invite::itself::here(ctx, manifest, &fillers)
-        .map(|apart| format!("{}.", apart.said()))
+        .map(|apart| format!("{}.", apart.chosen()))
 }
 
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its
@@ -349,8 +356,9 @@ fn kept(path: &std::path::Path, key: &str, value: &str) -> Result<(), Box<Proble
     crate::config::store::set(path, key, value).map_err(|err| Box::new(err.problem()))
 }
 
-/// What a reading of a choice names itself, part by part.
-fn offer(substitution: &crate::wiring::Substitution) -> String {
+/// What a reading of a choice names itself, part by part, `signing_in` what it says of a
+/// household it leaves watching from one server with its accounts in another.
+fn offer(substitution: &crate::wiring::Substitution, signing_in: Option<&str>) -> String {
     let choice = [substitution.capability.as_str(), substitution.now.as_str()];
     let was = [substitution.was.as_deref().unwrap_or_default()];
     let asked: Vec<&str> = substitution.asked_by.iter().map(String::as_str).collect();
@@ -366,12 +374,17 @@ fn offer(substitution: &crate::wiring::Substitution) -> String {
             one.was.as_deref().unwrap_or_default(),
         ]
     });
-    let apart = substitution
-        .apart
+    let signing: Vec<&str> = along.chain(signing_in).collect();
+    let stops = substitution
+        .stops
         .iter()
-        .flat_map(|one| [one.watched.as_str(), one.signed_in.as_str()]);
-    let signing: Vec<&str> = along.chain(apart).collect();
-    crate::agreement::parted(&[&choice, &was, &asked, &left, &signing])
+        .map(|part| ["stops", part.as_str()]);
+    let starts = substitution
+        .starts
+        .iter()
+        .map(|part| ["starts", part.as_str()]);
+    let moving: Vec<&str> = stops.chain(starts).flatten().collect();
+    crate::agreement::parted(&[&choice, &was, &asked, &left, &signing, &moving])
 }
 
 /// A reason that can be recorded beside a choice: one line of printable text, and no

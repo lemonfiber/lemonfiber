@@ -226,8 +226,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines
 }
 
-/// What the choice does about signing in: what goes along with it, and the two media
-/// servers the household is left with where one does not do both.
+/// What goes along with the choice about signing in.
 fn signing(made: &lemonfiber_core::wiring::Substitution, applied: bool) -> Lines {
     let mut lines = Lines::default();
     let moves = if applied { "moved" } else { "moves" };
@@ -235,17 +234,6 @@ fn signing(made: &lemonfiber_core::wiring::Substitution, applied: bool) -> Lines
         lines.put(format!(
             "  along    signing in {moves} to {} as well ({})",
             one.called, one.capability
-        ));
-    }
-    if let Some(apart) = &made.apart {
-        let (watches, signs) = if applied {
-            ("watches", "signs")
-        } else {
-            ("would watch", "sign")
-        };
-        lines.spaced(format!(
-            "The household {watches} through {} and {signs} in through {}.",
-            apart.watched, apart.signed_in
         ));
     }
     lines

@@ -171,7 +171,6 @@ fn what_this_stack_wires_to_what_and_one_change_to_it_render_apart() {
                 now: "nzbhydra2".to_owned(),
                 asked_by: vec!["bindery".to_owned()],
                 along: Vec::new(),
-                apart: None,
                 leaves_unfilled: Vec::new(),
                 leaves_behind: Vec::new(),
                 stops: Vec::new(),

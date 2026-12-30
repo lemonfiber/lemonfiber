@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::serving::server;
 use super::{service, written, Chosen};
 use crate::plugin::Installed;
-use crate::wiring::{filled, settle, substitute, Along, SignedInApart, Substitution};
+use crate::wiring::{apart, filled, settle, substitute, Along, Fillers, Substitution};
 
 const SERVE: &str = lemonfiber_contract::capabilities::media::serve::CAPABILITY;
 const SOURCE: &str = lemonfiber_contract::capabilities::identity::source::CAPABILITY;
@@ -71,12 +71,35 @@ fn along(was: Option<&str>, to: &str) -> Vec<Along> {
     }]
 }
 
-/// A household that watches through `watched` and signs in through `signed_in`.
-fn apart(watched: &str, signed_in: &str) -> SignedInApart {
-    SignedInApart {
-        watched: format!("{watched} the stand-in"),
-        signed_in: format!("{signed_in} the stand-in"),
-    }
+/// The media server watched from and the one signed in through once `made` is made, by their
+/// services, where they are not one; and what is said of it.
+fn left(
+    manifest: Option<&lemonfiber_manifest::Manifest>,
+    installed: &[Installed],
+    made: Option<&Substitution>,
+) -> Option<(String, String, String)> {
+    let chosen = Chosen::read(Some(&made?.setting));
+    let fillers = Fillers::of(manifest?, installed, &chosen, None);
+    let apart = apart(&fillers, false)?;
+    Some((
+        apart.watched.id.clone(),
+        apart.accounts?.id.clone(),
+        apart.chosen(),
+    ))
+}
+
+/// [`left`], by the two services alone.
+fn servers_left(
+    manifest: Option<&lemonfiber_manifest::Manifest>,
+    installed: &[Installed],
+    made: Option<&Substitution>,
+) -> Option<(String, String)> {
+    left(manifest, installed, made).map(|(watched, signed_in, _)| (watched, signed_in))
+}
+
+/// A household that watches from `watched` and signs in through `signed_in`.
+fn both_named(watched: &str, signed_in: &str) -> Option<(String, String)> {
+    Some((watched.to_owned(), signed_in.to_owned()))
 }
 
 /// The adapter and the upstream of `id`.
@@ -95,9 +118,10 @@ fn there_and_back_ends_where_it_began_with_signing_in_along_both_ways() {
     assert_eq!(
         there
             .as_ref()
-            .map(|one| (one.along.clone(), one.apart.clone(), one.stops.clone())),
-        Some((along(Some("jellyfin"), "emby"), None, both("jellyfin")))
+            .map(|one| (one.along.clone(), one.stops.clone())),
+        Some((along(Some("jellyfin"), "emby"), both("jellyfin")))
     );
+    assert_eq!(left(manifest.as_ref(), &installed, there.as_ref()), None);
     let moved = start.recorded(&there.map(|one| one.setting).unwrap_or_default());
     let emby = vec!["emby-adapter".to_owned()];
     assert_eq!(
@@ -108,10 +132,10 @@ fn there_and_back_ends_where_it_began_with_signing_in_along_both_ways() {
     let back = made(manifest.as_ref(), &installed, &moved, (SERVE, "jellyfin"));
 
     assert_eq!(
-        back.as_ref()
-            .map(|one| (one.along.clone(), one.apart.clone())),
-        Some((along(Some("emby"), "jellyfin"), None))
+        back.as_ref().map(|one| one.along.clone()),
+        Some(along(Some("emby"), "jellyfin"))
     );
+    assert_eq!(left(manifest.as_ref(), &installed, back.as_ref()), None);
     assert_eq!(
         back.as_ref()
             .map(|one| (one.stops.clone(), one.starts.clone())),
@@ -149,10 +173,13 @@ fn signing_in_through_another_server_stays_there_and_both_are_named() {
     let made = made(manifest.as_ref(), &installed, &chosen, (SERVE, "emby"));
 
     assert_eq!(
-        made.map(|one| (one.along, one.apart, one.setting)),
+        servers_left(manifest.as_ref(), &installed, made.as_ref()),
+        both_named("emby", "plex")
+    );
+    assert_eq!(
+        made.map(|one| (one.along, one.setting)),
         Some((
             Vec::new(),
-            Some(apart("emby", "plex")),
             "identity.source=plex-adapter,media.serve=emby-adapter".to_owned()
         ))
     );
@@ -167,10 +194,13 @@ fn choosing_where_to_sign_in_alone_moves_nothing_else_and_names_both() {
     let made = made(manifest.as_ref(), &installed, &start, (SOURCE, "emby"));
 
     assert_eq!(
-        made.map(|one| (one.along, one.apart, one.setting, one.stops)),
+        servers_left(manifest.as_ref(), &installed, made.as_ref()),
+        both_named("jellyfin", "emby")
+    );
+    assert_eq!(
+        made.map(|one| (one.along, one.setting, one.stops)),
         Some((
             Vec::new(),
-            Some(apart("jellyfin", "emby")),
             "identity.source=emby-adapter".to_owned(),
             Vec::new()
         ))
@@ -186,9 +216,10 @@ fn signing_in_nobody_was_settled_on_goes_along() {
     let made = made(manifest.as_ref(), &installed, &start, (SERVE, "emby"));
 
     assert_eq!(
-        made.map(|one| (one.along, one.apart)),
-        Some((along(None, "emby"), None))
+        servers_left(manifest.as_ref(), &installed, made.as_ref()),
+        None
     );
+    assert_eq!(made.map(|one| one.along), Some(along(None, "emby")));
 }
 
 #[test]
@@ -200,8 +231,12 @@ fn a_server_nobody_signs_in_through_takes_nothing_along() {
     let made = made(manifest.as_ref(), &installed, &start, (SERVE, "emby"));
 
     assert_eq!(
-        made.map(|one| (one.along, one.apart, one.stops)),
-        Some((Vec::new(), Some(apart("emby", "jellyfin")), Vec::new()))
+        servers_left(manifest.as_ref(), &installed, made.as_ref()),
+        both_named("emby", "jellyfin")
+    );
+    assert_eq!(
+        made.map(|one| (one.along, one.stops)),
+        Some((Vec::new(), Vec::new()))
     );
 }
 
@@ -214,8 +249,12 @@ fn signing_in_nothing_asks_for_does_not_go_along() {
     let made = made(manifest.as_ref(), &installed, &start, (SERVE, "emby"));
 
     assert_eq!(
-        made.map(|one| (one.along, one.apart, one.setting)),
-        Some((Vec::new(), None, "media.serve=emby-adapter".to_owned()))
+        servers_left(manifest.as_ref(), &installed, made.as_ref()),
+        None
+    );
+    assert_eq!(
+        made.map(|one| (one.along, one.setting)),
+        Some((Vec::new(), "media.serve=emby-adapter".to_owned()))
     );
 }
 
@@ -230,12 +269,14 @@ fn two_servers_called_the_same_are_told_apart_by_their_services() {
 
     let made = made(manifest.as_ref(), &installed, &start, (SOURCE, "emby"));
 
-    assert_eq!(
-        made.and_then(|one| one.apart),
-        Some(SignedInApart {
-            watched: "The server (jellyfin-adapter)".to_owned(),
-            signed_in: "The server (emby-adapter)".to_owned(),
-        })
+    let said = left(manifest.as_ref(), &installed, made.as_ref()).map(|(_, _, said)| said);
+    assert!(
+        said.as_ref().is_some_and(|said| {
+            said.starts_with("With this choice the household watches from The server (jellyfin) ")
+                && said.contains("an account made in The server (jellyfin) itself")
+                && said.contains("signs the household in through The server (emby).")
+        }),
+        "{said:?}"
     );
 }
 
@@ -253,7 +294,32 @@ fn a_server_with_an_adapter_for_each_is_one_server() {
     let made = made(manifest.as_ref(), &installed, &start, (SERVE, "emby"));
 
     assert_eq!(
-        made.map(|one| (one.along, one.apart)),
-        Some((Vec::new(), None))
+        servers_left(manifest.as_ref(), &installed, made.as_ref()),
+        None
+    );
+    assert_eq!(made.map(|one| one.along), Some(Vec::new()));
+}
+
+#[test]
+fn a_sign_in_service_that_is_no_media_server_is_named_and_not_called_one() {
+    let mut installed = servers(&["jellyfin"], &[]);
+    installed.push(super::plugin_filling("people", "people", SOURCE));
+    let manifest = stack(&[SERVE, SOURCE], false);
+    let fillers = manifest
+        .as_ref()
+        .map(|manifest| Fillers::of(manifest, &installed, &Chosen::default(), None))
+        .unwrap_or_default();
+
+    let said = apart(&fillers, false).map(|apart| {
+        let name = apart.accounts.map(|one| one.name.clone());
+        (apart.chosen(), name.unwrap_or_default())
+    });
+
+    assert!(
+        said.as_ref().is_some_and(|(said, name)| {
+            said.contains(&format!("signs the household in through {name}."))
+                && !said.contains("media server")
+        }),
+        "{said:?}"
     );
 }

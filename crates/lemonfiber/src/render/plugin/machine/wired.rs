@@ -12,16 +12,39 @@ fn choosing(capability: &str, service: &str) -> String {
 }
 
 /// What the install leaves to nobody until somebody chooses: what did it until then, what
-/// reaches nothing now, and the command of each choice; nothing where it leaves nothing so.
+/// reaches nothing now, and the command of each choice; and apart from that, what goes on as
+/// it was last told and takes no change. Nothing where it leaves nothing so.
 pub(super) fn contesting(contests: &[Contest], recorded: bool) -> Lines {
+    let (going_on, stopping): (Vec<&Contest>, Vec<&Contest>) =
+        contests.iter().partition(|one| one.goes_on);
+    let does = if recorded { "does" } else { "would do" };
+    let stops = if recorded {
+        "did this and has stopped"
+    } else {
+        "does this now and would stop"
+    };
+    let takes = if recorded { "takes" } else { "would take" };
+    let mut lines = unsettled(
+        &stopping,
+        &format!("What nothing {does} until you choose:"),
+        stops,
+    );
+    lines.extend(unsettled(
+        &going_on,
+        &format!("What {takes} no change until you choose:"),
+        "goes on as it was last told",
+    ));
+    lines
+}
+
+/// `contests` under `heading`, each capability with what asks for it, how what fills it now
+/// `fares`, and the command of each choice.
+fn unsettled(contests: &[&Contest], heading: &str, fares: &str) -> Lines {
     let mut lines = Lines::default();
     if contests.is_empty() {
         return lines;
     }
-    lines.spaced(format!(
-        "    What nothing {} until you choose:",
-        if recorded { "does" } else { "would do" }
-    ));
+    lines.spaced(format!("    {heading}"));
     let mut capabilities: BTreeMap<&str, Vec<&Contest>> = BTreeMap::new();
     for one in contests {
         capabilities
@@ -36,12 +59,7 @@ pub(super) fn contesting(contests: &[Contest], recorded: bool) -> Lines {
             by.join(", ")
         ));
         if let Some(now) = asked.iter().find_map(|one| one.now.as_ref()) {
-            let stops = if recorded {
-                "did this and has stopped"
-            } else {
-                "does this now and would stop"
-            };
-            lines.put(format!("        {} {stops}", now.called));
+            lines.put(format!("        {} {fares}", now.called));
         }
         let offered: BTreeSet<&str> = asked
             .iter()
