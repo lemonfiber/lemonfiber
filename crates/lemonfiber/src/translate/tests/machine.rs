@@ -717,3 +717,16 @@ fn a_job_is_taken_back_by_the_name_it_is_installed_under() {
         );
     }
 }
+
+/// The listing agreed to is carried as it was named, and one left empty names none.
+#[test]
+fn a_removal_of_everything_carries_the_listing_it_is_agreed_to() {
+    let asked = |unseen: Option<&str>| forgetting(true, unseen.map(str::to_owned));
+    let carried = |unseen: Option<&str>| Command::Forget {
+        confirm: true,
+        unseen: unseen.map(str::to_owned),
+    };
+    assert_eq!(asked(Some("0f0f0f0f")), carried(Some("0f0f0f0f")));
+    assert_eq!(asked(Some("  ")), carried(None));
+    assert_eq!(asked(None), carried(None));
+}
