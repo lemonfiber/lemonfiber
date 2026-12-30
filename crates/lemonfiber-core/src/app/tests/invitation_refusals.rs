@@ -1,7 +1,7 @@
 //! What an invitation is refused over, and what it says when it is.
 
 use super::*;
-use crate::app::Inviting;
+use crate::app::{Inviting, Reissuing};
 use crate::instant::Instant;
 
 /// The media server is asked whose password was changed from the moment of the offer itself.
@@ -251,10 +251,9 @@ async fn a_stack_that_contradicts_itself_lets_nobody_in_and_says_what_is_wrong_i
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
     ] {
         let refused = dispatch(command, &ctx).await.err();
 
