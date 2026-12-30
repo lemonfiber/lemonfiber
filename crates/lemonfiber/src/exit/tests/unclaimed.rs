@@ -49,6 +49,7 @@ fn reset(confirmed: bool, not_put_back: Vec<Wiring>, unstopped: Vec<Unstopped>) 
         confirmed,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 

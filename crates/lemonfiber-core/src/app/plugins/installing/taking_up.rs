@@ -4,17 +4,17 @@ use std::path::Path;
 
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::model::Unsettled;
 use crate::plugin::running::Ran;
 use crate::plugin::Installed;
+use crate::seed::run::Followed;
 
 /// What a recorded install took up once it held.
 #[derive(Default)]
 pub(super) struct TookUp {
     /// The forms its services wait for.
     pub(super) awaits: Vec<String>,
-    /// Each step after it that did not come through.
-    pub(super) unsettled: Vec<Unsettled>,
+    /// What the steps after it came to.
+    pub(super) followed: Followed,
     /// What each of its recipes that ran came to.
     pub(super) recipes_ran: Vec<Ran>,
 }
@@ -38,14 +38,13 @@ pub(super) async fn took_up(
     crate::app::plugins::guarding::journalled(ctx, stack_manifest, would)?;
     crate::app::plugins::kept::kept(ctx, would, &crate::plugin::root(path));
     let _ = crate::app::plugins::conformance::cleared(ctx, &would.plugin);
-    let unsettled = crate::seed::run::reinstalled(ctx).await;
+    let followed = crate::seed::run::reinstalled(ctx).await;
     let awaits = crate::app::plugins::proving::waiting(ctx, stack_manifest, would, stack).await;
-    recipes_ran.extend(
-        crate::app::plugins::claimed::recorded(ctx, manifest, would, stack_manifest).await?,
-    );
+    let ran = crate::app::plugins::claimed::recorded(ctx, manifest, would, stack_manifest).await;
+    recipes_ran.extend(crate::seed::run::or_aloud(ctx, ran, followed.watched.as_deref()).await?);
     Ok(TookUp {
         awaits,
-        unsettled,
+        followed,
         recipes_ran,
     })
 }

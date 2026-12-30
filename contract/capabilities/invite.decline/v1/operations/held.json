@@ -21,6 +21,25 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "ActedOn": {
+                  "additionalProperties": false,
+                  "description": "The media server the service acts on.",
+                  "properties": {
+                    "address": {
+                      "description": "The address of its internal TLS port: its scheme, host and port.",
+                      "type": "string"
+                    },
+                    "native": {
+                      "description": "The API it answers in, as its plugin declares it.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "native",
+                    "address"
+                  ],
+                  "type": "object"
+                },
                 "KeyHeld": {
                   "additionalProperties": false,
                   "description": "The key a decline service holds and the certificates it accepts, each by its SHA-256 in\nlower-case hexadecimal.",
@@ -35,6 +54,18 @@
                         "type": "string"
                       },
                       "type": "array"
+                    },
+                    "server": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/ActedOn"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The media server it acts on, where it was told one.",
+                      "x-lemonfiber-since": 1
                     }
                   },
                   "required": [

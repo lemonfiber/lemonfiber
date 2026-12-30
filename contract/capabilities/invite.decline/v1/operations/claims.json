@@ -1,0 +1,163 @@
+{
+  "post": {
+    "operationId": "claims",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "ClaimMade": {
+                  "additionalProperties": false,
+                  "description": "One invitation somebody chose a password with, or began to.",
+                  "properties": {
+                    "account": {
+                      "description": "The media server's id for the account.",
+                      "type": "string"
+                    },
+                    "at": {
+                      "description": "When, in seconds since the Unix epoch.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "by": {
+                      "$ref": "#/$defs/ClaimedAt",
+                      "description": "Where the password was chosen."
+                    },
+                    "finished": {
+                      "description": "Whether it is finished: one that is not was cut off, and whether the password took\nis not known.",
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "description": "The name the account was made under.",
+                      "type": "string"
+                    },
+                    "token": {
+                      "description": "The SHA-256 of the invitation's secret, in lower-case hexadecimal.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "account",
+                    "name",
+                    "at",
+                    "by",
+                    "finished"
+                  ],
+                  "type": "object"
+                },
+                "ClaimedAt": {
+                  "description": "Where a password was chosen.",
+                  "oneOf": [
+                    {
+                      "const": "page",
+                      "description": "On the page the service serves.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "contract",
+                      "description": "Through the core, over the contract.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "CodeUsed": {
+                  "additionalProperties": false,
+                  "description": "One one-time code somebody signed in with.",
+                  "properties": {
+                    "account": {
+                      "description": "The media server's id for the account.",
+                      "type": "string"
+                    },
+                    "at": {
+                      "description": "When, in seconds since the Unix epoch.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "at"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "Every claim made, and every one-time code used.",
+              "properties": {
+                "claims": {
+                  "description": "Every claim, oldest first.",
+                  "items": {
+                    "$ref": "#/$defs/ClaimMade"
+                  },
+                  "type": "array"
+                },
+                "codes": {
+                  "description": "Every one-time code used, oldest first.",
+                  "items": {
+                    "$ref": "#/$defs/CodeUsed"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "claims",
+                "codes"
+              ],
+              "title": "Claims",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

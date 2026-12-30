@@ -12,7 +12,10 @@
     {"asked":{"name":"conformance-member"},"case":"invite-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"invite","since":0},
     {"asked":{"device":"conformance-claim","name":"conformance-member","password":"{minted}"},"case":"claim-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"claim","since":0},
     {"asked":{"id":"{identity.source@1/invite-answers#/id}"},"case":"unclaim-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"unclaim","since":0},
+    {"asked":{"id":"{identity.source@1/invite-answers#/id}","owed":false,"password":"{minted}"},"case":"reset-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"reset","since":3},
+    {"asked":{"aside":{"allowed":5,"provider":"own"},"id":"{identity.source@1/invite-answers#/id}"},"case":"unhold-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"unhold","since":3},
     {"asked":{"since":946684800},"case":"when_invited-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"when_invited","since":0},
+    {"asked":{"since":946684800},"case":"passwords_changed-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"passwords_changed","since":3},
     {"asked":{},"case":"libraries-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"libraries","since":0},
     {"asked":{},"case":"ratings-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"ratings","since":0},
     {"asked":{},"case":"country-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"country","since":0},
@@ -23,6 +26,7 @@
     {"asked":{},"case":"signs_devices_in-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"signs_devices_in","since":0},
     {"asked":{"id":"{identity.source@1/invite-answers#/id}"},"case":"withdraw-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"withdraw","since":0},
     {"asked":{"device":"conformance-sign_in_by_code"},"case":"sign_in_by_code-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sign_in_by_code","since":1},
-    {"asked":{"id":"{identity.source@1/sign_in_by_code-answers#/id}"},"case":"signed_by_code-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"signed_by_code","since":1}
+    {"asked":{"id":"{identity.source@1/sign_in_by_code-answers#/id}"},"case":"signed_by_code-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"signed_by_code","since":1},
+    {"asked":{"id":"{identity.source@1/invite-answers#/id}"},"case":"opens_without_password-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"opens_without_password","since":2}
   ]
 }

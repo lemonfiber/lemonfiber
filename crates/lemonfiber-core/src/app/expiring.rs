@@ -230,7 +230,7 @@ async fn closing(ctx: &Ctx, after: u32, interval: Duration) -> CameTo {
     let mut arranged = true;
     while arranged {
         came_to.kept = None;
-        let now = ctx.as_it_stands(true).await;
+        let now = ctx.at_a_wake().await;
         let expected = match &now {
             Ok(now) => {
                 swept(now, after, &mut came_to).await;

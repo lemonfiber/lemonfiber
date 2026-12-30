@@ -10,6 +10,7 @@ use lemonfiber_fixtures::hosting::Hosting;
 
 mod at_once;
 mod in_the_stack;
+mod losing;
 
 /// The plugin a contract-speaking watcher is installed as.
 const WATCHER: &str = "watcher";
@@ -476,7 +477,8 @@ async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
         "{WAITING} is managed while it waits"
     );
 
-    assert_eq!(remonitor(&ctx).await, Some(State::Wired));
+    let came = remonitor(&ctx).await;
+    assert!(matches!(came, Some((State::Wired, None))), "{came:?}");
 
     let tag = Covers::Service(WAITING.to_owned()).tag();
     let asked = provision_of(&http, &tag);

@@ -5,6 +5,27 @@
       "content": {
         "application/json": {
           "schema": {
+            "$defs": {
+              "ActedOn": {
+                "additionalProperties": false,
+                "description": "The media server the service acts on.",
+                "properties": {
+                  "address": {
+                    "description": "The address of its internal TLS port: its scheme, host and port.",
+                    "type": "string"
+                  },
+                  "native": {
+                    "description": "The API it answers in, as its plugin declares it.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "native",
+                  "address"
+                ],
+                "type": "object"
+              }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "description": "What the operation is asked with.",
@@ -19,6 +40,18 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "server": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ActedOn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The port's `server`.",
+                "x-lemonfiber-since": 1
               }
             },
             "required": [

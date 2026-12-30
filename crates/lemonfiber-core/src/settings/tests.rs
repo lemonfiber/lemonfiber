@@ -244,6 +244,28 @@ fn undoing_a_replacement_puts_the_one_earlier_value_back_while_it_matches() {
     assert_eq!(value(&path, "komga:token").as_deref(), Some("first"));
 }
 
+/// **A refusal is about the value it was of**: an undo that puts the earlier value back
+/// leaves no refusal on it.
+#[test]
+fn undoing_a_refused_replacement_leaves_no_refusal_on_the_earlier_value() {
+    let scratch = Scratch::new("secrets-undo-refused");
+    let path = secrets_in(&scratch);
+    assert!(kept_now(&path, "komga:token", "first").is_ok());
+    assert!(kept_now(&path, "komga:token", "second").is_ok());
+    let (first, second) = (keyed(&path, "first"), keyed(&path, "second"));
+    let is_refused = || Secrets::at(&path).is_ok_and(|held| held.is_refused("komga:token"));
+    assert!(super::secrets::refused(&path, "komga:token", 1).is_ok());
+    assert!(is_refused());
+
+    let undone = super::secrets::reheld(&path, "komga:token", Some(&first), Some(&second), &|_| {
+        Ok(())
+    });
+
+    assert!(matches!(undone, Ok(Undone::Done)));
+    assert_eq!(value(&path, "komga:token").as_deref(), Some("first"));
+    assert!(!is_refused());
+}
+
 #[test]
 fn a_replacement_with_no_earlier_copy_is_left_and_said_to_be_entered_again() {
     let scratch = Scratch::new("secrets-unkept");

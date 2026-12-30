@@ -324,3 +324,19 @@ async fn settings_are_waited_for_in_words_and_given_up_in_time() {
     let said = heard.said();
     assert!(matches!(said.as_slice(), [one] if one.contains("begins once they do")));
 }
+
+/// **What a job does at a wake is asked by the job itself**, and what a command does is not.
+#[tokio::test]
+async fn a_wake_is_asked_by_the_job_itself() {
+    let (_scratch, _paths, ctx) = unset("asked-by-itself");
+    let mut wakes = Wakes::of(&ctx, crate::app::watcher::covering::PLAYBACK).await;
+
+    let woken = wakes.next().await;
+
+    assert!(woken.is_some_and(|now| now.asker.is_nobody()));
+    assert!(ctx.at_a_wake().await.is_ok_and(|now| now.asker.is_nobody()));
+    assert!(ctx
+        .as_it_stands(true)
+        .await
+        .is_ok_and(|now| !now.asker.is_nobody()));
+}

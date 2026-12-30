@@ -174,6 +174,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }

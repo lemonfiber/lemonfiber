@@ -64,7 +64,7 @@ impl<'a> Held<'a> {
     /// answer in time.
     pub(super) async fn of(run: &'a Ctx, told: &'a [String]) -> Self {
         let wakes = Wakes::of(run, GUARD).await;
-        let held = Arc::new(run.clone());
+        let held = Arc::new(run.clone().by_itself());
         let (ctx, named) = (Arc::clone(&held), told.to_vec());
         let at = Handle::current();
         let reaching = tokio::task::spawn_blocking(move || at.block_on(over(ctx, &named)));
@@ -265,7 +265,7 @@ pub(super) async fn used(ctx: &Ctx, root: &Path) -> bool {
 }
 
 async fn read(run: &Ctx, told: &[String]) -> Result<Reading, Box<Problem>> {
-    Ok(over(run.as_it_stands(true).await?, told).await)
+    Ok(over(run.at_a_wake().await?, told).await)
 }
 
 /// What a guard told `told` goes by under `ctx`.

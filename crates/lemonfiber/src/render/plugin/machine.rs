@@ -135,6 +135,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
     }
     lines.extend(crate::render::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(crate::render::moving::guards(&report.guards));
+    lines.extend(crate::render::left_over::watched(report.watched.as_deref()));
     lines.extend(crate::render::left_over::unsettled(&report.unsettled));
     for one in &report.installed {
         lines.spaced(format!("  {}", named(one)));

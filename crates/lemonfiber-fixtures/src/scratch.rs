@@ -1,9 +1,9 @@
 //! A directory of one test's own, removed when the test is done with it.
 //!
 //! A test holds a [`Scratch`], or hands it to the context it builds, and the directory
-//! goes when the last holder is done with it. Every directory a process asks for sits in
-//! one directory of that process's own, and the first ask in each process sweeps every
-//! other process's directory that has gone `STALE`.
+//! goes when the last holder is done with it. What a test asks for sits in a directory of
+//! that test's own, inside one of its process's own, and the first ask in each process
+//! sweeps every other process's directory that has gone `STALE`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Once;
@@ -19,11 +19,13 @@ const STALE: Duration = Duration::from_secs(30 * 60);
 
 /// A directory unique to one test, removed with everything in it when dropped.
 ///
-/// Named for the file that asked and the name it gave, inside the directory of the
-/// process that asked. A file asking for one name twice is given one directory, which
-/// is how a test finds again what a fixture it called wrote; two files using one name
-/// are given two, so tests running side by side in one process never read each other's
-/// files.
+/// Named for the file that asked and the name it gave, inside the directory of the test
+/// that asked, known by its thread: the harness runs each test on one of its own, and a
+/// process gives no two threads one id. A test asking for one name twice from one file is
+/// given one directory, which is how it finds again what a fixture it called wrote. Two
+/// tests are given two whatever they call theirs, and what one makes beside its directory
+/// is its own as well, so tests running side by side in one process never read each
+/// other's files. A thread a test starts is given directories apart from the test's.
 ///
 /// It stands for a path inside that directory where a test is about one file in it,
 /// and the whole directory still goes when it is dropped.
@@ -71,9 +73,9 @@ impl Scratch {
                 }
             })
             .collect();
-        let process = process();
-        let _ = std::fs::create_dir_all(&process);
-        let path = process.join(format!("{asking}-{name}"));
+        let own = own();
+        let _ = std::fs::create_dir_all(&own);
+        let path = own.join(format!("{asking}-{name}"));
         Self {
             at: path.clone(),
             root: path,
@@ -125,6 +127,12 @@ impl AsRef<Path> for Scratch {
     fn as_ref(&self) -> &Path {
         &self.at
     }
+}
+
+/// The directory every scratch directory asked for on this thread sits in.
+fn own() -> PathBuf {
+    let thread = format!("{:?}", std::thread::current().id());
+    process().join(thread.replace(|letter: char| !letter.is_ascii_digit(), ""))
 }
 
 /// The directory every scratch directory of this process sits in.

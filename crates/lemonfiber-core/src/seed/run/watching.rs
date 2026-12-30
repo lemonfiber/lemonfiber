@@ -2,10 +2,11 @@
 //! service, every household entry point and every hosted job, each under lemonfiber's own
 //! tag, and none for what is gone.
 
+mod losing;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Watched;
-use crate::app::ctx::AskedBy;
 use crate::app::watcher::covering::{wanted, Wanted};
 use crate::app::watcher::kept::{self, Kept, Made};
 use crate::app::Ctx;
@@ -14,6 +15,8 @@ use crate::ports::service::{
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::Fillers;
+
+pub(crate) use losing::{losing, unwatching};
 
 /// What the report calls this connection.
 pub(super) const CONNECTION: &str = "The outside watcher's monitors";
@@ -126,7 +129,7 @@ const SURPLUS: &str = "The outside watcher's monitors of what is not in the stac
 /// Why no monitor is taken away now, where none may be: nobody asked for this start, or
 /// the forms last started have not come up whole for somebody who started them.
 fn withheld(ctx: &Ctx) -> Option<String> {
-    if ctx.asked_by == AskedBy::Nobody {
+    if ctx.asker.is_nobody() {
         return Some(BY_ITSELF.to_owned());
     }
     let returning = crate::autostart::run::load(ctx);
@@ -382,12 +385,17 @@ fn said(count: usize) -> String {
 }
 
 /// Provision the watcher again, as a change to what it is made from owes it, as a seed
-/// pass does it, and say how that came out: nothing where the stack or the record of what
-/// is installed cannot be read, or nothing fills `status.watch`.
-pub(crate) async fn remonitor(ctx: &Ctx) -> Option<State> {
+/// pass does it: how that came out, and what is said of each monitor it took away or kept
+/// back; nothing where the stack or the record of what is installed cannot be read, or
+/// nothing fills `status.watch`.
+pub(crate) async fn remonitor(ctx: &Ctx) -> Option<(State, Option<String>)> {
     let (stack, fillers) = super::watched(ctx)?;
     let wirings = seed_watcher(ctx, &stack, &fillers).await;
-    wirings.into_iter().next().map(|wiring| wiring.state)
+    let taken = surplus_said(&wirings);
+    wirings
+        .into_iter()
+        .next()
+        .map(|wiring| (wiring.state, taken))
 }
 
 /// [`remonitor`], as a start says it: where the watcher was given monitors, or could not be,
@@ -397,43 +405,25 @@ pub(crate) async fn remonitored(ctx: &Ctx) -> Option<String> {
     said_of(&seed_watcher(ctx, &stack, &fillers).await)
 }
 
-/// What a start of `forms` that stops each service of `stopping` would take from the outside
-/// watcher, as its rehearsal and its question say it: nothing where it would take nothing or
-/// nothing fills `status.watch`. A watcher that does not answer is judged by the record of
-/// the monitors it was given.
-pub(crate) async fn unwatching(ctx: &Ctx, forms: &[String], stopping: &[String]) -> Option<String> {
-    let (stack, fillers) = super::watched(ctx)?;
-    crate::app::watcher::filled_by(&fillers)?;
-    let here = crate::app::here::coming(ctx, &stack, (forms, stopping))
-        .await
-        .ok()?;
-    let stack = here.narrowing(stack);
-    let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
-    let held = kept::held(ctx);
-    let monitors = match crate::app::watcher::asked(ctx, &fillers).await {
-        Some(watcher) => watcher.monitors().await.ok(),
-        None => None,
-    };
-    let going: Vec<String> = gone(&held, monitors.as_deref().unwrap_or_default(), &should)
-        .into_iter()
-        .filter(|tag| {
-            monitors
-                .as_deref()
-                .is_none_or(|monitors| watched_under(&held, monitors, tag))
-        })
-        .collect();
-    if going.is_empty() {
-        return None;
-    }
-    if let Some(why) = here.unread.as_ref() {
-        return Some(format!("{SURPLUS}: {}", unlisted(why)));
-    }
-    said_of(&taken_back(&going, &State::WouldTakeBack).collect::<Vec<_>>())
-}
-
 /// What a pass that came to `wirings` is said as, where any of it is worth saying: how the
 /// monitors stand, each taken away or that would be, and why any was kept back.
 pub(super) fn said_of(wirings: &[Wiring]) -> Option<String> {
+    let stand = wirings
+        .iter()
+        .find(|wiring| wiring.connection == CONNECTION)
+        .and_then(|wiring| sentence(&wiring.state));
+    joined(stand, surplus_said(wirings))
+}
+
+/// `first` and `then` said as one, each where there is one.
+pub(crate) fn joined(first: Option<String>, then: Option<String>) -> Option<String> {
+    let said: Vec<String> = first.into_iter().chain(then).collect();
+    (!said.is_empty()).then(|| said.join(". "))
+}
+
+/// What a pass that came to `wirings` says of the monitors of what is not in the stack here:
+/// each taken away or that would be, its history with it, and why any was kept back.
+pub(crate) fn surplus_said(wirings: &[Wiring]) -> Option<String> {
     let named = |state: &State| {
         let names: Vec<&str> = wirings
             .iter()
@@ -443,12 +433,7 @@ pub(super) fn said_of(wirings: &[Wiring]) -> Option<String> {
             .collect();
         names.join(", ")
     };
-    let mut said: Vec<String> = wirings
-        .iter()
-        .find(|wiring| wiring.connection == CONNECTION)
-        .and_then(|wiring| sentence(&wiring.state))
-        .into_iter()
-        .collect();
+    let mut said = Vec::new();
     let went = named(&State::TakenBack);
     if !went.is_empty() {
         said.push(format!(
