@@ -305,7 +305,7 @@ async fn said(ctx: &Ctx, action: &Action) -> Result<crate::ports::process::Outpu
         .renewal
         .carried_out(ctx)
         .await
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| super::engine::worded(&problem))?;
     super::engine::registry::ran(ctx.narrator.as_ref(), &|| {
         ctx.seams.runner.run(&invocation.command)
     })
