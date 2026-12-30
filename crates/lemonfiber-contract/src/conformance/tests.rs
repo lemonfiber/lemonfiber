@@ -527,6 +527,22 @@ fn a_curator_below_minor_ten_is_posted_no_completed_folder_and_one_at_ten_is() {
     }
 }
 
+/// A decline service below minor `2` is posted how a claimed account is told, and one at it is
+/// posted the invitations without.
+#[test]
+fn a_field_that_may_be_left_out_from_a_minor_is_posted_below_it_and_left_out_at_it() {
+    let decline = crate::capabilities::invite::decline::capability();
+    for (minor, posted) in [(0, true), (1, true), (2, false)] {
+        let asks = asked_of(&decline, minor, "apply_invitations");
+        assert!(!asks.is_empty());
+        for one in asks {
+            assert!(one.pointer("/invitations/invitations/0").is_some(), "{one}");
+            let told = one.pointer("/invitations/claimed").is_some();
+            assert_eq!(told, posted, "{minor}: {one}");
+        }
+    }
+}
+
 #[test]
 fn a_case_keeps_every_field_its_schema_does_not_date_after_the_minor() {
     let schema = serde_json::json!({

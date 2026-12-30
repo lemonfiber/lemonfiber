@@ -1,11 +1,11 @@
 //! What keeps an account from being offered with a personal link, each with nothing left behind
 //! that somebody could get in with and a refusal that says what to do.
 
-use lemonfiber_core::app::Command;
+use lemonfiber_core::app::{Command, Reissuing};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::Invitation;
 use lemonfiber_core::ports::docker::Lifecycle;
-use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts};
+use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts, Member};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::ports::{stamp, HOUR};
 use lemonfiber_testing::guards::DECLINE;
@@ -40,6 +40,26 @@ async fn a_plugin_from_before_personal_links_makes_and_resets_nothing() {
         let ana = Home::new(&tag, Lifecycle::Running, Vec::new()).speaking(plugin, spoken);
         assert_eq!(code(ana.reset(false, false).await), "INVITE-14", "{tag}");
         assert_eq!(times(&ana, "reset"), 0, "{tag}");
+    }
+}
+
+/// A decline service from either minor of the contract that carries personal links has the
+/// invitation made, and is told how a claimed account is told.
+#[tokio::test]
+async fn a_plugin_that_carries_personal_links_keeps_none_from_being_made() {
+    for spoken in ["invite.decline@1.1", "invite.decline@1.2"] {
+        let home = Home::of(spoken, Lifecycle::Running, Vec::new(), &[]).speaking(DECLINE, spoken);
+
+        let made = home.invite().await;
+
+        assert!(made.is_ok_and(|made| made.entry.link.is_some()), "{spoken}");
+        let handed = home
+            .http
+            .requests()
+            .into_iter()
+            .find(|asked| asked.url.contains(media::declining("apply_invitations")));
+        let body = handed.and_then(|asked| asked.body).unwrap_or_default();
+        assert!(body.contains("claimed"), "{spoken}: {body}");
     }
 }
 
@@ -130,16 +150,21 @@ async fn a_reset_lifts_the_hold_on_the_account() {
     assert_eq!(home.asked("reset"), ["9"]);
 }
 
-/// An account that was being made when a run was cut off is found by the next reading of the
-/// household and put on record as an offer.
+/// An account that was being made when a run was cut off is found the next time anybody is
+/// offered a way in, and put on record as an offer.
 #[tokio::test]
 async fn an_account_whose_making_was_cut_off_is_put_on_record() {
-    let home = Home::new("cut-off-making", Lifecycle::Running, Vec::new());
+    let members = [
+        media::member("9", "ana", true),
+        media::member("7", "bo", true),
+    ];
+    let home = Home::of("cut-off-making", Lifecycle::Running, Vec::new(), &members);
     let began = format!("{}Z", stamp(-HOUR));
     let held = serde_json::json!({ "format": 2, "offers": {}, "making": { "ana": began } });
     home.offers(&held.to_string());
 
-    assert!(home.run(Command::Household { member: None }).await.is_ok());
+    let bo = Reissuing::at_the_terminal("bo".to_owned());
+    assert!(home.run(Command::Reissue(bo)).await.is_ok());
 
     assert!(home.offered());
 }
@@ -164,4 +189,55 @@ async fn a_request_service_that_cannot_end_sessions_is_said_to_keep_the_device()
         );
         assert!(!home.ended());
     }
+}
+
+/// A one-time code is given beside the link where it is asked for.
+#[tokio::test]
+async fn a_code_is_given_beside_the_link() {
+    let ana = [media::member("9", "ana", true)];
+    let nobody: [Member; 0] = [];
+    let household = vec![(
+        media::identity("household"),
+        vec![media::answered(&nobody), media::answered(&ana)],
+    )];
+    let home = Home::of("coded", Lifecycle::Running, household, &[]);
+
+    let made = home.inviting(true).await;
+
+    assert!(
+        made.as_ref()
+            .is_ok_and(|made| made.entry.link.is_some() && made.entry.code.is_some()),
+        "{made:?}"
+    );
+}
+
+/// A page that is no address somebody could open with their link is not sent to anybody.
+#[tokio::test]
+async fn a_page_with_no_place_for_the_link_is_not_sent() {
+    let elsewhere = vec![(
+        media::declining("page"),
+        vec![media::answered(&"/invitation")],
+    )];
+    let home = Home::of("placeless", Lifecycle::Running, elsewhere, &[]);
+
+    let refused = home.invite().await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|one| one.meaning.contains("Nothing was made or reset")),
+        "{refused:?}"
+    );
+    assert_eq!(times(&home, "invite"), 0);
+}
+
+/// Where lemonfiber recorded no account of its own at the media server, nobody is offered
+/// anything and setup is named.
+#[tokio::test]
+async fn a_media_server_nobody_set_up_offers_nothing() {
+    let home = Home::new("unset", Lifecycle::Running, Vec::new())
+        .without_an_engine()
+        .unadministered();
+
+    assert_eq!(code(home.invite().await), "INVITE-2");
 }

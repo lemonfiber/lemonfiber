@@ -3,8 +3,8 @@
 //! A refusal is a problem document whose `type` is one the contract declares, so the core
 //! turns it into its own answer by that word alone and never by reading the prose an
 //! adapter wrote beside it. The five types are the five ways a port already fails
-//! ([`Failure`]), plus two that only a contract can: a call nobody declared, and one whose
-//! body did not read.
+//! ([`Failure`]), plus three that only a contract can: a call nobody declared, one whose body
+//! did not read, and an operation added after the adapter was built.
 
 use std::any::Any;
 
@@ -23,10 +23,12 @@ pub enum Kind {
     Unauthorised,
     /// The upstream answered in a way the adapter did not expect.
     Refused,
-    /// The upstream speaks a release the adapter does not support, cannot perform the
-    /// operation at all, or the adapter does not know the operation of a major it speaks;
-    /// the operation is then not offered.
+    /// The upstream speaks a release the adapter does not support, or cannot perform the
+    /// operation at all; the operation is then not offered.
     Unsupported,
+    /// The adapter speaks the major and does not know the operation, which was added after it
+    /// was built; the operation is then not offered until its plugin is updated.
+    NotKnown,
     /// The capability or major is not one this adapter speaks.
     UnknownOperation,
     /// What was asked did not read as the operation's request.
@@ -43,7 +45,7 @@ impl Kind {
         match self {
             Self::Unavailable => 503,
             Self::Unauthorised => 502,
-            Self::Refused | Self::Unsupported => 500,
+            Self::Refused | Self::Unsupported | Self::NotKnown => 500,
             Self::UnknownOperation => 404,
             Self::NotAsked | Self::Disallowed => 400,
         }
@@ -81,11 +83,11 @@ impl Refusal {
     }
 
     /// The refusal for an operation of a major the adapter speaks that it does not know:
-    /// one added to the major after the adapter was built, answered as not offered.
+    /// one added to the major after the adapter was built.
     #[must_use]
     pub fn not_known(operation: &str) -> Self {
         Self::new(
-            Kind::Unsupported,
+            Kind::NotKnown,
             format!("{operation} is not an operation this adapter knows"),
         )
     }
@@ -98,7 +100,16 @@ impl Refusal {
         match self.kind {
             Kind::Unavailable => Failure::Unavailable { service },
             Kind::Unauthorised => Failure::Unauthorised { service },
-            Kind::Unsupported => Failure::Unsupported { service, detail },
+            Kind::Unsupported => Failure::Unsupported {
+                service,
+                detail,
+                behind: None,
+            },
+            Kind::NotKnown => Failure::Unsupported {
+                behind: Some(service.clone()),
+                service,
+                detail,
+            },
             Kind::Disallowed => Failure::Disallowed { service, detail },
             Kind::Refused | Kind::UnknownOperation | Kind::NotAsked => {
                 Failure::Refused { service, detail }

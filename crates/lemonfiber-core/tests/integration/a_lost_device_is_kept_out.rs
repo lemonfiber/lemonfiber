@@ -1,11 +1,14 @@
 //! A reset for a lost device that cannot be finished: everything that keeps the device out is
 //! done all the same, each whatever became of the others, and what was not is said.
 
+use lemonfiber_core::app::{Command, Outcome, Reissuing};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::Invitation;
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::service::Session;
 use lemonfiber_fixtures::http::Answer;
+use lemonfiber_testing::guards::DECLINE;
+use lemonfiber_testing::requests::REQUESTS;
 use lemonfiber_testing::{media, requests};
 
 use crate::common::losing::Home;
@@ -334,4 +337,140 @@ async fn an_ordinary_reset_changes_nothing_while_nothing_answers_invitations() {
     assert_eq!(named, [STARTS_IT]);
     assert!(home.asked("suspend").is_empty() && home.asked("reset").is_empty());
     assert!(home.offered());
+}
+
+/// Where the container engine answers nothing, neither service can be asked: the account found
+/// on record is said to be on still, and the request service to keep the device.
+#[tokio::test]
+async fn an_engine_that_answers_nothing_is_said_of_both() {
+    let home = Home::new("lost-engineless", Lifecycle::Running, Vec::new()).without_an_engine();
+    home.recorded(r#"{"accounts":{"9":{"name":"ana"}}}"#);
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("may still be signed in there"), "{said}");
+    assert!(said.contains("Nothing was done at"), "{said}");
+    assert!(home.asked("suspend").is_empty() && !home.ended());
+}
+
+/// A media server whose devices cannot be signed out one by one is not said to have signed any
+/// out.
+#[tokio::test]
+async fn devices_nothing_can_sign_out_are_said_to_be_signed_in() {
+    let mut routes = two_devices();
+    routes.push((media::declining("page"), vec![Answer::Silent]));
+    routes.push((media::identity("suspend"), vec![media::refusing()]));
+    let home = Home::new("lost-unserved", Lifecycle::Running, routes)
+        .never_speaking(media::MOVED, "media.serve");
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("may still be signed in there"), "{said}");
+    assert!(home.signed_out().is_empty());
+}
+
+/// What `home` refuses a reset of `name` with, for a `lost` device or not.
+async fn refusal(home: &Home, name: &str, lost: bool) -> Option<Box<Problem>> {
+    let asked = Reissuing {
+        lost,
+        confirm: true,
+        ..Reissuing::at_the_terminal(name.to_owned())
+    };
+    home.run(Command::Reissue(asked)).await.err()
+}
+
+/// Where nobody is named, or the stack cannot be read, there is nothing to keep a device out
+/// of, so a lost one is answered as any reset is.
+#[tokio::test]
+async fn with_nobody_or_nothing_to_ask_a_lost_device_is_answered_as_any_reset() {
+    let home = Home::new("lost-unnamed", Lifecycle::Running, Vec::new());
+    let named = refusal(&home, "", false).await;
+    assert!(named.is_some());
+    assert_eq!(refusal(&home, "", true).await, named);
+
+    let home = Home::new("lost-stackless", Lifecycle::Running, Vec::new()).without_a_stack();
+    let unread = refusal(&home, "ana", false).await;
+    assert!(unread.is_some());
+    assert_eq!(refusal(&home, "ana", true).await, unread);
+}
+
+/// Ana and the owner, both administrators.
+fn administrators() -> [lemonfiber_core::ports::service::Member; 2] {
+    [("9", "ana"), ("1", "owner")].map(|(id, name)| {
+        let mut member = media::member(id, name, true);
+        member.access.administrator = true;
+        member
+    })
+}
+
+/// What another administrator's reset would come to is said before it is agreed to, and nothing
+/// is reset.
+#[tokio::test]
+async fn an_administrators_lost_device_is_said_before_it_is_agreed_to() {
+    let members = administrators();
+    let home = Home::of(
+        "lost-administrator-asked",
+        Lifecycle::Running,
+        Vec::new(),
+        &members,
+    );
+    let asked = Reissuing {
+        lost: true,
+        ..Reissuing::at_the_terminal("ana".to_owned())
+    };
+
+    let would = home.run(Command::Reissue(asked)).await;
+
+    let Ok(Outcome::AdministratorReset(would)) = would else {
+        unreachable!("an administrator is answered with their own reset: {would:?}")
+    };
+    assert!(would.rehearsed && would.password.is_none() && !would.restored);
+    assert!(!would.signed_out.is_empty());
+    assert!(home.asked("reset").is_empty() && !home.ended());
+}
+
+/// An administrator gets no link, so the service that answers one is not needed to reset them.
+#[tokio::test]
+async fn an_administrator_is_reset_without_the_service_that_answers_links() {
+    let members = administrators();
+    let home = Home::of(
+        "administrator-unanswered",
+        Lifecycle::Running,
+        Vec::new(),
+        &members,
+    )
+    .unkeyed(DECLINE);
+
+    let done = home
+        .run(Command::Reissue(Reissuing::at_the_terminal(
+            "ana".to_owned(),
+        )))
+        .await;
+
+    let Ok(Outcome::AdministratorReset(done)) = done else {
+        unreachable!("an administrator is answered with their own reset: {done:?}")
+    };
+    assert!(done.password.is_some());
+    assert_eq!(home.asked("reset"), ["9"]);
+}
+
+/// A request service that cannot be asked, and one the engine would not stop, are each said to
+/// keep the device, though its person was given a new way in.
+#[tokio::test]
+async fn a_request_service_that_is_not_asked_is_said_to_keep_the_device() {
+    let unasked = Home::new("lost-unkeyed", Lifecycle::Running, Vec::new()).unkeyed(REQUESTS);
+    let unstopped = Home::new("lost-unstopped", Lifecycle::Running, Vec::new()).stopping_nothing();
+    for (home, told) in [
+        (unasked, "could not be asked"),
+        (unstopped, "Nobody could be signed out of"),
+    ] {
+        let done = home.reset(true, true).await;
+
+        let places = done.map(|done| done.entry.signed_out).unwrap_or_default();
+        assert!(
+            places.iter().any(|one| one.said.contains(told)),
+            "{places:?}"
+        );
+        assert!(!home.ended());
+    }
 }

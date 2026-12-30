@@ -267,3 +267,28 @@ async fn an_account_held_elsewhere_stands_as_its_service_says() {
         assert!(!transport.asked_for(media::identity("passwords_changed")));
     }
 }
+
+/// An account the media server no longer holds is not known to be anybody's, with no service to
+/// say who took up its invitation.
+#[tokio::test]
+async fn an_account_the_media_server_does_not_hold_is_not_known() {
+    let (context, _) = ctx_with("gone", true);
+    let nobody: [crate::ports::service::Member; 0] = [];
+    let context = context.with_http(Transport::by_path(vec![(
+        media::identity("household"),
+        media::answered(&nobody),
+    )]));
+    let offers = serde_json::json!({"a7f3": {
+        "offered": context.hours_ago(1),
+        "lapses": context.hours_ago(-47),
+        "claim": TokenHash::of("a-secret").as_str(),
+    }});
+    let env = context.settings.env_file.clone().unwrap_or_default();
+    let written = std::fs::write(
+        env.with_file_name(crate::invitation::RECORD),
+        media::on_offer(&offers),
+    );
+    assert!(written.is_ok(), "{written:?}");
+
+    assert_eq!(stands(&context, "a7f3").await, Stands::NotKnown);
+}

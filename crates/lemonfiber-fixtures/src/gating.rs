@@ -356,6 +356,7 @@ impl Declining for Decline {
         read(&self.locks).ok_or_else(|| Failure::Unsupported {
             service: DECLINE.to_owned(),
             detail: "the media server lifts its own locks".to_owned(),
+            behind: None,
         })
     }
 

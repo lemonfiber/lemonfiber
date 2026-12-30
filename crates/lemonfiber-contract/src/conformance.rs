@@ -3,9 +3,9 @@
 //! Every operation answers inside its contract, and every adapter refuses a call made
 //! without its key.
 
-use lemonfiber_ports::service::SINCE;
 use serde_json::Value;
 
+use crate::dated::{added_after, may_be_left_out};
 use crate::schema::{
     referred, ALL_OF, ANY_OF, INTEGER, ITEMS, ONE_OF, PROPERTIES, REFERENCE, TEXT, TYPE,
 };
@@ -240,8 +240,8 @@ pub fn filed<'c>(capability: &'c Capability, files: &[String]) -> Vec<Case<'c>> 
 }
 
 /// `capability` as an adapter declaring `minor` of its major is asked it: every case
-/// posting no field its operation's schema says was added after `minor`, and each value
-/// in the form its schema took it in at `minor`.
+/// posting no field its operation's schema says was added after `minor` or may be left out
+/// from it, and each value in the form its schema took it in at `minor`.
 #[must_use]
 pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
     let mut declared = capability.clone();
@@ -255,15 +255,20 @@ pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
     declared
 }
 
-/// `asks`, which `schema` of `root` describes, without any field added after `minor` and
-/// with each value in the form the schema took it in at `minor`.
+/// `asks`, which `schema` of `root` describes, without any field added after `minor` or that
+/// may be left out from it, and with each value in the form the schema took it in at `minor`.
 fn posted_at(asks: &Value, schema: &Value, root: &Value, minor: u32) -> Value {
     match asks {
         Value::Object(fields) => Value::Object(
             fields
                 .iter()
                 .filter_map(|(name, value)| match field(schema, root, name, 0) {
-                    Some(described) if added_after(described, minor) => None,
+                    Some(described)
+                        if added_after(described, minor).is_some()
+                            || may_be_left_out(described, minor) =>
+                    {
+                        None
+                    }
                     Some(described) => {
                         Some((name.clone(), posted_at(value, described, root, minor)))
                     }
@@ -296,8 +301,8 @@ fn earlier_form(text: &str, schema: &Value, root: &Value, minor: u32) -> Option<
             .iter()
             .find(|form| form.get(TYPE).and_then(Value::as_str) == Some(named))
     };
-    let widened = typed(TEXT).is_some_and(|form| added_after(form, minor))
-        && typed(INTEGER).is_some_and(|form| !added_after(form, minor));
+    let widened = typed(TEXT).is_some_and(|form| added_after(form, minor).is_some())
+        && typed(INTEGER).is_some_and(|form| added_after(form, minor).is_none());
     widened
         .then(|| text.parse::<i64>().ok())
         .flatten()
@@ -333,14 +338,6 @@ pub(crate) fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) 
         .and_then(Value::as_str)
         .and_then(|reference| referred(root, reference, followed))
         .unwrap_or(schema)
-}
-
-/// Whether the field `described` says it was added after `minor`.
-fn added_after(described: &Value, minor: u32) -> bool {
-    described
-        .get(SINCE)
-        .and_then(Value::as_u64)
-        .is_some_and(|since| since > u64::from(minor))
 }
 
 /// The cases asking `operation` under the key: one, or one per media type it is bound to.

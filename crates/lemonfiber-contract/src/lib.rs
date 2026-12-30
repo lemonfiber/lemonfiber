@@ -18,6 +18,7 @@ mod ahead;
 pub mod capabilities;
 pub mod client;
 pub mod conformance;
+mod dated;
 mod declare;
 pub mod documents;
 pub mod instants;
@@ -28,7 +29,6 @@ use std::future::Future;
 use std::pin::Pin;
 
 use declare::contract;
-use lemonfiber_ports::service::{OPTIONAL_SINCE, SINCE};
 pub mod wire;
 
 pub use adapter::Served;
@@ -274,11 +274,14 @@ fn read_as<'c, R: serde::de::DeserializeOwned + Send + 'static>(
     Box::pin(async move {
         client
             .call::<(), R>(
-                capability,
-                major,
-                name,
-                bounds,
-                &serde_json::Value::Null,
+                &client::Call {
+                    capability,
+                    major,
+                    operation: name,
+                    since: 0,
+                    bounds,
+                    described: &serde_json::Value::Null,
+                },
                 &(),
             )
             .await
@@ -309,8 +312,8 @@ impl Capability {
             .flat_map(|operation| {
                 std::iter::once(operation.since)
                     .chain(operation.filed.iter().map(|case| case.since))
-                    .chain(fields_since(operation.asked.as_value()))
-                    .chain(fields_since(operation.answered.as_value()))
+                    .chain(dated::minors(operation.asked.as_value()))
+                    .chain(dated::minors(operation.answered.as_value()))
             })
             .max()
             .unwrap_or(0)
@@ -321,50 +324,8 @@ impl Capability {
 /// the minor `capability` gained it at.
 fn marked_for(capability: &str, schema: schemars::Schema) -> schemars::Schema {
     let mut value = serde_json::Value::from(schema);
-    mark(capability, &mut value);
+    dated::mark(capability, &mut value);
     schemars::Schema::try_from(value).unwrap_or_default()
-}
-
-/// Every mark in `value` that names a minor per contract, put down to `capability`'s own.
-fn mark(capability: &str, value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::Object(entries) => {
-            for (key, held) in entries.iter_mut() {
-                let own = (key == SINCE)
-                    .then(|| held.get(capability).cloned())
-                    .flatten();
-                match own {
-                    Some(own) => *held = own,
-                    None => mark(capability, held),
-                }
-            }
-        }
-        serde_json::Value::Array(items) => {
-            for item in items {
-                mark(capability, item);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// The minor each field `schema` describes, at any depth, says it was added at or may be left
-/// out from.
-fn fields_since(schema: &serde_json::Value) -> Vec<u32> {
-    match schema {
-        serde_json::Value::Object(entries) => entries
-            .iter()
-            .flat_map(|(key, value)| {
-                let own = [SINCE, OPTIONAL_SINCE]
-                    .contains(&key.as_str())
-                    .then(|| value.as_u64().and_then(|minor| u32::try_from(minor).ok()))
-                    .flatten();
-                own.into_iter().chain(fields_since(value))
-            })
-            .collect(),
-        serde_json::Value::Array(items) => items.iter().flat_map(fields_since).collect(),
-        _ => Vec::new(),
-    }
 }
 
 /// One kind of thing a filler of a contract holds that lemonfiber does not seed, and

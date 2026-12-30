@@ -391,3 +391,11 @@ fn the_push_endpoints_are_listed_and_a_removal_is_said() {
         "{said}"
     );
 }
+
+#[test]
+fn what_made_no_key_shows_nothing() {
+    let other = Outcome::Password(lemonfiber_core::app::password::PasswordReport {
+        device_keys_revoked: false,
+    });
+    assert_eq!(super::made(&other).text(), "");
+}

@@ -58,13 +58,9 @@ impl Shutting<'_> {
             return self.held_outside(ctx, &manifest, &host, why).await;
         }
         let whose = self.whose(ctx).await;
-        if matches!(whose, Whose::Nobodys) {
-            return why;
-        }
-        if self.rehearsed {
-            return would(self.name, why);
-        }
         let shut = match &whose {
+            Whose::Nobodys => return why,
+            _ if self.rehearsed => return would(self.name, why),
             Whose::Theirs { account, runs_it } => {
                 let shut = self.switched(ctx, &manifest, account, *runs_it).await;
                 crate::screening::leaving(ctx, &manifest, &account.id).await;
@@ -74,7 +70,7 @@ impl Shutting<'_> {
                 }
                 shut
             }
-            Whose::Nobodys | Whose::Untold => Err(Unswitched::Untold),
+            Whose::Untold => Err(Unswitched::Untold),
         };
         let keys = keys_of(ctx, &whose).await;
         let requests = everybody_out(ctx, &manifest, keys).await;
@@ -105,9 +101,9 @@ impl Shutting<'_> {
             return why.or_try(
                 Remedy::new(format!(
                     "For the lost device, run this now: it signs {} out of lemonfiber, \
-                     revokes every key made for them and signs everybody out of the request \
-                     service, so the whole household signs in there again, and says how to end \
-                     the rest",
+                     revokes every key made for them and asks the request service to sign \
+                     everybody out, so where it does the whole household signs in there again, \
+                     and says how to end the rest",
                     self.name
                 ))
                 .with_detail(again(self.name)),

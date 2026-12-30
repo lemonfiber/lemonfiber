@@ -134,9 +134,14 @@ fn scrubbed(failure: Failure, login: &ProviderLogin) -> Failure {
             service,
             detail: said(detail),
         },
-        Failure::Unsupported { service, detail } => Failure::Unsupported {
+        Failure::Unsupported {
+            service,
+            detail,
+            behind,
+        } => Failure::Unsupported {
             service,
             detail: said(detail),
+            behind,
         },
         unworded => unworded,
     }

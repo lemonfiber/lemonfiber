@@ -325,6 +325,7 @@ async fn a_lost_device_ends_every_session_of_theirs_in_whichever_process() {
         let standing = (media::identity("standing"), vec![media::answered(&true)]);
         let members = [sharing("9", "ana", true), sharing("7", "bo", true)];
         let home = house(tag, vec![standing], &members);
+        home.recorded(r#"{"accounts":{"7":{"name":"bo"}}}"#);
         let (ana, bo) = (home.session("9", 0).await, home.session("7", 0).await);
         assert!(home.admits(&ana).await && home.admits(&bo).await, "{tag}");
 

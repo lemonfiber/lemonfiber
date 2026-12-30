@@ -147,6 +147,7 @@ fn other_medium() -> Failure {
     Failure::Unsupported {
         service: CURATOR.to_owned(),
         detail: "it answers for the other medium".to_owned(),
+        behind: None,
     }
 }
 

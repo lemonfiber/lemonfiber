@@ -10,7 +10,7 @@ use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Category, Narrowing};
 use crate::instant::Instant;
 use crate::ports::service::{Member, Opening, Untried};
-use crate::test_support::{a_context, media};
+use crate::test_support::{a_context, blocking, media};
 
 const fn at(seconds: u64) -> Instant {
     Instant::from_seconds(seconds)
@@ -258,4 +258,39 @@ async fn nobody_is_tried_whose_account_is_held_outside_the_stack() {
     asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
 
     assert!(tried(&http).is_empty());
+}
+
+/// Nobody is tried where the try could not be put on record first.
+#[tokio::test]
+async fn nobody_is_tried_where_it_cannot_be_put_on_record() {
+    let accounts = [somebody("1", 10), somebody("2", 10)];
+    let answer = media::answered(&Opening::Asks);
+    let (ctx, http) = machine("unrecorded", &accounts, &accounts, answer);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let _ = blocking(&env.with_file_name(ACCESSES));
+
+    asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
+
+    assert!(tried(&http).is_empty());
+}
+
+/// A try the media server never answers is given up on, and says so.
+#[tokio::test(start_paused = true)]
+async fn a_try_nobody_answers_is_given_up_on() {
+    let accounts = [somebody("1", 10)];
+    let (ctx, _) = machine("hanging", &accounts, &accounts, Answer::Hanging);
+
+    asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
+
+    let kept = kept(&ctx, "1");
+    assert!(
+        kept.as_ref().is_some_and(|one| {
+            one.answered == Answered::Untried
+                && one
+                    .because
+                    .as_deref()
+                    .is_some_and(|why| why.contains("in time"))
+        }),
+        "{kept:?}"
+    );
 }

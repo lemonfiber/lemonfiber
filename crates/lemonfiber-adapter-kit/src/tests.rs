@@ -123,7 +123,7 @@ async fn an_operation_nothing_serves_is_refused_as_a_problem() {
 }
 
 #[tokio::test]
-async fn an_operation_it_does_not_know_of_a_major_it_speaks_is_answered_unsupported() {
+async fn an_operation_it_does_not_know_of_a_major_it_speaks_is_answered_not_known() {
     let (status, sort, body) = asked(
         kit(),
         "POST",
@@ -137,7 +137,7 @@ async fn an_operation_it_does_not_know_of_a_major_it_speaks_is_answered_unsuppor
         serde_json::from_str::<wire::Refusal>(&body)
             .ok()
             .map(|refusal| refusal.kind),
-        Some(wire::Kind::Unsupported),
+        Some(wire::Kind::NotKnown),
         "{body}"
     );
 }

@@ -144,6 +144,7 @@ async fn each_way_a_client_is_not_handed_the_login_is_told_apart() {
         &Provided::default().failing(|| Failure::Unsupported {
             service: "sabnzbd-adapter".to_owned(),
             detail: "an older adapter".to_owned(),
+            behind: None,
         }),
         &a_login(),
         ADDED,

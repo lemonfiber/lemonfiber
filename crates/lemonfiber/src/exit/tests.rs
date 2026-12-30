@@ -562,3 +562,11 @@ fn a_cleanup_answer_succeeds_whatever_it_says_of_the_library() {
         assert_eq!(shown(settled(&answered)), success(), "{state:?}");
     }
 }
+
+#[test]
+fn what_made_no_room_is_no_failure() {
+    let other = Outcome::Password(lemonfiber_core::app::password::PasswordReport {
+        device_keys_revoked: false,
+    });
+    assert_eq!(super::making_room(&other), std::process::ExitCode::SUCCESS);
+}

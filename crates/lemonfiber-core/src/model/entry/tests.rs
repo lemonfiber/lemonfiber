@@ -50,6 +50,18 @@ fn a_place_names_the_command_for_a_lost_device() {
             None,
         ),
         (
+            SignedOutOf::RequestService,
+            SignedOutHow::NotKnown,
+            true,
+            Some("lemonfiber reissue ana --lost --confirm"),
+        ),
+        (
+            SignedOutOf::RequestService,
+            SignedOutHow::NotKnown,
+            false,
+            Some("lemonfiber reissue ana --lost"),
+        ),
+        (
             SignedOutOf::MediaServer,
             SignedOutHow::NotKnown,
             false,

@@ -126,14 +126,17 @@ macro_rules! contract {
                             };
                             self.0
                                 .call(
-                                    CAPABILITY,
-                                    MAJOR,
-                                    stringify!($op),
-                                    $crate::Bounds {
-                                        largest: $crate::contract!(@largest $($largest)?),
-                                        deadline: $crate::contract!(@deadline $($deadline)?),
+                                    &$crate::client::Call {
+                                        capability: CAPABILITY,
+                                        major: MAJOR,
+                                        operation: stringify!($op),
+                                        since: $crate::contract!(@since $($since)?),
+                                        bounds: $crate::Bounds {
+                                            largest: $crate::contract!(@largest $($largest)?),
+                                            deadline: $crate::contract!(@deadline $($deadline)?),
+                                        },
+                                        described: &$op::DESCRIBED,
                                     },
-                                    &$op::DESCRIBED,
                                     &asked,
                                 )
                                 .await

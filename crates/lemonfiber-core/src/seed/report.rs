@@ -367,7 +367,9 @@ pub(super) fn unreached(failure: &Failure) -> State {
         Failure::Refused { detail, .. } | Failure::Disallowed { detail, .. } => State::Failed {
             detail: detail.clone(),
         },
-        Failure::Unsupported { service, detail } => State::Unmatched {
+        Failure::Unsupported {
+            service, detail, ..
+        } => State::Unmatched {
             reason: format!("{service} does not offer this: {detail}"),
         },
     }

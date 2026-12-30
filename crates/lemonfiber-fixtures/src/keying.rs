@@ -84,6 +84,7 @@ impl AppKeys for Keys {
         Err(Failure::Unsupported {
             service: "media".to_owned(),
             detail: format!("no outside service holds {app}"),
+            behind: None,
         })
     }
 
@@ -91,6 +92,7 @@ impl AppKeys for Keys {
         Err(Failure::Unsupported {
             service: "media".to_owned(),
             detail: "no outside service holds its accounts".to_owned(),
+            behind: None,
         })
     }
 
@@ -112,6 +114,7 @@ fn astray(fake: &Keys, app: &str) -> Result<Vec<Astray>, Failure> {
         Astrayed::Unsupported => Err(Failure::Unsupported {
             service: "plex".to_owned(),
             detail: "astray is not offered".to_owned(),
+            behind: None,
         }),
         Astrayed::Unavailable => Err(Failure::Unavailable {
             service: "plex".to_owned(),

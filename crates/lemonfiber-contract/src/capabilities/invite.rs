@@ -10,8 +10,8 @@
 //! account.
 
 use lemonfiber_ports::service::{
-    ActedOn, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld, Lapsed,
-    LockedOuts,
+    ActedOn, Claimed, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld,
+    Lapsed, LockedOuts,
 };
 
 use super::{CERTIFICATE_PIN, NAMED, NOWHERE, TOKEN_HASH};
@@ -51,7 +51,7 @@ crate::contract! {
             /// Act on these invitations alone.
             fn apply_invitations(refer invitations: &Invitations as Invitations) -> () where asks = Asked {
                 invitations: Invitations {
-                    claimed: None,
+                    claimed: Some(Claimed::OwnWrites),
                     invitations: vec![Declinable {
                         token: TOKEN_HASH.to_owned(),
                         account: NOWHERE.to_owned(),
