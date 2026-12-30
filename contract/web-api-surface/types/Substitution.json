@@ -6,12 +6,6 @@
       ],
       "required": true
     },
-    "apart": {
-      "type": [
-        "anyOf(null,ref:SignedInApart)"
-      ],
-      "required": false
-    },
     "asked_by": {
       "type": [
         "array[string]"
