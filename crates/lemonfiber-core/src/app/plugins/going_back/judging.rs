@@ -14,6 +14,7 @@ use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Grant, Installed, Register, Update};
+use crate::wiring::{asks_for, Wired};
 
 /// Everything undoing an update is made with.
 pub(super) struct Judged {
@@ -115,21 +116,15 @@ fn leaving(
     (beside, stack): (&[Installed], &Manifest),
     chosen: &crate::wiring::Chosen,
 ) -> Vec<Noted> {
-    let mut after = beside.to_vec();
-    after.push(would.clone());
-    let asks = crate::wiring::unfilled(&crate::wiring::settle(stack, &after, chosen));
+    let mut standing = beside.to_vec();
+    standing.push(now.clone());
+    let wired = crate::wiring::settle(stack, &standing, chosen);
     super::super::removing::unfilled(now, beside, &stack.services)
         .into_iter()
         .map(|one| one.capability)
         .filter(|capability| !would.provides.contains(capability))
         .map(|capability| {
-            let core = crate::filling::ASKED_BY_THE_CORE.contains(&capability.as_str());
-            let askers: BTreeSet<&str> = asks
-                .iter()
-                .filter(|ask| ask.capability == capability)
-                .map(|ask| ask.by.as_str())
-                .chain(core.then_some(crate::PRODUCT))
-                .collect();
+            let askers = askers(&capability, &wired, (now, would));
             let without = if askers.is_empty() {
                 "whatever asks for it goes without until something fills it again".to_owned()
             } else {
@@ -147,6 +142,26 @@ fn leaving(
                 target: capability,
             }
         })
+        .collect()
+}
+
+/// Each service that asks for `capability` once `would` is on in place of `now`: whatever else
+/// asks for it in `wired`, and each of `would`'s own that does.
+fn askers<'a>(
+    capability: &str,
+    wired: &'a [Wired],
+    (now, would): (&Installed, &'a Installed),
+) -> BTreeSet<&'a str> {
+    let own = would.services.iter().filter(|placed| {
+        let asks = placed.asking();
+        asks.iter().any(|ask| ask.capability == capability)
+    });
+    wired
+        .iter()
+        .filter(|one| asks_for(one, capability))
+        .map(|one| one.by.as_str())
+        .filter(|by| now.services.iter().all(|placed| placed.service != *by))
+        .chain(own.map(|placed| placed.service.as_str()))
         .collect()
 }
 

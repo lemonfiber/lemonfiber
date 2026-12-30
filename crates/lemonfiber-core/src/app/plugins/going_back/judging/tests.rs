@@ -102,15 +102,16 @@ fn brought(name: &str, provides: &[&str]) -> Installed {
 }
 
 /// Each capability only the version taken off fills is said with every service that asks for
-/// it, lemonfiber among them where it does, and one nothing is known to ask for says so of
+/// it, lemonfiber and the version coming on among them where they do, and one nothing is known to ask for says so of
 /// whatever does.
 #[test]
 fn a_capability_nothing_fills_any_more_is_said_with_what_asks_for_it() {
     let watched = lemonfiber_contract::capabilities::status::watch::CAPABILITY;
     let now = brought("shelf", &[watched, "shelf.only", "shelf.kept"]);
-    let would = brought("shelf", &["shelf.kept"]);
+    let mut would = brought("shelf", &["shelf.kept"]);
     let mut readers = [brought("reader", &[]), brought("another", &[])];
-    for placed in readers.iter_mut().flat_map(|one| &mut one.services) {
+    let asking = readers.iter_mut().chain([&mut would]);
+    for placed in asking.flat_map(|one| &mut one.services) {
         placed.asks = vec![Asking {
             capability: watched.to_owned(),
             each: false,
@@ -136,7 +137,7 @@ fn a_capability_nothing_fills_any_more_is_said_with_what_asks_for_it() {
     };
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(
-        about(watched).ends_with("these go without it: another, lemonfiber, reader"),
+        about(watched).ends_with("these go without it: another, lemonfiber, reader, shelf"),
         "{said:?}"
     );
     assert!(
