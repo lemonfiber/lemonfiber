@@ -86,9 +86,10 @@ async fn a_command_installed_over_one_that_runs_is_ended_and_then_started() {
         ],
     );
     assert!(scheduler
-        .place(&a_command(dir.join("watch.log")))
+        .place(&a_command(dir.join("hosted/watch.log")))
         .await
         .is_ok_and(|placed| placed.started));
+    assert!(dir.join("hosted").is_dir());
     assert_eq!(
         asked(&runner),
         ["/Create", "/Query", "/End", "/Query", "/Query", "/Run"]

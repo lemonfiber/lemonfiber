@@ -24,7 +24,7 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{after, complaint, definition, put, put_back, take};
+use super::{after, complaint, definition, housed, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "systemd";
@@ -283,6 +283,7 @@ async fn placed(systemd: &Systemd, hosted: &Hosted) -> Result<Placed, Failure> {
             reason: UNREPRESENTABLE.to_owned(),
         });
     }
+    housed(&hosted.output)?;
     let timer = systemd.timer_at(&hosted.name);
     let (former, former_timer) = (definition(&at), definition(&timer));
     put(&at, &written(hosted))?;

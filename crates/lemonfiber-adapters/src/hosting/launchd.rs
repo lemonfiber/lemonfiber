@@ -22,7 +22,7 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{complaint, definition, put, put_back, take};
+use super::{complaint, definition, housed, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "launchd";
@@ -229,6 +229,7 @@ impl Host for Launchd {
 /// installed under the name before, or take the definition away where nothing was.
 async fn placed(launchd: &Launchd, hosted: &Hosted) -> Result<Placed, Failure> {
     let at = launchd.plist(&hosted.name);
+    housed(&hosted.output)?;
     let former = definition(&at);
     put(&at, &written(&Launchd::label(&hosted.name), hosted))?;
     let Some(uid) = launchd.session().await else {
