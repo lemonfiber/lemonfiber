@@ -6,6 +6,7 @@
 //! next time the stack is wired finishes.
 
 use super::{recorded, started, starting_over, still, Candidate, Connected, DOING};
+use crate::app::credentials::pending::pending;
 use crate::app::targets::forget_secret;
 use crate::app::{record, targets, Ctx};
 use crate::config::paths::CONNECTED;
@@ -28,7 +29,10 @@ pub(super) async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Pro
     started(ctx, candidate).await?;
     answers_again(ctx, candidate, &theirs).await?;
     Box::pin(starting_over::gone_back(ctx)).await?;
-    let _ = forget_secret(ctx, crate::config::CONNECTED_SERVER_PASSWORD_KEY, DOING);
+    let there = crate::config::CONNECTED_SERVER_PASSWORD_KEY;
+    for setting in [there.to_owned(), pending(there)] {
+        let _ = forget_secret(ctx, &setting, DOING);
+    }
     crate::settings::noted(ctx, crate::settings::own::MEDIA_FOLDER_THERE, None)?;
     record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| *kept = None)?;
     handed_back(ctx)

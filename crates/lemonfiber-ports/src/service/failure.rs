@@ -7,17 +7,12 @@
 
 /// What an operator types to be offered the repairs.
 ///
-/// Named once. It appears in a finding's remedy, in a report that offered something and did
-/// nothing, and in the problem raised when a service's credential no longer works — and a
-/// renamed flag that only two of the three learned about would send somebody to a command
-/// that does not exist.
-///
-/// Here rather than beside the repairing model, because this is the lowest place that needs
-/// it: a port telling an operator what to type must not have to reach up into the layer that
-/// acts on what they type.
+/// Named once. It appears in the remedy of every finding that offers a repair and in a
+/// report that offered something and did nothing, and a renamed flag that only one of the
+/// two learned about would send somebody to a command that does not exist.
 pub const ASK_FOR_REPAIRS: &str = "lemonfiber doctor --fix";
 
-use super::{Diagnose, Problem, Remedy, State};
+use super::{Diagnose, Problem, Remedy};
 use lemonfiber_error::codes::seed::{
     SERVICE_DISALLOWED, SERVICE_LEFT_TO_OPERATOR, SERVICE_REFUSED, SERVICE_UNAUTHORISED,
     SERVICE_UNAVAILABLE, SERVICE_UNSUPPORTED,
@@ -92,9 +87,9 @@ impl Diagnose for Failure {
                 SERVICE_UNAUTHORISED,
                 format!("{service} rejected the credential"),
                 "The credential lemonfiber holds no longer matches the one the service expects, usually because it was changed in the service's own interface.",
-                Remedy::new("Re-read the service's credential").with_detail(ASK_FOR_REPAIRS),
-            )
-            .in_state(State::Remediable),
+                Remedy::new("Have lemonfiber check the credentials it holds: it names the one that is refused, and what gives one that works")
+                    .with_detail("lemonfiber doctor"),
+            ),
             Self::Refused { service, detail } => Problem::unknown(
                 SERVICE_REFUSED,
                 format!("{service} answered in a way lemonfiber did not expect"),
