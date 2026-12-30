@@ -284,10 +284,12 @@ fn an_errand_naming_an_action_nothing_offers_says_so() {
 #[test]
 fn a_restore_onto_a_different_data_root_is_accepted_under_the_listing() {
     let mut acting = naming_an_archive();
-    acting.came_to(Ok(Outcome::Restore(a_restoration(Some(Relocation {
-        was: "/srv/media".to_owned(),
-        now: "/mnt/media".to_owned(),
-    })))));
+    acting.came_to(Ok(Outcome::Restore(Box::new(a_restoration(Some(
+        Relocation {
+            was: "/srv/media".to_owned(),
+            now: "/mnt/media".to_owned(),
+        },
+    ))))));
 
     let asked = showing(&acting);
     assert!(asked.contains("a different data root"), "{asked}");
@@ -311,7 +313,7 @@ fn a_restore_onto_a_different_data_root_is_accepted_under_the_listing() {
 #[test]
 fn a_restore_that_moves_nothing_asks_for_no_re_point() {
     let mut acting = naming_an_archive();
-    acting.came_to(Ok(Outcome::Restore(a_restoration(None))));
+    acting.came_to(Ok(Outcome::Restore(Box::new(a_restoration(None)))));
 
     let asked = showing(&acting);
     assert!(!asked.contains("re-pointing"), "{asked}");

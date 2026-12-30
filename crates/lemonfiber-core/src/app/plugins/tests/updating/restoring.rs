@@ -50,7 +50,7 @@ async fn restored(ctx: &Ctx, from: PathBuf) -> Result<Restoration, Box<Problem>>
         without_backup: None,
     });
     match dispatch(restore, ctx).await? {
-        Outcome::Restore(restoration) => Ok(restoration),
+        Outcome::Restore(restoration) => Ok(*restoration),
         other => unreachable!("a restore answers with its restoration, not {other:?}"),
     }
 }

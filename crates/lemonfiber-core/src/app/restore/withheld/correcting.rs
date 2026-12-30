@@ -109,16 +109,13 @@ fn called(grant: &crate::plugin::Grant, plugin: &str) -> String {
 /// of its own, each that opens what it opened again. Its revoking is done with the keys themselves.
 pub(super) fn api_keys(now: Option<&[u8]>, then: &[u8], at: Instant) -> Result<Compared, Unread> {
     let theirs: keys::Kept = told(then).map_err(Unread::Then)?;
-    let (revived, was) = match now {
-        Some(now) => {
-            let ours = told(now).map_err(Unread::Now)?;
-            (theirs.restored_over(ours, at).again, Was::Removed)
-        }
-        None => {
-            let mut all = theirs.keys;
-            all.retain(|one| !one.is_revoked() && one.pending.is_none());
-            (all, Was::Untold)
-        }
+    let (revived, was) = if let Some(now) = now {
+        let ours = told(now).map_err(Unread::Now)?;
+        (theirs.restored_over(ours, at).again, Was::Removed)
+    } else {
+        let mut all = theirs.keys;
+        all.retain(|one| !one.is_revoked() && one.pending.is_none());
+        (all, Was::Untold)
     };
     let named = revived.into_iter().map(|one| Named {
         name: one.name,

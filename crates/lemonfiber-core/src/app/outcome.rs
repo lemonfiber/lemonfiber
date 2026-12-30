@@ -361,7 +361,7 @@ outcomes! {
     /// The backup archives this machine has kept.
     Archives(archives::Listing) => ARCHIVES,
     /// What a restore would overwrite, or what it put back.
-    Restore(restore::Restoration) => RESTORE [rehearsed],
+    Restore(Box<restore::Restoration>) => RESTORE [rehearsed],
     /// How a guard ended, and whether it got the services stopped.
     Watch(SupervisionReport) => WATCH [rehearsed],
     /// What one hourly wake learned of the line and of the newest lemonfiber.

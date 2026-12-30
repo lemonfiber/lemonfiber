@@ -32,6 +32,6 @@ impl Restoring {
         let consent = (&self.consent, self.without_backup.as_deref());
         restore::run(ctx, &self.archive, self.repoint, consent)
             .await
-            .map(Outcome::Restore)
+            .map(|done| Outcome::Restore(Box::new(done)))
     }
 }

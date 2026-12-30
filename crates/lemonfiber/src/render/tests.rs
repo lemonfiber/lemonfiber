@@ -490,7 +490,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             path: None,
             would_go: None,
         }),
-        Outcome::Restore(Restoration {
+        Outcome::Restore(Box::new(Restoration {
             rehearsed: false,
             would: Preview {
                 crossing: None,
@@ -505,7 +505,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             },
             data_location: None,
             done: None,
-        }),
+        })),
         // Nothing offered and nothing put back: what a machine with nothing wrong
         // answers, which is also the pair with no list in either.
         Outcome::Repair(Mending::default()),

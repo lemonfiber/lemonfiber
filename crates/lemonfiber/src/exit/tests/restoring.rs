@@ -30,16 +30,16 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
         agreement: "5c3a1d20".to_owned(),
     };
     assert_eq!(
-        shown(settled(&Outcome::Restore(Restoration {
+        shown(settled(&Outcome::Restore(Box::new(Restoration {
             rehearsed: false,
             would: would.clone(),
             data_location: None,
             done: None,
-        }))),
+        })))),
         shown(std::process::ExitCode::from(VALIDATION))
     );
     assert_eq!(
-        shown(settled(&Outcome::Restore(Restoration {
+        shown(settled(&Outcome::Restore(Box::new(Restoration {
             rehearsed: false,
             would,
             data_location: None,
@@ -63,7 +63,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 nothing_leads_back: false,
                 household: lemonfiber_core::model::HouseholdRestored::default(),
             }),
-        }))),
+        })))),
         success()
     );
 }
