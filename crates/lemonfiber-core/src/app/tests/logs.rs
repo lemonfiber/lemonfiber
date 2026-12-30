@@ -309,7 +309,7 @@ async fn a_value_replaced_before_the_first_line_of_a_follow_is_withheld_from_it(
         }
 
         async fn logged(&self, line: &crate::ports::docker::LogLine) {
-            self.1.logged(line).await;
+            crate::ports::Narrator::logged(&self.1, line).await;
         }
     }
 

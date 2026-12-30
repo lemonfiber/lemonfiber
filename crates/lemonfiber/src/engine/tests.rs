@@ -224,6 +224,7 @@ async fn named_beforehand(name: &str, command: Command) -> Vec<String> {
         .filesystem(lemonfiber_fixtures::files::Files::empty())
         .images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
         .settings(Settings {
+            protocols: lemonfiber_core::config::Protocols::both(),
             env_file: Some(env.to_path_buf()),
             ..Settings::default()
         })
