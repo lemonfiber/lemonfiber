@@ -1,10 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::Recording;
 use lemonfiber_fixtures::volumed::Volumed;
 
-use super::super::tests::{connecting, kept, machine, serving_beside, told, who, ID};
+use super::super::tests::{at, connecting, kept, machine, ours, serving_beside, told, who, ID};
 use super::resumed;
 use crate::app::fixtures::{keeping, FakeArchive};
 use crate::app::targets::connected::{recorded, Account, Connected};
@@ -24,6 +25,7 @@ const FIRST: &str = "as it was first started";
 /// A stack whose request service is set up and holds [`THEIRS`], and what a run of it touches.
 struct Used {
     ctx: Ctx,
+    http: Arc<Fake>,
     runner: Arc<Recording>,
     vault: Arc<FakeArchive>,
     volumes: Arc<Volumed>,
@@ -56,6 +58,7 @@ impl Used {
         written(&ships.join("settings.json"), FIRST);
         Self {
             ctx,
+            http,
             runner,
             vault,
             volumes,
@@ -264,6 +267,12 @@ async fn once_let_in_it_stands_as_at_its_first_start_and_only_once() {
     assert!(resumed(&used.ctx).await.is_ok());
     assert!(used.emptied() && !used.pending());
     assert!(used.reread());
+    assert_eq!(
+        used.vault.writes().len(),
+        2,
+        "again just before it is emptied"
+    );
+    assert_eq!(used.vault.extractions().len(), 2);
 
     written(&used.at.join("db/db.sqlite3"), "a new request");
     assert!(resumed(&used.ctx).await.is_ok());
@@ -390,6 +399,7 @@ async fn leaving_puts_back_what_was_not_started_over() {
             .await
             .ok()
             .and_then(|one| one.agreement);
+        used.http.from_now(at("who"), vec![ours()]);
         assert!(told(&used.ctx, &leaving(offer)).await.is_ok(), "{name}");
 
         assert!(!kept(&used.ctx), "{name}");
@@ -398,4 +408,129 @@ async fn leaving_puts_back_what_was_not_started_over() {
         let returned = name == "over-left-halved" || name == "over-left-moved";
         assert_eq!(used.reread(), returned, "{name}");
     }
+}
+
+/// What was asked since the yes is in no backup yet, so nothing is emptied where another one
+/// cannot be made.
+#[tokio::test(start_paused = true)]
+async fn nothing_is_emptied_without_a_backup_of_what_it_held_last() {
+    let used = Used::new("over-late", FakeArchive::roomy(), true);
+    assert!(used.answered(true).await.is_ok());
+    used.let_in();
+    let failing = Arc::new(FakeArchive {
+        write: Err(Fault::new("the disk said no")),
+        ..FakeArchive::roomy()
+    });
+    let ctx = keeping(used.ctx.clone(), &failing);
+
+    assert!(resumed(&ctx).await.is_err());
+
+    assert!(used.whole() && used.pending());
+    assert!(resumed(&used.ctx).await.is_ok());
+    assert!(used.emptied() && !used.pending());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_backup_unpacked_by_a_run_that_was_cut_off_is_taken_away() {
+    let used = Used::new("over-proof", FakeArchive::roomy(), false);
+    let proof = used.ctx.archives.as_ref().map(|one| one.paths.backups());
+    let proof = proof.unwrap_or_default().join(super::PROOF);
+    written(&proof.join("settings.json"), THEIRS);
+
+    assert!(resumed(&used.ctx.clone().rehearsing()).await.is_ok());
+    assert!(stands(&proof));
+    assert!(resumed(&used.ctx).await.is_ok());
+    assert!(!stands(&proof));
+}
+
+/// Leave the connected server, answering the offer where `answer`, agreeing to the start over
+/// where `agree`.
+async fn left(used: &Used, answer: bool, agree: bool) -> Result<ConnectionReport, Code> {
+    let leaving = |agreement, agree_start_over| {
+        Owning::Disconnect(Leaving {
+            agreement,
+            agree_start_over,
+            ..Leaving::default()
+        })
+    };
+    let offered = told(&used.ctx, &leaving(None, false)).await?;
+    if !answer {
+        return Ok(offered);
+    }
+    used.http.from_now(at("who"), vec![who(ID, true), ours()]);
+    told(&used.ctx, &leaving(offered.agreement, agree)).await
+}
+
+/// A connected server whose people the request service knows, once it has started over for it.
+async fn connected(name: &str, vault: FakeArchive) -> Used {
+    let used = Used::new(name, vault, true);
+    assert!(used.answered(true).await.is_ok());
+    used.let_in();
+    assert!(super::noted(&used.ctx, None).is_ok());
+    used.http.from_now(at("who"), vec![who(ID, true)]);
+    used.http
+        .from_now(at("leave"), vec![crate::test_support::adapted::taken()]);
+    used
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaving_names_what_starts_over_and_asks_apart_for_it() {
+    let used = connected("over-back-offer", FakeArchive::roomy()).await;
+
+    let offered = left(&used, false, false).await;
+    assert!(offered.is_ok_and(|one| one.starts_over.is_some()));
+    let refused = left(&used, true, false).await.err();
+
+    assert_eq!(refused, Some(codes::START_OVER_UNAGREED));
+    assert!(kept(&used.ctx) && used.whole());
+    assert_eq!(used.vault.writes().len(), 1, "only the one of connecting");
+    assert!(!used.http.asked_for(at("leave")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn once_the_server_is_left_the_request_service_starts_over() {
+    let used = connected("over-back", FakeArchive::roomy()).await;
+
+    let report = left(&used, true, true).await;
+
+    assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
+    assert!(used.emptied() && !kept(&used.ctx));
+    assert_eq!(used.vault.writes().len(), 3);
+}
+
+/// Where its backup fails nothing is taken out of the server, and the connection stays.
+#[tokio::test(start_paused = true)]
+async fn a_server_is_not_left_where_the_backup_fails() {
+    let mut used = connected("over-back-unwritten", FakeArchive::roomy()).await;
+    let failing = Arc::new(FakeArchive {
+        write: Err(Fault::new("the disk said no")),
+        ..FakeArchive::roomy()
+    });
+    used.ctx = keeping(used.ctx.clone(), &failing);
+
+    assert!(left(&used, true, true).await.is_err());
+
+    assert!(kept(&used.ctx) && used.whole() && !used.pending());
+    assert!(!used.http.asked_for(at("leave")));
+}
+
+/// Cut off while the server lemonfiber runs did not answer yet, the request service keeps
+/// everything, and the next run starts it over.
+#[tokio::test(start_paused = true)]
+async fn a_start_over_on_the_way_back_that_was_cut_off_is_finished() {
+    let used = connected("over-back-cut", FakeArchive::roomy()).await;
+    let offer = left(&used, false, false).await.ok();
+    let agreement = offer.and_then(|one| one.agreement);
+    let yes = Owning::Disconnect(Leaving {
+        agreement,
+        agree_start_over: true,
+        ..Leaving::default()
+    });
+
+    assert_eq!(told(&used.ctx, &yes).await.err(), Some(codes::NOT_STANDING));
+    assert!(used.whole() && used.pending());
+
+    used.http.from_now(at("who"), vec![ours()]);
+    assert!(super::super::leaving::resumed(&used.ctx).await.is_ok());
+    assert!(used.emptied() && !kept(&used.ctx));
 }

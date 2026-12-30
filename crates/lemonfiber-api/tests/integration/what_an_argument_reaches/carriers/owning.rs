@@ -97,6 +97,7 @@ fn give_folder_there(given: &mut Arguments) {
 
 fn carries_agree_start_over(command: &Command) -> bool {
     connecting(command).is_some_and(|one| one.agree_start_over)
+        || matches!(command, Command::Wiring(Linking::Own(Owning::Disconnect(one))) if one.agree_start_over)
 }
 
 fn give_agree_start_over(given: &mut Arguments) {

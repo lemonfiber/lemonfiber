@@ -64,3 +64,33 @@ fn a_link_is_refused_and_not_followed() {
 
     assert!(!to.join("db").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn what_is_copied_has_the_owner_of_the_original() {
+    let scratch = Scratch::new("tree-owned");
+    let (from, to) = (scratch.path().join("from"), scratch.path().join("to"));
+    assert!(fs::write(&from, "state").is_ok());
+
+    assert!(copied(&from, &to).is_ok());
+
+    let owner = |at: &std::path::Path| {
+        let found = fs::symlink_metadata(at).ok()?;
+        crate::fs::owned(&found).map(|whose| (whose.uid, whose.gid, whose.mode))
+    };
+    assert!(owner(&from).is_some());
+    assert_eq!(owner(&from), owner(&to));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_socket_is_refused() {
+    let scratch = Scratch::new("tree-sock");
+    let (from, to) = (scratch.path().join("s"), scratch.path().join("to"));
+    let bound = std::os::unix::net::UnixListener::bind(&from);
+    assert!(bound.is_ok());
+
+    assert!(copied(&from, &to).is_err());
+
+    assert!(!to.exists());
+}

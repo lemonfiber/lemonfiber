@@ -103,3 +103,6 @@ impl<S: Send + Sync> FromRequestParts<S> for Caller {
             .ok_or_else(|| Refusal::NotAdmitted.answered())
     }
 }
+
+#[cfg(test)]
+mod tests;

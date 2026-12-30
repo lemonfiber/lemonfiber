@@ -115,3 +115,24 @@ fn a_file_is_held_beneath_the_directory_it_is_in() {
         std::path::Path::new(".")
     );
 }
+
+/// What cannot be copied as it is, is moved, over what stands there by its name.
+#[cfg(unix)]
+#[test]
+fn what_cannot_be_copied_is_moved_back() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("back");
+    let (from, to) = (scratch.join("from"), scratch.join("to"));
+    let made = std::fs::create_dir_all(&from).and_then(|()| std::fs::create_dir_all(&to));
+    assert!(made.is_ok());
+    let bound = std::os::unix::net::UnixListener::bind(from.join("s"));
+    assert!(bound.is_ok());
+    assert!(std::fs::write(from.join("kept"), "state").is_ok());
+    assert!(std::fs::write(to.join("s"), "in the way").is_ok());
+
+    assert!(super::brought_back(&from, &to).is_ok());
+
+    assert!(!super::stands(&from.join("s")) && super::stands(&from.join("kept")));
+    assert!(std::fs::read(to.join("s")).is_err() && super::stands(&to.join("s")));
+    let kept = std::fs::read_to_string(to.join("kept"));
+    assert_eq!(kept.ok().as_deref(), Some("state"));
+}

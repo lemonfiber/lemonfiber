@@ -177,7 +177,7 @@ pub struct Fake {
     seen: Mutex<Vec<Request>>,
     octets: Mutex<Vec<(Request, Vec<u8>)>>,
     held: Mutex<Vec<Option<String>>>,
-    /// What a fragment of the URL answers from when a test said so, before the script is read.
+    /// What a test said since to answer a fragment of the URL with.
     since: Mutex<Vec<(&'static str, Replies)>>,
 }
 
@@ -401,8 +401,7 @@ impl Fake {
         }
     }
 
-    /// From now on, answer whatever holds `fragment` with each of `answers` in turn, the last
-    /// repeating, whatever the script says: another server answering where one did.
+    /// From now on, answer `fragment` with each of `answers` in turn, the last repeating.
     pub fn from_now(&self, fragment: &'static str, answers: Vec<Answer>) {
         if let Ok(mut since) = self.since.lock() {
             since.insert(0, (fragment, Replies::InTurn(Mutex::new(answers.into()))));
@@ -412,10 +411,8 @@ impl Fake {
     /// What was said to answer `request` since the script was written.
     fn said_since(&self, request: &Request) -> Option<Answer> {
         let since = self.since.lock().ok()?;
-        since
-            .iter()
-            .find(|(fragment, _)| request.url.contains(fragment))
-            .map(|(_, replies)| replies.answer())
+        let mut said = since.iter().filter(|one| request.url.contains(one.0));
+        said.next().map(|one| one.1.answer())
     }
 
     /// What answers this request; `octets` says whether it carries them.

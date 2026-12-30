@@ -40,6 +40,7 @@ fn connection(holding: bool) -> Connected {
             port: 8096,
             tls_port: 8920,
         },
+        letting_in: Vec::new(),
         keys: holding
             .then(|| Made {
                 app: MARKED.to_owned(),
@@ -51,6 +52,8 @@ fn connection(holding: bool) -> Connected {
         people: Vec::new(),
         inviting: Vec::new(),
         leaving: None,
+        own_going: false,
+        returning: false,
         code: None,
         starting_over: None,
     }
@@ -109,7 +112,7 @@ async fn a_key_is_made_under_a_name_of_this_stack_and_written_down_by_its_hash()
 #[tokio::test]
 async fn a_key_begun_and_never_read_back_stays_named_in_the_record() {
     let (_kept, ctx, _, server) =
-        connected("cut-off", &connection(false), Answer::unreached("gone"));
+        connected("cut-off", &connection(false), Answer::went_quiet("gone"));
 
     assert!(server.mint(GATE_APP).await.is_err());
     assert!(server.mint(GATE_APP).await.is_err());
@@ -117,9 +120,36 @@ async fn a_key_begun_and_never_read_back_stays_named_in_the_record() {
     let standing = standing(&ctx);
     assert_eq!(
         standing.as_ref().map(|one| one.minting.as_slice()),
-        Some([MARKED.to_owned()].as_slice())
+        Some([MARKED, MARKED].map(str::to_owned).as_slice())
     );
     assert!(standing.is_some_and(|one| one.keys.is_empty()));
+}
+
+/// A key made without its answer being read is there still once another is made under its name.
+#[tokio::test]
+async fn a_key_never_read_back_stays_named_once_another_is_made() {
+    let (_kept, ctx, fake, server) =
+        connected("lost", &connection(false), Answer::went_quiet("gone"));
+    assert!(server.mint(GATE_APP).await.is_err());
+
+    fake.from_now("/mint", vec![Answer::reply(200, format!("\"{OUR_KEY}\""))]);
+    assert!(server.mint(GATE_APP).await.is_ok());
+
+    let standing = standing(&ctx);
+    assert_eq!(
+        standing.map(|one| (one.minting, one.keys)),
+        Some((vec![MARKED.to_owned()], connection(true).keys))
+    );
+}
+
+#[tokio::test]
+async fn a_key_the_server_was_never_asked_for_is_not_named() {
+    let (_kept, ctx, _, server) =
+        connected("unasked", &connection(false), Answer::unreached("gone"));
+
+    assert!(server.mint(GATE_APP).await.is_err());
+
+    assert_eq!(standing(&ctx), Some(connection(false)));
 }
 
 #[tokio::test]

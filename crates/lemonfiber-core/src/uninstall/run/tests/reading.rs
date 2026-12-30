@@ -554,3 +554,30 @@ async fn the_layout_a_surface_resolved_is_the_one_a_removal_names() {
         "it worked the layout out from the settings instead"
     );
 }
+
+/// What lemonfiber made at a server it does not run is named where the only list of it goes,
+/// and only there.
+#[tokio::test]
+async fn what_stays_at_a_connected_server_is_named_where_its_list_goes() {
+    let ctx = a_machine();
+    let at = layout()
+        .env_file()
+        .with_file_name(crate::config::paths::CONNECTED);
+    let made = at.parent().map(std::fs::create_dir_all);
+    assert!(made.is_some_and(|made| made.is_ok()));
+    let record = r#"{"service":"jellyfin","mark":"a1b2c3",
+        "server":{"id":"4815162342","name":"Living room","version":"12.4"},
+        "address":"http://192.168.1.20:8096",
+        "account":{"name":"lemonfiber-a1b2c3","id":"ours"},
+        "line":{"address":"http://192.168.1.20:8096","port":8096,"tls_port":8920}}"#;
+    assert!(std::fs::write(at, record).is_ok());
+
+    for (tier, named) in [(Tier::Services, false), (Tier::Configuration, true)] {
+        let read = read(&ctx, tier).await;
+        let outside = read.map(|manifest| manifest.outside).unwrap_or_default();
+        let found = outside
+            .iter()
+            .any(|one| one.what.contains("lemonfiber-a1b2c3"));
+        assert_eq!(found, named, "{tier:?}");
+    }
+}

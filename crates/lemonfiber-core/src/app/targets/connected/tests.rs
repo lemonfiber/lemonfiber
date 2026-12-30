@@ -47,6 +47,7 @@ fn listed() -> Vec<Act> {
     READING
         .into_iter()
         .chain(THEIR_OWN)
+        .chain(AS_THEM)
         .chain(ON_KEYS)
         .chain(ON_PEOPLE)
         .chain(COMING_AND_GOING)
@@ -83,6 +84,7 @@ fn withheld(
 
 const MEDIA: (&str, bool) = (SERVER, true);
 const RESTART: Act = (serve::CAPABILITY, "restart");
+const LEAVE: Act = (connect::CAPABILITY, "leave");
 
 #[test]
 fn an_act_no_list_names_is_withheld_whatever_contract_it_is_of() {
@@ -106,6 +108,7 @@ fn every_act_that_writes_is_withheld_by_name() {
     let kept_back: Vec<Act> = declared()
         .into_iter()
         .filter(|act| !ON_KEYS.contains(act) && !ON_PEOPLE.contains(act))
+        .filter(|act| !AS_THEM.contains(act) && *act != LEAVE)
         .filter(|act| withheld(&ctx, MEDIA, *act, SIGNING_IN).is_some())
         .collect();
     let left = [
@@ -162,7 +165,10 @@ fn a_server_no_record_names_is_lemonfibers_own() {
         ("another", Some(another.as_str())),
     ] {
         let (_kept, ctx) = recording(tag, written);
-        assert!(permit(&ctx, SERVER, true).is_none(), "{tag}");
+        for act in declared() {
+            let withheld = withheld(&ctx, MEDIA, act, SIGNING_IN);
+            assert_eq!(withheld, None, "{tag}: {act:?}");
+        }
     }
 }
 
@@ -176,10 +182,41 @@ fn a_record_that_cannot_be_read_holds_every_media_server_and_nothing_else() {
         let tried = |act| withheld(&ctx, MEDIA, act, SIGNING_IN);
 
         assert_eq!(tried(RESTART).as_deref(), Some(UNREAD), "{tag}");
-        for act in ON_KEYS {
-            assert_eq!(tried(act).as_deref(), Some(UNREAD), "{tag}: {act:?}");
+        for act in declared() {
+            let expected = (!READING.contains(&act)).then_some(UNREAD);
+            assert_eq!(tried(act).as_deref(), expected, "{tag}: {act:?}");
         }
-        assert_eq!(tried((source::CAPABILITY, "household")), None, "{tag}");
         assert!(permit(&ctx, "a-curator", false).is_none(), "{tag}");
+    }
+}
+
+/// A session is opened on the account of somebody who was there before lemonfiber, or something
+/// written on it, only where they ask on a session of their own: not for the operator either.
+#[test]
+fn an_account_that_was_there_before_is_used_by_that_person_alone() {
+    let with_bo = RECORD.replacen('{', r#"{"people":[{"name":"bo","id":"7"}],"#, 1);
+    let (_kept, ctx) = recording("as-them", Some(&with_bo));
+    let as_member = |ctx: &Ctx, member: &str| -> Vec<Option<String>> {
+        let asked = format!(r#"{{"member":"{member}","device":"a-phone"}}"#);
+        AS_THEM.map(|act| withheld(ctx, MEDIA, act, &asked)).into()
+    };
+
+    assert!(as_member(&ctx, "7").iter().all(Option::is_none));
+    for speaking in [None, Some("7".to_owned())] {
+        let ctx = ctx.clone().spoken_by(speaking);
+        assert!(as_member(&ctx, "9").iter().all(Option::is_some));
+    }
+    let carol = ctx.spoken_by(Some("9".to_owned()));
+    assert!(as_member(&carol, "9").iter().all(Option::is_none));
+}
+
+#[test]
+fn only_lemonfibers_own_account_there_is_asked_to_leave() {
+    let with_own = RECORD.replacen('{', r#"{"account":{"name":"lemonfiber","id":"ours"},"#, 1);
+    let (_kept, ctx) = recording("leave", Some(&with_own));
+
+    assert_eq!(withheld(&ctx, MEDIA, LEAVE, r#"{"id":"ours"}"#), None);
+    for other in [r#"{"id":"7"}"#, "{}"] {
+        assert!(withheld(&ctx, MEDIA, LEAVE, other).is_some(), "{other}");
     }
 }

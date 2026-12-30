@@ -139,3 +139,12 @@ async fn an_invitation_the_server_never_answered_is_written_down_as_begun() {
         Some((vec![account("bo", "7")], vec!["ana".to_owned()]))
     );
 }
+
+#[tokio::test]
+async fn an_invitation_that_never_reached_the_server_names_nobody() {
+    let (_kept, ctx, _, server) = connected("unsent", Answer::unreached("refused"));
+
+    assert!(server.invite("ana", None).await.is_err());
+
+    assert_eq!(written(&ctx), Some((vec![account("bo", "7")], Vec::new())));
+}
