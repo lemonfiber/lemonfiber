@@ -259,31 +259,29 @@ fn a_member_with_nothing_to_say_is_handed_nothing() {
     assert!(to_hand_over(&member(None, Vec::new()), None, true).is_empty());
 }
 
-/// A request nothing holds a title for is still named as something.
+/// A request without a title is named by its kind, and one without either is something the
+/// member asked for, never the number it is filed under.
 #[test]
-fn a_request_with_no_title_is_still_named() {
-    let mut untitled = request(41, State::WaitingForApproval, None);
-    untitled.title = None;
-    let mut nameless = untitled.clone();
-    nameless.media = None;
+fn a_request_with_no_title_is_named_without_its_number() {
+    for (state, refused) in [
+        (State::WaitingForApproval, None),
+        (State::Declined, Some("we already have it dubbed")),
+    ] {
+        let mut untitled = request(41, state, refused);
+        untitled.title = None;
+        let mut nameless = untitled.clone();
+        nameless.media = None;
 
-    let by_kind = to_hand_over(&member(None, vec![untitled]), None, false);
-    let by_number = to_hand_over(&member(None, vec![nameless]), None, false);
-    assert!(
-        !by_kind.is_empty() && !by_number.is_empty(),
-        "no message at all"
-    );
+        for (asked, called) in [
+            (untitled, "the film you asked for"),
+            (nameless, "something you asked for"),
+        ] {
+            let said = to_hand_over(&member(None, vec![asked]), None, false);
 
-    assert!(
-        by_kind
-            .iter()
-            .any(|line| line.contains("the film you asked for")),
-        "{by_kind:?}"
-    );
-    assert!(
-        by_number.iter().any(|line| line.contains("request 41")),
-        "{by_number:?}"
-    );
+            assert!(said.iter().any(|line| line.contains(called)), "{said:?}");
+            assert!(!said.iter().any(|line| line.contains("41")), "{said:?}");
+        }
+    }
 }
 
 /// A request made today reads as asked today rather than as asked 0 days ago.
