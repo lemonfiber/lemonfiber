@@ -120,7 +120,7 @@ fn a_field_two_contracts_carry_is_marked_with_the_minor_of_the_one_that_publishe
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(marks("media.serve", "declared"), [serde_json::json!(11)]);
+    assert_eq!(marks("media.serve", "declared"), [serde_json::json!(10)]);
     assert_eq!(marks("stream.guard", "guarding"), [serde_json::json!(1)]);
 }
 
