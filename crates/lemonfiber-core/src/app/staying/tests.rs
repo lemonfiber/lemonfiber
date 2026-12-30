@@ -300,8 +300,8 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
         assert!(of(&bob).contains(role) && !of(&ada).contains(role));
     }
     assert!(of_bob.contains(role) && !of_ada.contains(role), "{of_bob}");
-    assert!(super::role_taken(&ada, "jellyfin").is_none());
-    let kept_off = super::role_taken(&bob, "jellyfin").map(|one| (one.target, one.because));
+    assert!(super::roles::role_taken(&ada, "jellyfin").is_none());
+    let kept_off = super::roles::role_taken(&bob, "jellyfin").map(|one| (one.target, one.because));
     assert!(kept_off.is_some_and(|(who, why)| who == "Bob" && why.contains("lost that role")));
 }
 
