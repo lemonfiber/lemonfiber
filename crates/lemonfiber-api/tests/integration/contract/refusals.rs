@@ -48,7 +48,7 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// Plex link's `owner` mode, a credential of the operator's waiting for its grant, a service
 /// running outside its fence, one left behind on a network that went and a container left of
 /// a service nothing declares are each said inside a diagnosis rather than refusing one.
-const ANSWERED_ELSEWHERE: [Code; 17] = [
+const ANSWERED_ELSEWHERE: [Code; 18] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,

@@ -228,8 +228,8 @@ async fn a_choice_of_a_guard_asks_the_engine_what_the_client_it_takes_in_needs()
 
     let filling = || fill("network.egress-guard", egress::GUARD);
     let open = [crate::project::unruled(egress::GUARD)];
-    let read = super::super::substituting(&ctx, &filling()).await.ok();
-    assert!(read.is_some_and(|report| !report.applied && report.guarded_alone == open));
+    let reading = super::super::substituting(&ctx, &filling()).await.ok();
+    assert!(reading.is_some_and(|report| !report.applied && report.guarded_alone == open));
 
     let chosen = agreed(&ctx, filling()).await.ok();
 

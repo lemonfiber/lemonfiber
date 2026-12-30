@@ -414,6 +414,7 @@ fn a_member_removed() -> Outcome {
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
         Outcome::Status(StatusReport {
+            guarded_alone: Vec::new(),
             forms: Vec::new(),
             active_forms: Vec::new(),
             filtered: Vec::new(),

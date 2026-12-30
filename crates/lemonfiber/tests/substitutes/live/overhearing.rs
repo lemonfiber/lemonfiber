@@ -191,5 +191,6 @@ fn a_question_is_read_and_answered_as_it_was_asked() {
     let answer = answering(&question, question.len()).unwrap_or_default();
     assert!(answer.starts_with(&[7, 9, 0x81, 0x80, 0, 1, 0, 1]));
     assert!(answer.ends_with(&ANSWERED.octets()));
-    assert_eq!(asked(&question[..20]), None);
+    question.truncate(20);
+    assert_eq!(asked(&question), None);
 }

@@ -109,6 +109,7 @@ fn a_preview_states_the_memory_the_stack_estimates() {
 #[test]
 fn a_status_report_names_the_running_forms_and_what_they_left_out() {
     let report = StatusReport {
+        guarded_alone: Vec::new(),
         forms: Vec::new(),
         active_forms: vec!["tv".to_owned(), "movies".to_owned()],
         filtered: vec![Filtered {
