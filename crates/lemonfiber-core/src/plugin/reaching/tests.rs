@@ -394,8 +394,9 @@ async fn an_act_on_a_server_lemonfiber_does_not_run_never_leaves() {
         }
         assert!(fake.requests().is_empty(), "{tag}: nothing is sent");
 
-        assert!(server.sign_out("a-phone").await.is_ok(), "{tag}");
-        assert!(fake.asked_for("/media.serve/v1/sign_out"), "{tag}");
+        let known = tag == "connected";
+        assert_eq!(server.sign_out("a-phone").await.is_ok(), known, "{tag}");
+        assert_eq!(fake.asked_for("/media.serve/v1/sign_out"), known, "{tag}");
     }
 }
 

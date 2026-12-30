@@ -117,3 +117,6 @@ async fn made(
         ..read(ctx)?
     })
 }
+
+#[cfg(test)]
+mod tests;

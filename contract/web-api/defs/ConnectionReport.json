@@ -105,7 +105,7 @@
       "$ref": "ConnectionStanding.json"
     },
     "starts_over": {
-      "description": "The request service that starts over, where one is offered that would: every request,\neverybody it knows and the settings made in it are forgotten.",
+      "description": "The request service that starts over, where what is offered, connecting a server or\nleaving it, would have one do so: every request, everybody it knows and the settings\nmade in it are forgotten.",
       "type": [
         "string",
         "null"

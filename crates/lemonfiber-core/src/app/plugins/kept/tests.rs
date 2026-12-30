@@ -12,7 +12,7 @@ fn installed() -> Option<Installed> {
 }
 
 #[test]
-fn the_starting_files_of_a_run_proved_service_are_kept_beside_the_record_and_go_with_it() {
+fn the_starting_files_of_each_service_are_kept_beside_the_record_and_go_with_it() {
     let home = Scratch::new("kept-starting");
     let source = Scratch::new("kept-source");
     let _ = std::fs::create_dir_all(source.join("config/qualitysync/includes"));
@@ -25,9 +25,10 @@ fn the_starting_files_of_a_run_proved_service_are_kept_beside_the_record_and_go_
             ..Settings::default()
         })
         .build();
-    let Some(installed) = installed() else {
+    let Some(mut installed) = installed() else {
         return;
     };
+    installed.run_proofs.clear();
     kept(&ctx, &installed, &source);
     let at = root(&ctx, "quality");
     assert_eq!(at, Some(home.join("plugin-starting/quality")));

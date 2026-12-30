@@ -147,7 +147,7 @@ fn giving_up(agreement: Option<&str>) -> Owning {
 
 /// Leave a server that never let lemonfiber in, agreeing to the offer, the one lemonfiber runs
 /// answering over `http` once it stands again.
-async fn given_up(ctx: &Ctx, http: &Fake) -> Result<ConnectionReport, Code> {
+pub(super) async fn given_up(ctx: &Ctx, http: &Fake) -> Result<ConnectionReport, Code> {
     let name = told(ctx, &giving_up(None)).await?.agreement;
     http.from_now(at("who"), vec![ours()]);
     told(ctx, &giving_up(name.as_deref())).await
@@ -748,37 +748,6 @@ async fn the_code_is_in_the_reading_until_it_ends() {
         code(told(&ctx, &Owning::Read).await),
         Ok((ConnectionStanding::Lapsed, None, None))
     );
-}
-
-/// An account lemonfiber asked for and never heard of is named as the server is given up.
-#[tokio::test(start_paused = true)]
-async fn an_account_asked_for_and_never_heard_of_is_named_on_giving_up() {
-    let http = serving(who(ID, true), &[]);
-    http.from_now(at("let_in"), vec![Answer::went_quiet("no answer")]);
-    let ctx = machine("unheard", &http, &crate::test_support::egress::ran());
-    assert!(agreed(&ctx).await.is_ok());
-    assert!(told(&ctx, &Owning::LetIn(None)).await.is_err());
-    let mark = recorded(&ctx).ok().flatten().map(|one| one.mark);
-
-    let report = given_up(&ctx, &http).await;
-
-    let left = report.ok().and_then(|one| one.leaving).map(|one| one.left);
-    let left: Vec<String> = left.into_iter().flatten().map(|one| one.what).collect();
-    assert_eq!(left, [format!("lemonfiber-{}", mark.unwrap_or_default())]);
-}
-
-#[tokio::test(start_paused = true)]
-async fn an_account_that_was_not_made_is_not_named_on_giving_up() {
-    let http = serving(who(ID, true), &[LetIn::Waiting {}, LetIn::NameTaken {}]);
-    let ctx = machine("unmade", &http, &crate::test_support::egress::ran());
-    assert!(agreed(&ctx).await.is_ok());
-    assert!(told(&ctx, &Owning::LetIn(None)).await.is_ok());
-    assert!(told(&ctx, &Owning::LetIn(None)).await.is_err());
-
-    let report = given_up(&ctx, &http).await;
-
-    let left = report.ok().and_then(|one| one.leaving).map(|one| one.left);
-    assert_eq!(left, Some(Vec::new()));
 }
 
 /// The operator opens no session on the account of somebody who was there before, and records

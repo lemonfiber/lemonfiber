@@ -4578,7 +4578,7 @@
             "description": "How it stands."
           },
           "starts_over": {
-            "description": "The request service that starts over, where one is offered that would: every request,\neverybody it knows and the settings made in it are forgotten.",
+            "description": "The request service that starts over, where what is offered, connecting a server or\nleaving it, would have one do so: every request, everybody it knows and the settings\nmade in it are forgotten.",
             "type": [
               "string",
               "null"
@@ -39783,7 +39783,7 @@
                   },
                   "agree_start_over": {
                     "default": null,
-                    "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs names one that does.",
+                    "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs, or to disconnect it, names one that does.",
                     "type": [
                       "boolean",
                       "null"
@@ -39860,6 +39860,14 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "agree_start_over": {
+                    "default": null,
+                    "description": "Whether the operator agrees that the request service starts over, where the offer to\nconnect a media server of theirs, or to disconnect it, names one that does.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "forget": {
                     "default": null,
                     "description": "Whether the connection to a media server the operator runs ends though that server does\nnot answer or something lemonfiber made is there still.",
