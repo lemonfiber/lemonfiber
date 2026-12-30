@@ -239,8 +239,8 @@ async fn the_defaults_of_the_household_name_nobody() {
     let answers = (claimed(), media::changed(&[]));
     let read = read("defaults", Some(Whom::Defaults), 60, answers, None).await;
 
-    let named = |report: HouseholdReport| report.members.into_iter().map(|member| member.name);
-    let names: Vec<String> = read.report.into_iter().flat_map(named).collect();
+    let members = read.report.iter().flat_map(|report| &report.members);
+    let names: Vec<&str> = members.map(|member| member.name.as_str()).collect();
     assert_eq!(names, [""]);
     assert!(read.taken.is_empty() && read.accesses.is_empty());
 }
