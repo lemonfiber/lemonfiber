@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "original": {
+      "type": [
+        "anyOf(null,ref:AnnounceOriginal)"
+      ],
+      "required": false
+    },
     "priority": {
       "type": [
         "integer/int32"

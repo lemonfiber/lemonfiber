@@ -25,7 +25,7 @@ mod proving;
 mod tests;
 
 /// The automation, as a refusal names it.
-const AUTOMATION: &str = "the announce watcher";
+pub(super) const AUTOMATION: &str = "the announce watcher";
 
 /// What the proof of announce-driven grabbing runs against.
 const AGAINST: &str = "a known announce line of each tracker";

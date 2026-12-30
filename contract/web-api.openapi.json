@@ -1401,9 +1401,24 @@
           {
             "description": "It is kept.",
             "properties": {
+              "handed_over": {
+                "description": "Whether the watcher holds it so already; where not, it is kept and handed over\nonce the watcher takes it.",
+                "type": "boolean"
+              },
               "id": {
                 "description": "The id it is kept under.",
                 "type": "string"
+              },
+              "original": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnounceOriginal"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The filter in the watcher's own screen it was made from; absent where it was not."
               },
               "revision": {
                 "description": "The revision it is kept at; absent on the rehearsal of a new one.",
@@ -1424,6 +1439,37 @@
             "required": [
               "state",
               "id",
+              "takes_everything",
+              "handed_over"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It was made in the watcher's own screen, and taking it over was not agreed to, so\nnothing is changed. Agreed to, a copy that is lemonfiber's own is made, and the\noriginal is switched off and stays in the watcher's own screen as it is.",
+            "properties": {
+              "left_behind": {
+                "description": "How many of its settings do not come along.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "original": {
+                "$ref": "#/components/schemas/AnnounceOriginal",
+                "description": "The filter in the watcher's own screen."
+              },
+              "state": {
+                "const": "takes-over",
+                "type": "string"
+              },
+              "takes_everything": {
+                "description": "Whether the copy takes everything its trackers announce.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "state",
+              "original",
+              "left_behind",
               "takes_everything"
             ],
             "type": "object"
@@ -1431,6 +1477,10 @@
           {
             "description": "It is removed.",
             "properties": {
+              "handed_over": {
+                "description": "Whether the watcher let it go already; where not, it does once it answers.",
+                "type": "boolean"
+              },
               "id": {
                 "description": "The id it was kept under.",
                 "type": "string"
@@ -1447,7 +1497,8 @@
             "required": [
               "state",
               "id",
-              "name"
+              "name",
+              "handed_over"
             ],
             "type": "object"
           },
@@ -1475,6 +1526,30 @@
             "type": "object"
           }
         ]
+      },
+      "AnnounceOriginal": {
+        "additionalProperties": false,
+        "description": "The filter somebody made in the watcher's own screen that one lemonfiber keeps was made\nfrom.",
+        "properties": {
+          "id": {
+            "description": "The watcher's own id for it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name when it was taken over.",
+            "type": "string"
+          },
+          "was_on": {
+            "description": "Whether it was on when it was taken over, which undoing the take-over puts back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "was_on"
+        ],
+        "type": "object"
       },
       "AnnounceReport": {
         "description": "Announce-driven grabbing, and what an announce command did with it.",
@@ -1599,6 +1674,17 @@
           "name": {
             "description": "Its name.",
             "type": "string"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnounceOriginal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The filter it was made from, where it took one over."
           },
           "priority": {
             "description": "The order it is asked in, the highest first.",
@@ -6975,7 +7061,7 @@
           "grabs": {
             "description": "The most grabs, a whole number from 1.",
             "format": "uint32",
-            "minimum": 0,
+            "minimum": 1,
             "type": "integer"
           },
           "per": {
@@ -21511,7 +21597,7 @@
           "grabs": {
             "description": "The grabs, one or more.",
             "format": "uint32",
-            "minimum": 0,
+            "minimum": 1,
             "type": "integer"
           },
           "per": {
@@ -38529,6 +38615,11 @@
                     ],
                     "default": null,
                     "description": "An announce filter, whole."
+                  },
+                  "confirm": {
+                    "default": false,
+                    "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
                   },
                   "id": {
                     "default": null,

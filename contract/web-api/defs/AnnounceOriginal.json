@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The filter somebody made in the watcher's own screen that one lemonfiber keeps was made\nfrom.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The watcher's own id for it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Its name when it was taken over.",
+      "type": "string"
+    },
+    "was_on": {
+      "description": "Whether it was on when it was taken over, which undoing the take-over puts back.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "was_on"
+  ]
+}

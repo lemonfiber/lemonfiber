@@ -144,6 +144,7 @@ pub const TAKES_FORMS: &[&str] = &[
 /// one of them: it stops what it named, and its yes is the offer that named it — see
 /// [`TAKES_CONSENT`].
 pub const TAKES_AGREEMENT: &[&str] = &[
+    "announce-filter-save",
     "announce-filter-remove",
     "config-set",
     "forget",

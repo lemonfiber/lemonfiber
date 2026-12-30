@@ -1,6 +1,6 @@
 //! What the command line asks of the announce filters lemonfiber keeps.
 
-use clap::{Args, Subcommand};
+use clap::{Args, Subcommand, ValueEnum};
 
 /// What to do with the announce filters.
 #[derive(Debug, Subcommand)]
@@ -21,8 +21,9 @@ pub enum FilterCommand {
         #[command(flatten)]
         about: RawFilter,
     },
-    /// Change a filter, leaving what is not named as it is. One made in the announce
-    /// watcher's own screen becomes lemonfiber's own.
+    /// Change a filter, leaving what is not named as it is. Of one made in the announce
+    /// watcher's own screen a copy is made that is lemonfiber's own, and the original is
+    /// switched off and stays there; without `--confirm` it only says so.
     Edit {
         /// The filter, by its name.
         name: String,
@@ -32,6 +33,12 @@ pub enum FilterCommand {
         /// The destination it delivers to, as `lemonfiber announce show` lists it.
         #[arg(long)]
         destination: Option<String>,
+        /// Take a condition away; name one or more.
+        #[arg(long, value_name = "CONDITION")]
+        clear: Vec<RawCondition>,
+        /// Go ahead with a copy of one made in the announce watcher's own screen.
+        #[arg(long)]
+        confirm: bool,
         /// Everything else about it.
         #[command(flatten)]
         about: RawFilter,
@@ -54,6 +61,37 @@ pub enum FilterCommand {
         #[arg(long)]
         confirm: bool,
     },
+}
+
+/// A condition of a filter, as it is named to take it away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RawCondition {
+    /// The words its name holds.
+    Word,
+    /// The words its name does not hold.
+    Without,
+    /// The titles.
+    Title,
+    /// The years.
+    Year,
+    /// The resolutions.
+    Resolution,
+    /// The sources.
+    Source,
+    /// The codecs.
+    Codec,
+    /// The release groups.
+    Group,
+    /// The release groups it is not from.
+    WithoutGroup,
+    /// The categories.
+    Category,
+    /// The least it holds.
+    Smallest,
+    /// The most it holds.
+    Largest,
+    /// Freeleech alone.
+    Freeleech,
 }
 
 /// What a filter is held to, each part left out where it is not named.

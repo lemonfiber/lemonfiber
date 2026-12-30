@@ -163,6 +163,7 @@ fn putting_an_announce_filter_back_is_recorded_the_other_way_round() {
         id: "a".to_owned(),
         previous,
         current,
+        revision: None,
     };
     assert_eq!(
         inverted(&filtered(None, rule())),

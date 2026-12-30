@@ -213,25 +213,49 @@ fn replay(replayed: &Replayed) -> String {
 /// What a change to a filter came to, in words, as what it would come to where it was
 /// `rehearsed`.
 fn changed(filtered: &AnnounceFiltered, rehearsed: bool) -> String {
+    let waiting = |handed_over: bool| {
+        if handed_over || rehearsed {
+            ""
+        } else {
+            " The announce watcher does not have the change yet."
+        }
+    };
+    let everything = |takes_everything: bool| {
+        if takes_everything {
+            " It takes everything its trackers announce."
+        } else {
+            ""
+        }
+    };
     match filtered {
         AnnounceFiltered::Kept {
-            takes_everything, ..
-        } => {
-            let kept = if rehearsed {
-                "The filter would be kept."
-            } else {
-                "The filter is kept."
-            };
-            if *takes_everything {
-                format!("{kept} It takes everything its trackers announce.")
-            } else {
-                kept.to_owned()
-            }
-        }
-        AnnounceFiltered::Removed { name, .. } if rehearsed => {
-            format!("The filter {name} would be removed.")
-        }
-        AnnounceFiltered::Removed { name, .. } => format!("The filter {name} is removed."),
+            takes_everything,
+            handed_over,
+            ..
+        } => format!(
+            "The filter {} kept.{}{}",
+            if rehearsed { "would be" } else { "is" },
+            everything(*takes_everything),
+            waiting(*handed_over)
+        ),
+        AnnounceFiltered::TakesOver {
+            original,
+            left_behind,
+            takes_everything,
+        } => format!(
+            "The filter {} was made in the announce watcher's own screen. lemonfiber would make \
+             a copy that is its own, and switch the original off; it stays in that screen as it \
+             is. {left_behind} of its settings do not come along.{} Add --confirm to go ahead.",
+            original.name,
+            everything(*takes_everything)
+        ),
+        AnnounceFiltered::Removed {
+            name, handed_over, ..
+        } => format!(
+            "The filter {name} {} removed.{}",
+            if rehearsed { "would be" } else { "is" },
+            waiting(*handed_over)
+        ),
         AnnounceFiltered::Unconfirmed { name, .. } => {
             format!("The filter {name} is kept. Add --confirm to remove it.")
         }

@@ -64,6 +64,9 @@ fn every_action_the_table_names_accepts_the_agreement_it_names_them_for() {
                 .then(|| "ana".to_owned()),
             id: (*action == "announce-filter-remove").then(|| "a-filter".to_owned()),
             revision: (*action == "announce-filter-remove").then(|| "7".to_owned()),
+            announce_filter: (*action == "announce-filter-save")
+                .then(|| Arguments::naming_everything().announce_filter)
+                .flatten(),
             tier: (*action == "uninstall").then(|| "services".to_owned()),
             ..Arguments::default()
         };

@@ -302,6 +302,7 @@ impl Change {
                 id,
                 previous,
                 current,
+                ..
             } => Action::refilter(id, previous.as_deref(), current.as_deref()),
             Kind::Granted {
                 plugin,

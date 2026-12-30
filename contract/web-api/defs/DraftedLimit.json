@@ -7,7 +7,7 @@
       "description": "The most grabs, a whole number from 1.",
       "type": "integer",
       "format": "uint32",
-      "minimum": 0
+      "minimum": 1
     },
     "per": {
       "description": "What they are counted over: `hour`, `day` or `week`.",

@@ -86,6 +86,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
                 (None, Some(_)) => return Err(missing("id")),
                 (Some(_), None) => return Err(missing("revision")),
             },
+            confirm: given.confirm,
         }),
         "announce-filter-switch" => filtering(FilterAction::Switch {
             which: Which::Id(given.id.ok_or_else(|| missing("id"))?),

@@ -569,6 +569,8 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
             id: "9f86d081884c7d65".to_owned(),
             revision: Some("3".to_owned()),
             takes_everything: false,
+            original: None,
+            handed_over: true,
         }),
         rehearsed: false,
     }

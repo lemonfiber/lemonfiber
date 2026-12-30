@@ -48,9 +48,9 @@ use letting_in::{
 
 mod automating;
 use automating::{
-    carries_announce_filter, carries_enabled, carries_filter, carries_hidden, carries_revision,
-    carries_tracker, give_announce_filter, give_enabled, give_filter, give_hidden, give_revision,
-    give_tracker, removes_filter, replays_line,
+    agrees_to_filter, carries_announce_filter, carries_enabled, carries_filter, carries_hidden,
+    carries_revision, carries_tracker, give_announce_filter, give_enabled, give_filter,
+    give_hidden, give_revision, give_tracker, replays_line,
 };
 
 mod running;
@@ -178,7 +178,7 @@ fn carries_agreement(command: &Command) -> bool {
                 ..
             })
     ) || carries_a_yes(command)
-        || removes_filter(command)
+        || agrees_to_filter(command)
         || matches!(command, Command::Uninstall(asked) if asked.confirm)
         || matches!(command, Command::Update(asked) if asked.confirm)
 }

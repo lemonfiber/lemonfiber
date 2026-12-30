@@ -9,12 +9,12 @@ codes! {
         remedy: "Ask again with the whole announce line, as the channel delivered it.",
         household: fault,
     }
-    /// Raised where a request names a filter the announce watcher does not hold.
+    /// Raised where a request names a filter that is not there.
     NO_SUCH_FILTER = "ANNOUNCE-2" {
         severity: Error,
         status: 404,
         since: "0.20.0",
-        meaning: "The announce watcher has no such filter, so nothing was done with it.",
+        meaning: "There is no such filter, so nothing was done with it.",
         remedy: "Name one of the filters lemonfiber announce show lists, or run \
             lemonfiber announce reload if it was added since.",
         household: fault,
@@ -91,13 +91,13 @@ codes! {
         remedy: "Start the announce watcher, or wait until it answers, and save it again.",
         household: fault,
     }
-    /// Raised where a filter lemonfiber did not make holds settings lemonfiber has no field for.
-    SET_IN_WATCHER = "ANNOUNCE-11" {
+    /// Raised where a filter made in the announce watcher's own screen is taken over twice.
+    ALREADY_TAKEN_OVER = "ANNOUNCE-11" {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "This filter was made in the announce watcher's own screen and holds settings lemonfiber cannot keep, so taking it over would lose them, and nothing was changed.",
-        remedy: "Set its limit in the announce watcher's own screen, or make a new filter in lemonfiber.",
+        meaning: "A filter lemonfiber keeps was made from this one already, and a second would grab the same releases twice, so nothing was changed.",
+        remedy: "Change the filter lemonfiber made from it instead.",
         household: fault,
     }
     /// Raised where a filter lemonfiber did not make is switched or removed.
@@ -106,7 +106,7 @@ codes! {
         status: 409,
         since: "0.20.0",
         meaning: "This filter was made in the announce watcher's own screen, so it is not lemonfiber's to switch or remove, and nothing was changed.",
-        remedy: "Save it in lemonfiber with a limit to make it lemonfiber's own, or change it in the announce watcher's own screen.",
+        remedy: "Save it in lemonfiber with a limit to make a copy that is lemonfiber's own, or change it in the announce watcher's own screen.",
         household: fault,
     }
     /// Raised where this machine will not supply the randomness a new filter's id is made of.

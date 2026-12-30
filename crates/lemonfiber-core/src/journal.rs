@@ -325,6 +325,10 @@ pub enum Kind {
         previous: Option<Box<crate::ports::service::AnnounceRule>>,
         /// What is kept now, or nothing where it was removed.
         current: Option<Box<crate::ports::service::AnnounceRule>>,
+        /// The revision the change left it at, which tells two changes of one moment apart;
+        /// none on the record of a reversal.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revision: Option<String>,
     },
     /// A credential of another service was granted to a third-party plugin, or a grant
     /// it held was ended, recorded by the setting the credential is held under.

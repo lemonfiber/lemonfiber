@@ -3,6 +3,7 @@ use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 
 mod cleaned;
+mod in_turn;
 
 fn set(operation: &str, key: &str, previous: Option<&str>, current: &str) -> Change {
     Change {
@@ -766,29 +767,4 @@ fn an_ask_goes_back_whole_only_where_the_house_held_none_of_it_before() {
         .is_some_and(|refusal| refusal
             .because
             .contains("the ask music-1 was for the rest of what the house held in part")));
-}
-
-#[test]
-fn a_change_to_an_announce_filter_goes_back_whole_until_a_later_one_to_the_same_filter() {
-    let filtered = |id: &str| Change {
-        at: Instant::from_seconds(1),
-        operation: "announce filters".to_owned(),
-        target: "films".to_owned(),
-        kind: Kind::Filtered {
-            id: id.to_owned(),
-            previous: None,
-            current: None,
-        },
-    };
-    let none = |_: &str| None;
-    let change = filtered("a");
-    assert_eq!(
-        standing(&change, &[filtered("b")], &none, &none).reversal,
-        Reversal::Whole
-    );
-    let refused = standing(&change, &[filtered("a")], &none, &none);
-    assert_eq!(refused.reversal, Reversal::None);
-    assert!(refused.refusal.is_some_and(|why| why
-        .because
-        .contains("a later change to the announce filter films")));
 }

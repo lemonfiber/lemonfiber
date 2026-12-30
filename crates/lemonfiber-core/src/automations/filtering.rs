@@ -8,26 +8,22 @@
 mod checking;
 mod command;
 mod store;
+mod undoing;
 
 use crate::app::Ctx;
 use crate::error::codes::announce;
 use crate::error::Problem;
 use crate::journal::{Change, Kind};
-use crate::ports::service::{AnnounceChoices, AnnounceRule, AnnounceWants};
+use crate::ports::service::{AnnounceChoices, AnnounceOriginal, AnnounceRule, AnnounceWants};
 
 pub(crate) use command::commanded;
-pub use command::{FilterAction, FilterChange, Wanting, Which};
+pub use command::{Condition, FilterAction, FilterChange, Wanting, Which};
 pub(crate) use store::refiltered;
 use store::Filters;
+pub(crate) use undoing::unfilterable;
 
 /// The operation the journal names a change to a filter by.
 pub(crate) const OPERATION: &str = "announce filters";
-
-/// The automation, as a refusal names it.
-const AUTOMATION: &str = "the announce watcher";
-
-/// What recording a change is called where it could not be.
-const CHANGING: &str = "The change to the announce filter";
 
 /// The bytes of randomness a filter's id is made from.
 const ID_BYTES: usize = 16;
@@ -39,7 +35,7 @@ const ID_BYTES: usize = 16;
 #[serde(deny_unknown_fields)]
 pub struct DraftedLimit {
     /// The most grabs, a whole number from 1.
-    #[schemars(with = "u32")]
+    #[schemars(with = "u32", range(min = 1))]
     pub grabs: serde_json::Number,
     /// What they are counted over: `hour`, `day` or `week`.
     pub per: String,
@@ -104,43 +100,43 @@ pub(crate) struct Named {
     pub(crate) revision: Option<String>,
 }
 
-/// What was kept of a filter before a change, and what is kept after it.
-type Moved = (Option<AnnounceRule>, Option<AnnounceRule>);
-
 /// What becomes of one filter, decided over those kept: what it is from now on, or nothing
 /// where it is removed.
 type Deciding<'a> = dyn FnMut(&Filters) -> Result<Option<AnnounceRule>, Box<Problem>> + 'a;
 
+/// The revision a switched filter is at, and the filter it was made from.
+type Switched = (Option<String>, Option<AnnounceOriginal>);
+
 /// What saving a filter came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Saved {
-    /// The id it is kept under, or would be on a rehearsal.
-    pub(crate) id: String,
-    /// Whether it takes everything its trackers announce, wanting nothing of a release.
-    pub(crate) takes_everything: bool,
+    /// The filter, as it is kept or would be.
+    pub(crate) rule: AnnounceRule,
+    /// The revision it is kept at, or none where nothing was kept.
+    pub(crate) revision: Option<String>,
+    /// How many settings of the filter it was made from do not come along.
+    pub(crate) left_behind: usize,
 }
 
 /// Keep `drafted`, in place of `replaced` where one is named, checked against what the
-/// watcher `holds`; on a rehearsal, check it and keep nothing.
+/// watcher `holds`; where `rehearsed`, check it and keep nothing.
+///
+/// One somebody made in the watcher's own screen is not written over: the filter kept is a
+/// new one that names it as its original.
 ///
 /// # Errors
 ///
 /// Where the watcher could not be asked, the filter is refused, the one it replaces has
-/// changed or is gone, or it cannot be kept or journalled.
+/// changed, is gone or was taken over before, or it cannot be kept or journalled.
 pub(crate) fn saved(
     ctx: &Ctx,
     drafted: &DraftedFilter,
     replaced: Option<&Named>,
     holds: Option<&Holds>,
+    rehearsed: bool,
 ) -> Result<Saved, Box<Problem>> {
     let cap = checking::cap(drafted.limit.as_ref())?;
-    let holds = holds.ok_or_else(|| {
-        super::refused(
-            announce::WATCHER_UNANSWERED,
-            AUTOMATION,
-            "it did not say what it holds".to_owned(),
-        )
-    })?;
+    let holds = holds.ok_or_else(checking::unasked)?;
     checking::fields(drafted, &holds.choices)?;
     let foreign = replaced.and_then(|named| {
         holds
@@ -151,11 +147,12 @@ pub(crate) fn saved(
     if let (Some(named), Some(seen)) = (replaced, foreign) {
         checking::taken_over(named, seen)?;
     }
-    let id = match replaced.filter(|_| foreign.is_none()) {
+    let own = replaced.filter(|_| foreign.is_none());
+    let id = match own {
         Some(named) => named.id.clone(),
         None => minted(ctx)?,
     };
-    let rule = AnnounceRule {
+    let mut rule = AnnounceRule {
         id: id.clone(),
         name: drafted.name.trim().to_owned(),
         enabled: drafted.enabled,
@@ -164,14 +161,29 @@ pub(crate) fn saved(
         cap,
         wants: drafted.wants.clone(),
         priority: drafted.priority,
+        original: foreign.map(|seen| AnnounceOriginal {
+            id: seen.id.clone(),
+            name: seen.drafted.name.clone(),
+            was_on: seen.drafted.enabled,
+        }),
     };
-    let instead_of = foreign.map(|seen| seen.id.as_str());
-    changed(ctx, &id, &mut |filters| {
-        if let Some(named) = replaced.filter(|_| foreign.is_none()) {
-            checking::unchanged(filters, named)?;
+    let revision = changed(ctx, &id, rehearsed, &mut |filters| {
+        if let Some(named) = own {
+            rule.original = checking::unchanged(filters, named)?.original;
+        } else {
+            checking::room(filters)?;
         }
-        let own = replaced.filter(|_| foreign.is_none()).map(|_| id.as_str());
-        checking::name_free(&rule.name, own, filters, &holds.filters, instead_of)?;
+        if let Some(seen) = foreign {
+            checking::untaken(filters, &seen.id)?;
+        }
+        let original = rule.original.as_ref().map(|original| original.id.as_str());
+        checking::name_free(
+            &rule.name,
+            own.map(|named| named.id.as_str()),
+            filters,
+            &holds.filters,
+            original,
+        )?;
         if own.is_none() && filters.find(&id).is_some() {
             return Err(unnamed(
                 "the id this machine made for the filter is another's",
@@ -180,75 +192,99 @@ pub(crate) fn saved(
         Ok(Some(rule.clone()))
     })?;
     Ok(Saved {
-        takes_everything: rule.wants.takes_everything(),
-        id,
+        rule,
+        revision,
+        left_behind: foreign.map_or(0, |seen| seen.beyond),
     })
 }
 
-/// Switch the filter `named` on where `enabled`, and off otherwise.
+/// Switch the filter `named` on where `enabled`, and off otherwise, answering the revision
+/// it is at and the filter it was made from. One is switched on only where the watcher has
+/// what it names, and switched off whether or not the watcher answers.
 ///
 /// # Errors
 ///
-/// Where lemonfiber does not keep it, it changed since it was read, or the change cannot be
-/// kept or journalled.
+/// Where lemonfiber does not keep it, it changed since it was read, the watcher could not
+/// be asked for one switched on or lacks what it names, or the change cannot be kept or
+/// journalled.
 pub(crate) fn switched(
     ctx: &Ctx,
     named: &Named,
     enabled: bool,
     holds: Option<&Holds>,
-) -> Result<(), Box<Problem>> {
-    changed(ctx, &named.id, &mut |filters| {
+) -> Result<Switched, Box<Problem>> {
+    let mut original = None;
+    let revision = changed(ctx, &named.id, ctx.dry_run, &mut |filters| {
         let kept = checking::ours(filters, named, holds)?;
+        if enabled {
+            let holds = holds.ok_or_else(checking::unasked)?;
+            checking::fields(&command::drafted_of(&kept), &holds.choices)?;
+        }
+        original.clone_from(&kept.original);
         Ok(Some(AnnounceRule { enabled, ..kept }))
-    })
+    })?;
+    Ok((revision, original))
 }
 
-/// Remove the filter `named`.
+/// Remove the filter `named`; where `rehearsed`, only check that it would be.
 ///
 /// # Errors
 ///
-/// As [`switched`].
-pub(crate) fn removed(ctx: &Ctx, named: &Named, holds: Option<&Holds>) -> Result<(), Box<Problem>> {
-    changed(ctx, &named.id, &mut |filters| {
+/// Where lemonfiber does not keep it, it changed since it was read, or the change cannot be
+/// kept or journalled.
+pub(crate) fn removed(
+    ctx: &Ctx,
+    named: &Named,
+    holds: Option<&Holds>,
+    rehearsed: bool,
+) -> Result<(), Box<Problem>> {
+    changed(ctx, &named.id, rehearsed, &mut |filters| {
         checking::ours(filters, named, holds).map(|_| None)
     })
+    .map(drop)
 }
 
-/// Change what is kept of the filter `id` to what `decide` answers of those kept, and
-/// journal it; on a rehearsal, decide it and change nothing.
+/// Change what is kept of the filter `id` to what `decide` answers of those kept, journal
+/// it, and answer the revision it is at; where `rehearsed`, decide it and change nothing.
 ///
-/// Decided under the hold the change is written under, so two callers who read the same
-/// filter cannot both change it.
-fn changed(ctx: &Ctx, id: &str, decide: &mut Deciding) -> Result<(), Box<Problem>> {
-    if ctx.dry_run {
-        return decide(&store::kept(ctx)?).map(drop);
+/// Decided, kept, journalled and answered under one hold, so two callers who read the same
+/// filter cannot both change it, and neither is answered with what the other left.
+fn changed(
+    ctx: &Ctx,
+    id: &str,
+    rehearsed: bool,
+    decide: &mut Deciding,
+) -> Result<Option<String>, Box<Problem>> {
+    if rehearsed {
+        let filters = store::kept(ctx)?;
+        decide(&filters)?;
+        return Ok(filters.find(id).map(|kept| kept.revision.clone()));
     }
-    let mut came_to: Result<Option<Moved>, Box<Problem>> = Ok(None);
+    let mut revision = None;
     store::amended(ctx, &mut |filters| {
-        came_to = decide(filters).map(|current| {
-            let previous = filters.settle(id, current.clone());
-            (previous != current).then_some((previous, current))
-        });
+        let current = decide(filters)?;
+        let (previous, left) = filters.settle(id, current.clone());
+        revision.clone_from(&left);
+        Ok((previous != current).then(|| entry(ctx, id, previous, current, left)))
     })?;
-    match came_to? {
-        None => Ok(()),
-        Some((previous, current)) => journalled(ctx, id, previous, current),
-    }
+    Ok(revision)
 }
 
-/// Journal that the filter `id` went from `previous` to `current`.
-fn journalled(
+/// The journal's entry of the filter `id` going from `previous` to `current`, leaving it at
+/// `revision`.
+fn entry(
     ctx: &Ctx,
     id: &str,
     previous: Option<AnnounceRule>,
     current: Option<AnnounceRule>,
-) -> Result<(), Box<Problem>> {
+    revision: Option<String>,
+) -> Change {
     let target = current
         .as_ref()
         .or(previous.as_ref())
         .map_or(id, |rule| rule.name.as_str())
         .to_owned();
-    let change = Change {
+    Change {
         at: ctx.stamp(),
         operation: OPERATION.to_owned(),
         target,
@@ -256,13 +292,9 @@ fn journalled(
             id: id.to_owned(),
             previous: previous.map(Box::new),
             current: current.map(Box::new),
+            revision,
         },
-    };
-    crate::app::targets::layout(ctx)
-        .map_or(Err(crate::config::store::Failure::Nowhere), |paths| {
-            crate::app::recover::journalled(&paths.journal(), &[change])
-        })
-        .map_err(|failure| Box::new(crate::app::recover::unrecorded(CHANGING, &failure)))
+    }
 }
 
 /// An id no filter has had.
@@ -277,7 +309,11 @@ fn minted(ctx: &Ctx) -> Result<String, Box<Problem>> {
 
 /// The refusal of a filter no id of its own could be made for, saying `why`.
 fn unnamed(why: &str) -> Box<Problem> {
-    super::refused(announce::NO_FILTER_ID, AUTOMATION, why.to_owned())
+    super::refused(
+        announce::NO_FILTER_ID,
+        super::announcing::AUTOMATION,
+        why.to_owned(),
+    )
 }
 
 #[cfg(test)]

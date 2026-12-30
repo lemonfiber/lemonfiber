@@ -2,9 +2,7 @@
 //!
 //! A surface turns input into a [`Command`], hands it to [`dispatch`], and
 //! renders the [`Outcome`]. A keypress, a subcommand and an HTTP route all
-//! become the same value, so the three surfaces cannot grow behaviour that only
-//! one of them has — which is the drift that otherwise happens quietly, one
-//! convenience flag at a time.
+//! become the same value, so no surface grows behaviour the other two lack.
 //!
 //! Whether this is a rehearsal is a property of the [`Ctx`], not a second code
 //! path, so there is no parallel implementation to fall out of step.
@@ -114,9 +112,9 @@ pub mod watch;
 pub(crate) mod watcher;
 
 pub use crate::automations::{
-    history_deletions, AnnounceAction, Automating, CleanupAction, CrossSeedAction, DraftedFilter,
-    DraftedLimit, FilterAction, FilterChange, MetricsAction, PlaybackStatsAction, Wanting,
-    WatchedAction, Which,
+    history_deletions, AnnounceAction, Automating, CleanupAction, Condition, CrossSeedAction,
+    DraftedFilter, DraftedLimit, FilterAction, FilterChange, MetricsAction, PlaybackStatsAction,
+    Wanting, WatchedAction, Which,
 };
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, AskedWhere, Asking, BandwidthAsked, Chosen, Command,

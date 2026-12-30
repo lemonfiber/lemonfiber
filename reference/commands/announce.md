@@ -151,7 +151,7 @@ Usage: lemonfiber announce filter [OPTIONS] <COMMAND>
 Commands:
   show    Show each filter, with its limit and what it grabbed inside it
   add     Make a filter. It needs a limit on what it downloads
-  edit    Change a filter, leaving what is not named as it is. One made in the announce watcher's own screen becomes lemonfiber's own
+  edit    Change a filter, leaving what is not named as it is. Of one made in the announce watcher's own screen a copy is made that is lemonfiber's own, and the original is switched off and stays there; without `--confirm` it only says so
   on      Switch a filter on
   off     Switch a filter off, keeping it
   remove  Remove a filter; without `--confirm` it says which and removes nothing
@@ -303,7 +303,7 @@ Options:
 ## `lemonfiber announce filter edit`
 
 ```text
-Change a filter, leaving what is not named as it is. One made in the announce watcher's own screen becomes lemonfiber's own
+Change a filter, leaving what is not named as it is. Of one made in the announce watcher's own screen a copy is made that is lemonfiber's own, and the original is switched off and stays there; without `--confirm` it only says so
 
 Usage: lemonfiber announce filter edit [OPTIONS] <NAME>
 
@@ -324,26 +324,47 @@ Options:
       --dry-run
           Say what would happen, and change nothing
 
+      --clear <CONDITION>
+          Take a condition away; name one or more
+
+          Possible values:
+          - word:          The words its name holds
+          - without:       The words its name does not hold
+          - title:         The titles
+          - year:          The years
+          - resolution:    The resolutions
+          - source:        The sources
+          - codec:         The codecs
+          - group:         The release groups
+          - without-group: The release groups it is not from
+          - category:      The categories
+          - smallest:      The least it holds
+          - largest:       The most it holds
+          - freeleech:     Freeleech alone
+
       --force
           Take the stack from a run that claimed it and did not give it back
 
-      --limit <NUMBER/hour|day|week>
-          The most it downloads in an hour, a day or a week, such as `5/day`
+      --confirm
+          Go ahead with a copy of one made in the announce watcher's own screen
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
 
-      --tracker <TRACKER>
-          A tracker it is held against; name one or more
-
       --config-dir <PATH>
           Keep lemonfiber's own configuration under a directory of your own
 
-      --word <WORD>
-          A word the release's name holds; any one of those named
+      --limit <NUMBER/hour|day|week>
+          The most it downloads in an hour, a day or a week, such as `5/day`
 
       --data-dir <PATH>
           Keep lemonfiber's own data under a directory of your own
+
+      --tracker <TRACKER>
+          A tracker it is held against; name one or more
+
+      --word <WORD>
+          A word the release's name holds; any one of those named
 
       --without <WORD>
           A word the release's name does not hold
@@ -387,7 +408,7 @@ Options:
           The order it is asked in, the highest first
 
   -h, --help
-          Print help
+          Print help (see a summary with '-h')
 ```
 
 ## `lemonfiber announce filter on`

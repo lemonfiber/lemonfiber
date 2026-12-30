@@ -70,11 +70,11 @@ pub(super) fn filter_named(command: &Command) -> Option<&str> {
     }
 }
 
-/// Whether the command removes a filter the removal of which was agreed to.
-pub(super) fn removes_filter(command: &Command) -> bool {
+/// Whether the command has the yes to removing a filter, or to taking one over.
+pub(super) fn agrees_to_filter(command: &Command) -> bool {
     matches!(
         filtering(command),
-        Some(FilterAction::Remove { confirm: true, .. })
+        Some(FilterAction::Remove { confirm: true, .. } | FilterAction::Save { confirm: true, .. })
     )
 }
 

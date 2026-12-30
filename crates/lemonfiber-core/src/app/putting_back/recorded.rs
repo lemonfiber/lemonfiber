@@ -157,10 +157,12 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             id,
             previous,
             current,
+            ..
         } => Some(Kind::Filtered {
             id: id.clone(),
             previous: current.clone(),
             current: previous.clone(),
+            revision: None,
         }),
         Kind::Set { .. }
         | Kind::Configured { .. }

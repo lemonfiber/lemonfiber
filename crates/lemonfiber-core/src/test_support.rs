@@ -554,5 +554,6 @@ pub(crate) fn an_announce_rule(name: &str) -> crate::ports::service::AnnounceRul
         },
         wants: crate::ports::service::AnnounceWants::default(),
         priority: 0,
+        original: None,
     }
 }

@@ -16,9 +16,63 @@ pub enum Which {
     Name(String),
 }
 
+/// A condition of a filter, as one is taken away by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Condition {
+    /// The words its name holds.
+    Words,
+    /// The words its name does not hold.
+    Without,
+    /// The titles.
+    Titles,
+    /// The years.
+    Years,
+    /// The resolutions.
+    Resolutions,
+    /// The sources.
+    Sources,
+    /// The codecs.
+    Codecs,
+    /// The release groups.
+    Groups,
+    /// The release groups it is not from.
+    WithoutGroups,
+    /// The fewest bytes.
+    Smallest,
+    /// The most bytes.
+    Largest,
+    /// The categories.
+    Categories,
+    /// Freeleech alone.
+    Freeleech,
+}
+
+impl Condition {
+    /// Take this condition out of `wants`.
+    fn cleared(self, wants: &mut AnnounceWants) {
+        match self {
+            Self::Words => wants.words.clear(),
+            Self::Without => wants.without.clear(),
+            Self::Titles => wants.titles.clear(),
+            Self::Years => wants.years.clear(),
+            Self::Resolutions => wants.resolutions.clear(),
+            Self::Sources => wants.sources.clear(),
+            Self::Codecs => wants.codecs.clear(),
+            Self::Groups => wants.groups.clear(),
+            Self::WithoutGroups => wants.without_groups.clear(),
+            Self::Smallest => wants.smallest = None,
+            Self::Largest => wants.largest = None,
+            Self::Categories => wants.categories.clear(),
+            Self::Freeleech => wants.freeleech = false,
+        }
+    }
+}
+
 /// What to change of what a filter wants, each part left as it is where it is not given.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Wanting {
+    /// The conditions to take away, before any is given.
+    pub cleared: Vec<Condition>,
     /// Words its name holds.
     pub words: Option<Vec<String>>,
     /// Words its name does not hold.
@@ -50,7 +104,10 @@ pub struct Wanting {
 impl Wanting {
     /// `wants` with every part this gives in place of its own.
     #[must_use]
-    pub fn made_to(self, wants: AnnounceWants) -> AnnounceWants {
+    pub fn made_to(self, mut wants: AnnounceWants) -> AnnounceWants {
+        for condition in &self.cleared {
+            condition.cleared(&mut wants);
+        }
         AnnounceWants {
             words: self.words.unwrap_or(wants.words),
             without: self.without.unwrap_or(wants.without),
@@ -110,6 +167,9 @@ pub enum FilterAction {
         drafted: Box<DraftedFilter>,
         /// The one it replaces, by its id and the revision it was read at.
         replaces: Option<(String, String)>,
+        /// Whether making a copy of one made in the watcher's own screen, and switching that
+        /// one off, was agreed to.
+        confirm: bool,
     },
     /// Change the parts given of one as it stands.
     Amend {
@@ -117,6 +177,8 @@ pub enum FilterAction {
         name: String,
         /// What to change.
         change: Box<FilterChange>,
+        /// As on a save.
+        confirm: bool,
     },
     /// Switch it on or off.
     Switch {
@@ -150,17 +212,24 @@ pub(crate) fn commanded(
     holds: Option<&Holds>,
 ) -> Result<AnnounceFiltered, Box<Problem>> {
     match action {
-        FilterAction::Save { drafted, replaces } => {
+        FilterAction::Save {
+            drafted,
+            replaces,
+            confirm,
+        } => {
             let named = replaces.map(|(id, revision)| Named {
                 id,
                 revision: Some(revision),
             });
-            saved(ctx, &drafted, named.as_ref(), holds)
+            saved(ctx, &drafted, named.as_ref(), holds, confirm)
         }
-        FilterAction::Amend { name, change } => {
-            let kept = store::kept(ctx)?;
-            let (named, drafted) = standing(&kept, holds, &Which::Name(name))?;
-            saved(ctx, &change.made_to(drafted), Some(&named), holds)
+        FilterAction::Amend {
+            name,
+            change,
+            confirm,
+        } => {
+            let (named, drafted) = standing(&store::kept(ctx)?, holds, &Which::Name(name))?;
+            saved(ctx, &change.made_to(drafted), Some(&named), holds, confirm)
         }
         FilterAction::Switch {
             which,
@@ -168,11 +237,13 @@ pub(crate) fn commanded(
             enabled,
         } => {
             let (named, drafted) = read_as(ctx, holds, &which, revision)?;
-            super::switched(ctx, &named, enabled, holds)?;
+            let (revision, original) = super::switched(ctx, &named, enabled, holds)?;
             Ok(AnnounceFiltered::Kept {
-                revision: revision_of(ctx, &named.id)?,
-                id: named.id,
+                revision,
                 takes_everything: drafted.wants.takes_everything(),
+                original,
+                id: named.id,
+                handed_over: false,
             })
         }
         FilterAction::Remove {
@@ -181,41 +252,52 @@ pub(crate) fn commanded(
             confirm,
         } => {
             let (named, drafted) = read_as(ctx, holds, &which, revision)?;
-            checking::ours(&store::kept(ctx)?, &named, holds)?;
-            if !confirm {
-                return Ok(AnnounceFiltered::Unconfirmed {
-                    id: named.id,
-                    name: drafted.name,
-                });
-            }
-            super::removed(ctx, &named, holds)?;
-            Ok(AnnounceFiltered::Removed {
-                id: named.id,
-                name: drafted.name,
+            super::removed(ctx, &named, holds, ctx.dry_run || !confirm)?;
+            let (id, name) = (named.id, drafted.name);
+            Ok(if confirm {
+                AnnounceFiltered::Removed {
+                    id,
+                    name,
+                    handed_over: false,
+                }
+            } else {
+                AnnounceFiltered::Unconfirmed { id, name }
             })
         }
     }
 }
 
-/// Keep `drafted` in place of `replaced`, and say what that came to.
+/// Keep `drafted` in place of `replaced`, and say what that came to: where it would take
+/// over a filter made in the watcher's own screen and that was not agreed to, what it would
+/// do, keeping nothing.
 fn saved(
     ctx: &Ctx,
     drafted: &DraftedFilter,
     replaced: Option<&Named>,
     holds: Option<&Holds>,
+    confirm: bool,
 ) -> Result<AnnounceFiltered, Box<Problem>> {
-    let saved = super::saved(ctx, drafted, replaced, holds)?;
-    Ok(AnnounceFiltered::Kept {
-        revision: revision_of(ctx, &saved.id)?,
-        id: saved.id,
-        takes_everything: saved.takes_everything,
+    let takes_over = replaced.zip(holds).is_some_and(|(named, holds)| {
+        let mut seen = holds.filters.iter();
+        seen.any(|seen| !seen.ours && seen.id == named.id)
+    });
+    let unagreed = takes_over && !confirm;
+    let saved = super::saved(ctx, drafted, replaced, holds, ctx.dry_run || unagreed)?;
+    let takes_everything = saved.rule.wants.takes_everything();
+    Ok(match saved.rule.original {
+        Some(original) if unagreed => AnnounceFiltered::TakesOver {
+            original,
+            left_behind: saved.left_behind,
+            takes_everything,
+        },
+        original => AnnounceFiltered::Kept {
+            id: saved.rule.id,
+            revision: saved.revision,
+            takes_everything,
+            original,
+            handed_over: false,
+        },
     })
-}
-
-/// The revision the filter `id` is kept at, or none where it is not, as on a rehearsal of
-/// a new one.
-fn revision_of(ctx: &Ctx, id: &str) -> Result<Option<String>, Box<Problem>> {
-    store::kept(ctx).map(|kept| kept.find(id).map(|one| one.revision.clone()))
 }
 
 /// The filter `which` names, read at `revision` where one is given.
@@ -231,7 +313,7 @@ fn read_as(
 }
 
 /// The filter `which` names as it stands, among those `kept` and those the watcher `holds`
-/// that lemonfiber did not make; refused where its name is more than one of those.
+/// that lemonfiber did not make; refused where its name is more than one of either.
 fn standing(
     kept: &Filters,
     holds: Option<&Holds>,
@@ -239,32 +321,47 @@ fn standing(
 ) -> Result<(Named, DraftedFilter), Box<Problem>> {
     let is = |id: &str, name: &str| match which {
         Which::Id(wanted) => wanted == id,
-        Which::Name(wanted) => wanted == name,
+        Which::Name(wanted) => checking::same(wanted, name),
     };
-    if let Some(one) = kept.iter().find(|one| is(&one.rule.id, &one.rule.name)) {
-        let named = Named {
-            id: one.rule.id.clone(),
-            revision: Some(one.revision.clone()),
-        };
-        return Ok((named, drafted_of(&one.rule)));
+    let ours = kept
+        .iter()
+        .filter(|one| is(&one.rule.id, &one.rule.name))
+        .map(|one| (&one.rule.id, &one.revision, drafted_of(&one.rule)));
+    if let Some(found) = only(ours)? {
+        return Ok(found);
     }
-    let mut theirs = holds
-        .into_iter()
-        .flat_map(|holds| &holds.filters)
-        .filter(|seen| !seen.ours && is(&seen.id, &seen.drafted.name));
-    let seen = theirs.next().ok_or_else(checking::gone)?;
-    if theirs.next().is_some() {
-        return Err(checking::ambiguous(&seen.drafted.name));
+    let theirs = holds
+        .ok_or_else(checking::unasked)?
+        .filters
+        .iter()
+        .filter(|seen| !seen.ours && is(&seen.id, &seen.drafted.name))
+        .map(|seen| (&seen.id, &seen.revision, seen.drafted.clone()));
+    only(theirs)?.ok_or_else(checking::gone)
+}
+
+/// The one of `found`, or none where there is none.
+///
+/// # Errors
+///
+/// Where there is more than one.
+fn only<'a>(
+    mut found: impl Iterator<Item = (&'a String, &'a String, DraftedFilter)>,
+) -> Result<Option<(Named, DraftedFilter)>, Box<Problem>> {
+    let Some((id, revision, drafted)) = found.next() else {
+        return Ok(None);
+    };
+    if found.next().is_some() {
+        return Err(checking::ambiguous(&drafted.name));
     }
     let named = Named {
-        id: seen.id.clone(),
-        revision: Some(seen.revision.clone()),
+        id: id.clone(),
+        revision: Some(revision.clone()),
     };
-    Ok((named, seen.drafted.clone()))
+    Ok(Some((named, drafted)))
 }
 
 /// `rule` as it would be given.
-fn drafted_of(rule: &AnnounceRule) -> DraftedFilter {
+pub(super) fn drafted_of(rule: &AnnounceRule) -> DraftedFilter {
     DraftedFilter {
         name: rule.name.clone(),
         enabled: rule.enabled,
@@ -272,7 +369,7 @@ fn drafted_of(rule: &AnnounceRule) -> DraftedFilter {
         destination: rule.destination.clone(),
         limit: Some(DraftedLimit {
             grabs: rule.cap.grabs.into(),
-            per: rule.cap.per.word().to_owned(),
+            per: checking::per_word(rule.cap.per),
         }),
         wants: rule.wants.clone(),
         priority: rule.priority,

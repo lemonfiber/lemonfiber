@@ -47,6 +47,7 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
                     priority: 0,
                 }),
                 replaces: None,
+                confirm: false,
             },
         ))),
         Command::Automations(Automating::Announce(AnnounceAction::Filter(

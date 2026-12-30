@@ -50,7 +50,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `ANNOUNCE-1` | `NO_LINE` | error | 1 | 400 | 0.20.0 | Raised where a replay named no announce line, or one longer than a line can be. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ANNOUNCE-2` | `NO_SUCH_FILTER` | error | 1 | 404 | 0.20.0 | Raised where a request names a filter the announce watcher does not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ANNOUNCE-2` | `NO_SUCH_FILTER` | error | 1 | 404 | 0.20.0 | Raised where a request names a filter that is not there. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-3` | `NO_FILTER_LIMIT` | error | 1 | 400 | 0.20.0 | Raised where a filter is saved or switched on without a limit on its grabs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-4` | `BAD_LIMIT` | error | 1 | 400 | 0.20.0 | Raised where a filter's limit is not a whole number from 1 per hour, day or week. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-5` | `BAD_FILTER` | error | 1 | 400 | 0.20.0 | Raised where a filter names something it cannot hold; the refusal names the field. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -59,7 +59,7 @@ that it is a fault of the stack.
 | `ANNOUNCE-8` | `NO_SUCH_DESTINATION` | error | 1 | 404 | 0.20.0 | Raised where a filter delivers to a destination the announce watcher was not handed. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-9` | `FILTER_CHANGED` | error | 1 | 409 | 0.20.0 | Raised where a filter changed since the caller read it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-10` | `WATCHER_UNANSWERED` | error | 1 | 503 | 0.20.0 | Raised where a filter is saved while the announce watcher cannot be asked what it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ANNOUNCE-11` | `SET_IN_WATCHER` | error | 1 | 409 | 0.20.0 | Raised where a filter lemonfiber did not make holds settings lemonfiber has no field for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ANNOUNCE-11` | `ALREADY_TAKEN_OVER` | error | 1 | 409 | 0.20.0 | Raised where a filter made in the announce watcher's own screen is taken over twice. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-12` | `NOT_OURS` | error | 1 | 409 | 0.20.0 | Raised where a filter lemonfiber did not make is switched or removed. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ANNOUNCE-13` | `NO_FILTER_ID` | error | 1 | 500 | 0.20.0 | Raised where this machine will not supply the randomness a new filter's id is made of. | A fault of the stack: not working right now, with whoever runs the house told. |
 

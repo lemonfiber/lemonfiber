@@ -18,27 +18,6 @@ pub enum CapPer {
     Week,
 }
 
-impl CapPer {
-    /// Every window a cap counts over.
-    pub const ALL: [Self; 3] = [Self::Hour, Self::Day, Self::Week];
-
-    /// The word it is written as.
-    #[must_use]
-    pub const fn word(self) -> &'static str {
-        match self {
-            Self::Hour => "hour",
-            Self::Day => "day",
-            Self::Week => "week",
-        }
-    }
-
-    /// The window `word` names, or none.
-    #[must_use]
-    pub fn named(word: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|per| per.word() == word)
-    }
-}
-
 /// The most grabs a filter makes inside its window.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -46,6 +25,7 @@ impl CapPer {
 #[serde(deny_unknown_fields)]
 pub struct RuleCap {
     /// The grabs, one or more.
+    #[schemars(range(min = 1))]
     pub grabs: u32,
     /// What they are counted over.
     pub per: CapPer,
@@ -87,11 +67,48 @@ pub struct AnnounceWants {
 }
 
 impl AnnounceWants {
-    /// Whether it wants nothing, and so takes every release announced.
+    /// The most characters one value of a list holds.
+    pub const LONGEST_VALUE: usize = 100;
+
+    /// The most values one list holds.
+    pub const MOST_VALUES: usize = 50;
+
+    /// Whether it holds a release to nothing, and so takes every release announced: a word
+    /// or a title that any text matches, and no bytes at least, hold it to nothing.
     #[must_use]
     pub fn takes_everything(&self) -> bool {
-        *self == Self::default()
+        let open = |values: &[String]| values.is_empty() || values.iter().any(|one| any_text(one));
+        let held = Self {
+            words: Vec::new(),
+            titles: Vec::new(),
+            smallest: self.smallest.filter(|bytes| *bytes > 0),
+            ..self.clone()
+        };
+        open(&self.words) && open(&self.titles) && held == Self::default()
     }
+}
+
+/// Whether `value` is matched by any text there is.
+fn any_text(value: &str) -> bool {
+    let value = value.trim();
+    value.contains('*')
+        && value.chars().all(|one| matches!(one, '*' | '?'))
+        && value.chars().filter(|one| *one == '?').count() <= 1
+}
+
+/// The filter somebody made in the watcher's own screen that one lemonfiber keeps was made
+/// from.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct AnnounceOriginal {
+    /// The watcher's own id for it.
+    pub id: String,
+    /// Its name when it was taken over.
+    pub name: String,
+    /// Whether it was on when it was taken over, which undoing the take-over puts back.
+    pub was_on: bool,
 }
 
 /// One filter lemonfiber keeps, whole.
@@ -116,6 +133,14 @@ pub struct AnnounceRule {
     pub wants: AnnounceWants,
     /// The order it is asked in, the highest first.
     pub priority: i32,
+    /// The filter it was made from, where it took one over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original: Option<AnnounceOriginal>,
+}
+
+impl AnnounceRule {
+    /// The most characters its name holds.
+    pub const LONGEST_NAME: usize = 100;
 }
 
 /// A destination a filter can deliver to.
