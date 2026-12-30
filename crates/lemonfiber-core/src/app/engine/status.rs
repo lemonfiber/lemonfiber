@@ -88,6 +88,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
             .collect(),
         services,
         scheduled,
+        left_running: super::lock::left_running(ctx).await,
         disturbs: crate::model::Disturbances::all(ctx.patience),
     })
 }

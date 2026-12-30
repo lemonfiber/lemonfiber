@@ -14,6 +14,10 @@ publish = false
 # The standard library, and beneath it on Unix the platform's own flags and the
 # directory-handle calls, and on Windows how the system numbers a file. Nothing of ours,
 # so every crate of the workspace may reach it.
+[dependencies]
+# Starting a program and waiting for it.
+tokio = { workspace = true }
+
 [target.'cfg(unix)'.dependencies]
 # The flags that refuse to open a file through a link or to wait on a pipe.
 libc = { workspace = true }
@@ -25,6 +29,11 @@ rustix = { workspace = true }
 winapi-util = { workspace = true }
 # The flags that open a file to ask only that, a link itself where asked.
 windows-sys = { workspace = true }
+# The job each program is started in; confined to `together/windows.rs`.
+process-wrap = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]
 workspace = true

@@ -87,6 +87,54 @@ pub enum Progress {
     Ended(Option<i32>),
 }
 
+/// A process that may still run after the program that started it was stopped.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct Survivor {
+    /// The number the platform gave it.
+    pub pid: u32,
+    /// When it started, in whole seconds since the epoch: with the number, which process it is.
+    pub started: u64,
+    /// What the platform calls it.
+    pub name: String,
+}
+
+impl std::fmt::Debug for Emitted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Emitted")
+    }
+}
+
+/// Hands over what a program emits as it emits it.
+#[async_trait]
+pub trait Emitting: Send {
+    /// The next thing it emitted, or nothing once its exit was handed over.
+    async fn next(&mut self) -> Option<Progress>;
+}
+
+/// What a running program emits, and the program itself: dropped before the program ended, it
+/// stops it and everything it started, and returns once that is done.
+pub struct Emitted(Box<dyn Emitting>);
+
+impl Emitted {
+    /// What `emitting` hands over.
+    #[must_use]
+    pub fn of(emitting: impl Emitting + 'static) -> Self {
+        Self(Box::new(emitting))
+    }
+
+    /// The next thing the program emitted, or nothing once its exit was handed over.
+    pub async fn recv(&mut self) -> Option<Progress> {
+        self.0.next().await
+    }
+}
+
+#[async_trait]
+impl Emitting for Receiver<Progress> {
+    async fn next(&mut self) -> Option<Progress> {
+        self.recv().await
+    }
+}
+
 /// Runs a program, either to completion or streaming its progress.
 #[async_trait]
 pub trait Runner: Send + Sync {
@@ -129,16 +177,41 @@ pub trait Runner: Send + Sync {
     ///
     /// Returns [`Failure`] when the program cannot be spawned at all. A non-zero
     /// exit arrives as a [`Progress::Ended`] on the stream, not an error here.
-    async fn stream(&self, argv: &[String]) -> Result<Receiver<Progress>, Failure> {
+    async fn stream(&self, argv: &[String]) -> Result<Emitted, Failure> {
         streamed(self, argv).await
+    }
+
+    /// Run `argv`, a program that hands something over to the operator and is never stopped:
+    /// neither it nor anything it starts ends with this one. One that still runs after a
+    /// moment is answered as having succeeded.
+    ///
+    /// The default runs `argv` as [`Self::run`] does.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run`].
+    async fn run_apart(&self, argv: &[String]) -> Result<Output, Failure> {
+        self.run(argv).await
+    }
+
+    /// Every process that may still run after a stop of this one's, as it stands now.
+    ///
+    /// The default names none, which is all a stand-in that starts no process can say.
+    async fn remaining(&self) -> Vec<Survivor> {
+        Vec::new()
+    }
+
+    /// Which of `these` still run: one whose number is now another process's does not.
+    ///
+    /// The default names none.
+    async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
+        let _ = these;
+        Vec::new()
     }
 }
 
 /// The default stream: run to completion, then replay what was buffered.
-async fn streamed<R: Runner + ?Sized>(
-    runner: &R,
-    argv: &[String],
-) -> Result<Receiver<Progress>, Failure> {
+async fn streamed<R: Runner + ?Sized>(runner: &R, argv: &[String]) -> Result<Emitted, Failure> {
     let output = runner.run(argv).await?;
     let (sender, receiver) = channel(64);
     tokio::spawn(async move {
@@ -147,7 +220,7 @@ async fn streamed<R: Runner + ?Sized>(
         }
         let _ = sender.send(Progress::Ended(output.status)).await;
     });
-    Ok(receiver)
+    Ok(Emitted::of(receiver))
 }
 
 #[cfg(test)]

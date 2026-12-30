@@ -70,6 +70,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.request-gate-record",
     "services.seasons",
     "services.seasons.",
+    "services.stopped-operation",
     "services.waiting",
     "services.way-in",
     "storage.hardlinks",

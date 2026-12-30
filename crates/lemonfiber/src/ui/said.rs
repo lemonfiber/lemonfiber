@@ -53,7 +53,7 @@ pub(crate) fn opener(host: HostOs, url: &str) -> Vec<String> {
 /// with an address to open themselves, and none of them is a reason for the
 /// command to have failed.
 pub(crate) async fn opening(runner: &dyn Runner, host: HostOs, url: &str) -> Browser {
-    let ran = runner.run(&opener(host, url)).await;
+    let ran = runner.run_apart(&opener(host, url)).await;
     if ran.is_ok_and(|output| output.succeeded()) {
         Browser::Opened
     } else {

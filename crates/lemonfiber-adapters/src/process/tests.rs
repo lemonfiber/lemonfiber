@@ -1,13 +1,13 @@
 use super::{Failure, Local, Progress, Runner};
 
-fn argv(parts: &[&str]) -> Vec<String> {
+pub(super) fn argv(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
 /// The shell itself. Git for Windows
 /// names a launcher `sh` as well, which keeps its own hold on the output of the shell it
 /// starts and leaves that shell running when it is stopped.
-async fn shell() -> String {
+pub(super) async fn shell() -> String {
     let asked = "command -v cygpath >/dev/null && cygpath -w /usr/bin/sh || echo sh";
     Local
         .run(&argv(&["sh", "-c", asked]))

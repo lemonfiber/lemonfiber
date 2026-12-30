@@ -93,7 +93,7 @@ pub(crate) fn reported(problem: &Problem, parsed: bool) -> Lines {
 fn on_the_command_line(problem: &Problem) -> Option<String> {
     let said = match problem.code {
         life::ALREADY_WORKING => {
-            "If you are sure that run is gone, `--force` takes the stack from it.".to_owned()
+            "If you are sure nothing of it still works on the stack, `--force` takes the stack from it.".to_owned()
         }
         handoff::NOBODY_NAMED => format!("For example: `{PRODUCT} household handoff ana`."),
         handoff::NOT_SET_UP => format!("`{PRODUCT} setup` makes and records it."),
