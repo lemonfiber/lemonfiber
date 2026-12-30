@@ -30,7 +30,7 @@ mod people;
 type Act = (&'static str, &'static str);
 
 /// The acts that read, and leave the server as it was.
-const READING: [Act; 30] = [
+const READING: [Act; 31] = [
     (source::CAPABILITY, "startup_completed"),
     (source::CAPABILITY, "household"),
     (source::CAPABILITY, "standing"),
@@ -40,6 +40,7 @@ const READING: [Act; 30] = [
     (source::CAPABILITY, "country"),
     (source::CAPABILITY, "sessions"),
     (source::CAPABILITY, "signs_devices_in"),
+    (source::CAPABILITY, "passwords_changed"),
     (serve::CAPABILITY, "title"),
     (serve::CAPABILITY, "part_way"),
     (serve::CAPABILITY, "picture"),
@@ -96,13 +97,16 @@ const ON_KEYS: [Act; 6] = [
 ];
 
 /// The acts on a person's account: each is held to the accounts lemonfiber made there.
-const ON_PEOPLE: [Act; 7] = [
+const ON_PEOPLE: [Act; 10] = [
     (source::CAPABILITY, "invite"),
     (source::CAPABILITY, "claim"),
     (source::CAPABILITY, "unclaim"),
     (source::CAPABILITY, "allow"),
     (source::CAPABILITY, "claimable"),
     (source::CAPABILITY, "suspend"),
+    (source::CAPABILITY, "reset"),
+    (source::CAPABILITY, "unhold"),
+    (source::CAPABILITY, "opens_without_password"),
     (source::CAPABILITY, "withdraw"),
 ];
 
