@@ -149,7 +149,7 @@ macro_rules! contract {
             ///
             /// # Errors
             ///
-            /// `unsupported` for an operation this major does not declare, and the refusal
+            /// `not-known` for an operation this major does not declare, and the refusal
             /// for a body that does not read as its request and for a failure the port
             /// answered.
             pub async fn dispatch<A>(
