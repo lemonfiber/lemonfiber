@@ -7,7 +7,6 @@ use lemonfiber_contract::capabilities::{identity::source, request::intake};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
-use crate::error::{Diagnose, Problem};
 use crate::model::{MemberRequests, RequestsLeft};
 use crate::plugin::Installed;
 use crate::ports::service::{HouseholdRequest, RequestStatus};
@@ -24,21 +23,14 @@ pub(super) struct Bearing {
 
 /// The request service's ask no media server it signs the household in through fills, among
 /// `wired`, where the household uses that request service.
-///
-/// # Errors
-///
-/// The [`Problem`] for a stack or a record of what is installed that cannot be read.
-pub(super) async fn unsigned(ctx: &Ctx, wired: &[Wired]) -> Result<Option<Unfilled>, Box<Problem>> {
-    let installed = crate::app::plugins::read(ctx)?;
-    let Some(parted) = signing_in::parted(installed.installed(), wired, None) else {
-        return Ok(None);
-    };
-    let manifest = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map_err(|err| Box::new(err.problem()))?;
-    let running = crate::app::engine::active(ctx, &manifest).await;
-    Ok(signing_in::in_use(installed.installed(), wired, &running).then_some(parted))
+pub(super) async fn unsigned(
+    ctx: &Ctx,
+    (manifest, installed): (&Manifest, &[Installed]),
+    wired: &[Wired],
+) -> Option<Unfilled> {
+    let parted = signing_in::parted(installed, wired, None)?;
+    let running = crate::app::engine::active(ctx, manifest).await;
+    signing_in::in_use(installed, wired, &running).then_some(parted)
 }
 
 /// What `substitution`, made over what `chosen` holds, means for the household. Where the
