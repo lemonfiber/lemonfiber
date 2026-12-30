@@ -359,9 +359,9 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     let alone = [bob.clone()];
     let among = staying.among(&alone);
     assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
-    let said = super::role_ended(&bob, "jellyfin", "the update was undone").because;
+    let said = super::role_ended(&bob, "jellyfin").because;
     assert!(
-        said.contains("a role taken from them since") && said.contains("lemonfiber reissue Bob"),
+        said.contains("a role taken from them since") && said.contains("in jellyfin itself"),
         "{said}"
     );
 }

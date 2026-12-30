@@ -116,7 +116,7 @@ impl Staying {
 
     /// Whether `member` of the older data administers the service there and is in the household
     /// without that role now.
-    fn ended_role(&self, member: &Member) -> bool {
+    pub(crate) fn ended_role(&self, member: &Member) -> bool {
         let mut now = self.now.iter().flatten();
         member.access.administrator
             && now.any(|one| one.id == member.id && !one.access.administrator)
@@ -159,18 +159,15 @@ impl Staying {
     }
 }
 
-/// What is said of `member`, whose role as administrator of `plugin` was taken from them before
-/// `came` brought the older data back, which holds it still, with the step that switches them
-/// on again.
-pub(crate) fn role_ended(member: &Member, plugin: &str, came: &str) -> Noted {
-    let name = &member.name;
+/// What is said of `member`, who administers `plugin` in the older data alone and lost that role
+/// again before anybody could reach it.
+pub(crate) fn role_ended(member: &Member, plugin: &str) -> Noted {
     Noted {
-        target: name.clone(),
+        target: member.name.clone(),
         because: format!(
-            "when {came}, their account in {plugin} came back as an administrator's, a role taken \
-             from them since. Switching the account off is what takes it again, so it is \
-             switched off and is a member's. Run lemonfiber reissue {name} to switch it on again \
-             with everything in it, and they choose a new password"
+            "their account administered {plugin} in the data that came back, a role taken from \
+             them since, so it was taken again. Where they are to have it all the same, give it \
+             in {plugin} itself"
         ),
     }
 }

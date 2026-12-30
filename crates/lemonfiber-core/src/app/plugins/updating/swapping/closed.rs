@@ -26,7 +26,7 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::Unsettled;
 use crate::plugin::Installed;
-use crate::ports::service::Member;
+use crate::ports::service::{Allowed, Member};
 use crate::stack::compose::Action;
 
 /// What each file a service is started from while only this machine may reach it ends with:
@@ -154,8 +154,9 @@ pub(in crate::app::plugins) async fn closing(
         target: was.plugin.clone(),
         because: format!(
             "accounts in {} are switched off, each named in the answer with what lets them in \
-             again: of whoever is not in the household now, and of whoever lost their password, \
-             chose their first one or stopped administering it since",
+             again: of whoever is not in the household now, and of whoever lost their password or \
+             chose their first one since. Whoever has stopped administering it since comes back \
+             as a member",
             was.plugin
         ),
     };
@@ -183,8 +184,8 @@ pub(super) async fn withdrawn(
             target: would.plugin.clone(),
             because: "it did not say who was in the household before the update was undone, so \
                       only whoever lemonfiber removed since, and whoever had no password when \
-                      its data was copied, is kept out of it, and somebody who has stopped \
-                      administering it since does so again"
+                      its data was copied, is kept out of it, and nobody who has stopped \
+                      administering it since could be told, so they do so again"
                 .to_owned(),
         });
     }
@@ -346,6 +347,7 @@ async fn removed(
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Lasting(why));
     }
+    let mut demoted = Vec::new();
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
@@ -354,18 +356,44 @@ async fn removed(
             }
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
+        if staying.ended_role(member) {
+            said.push(role_ended(member, &would.plugin));
+        }
         let member = &staying.without_ended_role(member);
         match out {
             Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
             Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
             Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
             Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
-            Out::Demoted => said.push(role_ended(member, &would.plugin, UNDONE)),
             Out::Off => said.extend(role_taken(member, &would.plugin)),
+            Out::Demoted => demoted.push(member.clone()),
             Out::Removed => {}
         }
     }
+    let_back_in(server.as_ref(), &demoted).await?;
     Ok(said)
+}
+
+/// Switch each of `demoted` on again as the member they are now, once `server` says that the role
+/// it was switched off for is gone.
+///
+/// # Errors
+///
+/// Naming who administers the service still, or could not be switched on.
+async fn let_back_in(server: &dyn source::Fills, demoted: &[Member]) -> Result<(), String> {
+    if demoted.is_empty() {
+        return Ok(());
+    }
+    let all = server.household().await.map_err(|why| why.to_string())?;
+    for one in demoted {
+        let is_member = |now: &Member| now.id == one.id && !now.access.administrator;
+        if !all.iter().any(is_member) {
+            return Err(format!("{} still administers it", one.name));
+        }
+        let on = server.claimable(&one.id, &Allowed::default()).await;
+        on.map_err(|why| format!("{}: {why}", one.name))?;
+    }
+    Ok(())
 }
 
 /// What is said of `plugin`, set up anew since the older data was copied, `noted` being whether
@@ -385,8 +413,8 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
         target: plugin.to_owned(),
         because: "it had been set up anew since the update and held none of the accounts that \
                   came back, so only whoever lemonfiber removed since, and whoever had no \
-                  password when its data was copied, is kept out of it, and somebody who has \
-                  stopped administering it since does so again"
+                  password when its data was copied, is kept out of it, and nobody who has \
+                  stopped administering it since could be told, so they do so again"
             .to_owned(),
     })
 }
