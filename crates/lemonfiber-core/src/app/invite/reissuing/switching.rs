@@ -8,9 +8,12 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
-use super::refusals::{again, of_keys, share_stays, still_on, switched_off, Here, Unswitched};
+use super::refusals::{
+    again, of_keys, share_stays, still_on, switched_off, Here, Unswitched, NOBODYS_KEYS,
+    SEVERAL_KEYS,
+};
 use super::{named, of_the_request_service};
-use crate::accesses::on_record;
+use crate::accesses::{on_record, OnRecord};
 use crate::app::invite::offering;
 use crate::app::Ctx;
 use crate::error::{codes, Problem, Remedy};
@@ -29,8 +32,13 @@ enum Whose<'s> {
     },
     /// Nobody's: the media server holds no account by that name.
     Nobodys,
-    /// The media server did not say who is in the household. Whoever had the name before may
-    /// have been renamed since, so what is on record of it names nobody.
+    /// The media server did not say who is in the household, and lemonfiber's own record holds
+    /// this account alone under that name, no more than its id and name. Its person may have been
+    /// renamed since, so the media server is asked nothing about it.
+    Remembered(Box<Member>),
+    /// The media server did not say, and the record holds more than one account under that name.
+    Several,
+    /// The media server did not say, and the record names nobody or cannot be read.
     Untold,
 }
 
@@ -63,7 +71,8 @@ impl Shutting<'_> {
         let whose = self.whose(ctx).await;
         let shut = match &whose {
             Whose::Nobodys => return why,
-            _ if self.rehearsed => return would(self.name, why),
+            Whose::Theirs { .. } if self.rehearsed => return would(self.name, why),
+            _ if self.rehearsed => return would_here(self.name, &whose, why),
             Whose::Theirs {
                 server,
                 account,
@@ -77,6 +86,10 @@ impl Shutting<'_> {
                 }
                 shut
             }
+            Whose::Remembered(account) => Err(Unswitched::Remembered {
+                ended: ended_here(ctx, account),
+            }),
+            Whose::Several => Err(Unswitched::Several),
             Whose::Untold => Err(Unswitched::Untold),
         };
         let keys = keys_of(ctx, &whose).await;
@@ -99,11 +112,14 @@ impl Shutting<'_> {
         why: Problem,
     ) -> Problem {
         let whose = self.whose(ctx).await;
-        let account = match &whose {
+        let theirs = match &whose {
             Whose::Nobodys => return why,
-            Whose::Theirs { account, .. } => Some(account),
-            Whose::Untold => None,
+            Whose::Theirs { .. } => true,
+            _ => false,
         };
+        if self.rehearsed && !theirs {
+            return would_here(self.name, &whose, why);
+        }
         if self.rehearsed {
             return why.or_try(
                 Remedy::new(format!(
@@ -116,23 +132,33 @@ impl Shutting<'_> {
                 .with_detail(again(self.name)),
             );
         }
-        let here = match account {
-            Some(account) => Here::of(out_of_lemonfiber(ctx, manifest, account).await),
-            None => Here::Untold,
+        let (here, taken_out) = match &whose {
+            Whose::Theirs { account, .. } => (
+                Here::of(out_of_lemonfiber(ctx, manifest, account).await),
+                account.taken_out,
+            ),
+            Whose::Remembered(account) => (
+                Here::Remembered {
+                    ended: ended_here(ctx, account),
+                },
+                TakenOut::NotKnown,
+            ),
+            Whose::Several => (Here::Several, TakenOut::NotKnown),
+            Whose::Nobodys | Whose::Untold => (Here::Untold, TakenOut::NotKnown),
         };
-        let taken_out = account.map_or(TakenOut::NotKnown, |account| account.taken_out);
         let keys = keys_of(ctx, &whose).await;
         let requests = everybody_out(ctx, manifest, keys).await;
         share_stays(self.name, (host, taken_out), (here, requests))
     }
 
-    /// Whose device it is, as the media server says now.
+    /// Whose device it is: as the media server says now, or by lemonfiber's own record where it
+    /// does not say.
     async fn whose(&self, ctx: &Ctx) -> Whose<'_> {
         let Some(server) = self.server else {
-            return Whose::Untold;
+            return remembered(ctx, self.name);
         };
         let Ok(household) = server.household().await else {
-            return Whose::Untold;
+            return remembered(ctx, self.name);
         };
         named(&household, self.name).map_or(Whose::Nobodys, |account| {
             let owed = on_record(ctx)
@@ -144,6 +170,27 @@ impl Shutting<'_> {
                 account: Box::new(account.clone()),
             }
         })
+    }
+}
+
+/// Whose device `name`'s is by lemonfiber's own record of accounts.
+fn remembered(ctx: &Ctx, name: &str) -> Whose<'static> {
+    let OnRecord::Read(held) = on_record(ctx) else {
+        return Whose::Untold;
+    };
+    let wanted = name.to_lowercase();
+    let mut theirs = held
+        .accounts
+        .into_iter()
+        .filter(|(_, access)| access.name.to_lowercase() == wanted);
+    match (theirs.next(), theirs.next()) {
+        (Some(_), Some(_)) => Whose::Several,
+        (Some((id, access)), None) => Whose::Remembered(Box::new(Member {
+            id,
+            name: access.name,
+            ..Member::default()
+        })),
+        (None, _) => Whose::Untold,
     }
 }
 
@@ -173,35 +220,37 @@ async fn switched(
 /// sessions were ended, in this process and in any other on this machine.
 async fn out_of_lemonfiber(ctx: &Ctx, manifest: &Manifest, account: &Member) -> bool {
     crate::screening::leaving(ctx, manifest, &account.id).await;
-    crate::screening::grants::forgotten(ctx, &account.id);
+    ended_here(ctx, account)
+}
+
+/// End what lemonfiber itself holds open for `account`, asking the media server nothing. Whether
+/// the sessions were ended, in this process and in any other on this machine.
+fn ended_here(ctx: &Ctx, account: &Member) -> bool {
+    crate::screening::ending(ctx, &account.id);
     let now = ctx.stamp();
     crate::accesses::noted(ctx, account, &mut |access| access.ended = Some(now)).is_ok()
 }
 
-/// Revoke every key made for whoever `whose` names, and what is said of that. Nothing where it
-/// names nobody. After their sessions ended, since an open one can make another key.
-async fn keys_of(ctx: &Ctx, whose: &Whose<'_>) -> Option<&'static str> {
-    let Whose::Theirs { account, .. } = whose else {
-        return None;
+/// Revoke every key made for whoever `whose` names, and what is said of that, or that none was.
+/// After their sessions ended, since an open one can make another key.
+async fn keys_of(ctx: &Ctx, whose: &Whose<'_>) -> &'static str {
+    let account = match whose {
+        Whose::Theirs { account, .. } | Whose::Remembered(account) => account,
+        Whose::Several => return SEVERAL_KEYS,
+        Whose::Nobodys | Whose::Untold => return NOBODYS_KEYS,
     };
     let revoked = crate::keys::run::revoked_for(ctx, &account.id).await;
-    Some(of_keys(revoked.is_ok()))
+    of_keys(revoked.is_ok())
 }
 
 /// Sign everybody out of the request service, where there is one, and what that came to, said
 /// after what was said of the `keys`.
-async fn everybody_out(
-    ctx: &Ctx,
-    manifest: &Manifest,
-    keys: Option<&'static str>,
-) -> Option<String> {
+async fn everybody_out(ctx: &Ctx, manifest: &Manifest, keys: &str) -> String {
     let requests = of_the_request_service(ctx, manifest, true).await;
-    let said: Vec<String> = keys
-        .map(str::to_owned)
-        .into_iter()
-        .chain(requests.map(|one| one.said))
-        .collect();
-    (!said.is_empty()).then(|| said.join(" "))
+    requests.map_or_else(
+        || keys.to_owned(),
+        |requests| format!("{keys} {}", requests.said),
+    )
 }
 
 /// End the sessions of every device the media server names for account `id`; whether it named
@@ -228,6 +277,33 @@ fn would(name: &str, why: Problem) -> Problem {
             "To keep the lost device out until then, run this now: it switches the account off, \
              or signs its devices out where it administers the media server",
         )
+        .with_detail(again(name)),
+    )
+}
+
+/// The same where the media server does not say who is in the household: agreeing ends no more
+/// than what lemonfiber's own record holds for `whose` alone, and what the request service holds.
+fn would_here(name: &str, whose: &Whose<'_>, why: Problem) -> Problem {
+    let here = match whose {
+        Whose::Remembered(_) => {
+            "it ends every session, live stream, grant and key that lemonfiber's own record holds \
+             under that name, and somebody renamed since may have to sign in again"
+        }
+        Whose::Several => {
+            "it ends nothing at lemonfiber, because more than one person is on record under that \
+             name"
+        }
+        _ => {
+            "it ends nothing at lemonfiber, because nobody can be found on record \
+              under that name"
+        }
+    };
+    why.or_try(
+        Remedy::new(format!(
+            "For the lost device, run this now. The media server does not say who is in the \
+             household, so {here}. It asks the request service to sign everybody out, so where it \
+             does the whole household signs in there again. It does nothing at the media server",
+        ))
         .with_detail(again(name)),
     )
 }

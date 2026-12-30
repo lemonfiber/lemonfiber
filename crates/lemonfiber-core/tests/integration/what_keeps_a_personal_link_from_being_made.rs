@@ -12,7 +12,7 @@ use lemonfiber_testing::guards::DECLINE;
 use lemonfiber_testing::media;
 use lemonfiber_testing::requests::REQUESTS;
 
-use crate::common::losing::Home;
+use crate::common::losing::{changing, Home};
 
 /// The code `refused` was refused with.
 fn code(refused: Result<Invitation, Box<Problem>>) -> String {
@@ -202,19 +202,6 @@ async fn an_account_by_the_name_of_one_cut_off_is_named_and_never_acted_on() {
     assert_eq!((times(&home, "withdraw"), times(&home, "suspend")), (0, 0));
 }
 
-/// Every operation of the media server's contracts that changes something: each that answers
-/// nothing, and the one that makes an account.
-fn changing() -> Vec<String> {
-    let nothing = serde_json::json!("null");
-    lemonfiber_contract::capabilities::all()
-        .into_iter()
-        .filter(|held| ["identity.source", "media.serve"].contains(&held.name))
-        .flat_map(|held| held.operations)
-        .filter(|one| one.name == "invite" || one.answered.get("type") == Some(&nothing))
-        .map(|one| one.path())
-        .collect()
-}
-
 /// Reading the household once an invitation would have run out asks the media server to change
 /// nothing about an account somebody made by hand under the name left in the note, whether or not
 /// anybody was ever in it.
@@ -249,14 +236,7 @@ async fn reading_the_household_changes_nothing_of_an_account_made_by_hand() {
 
         assert!(listed.is_ok(), "{listed:?}");
         assert!(times(&home, "household") > 0);
-        let asked: Vec<String> = home
-            .http
-            .requests()
-            .into_iter()
-            .map(|request| request.url)
-            .filter(|url| changing.iter().any(|path| url.ends_with(path)))
-            .collect();
-        assert!(asked.is_empty(), "{asked:?}");
+        assert!(home.changed().is_empty(), "{:?}", home.changed());
         assert!(!home.offered());
     }
 }

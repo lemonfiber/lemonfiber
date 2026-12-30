@@ -33,6 +33,156 @@ const SERVICE: &str = "seerr";
 /// Where an adapter says whether what it fronts answers.
 const READY: &str = "/lemonfiber/adapter/v1/ready";
 
+/// Every operation of the media server's contracts that changes something: each that answers
+/// nothing, and the one that makes an account.
+pub fn changing() -> Vec<String> {
+    let nothing = serde_json::json!("null");
+    lemonfiber_contract::capabilities::all()
+        .into_iter()
+        .filter(|held| ["identity.source", "media.serve"].contains(&held.name))
+        .flat_map(|held| held.operations)
+        .filter(|one| one.name == "invite" || one.answered.get("type") == Some(&nothing))
+        .map(|one| one.path())
+        .collect()
+}
+
+/// How a household is made: its tag, what is answered first, and its members.
+type Making = fn(&str, Vec<(&'static str, Vec<Answer>)>, &[Member]) -> Home;
+
+/// What lemonfiber's own record can hold under ana's name, and what a lost device then comes to.
+struct ByRecord {
+    /// What it is called.
+    case: &'static str,
+    /// The record.
+    record: &'static str,
+    /// Whether one person alone is on it under that name, whose sessions end.
+    ends: bool,
+    /// Whether the keys can be revoked.
+    revoking: bool,
+    /// Said before it is agreed to.
+    promised: &'static str,
+    /// Said after.
+    told: [&'static str; 2],
+}
+
+/// Ana and bo on record.
+const BOTH: &str = r#"{"accounts":{"9":{"name":"Ana"},"7":{"name":"bo"}}}"#;
+
+/// One person on record, one whose keys cannot be revoked, nobody and two.
+const BY_RECORD: [ByRecord; 4] = [
+    ByRecord {
+        case: "one",
+        record: BOTH,
+        ends: true,
+        revoking: true,
+        promised: "somebody renamed since",
+        told: [
+            "holds under that name is signed out of lemonfiber",
+            "Every key made for them is revoked.",
+        ],
+    },
+    ByRecord {
+        case: "unrevoked",
+        record: BOTH,
+        ends: true,
+        revoking: false,
+        promised: "somebody renamed since",
+        told: [
+            "holds under that name is signed out of lemonfiber",
+            "a program that holds one still gets in",
+        ],
+    },
+    ByRecord {
+        case: "nobody",
+        record: r#"{"accounts":{"7":{"name":"bo"}}}"#,
+        ends: false,
+        revoking: true,
+        promised: "nobody can be found on record",
+        told: ["could not be told", "a key made for them still works"],
+    },
+    ByRecord {
+        case: "two",
+        record: r#"{"accounts":{"9":{"name":"ana"},"4":{"name":"Ana"}}}"#,
+        ends: false,
+        revoking: true,
+        promised: "more than one person",
+        told: [
+            "more than one person",
+            "every key made for them still works",
+        ],
+    },
+];
+
+/// Lose a device of ana's in households made as `making` does, the media server not saying who is
+/// in them, for each thing lemonfiber's own record can hold under her name.
+///
+/// Each time the reset is refused with `code` and says what became of the sessions and the keys,
+/// what is agreed to is what was promised before, and the media server is asked to change nothing.
+/// Once it answers again, with ana renamed, what was ended opens nothing, and bo's stays open.
+pub async fn lost_by_record(tag: &str, making: Making, code: &str) {
+    for one in &BY_RECORD {
+        lost_as(&format!("{tag}-by-record-{}", one.case), making, code, one).await;
+    }
+}
+
+/// [`lost_by_record`], for `one` of them.
+async fn lost_as(tag: &str, making: Making, code: &str, one: &ByRecord) {
+    let standing = || (media::identity("standing"), vec![media::answered(&true)]);
+    let called = |name: &str| {
+        [
+            media::member("9", name, true),
+            media::member("7", "bo", true),
+        ]
+    };
+    let home = making(tag, vec![standing()], &called("ana"));
+    let (key, session) = (home.key("tv", "ana").await, home.session("9", 0).await);
+    let (his_key, his) = (home.key("den", "bo").await, home.session("7", 0).await);
+    for open in [&key, &session, &his_key, &his] {
+        assert!(home.admits(open).await, "{tag}");
+    }
+    home.recorded(one.record);
+    home.granting();
+    if !one.revoking {
+        home.keys_unreadable();
+    }
+    let silence = vec![
+        (media::identity("household"), vec![Answer::Silent]),
+        (requests::intake("end_sessions"), vec![media::taken()]),
+    ];
+    let home = home.answered_by(&making(&format!("{tag}-silent"), silence, &called("ana")));
+
+    let would = home.reset(true, false).await.err();
+    let last = would.and_then(|why| why.remedies.last().cloned());
+    let last = last.map(|remedy| (remedy.action, remedy.detail.unwrap_or_default()));
+    let (action, command) = last.unwrap_or_default();
+    for promised in [one.promised, "nothing at the media server"] {
+        assert!(action.contains(promised), "{tag}: {promised}: {action}");
+    }
+    assert_eq!(command, "lemonfiber reissue ana --lost --confirm", "{tag}");
+    assert!(home.grants("9") && !home.ended(), "{tag}");
+
+    let refused = home.reset(true, true).await.err();
+    let refused = refused.map(|why| (why.code.as_str().to_owned(), why.meaning));
+    let (refused, said) = refused.unwrap_or_default();
+
+    assert_eq!(refused, code, "{tag}");
+    for told in one.told {
+        assert!(said.contains(told), "{tag}: {told}: {said}");
+    }
+    assert!(home.changed().is_empty(), "{tag}: {:?}", home.changed());
+    assert!(home.ended(), "{tag}");
+    assert_eq!(home.grants("9"), !one.ends, "{tag}");
+    assert!(home.grants("7"), "{tag}");
+    let back = making(&format!("{tag}-back"), vec![standing()], &called("cy"));
+    let home = home.answered_by(&back);
+    assert_eq!(home.admits(&session).await, !one.ends, "{tag}");
+    assert!(home.admits(&his).await, "{tag}");
+    if one.revoking {
+        assert_eq!(home.admits(&key).await, !one.ends, "{tag}");
+        assert!(home.admits(&his_key).await, "{tag}");
+    }
+}
+
 /// A household of ana alone, with everything it asks and runs written down.
 pub struct Home {
     /// Where its settings are kept.
@@ -50,6 +200,11 @@ impl Home {
     /// before what every other operation answers.
     pub fn new(tag: &str, lifecycle: Lifecycle, first: Vec<(&'static str, Vec<Answer>)>) -> Self {
         Self::of(tag, lifecycle, first, &[media::member("9", "ana", true)])
+    }
+
+    /// A household of `members` whose request service runs.
+    pub fn running(tag: &str, first: Vec<(&'static str, Vec<Answer>)>, members: &[Member]) -> Self {
+        Self::of(tag, Lifecycle::Running, first, members)
     }
 
     /// The same with `members` in place of ana alone.
@@ -104,6 +259,38 @@ impl Home {
             http,
             runner,
         }
+    }
+
+    /// The same house, everything it asks answered as `other` is from now on.
+    pub fn answered_by(mut self, other: &Self) -> Self {
+        self.http = Arc::clone(&other.http);
+        self.ctx = self.ctx.with_http(Arc::clone(&other.http));
+        self
+    }
+
+    /// Where the media server was asked to change something, in order.
+    pub fn changed(&self) -> Vec<String> {
+        let changing = changing();
+        let asked = self.http.requests().into_iter().map(|request| request.url);
+        asked
+            .filter(|url| changing.iter().any(|path| url.ends_with(path)))
+            .collect()
+    }
+
+    /// Have ana and bo each hold a grant.
+    pub fn granting(&self) {
+        let grant = serde_json::json!({ "renewed": "2026-08-01", "signed_in_as": [] });
+        let held = serde_json::json!({ "9": grant, "7": grant }).to_string();
+        let written = std::fs::write(self.env.with_file_name("grants.json"), held);
+        assert!(written.is_ok(), "{written:?}");
+    }
+
+    /// Whether `member` still holds a grant.
+    pub fn grants(&self, member: &str) -> bool {
+        std::fs::read_to_string(self.env.with_file_name("grants.json"))
+            .ok()
+            .and_then(|held| serde_json::from_str::<serde_json::Value>(&held).ok())
+            .is_some_and(|held| held.get(member).is_some())
     }
 
     /// The same house, `plugin`'s adapter declaring `spoken` in place of what it declares for

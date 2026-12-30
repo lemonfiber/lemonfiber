@@ -11,7 +11,7 @@ use lemonfiber_testing::guards::DECLINE;
 use lemonfiber_testing::requests::REQUESTS;
 use lemonfiber_testing::{media, requests};
 
-use crate::common::losing::Home;
+use crate::common::losing::{lost_by_record, Home};
 
 /// The code `refused` carries and every command its remedies name.
 fn told(refused: Result<Invitation, Box<Problem>>) -> (String, Vec<String>) {
@@ -188,36 +188,11 @@ async fn a_media_server_that_is_down_does_not_spare_the_request_service() {
     }
 }
 
-/// A media server that does not say who is in the household and takes the next call switches
-/// nobody off: the name on record may be somebody else's by now. That is said, with the command
-/// that tries again.
+/// Where the media server does not say who is in the household, what lemonfiber itself holds ends
+/// for the one person on record under the name, and the media server is asked to change nothing.
 #[tokio::test]
-async fn nobody_is_switched_off_by_a_name_on_record() {
-    let renamed = [
-        media::member("9", "bo", true),
-        media::member("7", "ana", true),
-    ];
-    let home = Home::of(
-        "lost-renamed",
-        Lifecycle::Running,
-        vec![
-            (media::identity("household"), vec![Answer::Silent]),
-            (media::identity("suspend"), vec![media::taken()]),
-            (media::identity("sessions"), vec![media::refusing()]),
-            (requests::intake("end_sessions"), vec![media::taken()]),
-        ],
-        &renamed,
-    );
-    home.recorded(r#"{"accounts":{"9":{"name":"ana"}}}"#);
-
-    let said = still_on(&home).await;
-
-    assert!(home.asked("suspend").is_empty());
-    assert!(home.asked("sessions").is_empty());
-    assert!(
-        said.contains("did not say who is in the household"),
-        "{said}"
-    );
+async fn a_name_on_record_ends_only_what_is_lemonfibers_own() {
+    lost_by_record("switched", Home::running, "REISSUE-8").await;
 }
 
 /// A request service that is down keeps the account from being switched off no more than any
