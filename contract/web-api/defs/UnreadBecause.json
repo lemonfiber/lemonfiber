@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a download client did not say what it is downloading.",
+  "oneOf": [
+    {
+      "description": "It was asked and did not answer.",
+      "type": "string",
+      "const": "silent"
+    },
+    {
+      "description": "It answered, and what it answered does not say what it is downloading.",
+      "type": "string",
+      "const": "refused"
+    },
+    {
+      "description": "Nothing here can ask it.",
+      "type": "string",
+      "const": "unasked"
+    }
+  ]
+}

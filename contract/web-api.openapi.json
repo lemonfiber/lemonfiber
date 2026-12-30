@@ -28300,6 +28300,10 @@
       "Unread": {
         "description": "A download client a stop would stop that did not say what it is downloading.",
         "properties": {
+          "because": {
+            "$ref": "#/components/schemas/UnreadBecause",
+            "description": "Why it did not say."
+          },
           "protocol": {
             "$ref": "#/components/schemas/DashboardProtocol",
             "description": "The kind of client it is."
@@ -28311,9 +28315,30 @@
         },
         "required": [
           "service",
-          "protocol"
+          "protocol",
+          "because"
         ],
         "type": "object"
+      },
+      "UnreadBecause": {
+        "description": "Why a download client did not say what it is downloading.",
+        "oneOf": [
+          {
+            "const": "silent",
+            "description": "It was asked and did not answer.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "It answered, and what it answered does not say what it is downloading.",
+            "type": "string"
+          },
+          {
+            "const": "unasked",
+            "description": "Nothing here can ask it.",
+            "type": "string"
+          }
+        ]
       },
       "Unready": {
         "description": "An action this machine is not set up for.",
