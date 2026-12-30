@@ -15,7 +15,6 @@ use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
-use crate::ports::service::Member;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
 
 mod older;
