@@ -1,7 +1,10 @@
 //! The media server a household moved away from holds no key of the decline service's any more.
 
 use super::*;
-use crate::test_support::{first_party, MEDIA_ADAPTER};
+use crate::test_support::{first_party, CONTRACTED_PORT, MEDIA_ADAPTER};
+
+/// The loopback port the adapter of the media server the household moved to is published on.
+const ELSEWHERE: u16 = 9090;
 
 /// What a seed says and revokes in a household that moved to another plugin's media server,
 /// which files the service's own key: the server it left is administered where `reached`, files
@@ -13,14 +16,22 @@ async fn moved_away(
     revoking: Answer,
 ) -> (Option<State>, Vec<String>) {
     let left = |operation| media::MOVED.at("media.serve", 1, operation);
+    let here = |operation| {
+        let served = crate::test_support::adapted::Adapted {
+            port: ELSEWHERE,
+            ..media::MOVED
+        };
+        served.at("media.serve", 1, operation)
+    };
     let http = Fake::by_path(vec![
         (left("filed_as"), media::answered(&filed)),
         (left("revoke"), revoking),
-        (media::serve("filed_as"), media::answered(&["kept"])),
+        (here("filed_as"), media::answered(&["kept"])),
     ]);
     let (mut ctx, at, _) = decline_ctx(name, reached, Some("kept"), http.clone());
     ctx.seams.engine = Arc::new(
-        crate::test_support::contracted_engine(&[MEDIA_ADAPTER])
+        Reporting::holding(&[MEDIA_ADAPTER], Lifecycle::Running, Health::Healthy)
+            .forwarding(&[(MEDIA_ADAPTER, "127.0.0.1", ELSEWHERE, CONTRACTED_PORT)])
             .over(Arc::clone(&ctx.seams.engine)),
     );
     ctx.seams.confined = crate::test_support::adapted::holding_keys(
