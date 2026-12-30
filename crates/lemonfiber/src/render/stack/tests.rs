@@ -152,6 +152,16 @@ fn a_start_says_what_the_guard_and_the_forwarded_port_came_to() {
     );
 }
 
+#[test]
+fn what_a_start_would_take_from_the_watcher_is_said_before_it_and_nothing_where_it_takes_none() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    assert_eq!(unwatching(&report).text(), "");
+    report.watched = Some("The outside watcher would lose its monitor of sonarr".to_owned());
+    assert!(unwatching(&report)
+        .text()
+        .contains("would lose its monitor of sonarr"));
+}
+
 /// Told before the bind fails, and told as a fact rather than a refusal.
 #[test]
 fn a_port_something_else_holds_is_named_on_both_sides_before_the_start() {

@@ -56,11 +56,8 @@ impl Named {
 }
 
 /// Every label of `lines` that is `differing` and every one of the `outgrown` sets, with the
-/// target's own where one line would hold none of them; none where there is nothing to name.
+/// target's own where one line would hold none of them.
 fn every(lines: &[&Labels], differing: &[&str], outgrown: &[Vec<String>]) -> Vec<String> {
-    if differing.is_empty() && outgrown.is_empty() {
-        return Vec::new();
-    }
     let mut labels: BTreeSet<&str> = differing.iter().copied().collect();
     labels.extend(outgrown.iter().flatten().map(String::as_str));
     if !held(lines, &labels.iter().copied().collect::<Vec<_>>()) {

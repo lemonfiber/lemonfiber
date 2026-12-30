@@ -12,7 +12,7 @@ use lemonfiber_fixtures::support::{Question, Reporting};
 const SEARCHING: &str = "sonarr";
 
 /// A service of the library's own, which the household is handed.
-const LIBRARY: &str = "navidrome";
+const LIBRARY: &str = "door";
 
 /// The tag of the monitor of the household's way in to `service`.
 fn entry(service: &str) -> String {
@@ -244,4 +244,83 @@ async fn what_a_start_took_away_is_said_after_it() {
         "{said:?}"
     );
     assert!(retired(&http).contains(&tag(SEARCHING)));
+}
+
+#[tokio::test]
+async fn what_a_start_kept_back_is_said_after_it() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-kept-back");
+    let http = holding(&monitored(&[tag(SEARCHING)]));
+    let ctx = installed(&project, http.clone());
+    crate::test_support::started_whole(&ctx, &["library"]);
+
+    let said = remonitored(&ctx.by_itself()).await;
+
+    assert!(
+        said.as_ref()
+            .is_some_and(|said| said.contains("not in the stack here: none was taken away")),
+        "{said:?}"
+    );
+    assert!(retired(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_start_whose_engine_lists_nothing_is_said_to_take_nothing_away() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-before-unlisted");
+    let mut ctx = installed(&project, holding("[]"));
+    let mut record = Kept::default();
+    record.made.insert(tag(SEARCHING), kept_as(&tag(SEARCHING)));
+    kept::keep(&ctx, &record);
+    ctx.seams.engine =
+        Arc::new(crate::test_support::contracted_engine(&[WATCHER]).refusing(&[Question::List]));
+
+    let said = unwatching(&ctx, &["library".to_owned()], &[]).await;
+
+    assert!(
+        said.as_ref()
+            .is_some_and(|said| said.contains("Docker could not say")),
+        "{said:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_stack_that_cannot_be_read_changes_no_monitor_and_is_said() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-stackless");
+    let (mut ctx, http) = machine(&project, &["library"]);
+    ctx.stack = crate::test_support::nowhere();
+
+    let wirings = all(&ctx, &project).await;
+
+    assert!(kept_back(&wirings).is_some_and(|why| !why.is_empty()));
+    assert!(provisioned(&http).is_empty() && retired(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_start_that_takes_nothing_away_says_nothing_of_the_watcher() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-before-same");
+    let ctx = installed(&project, holding(&monitored(&[entry(LIBRARY)])));
+
+    assert_eq!(unwatching(&ctx, &["library".to_owned()], &[]).await, None);
+}
+
+#[tokio::test]
+async fn a_monitor_the_watcher_will_not_remove_is_not_said_to_be_taken_away() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-not-removed");
+    let http = Fake::by_path(vec![
+        (MONITORS, Answer::reply(200, monitored(&[tag(SEARCHING)]))),
+        (PROVISION_ALL, one_a_call()),
+        (PROVISION, Answer::reply(200, PROVISIONED)),
+        (RETIRE, Answer::reply(503, "")),
+    ]);
+    let ctx = watching(&project, http);
+    crate::test_support::started_whole(&ctx, &["library"]);
+
+    let wirings = all(&ctx, &project).await;
+
+    assert!(resting(&wirings, &State::TakenBack).is_empty());
+    assert!(
+        wirings.iter().any(
+            |wiring| matches!(&wiring.state, State::Failed { detail } if detail.contains("sonarr"))
+        ),
+        "{wirings:?}"
+    );
 }

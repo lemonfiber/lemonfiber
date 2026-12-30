@@ -479,21 +479,6 @@ impl Fillers {
         (!self.leaves(one)).then_some((*one, None))
     }
 
-    /// Every service providing `capability` where several do and nobody has chosen between
-    /// them, so none fills it; none otherwise.
-    #[must_use]
-    pub(crate) fn contesting(&self, capability: &str) -> Vec<&Filler> {
-        let providing: Vec<&Filler> = self
-            .services()
-            .filter(|one| one.provides.iter().any(|provided| provided == capability))
-            .filter(|one| !self.passed_over(one))
-            .collect();
-        if providing.len() < 2 || self.filling(capability).is_some() {
-            return Vec::new();
-        }
-        providing
-    }
-
     /// Every service answering in this API, as its `native` declares, the stack's first.
     pub fn talking(&self, kind: ApiKind) -> impl Iterator<Item = &Filler> {
         self.services()
@@ -552,6 +537,7 @@ impl Fillers {
     }
 }
 
+mod contesting;
 mod made;
 mod naming;
 
