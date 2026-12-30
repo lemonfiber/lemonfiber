@@ -14,8 +14,12 @@
         "null"
       ]
     },
+    "follows": {
+      "description": "Whether those are the forms last started, which the guard follows, rather than ones it\nwas installed with.",
+      "type": "boolean"
+    },
     "forms": {
-      "description": "The forms the installed guard on the data location guards; none for every other\ncommand, and where the guard is not installed.",
+      "description": "The forms the installed guard on the data location guards now; none for every other\ncommand, and where the guard is not installed.",
       "type": [
         "array",
         "null"
@@ -78,6 +82,7 @@
     "guarantees",
     "command",
     "standing",
-    "takes_forms"
+    "takes_forms",
+    "follows"
   ]
 }

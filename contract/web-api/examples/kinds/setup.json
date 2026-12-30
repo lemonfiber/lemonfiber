@@ -1,12 +1,28 @@
 {
   "api_version": 1,
   "data": {
+    "background": [
+      {
+        "command": "lemonfiber hosting install boot",
+        "lacking": "After a restart, such as an overnight update or a power cut, Docker usually brings back what was running, where Docker starts by itself. But nothing tells you then that your data drive is missing or that a service stayed away, and a new VPN port is not passed on. Where Docker does not start by itself, nothing comes back, and no notification is sent, until you run lemonfiber up yourself.",
+        "name": "boot",
+        "standing": "not-hosted",
+        "wanted": false
+      },
+      {
+        "command": "lemonfiber hosting install watch",
+        "name": "watch",
+        "standing": "hosted",
+        "wanted": true
+      }
+    ],
     "data_root": "/srv/lemonfiber/media",
     "outcome": "applied",
     "protocols": {
       "torrent": true,
       "usenet": false
     },
+    "read_as_no": [],
     "service_user": null
   },
   "kind": "setup"

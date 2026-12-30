@@ -97,7 +97,12 @@ Options:
           What to be told about: `problems`, `completions`, or `everything`
 
       --autostart <BOOL>
-          Whether to start the stack when the machine boots
+          Whether to bring the stack back when this machine starts, which installs what does; a no where it is not given
+
+          [possible values: true, false]
+
+      --watch <BOOL>
+          Whether to keep watch in the background, which installs the guard; a no where it is not given
 
           [possible values: true, false]
 

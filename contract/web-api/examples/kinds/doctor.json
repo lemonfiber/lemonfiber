@@ -302,7 +302,7 @@
         },
         "title": "What nothing watches over in the background",
         "verdict": {
-          "note": "If your data drive goes, nothing stops the stack. Subtitles of titles you delete stay behind. This holds for as long as you do not run lemonfiber watch yourself. To have it kept running for you: lemonfiber hosting install watch <form>",
+          "note": "If your data drive goes, nothing stops the stack. Subtitles of titles you delete stay behind. This holds for as long as you do not run lemonfiber watch yourself. To have it kept running for you: lemonfiber hosting install watch",
           "outcome": "pass"
         }
       },

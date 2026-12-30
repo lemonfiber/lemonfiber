@@ -178,7 +178,7 @@
       ]
     },
     {
-      "description": "Whether to start on boot.",
+      "description": "Whether lemonfiber brings the stack back when this machine starts.",
       "type": "object",
       "properties": {
         "autostart": {
@@ -188,6 +188,19 @@
       "additionalProperties": false,
       "required": [
         "autostart"
+      ]
+    },
+    {
+      "description": "Whether lemonfiber keeps watch in the background.",
+      "type": "object",
+      "properties": {
+        "watch": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "watch"
       ]
     }
   ]
