@@ -64,9 +64,8 @@ pub(crate) async fn halting(
 }
 
 /// `first`, `before` holding what the engine held before the start, once everything it started has
-/// settled: each part that says now that nobody owns it
-/// closed to the household, each lemonfiber holds now opened to it, and how each it does not
-/// hold for certain stands then.
+/// settled: each part that says now that nobody owns it closed to the household, each lemonfiber
+/// holds now opened to it, and how each it does not hold for certain stands then.
 pub(crate) async fn answered(ctx: &Ctx, before: &Containers, mut first: FirstStart) -> FirstStart {
     let closed = Box::pin(owning::shut(ctx, &|part| before.installed(part))).await;
     let unopened = owning::unopened_now(ctx);
