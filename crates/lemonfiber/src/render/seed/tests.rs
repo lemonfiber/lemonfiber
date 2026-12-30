@@ -123,6 +123,23 @@ fn a_connection_left_off_says_so_and_why() {
 }
 
 #[test]
+fn a_claimed_part_that_does_not_run_is_said_and_leaves_nothing_to_wire() {
+    let report = seed_report(vec![wiring(
+        "NZBHydra2 claimed",
+        SeedState::NotRunning {
+            reason: "NZBHydra2 is not running, so who holds it was not asked".to_owned(),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("NZBHydra2 claimed   not running, and not asked")
+            && text.contains("who holds it was not asked")
+            && text.contains("Everything is wired."),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_connection_not_granted_names_the_credential_and_the_grant_that_cures_it() {
     let report = seed_report(vec![wiring(
         "q",

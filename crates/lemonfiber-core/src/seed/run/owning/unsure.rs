@@ -1,5 +1,5 @@
 //! How a part is said whose holder lemonfiber cannot be sure of: one its record says it
-//! holds that could not be checked, and one whose lapsed code could not be dropped.
+//! holds that does not run or could not be checked, and one whose lapsed code could not be dropped.
 
 use super::{connection, theirs, Claimable};
 use crate::ports::service::{Failure, Owner};
@@ -26,6 +26,19 @@ pub(super) fn unchecked(name: &str, wiring: Wiring) -> Wiring {
         connection(name),
         State::Failed {
             detail: format!("who holds {name} {UNCHECKED}, held by lemonfiber: {why}"),
+        },
+    )
+}
+
+/// The part `name`, which lemonfiber's record says it holds and which does not run.
+pub(super) fn stopped(name: &str) -> Wiring {
+    Wiring::settled(
+        connection(name),
+        State::NotRunning {
+            reason: format!(
+                "{name} is not running, so who holds it was not asked. lemonfiber's record says \
+                 lemonfiber does, and stays as it is"
+            ),
         },
     )
 }
