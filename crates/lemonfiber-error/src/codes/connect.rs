@@ -265,9 +265,9 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "Connecting makes the request service start over, and that was not agreed to. \
+        meaning: "This makes the request service start over, and that was not agreed to. \
             Nothing was changed.",
-        remedy: "Agree to it beside the offer, or keep the media server you have.",
+        remedy: "Agree to it beside the offer, or leave the media server as it is.",
         household: fault,
     }
     /// Said where a start over was agreed to and nothing starts over.

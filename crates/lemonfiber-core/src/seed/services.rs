@@ -6,7 +6,7 @@
 
 use super::{
     observe_or_skip, observe_or_untold, same_base_url, unreached, wire_one, AppSync, Application,
-    Journal, Naming, Requests, State, Wiring, ADMIN,
+    Journal, Naming, Requests, State, Wiring,
 };
 use crate::instant::Instant;
 use crate::ports::media::Kind;

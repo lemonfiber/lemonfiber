@@ -5,8 +5,9 @@
 //! until that server itself answers. Until then the record says that it is returning, which the
 //! next time the stack is wired finishes.
 
-use super::{recorded, started, starting_over, still, Candidate, Connected, DOING};
+use super::{recorded, started, starting_over, Candidate, Connected, DOING};
 use crate::app::credentials::pending::pending;
+use crate::app::targets::connected::still;
 use crate::app::targets::forget_secret;
 use crate::app::{record, targets, Ctx};
 use crate::config::paths::CONNECTED;
