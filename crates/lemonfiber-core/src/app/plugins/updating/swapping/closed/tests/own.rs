@@ -2,19 +2,10 @@
 
 use lemonfiber_fixtures::http::Fake;
 
-use super::{house, keeping_out};
+use super::{house, keeping_out, recorded};
 use crate::app::staying::Staying;
-use crate::app::Ctx;
 use crate::ports::service::{Member, Signed};
 use crate::test_support::media;
-
-/// `password` recorded as the one lemonfiber's own account at the media server has.
-fn recorded(ctx: &Ctx, password: &str) -> bool {
-    let manifest = ctx.stack.manifest().ok();
-    manifest
-        .and_then(|manifest| crate::app::targets::hosted(ctx, &manifest))
-        .is_some_and(|server| server.record_password(ctx, password).is_ok())
-}
 
 /// Where the older data does not open to lemonfiber's own account with the password held for
 /// it, that is said, and only where the service says so of a password lemonfiber holds.

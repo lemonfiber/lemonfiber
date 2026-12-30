@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD};
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{own_secured, Secured, Unsecured};
+use super::{kept, own_secured, Secured, Unsecured};
 use crate::app::targets::hosted;
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -102,7 +102,7 @@ async fn came(name: &str, holds: bool, signs: Vec<Answer>, replacing: Answer) ->
     let Some(own) = hosted(&ctx, &manifest) else {
         unreachable!("the machine hosts a media server")
     };
-    assert!(!holds || own.record_password(&ctx, HELD).is_ok());
+    assert!(!holds || kept(&ctx, &own, HELD).is_ok());
 
     let of = own_secured(&ctx, &manifest).await;
 
@@ -169,7 +169,7 @@ async fn an_account_no_password_is_held_for_is_given_a_new_one() {
 #[tokio::test]
 async fn what_stops_it_is_said_and_the_adapter_holds_the_password_again() {
     let done = || media::answered(&());
-    let refused = || Answer::reply(502, &format!("{{\"why\":\"{HELD} was not taken\"}}"));
+    let refused = || Answer::reply(502, format!("{{\"why\":\"{HELD} was not taken\"}}"));
     for (name, signs, replacing, said) in [
         (
             "own-neither",

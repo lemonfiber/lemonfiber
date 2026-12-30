@@ -418,6 +418,14 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
     assert_eq!(media::asked_about(&http.requests(), "suspend"), ["b8e4"]);
 }
 
+/// `password` recorded as the one lemonfiber's own account at the media server has.
+fn recorded(ctx: &Ctx, password: &str) -> bool {
+    let manifest = ctx.stack.manifest().ok();
+    manifest
+        .and_then(|manifest| crate::app::targets::hosted(ctx, &manifest))
+        .is_some_and(|server| server.record_password(ctx, password).is_ok())
+}
+
 /// A media server set up anew since tells nobody apart: nobody is switched off, whoever is
 /// noted is removed, and where a removal could not be noted the undo goes no further.
 #[tokio::test(start_paused = true)]
