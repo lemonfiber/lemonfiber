@@ -30,8 +30,12 @@
         "now": "nzbhydra2",
         "setting": "indexer.search=nzbhydra2",
         "starts": [],
+        "starts_called": [],
         "stops": [
           "prowlarr"
+        ],
+        "stops_called": [
+          "Prowlarr"
         ],
         "was": "prowlarr",
         "why": null

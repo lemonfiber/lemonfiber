@@ -55,8 +55,9 @@ async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_start
 
     let held = parked(&ctx, &manifest).await;
     let ids: Vec<String> = held.iter().map(|one| one.id.clone()).collect();
-    unparked(&ctx, &held).await;
+    let down = unparked(&ctx, &held).await;
 
+    assert!(down.is_empty(), "{down:?}");
     assert_eq!(ids, vec!["id-orphan".to_owned()]);
     assert_eq!(
         asked(&runner),
@@ -67,28 +68,80 @@ async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_start
     );
 }
 
+/// One stopped for the backup goes through the check every start does: started where its
+/// network is there, and left and said, never taken away, where that went meanwhile.
+#[tokio::test]
+async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_network_is_there() {
+    let network = "lemonfiber_old";
+    for (name, held, started) in [
+        ("there", &[("lemonfiber", "old")][..], true),
+        ("gone", &[][..], false),
+    ] {
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let mut ctx = machine(&runner);
+        let Ok(manifest) = crate::test_support::stack().manifest() else {
+            unreachable!("the carried stack has a manifest");
+        };
+        let networks = lemonfiber_fixtures::networked::Networked::holding(held);
+        networks.starting_on("id-orphan", network);
+        ctx.seams.networks = networks;
+        let parked = parked(&ctx, &manifest).await;
+        ctx.seams.engine = Arc::new(Reporting::holding(
+            &["orphan"],
+            Lifecycle::Exited,
+            Health::None,
+        ));
+
+        let down = unparked(&ctx, &parked).await;
+
+        let ran = asked(&runner);
+        let verbs: Vec<&str> = ran
+            .iter()
+            .filter_map(|argv| argv.first().map(String::as_str))
+            .collect();
+        let expected: &[&str] = if started {
+            &["stop", "start"]
+        } else {
+            &["stop"]
+        };
+        assert_eq!(verbs, expected, "{name}");
+        let named: Vec<(&str, bool)> = down
+            .iter()
+            .map(|one| {
+                (
+                    one.step.as_str(),
+                    one.why.contains("a network it was on is gone"),
+                )
+            })
+            .collect();
+        let orphan = (
+            "starting orphan again, which the stack no longer holds",
+            true,
+        );
+        let expected: &[(&str, bool)] = if started { &[] } else { &[orphan] };
+        assert_eq!(named, expected, "{name}");
+    }
+}
+
 /// One the engine would not stop is not held as stopped, so it is not started either, and
 /// one it would not start again is said.
 #[tokio::test]
 async fn a_container_the_engine_would_not_stop_or_start_again_is_told_apart() {
     let willing = Arc::new(Recording::answering(Ok(spoke(""))));
     let unwilling = Arc::new(Recording::answering(Ok(refused("no"))));
-    let heard = Arc::new(Heard::default());
-    let ctx = machine(&unwilling).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let ctx = machine(&unwilling);
     let Ok(manifest) = crate::test_support::stack().manifest() else {
         unreachable!("the carried stack has a manifest");
     };
 
     assert!(parked(&ctx, &manifest).await.is_empty());
     let held = parked(&machine(&willing), &manifest).await;
-    unparked(&ctx, &held).await;
+    let down = unparked(&ctx, &held).await;
     assert!(
-        heard
-            .said()
-            .iter()
-            .any(|line| line.contains("the container of orphan")),
-        "{:?}",
-        heard.said()
+        matches!(down.as_slice(), [one]
+            if one.step.contains("orphan")
+                && one.remedy.detail.as_deref().is_some_and(|run| run.ends_with("start id-orphan"))),
+        "{down:?}"
     );
 }
 
@@ -151,25 +204,61 @@ async fn a_refused_backup_names_what_does_not_run_again() {
 async fn a_container_the_stack_does_not_hold_stays_stopped_while_the_drive_is_gone() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let mut ctx = machine(&runner);
-    let heard = Arc::new(Heard::default());
-    ctx.narrator = Arc::clone(&heard) as Arc<dyn Narrator>;
     let Ok(manifest) = crate::test_support::stack().manifest() else {
         unreachable!("the carried stack has a manifest");
     };
     let held = parked(&ctx, &manifest).await;
     crate::test_support::drive_gone(&mut ctx);
 
-    unparked(&ctx, &held).await;
+    let down = unparked(&ctx, &held).await;
 
     assert!(
         !asked(&runner).iter().flatten().any(|word| word == "start"),
         "{:?}",
         asked(&runner)
     );
+    assert!(
+        matches!(down.as_slice(), [one]
+            if one.why.contains("is left stopped: ") && one.why.contains("/Volumes/media")),
+        "{down:?}"
+    );
+}
+
+/// A refused backup is the answer: the stack is started again, and what stayed down apart from
+/// it is said.
+#[tokio::test]
+async fn a_refused_backup_starts_the_stack_again_and_says_what_the_engine_would_not_start() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))).but("start", refused("no")));
+    let heard = Arc::new(Heard::default());
+    let mut ctx = machine(&runner)
+        .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>)
+        .with_patience(std::time::Duration::ZERO);
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("resting-refused-backup");
+    let (config, data) = (dir.join("config"), dir.join("data").join("media"));
+    for one in [&config, &data] {
+        assert!(std::fs::create_dir_all(one).is_ok());
+    }
+    let env = config.join(".env");
+    assert!(std::fs::write(&env, format!("DATA_ROOT={}\n", data.display())).is_ok());
+    ctx.settings.env_file = Some(env);
+    ctx.settings.stack_dir = Some(dir.join("data").join("stack"));
+    ctx.settings.data_root = Some(data);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    let problem = not_captured(&ctx, &manifest, &["caddy", "orphan"]).await;
+
+    assert_eq!(
+        problem.map(|one| one.code),
+        Some(crate::error::codes::update::BACKUP_NOT_MADE)
+    );
+    assert!(runner.ran("up"), "{:?}", runner.seen());
     let said = heard.said();
     assert!(
-        said.iter()
-            .any(|line| line.contains("could not be started again: ")),
+        matches!(said.as_slice(), [one]
+            if one.starts_with("starting orphan again, which the stack no longer holds: ")
+                && one.contains("would not start it again")),
         "{said:?}"
     );
 }

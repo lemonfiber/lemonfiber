@@ -180,6 +180,7 @@ jobs:
               ('app/boot/drive.rs', 'const WAITS: u32 = 2;', 'const WAITS: u32 = 1;'),
               ('app/boot/drive.rs', '        None => false,\n', '        None => return Drive::Settled,\n'),
               ('app/boot/drive.rs', 'if !kept::was_left_stopped(ctx).await {', 'if true || !kept::was_left_stopped(ctx).await {'),
+              ('app/project/converging/severed.rs', 'grounded::over(ctx, &loose).await?;', 'let _ = &loose;'),
               ('seed/run/owning.rs', 'if recorded && !running.unread()', 'if false && recorded && !running.unread()'),
           ]:
               text = open(root + path).read()
@@ -190,8 +191,8 @@ jobs:
       - name: Its tests fall
         run: |
           set +e -uo pipefail
-          RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --no-fail-fast -- a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing 2>&1 | tee told
-          for test in a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing; do
+          RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --no-fail-fast -- a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing one_over_a_drive_that_is_gone_is_not_taken_away 2>&1 | tee told
+          for test in a_machine_that_never_started_anything_starts_nothing_and_raises_nothing the_start_at_boot_starts_nothing_when_it_is_placed a_yes_replaces_only_a_job_of_this_installation a_drive_that_goes_while_a_start_runs_is_said_and_stays_kept a_drive_that_is_back_before_the_stop_means_a_restart a_drive_that_is_back_between_two_passes_is_not_stopped_over_again an_engine_that_never_answers_leaves_nothing_done an_engine_that_answers_late_has_what_it_brought_back_stopped a_drive_silent_at_first_is_looked_for_again what_the_guard_stopped_is_not_started_again_by_the_boot a_part_recorded_claimed_that_does_not_run_is_not_asked_and_fails_nothing one_over_a_drive_that_is_gone_is_not_taken_away; do
             grep -E "^test .*$test \.\.\. FAILED" told || { echo "$test did not fall"; exit 1; }
           done
   placed:

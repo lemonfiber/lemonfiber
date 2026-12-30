@@ -122,7 +122,15 @@ impl Kept {
     }
 
     async fn forget(&self, confirm: bool) -> Result<Stored, String> {
-        match dispatch(Command::Forget { confirm }, &self.machine.ctx).await {
+        match dispatch(
+            Command::Forget {
+                confirm,
+                unseen: None,
+            },
+            &self.machine.ctx,
+        )
+        .await
+        {
             Ok(Outcome::Stored(report)) => Ok(report),
             Ok(other) => unreachable!("forgetting answers with itself: {other:?}"),
             Err(problem) => Err(format!(

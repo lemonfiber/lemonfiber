@@ -100,7 +100,9 @@ async fn installing_asks_the_session_unloads_the_old_and_bootstraps_the_new() {
             spoke(0, ""),
         ],
     );
-    let placed = launchd.place(&a_command(dir.join("watch.log"))).await;
+    let placed = launchd
+        .place(&a_command(dir.join("hosted/watch.log")))
+        .await;
     assert_eq!(
         placed,
         Ok(lemonfiber_ports::hosting::Placed {
@@ -111,6 +113,7 @@ async fn installing_asks_the_session_unloads_the_old_and_bootstraps_the_new() {
     assert!(runner.ran("bootout"));
     assert!(runner.ran("bootstrap"));
     assert!(dir.join("com.lemonfiber.watch.plist").is_file());
+    assert!(dir.join("hosted").is_dir());
 }
 
 #[tokio::test]

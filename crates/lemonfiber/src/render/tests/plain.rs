@@ -163,6 +163,7 @@ fn what_this_stack_wires_to_what_and_one_change_to_it_render_apart() {
             rehearsed: false,
             ended: Vec::new(),
             unvetted: None,
+            created_again: Vec::new(),
             unran: Vec::new(),
             substitution: lemonfiber_core::wiring::Substitution {
                 capability: "indexer.search".to_owned(),
@@ -173,6 +174,8 @@ fn what_this_stack_wires_to_what_and_one_change_to_it_render_apart() {
                 leaves_behind: Vec::new(),
                 stops: Vec::new(),
                 starts: Vec::new(),
+                stops_called: Vec::new(),
+                starts_called: Vec::new(),
                 setting: "indexer.search=nzbhydra2".to_owned(),
                 why: None,
             },

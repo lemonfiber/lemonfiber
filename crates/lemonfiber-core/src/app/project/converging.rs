@@ -1,27 +1,27 @@
 //! The containers a start creates again, and every other container of the project brought
 //! onto the networks its service joins where it runs.
 //!
-//! The program running the project creates a container again whenever its service's
-//! networks change, so a start tells it to create only what is missing and decides itself
-//! what goes first. Each service's digest is read from the project as written: its entry
-//! apart from what orders and selects services and the networks it joins, each overlay's
-//! entry for it the same, and every secrets file it names. Each is written into the
-//! project's labels file, so a container created now is labelled with it. A container the
-//! start reaches goes where its label differs, the image its service names is another one
-//! here than the one it runs, or it was on a network created again, so the start creates it
-//! again. Every other container is connected to each network its service joins and
-//! disconnected from each network of the project it no longer joins, and one the engine
-//! would not connect or disconnect goes as well where the start reaches it. One keeping a
-//! firewall for what runs inside its network may let in only the networks it was on when it
-//! started, so it joins another by being created again, with everything inside it: once for
-//! a start that installs several parts, after the last of them. A container on
-//! networks of its own whose service now joins none, run inside another's network or held
-//! back, is left on them until a start reaches it. A service's
-//! digest takes in that of each service it runs inside the network of, and a container
-//! running inside the network of one that goes goes too, so none is left on a namespace that
-//! went. Each image such a start needs that is not here is fetched before any container is
-//! taken away, so one a registry refuses leaves them all as they are. Where one cannot be
-//! fetched, or a container cannot be taken away, the start is refused.
+//! The program running the project creates a container again whenever its service's networks
+//! change, so a start tells it to create only what is missing and decides itself what goes
+//! first. Each service's digest is read from the project as written: its entry apart from what
+//! orders and selects services and the networks it joins, each overlay's entry for it the same,
+//! and every secrets file it names. Each is written into the project's labels file, so a
+//! container created now is labelled with it. A container the start reaches goes where its
+//! label differs, the image its service names is another one here than the one it runs, it was
+//! on a network created again, or it is stopped and tied to a network of the project the engine
+//! holds no longer, which the engine would refuse to start it on, so the start creates it
+//! again. Every other container is connected to each network its service joins and disconnected
+//! from each network of the project it no longer joins, and one the engine would not connect or
+//! disconnect goes as well where the start reaches it. One keeping a firewall for what runs
+//! inside its network may let in only the networks it was on when it started, so it joins
+//! another by being created again, with everything inside it: once for a start that installs
+//! several parts, after the last of them. A container on networks of its own whose service now
+//! joins none, run inside another's network or held back, is left on them until a start reaches
+//! it. A service's digest takes in that of each service it runs inside the network of, and a
+//! container running inside the network of one that goes goes too, so none is left on a
+//! namespace that went. Each image such a start needs that is not here is fetched before any
+//! container is taken away, so one a registry refuses leaves them all as they are. Where one
+//! cannot be fetched, or a container cannot be taken away, the start is refused.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -37,10 +37,13 @@ use crate::ports::digest::sha256;
 mod again;
 mod fetching;
 mod inside;
+mod severed;
 pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
+pub(super) use severed::unasked;
+pub(crate) use severed::{created_anew, let_go, loose};
 
 /// What the project as written wants of one service.
 #[derive(Debug, Default)]
@@ -109,6 +112,7 @@ pub(crate) async fn renewed(
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;
     }
+    severed::said(ctx, &gone).await;
     if !gone.is_empty() {
         obeyed(ctx, &gone, &removing(gone.clone())).await?;
     }
@@ -160,6 +164,12 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
         .await
         .unwrap_or_default();
     let starting_more = ctx.installs_more();
+    let networks = ctx
+        .seams
+        .networks
+        .networks(&ctx.settings.project)
+        .await
+        .ok();
     let mut renewed = BTreeSet::new();
     let mut unreached = BTreeSet::new();
     let mut rebuilt = Vec::new();
@@ -187,7 +197,8 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
         let stale = container.entry.as_deref() != Some(one.digest.as_str())
             || displaced.contains(&container.service)
             || cut_off
-            || (within && moved(ctx, container, one).await);
+            || (within && moved(ctx, container, one).await)
+            || (within && severed::severed(ctx, container, networks.as_deref()).await);
         let kept = !(within && stale) && joined(ctx, container, one, &owned).await;
         if within && !kept {
             renewed.insert(container.service.clone());
@@ -329,10 +340,10 @@ async fn joined(ctx: &Ctx, container: &Container, one: &Wanted, owned: &BTreeSet
     let standing = if on.is_empty() {
         Vec::new()
     } else {
-        let Ok(standing) = ctx.seams.networks.endpoints(&container.id).await else {
+        let Ok(footing) = ctx.seams.networks.footing(&container.id).await else {
             return false;
         };
-        standing
+        footing.endpoints
     };
     let mut done = true;
     for (network, aliases, address) in &one.networks {

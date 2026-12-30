@@ -91,13 +91,19 @@ fn names(
 /// is not there yet.
 ///
 /// Every definition is a file inside the manager's own directory, so the parent is
-/// the directory to make. A path with no parent at all is the filesystem root,
-/// which is there already — said as a fallback rather than as a branch, because a
-/// branch nothing can reach is a line no test can cover.
+/// the directory to make.
 fn put(at: &Path, text: &str) -> Result<(), Failure> {
-    let parent = at.parent().unwrap_or(at);
-    std::fs::create_dir_all(parent).map_err(|error| unwritable(at, &error))?;
+    housed(at)?;
     std::fs::write(at, text).map_err(|error| unwritable(at, &error))
+}
+
+/// Make the directory `at` goes in, which no manager makes for what a command writes: systemd
+/// starts no command whose output has nowhere to go.
+///
+/// A path with no parent at all is the filesystem root, which is there already.
+fn housed(at: &Path) -> Result<(), Failure> {
+    let parent = at.parent().unwrap_or(at);
+    std::fs::create_dir_all(parent).map_err(|error| unwritable(at, &error))
 }
 
 /// The definition as it stands, or nothing where none is installed.

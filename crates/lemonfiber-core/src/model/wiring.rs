@@ -59,6 +59,11 @@ pub struct SubstitutionReport {
     /// over the project this choice would write, and held to nothing lemonfiber vets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
+    /// Each stopped part the change starts whose container is created again first, because a
+    /// network of the project it was on is gone or was made anew, or on a reading would be:
+    /// what it keeps in its volumes stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub created_again: Vec<super::CreatedAgain>,
     /// Each part the change was to stop or start and could not, and each service it
     /// brought up that did not become healthy or answer, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -296,6 +296,25 @@ async fn installing_re_reads_the_directory_then_enables_and_starts_it() {
     assert!(dir.join("lemonfiber-expiring.service").is_file());
 }
 
+/// systemd starts no command whose output has nowhere to go, so the folder is there before the
+/// unit is started, and nothing is installed where it cannot be made.
+#[tokio::test]
+async fn the_folder_a_command_writes_in_is_made_before_it_is_installed() {
+    let dir = units("systemd-housed");
+    let (systemd, _) = over(&dir, started());
+    let output = dir.join("hosted").join("expiring.log");
+    assert!(systemd.place(&a_command(output)).await.is_ok());
+    assert!(dir.join("hosted").is_dir());
+
+    let (blocked, runner) = over(&dir, Vec::new());
+    let output = dir.join("lemonfiber-expiring.service").join("expiring.log");
+    assert!(matches!(
+        blocked.place(&a_command(output.clone())).await,
+        Err(Failure::Unwritable { at, .. }) if at == output
+    ));
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+}
+
 #[tokio::test]
 async fn an_install_systemd_refused_leaves_no_unit_behind() {
     let dir = units("systemd-refused");

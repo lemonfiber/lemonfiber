@@ -20,7 +20,7 @@ use lemonfiber_ports::hosting::{
 use lemonfiber_ports::process::Output;
 use lemonfiber_ports::Runner;
 
-use super::{complaint, definition, put, put_back, take};
+use super::{complaint, definition, housed, put, put_back, take};
 
 /// What this manager is called where its refusals are reported.
 const MANAGER: &str = "Task Scheduler";
@@ -248,6 +248,7 @@ async fn placed(scheduler: &TaskScheduler, hosted: &Hosted) -> Result<Placed, Fa
     let Some(user) = scheduler.operator().await else {
         return Err(refused("the account this runs as could not be identified"));
     };
+    housed(&hosted.output)?;
     let former = definition(&at);
     put(&at, &written(hosted))?;
     let task = TaskScheduler::task(&hosted.name);
