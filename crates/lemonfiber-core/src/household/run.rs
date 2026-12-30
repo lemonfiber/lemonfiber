@@ -138,6 +138,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         )));
     };
 
+    let offers = crate::invitation::on_record(ctx);
     let Ok(accounts) = server.household().await else {
         return Ok(unavailable(Obstacle::new(
             SERVER_SILENT,
@@ -146,7 +147,6 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         )));
     };
 
-    let offers = crate::invitation::on_record(ctx);
     let mut findings = Vec::new();
     let mut noted = Vec::new();
     let (libraries, certificates) = named_by_the_server(server.as_ref(), &mut findings).await;

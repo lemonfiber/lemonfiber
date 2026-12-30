@@ -160,14 +160,11 @@ async fn one_device_that_stays_signed_in_does_not_spare_the_next() {
     assert_eq!(home.signed_out(), ["phone", "tablet"]);
 }
 
-/// A media server that answers nothing keeps nothing else from being ended: the account is
-/// found on record, and everybody is signed out of the request service.
+/// A media server that answers nothing keeps nothing else from being ended: everybody is signed
+/// out of the request service, whatever is on record of the name.
 #[tokio::test]
 async fn a_media_server_that_is_down_does_not_spare_the_request_service() {
-    for (tag, recorded, told, asked) in [
-        ("lost-server-down", true, "did not say that it switched", 1),
-        ("lost-server-unknown", false, "could not be told", 0),
-    ] {
+    for (tag, recorded) in [("lost-server-down", true), ("lost-server-unknown", false)] {
         let home = Home::new(
             tag,
             Lifecycle::Running,
@@ -183,12 +180,44 @@ async fn a_media_server_that_is_down_does_not_spare_the_request_service() {
 
         let said = still_on(&home).await;
 
-        assert!(said.contains(told), "{said}");
+        assert!(said.contains("could not be told"), "{said}");
         assert!(said.contains("may still be signed in there"), "{said}");
         assert!(said.contains("Everybody is signed out of"), "{said}");
         assert!(home.ended());
-        assert_eq!(home.asked("suspend").len(), asked);
+        assert!(home.asked("suspend").is_empty());
     }
+}
+
+/// A media server that does not say who is in the household and takes the next call switches
+/// nobody off: the name on record may be somebody else's by now. That is said, with the command
+/// that tries again.
+#[tokio::test]
+async fn nobody_is_switched_off_by_a_name_on_record() {
+    let renamed = [
+        media::member("9", "bo", true),
+        media::member("7", "ana", true),
+    ];
+    let home = Home::of(
+        "lost-renamed",
+        Lifecycle::Running,
+        vec![
+            (media::identity("household"), vec![Answer::Silent]),
+            (media::identity("suspend"), vec![media::taken()]),
+            (media::identity("sessions"), vec![media::refusing()]),
+            (requests::intake("end_sessions"), vec![media::taken()]),
+        ],
+        &renamed,
+    );
+    home.recorded(r#"{"accounts":{"9":{"name":"ana"}}}"#);
+
+    let said = still_on(&home).await;
+
+    assert!(home.asked("suspend").is_empty());
+    assert!(home.asked("sessions").is_empty());
+    assert!(
+        said.contains("did not say who is in the household"),
+        "{said}"
+    );
 }
 
 /// A request service that is down keeps the account from being switched off no more than any
@@ -236,7 +265,7 @@ async fn both_being_down_is_said_of_each() {
     assert!(said.contains("may still be signed in there"), "{said}");
     assert!(!said.contains("Everybody is signed out of"), "{said}");
     assert!(home.ended());
-    assert_eq!(home.asked("suspend"), ["9"]);
+    assert!(home.asked("suspend").is_empty());
 }
 
 /// A record of accounts that cannot be read stops the reset, and never the switching off.
@@ -339,8 +368,8 @@ async fn an_ordinary_reset_changes_nothing_while_nothing_answers_invitations() {
     assert!(home.offered());
 }
 
-/// Where the container engine answers nothing, neither service can be asked: the account found
-/// on record is said to be on still, and the request service to keep the device.
+/// Where the container engine answers nothing, neither service can be asked: the account is
+/// said to be on still, and the request service to keep the device.
 #[tokio::test]
 async fn an_engine_that_answers_nothing_is_said_of_both() {
     let home = Home::new("lost-engineless", Lifecycle::Running, Vec::new()).without_an_engine();

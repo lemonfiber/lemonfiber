@@ -102,8 +102,8 @@ pub(crate) async fn lent(ctx: &Ctx, borrowing: &Borrowing<'_>) -> Result<Lent, S
     }
 }
 
-/// The `adapter` of `plugin` that is `served`, asked under `key` on the loopback interface, once it says its
-/// upstream answers; or why it did not.
+/// The `adapter` of `plugin` that is `served`, asked under `key` on the loopback interface, once
+/// it says its upstream answers; or why it did not.
 async fn ready(
     ctx: &Ctx,
     (plugin, adapter): (&str, &Placed),
