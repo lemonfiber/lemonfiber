@@ -14,7 +14,6 @@ use crate::error::codes::connect as codes;
 use crate::error::Code;
 use crate::model::ConnectionStanding;
 use crate::ports::process::Output;
-use crate::ports::service::Household as _;
 use crate::stack::compose::Action;
 
 /// Leave the server under the offer that stands.
