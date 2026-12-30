@@ -5,7 +5,7 @@
 //! is taken and that a service is immediately afterwards. Two fakes answering apart
 //! could not be both.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use lemonfiber_ports::docker::{
@@ -115,9 +115,10 @@ impl Machine {
     /// Whether `argv` stops or starts the container no stop of the stack reaches, which then
     /// does.
     fn reaches_left_over(&self, argv: &[String]) -> bool {
-        let Some(mut left_over) = self.left_over.lock().ok() else {
-            return false;
-        };
+        let mut left_over = self
+            .left_over
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let Some((service, _, runs)) = left_over.as_mut() else {
             return false;
         };

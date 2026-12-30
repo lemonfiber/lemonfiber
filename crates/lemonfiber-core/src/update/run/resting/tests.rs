@@ -198,3 +198,25 @@ async fn a_refused_backup_names_what_does_not_run_again() {
     );
     assert!(!heard.said().is_empty(), "the refused start is said");
 }
+
+/// A refused backup is the answer, so what it left down apart from the stack is said.
+#[tokio::test]
+async fn a_refused_backup_says_the_container_the_engine_would_not_start_again() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))).but("start", refused("no")));
+    let heard = Arc::new(Heard::default());
+    let ctx = machine(&runner).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    let problem = not_captured(&ctx, &manifest, &["orphan"]).await;
+
+    assert!(problem.is_some(), "the backup is refused");
+    assert!(
+        heard.said().iter().any(|said| said
+            .starts_with("starting orphan again, which the stack no longer holds: ")
+            && said.contains("would not start it again")),
+        "{:?}",
+        heard.said()
+    );
+}
