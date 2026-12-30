@@ -89,6 +89,14 @@ impl Renewal {
     }
 }
 
+/// What `refused` says in one line, with the engine's words where it carries them.
+pub(crate) fn worded(refused: &Problem) -> String {
+    std::iter::once(refused.summary.as_str())
+        .chain(refused.detail.as_deref())
+        .collect::<Vec<_>>()
+        .join(": ")
+}
+
 /// Each service `action` over the document of `project` keeps running, stops or takes away:
 /// each it names, or everything the profiles of `plan` start, what `plan` holds first, less
 /// each service that runs only on a schedule and each lemonfiber writes itself: a fence, an

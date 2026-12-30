@@ -245,6 +245,8 @@ async fn brought(
     if !kept.is_empty() {
         if let Err(why) = ran(ctx, kept).await {
             let first = claimed(ctx, &before, services, claiming).await.0;
+            let held = crate::app::engine::first::withheld::held(ctx);
+            let why = crate::app::engine::first::withheld::text(held.as_deref(), &why);
             return (Err(Unrestarted::Refused(why)), first);
         }
         crate::app::project::behind::rejoined(ctx, services).await;
@@ -296,7 +298,7 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         .renewal
         .carried_out(ctx)
         .await
-        .map_err(|refused| refused.summary)?;
+        .map_err(|refused| crate::app::engine::worded(&refused))?;
     let said = match crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| {
         ctx.seams.runner.run(&invocation.command)
     })

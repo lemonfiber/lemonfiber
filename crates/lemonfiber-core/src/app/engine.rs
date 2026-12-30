@@ -11,8 +11,8 @@ use crate::model::LifecycleReport;
 use crate::stack::closure::{everything, resolve, Plan};
 use crate::stack::compose::Action;
 use beside::{beside_readied, Beside};
-pub(crate) use composing::Renewal;
 use composing::{compose, Composed};
+pub(crate) use composing::{worded, Renewal};
 
 mod accompanied;
 mod admitting;

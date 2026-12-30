@@ -12,6 +12,9 @@ use crate::seed::run::owning::{
 use crate::settings::restarting::Unrestarted;
 use lemonfiber_fixtures::support::{refused as engine_refuses, spoke, Recording};
 
+/// The engine's refusal as it is said, the secret it echoed withheld.
+const BUSY: &str = ": the engine is busy with <withheld>";
+
 /// The request service.
 const ASKER: &str = "asker";
 
@@ -186,16 +189,22 @@ async fn a_request_service_that_cannot_be_asked_is_neither_opened_nor_closed() {
 }
 
 /// **A part turned is created again on the project as it stands now**, and one the engine
-/// would not create again is said with why.
+/// would not create again is said with the engine's words, no stored secret among them.
 #[tokio::test]
 async fn a_part_opened_runs_on_the_entry_that_publishes_it() {
     for (name, answered, asked, busy) in [
-        ("refused", engine_refuses("the engine is busy"), "rm", true),
+        (
+            "refused",
+            engine_refuses("the engine is busy with given"),
+            "rm",
+            true,
+        ),
         ("taken", spoke(""), "up", false),
     ] {
         let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("reopened-{name}"));
         let http = saying(Answer::reply(200, "true"), taken());
         let mut ctx = running(&project, http, false);
+        crate::test_support::given_secret(&ctx, "asking", "password");
         let before = unopened_now(&ctx);
         let (_, _, fillers) = crate::seed::run::managed(&ctx).unwrap_or_default();
         let mut baseline = Baseline::new();
@@ -226,9 +235,9 @@ async fn a_part_opened_runs_on_the_entry_that_publishes_it() {
         );
         assert_eq!(
             said.iter()
-                .map(
-                    |one| matches!(&one.state, State::Failed { detail } if detail.contains("busy"))
-                )
+                .map(|one| {
+                    matches!(&one.state, State::Failed { detail } if detail.ends_with(BUSY))
+                })
                 .collect::<Vec<_>>(),
             [busy],
             "{name}: {said:?}"
