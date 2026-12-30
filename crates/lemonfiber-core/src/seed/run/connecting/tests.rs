@@ -535,5 +535,6 @@ fn a_plugin_asker_is_connected_to_nothing() {
     ));
 }
 
+mod asking;
 mod crossing;
 mod solving;
