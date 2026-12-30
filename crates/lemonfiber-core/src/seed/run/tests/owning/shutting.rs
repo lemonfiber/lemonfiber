@@ -143,6 +143,10 @@ struct Answering {
     silent: AtomicUsize,
     /// How the household reached the part when it was claimed.
     claimed: Mutex<Vec<bool>>,
+    /// Where lemonfiber's record is kept.
+    record: PathBuf,
+    /// Whether the proxy was handed a name for the part while the record did not hold it.
+    early: Mutex<bool>,
 }
 
 /// What `held` holds.
@@ -205,6 +209,10 @@ fn answered(engine: &Running, answering: &Answering, request: &Request) -> (u16,
         }
         let told = request.body.as_deref();
         if let Some(told) = told.and_then(|body| serde_json::from_str::<Told>(body).ok()) {
+            let kept = std::fs::read_to_string(&answering.record).unwrap_or_default();
+            if told.table.routes.iter().any(|one| one.host == PART) && !kept.contains("\"ours\"") {
+                make(&answering.early, true);
+            }
             make(&answering.table, told.table);
         }
         return (204, String::new());
@@ -284,6 +292,9 @@ impl Machine {
             owned: Mutex::new(true),
             silent: AtomicUsize::new(0),
             claimed: Mutex::new(Vec::new()),
+            record: crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
+                .unwrap_or_default(),
+            early: Mutex::new(false),
         });
         let (runs, answers) = (Arc::clone(&engine), Arc::clone(&answering));
         ctx.seams.http = Fake::handing(move |request| {
@@ -476,6 +487,25 @@ async fn a_seed_closes_a_part_that_lost_its_owner() {
     let said = seeded.map(|report| report.wirings).unwrap_or_default();
     assert_eq!(machine.reached(), (false, false));
     assert_eq!(turned(&said, "closed to"), [&State::Wired], "{said:?}");
+}
+
+/// **A seed writes down that it holds a part before the proxy is handed its name**, so one cut off
+/// between the two leaves no part open that its record calls closed.
+#[tokio::test(start_paused = true)]
+async fn a_seed_that_finds_a_part_held_writes_it_down_before_it_opens_it() {
+    let machine = Machine::asking("written-first").await;
+    machine.record("not-ours");
+    make(&machine.answering.owned, false);
+    let _ = machine.started().await;
+    assert_eq!(machine.reached(), (false, false));
+    make(&machine.answering.owned, true);
+
+    let seeded = crate::seed::run::seed(&machine.ctx, false).await;
+
+    let said = seeded.map(|report| report.wirings).unwrap_or_default();
+    assert_eq!(machine.reached(), (true, true), "{said:?}");
+    assert_eq!(turned(&said, "open to"), [&State::Wired], "{said:?}");
+    assert!(!holds(&machine.answering.early));
 }
 
 /// **A part claimed over `owner.claim` is closed before it is claimed**, whether it says that
