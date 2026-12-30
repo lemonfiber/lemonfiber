@@ -49,6 +49,7 @@ fn a_wizard() -> WizardReport {
         written: Vec::new(),
         setup: lemonfiber_core::model::SetUp::None,
         storage: None,
+        disk: None,
         proof: None,
         guard: Vec::new(),
         background: Vec::new(),

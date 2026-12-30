@@ -301,3 +301,26 @@ async fn a_start_that_takes_nothing_away_says_nothing_of_the_watcher() {
 
     assert_eq!(unwatching(&ctx, &["library".to_owned()], &[]).await, None);
 }
+
+#[tokio::test]
+async fn a_monitor_the_watcher_will_not_remove_is_not_said_to_be_taken_away() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-not-removed");
+    let http = Fake::by_path(vec![
+        (MONITORS, Answer::reply(200, monitored(&[tag(SEARCHING)]))),
+        (PROVISION_ALL, one_a_call()),
+        (PROVISION, Answer::reply(200, PROVISIONED)),
+        (RETIRE, Answer::reply(503, "")),
+    ]);
+    let ctx = watching(&project, http);
+    crate::test_support::started_whole(&ctx, &["library"]);
+
+    let wirings = all(&ctx, &project).await;
+
+    assert!(resting(&wirings, &State::TakenBack).is_empty());
+    assert!(
+        wirings.iter().any(
+            |wiring| matches!(&wiring.state, State::Failed { detail } if detail.contains("sonarr"))
+        ),
+        "{wirings:?}"
+    );
+}

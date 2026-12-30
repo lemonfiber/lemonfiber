@@ -20,9 +20,10 @@ use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::validate::{correcting, reaching, Credential, Validation, Validator};
 use lemonfiber_core::wizard::Library;
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::probing::Probing;
 
-use super::{ended, standing, walk, walked_to, Ended, Walked};
+use super::{ended, located, standing, walk, walked_to, Ended, Walked};
 use crate::setting_up::{CredentialChoice, Prompt, ProviderEntry};
 
 /// A validator answering each credential with the next of its outcomes, the last
@@ -339,6 +340,32 @@ async fn a_walk_put_to_its_end_applies_what_was_answered() {
     assert!(paths.env_file().exists());
     assert_eq!(*prompt.prerequisites_shown.borrow(), 1);
     assert_eq!(*prompt.linked.borrow(), vec![dir.join("media")]);
+}
+
+/// Which disk the location is on is said once it is given and again before the yes, so also
+/// where nobody is asked anything.
+#[tokio::test]
+async fn the_disk_the_data_location_is_on_is_said_before_the_plan_is_agreed_to() {
+    let (dir, paths) = scratch("walk-disk");
+    let heard = Arc::new(Heard::default());
+    let ctx = proving(&paths).with_narrator(heard.clone());
+    let declining = Scripted {
+        confirms: false,
+        ..Scripted::workable(dir.join("media"))
+    };
+
+    let Ok(Some(begun)) = standing(&ctx).await else {
+        unreachable!("setup stands at its beginning");
+    };
+    located(&ctx, &begun).await;
+    assert!(heard.said().is_empty(), "no location is given yet");
+
+    assert_eq!(walked(&ctx, &declining).await, Some(Walked::Abandoned));
+
+    let location = dir.join("media").display().to_string();
+    let said = heard.said();
+    let of_it = said.iter().filter(|line| line.contains(&location));
+    assert_eq!(of_it.count(), 2, "{said:?}");
 }
 
 #[tokio::test]

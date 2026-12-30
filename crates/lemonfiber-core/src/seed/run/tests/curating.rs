@@ -1,7 +1,9 @@
 //! Root folders and download clients on each curator.
 
 use super::*;
+use crate::ports::filesystem::Presence;
 use crate::ports::service::Client as _;
+use lemonfiber_fixtures::mounted::Drive;
 
 /// The wirings whose connection names a root folder.
 fn root_folder_wirings(report: &crate::seed::Report) -> Vec<&crate::seed::Wiring> {
@@ -66,6 +68,55 @@ async fn seed_makes_each_root_folders_directory_under_the_data_root_first() {
             "{wiring:?}"
         );
     }
+}
+
+/// No folder is made beneath a data root that is not there, which the report says once; a
+/// rehearsal makes none and says nothing of it.
+#[tokio::test]
+async fn seed_makes_no_folder_beneath_a_data_root_that_is_not_there() {
+    let env = config_scratch("roots-away");
+    let _ = store::write(&env, "DATA_ROOT=/srv/data\n");
+    let mut ctx = curating(
+        a_context()
+            .settings(Settings {
+                env_file: Some(env.to_path_buf()),
+                data_root: Some("/srv/data".into()),
+                ..Settings::default()
+            })
+            .build(),
+        true,
+    )
+    .with_volume(Arc::new(Drive::settling(vec![Presence::Gone])))
+    .with_filesystem(Arc::new(
+        SeedFs::keyed(None).missing(vec!["/srv/data/media/"]),
+    ))
+    .with_http(seeding_curated(vec![(
+        curated("root_folders"),
+        crate::test_support::curators::answered(
+            &Vec::<crate::ports::service::RegisteredFolder>::new(),
+        ),
+    )]));
+    let away = "no folder was made: The data location /srv/data is not there";
+    let failed = |report: &crate::seed::Report, said: &str| {
+        let holds =
+            |state: &State| matches!(state, State::Failed { detail } if detail.contains(said));
+        report
+            .wirings
+            .iter()
+            .filter(|one| holds(&one.state))
+            .count()
+    };
+
+    let report = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
+
+    assert_eq!(root_folder_wirings(&report).len(), 3);
+    assert_eq!(failed(&report, "/srv/data/media/"), 0, "{report:?}");
+    assert_eq!(failed(&report, away), 1, "{report:?}");
+
+    ctx.dry_run = true;
+    let rehearsed = seeded(dispatch(Command::Seed, &ctx).await).unwrap_or_default();
+    assert_eq!(root_folder_wirings(&rehearsed).len(), 3);
+    assert_eq!(failed(&rehearsed, away), 0, "{rehearsed:?}");
 }
 
 /// No adapter holds a key yet, so the curators cannot be asked: their folders are

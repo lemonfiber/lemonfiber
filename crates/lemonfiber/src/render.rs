@@ -356,6 +356,9 @@ fn standing(report: &WizardReport) -> Lines {
         for setting in &report.plan {
             lines.put(format!("  {}={}", setting.key, setting.value));
         }
+        if let Some(disk) = &report.disk {
+            lines.put(disk.said());
+        }
     }
     lines
 }

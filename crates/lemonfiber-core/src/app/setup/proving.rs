@@ -158,7 +158,10 @@ pub(super) async fn assessed(
 /// The deepest ancestor of `path` already on disk, resolved through any symlinks,
 /// and whether it is `path` itself — or nothing where not even the root of it can
 /// be reached.
-async fn nearest_existing(filesystem: &dyn FileSystem, path: &Path) -> Option<(PathBuf, bool)> {
+pub(super) async fn nearest_existing(
+    filesystem: &dyn FileSystem,
+    path: &Path,
+) -> Option<(PathBuf, bool)> {
     let mut exact = true;
     for ancestor in path.ancestors() {
         if let Ok(real) = filesystem.canonicalize(ancestor).await {

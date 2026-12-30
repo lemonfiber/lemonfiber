@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "available": {
+      "type": [
+        "integer|null/uint64"
+      ],
+      "required": false
+    },
+    "location": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "mounted_at": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "system": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

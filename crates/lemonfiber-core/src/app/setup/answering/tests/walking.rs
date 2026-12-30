@@ -396,3 +396,37 @@ async fn a_rehearsed_answer_moves_the_walk_on_and_records_nothing() {
         "the answer was written down anyway"
     );
 }
+
+/// Which disk the data location is on is answered as it is given and again at the review, and
+/// at no other step.
+#[tokio::test]
+async fn the_disk_a_data_location_is_on_is_said_when_given_and_at_the_review() {
+    let (dir, paths) = scratch("answering-disk");
+    let ctx = ctx(&paths);
+    let root = dir.join("media");
+
+    let mut held = Vec::new();
+    for answer in all_of_them(&root) {
+        let report = walked(&ctx, SetupAction::Answer(answer)).await;
+        held.push(
+            report
+                .and_then(|report| report.disk)
+                .map(|disk| disk.location),
+        );
+    }
+    while let Some(report) = walked(&ctx, SetupAction::Where)
+        .await
+        .filter(|report| report.at != Step::Review)
+    {
+        assert_eq!(report.disk, None);
+        assert!(walked(&ctx, SetupAction::Next).await.is_some());
+    }
+
+    let given = Some(root.display().to_string());
+    assert!(held.pop().is_some());
+    assert_eq!(held.iter().flatten().count(), 1, "{held:?}");
+    assert_eq!(held.get(2), Some(&given));
+    let reviewed = walked(&ctx, SetupAction::Where).await;
+    let reviewed = reviewed.and_then(|report| report.disk);
+    assert_eq!(reviewed.map(|disk| disk.location), given);
+}

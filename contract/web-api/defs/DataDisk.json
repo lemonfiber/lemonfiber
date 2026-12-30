@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The disk setup's data location is on, read from its nearest parent that exists where it\ndoes not exist yet.",
+  "type": "object",
+  "properties": {
+    "available": {
+      "description": "How many bytes are free on it, or nothing where the disk could not be read.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "location": {
+      "description": "The data location, as it was given.",
+      "type": "string"
+    },
+    "mounted_at": {
+      "description": "Where that disk is mounted, or nothing where the disk could not be read.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "system": {
+      "description": "Whether it is the disk the system runs from.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "location",
+    "system"
+  ]
+}

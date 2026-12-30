@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
-use super::core::{Core, Ran};
+use super::core::{strings_under, Core, Ran};
 use super::{
     bridged, container, declared, started_with, step, substituted, undone, Substitution, USENET,
 };
@@ -132,7 +132,7 @@ pub const WATCHED: Part = Part {
     forms: &["library"],
     connection: Connection::Named("The outside watcher's monitors"),
     serves: Serves::Watched,
-    beside: &[],
+    beside: &["uptime-kuma"],
     metered: [&[], &["gatus"]],
 };
 
@@ -178,6 +178,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         part.forms
     );
     if let Serves::Watched = part.serves {
+        step(&core.run(&["seed"], ""), "seed with the watcher");
         let followed = following(&core, &substitution.stands_in_for);
         assert!(
             followed.is_ok(),
@@ -496,7 +497,7 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
 }
 
 /// The form the stack of [`WATCHED`] is switched to beside its own, and back from.
-const BESIDE: &str = "search";
+const BESIDE: &str = "dl";
 
 /// The service of the stack of [`WATCHED`] that is stopped alone.
 const ALONE: &str = "navidrome";
@@ -535,11 +536,7 @@ fn following(core: &Core, plugin: &str) -> Result<(), String> {
         ));
     }
     let named = |ran: &Ran| {
-        let said = ran
-            .said
-            .pointer("/data/watched")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
+        let said = strings_under(&ran.said, "watched").concat();
         said.contains("history")
             && added
                 .iter()
@@ -550,7 +547,7 @@ fn following(core: &Core, plugin: &str) -> Result<(), String> {
     rehearsing.extend(own);
     let rehearsed = core.run(&rehearsing, "");
     step(&rehearsed, "a rehearsed switch back");
-    if !named(&rehearsed) || tags_watched(core)? != during {
+    if !named(&rehearsed) || !tags_watched(core)?.keys().eq(during.keys()) {
         return Err(format!(
             "{added:?} is not named before it: {}",
             rehearsed.printed

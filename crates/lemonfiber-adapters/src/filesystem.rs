@@ -207,6 +207,10 @@ impl Storage for Disk {
             .and_then(Result::ok)
             .unwrap_or_else(StorageFacts::unknown)
     }
+
+    fn system_disk(&self) -> PathBuf {
+        fs::system_disk()
+    }
 }
 
 /// The volume behind a path, with only that volume's space read.
@@ -216,6 +220,7 @@ impl Storage for Disk {
 /// mount on the machine, and one that will not answer holds up the answer about a
 /// path that was never on it.
 fn described(path: &Path) -> StorageFacts {
+    let path = &fs::as_listed(path);
     let mut disks: Vec<sysinfo::Disk> =
         Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing())
             .map(Vec::from)
