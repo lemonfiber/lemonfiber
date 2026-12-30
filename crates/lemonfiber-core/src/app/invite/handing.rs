@@ -65,19 +65,6 @@ impl Drawn {
     pub(super) fn code(&self) -> Option<String> {
         self.code.then(|| self.password.clone())
     }
-
-    /// The password sealed under the secret, for `account` as it is `offered`.
-    ///
-    /// # Errors
-    ///
-    /// Where the secret is none a password can be sealed under.
-    fn sealed(&self, account: &str, offered: Instant) -> Result<String, Box<Problem>> {
-        let bound = Bound {
-            account,
-            issued: offered.seconds(),
-        };
-        seal(&self.secret, bound, self.nonce, &self.password).ok_or_else(|| Box::new(undrawn()))
-    }
 }
 
 /// What the next account is offered with, a one-time code where `with_code`.
@@ -137,7 +124,11 @@ pub(super) async fn finished(
     drawn: &Drawn,
 ) -> Result<Secret, Box<Problem>> {
     let offered = dated_by(server, member, began).await.max(ctx.stamp());
-    let sealed = drawn.sealed(&member.id, offered)?;
+    let bound = Bound {
+        account: &member.id,
+        issued: offered.seconds(),
+    };
+    let sealed = seal(&drawn.secret, bound, drawn.nonce, &drawn.password).ok_or_else(undrawn)?;
     let offer = Offer {
         offered,
         lapses: offered.later(SECONDS_TO_CLAIM),
