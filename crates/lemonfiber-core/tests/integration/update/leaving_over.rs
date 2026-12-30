@@ -16,11 +16,14 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// The network the container of `orphan` runs on, which a start leaves to it.
+const OLD: &str = "lemonfiber_old";
+
 /// `machine`, whose engine holds the networks `held` and starts the container of `orphan` on
-/// the network `old`.
+/// [`OLD`].
 fn networked(machine: &Arc<Machine>, archive: &Arc<Kept>, held: &[(&str, &str)]) -> Ctx {
     let networks = Networked::holding(held);
-    networks.starting_on("id-orphan", "lemonfiber_old");
+    networks.starting_on("id-orphan", OLD);
     lemonfiber_testing::a_context()
         .runner(Arc::clone(machine) as Arc<dyn Runner>)
         .engine(Arc::clone(machine) as Arc<dyn Engine>)
@@ -42,7 +45,7 @@ async fn a_container_the_stack_does_not_hold_that_stays_down_is_in_the_report_wi
         ("there", &[("lemonfiber", "old")][..], false),
         ("gone", &[][..], true),
     ] {
-        let machine = Machine::coming(Coming::Answering).leaving_over("orphan");
+        let machine = Machine::coming(Coming::Answering).leaving_over("orphan", OLD);
         let archive = Kept::writing(true);
         let context = networked(&machine, &archive, held);
 

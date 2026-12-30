@@ -68,9 +68,9 @@ pub struct Machine {
     /// What else is running until the run first acts on the whole stack, where a test
     /// reaches a service the run does not start.
     beside: Mutex<Option<Arc<dyn Engine>>>,
-    /// A service with a container of the project that no stop of the stack reaches, and
-    /// whether it runs, where a test is about one.
-    left_over: Mutex<Option<(String, bool)>>,
+    /// A service with a container of the project that no stop of the stack reaches, the
+    /// network it is on and whether it runs, where a test is about one.
+    left_over: Mutex<Option<(String, String, bool)>>,
 }
 
 impl Machine {
@@ -102,12 +102,12 @@ impl Machine {
         self
     }
 
-    /// The same machine, running a container of the project for `service` that no stop of the
-    /// stack reaches, only one naming it.
+    /// The same machine, running a container of the project for `service` on `network` that no
+    /// stop of the stack reaches, only one naming it.
     #[must_use]
-    pub fn leaving_over(self: Arc<Self>, service: &str) -> Arc<Self> {
+    pub fn leaving_over(self: Arc<Self>, service: &str, network: &str) -> Arc<Self> {
         if let Ok(mut left_over) = self.left_over.lock() {
-            *left_over = Some((service.to_owned(), true));
+            *left_over = Some((service.to_owned(), network.to_owned(), true));
         }
         self
     }
@@ -118,7 +118,7 @@ impl Machine {
         let Some(mut left_over) = self.left_over.lock().ok() else {
             return false;
         };
-        let Some((service, runs)) = left_over.as_mut() else {
+        let Some((service, _, runs)) = left_over.as_mut() else {
             return false;
         };
         let named = format!("id-{service}");
@@ -133,8 +133,9 @@ impl Machine {
 
     /// The container no stop of the stack reaches, as it stands.
     fn left_over(&self) -> Option<Container> {
-        let (service, runs) = self.left_over.lock().ok()?.clone()?;
+        let (service, network, runs) = self.left_over.lock().ok()?.clone()?;
         let mut container = Self::container(&service, Health::None);
+        container.networks = vec![network];
         if !runs {
             container.lifecycle = Lifecycle::Exited;
         }
