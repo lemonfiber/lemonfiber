@@ -1,5 +1,7 @@
 //! A password minted for the media server's first run, until the server is seen to take it.
 
+use lemonfiber_fixtures::passwords::{a_password, another_password};
+
 use super::*;
 
 /// A media server whose first run waits, answering each attempt to create its
@@ -24,7 +26,7 @@ fn asked_with(asked: &Fake) -> Vec<String> {
 }
 
 /// A machine a first run is tried on more than once, over one stack whose media server's
-/// adapter holds [`UNTOUCHED`].
+/// adapter holds [`untouched`].
 struct Machine {
     ctx: Ctx,
     http: Arc<Fake>,
@@ -33,7 +35,9 @@ struct Machine {
 }
 
 /// What the adapter's credential file holds until it is handed one.
-const UNTOUCHED: &str = "as it was";
+fn untouched() -> String {
+    another_password()
+}
 
 /// The setting the administrator's password in force is recorded under.
 const SETTING: &str = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
@@ -64,7 +68,7 @@ impl Machine {
         let upstream = machine.upstream();
         let made = upstream.parent().map(std::fs::create_dir_all);
         assert!(made.is_some_and(|made| made.is_ok()));
-        assert!(std::fs::write(&upstream, UNTOUCHED).is_ok());
+        assert!(std::fs::write(&upstream, untouched()).is_ok());
         machine
     }
 
@@ -113,7 +117,7 @@ async fn a_password_the_media_server_was_not_seen_to_take_waits_and_is_given_aga
     assert_eq!(in_force, None);
     let minted = waiting.unwrap_or_default();
     assert!(!minted.is_empty(), "the one minted is kept");
-    assert!(machine.is_handed(UNTOUCHED));
+    assert!(machine.is_handed(&untouched()));
 
     assert!(machine.wires().await, "{:?}", machine.http.requests());
 
@@ -130,19 +134,20 @@ async fn a_password_the_media_server_was_not_seen_to_take_waits_and_is_given_aga
 /// any other.
 #[tokio::test]
 async fn a_password_in_force_is_given_again_where_the_first_run_is_not_done() {
-    let machine = Machine::holding("in-force", Some("held-in-force"));
-    let kept = (Some("held-in-force".to_owned()), None);
+    let held = a_password();
+    let machine = Machine::holding("in-force", Some(&held));
+    let kept = (Some(held.clone()), None);
 
     machine.wires().await;
 
-    assert_eq!(machine.kept(), kept);
-    assert!(machine.is_handed(UNTOUCHED));
+    assert!(machine.kept() == kept);
+    assert!(machine.is_handed(&untouched()));
 
     machine.wires().await;
 
-    assert_eq!(machine.kept(), kept);
-    assert_eq!(asked_with(&machine.http), vec!["held-in-force"; 2]);
-    assert!(machine.is_handed("held-in-force"));
+    assert!(machine.kept() == kept);
+    assert!(asked_with(&machine.http) == [held.clone(), held.clone()]);
+    assert!(machine.is_handed(&held));
 }
 
 /// **A first run that was cut off is finished with the password it kept**, whether the media
@@ -158,7 +163,7 @@ async fn a_first_run_that_was_cut_off_is_finished_with_the_password_it_kept() {
         if let Some(parent) = env.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        crate::test_support::recorded_as(&env, &pending(setting), "kept-before");
+        crate::test_support::recorded_as(&env, &pending(setting), &a_password());
         let signed = Answer::reply(200, r#"{"id":"admin","token":"granted"}"#);
         let http = Fake::by_path_in_turn(vec![
             (media::identity("whoever"), vec![signed]),
@@ -182,7 +187,7 @@ async fn a_first_run_that_was_cut_off_is_finished_with_the_password_it_kept() {
             "{wirings:?}"
         );
         let recorded = |key: &str| crate::app::targets::recorded_secret(&ctx, key);
-        assert_eq!(recorded(setting).as_deref(), Some("kept-before"));
+        assert!(recorded(setting) == Some(a_password()));
         assert_eq!(recorded(&pending(setting)), None);
         let given: Vec<String> = http
             .requests()
@@ -191,7 +196,7 @@ async fn a_first_run_that_was_cut_off_is_finished_with_the_password_it_kept() {
             .filter_map(|one| one.body)
             .collect();
         assert_eq!(given.len(), usize::from(!completed));
-        assert!(given.iter().all(|body| body.contains("kept-before")));
+        assert!(given.iter().all(|body| body.contains(&a_password())));
         let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
     }
 }
