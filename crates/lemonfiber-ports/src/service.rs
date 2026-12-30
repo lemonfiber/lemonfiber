@@ -12,6 +12,7 @@ use lemonfiber_error::{Diagnose, Problem, Remedy};
 
 mod addressing;
 mod aggregators;
+mod announce_rules;
 mod announcing;
 mod applications;
 mod applying;
@@ -70,6 +71,9 @@ mod upkeep;
 
 pub use addressing::{Address, Addressing};
 pub use aggregators::{Aggregator, AggregatorAt, Aggregators, KnownAggregator, PullsIndexers};
+pub use announce_rules::{
+    AnnounceChoices, AnnounceRule, AnnounceWants, CapPer, ChoiceDestination, RuleCap,
+};
 pub use announcing::{
     AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
     AnnounceDestinations, AnnounceFilter, AnnounceReplay, AnnounceTarget, AnnounceTested,

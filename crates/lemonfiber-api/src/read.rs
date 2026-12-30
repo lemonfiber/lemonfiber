@@ -255,6 +255,7 @@ impl Reply {
             status,
             body,
             retry_after: None,
+            field: None,
             met: None,
         }
     }

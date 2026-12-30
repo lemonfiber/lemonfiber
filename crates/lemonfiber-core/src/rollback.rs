@@ -310,6 +310,7 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         | Kind::KeyCollected { .. }
         | Kind::DeviceKeyRegistered { .. }
         | Kind::Setting { .. }
+        | Kind::Filtered { .. }
         | Kind::Secret { .. }
         | Kind::Granted { .. }
         | Kind::Ran { .. }

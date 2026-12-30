@@ -206,6 +206,9 @@ fn did(kind: &Kind) -> String {
             diff,
             unread,
         } => synced(curator, diff, unread.as_ref()),
+        Kind::Filtered {
+            previous, current, ..
+        } => filtered(previous.as_deref(), current.as_deref()),
         Kind::Cleaned { path, .. } => format!("cleaned {path} out of the library"),
         Kind::Unqueued { kind, title, .. } => format!(
             "dropped a stuck download of {} title {title} and searched for it again",
@@ -227,6 +230,22 @@ fn granted(plugin: &str, credential: &str, given: bool) -> String {
         format!("granted {credential} to {plugin}")
     } else {
         format!("ended {plugin}'s grant of {credential}")
+    }
+}
+
+/// An announce filter made where none was kept `before`, removed where none is `now`, and
+/// changed otherwise.
+fn filtered(
+    before: Option<&crate::ports::service::AnnounceRule>,
+    now: Option<&crate::ports::service::AnnounceRule>,
+) -> String {
+    match (before, now) {
+        (None, Some(now)) => format!("made the announce filter {}", now.name),
+        (Some(before), None) => format!("removed the announce filter {}", before.name),
+        (_, now) => format!(
+            "changed the announce filter {}",
+            now.map_or("", |now| now.name.as_str())
+        ),
     }
 }
 

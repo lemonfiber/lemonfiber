@@ -170,6 +170,13 @@ fn restoring(action: &Action) -> String {
         Action::Reinstate { name } => format!("the key {name} good again"),
         Action::RevokeDevice { name } => format!("the device key {name} revoked"),
         Action::PushEndpoint { name } => format!("the push endpoint {name} left as it stands"),
+        Action::Refilter {
+            value: Some(rule), ..
+        } => format!("the announce filter {} back to what it was", rule.name),
+        Action::Refilter { id, left, .. } => format!(
+            "the announce filter {} removed, as it was",
+            left.as_ref().map_or(id.as_str(), |rule| rule.name.as_str())
+        ),
         Action::LeaveCleaned { path } => format!("{path} left cleaned out of the library"),
         Action::LetIn { member } => format!("the device {member} let in left as it stands"),
         Action::KeepMetadata { serial } => {
