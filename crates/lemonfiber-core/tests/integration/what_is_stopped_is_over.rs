@@ -106,7 +106,7 @@ async fn a_start_read_as_it_goes_is_over_before_the_stack_is_given_back() {
 async fn a_claim_that_names_only_what_has_ended_is_taken_at_once() {
     let scratch = Scratch::new("only-what-has-ended");
     let lock = scratch.path().join("lifecycle.lock");
-    let left = "1\n2\nup\nleft 4000000000 7 docker-compose";
+    let left = "1\n2\nup\nleft 4000000000 7 3 docker-compose";
     assert!(std::fs::write(&lock, left).is_ok());
     let heard = Arc::new(Heard::default());
     let ctx =

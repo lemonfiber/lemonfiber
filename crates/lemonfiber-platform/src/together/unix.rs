@@ -55,6 +55,11 @@ impl Held {
         self.0.wait().await
     }
 
+    /// How the program itself ended, where it has.
+    pub fn over(&mut self) -> Option<ExitStatus> {
+        self.0.try_wait().ok().flatten()
+    }
+
     /// Let go of a program that ended by itself, and of what it left running.
     pub fn let_run(self) {
         drop(self);

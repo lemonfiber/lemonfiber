@@ -5,6 +5,8 @@
 //! Construction of the argument vector is pure and lives elsewhere; this port
 //! only executes what it is handed.
 
+use std::sync::{Arc, Mutex, PoisonError};
+
 use async_trait::async_trait;
 use thiserror::Error;
 use tokio::sync::mpsc::{channel, Receiver};
@@ -96,6 +98,35 @@ pub struct Survivor {
     pub started: u64,
     /// What the platform calls it.
     pub name: String,
+    /// When the platform said this machine started, as [`Self::started`] was read. A platform
+    /// that counts a start from there says another one of the same process once its clock is
+    /// set.
+    #[serde(skip)]
+    pub booted: u64,
+}
+
+/// What may still run of the programs of one operation that were stopped, noted as each one
+/// is.
+#[derive(Debug, Clone, Default)]
+pub struct Stopped(Arc<Mutex<Vec<Survivor>>>);
+
+impl Stopped {
+    /// Note `left`, which a stop could not prove ended.
+    pub fn note(&self, left: Vec<Survivor>) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(left);
+    }
+
+    /// Everything noted.
+    #[must_use]
+    pub fn left(&self) -> Vec<Survivor> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
 }
 
 impl std::fmt::Debug for Emitted {
@@ -194,11 +225,14 @@ pub trait Runner: Send + Sync {
         self.run(argv).await
     }
 
-    /// Every process that may still run after a stop of this one's, as it stands now.
+    /// This runner as one operation uses it: what may still run of a program it stops is
+    /// noted in `stopped`.
     ///
-    /// The default names none, which is all a stand-in that starts no process can say.
-    async fn remaining(&self) -> Vec<Survivor> {
-        Vec::new()
+    /// The default is this one as it stands, since a stand-in that starts no process stops
+    /// none.
+    fn under(&self, stopped: &Stopped) -> Option<Arc<dyn Runner>> {
+        let _ = stopped;
+        None
     }
 
     /// Which of `these` still run: one whose number is now another process's does not.

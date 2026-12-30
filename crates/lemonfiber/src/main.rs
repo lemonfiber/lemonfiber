@@ -201,7 +201,7 @@ async fn brought_up(ctx: &Ctx, up: RawUp, json: bool) -> ExitCode {
 /// Four arms of the table below wrote the same three lines around a translation that can
 /// come back a usage error, and the repetition is what put the table past what a
 /// function may be. A macro rather than a function because what it does on a refusal is
-/// leave `main`, which nothing `main` calls can do for it.
+/// leave [`carried_out`], which nothing it calls can do for it.
 macro_rules! taken {
     ($translated:expr) => {
         match $translated {
@@ -227,8 +227,12 @@ const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
     Command::Space(lemonfiber_core::app::Reclaiming { agreement, only })
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    terminal::ending::unless_told(carried_out())
+}
+
+/// Carry out what the command line asks, and answer with the code it ends with.
+async fn carried_out() -> ExitCode {
     // Settled before anything is printed, because it decides how everything is.
     say::settle(locale().as_deref());
     let mut cli = Cli::parse();
@@ -236,15 +240,14 @@ async fn main() -> ExitCode {
     // the twenty-six places that report one having to be told.
     say::settle_audience(cli.json);
     // And where this run keeps lemonfiber's own files, before anything has asked.
-    // Both paths below build a context, and a context reads the settings out of one
-    // of these directories, so this has to be settled in front of both of them.
+    // The context below reads the settings out of one of these directories, so this
+    // has to be settled in front of it.
     context::settle_roots(&mut cli);
 
-    let Some(request) = cli.command else {
-        return greeted(context(cli.stack_dir.take(), cli.dry_run, cli.force).await).await;
-    };
-
     let mut ctx = context(cli.stack_dir.take(), cli.dry_run, cli.force).await;
+    let Some(request) = cli.command else {
+        return greeted(ctx).await;
+    };
 
     let command = match request {
         // Streaming is not a value that arrives once, so it does not become a
@@ -472,7 +475,7 @@ async fn serving(ctx: Ctx, asked: RawUi) -> ExitCode {
 /// Say what a word means, or list what there is to ask about, and record what this
 /// operator has been told.
 ///
-/// Kept apart from the fall-through in [`main`] by the record it writes: an
+/// Kept apart from the fall-through in [`carried_out`] by the record it writes: an
 /// explanation a person read is recorded, and one a script fetched is not. A word
 /// with no entry is refused by the core through the same error model as everything
 /// else, so it carries a code and a way forward rather than being this one

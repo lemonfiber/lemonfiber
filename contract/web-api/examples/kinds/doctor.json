@@ -589,13 +589,13 @@
           "origin": "bundled"
         },
         "title": "Plugins asked nothing over a contract",
-          "verdict": {
-            "note": null,
-            "outcome": "pass"
-          }
-        },
-        {
-          "category": "services",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.stopped-operation",
         "origin": {
           "origin": "bundled"

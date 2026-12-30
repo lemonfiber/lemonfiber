@@ -111,8 +111,13 @@ async fn a_runner_that_only_runs_leaves_nothing_running() {
         pid: 1,
         started: 1,
         name: "one".to_owned(),
+        booted: 0,
     };
-    assert!(super::Runner::remaining(&Bare).await.is_empty());
+    let stopped = super::Stopped::default();
+    assert!(super::Runner::under(&Bare, &stopped).is_none());
+    assert!(stopped.left().is_empty());
+    stopped.clone().note(vec![one.clone()]);
+    assert_eq!(stopped.left(), std::slice::from_ref(&one));
     assert!(super::Runner::standing(&Bare, &[one]).await.is_empty());
 }
 
