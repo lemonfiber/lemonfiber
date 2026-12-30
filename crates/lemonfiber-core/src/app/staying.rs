@@ -173,7 +173,8 @@ impl Staying {
             .iter()
             .filter_map(|member| Some((member, telling.out(member, opens)?)))
             .collect();
-        let last = last_administering(older, &out);
+        let rules_now = |one: &Member| telling.found(one).is_some_and(administers);
+        let last = last_administering(older, &out, rules_now);
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
         let only = {
             let mut left = older
@@ -281,8 +282,13 @@ fn is_among(out: &[(&Member, Out)], member: &Member) -> bool {
 }
 
 /// Whoever of `out` has to stay for one of `older` to be left who administers the service:
-/// nobody where another does, and somebody lemonfiber removed only where nobody else is.
-fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option<&'a Member> {
+/// nobody where another does, one who administers it now as `rules_now` says before any other, and
+/// somebody lemonfiber removed only where nobody else is.
+fn last_administering<'a>(
+    older: &[Member],
+    out: &[(&'a Member, Out)],
+    rules_now: impl Fn(&Member) -> bool,
+) -> Option<&'a Member> {
     if older
         .iter()
         .any(|one| administers(one) && !is_among(out, one))
@@ -291,14 +297,17 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
     }
     out.iter()
         .filter(|(one, _)| administers(one))
-        .min_by_key(|(_, why)| match why {
-            Out::Demoted => 0,
-            Out::Off | Out::Shut => 1,
-            Out::Gone => 2,
-            Out::Reset => 3,
-            Out::Open => 4,
-            Out::Untold(_) => 5,
-            Out::Removed => 6,
+        .min_by_key(|(one, why)| {
+            let order = match why {
+                Out::Demoted => 0,
+                Out::Off | Out::Shut => 1,
+                Out::Gone => 2,
+                Out::Reset => 3,
+                Out::Open => 4,
+                Out::Untold(_) => 5,
+                Out::Removed => 6,
+            };
+            (!rules_now(one), order)
         })
         .map(|(one, _)| *one)
 }

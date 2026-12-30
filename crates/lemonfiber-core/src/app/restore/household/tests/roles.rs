@@ -175,7 +175,11 @@ async fn an_older_plugin_that_cannot_take_the_role_names_its_update_and_the_next
 /// said to be not told of, and never that they must not.
 #[tokio::test(start_paused = true)]
 async fn whoever_still_administers_it_is_not_said_to_have_stopped() {
-    let machine = machine("restored-role-untold", None, (true, true));
+    let mut own = media::member("own", crate::config::MEDIA_SERVER_ADMIN_USER, true);
+    own.access.administrator = true;
+    let now = answered(&[own.clone(), ada(), eve()]);
+    let told = vec![now.clone(), now, answered(&[own, ada(), ruling()])];
+    let machine = Machine::answering("restored-role-untold", told, true);
     let Some(mut plugin) = media::speaking(TRIED_FROM - 1) else {
         unreachable!("the bundle pins it")
     };
@@ -187,8 +191,8 @@ async fn whoever_still_administers_it_is_not_said_to_have_stopped() {
     let why = done.household_shut.map(|one| one.why).unwrap_or_default();
     for part in [
         "Eve administers the media server in this backup and must not come back that way.",
-        "Ada administers the media server in this backup, and whether a password is asked there \
-         could not be told.",
+        "Ada administers the media server in this backup, and lemonfiber could not tell whether \
+         that account has a password.",
         "The jellyfin plugin installed here can neither tell that nor take that role from an \
          account",
     ] {

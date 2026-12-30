@@ -110,9 +110,14 @@ pub(super) fn ruling(
         ));
     }
     if !untold.is_empty() {
+        let accounts = if untold.len() == 1 {
+            "that account has"
+        } else {
+            "those accounts have"
+        };
         why.push(format!(
-            "{} the media server in this backup, and whether a password is asked there could not \
-             be told",
+            "{} the media server in this backup, and lemonfiber could not tell whether {accounts} \
+             a password",
             administering(&untold)
         ));
     }

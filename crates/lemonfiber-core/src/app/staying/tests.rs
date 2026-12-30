@@ -475,4 +475,26 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     let alone = [bob.clone()];
     let among = staying.among(&alone, &opens);
     assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
+
+    let ada = administrator("ada", "Ada");
+    let both = [bob, ada.clone()];
+    let now = Some(vec![ada, member]);
+    let staying = Staying {
+        now,
+        ..Staying::default()
+    };
+    let untried = serde_json::json!({
+        "ada": { "told": "untried", "because": { "kind": "locked" } }
+    });
+    let opens = serde_json::from_value(untried).unwrap_or_default();
+    let among = staying.among(&both, &opens);
+    assert_eq!(
+        among.last.map(|one| one.id.as_str()),
+        Some("ada"),
+        "who administers it now stays before who has stopped"
+    );
+    assert_eq!(
+        among.out.iter().map(|(_, why)| why).collect::<Vec<_>>(),
+        [&Out::Demoted]
+    );
 }
