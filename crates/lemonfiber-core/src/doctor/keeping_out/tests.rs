@@ -71,6 +71,17 @@ fn said(problem: &Problem) -> String {
     format!("{problem:?}")
 }
 
+/// A guard holding nothing yet lets nobody in, with a key or without.
+#[tokio::test]
+async fn a_guard_that_holds_nothing_yet_refuses_each() {
+    let found = verdicts(Some(guard(Kept::default()))).await;
+    assert!(
+        matches!(found.as_slice(), [Verdict::Pass { note: Some(note) }]
+            if note.contains("refuses each")),
+        "{found:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_stack_without_a_guard_has_nothing_to_refuse_a_key() {
     let verdicts = verdicts(None).await;

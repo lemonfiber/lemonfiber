@@ -36,7 +36,7 @@ pub(super) async fn unhanded(client: &dyn AppKeys, key: &str, state: State) -> S
         Err(failure) => State::Failed {
             detail: format!(
                 "a new key nobody holds could not be revoked again: {failure}. It opens the \
-                 media server until `lemonfiber seed` revokes it"
+                 media server until lemonfiber seed revokes it"
             ),
         },
     }

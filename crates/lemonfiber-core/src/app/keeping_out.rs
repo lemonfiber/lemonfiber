@@ -49,7 +49,7 @@ pub(crate) fn undecided(fillers: &Fillers) -> Option<String> {
     (named.len() > 1 && !theirs).then(|| {
         format!(
             "{} each guard the media server's streams and none is chosen; choose one with \
-             `lemonfiber wiring fill`",
+             lemonfiber wiring fill",
             named.join(" and ")
         )
     })
