@@ -108,6 +108,9 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         State::Unmatched {
             reason: format!("refused {long}"),
         },
+        State::LeftOff {
+            reason: format!("refused {long}"),
+        },
         State::Observed {
             reason: format!("refused {long}"),
         },

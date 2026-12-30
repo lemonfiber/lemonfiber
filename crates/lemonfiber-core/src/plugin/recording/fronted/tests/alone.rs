@@ -83,6 +83,10 @@ async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_pro
             ],
         ),
         (
+            "/tried",
+            vec![Answer::served(200, "application/json", "[]")],
+        ),
+        (
             "/certificate",
             vec![Answer::served(
                 200,
@@ -267,6 +271,7 @@ async fn the_fingerprint_of_the_certificate_a_run_made_is_scrubbed_so_a_rerun_re
             ),
             ("/guarding", Answer::served(200, "application/json", "null")),
             ("/guard", Answer::reply(204, "")),
+            ("/tried", Answer::served(200, "application/json", "[]")),
         ]);
         let read = read_through(&at, &serving, certifying(fake, &serving), Some(7)).await;
         assert!(read.is_ok(), "{read:?}");

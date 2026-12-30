@@ -281,6 +281,9 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
         State::LeftToOperator {
             reason: said("theirs"),
         },
+        State::LeftOff {
+            reason: said("switched off"),
+        },
         State::Restarted {
             service: said("upstream"),
             left: Some(said("held")),
@@ -307,6 +310,7 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
             Some("unmatched"),
             Some("not granted"),
             Some("left to you"),
+            Some("left off"),
             Some("left as it is"),
             Some("failed")
         ]
