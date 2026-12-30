@@ -49,7 +49,7 @@ fn a_dropped_device_carries_no_route_until_it_is_back_up() {
 #[test]
 fn a_route_that_goes_with_its_device_is_back_once_it_is_put_back() {
     let link = Link {
-        keeps_route: false,
+        returning: Returning::Bare,
         ..Link::holding()
     };
     let fake = Fake::linked(vec![Behavior::up("vpn", Some("10.8.0.2"))], link);

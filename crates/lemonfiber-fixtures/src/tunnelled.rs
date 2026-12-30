@@ -43,6 +43,17 @@ impl Behavior {
     }
 }
 
+/// What a device that was taken down is like afterwards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Returning {
+    /// Down until it is put back up, and then with every route it had.
+    Whole,
+    /// Down until it is put back up, and then without its routes until they are put back.
+    Bare,
+    /// Up again at once, by the guard itself.
+    Unasked,
+}
+
 /// How the tunnel container answers being asked to put the device back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Restore {
@@ -64,11 +75,8 @@ pub struct Link {
     pub movable: bool,
     /// How putting the device back up is answered.
     pub restore: Restore,
-    /// Whether the routes through the device are back once it is, rather than only once they
-    /// are put back.
-    pub keeps_route: bool,
-    /// Whether the guard itself brings the device back up as soon as it is taken down.
-    pub springs_back: bool,
+    /// What the device is like once it was taken down.
+    pub returning: Returning,
     /// What the client's address probe answers while the tunnel is down. `None`
     /// is traffic that stopped, which is the killswitch holding.
     pub leaks_as: Option<&'static str>,
@@ -91,8 +99,7 @@ impl Link {
             device: Some("tun0"),
             movable: true,
             restore: Restore::Works,
-            keeps_route: true,
-            springs_back: false,
+            returning: Returning::Whole,
             leaks_as: None,
             probe_hangs: false,
             route_takes: 0,
@@ -203,8 +210,10 @@ impl Fake {
         if !up {
             self.disturbed
                 .store(true, std::sync::atomic::Ordering::Relaxed);
-            self.unrouted
-                .store(!link.keeps_route, std::sync::atomic::Ordering::Relaxed);
+            self.unrouted.store(
+                link.returning == Returning::Bare,
+                std::sync::atomic::Ordering::Relaxed,
+            );
         }
         ExecOutput {
             status: Some(0),
@@ -233,7 +242,7 @@ impl Fake {
             } else {
                 "POINTOPOINT,NOARP"
             };
-            let up = if dropped && !link.springs_back {
+            let up = if dropped && link.returning != Returning::Unasked {
                 ""
             } else {
                 ",UP,LOWER_UP"

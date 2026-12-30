@@ -130,7 +130,7 @@ async fn a_killswitch_is_not_proven_where_the_tunnel_was_not_seen_to_be_away() {
     assert!(!engine.was_dropped(), "what is no tunnel is left alone");
 
     let back = Link {
-        springs_back: true,
+        returning: Returning::Unasked,
         ..Link::holding()
     };
     let findings = checking(Fake::linked(contained(), back)).run().await;
@@ -145,7 +145,7 @@ async fn a_guard_standing_in_is_compared_and_its_route_put_back() {
         Behavior::up("qbittorrent", Some("185.65.1.1")),
     ];
     let link = Link {
-        keeps_route: false,
+        returning: Returning::Bare,
         ..Link::holding()
     };
     let findings = asking(Fake::linked(behaviors, link))
