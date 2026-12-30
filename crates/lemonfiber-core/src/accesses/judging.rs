@@ -59,6 +59,7 @@ pub(crate) async fn judged(
     offers: &Offers,
 ) -> Judged {
     let (held, heard) = claims_read(ctx).await;
+    paid(ctx, &accounts, &held);
     let outside = crate::app::targets::accounts_outside(ctx);
     let changes = if outside.is_some() {
         BTreeMap::new()
@@ -89,6 +90,24 @@ pub(crate) async fn judged(
         held,
         heard,
         outside,
+    }
+}
+
+/// For how many seconds a reset may be under way: a right it wrote down as owed since is its own
+/// to let go of.
+const UNDER_WAY: u64 = 600;
+
+/// Let go of the right each of `accounts` is owed by what `held` says and has all the same: the
+/// reset that wrote it down was cut off before it took anything. A rehearsal writes nothing, and
+/// one that could not be written stays for the next reading.
+fn paid(ctx: &Ctx, accounts: &[Member], held: &OnRecord) {
+    let over = ctx.stamp().earlier(UNDER_WAY);
+    let has_it = accounts.iter().filter(|account| {
+        let owed = held.of(&account.id).and_then(|access| access.owed);
+        account.access.administrator && owed.is_some_and(|since| since <= over)
+    });
+    for account in has_it.filter(|_| !ctx.dry_run) {
+        let _ = crate::accesses::noted(ctx, account, &mut |access| access.owed = None);
     }
 }
 

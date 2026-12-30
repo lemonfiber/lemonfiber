@@ -131,22 +131,34 @@ async fn a_reset_lifts_the_hold_on_the_account() {
 }
 
 /// An account that was being made when a run was cut off is found the next time anybody is
-/// offered a way in, and put on record as an offer.
+/// offered a way in, and put on record as an offer. One the media server does not hold stays on
+/// record as being made, since it may be about to make it.
 #[tokio::test]
 async fn an_account_whose_making_was_cut_off_is_put_on_record() {
     let members = [
         media::member("9", "ana", true),
         media::member("7", "bo", true),
     ];
-    let home = Home::of("cut-off-making", Lifecycle::Running, Vec::new(), &members);
-    let began = moment(-HOUR);
-    let held = serde_json::json!({ "format": 2, "offers": {}, "making": { "ana": began } });
-    home.offers(&held.to_string());
+    for (tag, name, found) in [
+        ("cut-off-made", "ana", true),
+        ("cut-off-unmade", "cy", false),
+    ] {
+        let home = Home::of(tag, Lifecycle::Running, Vec::new(), &members);
+        let began = moment(-HOUR);
+        let held = serde_json::json!({ "format": 2, "offers": {}, "making": { name: began } });
+        home.offers(&held.to_string());
 
-    let bo = Reissuing::at_the_terminal("bo".to_owned());
-    assert!(home.run(Command::Reissue(bo)).await.is_ok());
+        let bo = Reissuing::at_the_terminal("bo".to_owned());
+        assert!(home.run(Command::Reissue(bo)).await.is_ok(), "{tag}");
 
-    assert!(home.offered());
+        assert_eq!(home.offered(), found, "{tag}");
+        let kept = std::fs::read_to_string(home.env.with_file_name("invitations.json"));
+        assert_eq!(
+            kept.is_ok_and(|kept| kept.contains("making")),
+            !found,
+            "{tag}"
+        );
+    }
 }
 
 /// A request service that cannot end sessions is said to keep a lost device signed in, before it

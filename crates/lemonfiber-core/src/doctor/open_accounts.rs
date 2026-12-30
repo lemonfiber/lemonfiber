@@ -166,4 +166,4 @@ fn unknown(reason: &str, remedy: Remedy) -> Verdict {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

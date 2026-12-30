@@ -3,8 +3,8 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{changes, claims_read, marked, merged, stand, Stand};
-use crate::accesses::{Access, Accesses, Answered, Chosen, OnRecord, Tried, Way};
+use super::{changes, claims_read, marked, merged, paid, stand, Stand, UNDER_WAY};
+use crate::accesses::{noted, on_record, Access, Accesses, Answered, Chosen, OnRecord, Tried, Way};
 use crate::instant::Instant;
 use crate::invitation::{Offer, Offers};
 use crate::ports::service::{ClaimMade, ClaimedAt, Claims, CodeUsed, Member, PasswordsChanged};
@@ -332,4 +332,28 @@ async fn changes_are_asked_from_each_offer_the_record_does_not_reach_back_to() {
     assert_eq!(found.len(), 2);
     let asked = media::asked(&http.requests(), "passwords_changed");
     assert_eq!(asked.len(), 2, "{asked:?}");
+}
+
+/// A right an account is owed and has is let go of once no reset can be under way, and never by a
+/// rehearsal; one it is without stays owed.
+#[tokio::test]
+async fn a_right_is_owed_no_more_once_the_media_server_says_they_have_it() {
+    for (tag, administers, ago, rehearsing, stays) in [
+        ("has-it", true, UNDER_WAY, false, false),
+        ("under-way", true, UNDER_WAY - 1, false, true),
+        ("without", false, UNDER_WAY, false, true),
+        ("rehearsed", true, UNDER_WAY, true, true),
+    ] {
+        let (mut ctx, _) = machine(tag, Vec::new());
+        let mut one = account(None);
+        one.access.administrator = administers;
+        let since = ctx.stamp().earlier(ago);
+        assert!(noted(&ctx, &one, &mut |access| access.owed = Some(since)).is_ok());
+        ctx.dry_run = rehearsing;
+
+        paid(&ctx, std::slice::from_ref(&one), &on_record(&ctx));
+
+        let owed = on_record(&ctx).of("1").and_then(|access| access.owed);
+        assert_eq!(owed.is_some(), stays, "{tag}");
+    }
 }
