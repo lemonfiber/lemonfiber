@@ -2,6 +2,7 @@
 
 #[cfg(unix)]
 use super::{fake, LISTING};
+#[cfg(unix)]
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::docker::{Engine as _, Failure, LogQuery};
 #[cfg(unix)]
@@ -278,8 +279,7 @@ async fn resource_use_cannot_be_sampled_from_an_engine_that_is_not_there() {
     // absent engine refuses here as surely as it refuses a listing — a dashboard
     // must be told the telemetry is gone rather than shown a panel that never
     // fills in.
-    let nowhere = std::path::PathBuf::from("/tmp/lemonfiber-no-such-engine.sock");
-    let outcome = Daemon::at(&nowhere).stats("lemonfiber").await;
+    let outcome = super::nobody().stats("lemonfiber").await;
     assert!(
         matches!(outcome, Err(Failure::Unreachable { .. })),
         "{:?}",
@@ -294,9 +294,7 @@ async fn resource_use_cannot_be_sampled_from_an_engine_that_is_not_there() {
 /// having written nothing, which is the opposite of what happened.
 #[tokio::test]
 async fn output_cannot_be_followed_from_an_engine_that_is_not_there() {
-    let nowhere = std::path::PathBuf::from("/tmp/lemonfiber-no-such-engine.sock");
-
-    let outcome = Daemon::at(&nowhere)
+    let outcome = super::nobody()
         .logs("lemonfiber", &[], LogQuery::recent(10))
         .await;
 
