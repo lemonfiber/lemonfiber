@@ -78,6 +78,10 @@ pub(crate) struct Stuck {
     /// Whether the service says that they administer it and are switched on still.
     #[serde(default)]
     pub(crate) is_administrator: bool,
+    /// Whether they are to be kept out only since whether their account has a password could not be
+    /// told.
+    #[serde(default)]
+    pub(crate) is_untold: bool,
 }
 
 /// Each of `stuck` with why, in words.
@@ -286,7 +290,7 @@ pub(crate) async fn kept_out(
     if !among.unlocked.is_empty() {
         return Err(Unkept::Lasting(unlocked(&among.unlocked, plugin)));
     }
-    let mut put = put_all(server, &among.out, plugin).await?;
+    let mut put = put_all(server, &among.out, (staying, plugin)).await?;
     let roles = Roles::read(server, &put.out).await?;
     let mut kept = Vec::new();
     for (one, out) in put.out {
@@ -394,7 +398,7 @@ struct Put<'a> {
 async fn put_all<'a>(
     server: &dyn source::Fills,
     out: &[(&'a Member, Out)],
-    plugin: &str,
+    (staying, plugin): (&Staying, &str),
 ) -> Result<Put<'a>, Unkept> {
     let (mut put, mut stuck) = (Put::default(), Vec::new());
     for (member, out) in out {
@@ -409,7 +413,10 @@ async fn put_all<'a>(
                     kept_out: false,
                 });
             }
-            Err(why) => stuck.push(why),
+            Err(why) => stuck.push(Stuck {
+                is_untold: matches!(out, Out::Untold(_)) && !staying.ended_role(member),
+                ..why
+            }),
         }
     }
     if stuck.is_empty() {
@@ -470,6 +477,7 @@ async fn put_out(server: &dyn source::Fills, member: &Member, out: &Out) -> Resu
             name: member.name.clone(),
             why: why.to_string(),
             is_administrator: now.is_some_and(administers),
+            is_untold: false,
         }),
     }
 }

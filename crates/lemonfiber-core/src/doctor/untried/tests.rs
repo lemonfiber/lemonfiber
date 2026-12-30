@@ -37,7 +37,9 @@ async fn a_plugin_that_cannot_tell_who_has_a_password_is_warned_of() {
     assert!(problem.summary.contains("The jellyfin plugin cannot tell"));
     assert!(problem.summary.contains("is switched off"));
     let mut ways = problem.remedies.iter();
-    assert!(ways.any(|one| one.detail.as_deref() == Some("lemonfiber plugin update jellyfin")));
+    assert!(
+        ways.any(|one| one.detail.as_deref() == Some("lemonfiber plugin update jellyfin jellyfin"))
+    );
 }
 
 #[tokio::test]

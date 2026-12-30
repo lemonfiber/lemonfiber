@@ -131,7 +131,10 @@ fn the_refusal_names_what_brings_a_release_that_reads_the_files() {
         version: None,
     };
     for (plugin, command) in [
-        (Some("jellyfin"), Some("lemonfiber plugin update jellyfin")),
+        (
+            Some("jellyfin"),
+            Some("lemonfiber plugin update jellyfin jellyfin"),
+        ),
         (None, None),
     ] {
         let refused = newer_data(&of(plugin), &of(plugin));

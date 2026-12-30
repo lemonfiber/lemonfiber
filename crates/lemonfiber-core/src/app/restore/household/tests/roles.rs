@@ -171,6 +171,31 @@ async fn an_older_plugin_that_cannot_take_the_role_names_its_update_and_the_next
     assert!(is_open(&machine), "{:?}", machine.starts());
 }
 
+/// Where the plugin cannot try accounts either, whoever administers the media server now as then is
+/// said to be not told of, and never that they must not.
+#[tokio::test(start_paused = true)]
+async fn whoever_still_administers_it_is_not_said_to_have_stopped() {
+    let machine = machine("restored-role-untold", None, (true, true));
+    let Some(mut plugin) = media::speaking(TRIED_FROM - 1) else {
+        unreachable!("the bundle pins it")
+    };
+    "another-tree".clone_into(&mut plugin.tree);
+    media::MOVED.moved_in_as(&machine.ctx, plugin);
+
+    let done = machine.restored().await.household;
+
+    let why = done.household_shut.map(|one| one.why).unwrap_or_default();
+    for part in [
+        "Eve administers the media server in this backup and must not come back that way.",
+        "Ada administers the media server in this backup, and whether a password is asked there \
+         could not be told.",
+        "The jellyfin plugin installed here can neither tell that nor take that role from an \
+         account",
+    ] {
+        assert!(why.contains(part), "{part}: {why}");
+    }
+}
+
 /// Where this build carries no other copy of the plugin, the media server runs where only this
 /// machine reaches it and what to change there is said. Nothing that leads the household to it or
 /// takes its requests starts, and nobody signs in to lemonfiber on those accounts, until a start

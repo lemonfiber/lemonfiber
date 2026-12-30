@@ -218,7 +218,9 @@ async fn an_older_plugin_whose_accounts_are_held_outside_has_nobody_kept_out() {
     assert!(machine.asked("suspend").is_empty() && machine.asked("withdraw").is_empty());
     assert!(done.kept_out.is_empty() && done.household_shut.is_none());
     let mut noted = done.household_noted.iter();
-    assert!(noted.any(|one| one.because.contains("lemonfiber plugin update jellyfin")));
+    assert!(noted.any(|one| one
+        .because
+        .contains("lemonfiber plugin update jellyfin jellyfin")));
 }
 
 /// Where it does not say, nobody is switched off either, and it stays stopped.

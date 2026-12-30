@@ -95,14 +95,32 @@ pub(super) fn ruling(
     is_by_hand: bool,
 ) -> HouseholdRestored {
     let plugin = &would.plugin;
-    let ruling = stuck.iter().filter(|one| one.is_administrator);
-    let names: Vec<&str> = ruling.map(|one| one.name.as_str()).collect();
-    let verbs = if names.len() == 1 {
-        "administers"
-    } else {
-        "administer"
+    let named = |is_untold: bool| -> Vec<&str> {
+        let ruling = stuck.iter().filter(|one| one.is_administrator);
+        let ruling = ruling.filter(|one| one.is_untold == is_untold);
+        ruling.map(|one| one.name.as_str()).collect()
     };
-    let names = names.join(", ");
+    let (known, untold) = (named(false), named(true));
+    let names = [&known[..], &untold[..]].concat().join(", ");
+    let mut why: Vec<String> = Vec::new();
+    if !known.is_empty() {
+        why.push(format!(
+            "{} the media server in this backup and must not come back that way",
+            administering(&known)
+        ));
+    }
+    if !untold.is_empty() {
+        why.push(format!(
+            "{} the media server in this backup, and whether a password is asked there could not \
+             be told",
+            administering(&untold)
+        ));
+    }
+    let cannot = if untold.is_empty() {
+        "cannot take that"
+    } else {
+        "can neither tell that nor take that role"
+    };
     let (here, then, remedy) = if is_by_hand {
         (
             "",
@@ -123,12 +141,22 @@ pub(super) fn ruling(
     };
     stays_shut(HouseholdShut {
         why: format!(
-            "{names} {verbs} the media server in this backup and must not come back that way. The \
-             {plugin} plugin{here} cannot take that from an account{then}"
+            "{}. The {plugin} plugin{here} {cannot} from an account{then}",
+            why.join(". ")
         ),
         remedy,
         stuck: stuck_in(stuck),
     })
+}
+
+/// `names` with the verb that goes with how many they are.
+fn administering(names: &[&str]) -> String {
+    let verb = if names.len() == 1 {
+        "administers"
+    } else {
+        "administer"
+    };
+    format!("{} {verb}", names.join(", "))
 }
 
 /// Where this machine reaches `would` while nobody else does.
