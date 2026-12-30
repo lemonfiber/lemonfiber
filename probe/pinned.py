@@ -31,7 +31,11 @@ end = text.index("[[plugin.key]]", start)
 part = re.sub(r'manifest( +)= "[^"]+"', f'manifest\\1= "{manifest}"', text[start:end])
 part = re.sub(r'^release( +)= "[^"]+"', 'release\\1= "0.20.0"', part, flags=re.M)
 part = re.sub(r'tree( +)= "[^"]+"', f'tree\\1= "{whole}"', part)
-bundle.write_text(text[:start] + part + text[end:])
+rest = text[end:]
+SIGNED = 'subject    = "https://github.com/lemonfiber/spec/.github/workflows/adapter-release.yml@066961551d0894651f8d85aa324448aff9b53422"\nrepository = "https://github.com/lemonfiber/plugin-jellyfin"\n'
+SIGNS = 'subject    = "https://github.com/lemonfiber/spec/.github/workflows/adapter-release.yml@c406d3736e1c4035187c3d5e26607f939a726c38"\nrepository = "https://github.com/lemonfiber-plugins/jellyfin"\n'
+assert rest.count(SIGNED) == 1 and rest.index(SIGNED) < rest.index("[[plugin]]"), "the adapter's key is not the one expected"
+bundle.write_text(text[:start] + part + rest.replace(SIGNED, SIGNS))
 proving = pathlib.Path("core/crates/lemonfiber-core/src/app/plugins/proving.rs")
 code = proving.read_text()
 asked = "let upstream = installed.upstream_of(placed);"

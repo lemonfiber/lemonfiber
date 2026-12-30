@@ -51,6 +51,7 @@ def run(binary, *args, timeout=2400):
 
 def told(said, printed):
     lines = [f"{n.get('code')}: {n['summary']} {n.get('meaning', '')} {n.get('detail') or ''}" for n in walk(said) if isinstance(n, dict) and isinstance(n.get("summary"), str)]
+    lines += [f"why: {n['why']}" for n in walk(said) if isinstance(n, dict) and isinstance(n.get("why"), str)]
     return (" | ".join(lines) or printed)[-3000:]
 
 
