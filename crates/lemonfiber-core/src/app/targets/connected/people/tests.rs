@@ -6,10 +6,10 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::{permit, recorded, Account};
-use super::THERE_BEFORE;
+use super::{NO_ADMINISTRATOR, THERE_BEFORE};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
-use crate::ports::service::{Allowed, Failure, Household, Member};
+use crate::ports::service::{Allowed, Failure, HoldAside, Household, Member};
 use crate::test_support::adapted::answered;
 use crate::test_support::media::member;
 
@@ -56,6 +56,14 @@ fn account(name: &str, id: &str) -> Account {
     }
 }
 
+/// What a hold set aside of an account.
+fn aside() -> HoldAside {
+    HoldAside {
+        provider: "own".to_owned(),
+        allowed: 5,
+    }
+}
+
 /// Whether `answer` left the act to whoever runs the server, as somebody who was there.
 fn left<T>(answer: &Result<T, Failure>) -> bool {
     matches!(answer, Err(Failure::LeftToOperator { detail, .. }) if detail == THERE_BEFORE)
@@ -66,7 +74,7 @@ async fn an_account_made_for_somebody_is_written_down_and_can_be_changed_and_rem
     let ana: Member = member("9", "ana", false);
     let (_kept, ctx, _, server) = connected("made", answered(&ana));
 
-    assert!(server.invite("ana").await.is_ok());
+    assert!(server.invite("ana", None).await.is_ok());
 
     assert_eq!(
         written(&ctx),
@@ -76,8 +84,10 @@ async fn an_account_made_for_somebody_is_written_down_and_can_be_changed_and_rem
     let (_kept, ctx, fake, server) = connected("changed", Answer::reply(200, "null"));
     assert!(server.allow("7", &Allowed::default()).await.is_ok());
     assert!(server.suspend("7").await.is_ok());
+    assert!(server.unhold("7", &aside()).await.is_ok());
+    assert!(server.reset("7", "a-password", false).await.is_ok());
     assert!(server.withdraw("7").await.is_ok());
-    assert_eq!(fake.requests().len(), 3);
+    assert_eq!(fake.requests().len(), 5);
     assert_eq!(written(&ctx), Some((Vec::new(), Vec::new())));
 }
 
@@ -95,6 +105,9 @@ async fn an_account_that_was_there_before_is_never_changed_whatever_it_is_called
         assert!(left(&server.unclaim(id).await), "{id}");
         assert!(left(&server.suspend(id).await), "{id}");
         assert!(left(&server.withdraw(id).await), "{id}");
+        assert!(left(&server.reset(id, "a-password", false).await), "{id}");
+        assert!(left(&server.unhold(id, &aside()).await), "{id}");
+        assert!(left(&server.opens_without_password(id).await), "{id}");
     }
     assert!(left(&server.claim("ana", "a-password", "a-phone").await));
 
@@ -102,11 +115,24 @@ async fn an_account_that_was_there_before_is_never_changed_whatever_it_is_called
     assert_eq!(written(&ctx), before);
 }
 
+/// Not even somebody lemonfiber made the account for.
+#[tokio::test]
+async fn nobody_is_made_an_administrator_with_a_new_password() {
+    let (_kept, _ctx, fake, server) = connected("owed", Answer::reply(200, "null"));
+
+    let answer = server.reset("7", "a-password", true).await;
+
+    assert!(
+        matches!(answer, Err(Failure::LeftToOperator { detail, .. }) if detail == NO_ADMINISTRATOR)
+    );
+    assert!(fake.requests().is_empty(), "nothing is sent");
+}
+
 #[tokio::test]
 async fn an_invitation_the_server_never_answered_is_written_down_as_begun() {
     let (_kept, ctx, _, server) = connected("begun", Answer::went_quiet("no answer"));
 
-    assert!(server.invite("ana").await.is_err());
+    assert!(server.invite("ana", None).await.is_err());
 
     assert_eq!(
         written(&ctx),
