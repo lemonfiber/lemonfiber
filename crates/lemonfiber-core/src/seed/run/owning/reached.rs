@@ -17,6 +17,8 @@ pub(super) struct Seen {
     installed: Vec<Installed>,
     fillers: Fillers,
     containers: Vec<Container>,
+    /// Whether the operator keeps what the household reaches on this machine alone.
+    kept_here: bool,
 }
 
 impl Seen {
@@ -34,6 +36,9 @@ impl Seen {
             installed,
             fillers,
             containers: listed.unwrap_or_default(),
+            kept_here: crate::app::targets::recorded_secret(ctx, crate::config::LAN_BIND_KEY)
+                .and_then(|address| address.parse::<std::net::IpAddr>().ok())
+                .is_some_and(|address| address.is_loopback()),
         })
     }
 
@@ -76,15 +81,18 @@ impl Seen {
     }
 
     /// Each part that is none of `closed` and runs without the port the household reaches it
-    /// at.
+    /// at; none where the operator keeps that port on this machine alone.
     pub(super) fn unpublished(&self, closed: &BTreeSet<String>) -> BTreeSet<String> {
+        if self.kept_here {
+            return BTreeSet::new();
+        }
         let reached = household(&self.services, &self.installed);
         first_come(&self.fillers)
             .map(|(part, _)| part.id.as_str())
             .filter(|id| reached.contains(id) && !closed.contains(*id) && self.runs(id))
             .filter(|id| {
                 self.doorway(id).is_some_and(|(publisher, port)| {
-                    self.runs(publisher) && !self.published(publisher).any(|one| one.port == port)
+                    self.runs(publisher) && !self.open_at(publisher).any(|one| one.port == port)
                 })
             })
             .map(str::to_owned)
@@ -125,17 +133,12 @@ impl Seen {
         })
     }
 
-    /// Every port a container of `service` answers on.
-    fn published<'a>(&'a self, service: &'a str) -> impl Iterator<Item = &'a Published> {
+    /// Every port a container of `service` answers on beyond this machine.
+    fn open_at<'a>(&'a self, service: &'a str) -> impl Iterator<Item = &'a Published> {
         self.containers
             .iter()
             .filter(move |one| one.service == service)
             .flat_map(|one| &one.published)
-    }
-
-    /// Every port a container of `service` answers on beyond this machine.
-    fn open_at<'a>(&'a self, service: &'a str) -> impl Iterator<Item = &'a Published> {
-        self.published(service)
             .filter(|one| !one.address.is_loopback())
     }
 

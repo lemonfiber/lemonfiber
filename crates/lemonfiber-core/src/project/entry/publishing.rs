@@ -79,10 +79,13 @@ pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
         .collect()
 }
 
-/// `unit` publishing nothing on the household's network where it is one of `closed`.
+/// `unit` publishing on loopback alone what it publishes on the household's network, where it is
+/// one of `closed`: this machine still asks it there, as an install's proofs do.
 pub(in crate::project) fn unopened<'a>(mut unit: Unit<'a>, closed: &BTreeSet<String>) -> Unit<'a> {
     if closed.contains(unit.id) {
-        unit.published.retain(|(tier, ..)| *tier != Tier::Household);
+        for (tier, ..) in &mut unit.published {
+            *tier = Tier::Loopback;
+        }
     }
     unit
 }

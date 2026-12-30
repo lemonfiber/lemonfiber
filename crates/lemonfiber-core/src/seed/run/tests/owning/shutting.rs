@@ -357,6 +357,18 @@ impl Machine {
         reached(&self.engine, &self.answering)
     }
 
+    /// Whether the part is published at its port on this machine.
+    fn answers_here(&self) -> bool {
+        let created = self.engine.created.lock();
+        created.is_ok_and(|created| {
+            created
+                .iter()
+                .filter(|one| one.service == PART)
+                .flat_map(|one| &one.published)
+                .any(|(address, host, _)| *host == PORT && address.starts_with("127."))
+        })
+    }
+
     /// How the part is said to stand.
     async fn stands(&self) -> Option<Ownerless> {
         let said = unowned_here(&self.ctx, Asking::Every).await;
@@ -385,6 +397,7 @@ async fn a_part_that_lost_its_owner_has_no_port_and_no_name_until_it_has_one_aga
     let closed = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
+    assert!(machine.answers_here(), "this machine still asks it");
     assert_eq!(turned(&closed, "closed to"), [&State::Wired]);
     assert_eq!(machine.stands().await, Some(Ownerless::Closed));
 
@@ -545,6 +558,20 @@ async fn a_held_part_that_runs_without_its_port_is_given_it() {
 
     assert_eq!(machine.reached(), (true, true), "{first:?}");
     assert_eq!(turned(&first, "open to"), [&State::Wired]);
+}
+
+/// A household tier the operator keeps on this machine leaves nothing to open.
+#[tokio::test(start_paused = true)]
+async fn a_held_part_the_operator_keeps_on_this_machine_is_left_there() {
+    let machine = Machine::asking("kept-here").await;
+    let env = machine.ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(crate::config::store::set(&env, crate::config::LAN_BIND_KEY, "127.0.0.1").is_ok());
+    machine.up().await;
+    assert_eq!(machine.reached(), (false, true));
+
+    let said = settled(&machine.ctx, &unopened_now(&machine.ctx)).await;
+
+    assert!(said.is_empty(), "{said:?}");
 }
 
 /// Where that nobody owns a part cannot be written down, it stays open and that is said.

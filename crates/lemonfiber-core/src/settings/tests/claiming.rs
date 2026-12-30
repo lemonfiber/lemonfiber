@@ -117,12 +117,7 @@ fn claiming(name: &str, http: Arc<Fake>) -> Machine {
 
 /// As [`claiming`], with the plugin `plugin` describes.
 fn claiming_from(name: &str, http: Arc<Fake>, plugin: &str) -> Machine {
-    let here = "127.0.0.1";
-    let engine = crate::test_support::contracted_engine(&["answering", ADAPTER]).publishing(&[
-        ("answering", here, crate::test_support::CONTRACTED_PORT),
-        ("answering", here, 18080),
-        (ADAPTER, here, crate::test_support::CONTRACTED_PORT),
-    ]);
+    let engine = crate::test_support::contracted_engine(&["answering", ADAPTER]);
     claiming_over(name, http, plugin, engine)
 }
 
