@@ -99,3 +99,19 @@ fn a_start_names_each_service_it_holds_back_the_way_status_does() {
         "{text}"
     );
 }
+
+#[test]
+fn a_code_is_said_with_where_it_is_shown() {
+    let held = [Waiting {
+        service: "library".to_owned(),
+        wants: vec![Wanted::Secret {
+            secret: "library:claim-code".to_owned(),
+            shown: Some("The code the account shows".to_owned()),
+        }],
+    }];
+    let said = super::waiting(&held).text();
+    assert!(
+        said.contains("\n    library:claim-code: The code the account shows\n"),
+        "{said}"
+    );
+}

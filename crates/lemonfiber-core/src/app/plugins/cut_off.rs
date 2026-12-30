@@ -9,7 +9,7 @@
 //! install writes so into the lock file, and what it left is refused rather than guessed at.
 
 use std::fs::{File, TryLockError};
-use std::io::{Read as _, Write as _};
+use std::io::{ErrorKind, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use super::writing::unwritable;
@@ -48,7 +48,8 @@ pub(super) async fn running(ctx: &Ctx, plugin: &str) -> Result<Running, Box<Prob
     let Some(at) = lock_of(ctx, plugin) else {
         return Ok(Running { _lock: None });
     };
-    let file = opened(&at).map_err(|why| Box::new(unwritable(&at, &why.to_string())))?;
+    let unwritten = |why: std::io::Error| Box::new(unwritable(&at, &why.to_string()));
+    let file = opened(&at).map_err(unwritten)?;
     let mut asked = file.try_lock();
     if matches!(asked, Err(TryLockError::WouldBlock)) {
         asked = crate::patience::RESTART
@@ -62,7 +63,7 @@ pub(super) async fn running(ctx: &Ctx, plugin: &str) -> Result<Running, Box<Prob
         return Err(Box::new(underway(plugin)));
     }
     let keeps = asked.is_ok() && matches!(standing(&at), Standing::Runs);
-    noted(&file, keeps).map_err(|why| Box::new(unwritable(&at, &why.to_string())))?;
+    noted(&file, keeps).map_err(unwritten)?;
     Ok(Running { _lock: Some(file) })
 }
 
@@ -100,25 +101,30 @@ enum Standing {
 /// How the install whose lock is at `at` stands: one that left no lock file kept none, and one
 /// on a filesystem that keeps no lock is not told.
 fn standing(at: &Path) -> Standing {
-    let mut file = match File::open(at) {
-        Ok(file) => file,
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Standing::CutOff(None),
-        Err(why) => return Standing::Untold(why.to_string()),
-    };
-    match file.try_lock_shared() {
-        Ok(()) => {
-            let mut holds = Vec::new();
-            match file.read_to_end(&mut holds) {
-                Ok(0) => Standing::CutOff(Some(file)),
-                Ok(_) => Standing::Untold(
-                    "lemonfiber's data is on a filesystem that keeps no lock".to_owned(),
-                ),
-                Err(why) => Standing::Untold(why.to_string()),
-            }
-        }
-        Err(TryLockError::WouldBlock) => Standing::Runs,
-        Err(TryLockError::Error(why)) => Standing::Untold(why.to_string()),
+    match shared(at) {
+        Ok(standing) => standing,
+        Err(why) if why.kind() == ErrorKind::NotFound => Standing::CutOff(None),
+        Err(why) if why.kind() == ErrorKind::WouldBlock => Standing::Runs,
+        Err(why) => Standing::Untold(why.to_string()),
     }
+}
+
+/// How the install whose lock is at `at` stands once the lock is taken beside whoever else only
+/// asks: cut off, or not told where the file says that no lock is kept.
+///
+/// # Errors
+///
+/// Where the lock is not there, is held, or cannot be opened, taken or read.
+fn shared(at: &Path) -> std::io::Result<Standing> {
+    let mut file = File::open(at)?;
+    file.try_lock_shared()?;
+    let mut holds = Vec::new();
+    file.read_to_end(&mut holds)?;
+    Ok(if holds.is_empty() {
+        Standing::CutOff(Some(file))
+    } else {
+        Standing::Untold("lemonfiber's data is on a filesystem that keeps no lock".to_owned())
+    })
 }
 
 /// One install cut off, and what keeps another from beginning while it is stopped.

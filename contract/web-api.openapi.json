@@ -13815,18 +13815,23 @@
             "type": "string"
           },
           {
+            "const": "reachable",
+            "description": "To be closed to the household until lemonfiber holds it, while a port or a name of it is\nstill served to the household, or may be.",
+            "type": "string"
+          },
+          {
             "const": "lost",
-            "description": "Open to the household, and it says itself that nobody owns it any more.",
+            "description": "Not closed, and it says itself that nobody owns it.",
             "type": "string"
           },
           {
             "const": "refused",
-            "description": "Open to the household, and it does not take the key lemonfiber holds for it.",
+            "description": "Not closed, and it does not take the key lemonfiber holds for it.",
             "type": "string"
           },
           {
             "const": "silent",
-            "description": "Open to the household, and it does not say who owns it.",
+            "description": "Not closed, and it does not say who owns it.",
             "type": "string"
           },
           {
@@ -25113,7 +25118,7 @@
             "type": "array"
           },
           "unowned": {
-            "description": "Each running service the household reaches that belongs to whoever comes to it first\nand that lemonfiber does not hold for certain, with how it stands.",
+            "description": "Each running service that belongs to whoever comes to it first and that lemonfiber does\nnot hold for certain, reached by the household or not, with how it stands.",
             "items": {
               "$ref": "#/components/schemas/Unowned"
             },
@@ -28355,7 +28360,7 @@
         "type": "object"
       },
       "Unowned": {
-        "description": "A service the household reaches that belongs to whoever comes to it first, while\nlemonfiber does not hold it for certain.",
+        "description": "A service that belongs to whoever comes to it first, reached by the household or not, while\nlemonfiber does not hold it for certain.",
         "properties": {
           "name": {
             "description": "What it is called.",
@@ -29921,6 +29926,13 @@
               "secret": {
                 "description": "The secret, by its name in the secret store.",
                 "type": "string"
+              },
+              "shown": {
+                "description": "Where its value is shown, where it is a code a part is claimed with.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [

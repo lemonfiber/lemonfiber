@@ -200,3 +200,14 @@ async fn an_install_on_a_filesystem_that_keeps_no_lock_is_never_taken_for_dead()
     drop(running(&ctx, PLUGIN).await);
     assert!(stopped(&ctx).await.is_ok_and(|said| said.len() == 1));
 }
+
+/// Where the stack cannot be read, which services are its own is not known, and nothing stops.
+#[tokio::test]
+async fn an_install_cut_off_beside_a_stack_that_cannot_be_read_refuses() {
+    let runner = recording();
+    let mut ctx = cut_off("cut-off-stackless", runner.clone(), &kept());
+    ctx.stack = crate::test_support::nowhere();
+
+    assert!(stopped(&ctx).await.is_err());
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+}

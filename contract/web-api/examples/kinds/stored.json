@@ -421,6 +421,12 @@
         "why": "So a report names a word you already know instead of explaining it again. What one person has been told is not what another has, which is why this is kept here rather than beside the stack."
       },
       {
+        "at": "/srv/lemonfiber/installing",
+        "secret": false,
+        "what": "which installs run now",
+        "why": "A lock each install holds for as long as it runs, so one that was cut off is told from one that still runs and what it left is stopped."
+      },
+      {
         "at": "/srv/lemonfiber/stack",
         "secret": false,
         "what": "the materialised stack",

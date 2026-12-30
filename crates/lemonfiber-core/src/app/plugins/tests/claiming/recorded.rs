@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use super::super::{installing, removing, source, updating};
-use super::{answering_claims, asked, baseline_of, claimed_over, claiming, keyed, CLAIM};
+use super::{answering_claims, asked, baseline_of, claimed_over, claiming, CLAIM};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
 use lemonfiber_fixtures::support::{Recording, Reporting};
@@ -26,7 +26,7 @@ capabilities = ["recipe.run"]
 "#;
 
 /// What the baseline at `ctx` records of who holds the part.
-fn recorded(ctx: &crate::app::Ctx) -> Option<String> {
+pub(super) fn recorded(ctx: &crate::app::Ctx) -> Option<String> {
     let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
     baseline
         .expected("komga", crate::seed::run::owning::FIELD)
@@ -219,7 +219,7 @@ async fn a_part_first_claimed_by_an_update_that_was_put_back_is_left_with_no_rec
 
 /// The claiming plugin's manifest at the next version, its adapter held back until a
 /// setting nobody gave is given, so the update asks no claim, and `changing` made of it.
-fn held_back(manifest: &str, changing: impl Fn(String) -> String) -> String {
+pub(super) fn held_back(manifest: &str, changing: impl Fn(String) -> String) -> String {
     changing(next(manifest)).replacen(
         "[[proof]]",
         "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
@@ -478,189 +478,26 @@ mod unwritable {
         let register = crate::app::plugins::read(&ctx);
         assert!(register.is_ok_and(|held| held.installed().is_empty()));
     }
-}
 
-/// The claiming plugin whose claim takes a code, installed at `name` with no code given, and its
-/// part running all the same behind an adapter answering `owner`.
-async fn running_uncoded(name: &str, owner: &str) -> (crate::app::Ctx, Arc<Recording>) {
-    let http = answering_claims(&["", owner], "ours", 200);
-    let mut ctx = claimed_over(name, &http);
-    let installed = installing(&ctx, &source(name, &super::coded())).await;
-    assert!(installed.is_ok(), "{installed:?}");
-    assert_eq!(asked(&http, CLAIM), 0, "nothing ran to be claimed");
-    ctx.seams.http = keyed(&answering_claims(&[owner], "ours", 200)) as Arc<dyn Http>;
-    ctx.seams.engine = Arc::new(
-        Reporting::holding(
-            &["komga", "komga-adapter"],
-            Lifecycle::Running,
-            Health::Healthy,
-        )
-        .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
-    );
-    let runner = Arc::new(Recording::answering(Ok(
-        lemonfiber_fixtures::support::spoke(""),
-    )));
-    ctx.seams.runner = runner.clone();
-    (ctx, runner)
-}
-
-/// **A part that waits for its code and runs all the same is judged by the next start and the
-/// next seed**, though neither addresses it: stopped where nobody holds it, and recorded and left
-/// running where lemonfiber does.
-#[tokio::test(start_paused = true)]
-async fn a_part_that_waits_for_its_code_and_runs_is_stopped_unless_it_is_held() {
-    use crate::app::engine::first::{started, uncoded_judged};
-    for (name, owner, stops) in [
-        ("claim-uncoded-open", "open", true),
-        ("claim-uncoded-ours", "ours", false),
-    ] {
-        let (ctx, runner) = running_uncoded(name, owner).await;
-        let said = uncoded_judged(&ctx).await;
-        assert_eq!(runner.ran("stop"), stops, "{name}: {said:?}");
-        assert_eq!(
-            said.iter()
-                .any(|one| matches!(one.state, crate::seed::State::Failed { .. })),
-            stops,
-            "{name}: {said:?}"
+    /// A record that cannot be written is not forgotten, and that is said.
+    #[tokio::test]
+    async fn a_record_that_cannot_be_written_is_said_not_forgotten() {
+        let ctx = claimed_over(
+            "claim-recorded-kept",
+            &answering_claims(&["ours"], "ours", 200),
         );
-        assert_eq!(recorded(&ctx).as_deref() == Some("ours"), !stops, "{name}");
-
-        let (ctx, runner) = running_uncoded(&format!("{name}-start"), owner).await;
-        let before = crate::app::engine::Containers::read(&ctx).await;
-        let first = started(&ctx, &before, &[]).await;
-        assert_eq!(runner.ran("stop"), stops, "{name}: {first:?}");
-        assert_eq!(!first.unclaimed.is_empty(), stops, "{name}: {first:?}");
-        let (uncoded, register) = (
-            crate::settings::run::uncoded(&ctx),
-            crate::app::plugins::read_or_empty(&ctx),
-        );
-        assert_eq!(register.installed().len(), 1, "{name}");
-        assert_eq!(!uncoded.is_empty(), stops, "{name}: {uncoded:?}");
-    }
-}
-
-/// A part a claim still read open for want of its code is stopped, and said with where the code
-/// is shown and what enters it.
-#[tokio::test]
-async fn a_part_an_install_read_open_for_want_of_its_code_is_stopped_and_said() {
-    let (ctx, runner) = running_uncoded("claim-uncoded-read", "open").await;
-    let register = crate::app::plugins::read_or_empty(&ctx);
-    let Some(would) = register.installed().first() else {
-        unreachable!("it was installed");
-    };
-    let open = crate::plugin::Proving {
-        proof: "komga-adapter.speaks".to_owned(),
-        of: Some("komga-adapter".to_owned()),
-        came_to: Some(crate::plugin::Verdict::Open {
-            why: "nobody holds it".to_owned(),
-        }),
-        establishes: String::new(),
-        asks: String::new(),
-        why: String::new(),
-    };
-
-    let said = crate::app::plugins::uncoded::stopped(&ctx, would, &[open]).await;
-
-    assert!(runner.ran("stop"));
-    let [one] = said.as_slice() else {
-        unreachable!("one part is said: {said:?}");
-    };
-    assert!(
-        one.step.contains("stopped until its code is entered"),
-        "{one:?}"
-    );
-    assert!(
-        one.remedy.action.contains("The code the account shows"),
-        "{one:?}"
-    );
-    assert_eq!(
-        one.remedy.detail.as_deref(),
-        Some("lemonfiber settings secret komga:claim-code")
-    );
-}
-
-/// **Where the record of who holds what cannot be read, a coded part nobody owns is never
-/// opened**: nothing waits then, so a start may run it, but it is closed as every part nothing is
-/// recorded of, and that start stops it, whether its adapter says that nobody owns it or says
-/// nothing.
-#[tokio::test(start_paused = true)]
-async fn a_part_that_runs_on_a_record_nobody_can_read_stays_closed_and_is_stopped() {
-    for (name, owner) in [
-        ("claim-unread-open", "open"),
-        ("claim-unread-silent", "500"),
-    ] {
-        let (ctx, runner) = running_uncoded(name, owner).await;
-        assert!(std::fs::write(baseline_of(&ctx), "{").is_ok());
-        assert!(crate::settings::run::uncoded(&ctx).is_empty(), "{name}");
-        let register = crate::app::plugins::read_or_empty(&ctx);
-        let kept_off = |ctx: &crate::app::Ctx| {
-            let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
-            crate::seed::run::owning::kept_off(
-                &crate::test_support::egress::fillers(ctx, register.installed()),
-                register.installed(),
-                &baseline,
-            )
-        };
-        assert!(kept_off(&ctx).contains("komga"), "{name}");
-
-        let before = crate::app::engine::Containers::default();
-        let first = crate::app::engine::first::started(&ctx, &before, &["komga".to_owned()]).await;
-
-        assert!(runner.ran("stop"), "{name}: {first:?}");
-        let record = baseline_of(&ctx).display().to_string();
-        assert!(
-            first.unclaimed.first().is_some_and(
-                |one| one.why.contains(&record) && one.why.contains("could not be read")
-            ),
-            "{name}: {first:?}"
-        );
-        assert!(
-            first
-                .opened
-                .iter()
-                .all(|one| !one.connection.ends_with("open to the household")),
-            "{name}: {first:?}"
-        );
-        assert!(kept_off(&ctx).contains("komga"), "{name}");
-    }
-}
-
-/// **A part that was held and is to be asked again runs closed and is asked**: opened where it is
-/// lemonfiber's, left as it is where it is somebody else's, stopped and waiting for its code from
-/// then on where it is nobody's, and stopped and asked again by the next start where nothing
-/// answers.
-#[tokio::test(start_paused = true)]
-async fn a_part_to_be_asked_again_is_judged_by_the_start_that_runs_it() {
-    use crate::seed::run::owning::{to_ask, ELSEWHERE, UNKNOWN};
-    for (name, owner, stops, waits, again) in [
-        ("claim-asked-ours", "ours", false, false, false),
-        ("claim-asked-theirs", "theirs", false, false, false),
-        ("claim-asked-open", "open", true, true, false),
-        ("claim-asked-silent", "500", true, false, true),
-    ] {
-        let (ctx, runner) = running_uncoded(name, owner).await;
         let mut baseline = crate::baseline::Baseline::new();
-        baseline.record("komga", UNKNOWN, "to-ask", ctx.stamp());
+        let field = crate::seed::run::owning::FIELD;
+        baseline.record("komga", field, "ours", ctx.stamp());
         crate::seed::run::save_baseline(&ctx, &baseline);
-        assert!(crate::settings::run::uncoded(&ctx).is_empty(), "{name}");
+        let part = crate::test_support::a_placed("komga", &[], Some(80));
+        let installed = crate::test_support::an_installed("komga", vec![part]);
+        let unwritable = Unwritable::beside(&ctx);
 
-        let before = crate::app::engine::Containers::default();
-        let named = ["komga".to_owned(), "komga-adapter".to_owned()];
-        let first = crate::app::engine::first::started(&ctx, &before, &named).await;
+        let refused = crate::seed::run::owning::forgotten(&ctx, &installed).err();
 
-        assert_eq!(runner.ran("stop"), stops, "{name}: {first:?}");
-        assert_eq!(
-            !crate::settings::run::uncoded(&ctx).is_empty(),
-            waits,
-            "{name}"
-        );
-        assert_eq!(to_ask(&ctx, "komga"), again, "{name}");
-        assert_eq!(recorded(&ctx).as_deref() == Some("ours"), owner == "ours");
-        let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
-        assert_eq!(
-            baseline.expected("komga", ELSEWHERE).is_some(),
-            owner == "theirs",
-            "{name}"
-        );
+        drop(unwritable);
+        assert_eq!(refused.map(|why| why.code), Some(CONFIG_NOT_WRITTEN));
+        assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
     }
 }

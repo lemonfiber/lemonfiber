@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A service the household reaches that belongs to whoever comes to it first, while\nlemonfiber does not hold it for certain.",
+  "description": "A service that belongs to whoever comes to it first, reached by the household or not, while\nlemonfiber does not hold it for certain.",
   "type": "object",
   "properties": {
     "name": {

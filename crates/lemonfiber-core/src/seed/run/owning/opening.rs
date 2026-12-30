@@ -285,13 +285,12 @@ async fn turned(ctx: &Ctx, before: &BTreeSet<String>, opening: bool) -> Vec<Wiri
     };
     let shown = Box::pin(super::super::showing::reshow(ctx)).await;
     let state = came_to(brought, routed, shown);
-    let (reached, unpublished) = match Seen::now(ctx).await {
-        Some(after) => (
-            after.still_reached(ctx, &now).await,
-            after.unpublished(&now),
-        ),
-        None => (BTreeSet::new(), BTreeSet::new()),
-    };
+    let after = Seen::now(ctx).await;
+    let after = after.as_ref().unwrap_or(&seen);
+    let (reached, unpublished) = (
+        after.still_reached(ctx, &now).await,
+        after.unpublished(&now),
+    );
     let wirings = owed.iter().map(|id| {
         let left = if reached.contains(id) {
             Some(STILL_REACHED)

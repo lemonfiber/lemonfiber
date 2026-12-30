@@ -83,12 +83,26 @@ fn answers(engine: &Created, among: impl Fn(&str) -> bool) -> bool {
         .any(|(address, host, _)| *host == PORT && among(address))
 }
 
+/// How a service answers what it is asked.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Answers {
+    /// As its contract says.
+    #[default]
+    Well,
+    /// Outside its contract.
+    Badly,
+    /// Not at all: nothing takes the connection.
+    Never,
+    /// Nothing, the connection held.
+    Hanging,
+}
+
 /// How the proxy and the part answer.
 struct Answering {
     /// What the proxy serves.
     table: Mutex<Routing>,
-    /// Whether the proxy answers.
-    proxy: Mutex<bool>,
+    /// How the proxy answers.
+    proxy: Mutex<Answers>,
     /// Whether the part has an owner, who is lemonfiber.
     owned: Mutex<bool>,
     /// How many times the part does not say yet who owns it.
@@ -131,13 +145,21 @@ fn reached(engine: &Created, answering: &Answering) -> (bool, bool) {
     (at_its_port, by_its_name)
 }
 
+/// Whether `url` is asked of the proxy.
+fn to_the_proxy(url: &str) -> bool {
+    url.ends_with(ROUTING) || url.ends_with(APPLY)
+}
+
 /// What the proxy or the part answers `request`, or nothing where it does not answer.
 fn answered(engine: &Created, answering: &Answering, request: &Request) -> Option<(u16, String)> {
     let url = request.url.as_str();
-    let to_the_proxy = url.ends_with(ROUTING) || url.ends_with(APPLY);
     let asks_who = url.ends_with(OWNER) || url.ends_with("/request.intake/v1/owned");
-    if to_the_proxy && !holds(&answering.proxy) {
-        return None;
+    if to_the_proxy(url) {
+        match holds(&answering.proxy) {
+            Answers::Never | Answers::Hanging => return None,
+            Answers::Badly => return Some((503, String::new())),
+            Answers::Well => {}
+        }
     }
     if asks_who && answering.silent.load(Ordering::SeqCst) > 0 {
         answering.silent.fetch_sub(1, Ordering::SeqCst);
@@ -240,7 +262,7 @@ impl Machine {
                 tls: Tls::Automatic,
                 routes: Vec::new(),
             }),
-            proxy: Mutex::new(true),
+            proxy: Mutex::new(Answers::Well),
             owned: Mutex::new(true),
             silent: AtomicUsize::new(0),
             claimed: Mutex::new(Vec::new()),
@@ -250,6 +272,9 @@ impl Machine {
         });
         let (runs, answers) = (Arc::clone(&engine), Arc::clone(&answering));
         ctx.seams.http = Fake::handing(move |request| {
+            if to_the_proxy(&request.url) && holds(&answers.proxy) == Answers::Hanging {
+                return Box::pin(std::future::pending());
+            }
             let came = answered(&runs, &answers, &request)
                 .map(|(status, body)| Response {
                     status,
@@ -289,6 +314,31 @@ impl Machine {
         let mut baseline = Baseline::new();
         baseline.record(PART, FIELD, held, self.ctx.stamp());
         crate::seed::run::save_baseline(&self.ctx, &baseline);
+    }
+
+    /// Declare that the part is reached as `reached`.
+    fn reached_as(&self, reached: crate::plugin::Reached) {
+        let mut register = crate::plugin::Register::empty();
+        for one in crate::app::plugins::read_or_empty(&self.ctx).installed() {
+            let mut one = one.clone();
+            for placed in one.services.iter_mut().filter(|one| one.service == PART) {
+                placed.reached = Some(reached.clone());
+            }
+            assert!(register.record(one).is_ok());
+        }
+        let kept = crate::app::targets::beside_env(&self.ctx, crate::config::paths::PLUGINS);
+        assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    }
+
+    /// The machine whose part is closed on record and by its port, its name still served by a
+    /// proxy that answers as `proxy` from then on.
+    async fn still_named(name: &str, proxy: Answers) -> Self {
+        let machine = Self::asking(name).await;
+        make(&machine.answering.owned, false);
+        machine.record("not-ours");
+        machine.up().await;
+        make(&machine.answering.proxy, proxy);
+        machine
     }
 
     /// Every service brought up on the project as a start writes it, and nothing more.
@@ -376,9 +426,9 @@ async fn every_way_left_to_a_closed_part_is_taken_by_the_next_start() {
             }
             "a-cut-off" => machine.record("not-ours"),
             _ => {
-                make(&machine.answering.proxy, false);
+                make(&machine.answering.proxy, Answers::Never);
                 let first = machine.started().await;
-                make(&machine.answering.proxy, true);
+                make(&machine.answering.proxy, Answers::Well);
                 assert!(
                     matches!(
                         turned(&first.opened, "closed to").as_slice(),
@@ -427,7 +477,7 @@ async fn a_name_nobody_can_say_is_gone_is_not_said_to_be_gone() {
     make(&machine.answering.owned, false);
     machine.record("not-ours");
     machine.up().await;
-    make(&machine.answering.proxy, false);
+    make(&machine.answering.proxy, Answers::Never);
 
     assert_eq!(machine.stands().await, Some(Ownerless::Reachable));
 
@@ -553,20 +603,10 @@ async fn a_part_whose_loss_cannot_be_written_down_is_said_to_be_open() {
 async fn a_part_the_household_does_not_reach_is_named_where_nobody_owns_it() {
     let machine = Machine::asking("unreached").await;
     make(&machine.answering.owned, false);
-    let mut register = crate::app::plugins::read_or_empty(&machine.ctx);
-    let mut installed: Vec<_> = register.installed().to_vec();
-    register = crate::plugin::Register::empty();
-    for one in &mut installed {
-        for placed in one.services.iter_mut().filter(|one| one.service == PART) {
-            placed.reached = Some(crate::plugin::Reached::Loopback {
-                port: PORT,
-                group: None,
-            });
-        }
-        assert!(register.record(one.clone()).is_ok());
-    }
-    let kept = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::PLUGINS);
-    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    machine.reached_as(crate::plugin::Reached::Loopback {
+        port: PORT,
+        group: None,
+    });
 
     assert_eq!(machine.stands().await, Some(Ownerless::Lost));
     assert!(shut(&machine.ctx, &|_| false).await.is_empty());
@@ -583,4 +623,96 @@ async fn a_closed_part_that_is_claimed_answers_this_machine_alone() {
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
     assert!(machine.answers_here());
+}
+
+/// A proxy that keeps the connection and says nothing is waited on no longer than a reading may
+/// take, and what it may still serve is said to be reachable.
+#[tokio::test(start_paused = true)]
+async fn a_name_a_hanging_proxy_may_serve_is_said_to_be_reachable() {
+    let machine = Machine::still_named("hanging", Answers::Hanging).await;
+
+    assert_eq!(machine.stands().await, Some(Ownerless::Reachable));
+}
+
+/// **A part the household may still reach fails the seed, and is named by the act that changed what
+/// is installed**, with the command that tries it again.
+#[tokio::test(start_paused = true)]
+async fn a_part_that_could_not_be_closed_is_named_by_a_seed_and_by_an_install() {
+    let machine = Machine::still_named("named", Answers::Never).await;
+
+    let unsure = crate::seed::run::owning::unsure(&machine.ctx).await;
+    let left = crate::seed::run::reopened_since(&machine.ctx, &[]).await;
+
+    assert!(
+        matches!(unsure.as_slice(), [one] if matches!(one.state, State::Failed { .. })),
+        "{unsure:?}"
+    );
+    assert!(
+        left.iter()
+            .any(|one| one.step.ends_with("closed to the household")
+                && one.remedy.detail.as_deref() == Some("lemonfiber seed")),
+        "{left:?}"
+    );
+}
+
+/// A proxy that answers outside its contract is asked nothing until it is put right, and a part
+/// whose name it may still serve is said not to be closed for that.
+#[tokio::test(start_paused = true)]
+async fn a_part_behind_a_proxy_that_answers_badly_is_not_said_to_be_closed() {
+    let machine = Machine::still_named("badly", Answers::Badly).await;
+    let _ = machine.started().await;
+
+    let first = machine.started().await;
+
+    assert!(
+        matches!(turned(&first.opened, "closed to").as_slice(), [State::Skipped { reason }]
+            if reason.contains("asked nothing")),
+        "{first:?}"
+    );
+}
+
+/// Where the project cannot be written, a part that is to be closed is said not to be.
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_project_cannot_be_written_is_not_said_to_be_closed() {
+    let machine = Machine::asking("unwritable").await;
+    make(&machine.answering.owned, false);
+    let stack = crate::app::project::directory(&machine.ctx).unwrap_or_default();
+    let written = stack.join(crate::project::FILE);
+    assert!(std::fs::remove_file(&written).is_ok());
+    assert!(std::fs::create_dir_all(written.join("in-its-place")).is_ok());
+
+    let first = settled(&machine.ctx, &unopened_now(&machine.ctx)).await;
+    let closed = Box::pin(crate::app::engine::first::started(
+        &machine.ctx,
+        &Containers::default(),
+        &[PART.to_owned()],
+    ))
+    .await;
+
+    assert!(first.is_empty(), "it is held as yet: {first:?}");
+    assert!(
+        matches!(
+            turned(&closed.opened, "closed to").as_slice(),
+            [State::Failed { .. }]
+        ),
+        "{closed:?}"
+    );
+}
+
+/// A part the household reaches by its name alone is closed by its name.
+#[tokio::test(start_paused = true)]
+async fn a_part_reached_by_its_name_alone_is_closed_by_its_name() {
+    let machine = Machine::asking("by-name").await;
+    machine.reached_as(crate::plugin::Reached::Proxied {
+        port: PORT,
+        hostname: "asks".to_owned(),
+        group: None,
+    });
+    machine.up().await;
+    make(&machine.answering.owned, false);
+
+    let said = shut(&machine.ctx, &|_| false).await;
+
+    assert_eq!(machine.reached(), (false, false), "{said:?}");
+    assert_eq!(turned(&said, "closed to"), [&State::Wired]);
 }
