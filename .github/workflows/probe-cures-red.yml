@@ -1,0 +1,50 @@
+name: probe-cures-red
+on:
+  push:
+    branches: [probe/cures-red]
+permissions:
+  contents: read
+concurrency:
+  group: probe-cures-red
+  cancel-in-progress: true
+jobs:
+  red:
+    name: each cure taken away by itself
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Each cure taken away by itself
+        run: |
+          cat > "$RUNNER_TEMP/red.py" <<'PY'
+          import pathlib, subprocess, sys, os
+          CURES = [('names M1 the first page', 'crates/lemonfiber-core/src/bundle.rs', 'a name of fewer than four letters or one that is also', 'a name that is also', 2, ['-p', 'lemonfiber-core', '--lib'], ['both_first_pages_say_that_a_name_of_few_letters_can_stay']), ('names M2 the machine the data is on', 'crates/lemonfiber-core/src/bundle/run/knowing.rs', 'recorded.get(NAS_HOST_KEY).map(str::to_owned)', 'recorded.get(NAS_HOST_KEY).map(str::to_owned).filter(|_| false)', 1, ['-p', 'lemonfiber-core', '--lib'], ['the_machine_the_data_is_kept_on_is_replaced_however_it_is_named']), ('names M2 the engine', 'crates/lemonfiber-core/src/bundle/run/knowing.rs', 'if !target.is_remote() {', 'if target.is_remote() || !target.is_remote() {', 1, ['-p', 'lemonfiber-core', '--lib'], ['the_machine_whose_engine_is_used_and_its_context_are_replaced_where_it_is_another']), ('names M2 where alerts go', 'crates/lemonfiber-core/src/bundle/run/knowing.rs', '    known.take(&[Kind::Address], alerted);', '    drop(alerted);', 1, ['-p', 'lemonfiber-core', '--lib'], ['where_alerts_go_is_replaced_but_for_a_service_of_the_stack']), ('names L5 the journal', 'crates/lemonfiber-core/src/bundle/run/knowing.rs', '            | Changed::KeyRevoked { name, .. } =>', '            =>', 1, ['-p', 'lemonfiber-core', '--lib'], ['every_name_a_record_or_the_media_server_holds_is_replaced_by_its_kind']), ('names L4 the wait is said', 'crates/lemonfiber-core/src/walkthrough/run/showing.rs', '            walk.say_if_new(waiting(least));\n            tokio', '            tokio', 1, ['-p', 'lemonfiber-core', '--lib'], ['a_server_that_does_not_answer_is_said_to_be_waited_for_before_it_does']), ('tree M1 ended by itself', 'crates/lemonfiber-adapters/src/process/tree.rs', 'if held.over().is_some_and(|status| status.code().is_some()) {', 'if held.over().is_some_and(|status| status.code().is_none() && status.code().is_some()) {', 1, ['-p', 'lemonfiber-adapters', '--lib'], ['a_program_that_ended_by_itself_leaves_running_what_still_writes_for_it']), ('tree M1 ended by a signal', 'crates/lemonfiber-adapters/src/process/tree.rs', 'if held.over().is_some_and(|status| status.code().is_some()) {', 'if held.over().is_some() {', 1, ['-p', 'lemonfiber-adapters', '--lib'], ['a_program_that_a_signal_ended_leaves_nothing_of_it_running']), ('tree M2 told to end', 'crates/lemonfiber/src/terminal/ending.rs', '    runtime.spawn(heard(listening, tell));', '    drop((listening, tell, heard));', 1, ['-p', 'lemonfiber', '--test', 'integration'], ['a_run_told_to_end_stops_what_it_started_and_gives_the_stack_back', 'a_run_that_is_interrupted_stops_what_it_started_and_gives_the_stack_back']), ('tree M2 given back', 'crates/lemonfiber-core/src/app/engine/lock.rs', '        for held in owed {\n            held.given_back().await;\n        }', '        drop(owed);', 1, ['-p', 'lemonfiber-core', '--lib'], ['a_claim_nothing_gave_back_is_given_back_as_this_process_ends']), ('tree L2 the clock was set', 'crates/lemonfiber-adapters/src/process/tree.rs', '(one.booted > 0 && now.name', '(one.booted > u64::MAX - 1 && now.name', 1, ['-p', 'lemonfiber-adapters', '--lib'], ['a_process_is_the_same_one_after_the_clock_of_its_machine_was_set']), ('tree L3 older than its parent', 'crates/lemonfiber-adapters/src/process/tree.rs', '                && one.started + SLACK >= since\n', '                && since < u64::MAX\n', 1, ['-p', 'lemonfiber-adapters', '--lib'], ['one_that_ran_before_what_has_the_number_of_its_parent_does_not_belong']), ('tree L5 what was not named is said', 'crates/lemonfiber-core/src/app/engine/lock.rs', '            self.narrator.say(&unnamed(&self.path, &left)).await;', '            drop(unnamed(&self.path, &left));', 1, ['-p', 'lemonfiber-core', '--lib'], ['what_the_claim_could_not_be_made_to_name_is_said']), ('tree L6 a rehearsal', 'crates/lemonfiber-core/src/app/engine/lock/said.rs', '    held.left = ctx.seams.runner.standing(&held.left).await;\n    (!held', '    (!held', 1, ['-p', 'lemonfiber-core', '--lib'], ['a_rehearsal_beside_a_claim_that_names_only_what_has_ended_says_nothing']), ('tree L7 no mark apart', 'crates/lemonfiber-adapters/src/process.rs', '        .env_remove(tree::MARK)\n', '', 1, ['-p', 'lemonfiber-adapters', '--lib'], ['a_program_run_apart_is_not_given_the_mark_this_process_carries']), ('tree the opener', 'crates/lemonfiber/src/ui/said.rs', 'runner.run_apart(', 'runner.run(', 1, ['-p', 'lemonfiber', '--bin', 'lemonfiber'], ['a_browser_is_opened_as_a_program_that_is_never_stopped']), ('tree M3 only its own claim', 'crates/lemonfiber-ports/src/process.rs', ['        self.0\n            .lock()', 'impl Stopped {'], ['        EVERY\n            .lock()', 'static EVERY: Mutex<Vec<Survivor>> = Mutex::new(Vec::new());\nimpl Stopped {'], [2, 1], ['-p', 'lemonfiber-core', '--lib'], ['what_was_stopped_outside_an_operation_is_not_left_by_the_next_one'])]
+          def ran(argv, names):
+              got = subprocess.run(["cargo", "test", "--locked", *argv, "--", *names], capture_output=True, text=True, env={**os.environ, "RUSTFLAGS": "-A warnings"})
+              return got.stderr[-2500:] + got.stdout
+          bad = 0
+          for argv in {tuple(c[5]) for c in CURES}:
+              said = ran(argv, [n for c in CURES if tuple(c[5]) == argv for n in c[6]]); good = "test result: ok" in said; bad += not good
+              print("WITH EVERY CURE", argv, "green" if good else "RED\n" + said, flush=True)
+          for what, file, cure, without, times, argv, names in CURES:
+              at = pathlib.Path(file); kept = at.read_text()
+              swapped, parts = kept, zip(*[[one] if isinstance(one, (str, int)) else one for one in (cure, without, times)])
+              for old, new, many in parts:
+                  if swapped.count(old) != many: print("NOT FOUND", what, swapped.count(old)); bad += 1
+                  swapped = swapped.replace(old, new)
+              at.write_text(swapped); said = ran(argv, names); at.write_text(kept)
+              red = [n for n in names if any(l.startswith("test ") and n in l and "FAILED" in l for l in said.splitlines())]
+              good = len(red) == len(names); bad += not good
+              print("red    " if good else "NOT RED", what, "|", ", ".join(names), flush=True)
+              if not good: print(said[-3000:])
+          sys.exit(bool(bad))
+
+          PY
+          python3 "$RUNNER_TEMP/red.py"
