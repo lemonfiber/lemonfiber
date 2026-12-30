@@ -48,6 +48,12 @@
       ],
       "required": true
     },
+    "undecided": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "undeclared": {
       "type": [
         "array[ref:Undeclared]"
