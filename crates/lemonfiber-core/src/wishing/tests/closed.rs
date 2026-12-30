@@ -27,6 +27,11 @@ fn page(next: Option<u32>) -> Answer {
     })
 }
 
+/// What the request service answers where it refuses lemonfiber's key.
+fn key_refused() -> Answer {
+    crate::test_support::adapted::refused(lemonfiber_contract::wire::Kind::Unauthorised)
+}
+
 /// How many asks the request service was sent.
 fn sent(transport: &Transport) -> usize {
     told::<Wish>(&transport.requests(), "ask", "wish").len()
@@ -45,12 +50,14 @@ fn causes(ctx: &Ctx) -> Vec<String> {
 }
 
 /// **A house that is not ready is never said to be broken.** Whatever the request service does
-/// not answer before anything is asked is refused as not ready while it is closed and as not
-/// working where lemonfiber holds it, for the same cause, and nothing is asked for.
+/// not answer, or refuses the key for, before anything is asked is refused as not ready while
+/// it is closed and as not working where lemonfiber holds it, for the same cause, and nothing
+/// is asked for.
 #[tokio::test]
 async fn what_is_not_answered_is_not_ready_while_closed_and_not_working_otherwise() {
     for (name, failing, cause) in [
         ("left", call("left", unavailable()), Cause::AllowanceUnread),
+        ("key", call("left", key_refused()), Cause::AllowanceUnread),
         (
             "detail",
             titled_as("603", unavailable()),
