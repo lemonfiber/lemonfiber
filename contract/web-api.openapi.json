@@ -16170,6 +16170,13 @@
               }
             ],
             "description": "What this run's update came to, or nothing where it updated nothing.\n\nA third field rather than an install and a removal filled in together, for the\nreason those two are apart: an update is one operation with one account.\n\nBoxed because it carries a whole install's account beside the reversal, and\nevery other run's report would otherwise be as large as the one run that updates."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -20080,6 +20087,13 @@
               "$ref": "#/components/schemas/Unstopped"
             },
             "type": "array"
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -23308,6 +23322,13 @@
               "$ref": "#/components/schemas/Waiting"
             },
             "type": "array"
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -24660,6 +24681,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run would start, and held to nothing lemonfiber vets."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -25658,6 +25686,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this choice would write, and held to nothing lemonfiber vets."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
