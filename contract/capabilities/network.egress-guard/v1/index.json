@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "network.egress-guard/v1/openapi.json",
-      "sha256": "78825ebb16dce4125b69b0390c8782099a6d8df035ad349339f77bb39749d8ea"
+      "sha256": "f2159c2710820e549c059e26217459ed923685c1c2642bcdc46aaa01feba9fa6"
     },
     {
       "path": "network.egress-guard/v1/operations/up.json",

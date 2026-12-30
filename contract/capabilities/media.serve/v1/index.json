@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "media.serve/v1/openapi.json",
-      "sha256": "e1079cb253b655feb46a0cfb4d333691fd7ef5deec8740e2a5e923819c5e2ef9"
+      "sha256": "681a5ec2eb6cfb27b67f3dcc2761d963155c0bbd4517b6e6b61e2036b8b2e7c7"
     },
     {
       "path": "media.serve/v1/operations/signed_in.json",

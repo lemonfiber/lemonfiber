@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "identity.source/v1/openapi.json",
-      "sha256": "babe70d54b18d9c4044f2dfa7782f73542023185048b56ad6a622039daff3788"
+      "sha256": "96142c6d116aee1f9de92bf1094cdb750e4580512ad801dfe823f189a2d3ff0b"
     },
     {
       "path": "identity.source/v1/operations/startup_completed.json",

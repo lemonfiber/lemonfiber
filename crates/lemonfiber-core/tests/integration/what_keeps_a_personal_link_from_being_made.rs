@@ -7,7 +7,7 @@ use lemonfiber_core::model::Invitation;
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts, Member};
 use lemonfiber_fixtures::http::Answer;
-use lemonfiber_fixtures::ports::{stamp, HOUR};
+use lemonfiber_fixtures::ports::{moment, HOUR};
 use lemonfiber_testing::guards::DECLINE;
 use lemonfiber_testing::media;
 use lemonfiber_testing::requests::REQUESTS;
@@ -159,7 +159,7 @@ async fn an_account_whose_making_was_cut_off_is_put_on_record() {
         media::member("7", "bo", true),
     ];
     let home = Home::of("cut-off-making", Lifecycle::Running, Vec::new(), &members);
-    let began = format!("{}Z", stamp(-HOUR));
+    let began = moment(-HOUR);
     let held = serde_json::json!({ "format": 2, "offers": {}, "making": { "ana": began } });
     home.offers(&held.to_string());
 

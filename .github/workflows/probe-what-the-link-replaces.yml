@@ -96,3 +96,35 @@ jobs:
         with:
           name: lines
           path: lcov.info
+
+  refusal:
+    name: the refusal above the declared minor, with and without it
+    needs: probe
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: d8038f1ff9be2eadc3898a2ee9b9492741c257b6
+          fetch-depth: 2
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: With it, every test of the crate and clippy
+        run: |
+          cargo nextest run -p lemonfiber-conformance --no-fail-fast
+          cargo clippy -p lemonfiber-conformance --all-targets -- -D warnings
+      - name: Without it, its own test fails and no other
+        run: |
+          git checkout HEAD~1 -- crates/lemonfiber-conformance/src/judging.rs
+          if cargo nextest run -p lemonfiber-conformance --no-fail-fast > without.log 2>&1; then
+            cat without.log; echo "::error::every test passed without it"; exit 1
+          fi
+          cat without.log
+          failed=$(sed 's/\x1b\[[0-9;]*m//g' without.log | grep -E '^ +FAIL ' | awk '{print $NF}' | sort -u)
+          [ "$failed" = judging::tests::an_adapter_knows_every_operation_of_the_minor_it_declares ]

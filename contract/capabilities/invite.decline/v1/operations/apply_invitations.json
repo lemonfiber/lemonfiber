@@ -88,7 +88,7 @@
                       }
                     ],
                     "description": "How the running media server tells a claimed account. A service that speaks minor `2` is\ntold it or not; one below is always told.",
-                    "x-lemonfiber-since": 2
+                    "x-lemonfiber-optional-since": 2
                   },
                   "invitations": {
                     "description": "Every invitation, open or lapsed.",

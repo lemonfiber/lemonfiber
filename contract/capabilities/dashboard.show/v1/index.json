@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "dashboard.show/v1/openapi.json",
-      "sha256": "8cc3482b8f661133439111eefe1c48fab5bad44ed88c5a0c93cabffb9f623574"
+      "sha256": "a820a7d2e49ad17a2e79c4c15d85ff8900b0b9ea6070e3c80011141e1f65b9b0"
     },
     {
       "path": "dashboard.show/v1/operations/apply.json",
