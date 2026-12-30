@@ -14,16 +14,19 @@ const fn day(days: u64) -> Instant {
     Instant::from_seconds(1_767_225_600 + days * DAY)
 }
 
-/// How ana, who stands as `stand` with `access` on record, is said to get in on the fifth day,
-/// where the media server `tells` of passwords, on an offer from the first to `until`.
-fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> MemberEntry {
-    let ana = Member {
+/// Ana, of whom the media server `tells` whether she has a password.
+fn ana(tells: bool) -> Member {
+    Member {
         id: "1".to_owned(),
         name: "ana".to_owned(),
         tells_password: tells,
         ..Member::default()
-    };
-    let judged = Judged {
+    }
+}
+
+/// A household in which ana stands as `stand`, with `access` on record.
+fn judged(stand: Stand, access: Access) -> Judged {
+    Judged {
         accounts: Vec::new(),
         stands: [("1".to_owned(), stand)].into(),
         passwordless: BTreeSet::new(),
@@ -33,7 +36,12 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
         }),
         heard: true,
         outside: None,
-    };
+    }
+}
+
+/// How ana, who stands as `stand` with `access` on record, is said to get in on the fifth day,
+/// where the media server `tells` of passwords, on an offer from the first to `until`.
+fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> MemberEntry {
     let offer = until.map(|until| Offer {
         offered: day(1),
         lapses: day(until),
@@ -42,7 +50,7 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
         code: false,
         unfinished: false,
     });
-    entry(&ana, &judged, offer.as_ref(), day(5))
+    entry(&ana(tells), &judged(stand, access), offer.as_ref(), day(5))
 }
 
 /// The way in and what is said of it, which holds no moment whichever it is.
@@ -196,4 +204,53 @@ fn a_password_is_taken_on_the_servers_word_or_on_a_try_that_was_refused() {
         assert_eq!(said(&entry).0, Some(WayIn::Password));
         assert_eq!(entry.chosen, None);
     }
+}
+
+/// An account a service outside the stack holds is said to be that service's, with whether its
+/// person accepted, and nothing of a way in.
+#[test]
+fn an_account_held_elsewhere_is_said_with_whether_it_was_accepted() {
+    for (stand, accepted) in [(Stand::Theirs(None), true), (Stand::Pending, false)] {
+        let mut judged = judged(stand, Access::default());
+        judged.outside = Some("accounts.example".to_owned());
+
+        let entry = entry(&ana(false), &judged, None, day(5));
+
+        assert_eq!(entry.own_account.as_deref(), Some("accounts.example"));
+        assert_eq!((entry.accepted, entry.way_in), (Some(accepted), None));
+    }
+}
+
+/// A one-time code used since a reset, and since the password chosen before it, is how they got
+/// in last.
+#[test]
+fn a_code_used_since_the_password_before_it_is_how_they_got_in() {
+    let access = Access {
+        chosen: Some(Chosen {
+            at: day(1),
+            by: Way::Page,
+            finished: true,
+        }),
+        reset: Some(day(2)),
+        code_used: Some(day(3)),
+        ..Access::default()
+    };
+    let entry = told(Stand::Theirs(None), access, true, None);
+    assert_eq!(entry.way_in, Some(WayIn::Code));
+}
+
+/// Why a try told nothing is said with it.
+#[test]
+fn why_a_try_told_nothing_is_said() {
+    let mut access = tried(Answered::Untried);
+    if let Some(tried) = &mut access.tried {
+        tried.because = Some("it is locked".to_owned());
+    }
+    let entry = told(Stand::Theirs(None), access, false, None);
+    let (way, line) = said(&entry);
+    assert_eq!(way, Some(WayIn::NotKnown));
+    assert!(
+        line.contains("the doctor could not tell, since it is locked"),
+        "{line}"
+    );
 }

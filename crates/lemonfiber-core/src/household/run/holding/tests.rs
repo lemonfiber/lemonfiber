@@ -1,4 +1,4 @@
-use super::{NOT_WRITTEN_DOWN, STILL_ASKING, STILL_HELD};
+use super::{NOT_FORGOTTEN, NOT_WRITTEN_DOWN, STILL_ASKING, STILL_HELD};
 
 /// Each sentence says which way round it went wrong, and what to do next.
 ///
@@ -12,6 +12,8 @@ fn each_sentence_says_which_way_round_it_went_wrong_and_what_to_do() {
     assert!(STILL_ASKING.contains("read the household again"));
     assert!(STILL_HELD.contains("give the household back"));
     assert!(STILL_HELD.contains("read the household again"));
-    assert!(NOT_WRITTEN_DOWN.contains("older answer"));
-    assert!(NOT_WRITTEN_DOWN.contains("check in the request service"));
+    assert!(NOT_WRITTEN_DOWN.contains("nobody was held back"));
+    assert!(NOT_WRITTEN_DOWN.contains("check that lemonfiber can write there"));
+    assert!(NOT_FORGOTTEN.contains("older answer"));
+    assert!(NOT_FORGOTTEN.contains("check that lemonfiber can write there"));
 }

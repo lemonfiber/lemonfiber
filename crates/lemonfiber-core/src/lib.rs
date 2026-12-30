@@ -66,6 +66,7 @@ pub mod certificate;
 pub mod changelog;
 pub mod clients;
 pub mod collected;
+pub(crate) mod commands;
 pub mod companion;
 pub mod condition;
 pub mod config;
@@ -129,7 +130,7 @@ pub mod secret;
 pub mod seed;
 pub mod self_update;
 pub(crate) mod settings;
-pub mod shell;
+pub(crate) use lemonfiber_platform::shell;
 pub mod sign_in_codes;
 pub use automations::metrics_query;
 /// Every refusal a change to a setting answers with before it is weighed.

@@ -1,6 +1,7 @@
 //! What the operator reads of each account that is locked, and of what would open it.
 
 use super::{reported_as, Wrong, CHECK};
+use crate::commands::reissue;
 use crate::doctor::Verdict;
 use crate::error::codes::lockout::{GUESSED_AT, LEFT_CLOSED, LOCKED, STAYS_CLOSED, UNLOOKED};
 use crate::error::{Problem, Remedy};
@@ -9,7 +10,6 @@ use crate::instant::Instant;
 use crate::patience::RESTART;
 use crate::ports::service::{LockStanding, LockUntold, LockedOut, LockedOuts, ASK_FOR_REPAIRS};
 use crate::repair::Repair;
-use crate::shell::reissue;
 
 /// How many locks within a day are more than somebody mistyping.
 const GUESSES: usize = 3;

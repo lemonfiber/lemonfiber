@@ -1,6 +1,7 @@
 //! `identity.source` across its contract: one script run against an identity source in
 //! process and through the contract, which must answer alike and be told alike.
 
+use lemonfiber_fixtures::passwords::{a_password, another_password};
 use lemonfiber_ports::service::{Allowed, HoldAside, Household, MediaServer, Signed, Unrated};
 
 use super::{crosses_alike, source};
@@ -12,6 +13,7 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         age_limit: Some(12),
         unrated: Some(Unrated::HeldBack),
     };
+    let (right, chosen) = (a_password(), another_password());
     let signed = Signed {
         id: "ana".to_owned(),
         token: "token".to_owned(),
@@ -22,14 +24,14 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
     };
     vec![
         format!("{:?}", source.startup_completed().await),
-        format!("{:?}", source.create_admin("admin", "minted").await),
+        format!("{:?}", source.create_admin("admin", &chosen).await),
         format!("{:?}", source.household().await),
-        format!("{:?}", source.whoever("ana", "right", "phone").await),
-        format!("{:?}", source.whoever("ana", "wrong", "phone").await),
+        format!("{:?}", source.whoever("ana", &right, "phone").await),
+        format!("{:?}", source.whoever("ana", &chosen, "phone").await),
         format!("{:?}", source.standing(&signed).await),
         format!("{:?}", source.invite("Sam", None).await),
-        format!("{:?}", source.invite("Sam", Some("interim")).await),
-        format!("{:?}", source.reset("b8e4", "interim", true).await),
+        format!("{:?}", source.invite("Sam", Some(&chosen)).await),
+        format!("{:?}", source.reset("b8e4", &chosen, true).await),
         format!("{:?}", source.unhold("b8e4", &aside).await),
         format!("{:?}", source.withdraw("b8e4").await),
         format!(

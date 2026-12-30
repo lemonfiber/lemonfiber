@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 
 use crate::accesses::{on_record, OnRecord};
 use crate::app::Ctx;
+use crate::commands::reissue;
 use crate::instant::Instant;
 use crate::ports::service::{
     Declining, Failure, LockStanding, LockUntold, LockedOut, LockedOuts, Member,
 };
-use crate::shell::reissue;
 
 /// How long after a lock's end the service may take to let the account in again, in seconds.
 const SETTLING: u64 = 60;

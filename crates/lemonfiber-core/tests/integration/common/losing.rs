@@ -330,6 +330,14 @@ impl Home {
         assert!(written.is_ok(), "{written:?}");
     }
 
+    /// The same house, the record called `name` read and never written.
+    pub fn never_writing(self, name: &str) -> Self {
+        let held = self.env.with_file_name(format!("{name}.lock"));
+        let made = std::fs::create_dir(held);
+        assert!(made.is_ok(), "{made:?}");
+        self
+    }
+
     /// Put `held` in the record of accounts.
     pub fn recorded(&self, held: &str) {
         let written = std::fs::write(self.env.with_file_name("accesses.json"), held);

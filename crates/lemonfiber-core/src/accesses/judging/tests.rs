@@ -357,3 +357,38 @@ async fn a_right_is_owed_no_more_once_the_media_server_says_they_have_it() {
         assert_eq!(owed.is_some(), stays, "{tag}");
     }
 }
+
+/// Claims are read beside a record that cannot be read, which stays as it was.
+#[tokio::test]
+async fn a_record_that_cannot_be_read_takes_no_claims() {
+    let claims = Claims {
+        claims: vec![claim("1", 150, true)],
+        codes: Vec::new(),
+    };
+    let answering = vec![(media::declining("claims"), media::answered(&claims))];
+    let (ctx, _) = machine("damaged", answering);
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::ACCESSES);
+    assert!(record
+        .as_ref()
+        .is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+
+    let (held, read) = claims_read(&ctx).await;
+
+    assert!(matches!(held, OnRecord::Unreadable(_)) && !read);
+    let kept = record.and_then(|at| std::fs::read_to_string(at).ok());
+    assert_eq!(kept.as_deref(), Some("not a record"));
+}
+
+/// Where the media server does not say whose password was changed, that is known of nobody.
+#[tokio::test]
+async fn a_server_that_does_not_say_leaves_every_change_unknown() {
+    let refusing = vec![(media::identity("passwords_changed"), media::refusing())];
+    let (ctx, _) = machine("unsaid", refusing);
+    let Some(server) = crate::app::members::household(&ctx).await else {
+        unreachable!("the machine has a media server to ask")
+    };
+
+    let found = changes(server.as_ref(), &[account(None)], &offered()).await;
+
+    assert!(found.is_empty(), "{found:?}");
+}

@@ -52,10 +52,12 @@ impl Household for Upstream {
         password: &str,
         device: &str,
     ) -> Result<Option<Signed>, Failure> {
-        Ok((password == "right").then(|| Signed {
-            id: name.to_owned(),
-            token: format!("token-for-{device}"),
-        }))
+        Ok(
+            (password == crate::passwords::a_password()).then(|| Signed {
+                id: name.to_owned(),
+                token: format!("token-for-{device}"),
+            }),
+        )
     }
     async fn standing(&self, signed: &Signed) -> Result<bool, Failure> {
         Ok(signed.id == "ana" && signed.token == "token")

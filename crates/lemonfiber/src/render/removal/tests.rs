@@ -189,7 +189,7 @@ fn the_command_to_go_ahead_quotes_a_name_with_a_space() {
     let text = removal(&named).text();
 
     assert!(
-        text.contains("lemonfiber remove 'ana b' --offer 00000000-00000000-00000000"),
+        text.contains("lemonfiber remove \"ana b\" --offer 00000000-00000000-00000000"),
         "{text}"
     );
 }

@@ -292,3 +292,15 @@ async fn an_account_the_media_server_does_not_hold_is_not_known() {
 
     assert_eq!(stands(&context, "a7f3").await, Stands::NotKnown);
 }
+
+/// Where the media server does not say who is in the household, it is not known who is.
+#[tokio::test]
+async fn a_household_that_is_not_answered_for_leaves_everybody_not_known() {
+    let context = offered("unanswered", 1);
+    media::moved_in(&context);
+    let transport = Transport::by_path(vec![(media::identity("household"), media::refusing())]);
+    let context = context.with_http(transport.clone());
+
+    assert_eq!(stands(&context, "a7f3").await, Stands::NotKnown);
+    assert!(transport.asked_for(media::identity("household")));
+}

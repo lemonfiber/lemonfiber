@@ -128,8 +128,7 @@ pub(super) async fn finished(
         account: &member.id,
         issued: offered.seconds(),
     };
-    let sealed = seal(&drawn.secret, bound, drawn.nonce, &drawn.password)
-        .ok_or_else(|| Box::new(undrawn()))?;
+    let sealed = seal(&drawn.secret, bound, drawn.nonce, &drawn.password).ok_or_else(undrawn)?;
     let offer = Offer {
         offered,
         lapses: offered.later(SECONDS_TO_CLAIM),
@@ -141,8 +140,8 @@ pub(super) async fn finished(
     let until = offer.lapses;
     crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
         offers.insert(member.id.clone(), offer.clone());
-    })?;
-    Ok(Secret {
+    })
+    .map(|()| Secret {
         value: drawn.secret.clone(),
         until,
     })

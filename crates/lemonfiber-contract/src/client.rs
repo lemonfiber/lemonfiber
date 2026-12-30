@@ -179,15 +179,16 @@ impl Contracted {
         A: serde::Serialize + Sync,
         R: serde::de::DeserializeOwned,
     {
-        self.reaches(call, serde_json::to_value(asked))?;
+        let both = serde_json::to_value(asked)
+            .and_then(|held| serde_json::to_string(asked).map(|written| (held, written)));
+        let written = self.reaches(call, both)?;
         let path = crate::path(call.capability, call.major, call.operation);
-        let written = Some(serde_json::to_string(asked));
         let fetched = self
             .exchange(
                 Method::Post,
                 &path,
                 call.operation,
-                written,
+                Some(written),
                 call.bounds,
                 true,
             )
@@ -204,17 +205,17 @@ impl Contracted {
         crate::declared_minor(&self.speaks, call.capability, call.major).unwrap_or(0)
     }
 
-    /// Whether the adapter's declared minor of the contract reaches every field of what it is
-    /// to be asked, as `call` describes them.
+    /// What it is to be asked as it is written, where the adapter's declared minor of the
+    /// contract reaches every field of it, as `call` describes them.
     fn reaches(
         &self,
         call: &Call<'_>,
-        asked: serde_json::Result<serde_json::Value>,
-    ) -> Result<(), Failure> {
-        let asked = asked.map_err(|why| self.refused(&why.to_string()))?;
+        asked: serde_json::Result<(serde_json::Value, String)>,
+    ) -> Result<String, Failure> {
+        let (asked, written) = asked.map_err(|why| self.refused(&why.to_string()))?;
         let minor = self.minor(call);
         match ahead(&asked, call.described, minor) {
-            None => Ok(()),
+            None => Ok(written),
             Some(Ahead::Added(field)) => Err(self.behind(
                 call,
                 &format!("{} came at minor {}", field.named, field.since),
@@ -290,7 +291,7 @@ impl Contracted {
     /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
     /// reached; [`Failure::Refused`] where it took the call and did not answer in time.
     pub async fn unkeyed(&self, operation: &crate::Operation) -> Result<u16, Failure> {
-        let asked = Some(Ok(UNKEYED_ASKED.to_owned()));
+        let asked = Some(UNKEYED_ASKED.to_owned());
         self.exchange(
             Method::Post,
             &operation.path(),
@@ -327,13 +328,10 @@ impl Contracted {
         method: Method,
         path: &str,
         operation: &str,
-        written: Option<serde_json::Result<String>>,
+        body: Option<String>,
         bounds: Bounds,
         keyed: bool,
     ) -> Result<Fetched, Failure> {
-        let body = written
-            .transpose()
-            .map_err(|why| self.refused(&why.to_string()))?;
         let key = keyed.then(|| ("Authorization".to_owned(), format!("Bearer {}", self.key)));
         let request = Request {
             method,
