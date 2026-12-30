@@ -265,7 +265,7 @@ fn a_name_is_put_into_a_command_as_the_one_word_it_is() {
         reissue("ana; rm -rf $HOME"),
         "lemonfiber reissue 'ana; rm -rf $HOME'"
     );
-    assert_eq!(reissue(""), "lemonfiber reissue ''");
+    assert_eq!(reissue(""), "lemonfiber reissue \"\"");
 }
 
 #[tokio::test]

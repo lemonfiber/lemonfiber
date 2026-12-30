@@ -5,6 +5,7 @@
 
 use lemonfiber_contract::capabilities::library::curate;
 
+use super::playback::SESSIONS;
 use super::{kept, Came, Proved};
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
@@ -28,7 +29,13 @@ const AGAINST: &str =
 const AUTOMATION: &str = "library cleanup";
 
 /// What cleanup needs filled to run.
-const RUNS_ON: &str = "media.serve at minor 10 and library.curate for video";
+fn runs_on() -> String {
+    format!(
+        "{} at minor {} and library.curate for video",
+        SESSIONS.capability,
+        SESSIONS.since().unwrap_or_default()
+    )
+}
 
 /// What a cleanup command asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,7 +88,7 @@ pub(crate) async fn answered(ctx: &Ctx, action: CleanupAction) -> Result<Outcome
     let Some(fillers) = running.as_ref() else {
         return match action {
             CleanupAction::Show => report(ctx, Answered::Unrun),
-            _ => Err(super::not_run(AUTOMATION, RUNS_ON)),
+            _ => Err(super::not_run(AUTOMATION, &runs_on())),
         }
         .map(|report| Outcome::Cleanup(Box::new(report)));
     };

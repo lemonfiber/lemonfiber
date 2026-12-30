@@ -141,7 +141,7 @@ pub use walkthrough::{walkthrough, worth_offering};
 // Named at the import, since the module and the variant take the arm past a line.
 use self_update::standing as stands;
 
-pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
+pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 // The data-location watch is a self-contained feature in its own module; these
 // are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};

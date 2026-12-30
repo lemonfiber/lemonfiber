@@ -3,11 +3,11 @@
 use std::time::Duration;
 
 use super::{recorded, wording, Locked, LockedOutCheck, Wrong};
+use crate::commands::reissue;
 use crate::household::locked::{named, same_account, Asked};
 use crate::patience::{Patience, RESTART};
 use crate::ports::service::{LockStanding, LockedOut, LockedOuts};
 use crate::repair::{Attempt, Repair};
-use crate::shell::reissue;
 
 /// How long the decline service is given to see that an account was opened: it looks every ten
 /// seconds.

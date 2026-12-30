@@ -142,7 +142,7 @@
       ],
       "openapi": "media.serve/v1/openapi.json",
       "operations": 37,
-      "sha256": "419dd324a5ccc45f1d5c577eb73eb043859bf623d47f89079509e98bb29e62fc"
+      "sha256": "cdf67cadd096714f43166860cfbe8f0fac763ad76b4a24643f4cc6faee3d5e74"
     },
     {
       "capability": "proxy.front",

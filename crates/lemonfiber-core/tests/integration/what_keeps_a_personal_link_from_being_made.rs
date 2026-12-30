@@ -47,11 +47,11 @@ async fn a_plugin_from_before_personal_links_makes_and_resets_nothing() {
 #[tokio::test]
 async fn a_machine_without_randomness_offers_nothing() {
     let nobody = Home::of("undrawn", Lifecycle::Running, Vec::new(), &[]).without_randomness();
-    assert_eq!(code(nobody.invite().await), "INVITE-12");
+    assert_eq!(code(nobody.invite().await), "INVITE-20");
     assert_eq!(times(&nobody, "invite"), 0);
 
     let ana = Home::new("undrawn-reset", Lifecycle::Running, Vec::new()).without_randomness();
-    assert_eq!(code(ana.reset(false, false).await), "INVITE-12");
+    assert_eq!(code(ana.reset(false, false).await), "INVITE-20");
     assert_eq!(times(&ana, "reset"), 0);
 }
 

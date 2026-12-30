@@ -21,6 +21,7 @@ mod allowing;
 pub(crate) mod declining;
 mod going;
 mod handing;
+pub(crate) mod itself;
 pub(crate) mod joining;
 mod linking;
 mod making;
@@ -32,6 +33,10 @@ mod sharing;
 pub(crate) mod standing;
 
 pub(crate) use reissuing::reissue;
+
+/// Every refusal an invitation answers with that is about what was asked, by its code: the
+/// media server chosen keeps its own accounts.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::invite::SIGNS_IN_ITSELF];
 
 use lemonfiber_contract::capabilities::identity::source;
 
@@ -87,6 +92,7 @@ pub(crate) async fn offer(
     // different person: offering `ana ` beside `ana` makes a second account that
     // reads identically in every list either of them appears in.
     let name = name.trim().to_owned();
+    refused_where_it_signs_in_itself(ctx).await?;
     let Reaching {
         server,
         reachable,
@@ -265,6 +271,20 @@ fn speaks_passwords(
     older.map_or(Ok(()), |filler| {
         Err(Box::new(declining::before_links(&filler.name)))
     })
+}
+
+/// Refuse an invitation, before anything is made, where the media server chosen signs the
+/// household in itself.
+async fn refused_where_it_signs_in_itself(ctx: &Ctx) -> Result<(), Box<crate::error::Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(crate::error::Diagnose::problem(&err)))?;
+    itself::signs_in_itself(ctx, &manifest)
+        .await
+        .map_or(Ok(()), |itself| {
+            Err(Box::new(refusals::signs_in_itself(&itself)))
+        })
 }
 
 /// What has run out, leaving out the account this offer is for.

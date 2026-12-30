@@ -153,15 +153,20 @@ codes! {
         remedy: "Invite the person under a name of their own.",
         household: fault,
     }
-    /// Said where this machine gives no randomness to draw a password from.
-    UNDRAWN = "INVITE-12" {
+    /// Said where the media server the household watches from holds none of the accounts
+    /// lemonfiber makes.
+    ///
+    /// An invitation there would be an account in another media server, and the address of
+    /// one the household does not reach.
+    SIGNS_IN_ITSELF = "INVITE-12" {
         severity: Error,
-        status: 500,
+        status: 409,
         since: "0.20.0",
-        meaning: "This machine gave no random password to offer an account with. An invited \
-            account holds a password nobody is told until somebody chooses their own, and one \
-            that is not random could be guessed.",
-        remedy: "Run this again.",
+        meaning: "The media server the household watches from keeps its own accounts, so \
+            nobody can be invited to it from here. Nothing was made. Accounts there already \
+            are in another media server stay as they are.",
+        remedy: "Have them make their account in that media server, or choose the media \
+            server the invited accounts are in.",
         household: fault,
     }
     /// Said where nothing in the stack serves the page an invitation is answered on.
@@ -240,6 +245,17 @@ codes! {
         meaning: "A service outside the stack holds the household's accounts, so there is no \
             password here that a one-time code could stand in for. Nothing was made.",
         remedy: "Invite them without a code. They accept with the account they have there.",
+        household: fault,
+    }
+    /// Said where this machine gives no randomness to draw a password from.
+    UNDRAWN = "INVITE-20" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "This machine gave no random password to offer an account with. An invited \
+            account holds a password nobody is told until somebody chooses their own, and one \
+            that is not random could be guessed.",
+        remedy: "Run this again.",
         household: fault,
     }
 }

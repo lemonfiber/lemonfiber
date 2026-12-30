@@ -61,13 +61,19 @@ fn roomy() -> StorageFacts {
 /// What the request service took off the member, in its own numbering.
 const TAKEN: u64 = 32;
 
+/// The member may ask for `taken`, in the request service's own numbering.
+fn may(taken: u64) -> (&'static str, Answer) {
+    requests::answering("may_ask", &Holding { taken })
+}
+
 /// The routes, with any broken rule ahead of the working ones: a request service taking
-/// [`TAKEN`] off the member when asked to hold them back, and giving back what it is
-/// handed.
+/// [`TAKEN`] off the member, who may ask for that, when asked to hold them back, and giving
+/// back what it is handed.
 fn table(broken: Vec<(&'static str, Answer)>) -> Arc<Fake> {
     let mut routes = broken;
     routes.extend([
         (media::identity("passwords_changed"), media::changed(&[])),
+        may(TAKEN),
         requests::answering("hold_requests", &Holding { taken: TAKEN }),
         (requests::intake("release_requests"), requests::taken()),
     ]);
@@ -177,7 +183,7 @@ async fn a_rehearsal_takes_nothing_away() {
 /// goes back is the number that came off, not an account restored from a default.
 #[tokio::test]
 async fn a_disk_with_room_gives_back_exactly_what_was_taken() {
-    let transport = table(Vec::new());
+    let transport = table(vec![may(0)]);
     let ctx = context("given-back", &transport, roomy());
     let _ = std::fs::write(record_of(&ctx), written_down());
 
@@ -199,7 +205,8 @@ async fn a_disk_with_room_gives_back_exactly_what_was_taken() {
     );
 }
 
-/// A service that will not stop the asking says so, and writes nobody down.
+/// A service that will not stop the asking says so, and what it may have taken stays written
+/// down.
 #[tokio::test]
 async fn a_service_that_will_not_stop_the_asking_says_so() {
     let transport = table(vec![(
@@ -214,19 +221,20 @@ async fn a_service_that_will_not_stop_the_asking_says_so() {
         said.contains("would not stop the household asking"),
         "a household still able to ask for what cannot be fetched was passed over: {said}"
     );
-    assert!(
-        !record_of(&ctx).exists(),
-        "nothing was taken and somebody was written down as held back anyway"
-    );
+    let kept = std::fs::read_to_string(record_of(&ctx)).unwrap_or_default();
+    assert_eq!(kept, written_down(), "what may have been taken was lost");
 }
 
 /// A service that will not give it back keeps the record, so the next reading tries.
 #[tokio::test]
 async fn a_service_that_will_not_give_it_back_keeps_the_record() {
-    let transport = table(vec![(
-        requests::intake("release_requests"),
-        requests::unavailable(),
-    )]);
+    let transport = table(vec![
+        may(0),
+        (
+            requests::intake("release_requests"),
+            requests::unavailable(),
+        ),
+    ]);
     let ctx = context("still-held", &transport, roomy());
     let _ = std::fs::write(record_of(&ctx), written_down());
 
@@ -248,10 +256,7 @@ async fn a_service_that_will_not_give_it_back_keeps_the_record() {
 /// asking the request service reads past, or somebody it no longer holds.
 #[tokio::test]
 async fn somebody_nothing_was_taken_from_is_not_written_down_as_held_back() {
-    let transport = table(vec![requests::answering(
-        "hold_requests",
-        &Holding { taken: 0 },
-    )]);
+    let transport = table(vec![may(0)]);
     let ctx = context("the-owner", &transport, exhausted());
 
     let said = findings(&ctx).await;
@@ -281,4 +286,36 @@ async fn a_record_that_cannot_be_written_is_said_out_loud() {
         said.contains("could not be written down"),
         "a household held back with no record of it was passed over: {said}"
     );
+    assert!(
+        held_back(&transport).is_empty(),
+        "somebody was held back with nothing written down to give it back from"
+    );
+}
+
+/// **Whoever was held back by a call whose answer never came is given back what was taken**,
+/// also after a reading on a disk still full, which finds nothing left to take.
+#[tokio::test]
+async fn somebody_held_back_by_a_call_whose_answer_was_lost_is_given_it_back() {
+    let taken_unheard = table(vec![(
+        requests::intake("hold_requests"),
+        Answer::went_quiet("the connection was cut"),
+    )]);
+    let cut = context("cut-off", &taken_unheard, exhausted());
+    let said = findings(&cut).await;
+    assert!(said.contains("would not stop"), "{said}");
+    let after = std::fs::read_to_string(record_of(&cut)).unwrap_or_default();
+    assert_eq!(after, written_down());
+
+    let nothing_left = table(vec![may(0)]);
+    let still_full = context("still-full", &nothing_left, exhausted());
+    let _ = std::fs::write(record_of(&still_full), &after);
+    let _ = findings(&still_full).await;
+    assert!(held_back(&nothing_left).is_empty());
+    let after = std::fs::read_to_string(record_of(&still_full)).unwrap_or_default();
+
+    let room = table(vec![may(0)]);
+    let ctx = context("room-again", &room, roomy());
+    let _ = std::fs::write(record_of(&ctx), &after);
+    let _ = findings(&ctx).await;
+    assert_eq!(given_back(&room), vec![TAKEN]);
 }

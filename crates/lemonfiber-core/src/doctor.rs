@@ -48,6 +48,7 @@ pub mod overlay;
 pub(crate) mod owed_right;
 pub mod owned;
 pub mod permissions;
+pub(crate) mod playing;
 pub(crate) mod plex_link;
 pub(crate) mod proved;
 pub mod providers;
@@ -64,6 +65,7 @@ pub(crate) mod unfenced;
 pub mod vpn;
 pub mod waiting;
 pub(crate) mod waking;
+pub(crate) mod way_in;
 pub mod wiring;
 pub mod withheld;
 
