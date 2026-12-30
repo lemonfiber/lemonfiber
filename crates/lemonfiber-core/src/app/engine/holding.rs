@@ -101,7 +101,10 @@ pub(crate) fn held_among(
         .into_iter()
         .filter_map(|service| {
             let because = Hold::said(&project, &service, || wanting(ctx, manifest))?;
-            Some(Unran { service, because })
+            Some(Unran {
+                service,
+                because: because.into(),
+            })
         })
         .collect()
 }

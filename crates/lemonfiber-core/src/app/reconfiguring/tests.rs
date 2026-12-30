@@ -140,7 +140,7 @@ async fn a_proposal_over_an_edited_setting_comes_back_turned_away() {
     assert!(weighed.findings.edited.is_some());
     assert!(weighed
         .refusal
-        .is_some_and(|said| said.contains("--confirm")));
+        .is_some_and(|said| said.why().contains("--confirm")));
 }
 
 #[tokio::test]

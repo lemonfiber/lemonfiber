@@ -206,7 +206,7 @@ fn a_move_taken_or_not_says_which_and_why() {
             service: "bindery".to_owned(),
             from: None,
             taken: false,
-            why: Some("a value it sends needs approving".to_owned()),
+            why: Some("a value it sends needs approving".into()),
             unsettled: Vec::new(),
         },
     ])
@@ -232,7 +232,7 @@ fn a_guard_moved_still_to_move_or_refused_says_which() {
         service: "decline".to_owned(),
         from: None,
         taken,
-        why: why.map(str::to_owned),
+        why: why.map(Into::into),
         unsettled: Vec::new(),
     };
     let said = super::guards(&[
@@ -360,7 +360,7 @@ fn a_plugin_brought_along_or_not_says_which_and_why() {
         service: "decline".to_owned(),
         from: Some("0.19.2".to_owned()),
         taken,
-        why: why.map(str::to_owned),
+        why: why.map(Into::into),
         unsettled: Vec::new(),
     };
     let every = [

@@ -43,7 +43,7 @@ async fn installed(name: &str) -> (Ctx, String) {
 /// What a refused rotation said, or nothing where it was not refused.
 fn refusal(rotation: Option<&Rotation>) -> Option<String> {
     match &rotation?.settled {
-        Settled::Refused { detail } => Some(detail.clone()),
+        Settled::Refused { detail } => Some(detail.why()),
         _ => None,
     }
 }

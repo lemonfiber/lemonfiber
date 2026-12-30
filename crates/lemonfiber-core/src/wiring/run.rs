@@ -267,7 +267,7 @@ async fn parts_ran(
         if let Err(because) = crate::app::engine::ran(ctx, stack, part, running).await {
             unran.push(crate::model::Unran {
                 service: part.clone(),
-                because,
+                because: because.into(),
             });
         }
     }
@@ -296,7 +296,7 @@ async fn rejoined(
             .into_iter()
             .map(|service| crate::model::Unran {
                 service,
-                because: because.clone(),
+                because: because.clone().into(),
             })
             .collect(),
     }

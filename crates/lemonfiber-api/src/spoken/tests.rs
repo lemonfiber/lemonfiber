@@ -312,7 +312,7 @@ fn a_marks_proofs_and_why_its_service_runs_reach_the_operator_alone() {
 fn what_a_service_that_never_settled_wrote_reaches_the_operator_alone() {
     use lemonfiber_error::codes::life::NEVER_SETTLED;
     let quoting = Problem::new(NEVER_SETTLED, "late", "late", Remedy::new("wait"))
-        .with_detail("a line it wrote");
+        .quoting(["a line it wrote".to_owned()]);
     let mut led_to = silent();
     led_to.cause = Some(Box::new(quoting.clone()));
 
@@ -326,7 +326,10 @@ fn what_a_service_that_never_settled_wrote_reaches_the_operator_alone() {
 
     let keys = Audience::Key.problem(&led_to);
     assert_eq!(keys.detail, led_to.detail);
-    assert_eq!(keys.cause.and_then(|cause| cause.detail), None);
+    assert_eq!(
+        keys.cause.and_then(|cause| cause.detail_to_the_operator()),
+        None
+    );
 }
 
 /// **A refusal that quotes a service among its reasons quotes it to the operator alone**: a
@@ -336,14 +339,19 @@ fn a_refusal_that_quotes_a_service_is_cut_for_a_key() {
     use lemonfiber_error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
     for code in [UNCLAIMED_STOPPED, UNCLAIMED_RUNNING] {
         let quoting = Problem::new(code, "unclaimed", "unclaimed", Remedy::new("start it"))
-            .with_detail(format!(
-                "it did not become healthy{}a line it wrote",
-                lemonfiber_error::QUOTED
-            ));
+            .with_detail("it did not become healthy")
+            .quoting(["server: a line it wrote".to_owned()]);
 
         assert_eq!(Audience::Operator.problem(&quoting), quoting);
         assert_eq!(
-            Audience::Key.problem(&quoting).detail.as_deref(),
+            quoting.detail_to_the_operator().as_deref(),
+            Some("it did not become healthy\nserver: a line it wrote")
+        );
+        assert_eq!(
+            Audience::Key
+                .problem(&quoting)
+                .detail_to_the_operator()
+                .as_deref(),
             Some("it did not become healthy")
         );
         assert_eq!(Audience::Household.problem(&quoting).detail, None);

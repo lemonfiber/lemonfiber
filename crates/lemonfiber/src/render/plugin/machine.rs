@@ -242,6 +242,7 @@ pub(super) fn proving(proofs: &[Proving], against: Option<Evidence>, recorded: b
         lines.put(format!("        why  {}", one.why));
         if let Some(verdict) = &one.came_to {
             lines.put(format!("        {}", came_to(verdict)));
+            lines.extend(said(&one.said));
         }
     }
     match against {
@@ -276,6 +277,18 @@ pub(in crate::render) fn came_to(verdict: &Verdict) -> String {
             super::as_declared(declared)
         ),
     }
+}
+
+/// The last lines the service a proof asks wrote, where asking it established nothing.
+pub(in crate::render) fn said(wrote: &[String]) -> Lines {
+    let mut lines = Lines::default();
+    if !wrote.is_empty() {
+        lines.put("        It last said:");
+    }
+    for line in wrote {
+        lines.put(format!("          {}", plain(line)));
+    }
+    lines
 }
 
 /// The forms a plugin waits for, none of them running once it was installed.

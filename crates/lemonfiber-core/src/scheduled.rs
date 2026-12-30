@@ -182,31 +182,29 @@ pub(crate) fn fault(problem: &Problem, exit: Option<i32>) -> Fault {
 impl crate::app::Outcome {
     /// The outcome as a key that is no member's is answered with it: every run it carries,
     /// and every doctor finding on one, without the lines the run wrote, which only the
-    /// operator is handed; a start, a boot, an update and a doctor finding without any line of a
-    /// service it quotes; a running copy without what only the operator's reads name; every
+    /// operator is handed; every other answer without any line of a service it quotes; a running copy without what only the operator's reads name; every
     /// mark on a service without the proofs it names or why it could not be stopped.
     #[must_use]
     pub fn for_a_key(self) -> Self {
+        use crate::app::outcome::unquoted;
+
         match self {
             Self::Status(report) => Self::Status(crate::model::StatusReport {
                 scheduled: unlogged(report.scheduled),
                 marked: crate::plugin::undetailed(report.marked),
                 ..report
             }),
-            Self::Plugins(installs) => Self::Plugins(crate::plugin::Installs {
-                installed: installs
-                    .installed
-                    .into_iter()
-                    .map(crate::plugin::Installed::undetailed)
-                    .collect(),
-                ..installs
-            }),
+            Self::Plugins(installs) => Self::Plugins(unquoted::plugins(installs)),
+            Self::Substitution(report) => Self::Substitution(unquoted::substitution(report)),
+            Self::Settings(report) => Self::Settings(unquoted::settings(report)),
+            Self::Reset(report) => Self::Reset(unquoted::reset(report)),
+            Self::Config(report) => Self::Config(unquoted::config(report)),
+            Self::Credentials(inventory) => Self::Credentials(unquoted::credentials(inventory)),
+            Self::Undo(reversal) => Self::Undo(unquoted::undo(reversal)),
             Self::Ran(report) => Self::Ran(report.unlogged()),
-            Self::Boot(report) => Self::Boot(crate::app::unquoted::boot(report)),
-            Self::Lifecycle(report) => {
-                Self::Lifecycle(Box::new(crate::app::unquoted::lifecycle(*report)))
-            }
-            Self::Update(report) => Self::Update(Box::new(crate::app::unquoted::update(*report))),
+            Self::Boot(report) => Self::Boot(unquoted::boot(report)),
+            Self::Lifecycle(report) => Self::Lifecycle(Box::new(unquoted::lifecycle(*report))),
+            Self::Update(report) => Self::Update(Box::new(unquoted::update(*report))),
             Self::Copying(copying) => Self::Copying(copying.for_a_key()),
             Self::Doctor(report) => Self::Doctor(crate::model::DoctorReport {
                 findings: report.findings.into_iter().map(unlogged_finding).collect(),

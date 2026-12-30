@@ -185,7 +185,7 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
         "  restarts     {}",
         listed_or(
             &entered.restarts,
-            known(entered.unrestarted.as_deref(), "no running service")
+            known(entered.unrestarted.is_some(), "no running service")
         )
     ));
     if !entered.starts.is_empty() {
@@ -194,12 +194,13 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
     lines.extend(deferred(&entered.deferred));
     if let Some(why) = &entered.unrestarted {
         lines.put(format!(
-            "{}: {why}",
+            "{}: {}",
             if entered.held {
                 "The value is kept, and what reads it was not restarted"
             } else {
                 "What reads it could not be restarted"
-            }
+            },
+            why.to_the_operator()
         ));
     }
     lines.extend(super::first::claims(&entered.claimed));
@@ -213,9 +214,9 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
 }
 
 /// What is said where no service is restarted: `nothing`, which says that none running needs it,
-/// or no more than that none is, where `unrestarted` says why not.
-fn known<'a>(unrestarted: Option<&str>, nothing: &'a str) -> &'a str {
-    if unrestarted.is_some() {
+/// or no more than that none is, where `unrestarted`, since why not is said.
+fn known(unrestarted: bool, nothing: &str) -> &str {
+    if unrestarted {
         "nothing"
     } else {
         nothing
@@ -299,7 +300,7 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
         "  restarts     {}",
         listed_or(
             &change.restarts,
-            known(change.unrestarted.as_deref(), unread)
+            known(change.unrestarted.is_some(), unread)
         )
     ));
     if !change.starts.is_empty() {
@@ -316,12 +317,13 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
     lines.extend(super::waiting::waiting(&change.waiting));
     if let Some(why) = &change.unrestarted {
         lines.spaced(format!(
-            "{}: {why}",
+            "{}: {}",
             if change.applied {
                 "The change is made, and what reads it was not restarted"
             } else {
                 "What reads it could not be restarted"
-            }
+            },
+            why.to_the_operator()
         ));
     }
     lines.extend(super::first::claims(&change.claimed));

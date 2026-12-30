@@ -336,7 +336,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
             restarts: vec!["gluetun".to_owned()],
             applied: true,
             agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f-3a4b5c6d".to_owned(),
-            unrestarted: Some("the container engine would not recreate them".to_owned()),
+            unrestarted: Some("the container engine would not recreate them".into()),
             proved: Vec::new(),
             stopped: Vec::new(),
             unstopped: Vec::new(),
@@ -521,7 +521,7 @@ pub(super) fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
 pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
     vec![lemonfiber_core::model::Unsettled {
         step: "The proxy's routes".to_owned(),
-        why: "caddy is not answering".to_owned(),
+        why: "caddy is not answering".into(),
         remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
             .with_detail("lemonfiber seed"),
     }]

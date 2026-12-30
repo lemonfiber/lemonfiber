@@ -5,6 +5,7 @@
 //! wording lives here because all three surfaces must say the same thing;
 //! colour, wrapping and placement are the surface's business.
 
+use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 
 use crate::codes::Declared;
@@ -167,7 +168,7 @@ fn escalation() -> Remedy {
 }
 
 /// Something that went wrong, in the form an operator can act on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct Problem {
     /// The stable identifier for this kind of problem.
     pub code: Code,
@@ -190,13 +191,37 @@ pub struct Problem {
     ///
     /// Data beside the detail rather than in it, so a client reads what changed
     /// somewhere going back cannot reach without parsing a sentence written for a person.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schemars(default)]
     pub steps: Vec<Stepped>,
     /// How many whole seconds to wait before asking again, where the refusal says.
-    #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub retry_after: Option<u64>,
+    /// The lines of a service it quotes, which only the operator is handed.
+    #[schemars(skip)]
+    lines: Vec<String>,
+}
+
+/// Written out as the operator is told it: the detail, and after it every line it quotes.
+impl Serialize for Problem {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let beside = usize::from(!self.steps.is_empty()) + usize::from(self.retry_after.is_some());
+        let mut said = serializer.serialize_struct("Problem", 8 + beside)?;
+        said.serialize_field("code", &self.code)?;
+        said.serialize_field("severity", &self.severity)?;
+        said.serialize_field("state", &self.state)?;
+        said.serialize_field("summary", &self.summary)?;
+        said.serialize_field("meaning", &self.meaning)?;
+        said.serialize_field("remedies", &self.remedies)?;
+        said.serialize_field("detail", &self.detail_to_the_operator())?;
+        said.serialize_field("cause", &self.cause)?;
+        if !self.steps.is_empty() {
+            said.serialize_field("steps", &self.steps)?;
+        }
+        if let Some(left) = &self.retry_after {
+            said.serialize_field("retry_after", left)?;
+        }
+        said.end()
+    }
 }
 
 /// What one step of a run that stopped part-way came to.
@@ -244,18 +269,6 @@ pub enum Came {
     Oversized,
 }
 
-/// What stands between why a service did not come up and the last lines it wrote.
-pub const QUOTED: &str = ", and it last said: ";
-
-/// `words` as a key is handed them: up to the lines of a service they quote.
-#[must_use]
-pub fn unquoted(words: &str) -> &str {
-    words.split_once(QUOTED).map_or(words, |(before, _)| before)
-}
-
-/// The codes of the problems whose whole detail is the lines a service wrote.
-const QUOTING: [Code; 1] = [crate::codes::life::NEVER_SETTLED];
-
 impl Problem {
     /// A problem with a known remedy.
     ///
@@ -285,6 +298,7 @@ impl Problem {
             cause: None,
             steps: Vec::new(),
             retry_after: code.declaration().and_then(Declared::retry_after),
+            lines: Vec::new(),
         }
     }
 
@@ -347,16 +361,43 @@ impl Problem {
         self
     }
 
+    /// `reason` beneath the detail it carries, and every line `reason` quotes apart from it.
+    #[must_use]
+    pub fn beneath(self, reason: &crate::Reason) -> Self {
+        let said: Vec<String> = self.detail.iter().cloned().chain([reason.why()]).collect();
+        self.with_detail(said.join("; ")).quoting(reason.lines())
+    }
+
+    /// Quote `lines` a service wrote, after any already quoted, with any credential in them
+    /// withheld.
+    #[must_use]
+    pub fn quoting(mut self, lines: impl IntoIterator<Item = String>) -> Self {
+        self.lines.extend(
+            lines
+                .into_iter()
+                .map(|line| crate::withheld::withheld_text(&line)),
+        );
+        self
+    }
+
+    /// The detail, and after it every line it quotes: what only the operator is told.
+    #[must_use]
+    pub fn detail_to_the_operator(&self) -> Option<String> {
+        let said: Vec<&str> = self
+            .detail
+            .iter()
+            .chain(&self.lines)
+            .map(String::as_str)
+            .collect();
+        (!said.is_empty()).then(|| said.join("\n"))
+    }
+
     /// The problem as a key that is no member's is answered with it: without the lines a
     /// service wrote, which only the operator is handed.
     #[must_use]
     pub fn for_a_key(&self) -> Self {
         Self {
-            detail: self
-                .detail
-                .as_deref()
-                .filter(|_| !QUOTING.contains(&self.code))
-                .map(|detail| unquoted(detail).to_owned()),
+            lines: Vec::new(),
             cause: self.cause.as_ref().map(|cause| Box::new(cause.for_a_key())),
             ..self.clone()
         }

@@ -302,13 +302,17 @@ async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
     assert_eq!(
         moved
             .iter()
-            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .map(|one| (
+                one.plugin.as_str(),
+                one.taken,
+                one.why.as_ref().map(crate::error::Reason::why)
+            ))
             .collect::<Vec<_>>(),
         vec![
             (
                 DECLINE,
                 false,
-                Some("its install was taken back over decline-speaks")
+                Some("its install was taken back over decline-speaks".to_owned())
             ),
             (
                 GATE,
@@ -331,13 +335,17 @@ async fn a_move_whose_adapter_names_another_minor_than_its_manifest_is_taken_bac
     assert_eq!(
         moved
             .iter()
-            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .map(|one| (
+                one.plugin.as_str(),
+                one.taken,
+                one.why.as_ref().map(crate::error::Reason::why)
+            ))
             .collect::<Vec<_>>(),
         vec![
             (
                 DECLINE,
                 false,
-                Some("its install was taken back over decline-speaks")
+                Some("its install was taken back over decline-speaks".to_owned())
             ),
             (
                 GATE,

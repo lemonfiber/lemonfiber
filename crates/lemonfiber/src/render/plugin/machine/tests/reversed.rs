@@ -270,7 +270,7 @@ fn what_going_back_also_means_is_said_beside_what_went_back() {
             target: ".env".to_owned(),
             because: "DATA_ROOT goes back and the data does not move with it — move the \
                       library yourself if it should follow"
-                .to_owned(),
+                .into(),
         }];
     });
     let said = installs(&report).text();

@@ -70,7 +70,7 @@ fn says(reversal: &Reversal, words: &str) -> bool {
     reversal
         .noted
         .iter()
-        .any(|one| one.target == "komga" && one.because.contains(words))
+        .any(|one| one.target == "komga" && one.because.why().contains(words))
 }
 
 #[tokio::test(start_paused = true)]
@@ -232,9 +232,10 @@ async fn an_undo_is_refused_before_it_touches_anything_where_the_register_cannot
     ctx.dry_run = true;
     let rehearsed = undo(&ctx, stamp).await;
     assert!(
-        rehearsed
-            .as_ref()
-            .is_ok_and(|one| one.noted.iter().any(|note| note.because.contains(unread))),
+        rehearsed.as_ref().is_ok_and(|one| one
+            .noted
+            .iter()
+            .any(|note| note.because.why().contains(unread))),
         "{rehearsed:?}"
     );
 }

@@ -157,7 +157,7 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
     unclaimed.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "nobody holds it".to_owned(),
+        why: "nobody holds it".into(),
     }];
     assert_eq!(
         shown(settled(&Outcome::from(unclaimed))),
@@ -175,7 +175,7 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
     unstopped.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "nobody holds it".to_owned(),
+        why: "nobody holds it".into(),
     }];
     assert_eq!(
         shown(settled(&Outcome::from(unstopped.clone()))),
@@ -220,7 +220,7 @@ fn a_start_that_left_running_a_part_it_could_not_check_still_exits_as_it_ran() {
     unchecked.first.unchecked = vec![lemonfiber_core::model::Unchecked {
         service: "plex".to_owned(),
         adapter: "plex-adapter".to_owned(),
-        why: "its adapter did not answer".to_owned(),
+        why: "its adapter did not answer".into(),
     }];
 
     assert_eq!(shown(settled(&Outcome::from(unchecked))), success());

@@ -91,5 +91,5 @@ pub struct Unran {
     /// The part's service.
     pub service: String,
     /// Why it was not.
-    pub because: String,
+    pub because: crate::error::Reason,
 }

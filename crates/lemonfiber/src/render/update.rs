@@ -213,7 +213,7 @@ fn carried(report: &Report) -> Lines {
         lines.spaced("Stopped for the backup and not started again, as each is held back:");
     }
     for one in &report.stayed_down {
-        lines.put(format!("  {}", plain(&one.because)));
+        lines.put(format!("  {}", plain(&one.because.to_the_operator())));
     }
     if !report.left_stopped.is_empty() {
         lines.spaced(format!(

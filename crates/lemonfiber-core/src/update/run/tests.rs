@@ -59,7 +59,7 @@ fn a_stack_with_anything_on_offer_is_never_current() {
                 service: "seerr".to_owned(),
                 from: Some("0.19.2".to_owned()),
                 taken: *taken,
-                why: (!taken).then(|| "it did not hold".to_owned()),
+                why: (!taken).then(|| "it did not hold".into()),
                 unsettled: Vec::new(),
             })
             .collect()
@@ -347,7 +347,7 @@ fn only_a_run_that_left_every_part_it_first_started_claimed_and_proved_takes_the
     unclaimed.first.unclaimed = vec![crate::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "nobody holds it".to_owned(),
+        why: "nobody holds it".into(),
     }];
     let mut unstopped = whole.clone();
     unstopped.first.unstopped = vec![crate::model::Unstopped {

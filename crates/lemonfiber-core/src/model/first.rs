@@ -14,7 +14,7 @@ pub struct Unclaimed {
     pub adapter: Option<String>,
     /// Why it is not lemonfiber's: open still, a claim that failed, an adapter that did not
     /// answer, or what would say so could not be read.
-    pub why: String,
+    pub why: crate::error::Reason,
 }
 
 /// A part lemonfiber's record says it holds that a start could not check, left running:
@@ -27,7 +27,7 @@ pub struct Unchecked {
     /// The service speaking `owner.claim` in front of it, which was asked who holds it.
     pub adapter: String,
     /// Why who holds it could not be checked.
-    pub why: String,
+    pub why: crate::error::Reason,
 }
 
 /// What a start that first started services held back, or owed a proof, came to: each

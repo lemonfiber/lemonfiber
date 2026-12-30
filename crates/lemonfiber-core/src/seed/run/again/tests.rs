@@ -165,7 +165,7 @@ fn what_a_stop_of_either_pass_stopped_or_left_running_is_said_once_for_each_serv
     let stopped = |service: &str| crate::model::Unclaimed {
         service: service.to_owned(),
         adapter: None,
-        why: "open".to_owned(),
+        why: "open".into(),
     };
     let left = |service: &str| crate::model::Unstopped {
         service: service.to_owned(),
@@ -206,7 +206,7 @@ async fn a_later_pass_that_fails_keeps_what_the_pass_before_it_did() {
     first.stopped = vec![crate::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: None,
-        why: "open".to_owned(),
+        why: "open".into(),
     }];
     first.unstopped = vec![crate::model::Unstopped {
         service: "trackarr".to_owned(),

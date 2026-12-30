@@ -96,11 +96,11 @@ fn what_is_shown_is_what_the_settings_listing_shows() {
 #[test]
 fn a_proposal_turned_away_writes_nothing_and_carries_the_reason() {
     let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &UNSAID)
-        .blocked("the service refused it".to_owned());
+        .blocked("the service refused it");
     assert_eq!(review.stance, Stance::Blocked);
     assert!(!review.writes());
     assert!(!review.differs());
-    assert_eq!(review.refusal.as_deref(), Some("the service refused it"));
+    assert_eq!(review.refusal, Some("the service refused it".into()));
 }
 
 #[test]

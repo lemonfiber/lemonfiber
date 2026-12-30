@@ -154,7 +154,7 @@ async fn a_service_that_never_becomes_usable_stops_the_start_and_says_which() {
     );
     assert_eq!(
         refused
-            .and_then(|problem| problem.detail)
+            .and_then(|problem| problem.detail_to_the_operator())
             .map(|detail| detail.contains("disk is full")),
         Some(true),
         "the explanation is already on screen rather than left to be found"
@@ -199,7 +199,7 @@ async fn a_service_that_will_not_start_and_says_nothing_still_reports_which() {
 
     let refused = dispatch(command, &ctx).await.err();
     assert_eq!(
-        refused.map(|problem| (problem.code, problem.detail)),
+        refused.map(|problem| (problem.code, problem.detail_to_the_operator())),
         Some((super::super::NEVER_SETTLED, None)),
         "silence is reported as silence rather than as an empty quotation"
     );

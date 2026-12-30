@@ -279,6 +279,7 @@ fn a_part_whose_claim_its_update_read_open_is_named_by_the_part_not_the_adapter(
         asks: String::new(),
         why: String::new(),
         came_to,
+        said: Vec::new(),
     };
     let open = || {
         Some(crate::plugin::Verdict::Open {

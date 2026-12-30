@@ -8,6 +8,7 @@ fn asked(state: State) -> Asked {
         adapter: "trackarr-adapter".to_owned(),
         wiring: Wiring::settled("trackarr claimed".to_owned(), state),
         unconfirmed: false,
+        unready: None,
         beside: Vec::new(),
     }
 }
@@ -72,6 +73,7 @@ fn a_part_lemonfiber_holds_by_its_record_that_could_not_be_checked_is_said_unche
     };
     let unconfirmed = Asked {
         unconfirmed: true,
+        unready: None,
         beside: Vec::new(),
         ..asked(failed)
     };
@@ -83,6 +85,7 @@ fn a_part_lemonfiber_holds_by_its_record_that_could_not_be_checked_is_said_unche
     );
     let held = Asked {
         unconfirmed: true,
+        unready: None,
         beside: Vec::new(),
         ..asked(State::AlreadyWired)
     };

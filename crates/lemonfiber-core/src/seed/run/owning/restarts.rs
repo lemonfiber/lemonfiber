@@ -142,7 +142,7 @@ pub(super) fn shut<'a>(
             shut.stopped.push(Unclaimed {
                 service: part.to_owned(),
                 adapter: None,
-                why: crate::app::engine::first::withheld::text(held.as_deref(), why),
+                why: crate::app::engine::first::withheld::text(held.as_deref(), why).into(),
             });
         }
         Some(Failure::Refused {

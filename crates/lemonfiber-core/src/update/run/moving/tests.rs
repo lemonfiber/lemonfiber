@@ -53,8 +53,8 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
     assert!(!one.taken);
     assert!(
         one.why
-            .as_deref()
-            .is_some_and(|why| why.contains("render@jellyfin")),
+            .as_ref()
+            .is_some_and(|why| why.why().contains("render@jellyfin")),
         "{one:?}"
     );
 }
@@ -96,7 +96,8 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
     assert_eq!(one.from.as_deref(), Some("0.21.0"));
     assert!(
         one.why
-            .as_deref()
+            .as_ref()
+            .map(crate::error::Reason::why)
             .is_some_and(|why| why.starts_with("of seerr: ") && why.contains("3.4.0")),
         "{one:?}"
     );

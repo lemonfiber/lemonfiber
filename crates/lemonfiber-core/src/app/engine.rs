@@ -52,7 +52,7 @@ mod remote;
 mod settling;
 mod status;
 mod stopping;
-pub(crate) use settling::{fell_short_into, settled_into, standing};
+pub(crate) use settling::{fell_short_into, lately, settled_into, standing};
 pub(crate) mod registry;
 mod streaming;
 mod switch;

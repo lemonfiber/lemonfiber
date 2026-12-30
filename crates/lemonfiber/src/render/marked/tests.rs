@@ -6,6 +6,7 @@ fn proof(came_to: Verdict) -> MarkedProof {
         establishes: "tunnel answers the contracts it speaks".to_owned(),
         of: "tunnel".to_owned(),
         came_to,
+        said: Vec::new(),
     }
 }
 

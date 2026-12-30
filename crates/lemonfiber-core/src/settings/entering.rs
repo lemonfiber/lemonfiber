@@ -97,7 +97,7 @@ pub(super) async fn entered(
         restarts,
         starts,
         deferred,
-        unrestarted: unread,
+        unrestarted: unread.map(Into::into),
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),

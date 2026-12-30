@@ -87,7 +87,8 @@ pub(crate) async fn aloud(ctx: &Ctx, steps: &[Unsettled]) {
         ctx.narrator
             .say(&format!(
                 "{} did not come through: {}. {action}: {command}",
-                one.step, one.why
+                one.step,
+                one.why.why()
             ))
             .await;
     }
@@ -112,7 +113,7 @@ async fn followed(
     };
     Some(Unsettled {
         step: step.to_owned(),
-        why,
+        why: why.into(),
         remedy,
     })
 }

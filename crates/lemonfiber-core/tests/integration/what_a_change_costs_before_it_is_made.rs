@@ -155,6 +155,7 @@ async fn a_replacement_key_the_indexer_refuses_leaves_the_working_one_in_place()
     assert!(
         review
             .and_then(|review| review.refusal)
+            .map(|why| why.why())
             .is_some_and(|why| why.contains("the one in force was kept")),
         "the refusal says nothing about what was kept"
     );
@@ -208,6 +209,7 @@ async fn a_value_that_cannot_be_read_leaves_the_file_alone_and_says_why() {
     assert!(
         review
             .and_then(|review| review.refusal)
+            .map(|why| why.why())
             .is_some_and(|why| why.contains("1 to 65535")),
         "the refusal names nothing a port could be corrected to"
     );
@@ -228,7 +230,10 @@ async fn how_long_and_how_many_resent_actions_are_remembered_is_refused_outside_
             .and_then(|report| report.review);
         let stance = review.as_ref().map(|review| review.stance);
         assert_eq!(stance, Some(Stance::Blocked), "{key}={value}");
-        let refusal = review.and_then(|review| review.refusal).unwrap_or_default();
+        let refusal = review
+            .and_then(|review| review.refusal)
+            .map(|why| why.why())
+            .unwrap_or_default();
         assert!(refusal.contains(key), "{refusal}");
         assert_eq!(on_disk(&path, key), None, "{key}={value}");
     }

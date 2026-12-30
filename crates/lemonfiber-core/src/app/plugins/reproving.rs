@@ -56,7 +56,9 @@ pub(crate) async fn prove(
         .ok_or_else(|| Box::new(super::writing::nowhere_to_write(plugin)))?;
     let deadline = ctx.seams.clock.now() + ctx.patience;
     for (placed, stated) in speaking.iter().zip(proof.proofs.iter_mut()) {
-        stated.came_to = Some(proving::spoken(ctx, stack, &proved, placed, deadline).await);
+        let came_to = proving::spoken(ctx, stack, &proved, placed, deadline).await;
+        stated.said = proving::said(ctx, &placed.service, &came_to).await;
+        stated.came_to = Some(came_to);
     }
     let reran = proof.proofs.iter_mut().skip(speaking.len());
     for (run, stated) in proved.run_proofs.iter().zip(reran) {

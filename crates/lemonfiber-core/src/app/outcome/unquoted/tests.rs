@@ -1,30 +1,37 @@
+mod changing;
+
 use crate::app::Outcome;
-use crate::error::{Remedy, QUOTED};
+use crate::error::{Reason, Remedy};
 use crate::model::{
     BootOutcome, BootReport, BootTunnel, BootVerification, Unchecked, Unclaimed, Unran, Unsettled,
 };
 use crate::update::run::Moved;
 
 /// Why something did not come up, quoting a line its service wrote.
-fn why() -> String {
-    format!("it did not become healthy{QUOTED}a line it wrote")
+fn why() -> Reason {
+    Reason::quoting(
+        "it did not become healthy",
+        vec!["a line it wrote".to_owned()],
+    )
 }
 
-/// A step left after an act, and a move that could not be taken, each quoting a line.
+/// A step left after an act, and a move that could not be taken and left one too, each
+/// quoting a line.
 fn left() -> (Vec<Unsettled>, Vec<Moved>) {
+    let unsettled = vec![Unsettled {
+        step: "a step".to_owned(),
+        why: why(),
+        remedy: Remedy::new("try again"),
+    }];
     (
-        vec![Unsettled {
-            step: "a step".to_owned(),
-            why: why(),
-            remedy: Remedy::new("try again"),
-        }],
+        unsettled.clone(),
         vec![Moved {
             plugin: "door".to_owned(),
             service: "door".to_owned(),
             from: None,
             taken: false,
             why: Some(why()),
-            unsettled: Vec::new(),
+            unsettled,
         }],
     )
 }
@@ -74,7 +81,15 @@ fn a_start_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
         why: why(),
     }];
 
-    assert_unquoted(&Outcome::from(started), 4);
+    let mut proof = crate::plugin::speaking("server");
+    proof.said = vec!["a line it wrote".to_owned()];
+    let mut proving = started.clone();
+    assert_unquoted(&Outcome::from(started), 5);
+
+    proving.first.proved = vec![proof];
+    let [key, member, operator] = told(&Outcome::from(proving));
+    assert_eq!(operator.matches("a line it wrote").count(), 6, "{operator}");
+    assert!(!key.contains("a line it wrote") && !member.contains("a line it wrote"));
 }
 
 /// **An update quotes a service's lines to the operator alone**, wherever in it they stand.
@@ -83,7 +98,6 @@ fn an_update_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
     let mut updated = crate::update::run::Report::proposed(Vec::new(), Vec::new(), true);
     (updated.unsettled, updated.guards) = left();
     updated.moved.clone_from(&updated.guards);
-    updated.halted = Some(why());
     updated.stayed_down = vec![Unran {
         service: "server".to_owned(),
         because: why(),
@@ -94,7 +108,7 @@ fn an_update_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
         why: why(),
     }];
 
-    assert_unquoted(&Outcome::from(updated), 6);
+    assert_unquoted(&Outcome::from(updated), 7);
 }
 
 /// **What a boot left quotes a service's lines to the operator alone**, in each verification

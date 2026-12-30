@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use super::rotating::would_rotate;
 use crate::app::Ctx;
 use crate::credential::{fingerprint, Held, Propagation, Reach, Rotation, Settled};
+use crate::error::Reason;
 use crate::journal::{Change, Kind};
 use crate::plugin::program::Starting;
 use crate::plugin::{Holding, Installed, Placed, Secret};
@@ -163,16 +164,16 @@ async fn replaced(
     amid: &Amid<'_>,
 ) -> Rotation {
     let secret = declared.id.as_str();
-    let refused = |detail: String| Rotation::stopped(name, Settled::Refused { detail });
+    let refused = |detail: Reason| Rotation::stopped(name, Settled::Refused { detail });
     let Some((stack, kept)) = crate::app::project::directory(ctx)
         .zip(crate::app::plugins::kept::root(ctx, &installed.plugin))
     else {
-        return refused("there is no stack directory to find the service's settings in".to_owned());
+        return refused("there is no stack directory to find the service's settings in".into());
     };
     let Some(value) =
         crate::plugin::seeding::shapes(&kept).minted(ctx.seams.random.as_ref(), secret)
     else {
-        return refused(crate::plugin::seeding::UNMINTED.to_owned());
+        return refused(crate::plugin::seeding::UNMINTED.into());
     };
     let kept_at = (stack.as_path(), kept.as_path());
     let (files, stopped) = match readied(ctx, installed, kept_at, (secret, &value)).await {
@@ -225,7 +226,7 @@ async fn replaced(
     for (service, why) in crate::settings::resumed(ctx, &services, &stopped).await {
         consumers.push(Propagation::failed(
             &service,
-            &crate::settings::unrisen(&service, &why),
+            crate::settings::unrisen(&service, why),
         ));
     }
     consumers.extend(secured(ctx, installed, amid).await);
@@ -261,7 +262,7 @@ async fn readied(
     installed: &Installed,
     (stack, kept): (&Path, &Path),
     (secret, value): (&str, &str),
-) -> Result<(Vec<Rewritten>, Vec<String>), String> {
+) -> Result<(Vec<Rewritten>, Vec<String>), Reason> {
     let found = rewritten(ctx, installed, stack, kept, secret, value)?;
     let owners: Vec<String> = found.iter().map(|(service, ..)| service.clone()).collect();
     let stopped = crate::app::project::running_with_insiders(ctx, &owners).await?;
@@ -287,12 +288,7 @@ async fn readied(
         Ok(files) => Ok((files, stopped)),
         Err(why) => {
             let down = crate::settings::resumed(ctx, &stopped, &stopped).await;
-            Err(std::iter::once(why)
-                .chain(down.iter().map(|(service, why)| {
-                    format!("{service}: {}", crate::settings::unrisen(service, why))
-                }))
-                .collect::<Vec<_>>()
-                .join("; "))
+            Err(crate::settings::beside(why, down))
         }
     }
 }
@@ -355,11 +351,11 @@ const UNTAKEN: &str = "it did not take the new key; lemonfiber seed says why";
 fn copy(consumer: String, state: State) -> Propagation {
     let reach = match state {
         State::Failed { detail } => Reach::Failed {
-            detail: crate::config::store::withheld_text(&detail),
+            detail: crate::config::store::withheld_text(&detail).into(),
         },
         settled if settled.is_settled() => Reach::Updated,
         _ => Reach::Failed {
-            detail: UNTAKEN.to_owned(),
+            detail: UNTAKEN.into(),
         },
     };
     Propagation { consumer, reach }

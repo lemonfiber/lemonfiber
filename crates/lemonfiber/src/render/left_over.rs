@@ -58,7 +58,11 @@ pub(super) fn unsettled(steps: &[Unsettled]) -> Lines {
     }
     lines.spaced("That is done, and this did not follow it:");
     for one in steps {
-        lines.put(format!("  {}: {}", plain(&one.step), plain(&one.why)));
+        lines.put(format!(
+            "  {}: {}",
+            plain(&one.step),
+            plain(&one.why.to_the_operator())
+        ));
         lines.put(match &one.remedy.detail {
             Some(command) => format!("    {}: `{}`", plain(&one.remedy.action), plain(command)),
             None => format!("    {}", plain(&one.remedy.action)),

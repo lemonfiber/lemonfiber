@@ -126,6 +126,7 @@ fn proof() -> Proving {
         asks: "GET /api/v1/libraries".to_owned(),
         why: "a plugin whose service does not answer is not installed".to_owned(),
         came_to: None,
+        said: Vec::new(),
     }
 }
 

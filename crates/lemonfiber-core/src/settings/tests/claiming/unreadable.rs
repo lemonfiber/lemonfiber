@@ -36,7 +36,7 @@ async fn a_start_over_a_store_that_cannot_be_read_withholds_every_word_an_adapte
         first
             .unclaimed
             .iter()
-            .map(|one| one.why.as_str())
+            .map(|one| one.why.why())
             .eq(["<withheld>"]),
         "{first:?}"
     );

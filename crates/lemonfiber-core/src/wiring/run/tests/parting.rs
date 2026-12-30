@@ -121,11 +121,8 @@ async fn a_part_the_engine_will_not_stop_is_named_and_the_choice_stands() {
     let report = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await.ok();
 
     assert!(report.is_some_and(|report| report.applied
-        && report
-            .unran
-            .iter()
-            .any(|one| one.service == "prowlarr"
-                && one.because == "the container engine refused: busy")));
+        && report.unran.iter().any(|one| one.service == "prowlarr"
+            && one.because.why() == "the container engine refused: busy")));
 }
 
 #[tokio::test]
@@ -166,7 +163,7 @@ async fn a_part_chosen_back_that_never_becomes_healthy_is_named_with_why() {
     assert!(back.is_some_and(|back| back
         .unran
         .iter()
-        .any(|one| one.service == "prowlarr" && one.because.starts_with(&unhealthy))));
+        .any(|one| one.service == "prowlarr" && one.because.why().starts_with(&unhealthy))));
 }
 
 #[tokio::test(start_paused = true)]
@@ -181,7 +178,7 @@ async fn a_part_chosen_back_the_engine_will_not_start_is_named_once_and_not_wait
             .unran
             .into_iter()
             .filter(|one| one.service == "prowlarr")
-            .map(|one| one.because)
+            .map(|one| one.because.why())
             .collect::<Vec<_>>()),
         Some(vec!["the container engine refused: busy".to_owned()])
     );
@@ -227,5 +224,5 @@ async fn a_part_no_engine_could_be_run_for_is_named_with_why() {
     assert!(report.is_some_and(|report| report
         .unran
         .iter()
-        .any(|one| one.service == "prowlarr" && one.because == "docker was not found")));
+        .any(|one| one.service == "prowlarr" && one.because.why() == "docker was not found")));
 }

@@ -451,7 +451,7 @@ fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
     let mut made = with_parts(true);
     made.unran = vec![lemonfiber_core::model::Unran {
         service: "prowlarr".to_owned(),
-        because: "the container engine refused: busy".to_owned(),
+        because: "the container engine refused: busy".into(),
     }];
     let said = substituted(&made).text();
     assert!(said.contains("stopped  prowlarr"), "{said}");

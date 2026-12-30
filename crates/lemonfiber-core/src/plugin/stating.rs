@@ -185,6 +185,10 @@ pub struct Proving {
     /// one is an account of what would happen, the other is a service that did not
     /// answer.
     pub came_to: Option<Verdict>,
+    /// The last lines the service it asks wrote, where asking it established nothing; the
+    /// operator's alone, and absent to every other credential.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub said: Vec<String>,
 }
 
 /// One bundled thing a plugin declares it will change.
@@ -350,6 +354,7 @@ pub fn proofs(manifest: &Manifest) -> Vec<Proving> {
             asks: asking(proof),
             why: proof.why.clone(),
             came_to: None,
+            said: Vec::new(),
         })
         .chain(
             manifest
@@ -393,6 +398,7 @@ pub fn speaking(service: &str) -> Proving {
               what it answers"
             .to_owned(),
         came_to: None,
+        said: Vec::new(),
     }
 }
 
@@ -406,6 +412,7 @@ pub fn run_proof(proof: &super::RunProof) -> Proving {
         asks: super::recorded::runs(&proof.run.args),
         why: proof.why.clone(),
         came_to: None,
+        said: Vec::new(),
     }
 }
 
@@ -419,6 +426,7 @@ pub fn request_proof(proof: &super::RequestProof) -> Proving {
         asks: requests(&proof.request),
         why: proof.why.clone(),
         came_to: None,
+        said: Vec::new(),
     }
 }
 

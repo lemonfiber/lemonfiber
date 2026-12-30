@@ -309,7 +309,7 @@ async fn a_copy_that_refuses_the_new_key_is_said_to_have_failed() {
         .map(|one| one.reach);
     assert!(
         matches!(&failed, Some(Reach::Failed { detail })
-            if !detail.is_empty() && !detail.contains("lemonfiber seed says why")),
+            if !detail.is_empty() && !detail.why().contains("lemonfiber seed says why")),
         "{rotation:?}"
     );
 }

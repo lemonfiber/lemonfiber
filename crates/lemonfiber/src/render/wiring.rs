@@ -266,7 +266,11 @@ fn parts(report: &SubstitutionReport) -> Lines {
     if !report.unran.is_empty() {
         lines.spaced("These did not stop or start, and the choice stands:");
         for one in &report.unran {
-            lines.put(format!("  {} — {}", one.service, one.because));
+            lines.put(format!(
+                "  {} — {}",
+                one.service,
+                one.because.to_the_operator()
+            ));
         }
     }
     lines

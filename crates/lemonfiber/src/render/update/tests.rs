@@ -122,7 +122,9 @@ fn a_run_that_halted_and_left_a_part_unclaimed_says_both() {
     carried.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "trackarr was claimed and answers that anybody may still take it".to_owned(),
+        why: "trackarr was claimed and answers that anybody may still take it"
+            .to_owned()
+            .into(),
     }];
     let said = update(&carried).text();
     assert!(said.contains("sonarr did not come back"), "{said}");
@@ -246,7 +248,7 @@ fn a_service_stopped_for_the_backup_and_held_back_is_named_with_why() {
     assert!(!update(&run).text().contains("not started again"));
     run.stayed_down = vec![lemonfiber_core::model::Unran {
         service: "gluetun".to_owned(),
-        because: "gluetun waits for a key".to_owned(),
+        because: "gluetun waits for a key".into(),
     }];
 
     let said = update(&run).text();

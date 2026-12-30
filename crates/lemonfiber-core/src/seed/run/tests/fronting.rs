@@ -563,7 +563,7 @@ async fn a_proxy_that_could_not_be_created_again_is_said() {
 
     let left = left.unwrap_or_else(|| unreachable!("the proxy was created again"));
     assert_eq!(left.step, "The ports proxy publishes");
-    assert!(!left.why.is_empty());
+    assert!(!left.why.why().is_empty());
     assert_eq!(left.remedy.detail.as_deref(), Some("lemonfiber up"));
 }
 
@@ -594,7 +594,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(
         left.iter().all(|one| one.step == "The proxy's routes"
-            && one.why.contains("its table was changed by hand")),
+            && one.why.why().contains("its table was changed by hand")),
         "{left:?}"
     );
     assert_eq!(reinstalled(&taken).await, Vec::new());
@@ -631,7 +631,7 @@ async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is
 
     assert!(
         outside.as_ref().is_some_and(|one| {
-            one.why.contains("outside its contract")
+            one.why.why().contains("outside its contract")
                 && one.remedy.detail.as_deref() == Some("lemonfiber plugin prove routed")
         }),
         "{outside:?}"

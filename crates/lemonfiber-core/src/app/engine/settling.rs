@@ -14,7 +14,7 @@ use super::recreated::Containers;
 use super::waiting;
 use crate::docker::{condition, survey_beside, unsettled, Service};
 use crate::error::Problem;
-use crate::error::{Diagnose, Remedy, State};
+use crate::error::{Diagnose, Reason, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};
 use crate::plugin::Beside;
 use crate::ports::docker::{LogLine, LogQuery};
@@ -224,23 +224,11 @@ async fn never_settled(
     )
     .in_state(State::Guided);
 
-    // Tagged by service, because this is about several of them at once and a line
-    // nobody can attribute is a line the operator has to go and place themselves.
-    let said: String = lately(ctx, waiting)
-        .await
-        .iter()
-        .fold(String::new(), |mut said, line| {
-            said.push_str(&line.service);
-            said.push_str(": ");
-            said.push_str(&line.line);
-            said.push('\n');
-            said
-        });
-
-    if said.is_empty() {
-        return problem;
-    }
-    problem.with_detail(said)
+    let said = lately(ctx, waiting).await;
+    problem.quoting(
+        said.into_iter()
+            .map(|line| format!("{}: {}", line.service, line.line)),
+    )
 }
 
 /// The most characters of one line a service wrote that are said.
@@ -281,9 +269,9 @@ pub(crate) async fn lately(ctx: &Ctx, services: &[String]) -> Vec<LogLine> {
     said
 }
 
-/// Where `service`'s container stands and the last lines it wrote, as a clause said after
-/// why it could not be asked: nothing where the engine will not say.
-pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
+/// `why` something could not be asked of `service`, with where its container stands, quoting
+/// the last lines it wrote.
+pub(crate) async fn standing(ctx: &Ctx, service: &str, why: &str) -> Reason {
     let containers = ctx
         .seams
         .engine
@@ -297,16 +285,11 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
             || "it has no container".to_owned(),
             |container| format!("its container is {:?}", container.lifecycle).to_lowercase(),
         );
-    let said: Vec<String> = lately(ctx, &[service.to_owned()])
-        .await
-        .into_iter()
-        .map(|line| line.line)
-        .collect();
-    if said.is_empty() {
-        format!("; {state}")
-    } else {
-        format!("; {state}{}{}", crate::error::QUOTED, said.join(" | "))
-    }
+    let said = lately(ctx, &[service.to_owned()]).await;
+    Reason::quoting(
+        format!("{why}; {state}"),
+        said.into_iter().map(|line| line.line).collect(),
+    )
 }
 
 /// Wait for what was started to be usable, and record what it came to.

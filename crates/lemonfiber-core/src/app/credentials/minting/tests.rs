@@ -26,7 +26,7 @@ fn a_copy_that_failed_says_why_with_nothing_credential_shaped_left_in_it() {
 
     assert!(
         matches!(&reach, Reach::Failed { detail }
-            if detail.starts_with("refused") && !detail.contains(&secret)),
+            if detail.why().starts_with("refused") && !detail.why().contains(&secret)),
         "{reach:?}"
     );
 }
@@ -44,7 +44,7 @@ fn a_copy_that_neither_took_it_nor_failed_says_it_did_not_take_it() {
     assert_eq!(
         reach,
         Reach::Failed {
-            detail: UNTAKEN.to_owned()
+            detail: UNTAKEN.into()
         }
     );
 }

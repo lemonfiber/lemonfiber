@@ -141,7 +141,7 @@ pub struct Noted {
     /// What the change was against.
     pub target: String,
     /// What goes back, what does not go with it, and what to do instead.
-    pub because: String,
+    pub because: crate::error::Reason,
 }
 
 /// Every refusal of putting a change back that a request is answered with for what it
@@ -315,7 +315,7 @@ async fn carried_out(
         let mut noted = noted;
         noted.extend(read.as_ref().err().map(|unread| Noted {
             target: at.to_owned(),
-            because: format!("a real run would put nothing back, since {}", unread.why),
+            because: format!("a real run would put nothing back, since {}", unread.why).into(),
         }));
         let reading = read.unwrap_or_default();
         let standing = containers == Containers::Standing;
@@ -328,7 +328,8 @@ async fn carried_out(
         );
         noted.extend(reading.stopping.iter().map(|service| Noted {
             target: service.clone(),
-            because: format!("{service} stops while its settings are written back, then starts"),
+            because:
+                format!("{service} stops while its settings are written back, then starts").into(),
         }));
         return Ok(Reversal {
             noted,

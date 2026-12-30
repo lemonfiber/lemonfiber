@@ -92,7 +92,8 @@ pub(super) fn judged(
                         .into_iter()
                         .flatten()
                         .collect::<Vec<String>>()
-                        .join(" — "),
+                        .join(" — ")
+                        .into(),
                 }
             }));
         }

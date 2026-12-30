@@ -318,9 +318,11 @@ pub(crate) async fn answer(
             }
             install => {
                 let why = install
+                    .as_ref()
                     .map(|install| held_back(&install.proofs, install.verified.as_ref()))
                     .unwrap_or_default();
-                return Err(Box::new(unheld(&one.plugin, &why)));
+                let quoted = install.iter().flat_map(|install| quoted(&install.proofs));
+                return Err(Box::new(unheld(&one.plugin, &why).quoting(quoted)));
             }
         }
         ctx.narrator
@@ -473,6 +475,13 @@ fn unheld(plugin: &str, held_back: &[String]) -> Problem {
     } else {
         problem.with_detail(held_back.join("; "))
     }
+}
+
+/// Each line the service a proof among `proofs` asked wrote, after the proof it is said of.
+fn quoted(proofs: &[Proving]) -> impl Iterator<Item = String> + '_ {
+    proofs
+        .iter()
+        .flat_map(|one| one.said.iter().map(|line| format!("{}: {line}", one.proof)))
 }
 
 /// Every proof among `proofs` that failed or could not be run, and every check `verified`

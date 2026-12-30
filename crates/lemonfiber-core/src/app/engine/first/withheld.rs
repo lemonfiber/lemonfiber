@@ -120,29 +120,18 @@ fn reworded(said: &dyn Fn(&str) -> String, wiring: Wiring) -> Wiring {
 /// engine may have written into it: each claim, why each part was not claimed, not
 /// checked or not stopped, what each proof came to, and why the proofs were not asked.
 pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstStart {
-    started(&|one| wiring(held, one), &|words| text(held, words), first)
-}
-
-/// `first` as a key is handed it: without the lines of a service any word of it quotes.
-pub(crate) fn unquoted(first: FirstStart) -> FirstStart {
-    let said = |words: &str| crate::error::unquoted(words).to_owned();
-    started(&|one| reworded(&said, one), &said, first)
-}
-
-/// `first` with each claim as `claim` gives it, and every other word an adapter, an upstream
-/// or the engine may have written into it as `said` says it.
-fn started(
-    claim: &dyn Fn(Wiring) -> Wiring,
-    said: &dyn Fn(&str) -> String,
-    first: FirstStart,
-) -> FirstStart {
+    let said: &dyn Fn(&str) -> String = &|words| text(held, words);
     FirstStart {
-        claimed: first.claimed.into_iter().map(claim).collect(),
+        claimed: first
+            .claimed
+            .into_iter()
+            .map(|one| wiring(held, one))
+            .collect(),
         unclaimed: first
             .unclaimed
             .into_iter()
             .map(|one| Unclaimed {
-                why: said(&one.why),
+                why: one.why.worded(said),
                 ..one
             })
             .collect(),
@@ -150,7 +139,7 @@ fn started(
             .unchecked
             .into_iter()
             .map(|one| Unchecked {
-                why: said(&one.why),
+                why: one.why.worded(said),
                 ..one
             })
             .collect(),

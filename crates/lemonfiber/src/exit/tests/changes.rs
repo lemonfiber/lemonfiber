@@ -149,7 +149,9 @@ fn an_update_that_left_a_part_unclaimed_exits_as_the_refusal_unless_it_failed() 
     let unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "trackarr was claimed and answers that anybody may still take it".to_owned(),
+        why: "trackarr was claimed and answers that anybody may still take it"
+            .to_owned()
+            .into(),
     }];
     let left = lemonfiber_core::model::FirstStart {
         unclaimed: unclaimed.clone(),
