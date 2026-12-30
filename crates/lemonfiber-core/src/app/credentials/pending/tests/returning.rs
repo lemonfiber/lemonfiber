@@ -134,10 +134,21 @@ impl Machine {
         read.get(UPSTREAM_PASSWORD).cloned()
     }
 
+    /// Whether that is the password in force.
+    fn is_handed(&self) -> bool {
+        self.handed().is_some_and(|handed| handed == held())
+    }
+
     /// What the store holds beside the password in force, which is still [`held`].
     fn kept(&self) -> Option<String> {
-        assert!(recorded_secret(&self.ctx, &self.server.setting) == Some(held()));
+        let in_force = recorded_secret(&self.ctx, &self.server.setting);
+        assert!(in_force.is_some_and(|in_force| in_force == held()));
         replaced_secret(&self.ctx, &self.server.setting)
+    }
+
+    /// Whether that is the [`earlier`] password.
+    fn keeps_the_earlier(&self) -> bool {
+        self.kept().is_some_and(|kept| kept == earlier())
     }
 
     /// Whether either password is in `said`, in anything narrated or in the record of changes.
@@ -189,9 +200,9 @@ async fn the_password_in_force_is_set_again_where_the_server_takes_the_one_befor
     let came = returned(&machine.ctx, &machine.server).await;
 
     assert_eq!(came, Ok(()));
-    assert!(machine.kept() == Some(earlier()));
-    assert!(machine.handed() == Some(held()));
-    assert!(machine.put_in_force() == [held()]);
+    assert!(machine.keeps_the_earlier());
+    assert!(machine.is_handed());
+    assert!(machine.put_in_force().iter().eq([&held()]));
     assert_eq!(machine.asked_for("whoever"), 4);
     assert_eq!(machine.asked_for("standing"), 1);
     assert!(!last_refused(&machine.ctx, &machine.server.setting));
@@ -232,7 +243,7 @@ async fn it_is_done_only_once_the_earlier_one_is_refused_and_the_one_in_force_ta
         let said = came.err().unwrap_or_default();
         assert!(said.contains(says), "{name}: {said}");
         assert!(!machine.is_told(&said), "{name}");
-        assert!(machine.kept() == Some(earlier()), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
         assert!(
             last_refused(&machine.ctx, &machine.server.setting),
             "{name}"
@@ -278,7 +289,7 @@ async fn a_sign_in_the_server_did_not_end_is_said() {
         let said = came.err().unwrap_or_default();
         assert!(said.contains(says), "{name}: {said}");
         assert!(said.contains("refuses the one before it"), "{name}: {said}");
-        assert!(machine.kept() == Some(earlier()), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
     }
 }
 
@@ -301,8 +312,8 @@ async fn a_run_cut_off_before_the_server_was_given_it_is_done_again() {
     );
     let machine = machine.next(Answers::default());
     assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
-    assert!(machine.kept() == Some(earlier()));
-    assert!(machine.handed() == Some(held()));
+    assert!(machine.keeps_the_earlier());
+    assert!(machine.is_handed());
 }
 
 /// Whether the next look at a run cut off once the server was given the password in force,
@@ -321,8 +332,8 @@ async fn finished_by_the_next(name: &str, holds: &str) -> bool {
     let came = returned(&machine.ctx, &machine.server).await;
 
     assert_eq!(came, Ok(()), "{name}");
-    assert!(machine.kept() == Some(earlier()), "{name}");
-    assert!(machine.handed() == Some(held()), "{name}");
+    assert!(machine.keeps_the_earlier(), "{name}");
+    assert!(machine.is_handed(), "{name}");
     machine.put_in_force().is_empty() && !last_refused(&machine.ctx, &machine.server.setting)
 }
 
@@ -372,8 +383,8 @@ async fn a_server_that_fails_as_it_is_given_it_is_finished_by_the_next() {
         let said = came.err().unwrap_or_default();
         assert!(said.contains("running this again"), "{name}");
         assert!(!machine.is_told(&said), "{name}");
-        assert!(machine.kept() == Some(earlier()), "{name}");
-        assert!(machine.handed() == Some(held()), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
+        assert!(machine.is_handed(), "{name}");
 
         let machine = machine.next(Answers {
             signs_in: next,
@@ -382,8 +393,8 @@ async fn a_server_that_fails_as_it_is_given_it_is_finished_by_the_next() {
 
         assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
         assert_eq!(machine.asked_for("replace_admin_password"), sets, "{name}");
-        assert!(machine.kept() == Some(earlier()), "{name}");
-        assert!(machine.handed() == Some(held()), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
+        assert!(machine.is_handed(), "{name}");
     }
 }
 
@@ -403,7 +414,7 @@ async fn a_server_that_does_not_say_is_asked_once_more_after_a_while() {
     assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
 
     assert!(began.elapsed() >= std::time::Duration::from_secs(60));
-    assert!(machine.kept() == Some(earlier()));
+    assert!(machine.keeps_the_earlier());
     assert!(!machine.is_told(""));
 }
 
@@ -438,7 +449,7 @@ async fn a_server_that_takes_neither_or_does_not_say_is_left_as_it_is() {
         );
         assert_eq!(machine.asked_for("whoever"), asks, "{name}");
         assert_eq!(machine.asked_for("replace_admin_password"), 0, "{name}");
-        assert!(machine.kept() == Some(earlier()), "{name}");
+        assert!(machine.keeps_the_earlier(), "{name}");
         assert_eq!(machine.handed(), None, "{name}");
     }
 }
@@ -528,8 +539,8 @@ async fn older_data_brought_back_again_is_set_right_again() {
             Ok(()),
             "{time}"
         );
-        assert!(machine.kept() == Some(earlier()), "{time}");
-        assert!(machine.handed() == Some(held()), "{time}");
+        assert!(machine.keeps_the_earlier(), "{time}");
+        assert!(machine.is_handed(), "{time}");
         assert_eq!(machine.asked_for("replace_admin_password"), 1, "{time}");
         machine = machine.next(Answers::default());
     }
@@ -575,7 +586,7 @@ async fn the_doctor_offers_to_set_the_password_held_again_and_does() {
         unreachable!("the check mends");
     };
     assert_eq!(mender.mend(repair).await, Attempt::carried());
-    assert!(machine.kept() == Some(earlier()));
+    assert!(machine.keeps_the_earlier());
     let passes = check.run().await;
     assert!(
         matches!(passes.as_slice(), [one] if matches!(one.verdict, Verdict::Pass { .. })),
