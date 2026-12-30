@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
 use super::core::{strings_under, Core, Ran};
+use super::handed::HELD;
 use super::{
     bridged, container, declared, started_with, step, substituted, undone, Substitution, USENET,
 };
@@ -262,13 +263,14 @@ fn held(core: &Core, connection: Connection, handed: &[&str]) {
     super::handed::held(
         &seeded,
         &format!("{connection:?}"),
+        HELD,
         |named| match connection {
             Connection::Named(name) => named == name,
             Connection::EachEnding(ending) => named.ends_with(ending),
         },
     );
     for ending in handed {
-        super::handed::held(&seeded, ending, |named| named.ends_with(ending));
+        super::handed::held(&seeded, ending, HELD, |named| named.ends_with(ending));
     }
 }
 

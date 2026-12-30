@@ -3,25 +3,33 @@
 //! destination it delivers to.
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use serde_json::Value;
 
 use super::core::{Core, Ran};
-use super::{declared, step};
+use super::{declared, step, waited};
 
 /// The plugin that adds the same release from other trackers.
 pub(super) const CROSS_SEED: &str = "cross-seed";
 
 /// The states a connection the core holds is read back in once it holds it.
-const HELD: [&str; 2] = ["wired", "already-wired"];
+pub(super) const HELD: &[&str] = &["wired", "already-wired"];
+
+/// The states a connection is read back in once a part that takes it up as it starts was
+/// handed it: held already, or started again for it.
+const TAKEN_UP: &[&str] = &["wired", "already-wired", "restarted"];
+
+/// How long a part started again may take to answer with what it was handed.
+const UP_WITHIN: Duration = Duration::from_secs(60);
 
 /// Hold every connection `ours` picks out of the report of the seed `seeded`, by its name, to
-/// there being one and each being held.
+/// there being one and each being in one of `held_as`.
 ///
 /// # Panics
 ///
 /// Where it names no such connection, or one is in any other state.
-pub(super) fn held(seeded: &Ran, called: &str, ours: impl Fn(&str) -> bool) {
+pub(super) fn held(seeded: &Ran, called: &str, held_as: &[&str], ours: impl Fn(&str) -> bool) {
     let states: Vec<(&str, &str)> = listed(&seeded.said, "/data/wirings")
         .filter_map(|wiring| {
             let named = wiring.get("connection")?.as_str()?;
@@ -30,7 +38,7 @@ pub(super) fn held(seeded: &Ran, called: &str, ours: impl Fn(&str) -> bool) {
         })
         .collect();
     assert!(
-        !states.is_empty() && states.iter().all(|(_, state)| HELD.contains(state)),
+        !states.is_empty() && states.iter().all(|(_, state)| held_as.contains(state)),
         "{called} came to {states:?}:\n{}",
         seeded.printed
     );
@@ -44,23 +52,24 @@ pub(super) fn held(seeded: &Ran, called: &str, ours: impl Fn(&str) -> bool) {
 /// Where the seed reports either as anything else, or the tool reads back another.
 pub(super) fn cross_seeding(core: &Core, seeded: &Ran, indexer: &str) {
     for ending in [" adding to ", " searching every indexer"] {
-        held(seeded, ending, |named| {
+        held(seeded, ending, TAKEN_UP, |named| {
             named.starts_with(CROSS_SEED) && named.contains(ending)
         });
     }
-    let shown = core.run(&["cross-seed", "show"], "");
-    step(&shown, "cross-seed show");
-    assert_eq!(
-        shown.said.pointer("/data/client/state"),
-        Some(&Value::from("accepted")),
-        "{}",
-        shown.printed
-    );
-    assert_eq!(
-        accepted(&shown.said, "/data/indexers"),
-        BTreeSet::from([indexer.to_owned()]),
-        "{}",
-        shown.printed
+    let searched = BTreeSet::from([indexer.to_owned()]);
+    let mut read = String::new();
+    let holds = waited(UP_WITHIN, || {
+        let shown = core.run(&["cross-seed", "show"], "");
+        read = shown.printed;
+        let client = super::serving::documents(&shown.said)
+            .into_iter()
+            .find_map(|one| one.pointer("/data/client/state"));
+        client == Some(&Value::from("accepted"))
+            && accepted(&shown.said, "/data/indexers") == searched
+    });
+    assert!(
+        holds,
+        "cross-seed does not hold its torrent client and {searched:?}:\n{read}"
     );
 }
 
@@ -93,10 +102,10 @@ fn accepted(said: &Value, pointer: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Each one `said` lists at `pointer`.
-fn listed<'a>(said: &'a Value, pointer: &str) -> impl Iterator<Item = &'a Value> {
-    said.pointer(pointer)
-        .and_then(Value::as_array)
+/// Each one any document of `said` lists at `pointer`.
+fn listed<'a>(said: &'a Value, pointer: &'a str) -> impl Iterator<Item = &'a Value> {
+    super::serving::documents(said)
         .into_iter()
+        .filter_map(move |one| one.pointer(pointer)?.as_array())
         .flatten()
 }
