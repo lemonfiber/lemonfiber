@@ -24,7 +24,7 @@
       "name": "lost",
       "type": {
         "default": false,
-        "description": "Whether a device of theirs is lost, so everybody is signed out of the request service\ntoo. Unconfirmed, what that comes to is said and nothing is done.",
+        "description": "Whether a device of theirs is lost, so the request service is asked to sign everybody\nout too. Unconfirmed, what that comes to is said and nothing is done.",
         "type": "boolean"
       }
     },
