@@ -147,14 +147,7 @@ pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Probl
         None => super::repair::reversing(ctx).await,
         Some(at) => match updated(ctx, at)? {
             Some(change) => super::plugins::going_back::undone(ctx, &change).await,
-            None => {
-                let act = Box::pin(named(ctx, at, Containers::Standing));
-                if is_granting(ctx, at)? {
-                    super::plugins::while_held(ctx, OPERATION, act).await
-                } else {
-                    act.await
-                }
-            }
+            None => one_run(ctx, at).await,
         },
     }
 }
@@ -168,6 +161,19 @@ fn updated(ctx: &Ctx, at: Instant) -> Result<Option<Change>, Box<Problem>> {
     let (paths, _) = laid_out(ctx)?;
     let journal = super::recover::journal_at(&paths.journal())?;
     Ok(super::plugins::going_back::updated(journal.changes(), at).cloned())
+}
+
+/// Put back the run stamped `at`, holding the stack where it gave a plugin a grant or ended one.
+///
+/// # Errors
+///
+/// As [`undo`], and where another act holds the stack longer than this waits.
+async fn one_run(ctx: &Ctx, at: Instant) -> Result<Reversal, Box<Problem>> {
+    let act = Box::pin(named(ctx, at, Containers::Standing));
+    if is_granting(ctx, at)? {
+        return super::plugins::while_held(ctx, OPERATION, act).await;
+    }
+    act.await
 }
 
 /// Whether the run stamped `at` gave a plugin a grant or ended one, which undoing it writes into
