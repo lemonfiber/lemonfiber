@@ -17,26 +17,32 @@ fn naming_nothing_reads_how_it_stands() {
 
 #[test]
 fn a_connection_carries_what_was_given_and_a_blank_offer_answers_none() {
-    let connect = |offer: &str| {
+    let connect = |offer: &str, agree_start_over: bool| {
         asked(Some(MediaServerCommand::Connect {
             address: "http://192.168.1.20:8096".to_owned(),
             household: Some("https://films.example.org".to_owned()),
             certificate: None,
             offer: Some(offer.to_owned()),
+            agree_start_over,
         }))
     };
-    let carried = |agreement: Option<&str>| {
+    let carried = |agreement: Option<&str>, agree_start_over: bool| {
         owning(Owning::Connect(Connecting {
             address: "http://192.168.1.20:8096".to_owned(),
             household: Some("https://films.example.org".to_owned()),
             certificate: None,
             agreement: agreement.map(str::to_owned),
-            agree_start_over: false,
+            agree_start_over,
         }))
     };
 
-    assert_eq!(connect("a1b2c3-00"), carried(Some("a1b2c3-00")));
-    assert_eq!(connect(" "), carried(None));
+    for agree in [false, true] {
+        assert_eq!(
+            connect("a1b2c3-00", agree),
+            carried(Some("a1b2c3-00"), agree)
+        );
+    }
+    assert_eq!(connect(" ", false), carried(None, false));
 }
 
 #[test]

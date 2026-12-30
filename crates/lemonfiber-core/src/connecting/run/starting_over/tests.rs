@@ -298,7 +298,7 @@ async fn a_start_over_cut_off_at_any_step_is_finished_by_the_next_run() {
                 emptied: true,
                 ..over
             });
-            assert!(super::noted(&used.ctx, over).is_ok());
+            assert!(super::noted(&used.ctx, over.as_ref()).is_ok());
         }),
     ];
     for (name, cut) in cuts {
@@ -378,7 +378,7 @@ async fn leaving_puts_back_what_was_not_started_over() {
                 emptied: true,
                 ..over
             });
-            assert!(super::noted(&used.ctx, over).is_ok());
+            assert!(super::noted(&used.ctx, over.as_ref()).is_ok());
         }
         let leaving = |agreement: Option<String>| {
             Owning::Disconnect(Leaving {
