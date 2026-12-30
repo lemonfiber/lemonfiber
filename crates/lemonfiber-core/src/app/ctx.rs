@@ -34,8 +34,7 @@ mod acting;
 mod afresh;
 mod asker;
 pub(crate) use afresh::Wakes;
-pub use asker::Asker;
-pub(crate) use asker::Keeping;
+pub use asker::{Asker, Keeping};
 mod machine;
 mod moment;
 pub(crate) use moment::instant;
@@ -51,7 +50,7 @@ pub struct Ctx {
     /// Whether this run takes the stack from whatever already claimed it.
     pub force: bool,
     /// Whether this run reaches what everything else holds back while somebody is kept out of it.
-    pub(crate) keeping: Keeping,
+    pub keeping: Keeping,
     /// Every part this run installs, as each is recorded once it is.
     pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Whether a plugin's install or update here is one part of a larger act.
