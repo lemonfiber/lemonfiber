@@ -9,7 +9,7 @@ use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
 use crate::app::plugins::updating::restored;
 use crate::app::staying::Staying;
-use crate::app::targets::{handed_again, record_secret};
+use crate::app::targets::handed_again;
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
@@ -753,14 +753,15 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
     let was = installed(&ctx).unwrap_or_else(|| unreachable!("the media server is installed"));
     let manifest = ctx.stack.manifest();
     let manifest = manifest.unwrap_or_else(|why| unreachable!("{why}"));
-    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("a-password"));
-    assert!(!handed());
+    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("held-then"));
+    assert!(recorded(&ctx, "held-then"));
+    assert!(std::fs::remove_file(&at).is_ok());
 
     assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
     assert!(handed());
 
-    let key = crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
-    assert!(record_secret(&ctx, key, "another-one", "a test").is_ok());
+    assert!(recorded(&ctx, "another-one"));
+    assert!(std::fs::remove_file(&at).is_ok());
     let stamp = Instant::from_seconds(1);
     let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
     assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains("another-one")));
@@ -772,7 +773,8 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
 
     assert!(std::fs::remove_file(&at).is_ok());
     assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
-    assert!(handed_again(&ctx, &manifest, &was).is_err());
+    let unwritten = super::super::handed(&ctx, (&manifest, &was, &stack));
+    assert!(unwritten.is_err());
     assert!(std::fs::remove_dir_all(&at).is_ok());
 
     let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();

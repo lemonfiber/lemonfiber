@@ -7,7 +7,7 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
 use super::super::{document, on};
 use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
-use super::undoing::{describing, holding_accounts, last, moved, why};
+use super::undoing::{describing, holding_accounts, last, moved, older_while_closed, why};
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
 use crate::plugin::Installed;
@@ -26,7 +26,7 @@ fn unreadable(mut ctx: Ctx) -> (Ctx, Arc<Recording>) {
 }
 
 /// Neither an update nor an undo stops anything where the secret store cannot be read, and the
-/// undo names the version that still runs.
+/// undo says that nothing changed, names the file and says what to do with it.
 #[tokio::test]
 async fn a_store_that_cannot_be_read_leaves_the_version_installed_as_it_is() {
     let (ctx, runner) = unreadable(machine("secrets-update").await);
@@ -36,10 +36,24 @@ async fn a_store_that_cannot_be_read_leaves_the_version_installed_as_it_is() {
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
     assert!(kept(&ctx).is_empty());
 
-    let (ctx, runner) = unreadable(moved("secrets-undo").await);
-    let said = why(undo(&ctx, last(&ctx)).await.err());
-    assert!(said.contains("komga still runs 1.3.0"), "{said}");
-    assert!(said.contains("Nothing was changed"), "{said}");
+    let ctx = moved("secrets-undo").await;
+    let at = last(&ctx);
+    assert!(at.is_some());
+    let (ctx, runner) = unreadable(ctx);
+    let refused = undo(&ctx, at).await.err();
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(
+        refused.as_ref().is_some_and(|one| {
+            let mut ways = one.remedies.iter();
+            one.summary.contains(&secrets.display().to_string())
+                && one.meaning.starts_with("Nothing has been changed")
+                && ways.any(|way| {
+                    way.action.starts_with("Make the file readable again")
+                        && way.detail.as_deref() == Some("lemonfiber restore")
+                })
+        }),
+        "{refused:?}"
+    );
     assert!(!runner.ran("rm") && !runner.ran("up"));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
@@ -105,7 +119,7 @@ fn standing(ctx: &Ctx) -> Machine {
 /// its password is set and what still leads to the earlier version.
 #[tokio::test(start_paused = true)]
 async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_was() {
-    let (mut ctx, _) = holding_accounts(moved("secrets-own").await);
+    let (mut ctx, seen) = holding_accounts(moved("secrets-own").await);
     media::moved_in(&ctx);
     ctx.seams.engine = Arc::new(
         Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
@@ -116,17 +130,15 @@ async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_wa
     assert!(server.is_some_and(|server| server.record_password(&ctx, "held-now").is_ok()));
     let mut ada = media::member("a7f3", "Ada", true);
     ada.access.administrator = true;
-    let now = media::answered(&[&ada]);
-    let http = Fake::by_path_in_turn(vec![
-        (
-            media::identity("household"),
-            vec![now.clone(), now, media::refusing()],
-        ),
+    let now = media::household(std::slice::from_ref(&ada), &ada, &[]);
+    let older = Fake::by_path_in_turn(vec![
+        (media::identity("household"), vec![media::refusing()]),
         (
             media::identity("whoever"),
             vec![media::answered(&None::<Member>)],
         ),
     ]);
+    let http = older_while_closed(&seen, Fake::by_path_in_turn(now), older);
     let ctx = ctx.with_http(http.clone());
     let before = standing(&ctx);
     let [data, further, about] = &before.2;
