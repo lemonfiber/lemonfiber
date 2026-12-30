@@ -158,9 +158,13 @@ pub fn generated(
         reading.setting,
         reading.unopened,
     );
+    let requested = installed
+        .iter()
+        .flat_map(crate::plugin::Installed::requested)
+        .collect();
     let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
         .into_iter()
-        .map(|unit| entry::unopened(unit, reading.unopened))
+        .map(|unit| entry::unopened(unit, reading.unopened, &requested))
         .map(|unit| match &proxying {
             Some(proxying) => proxying.published(unit),
             None => unit,

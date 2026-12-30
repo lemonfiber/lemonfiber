@@ -43,6 +43,29 @@ pub(crate) fn record_of(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
     super::resolved::files_of(ctx).map(|files| files.join(format!("{plugin}.{INSTALLING}")))
 }
 
+/// Each plugin a record is kept of while it is installed, by its id.
+///
+/// # Errors
+///
+/// Why the directory they are kept in could not be read.
+pub(crate) fn installing(ctx: &Ctx) -> std::io::Result<Vec<String>> {
+    let Some(files) = super::resolved::files_of(ctx) else {
+        return Ok(Vec::new());
+    };
+    let entries = match std::fs::read_dir(files) {
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut kept = Vec::new();
+    for entry in entries {
+        let at = entry?.path();
+        let plugin = at.file_stem().and_then(std::ffi::OsStr::to_str);
+        kept.extend(plugin.filter(|_| named(&at, INSTALLING)).map(str::to_owned));
+    }
+    kept.sort();
+    Ok(kept)
+}
+
 /// The record kept of `plugin`, being installed: nothing where none is kept.
 ///
 /// # Errors

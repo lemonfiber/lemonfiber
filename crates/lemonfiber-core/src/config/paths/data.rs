@@ -59,4 +59,11 @@ impl Paths {
     pub fn copying(&self) -> PathBuf {
         self.data.join("copying")
     }
+
+    /// Where each install running now holds its lock. Outside every tree a capture takes and
+    /// a restore replaces.
+    #[must_use]
+    pub fn installing(&self) -> PathBuf {
+        self.data.join("installing")
+    }
 }

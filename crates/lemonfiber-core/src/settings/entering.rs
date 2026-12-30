@@ -195,7 +195,7 @@ fn waited_for(waiting: &[crate::model::Waiting], secret: &str) -> bool {
     waiting.iter().any(|one| {
         one.wants
             .iter()
-            .any(|want| matches!(want, Wanted::Secret { secret: wanted } if wanted == secret))
+            .any(|want| matches!(want, Wanted::Secret { secret: wanted, .. } if wanted == secret))
     })
 }
 

@@ -79,10 +79,22 @@ pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
         .collect()
 }
 
-/// `unit` publishing nothing on the household's network where it is one of `closed`.
-pub(in crate::project) fn unopened<'a>(mut unit: Unit<'a>, closed: &BTreeSet<String>) -> Unit<'a> {
-    if closed.contains(unit.id) {
-        unit.published.retain(|(tier, ..)| *tier != Tier::Household);
+/// `unit`, where it is one of `closed`, publishing on loopback alone what it publishes on the
+/// household's network, as this machine still asks it there; and nothing at all but the port it
+/// speaks its own contracts on where it is one of `requested`, the request services an adapter
+/// fronts, which nothing here asks at a port of its own before its owner exists.
+pub(in crate::project) fn unopened<'a>(
+    mut unit: Unit<'a>,
+    closed: &BTreeSet<String>,
+    requested: &BTreeSet<&str>,
+) -> Unit<'a> {
+    if closed.contains(unit.id) && requested.contains(unit.id) {
+        unit.published.clear();
+        unit.exporter = None;
+    } else if closed.contains(unit.id) {
+        for (tier, ..) in &mut unit.published {
+            *tier = Tier::Loopback;
+        }
     }
     unit
 }

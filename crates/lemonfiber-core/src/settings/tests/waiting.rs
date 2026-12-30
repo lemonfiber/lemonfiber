@@ -102,6 +102,7 @@ fn a_service_waits_for_what_only_the_operator_holds_where_its_needs_are_met() {
             },
             Wanted::Secret {
                 secret: "guard:wireguard-key".to_owned(),
+                shown: None,
             },
         ])
     );
@@ -115,6 +116,7 @@ fn a_service_waits_for_what_only_the_operator_holds_where_its_needs_are_met() {
             },
             Wanted::Secret {
                 secret: "guard:openvpn-user".to_owned(),
+                shown: None,
             },
         ])
     );
@@ -162,6 +164,7 @@ fn a_service_running_through_one_held_back_is_held_back_waiting_for_it() {
     };
     let tunnel = tunnel(vec![Wanted::Secret {
         secret: "guard:wireguard-key".to_owned(),
+        shown: None,
     }]);
     let mut found = super::super::waiting::through(
         tunnel.clone(),
@@ -204,6 +207,7 @@ async fn status_names_each_service_held_back_beside_the_services_and_not_among_t
             },
             Wanted::Secret {
                 secret: "guard:wireguard-key".to_owned(),
+                shown: None,
             },
         ])
     );
@@ -232,6 +236,7 @@ async fn a_settings_change_names_what_waits_once_it_is_made() {
         change.map(|one| guarded(one.waiting)),
         Some(tunnel(vec![Wanted::Secret {
             secret: "guard:openvpn-user".to_owned(),
+            shown: None,
         }]))
     );
 }
@@ -439,7 +444,7 @@ fn a_service_a_plugin_runs_in_the_place_of_waits_once_for_what_the_plugin_s_does
         assert_eq!(named.len(), 1, "{}: {named:?}", one.service);
         assert!(
             named.iter().flat_map(|found| &found.wants).any(
-                |want| matches!(want, Wanted::Secret { secret } if secret == "guard:wireguard-key")
+                |want| matches!(want, Wanted::Secret { secret, .. } if secret == "guard:wireguard-key")
             ),
             "{named:?}"
         );

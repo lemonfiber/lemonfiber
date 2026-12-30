@@ -10,12 +10,12 @@ use crate::error::Problem;
 use crate::model::LifecycleReport;
 use crate::stack::compose::Action;
 
-/// What `action` installs before it starts, answering `offer` with each of `approved`, or the
+/// Each install that was cut off stopped, then what `action` installs before it starts, answering `offer` with each of `approved`, or the
 /// report it ends with where nothing answers what it offers to install.
 ///
 /// # Errors
 ///
-/// Where the engine cannot hold a fence the start or an install needs, or an install was
+/// Where an install that was cut off could not be told or stopped, the engine cannot hold a fence the start or an install needs, or an install was
 /// answered for another offer or did not hold.
 pub(super) async fn installed(
     ctx: &Ctx,
@@ -23,6 +23,9 @@ pub(super) async fn installed(
     action: &Action,
     (offer, approved): (Option<&str>, &[String]),
 ) -> Result<ControlFlow<LifecycleReport, Brought>, Box<Problem>> {
+    if starts(action) || matches!(action, Action::Restart(_)) {
+        crate::app::plugins::cut_off::stopped(ctx).await?;
+    }
     if ctx.dry_run || !starts(action) {
         return Ok(ControlFlow::Continue(Brought::default()));
     }

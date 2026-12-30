@@ -36,6 +36,7 @@ pub(super) async fn recorded(
     )?;
     account.install.recorded = true;
     crate::settings::before::discarded(ctx, would);
+    let mut unsettled = super::super::uncoded::stopped(ctx, would, &account.install.proofs).await;
     let opened = crate::seed::run::owning::read_open(would, &account.install.proofs);
     crate::seed::run::owning::carried(ctx, (was, would), &opened);
     account.install.ended = super::super::granting::unkept(was, &would.granted);
@@ -52,7 +53,7 @@ pub(super) async fn recorded(
     super::super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
     super::super::kept::kept(ctx, would, coming.source);
     let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    let unsettled = crate::seed::run::reinstalled(ctx).await;
+    unsettled.extend(crate::seed::run::reinstalled(ctx).await);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
     Ok((after, unsettled))

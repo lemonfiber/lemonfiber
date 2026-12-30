@@ -224,6 +224,10 @@ async fn brought(
     if kept.is_empty() && started.is_empty() && !claiming {
         return (Ok(()), FirstStart::default());
     }
+    if let Err(refused) = crate::app::plugins::cut_off::stopped(ctx).await {
+        let why = crate::app::engine::worded(&refused);
+        return (Err(Unrestarted::Refused(why)), FirstStart::default());
+    }
     let before = crate::app::engine::Containers::read(ctx).await;
     if !kept.is_empty() {
         if let Err(why) = ran(ctx, kept).await {

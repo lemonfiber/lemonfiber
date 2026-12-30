@@ -38,6 +38,7 @@ async fn each_service_held_back_is_warned_of_with_what_it_waits_for() {
         "tunnel",
         vec![Wanted::Secret {
             secret: "guard:wireguard-key".to_owned(),
+            shown: None,
         }],
     )]))
     .await;

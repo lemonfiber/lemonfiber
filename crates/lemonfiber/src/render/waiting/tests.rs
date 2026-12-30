@@ -23,6 +23,7 @@ fn each_service_held_back_is_named_with_everything_it_waits_for_and_never_a_valu
                 },
                 Wanted::Secret {
                     secret: "guard:wireguard-key".to_owned(),
+                    shown: None,
                 },
             ],
         },
@@ -49,6 +50,7 @@ fn each_service_held_back_is_named_with_everything_it_waits_for_and_never_a_valu
         service: "tunnel".to_owned(),
         wants: vec![Wanted::Secret {
             secret: "guard:wireguard-key".to_owned(),
+            shown: None,
         }],
     }];
     assert_eq!(
@@ -82,6 +84,7 @@ fn a_start_names_each_service_it_holds_back_the_way_status_does() {
             service: "tunnel".to_owned(),
             wants: vec![Wanted::Secret {
                 secret: "guard:wireguard-key".to_owned(),
+                shown: None,
             }],
         }],
         ..crate::render::fixtures::a_lifecycle(

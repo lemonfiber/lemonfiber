@@ -507,55 +507,36 @@ recorded_with = "claim-0000"
 "#
 }
 
+/// **A part claimed with a code never runs before the code is there**: its install fetches its
+/// image, starts neither it nor its adapter, and says what it waits for, where that is shown
+/// and what enters it.
 #[tokio::test]
-async fn an_install_whose_part_stays_open_for_want_of_its_code_says_so_naming_the_code() {
-    let reply = |status: u16, body: &str| {
-        vec![lemonfiber_fixtures::http::Answer::reply(
-            status,
-            body.to_owned(),
-        )]
+async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_runs_it() {
+    let http = Fake::silent();
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = proving("claimed-uncoded", runner.clone(), http.clone());
+
+    let installed = installing(&ctx, &source("claimed-uncoded", &coded())).await;
+
+    let install = report(installed).and_then(|installs| installs.install);
+    assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
+    let waiting = install.map(|one| one.waiting).unwrap_or_default();
+    let mut held: Vec<&str> = waiting.iter().map(|one| one.service.as_str()).collect();
+    held.sort_unstable();
+    assert_eq!(held, ["komga", "komga-adapter"]);
+    let wanted = crate::model::Wanted::Secret {
+        secret: "komga:claim-code".to_owned(),
+        shown: Some("The code the account shows".to_owned()),
     };
-    let http = Fake::by_path_in_turn(vec![
-        turned(declares()),
-        ("/api/v1/libraries", reply(200, "[]")),
-        (
-            "/lemonfiber/adapter/v1/about",
-            reply(
-                200,
-                &about(r#"["media.serve@1","owner.claim@1"]"#, UPSTREAM),
-            ),
-        ),
-        (UNKEYED, reply(401, "")),
-        (
-            "/lemonfiber/owner.claim/v1/owner",
-            [reply(401, ""), reply(200, "\"open\"")].concat(),
-        ),
-        ("/lemonfiber/owner.claim/v1/claim", reply(200, "\"ours\"")),
-    ]);
-    let name = "claimed-uncoded";
-    let mut ctx = proving(
-        name,
-        Arc::new(Recording::answering(Ok(spoke("")))),
-        http.clone(),
-    );
-    ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
-    );
-    let installed = installing(&ctx, &source(name, &coded())).await;
-    let recorded = installed
-        .as_ref()
-        .ok()
-        .and_then(|installs| installs.install.as_ref())
-        .is_some_and(|install| install.recorded);
-    let said = verdicts(installed);
-    let last = said.last().cloned().flatten();
     assert!(
-        matches!(&last, Some(Verdict::Open { why }) if why.contains("komga:claim-code")),
-        "{said:?}"
+        waiting.iter().all(|one| one.wants == [wanted.clone()]),
+        "{waiting:?}"
     );
-    assert!(recorded, "{said:?}");
-    assert!(!http.asked_for("/lemonfiber/owner.claim/v1/claim"));
+    assert!(runner.ran("pull"), "{:?}", runner.seen());
+    assert!(!runner.ran("up"), "{:?}", runner.seen());
+    assert!(http.requests().is_empty(), "nothing was asked");
+    let written = document(&ctx);
+    assert!(written.contains(crate::project::WAITING), "{written}");
 }
 
 #[tokio::test]

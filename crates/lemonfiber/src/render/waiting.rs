@@ -20,6 +20,10 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
                 setting,
                 description: Some(description),
                 ..
+            }
+            | Wanted::Secret {
+                secret: setting,
+                shown: Some(description),
             } => Some((setting, description)),
             _ => None,
         }) {

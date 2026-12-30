@@ -104,7 +104,7 @@ impl<'i> Coded<'i> {
             .filter(|code| secrets.value(&code.setting).is_none())
             .collect();
         if wanted.is_empty() {
-            return Ok(true);
+            return self.written(ctx).map(|()| true);
         }
         if !ctx.asking.present() {
             return Ok(false);
@@ -146,6 +146,19 @@ impl<'i> Coded<'i> {
             "nobody holds {name}, and claiming it takes {}, the code the account it is claimed \
              with shows, which was not entered",
             settings.join(", ")
+        )
+    }
+
+    /// The command that enters each code and starts the part.
+    pub(super) fn entering(&self) -> String {
+        let settings: Vec<String> = self
+            .codes
+            .iter()
+            .map(|code| format!("lemonfiber settings secret {}", code.setting))
+            .collect();
+        format!(
+            "get the code, then run {}, which enters it and starts the part",
+            settings.join(" and ")
         )
     }
 

@@ -76,6 +76,25 @@ pub(crate) fn unopened_here(
         .collect()
 }
 
+/// Each request service of `installed` that an adapter fronts and lemonfiber is not recorded to
+/// hold, but each the operator declared unmanaged: one that publishes no port here.
+pub(crate) fn unpublished(ctx: &Ctx, installed: &[Installed]) -> BTreeSet<String> {
+    let (baseline, _) = super::super::load_baseline(ctx).starting();
+    let theirs = crate::seed::run::unmanaged_here(ctx);
+    installed
+        .iter()
+        .flat_map(|one| {
+            let held = |id: &str| ours(&baseline, id, one.installed_at);
+            one.requested()
+                .into_iter()
+                .filter(|id| !held(id))
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .filter(|id| !theirs.contains(id))
+        .collect()
+}
+
 /// [`unopened`] for the stack as it stands now; none where it cannot be read.
 pub(crate) fn unopened_now(ctx: &Ctx) -> BTreeSet<String> {
     crate::seed::run::managed(ctx)

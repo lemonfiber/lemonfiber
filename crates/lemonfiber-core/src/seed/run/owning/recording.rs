@@ -14,6 +14,12 @@ use super::{Ctx, FIELD, NOT_OURS, OURS};
 /// moment, in whole seconds, the plugin claiming it was installed or updated.
 pub(crate) const UNDER: &str = "claimed-under";
 
+/// The field of the baseline that records that somebody else holds a part.
+pub(crate) const ELSEWHERE: &str = "held-elsewhere";
+
+/// What [`ELSEWHERE`] records of such a part.
+const SOMEBODY_ELSE: &str = "somebody-else";
+
 /// The install made at `installed_at`, as the baseline records it.
 fn stamp(installed_at: Option<Instant>) -> Option<String> {
     installed_at.map(|at| at.seconds().to_string())
@@ -59,19 +65,58 @@ pub(crate) fn record_not_ours(baseline: &mut Baseline, id: &str, at: Instant) {
     baseline.record(id, FIELD, NOT_OURS, at);
 }
 
+/// Whether each part is recorded as held, by lemonfiber under whichever install or by
+/// somebody else; each is where the baseline does not read, since nothing then says that a part
+/// that ran is not held.
+pub(crate) fn held_by_somebody(ctx: &Ctx) -> impl Fn(&str) -> bool {
+    let (baseline, unread) = super::super::load_baseline(ctx).starting();
+    move |id| unread || recorded_ours(&baseline, id) || baseline.expected(id, ELSEWHERE).is_some()
+}
+
+/// Whether `baseline` was changed at `at` by recording whether somebody else holds the part
+/// `id`.
+pub(super) fn record_elsewhere(baseline: &mut Baseline, id: &str, held: bool, at: Instant) -> bool {
+    if baseline.expected(id, ELSEWHERE).is_some() == held {
+        return false;
+    }
+    if held {
+        baseline.record(id, ELSEWHERE, SOMEBODY_ELSE, at);
+    } else {
+        baseline.forget(id, ELSEWHERE);
+    }
+    true
+}
+
+/// Write down now that lemonfiber holds the part `id` under the install of its plugin made at
+/// `installed_at`, before the code it was claimed with is forgotten.
+pub(super) fn claimed_now(ctx: &Ctx, (id, installed_at): (&str, Option<Instant>)) {
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    if !lost {
+        record_ours(&mut baseline, (id, installed_at), ctx.stamp());
+        super::super::save_baseline(ctx, &baseline);
+    }
+}
+
 /// Whether `baseline` was changed at `at` by what `owner` says of the part `id`, claimed
 /// under the install of its plugin made at `installed_at`: recorded as lemonfiber's under
 /// that install where it says lemonfiber holds it and the baseline does not already record
 /// exactly that, a record naming no install included, and as not lemonfiber's where the
 /// baseline recorded it as lemonfiber's under any install and it says for certain anybody
-/// or somebody else holds it.
+/// or somebody else holds it; and somebody else recorded as holding it, or no longer, where it
+/// says so for certain.
 pub(crate) fn reread(
     baseline: &mut Baseline,
     (id, installed_at, at): (&str, Option<Instant>, Instant),
     owner: Option<&Result<Owner, Failure>>,
 ) -> bool {
     let under = baseline.expected(id, UNDER) == stamp(installed_at).as_deref();
-    match owner {
+    let elsewhere = match owner {
+        Some(Ok(owner @ (Owner::Ours | Owner::Open | Owner::Theirs))) => {
+            record_elsewhere(baseline, id, *owner == Owner::Theirs, at)
+        }
+        _ => false,
+    };
+    let claimed = match owner {
         Some(Ok(Owner::Ours)) if !(recorded_ours(baseline, id) && under) => {
             record_ours(baseline, (id, installed_at), at);
             true
@@ -81,7 +126,8 @@ pub(crate) fn reread(
             true
         }
         _ => false,
-    }
+    };
+    claimed || elsewhere
 }
 
 /// Forget, in the baseline, every record of who holds each service of `installed`, where
@@ -96,7 +142,9 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
     }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
     let held = |baseline: &Baseline, id: &str| {
-        baseline.expected(id, FIELD).is_some() || baseline.expected(id, UNDER).is_some()
+        [FIELD, UNDER, ELSEWHERE]
+            .iter()
+            .any(|field| baseline.expected(id, field).is_some())
     };
     let services: Vec<&str> = installed
         .services
@@ -108,8 +156,9 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
         return Ok(());
     }
     for id in services {
-        baseline.forget(id, FIELD);
-        baseline.forget(id, UNDER);
+        for field in [FIELD, UNDER, ELSEWHERE] {
+            baseline.forget(id, field);
+        }
     }
     super::super::written_baseline(ctx, &baseline).map_err(|why| Box::new(why.problem()))
 }

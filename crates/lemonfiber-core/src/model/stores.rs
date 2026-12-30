@@ -354,6 +354,9 @@ pub enum Wanted {
     Secret {
         /// The secret, by its name in the secret store.
         secret: String,
+        /// Where its value is shown, where it is a code a part is claimed with.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shown: Option<String>,
     },
     /// The service it runs through, which is held back itself.
     Service {
@@ -391,7 +394,7 @@ impl Wanted {
                 choices: None,
                 ..
             } => format!("the setting {setting}"),
-            Self::Secret { secret } => format!("the secret {secret}"),
+            Self::Secret { secret, .. } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
             Self::Beside { service } => format!("{service}, which it runs beside"),
         }

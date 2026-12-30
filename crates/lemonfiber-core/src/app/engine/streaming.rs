@@ -195,6 +195,7 @@ pub async fn start_progress(
     services: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
+    crate::app::plugins::cut_off::stopped(ctx).await?;
     let action = aimed(services);
     let mut installed = super::installing::Brought::default();
     if matches!(action, Action::Up) && !ctx.dry_run {
