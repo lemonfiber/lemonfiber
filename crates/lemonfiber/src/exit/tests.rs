@@ -152,6 +152,24 @@ fn a_start_that_compose_did_not_carry_out_is_not_a_success() {
     }
 }
 
+/// The start at boot that rightly starts nothing is no failure to the manager that runs it, and
+/// one whose stack waits for its install is.
+#[test]
+fn a_start_that_declined_succeeds_and_one_waiting_for_an_install_fails() {
+    let mut report = lifecycle(None);
+    report.held = Some("the stack was stopped on purpose".to_owned());
+    assert_eq!(shown(settled(&Outcome::from(report.clone()))), success());
+
+    report.installing = vec![lemonfiber_core::app::InstallOffered {
+        plugin: "komga".to_owned(),
+        offer: None,
+        why: None,
+        taking: Vec::new(),
+        approvals: Vec::new(),
+    }];
+    assert_ne!(shown(settled(&Outcome::from(report))), success());
+}
+
 #[test]
 fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_fails() {
     let mut unclaimed = lifecycle(Some(0));
