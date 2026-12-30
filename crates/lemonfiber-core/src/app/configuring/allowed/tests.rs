@@ -221,3 +221,22 @@ async fn an_indexer_protocol_the_stack_does_not_download_over_is_refused() {
         );
     }
 }
+
+/// A credential held only as the replacement waiting to take its place may be recorded by
+/// name, since the one in force is then the operator's to give.
+#[tokio::test]
+async fn a_credential_whose_replacement_alone_is_held_is_known() {
+    let config = lemonfiber_fixtures::scratch::Scratch::new("allowed-replacement-alone");
+    let ctx = ctx_in(&config, Path::new("/data"));
+    let held = EnvFile::parse("");
+    let key = "MEDIA_ADAPTER_ADMIN_PASSWORD";
+    assert!(refusal(&ctx, &held, key, "x").await.is_some());
+
+    crate::test_support::recorded_as(
+        &config.join(".env"),
+        &crate::app::credentials::pending::pending(key),
+        "waiting",
+    );
+
+    assert_eq!(refusal(&ctx, &held, key, "x").await, None);
+}
