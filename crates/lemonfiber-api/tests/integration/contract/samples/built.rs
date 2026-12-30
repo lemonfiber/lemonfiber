@@ -616,6 +616,12 @@ pub(super) fn a_setup_part_way() -> WizardReport {
         written: Vec::new(),
         setup: lemonfiber_core::model::SetUp::PartWay,
         storage: None,
+        disk: Some(lemonfiber_core::model::DataDisk {
+            location: "/srv/media".to_owned(),
+            mounted_at: Some("/srv".to_owned()),
+            system: false,
+            available: Some(2_000_000_000_000),
+        }),
         proof: Some(lemonfiber_core::validate::Validation::Valid {
             observed: "the indexer answered with its capabilities".to_owned(),
         }),

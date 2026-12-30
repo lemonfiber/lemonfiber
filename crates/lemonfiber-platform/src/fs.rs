@@ -46,6 +46,50 @@ pub struct Numbered {
     pub links: u64,
 }
 
+/// Where the disk the system runs from is mounted.
+#[cfg(unix)]
+#[must_use]
+pub fn system_disk() -> PathBuf {
+    PathBuf::from("/")
+}
+
+/// Where the disk the system runs from is mounted.
+#[cfg(not(unix))]
+#[must_use]
+pub fn system_disk() -> PathBuf {
+    let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+    PathBuf::from(format!("{drive}\\"))
+}
+
+/// `path` beginning as the platform lists its disks: as it is, where a resolved path begins
+/// as any other does.
+#[cfg(unix)]
+#[must_use]
+pub fn as_listed(path: &Path) -> PathBuf {
+    path.to_path_buf()
+}
+
+/// `path` beginning as the platform lists its disks: `C:\media` for the `\\?\C:\media` that
+/// resolving a path answers with.
+#[cfg(not(unix))]
+#[must_use]
+pub fn as_listed(path: &Path) -> PathBuf {
+    use std::path::{Component, Prefix};
+
+    let mut parts = path.components();
+    let drive = parts.next().and_then(|first| match first {
+        Component::Prefix(prefix) => match prefix.kind() {
+            Prefix::VerbatimDisk(letter) => Some(char::from(letter)),
+            _ => None,
+        },
+        _ => None,
+    });
+    drive.map_or_else(
+        || path.to_path_buf(),
+        |letter| PathBuf::from(format!("{letter}:")).join(parts.as_path()),
+    )
+}
+
 /// Make the directory `at` with `mode`, and every one missing above it where `parents`
 /// says so. The mode is set as each is created, so one already there is left as it
 /// was; where the platform keeps no mode, an ordinary create.

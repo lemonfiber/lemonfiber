@@ -161,7 +161,11 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
         }
     }
 
-    Ok(reported(&wizard, &paths, proof, guard.as_ref()))
+    let given = proof.storage.is_some();
+    Ok(WizardReport {
+        disk: super::located::told(ctx, &wizard, given).await,
+        ..reported(&wizard, &paths, proof, guard.as_ref())
+    })
 }
 
 /// The house's zone and locale setup proposes: the host's own, from the zone its clock
@@ -231,6 +235,7 @@ fn reported(
     WizardReport {
         setup: super::set_up(saved.as_ref(), paths),
         storage: proof.storage,
+        disk: None,
         rehearsed: crate::model::Ran::ForReal,
         // Withheld here as well as where the outcome was made, because a validator is a
         // port and whoever supplies one decides what it says. This is first-run setup —

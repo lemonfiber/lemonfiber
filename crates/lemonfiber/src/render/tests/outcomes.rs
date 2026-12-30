@@ -17,6 +17,7 @@ fn part_way() -> WizardReport {
         written: Vec::new(),
         setup: lemonfiber_core::model::SetUp::None,
         storage: None,
+        disk: None,
         proof: None,
         guard: Vec::new(),
     }
@@ -300,10 +301,20 @@ fn a_complete_set_of_answers_shows_what_applying_would_write() {
             secret: true,
             origin: Origin::Operator,
         }],
+        disk: Some(lemonfiber_core::model::DataDisk {
+            location: "/srv/media".to_owned(),
+            mounted_at: None,
+            system: false,
+            available: None,
+        }),
         ..part_way()
     })
     .text();
     assert!(said.contains("Every question is answered."), "{said}");
+    assert!(
+        said.ends_with("The disk /srv/media is on could not be read."),
+        "{said}"
+    );
     assert!(said.contains("INDEXER_APIKEY=(set, not shown)"), "{said}");
 }
 

@@ -493,6 +493,11 @@ async fn claimed<F: FileSystem + ?Sized>(filesystem: &F, path: &Path, contents: 
 pub trait Storage: Send + Sync {
     /// What the platform reports about the filesystem behind a path.
     async fn describe(&self, path: &Path) -> StorageFacts;
+
+    /// Where the disk the system runs from is mounted.
+    fn system_disk(&self) -> PathBuf {
+        PathBuf::from("/")
+    }
 }
 
 /// Watching whether a path is still there, and still the same volume.

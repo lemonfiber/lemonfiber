@@ -460,6 +460,20 @@ async fn a_directory_or_a_file_outside_is_refused_and_nothing_is_absent() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The disk the system runs from is read, and so is the one a resolved path is on.
+#[tokio::test]
+async fn the_system_disk_and_a_resolved_path_are_on_disks_that_are_read() {
+    let resolved = Disk.canonicalize(&std::env::temp_dir()).await;
+    let resolved = resolved.unwrap_or_default();
+
+    let system = Disk.describe(&Disk.system_disk()).await;
+
+    assert_eq!(system.point, Disk.system_disk());
+    assert!(system.total > 0, "{system:?}");
+    let resolved = Disk.describe(&resolved).await;
+    assert!(resolved.total > 0, "{resolved:?}");
+}
+
 /// A path no mount holds is described as nothing known, rather than as some other
 /// volume's figures.
 #[tokio::test]
