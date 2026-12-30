@@ -214,6 +214,17 @@ pub(crate) fn not_started_over(name: &str, why: &str) -> Problem {
     )
 }
 
+/// The refusal where what the request service, called `name`, held could not be put back for
+/// `why`, which names where it is.
+pub(crate) fn not_put_back(name: &str, why: &str) -> Problem {
+    Problem::new(
+        connect::NOT_STARTED_OVER,
+        format!("{name} is stopped: {}", cut(why, LONGEST_SAID)),
+        "Nothing it held is lost, and a backup that was made of it stays.",
+        Remedy::new("Put right what it names, and do this again"),
+    )
+}
+
 /// The refusal while the request service, called `name`, does not say whether it is set up.
 pub(crate) fn requests_unread(name: &str) -> Problem {
     Problem::new(

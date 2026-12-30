@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::Recording;
 
 use super::super::tests::{connecting, kept, machine, serving_beside, told, who, ID};
-use super::{aside, configuration, resumed, stands};
+use super::resumed;
 use crate::app::fixtures::{keeping, FakeArchive};
 use crate::app::targets::connected::{recorded, Account, Connected};
 use crate::app::{record, Connecting, Ctx, Leaving, Owning};
@@ -13,7 +13,9 @@ use crate::config::paths::CONNECTED;
 use crate::error::codes::connect as codes;
 use crate::error::Code;
 use crate::model::{ConnectionReport, ConnectionStanding};
+use crate::plugin::configuration;
 use crate::test_support::requests::REQUESTS;
+use crate::within::stands;
 
 const THEIRS: &str = "every request and everybody it knows";
 const FIRST: &str = "as it was first started";
@@ -25,6 +27,7 @@ struct Used {
     vault: Arc<FakeArchive>,
     at: PathBuf,
     aside: PathBuf,
+    part: PathBuf,
 }
 
 impl Used {
@@ -36,7 +39,10 @@ impl Used {
         let ctx = keeping(machine(name, &http, &runner), &vault);
         let stack = crate::app::project::directory(&ctx).unwrap_or_default();
         let at = configuration(&stack, REQUESTS.plugin);
-        let aside = aside(&stack, REQUESTS.plugin);
+        let beside = |ending: &str| {
+            let name = format!("{}.before-starting-over{ending}", REQUESTS.plugin);
+            configuration(&stack, &name)
+        };
         written(&at.join("db/db.sqlite3"), THEIRS);
         written(&at.join("settings.json"), THEIRS);
         let kept = crate::app::plugins::kept::root(&ctx, REQUESTS.plugin).unwrap_or_default();
@@ -49,7 +55,8 @@ impl Used {
             runner,
             vault,
             at,
-            aside,
+            aside: beside(""),
+            part: beside(".part"),
         }
     }
 
@@ -61,12 +68,29 @@ impl Used {
 
     /// Whether it holds everything it did before.
     fn whole(&self) -> bool {
-        self.holds() == (Some(THEIRS.to_owned()), Some(THEIRS.to_owned())) && !stands(&self.aside)
+        self.holds() == (Some(THEIRS.to_owned()), Some(THEIRS.to_owned())) && self.alone()
     }
 
     /// Whether it stands as at its first start, with nothing left aside.
     fn emptied(&self) -> bool {
-        self.holds() == (Some(FIRST.to_owned()), None) && !stands(&self.aside)
+        self.holds() == (Some(FIRST.to_owned()), None) && self.alone()
+    }
+
+    /// Whether nothing is left beside it.
+    fn alone(&self) -> bool {
+        !stands(&self.aside) && !stands(&self.part)
+    }
+
+    /// Everything it holds moved to `to`, as a run cut off after it leaves it.
+    fn moved(&self, to: &Path) {
+        assert!(std::fs::rename(&self.at, to).is_ok());
+        assert!(std::fs::create_dir(&self.at).is_ok());
+    }
+
+    /// Its database alone moved aside, as a run cut off between two moves leaves it.
+    fn halved(&self) {
+        assert!(std::fs::create_dir(&self.part).is_ok());
+        assert!(std::fs::rename(self.at.join("db"), self.part.join("db")).is_ok());
     }
 
     async fn offered(&self) -> ConnectionReport {
@@ -239,20 +263,20 @@ async fn once_let_in_it_stands_as_at_its_first_start_and_only_once() {
 #[tokio::test(start_paused = true)]
 async fn a_start_over_cut_off_at_any_step_is_finished_by_the_next_run() {
     type Cut = fn(&Used);
-    let cuts: [(&str, Cut); 4] = [
-        ("moved", |used| {
-            assert!(std::fs::rename(&used.at, &used.aside).is_ok());
-        }),
+    let cuts: [(&str, Cut); 6] = [
+        ("halved", Used::halved),
+        ("unnamed", |used| used.moved(&used.part)),
+        ("moved", |used| used.moved(&used.aside)),
         ("made-by-the-engine", |used| {
-            assert!(std::fs::rename(&used.at, &used.aside).is_ok());
+            used.moved(&used.aside);
             written(&used.at.join("settings.json"), "a key of its own");
         }),
         ("laid", |used| {
-            assert!(std::fs::rename(&used.at, &used.aside).is_ok());
+            used.moved(&used.aside);
             written(&used.at.join("settings.json"), FIRST);
         }),
         ("emptied", |used| {
-            assert!(std::fs::rename(&used.at, &used.aside).is_ok());
+            used.moved(&used.aside);
             written(&used.at.join("settings.json"), FIRST);
             let over = recorded(&used.ctx)
                 .ok()
@@ -283,7 +307,8 @@ async fn one_that_cannot_start_over_is_put_back_whole() {
     let used = Used::new("over-put-back", FakeArchive::roomy(), true);
     assert!(used.answered(true).await.is_ok());
     used.let_in();
-    assert!(std::fs::rename(&used.at, &used.aside).is_ok());
+    used.moved(&used.aside);
+    written(&used.at.join("settings.json"), FIRST);
     crate::app::plugins::kept::forgotten(&used.ctx, REQUESTS.plugin);
 
     assert_eq!(
@@ -297,16 +322,17 @@ async fn one_that_cannot_start_over_is_put_back_whole() {
 /// was cut off, and what was moved aside goes where it did start over.
 #[tokio::test(start_paused = true)]
 async fn leaving_puts_back_what_was_not_started_over() {
-    for (name, cut, emptied) in [
-        ("over-left", false, false),
-        ("over-left-cut", true, false),
-        ("over-left-emptied", true, true),
-    ] {
+    type Cut = fn(&Used);
+    let cuts: [(&str, Cut, bool); 4] = [
+        ("over-left", |_| (), false),
+        ("over-left-halved", Used::halved, false),
+        ("over-left-moved", |used| used.moved(&used.aside), false),
+        ("over-left-emptied", |used| used.moved(&used.aside), true),
+    ];
+    for (name, cut, emptied) in cuts {
         let used = Used::new(name, FakeArchive::roomy(), true);
         assert!(used.answered(true).await.is_ok());
-        if cut {
-            assert!(std::fs::rename(&used.at, &used.aside).is_ok());
-        }
+        cut(&used);
         if emptied {
             written(&used.at.join("settings.json"), FIRST);
             let over = recorded(&used.ctx)

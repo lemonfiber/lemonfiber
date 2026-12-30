@@ -2,11 +2,11 @@
 //!
 //! Once the operator agreed to it apart from the offer, a backup of it is made and unpacked to
 //! find it readable, before anything else is changed. It is emptied only once the server let
-//! lemonfiber in, so leaving before that keeps every request. Its whole directory is moved
-//! aside in one step and the files it first starts with are laid in its place; one cut off
-//! between the two is found by what was moved aside, and finished by the next run.
+//! lemonfiber in, so leaving before that keeps every request. What its directory holds is moved
+//! aside and the files it first starts with are laid in its place; one cut off anywhere is
+//! found by what was moved aside, and finished by the next run.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::app::plugins::writing::{first_files, laid};
@@ -17,13 +17,14 @@ use crate::config::paths::CONNECTED;
 use crate::connecting::refusing;
 use crate::copying::Meter;
 use crate::error::{Diagnose, Problem};
-use crate::plugin::{configuration, Installed};
+use crate::plugin::Installed;
+
+mod aside;
+
+use aside::Aside;
 
 /// What a claim on the stack says it is held for.
 const DOING: &str = "starting the request service over";
-
-/// What the name of a directory moved aside ends in.
-const ASIDE: &str = ".before-starting-over";
 
 /// The directory a backup is unpacked into to be found readable.
 const PROOF: &str = ".proof";
@@ -155,13 +156,21 @@ pub(crate) async fn resumed(ctx: &Ctx) -> Result<(), Box<Problem>> {
 async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>> {
     let refused = |why: String| Box::new(refusing::not_started_over(&over.name, &why));
     let stack = stack(ctx)?;
+    let aside = Aside::of(&stack, &over.service);
     if !over.emptied {
         let installed = installed(ctx, &over)?;
         engine::ran(ctx, &stack, &over.service, false)
             .await
             .map_err(refused)?;
-        if let Err(why) = emptied(ctx, &installed, &stack, &over.service) {
-            put_back(ctx, &stack, &over.service);
+        let emptied = first_files(ctx, &installed, &over.service).and_then(|files| {
+            aside.taken(ctx.seams.confined.as_ref())?;
+            laid(ctx, &installed, &stack, files)
+        });
+        if let Err(why) = emptied {
+            if let Err(unreturned) = aside.put_back() {
+                let why = format!("{why}, and {unreturned}");
+                return Err(Box::new(refusing::not_put_back(&over.name, &why)));
+            }
             let _ = engine::ran(ctx, &stack, &over.service, true).await;
             return Err(refused(why));
         }
@@ -176,36 +185,10 @@ async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>>
     engine::ran(ctx, &stack, &over.service, true)
         .await
         .map_err(refused)?;
-    let aside = aside(&stack, &over.service);
-    if !stands(&aside) || crate::within::removed(&aside).is_ok() {
+    if aside.forgotten() {
         noted(ctx, None)?;
     }
     Ok(())
-}
-
-/// Move the directory of `service` aside, where it was not yet, and lay the files it first
-/// starts with in its place.
-fn emptied(ctx: &Ctx, installed: &Installed, stack: &Path, service: &str) -> Result<(), String> {
-    let files = first_files(ctx, installed, service)?;
-    let (at, aside) = (configuration(stack, service), aside(stack, service));
-    if !stands(&aside) {
-        ctx.seams
-            .confined
-            .moved(&at, &aside, stack)
-            .map_err(|fault| fault.message)?;
-    } else if stands(&at) {
-        crate::within::removed(&at).map_err(|why| why.to_string())?;
-    }
-    laid(ctx, installed, stack, files)
-}
-
-/// Put the directory of `service` back as it was, where it was moved aside.
-fn put_back(ctx: &Ctx, stack: &Path, service: &str) {
-    let (at, aside) = (configuration(stack, service), aside(stack, service));
-    if stands(&aside) {
-        let _ = crate::within::removed(&at);
-        let _ = ctx.seams.confined.moved(&aside, &at, stack);
-    }
 }
 
 /// Leave the request service whole where the connection ends before it started over: put back
@@ -214,36 +197,26 @@ fn put_back(ctx: &Ctx, stack: &Path, service: &str) {
 ///
 /// # Errors
 ///
-/// Why the services it stops for that could not be claimed.
+/// Why the services it stops for that could not be claimed, or what it held not put back,
+/// which leaves it stopped.
 pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Problem>> {
     let Some(over) = &connected.starting_over else {
         return Ok(());
     };
     let stack = stack(ctx)?;
-    let aside = aside(&stack, &over.service);
-    if !stands(&aside) {
-        return Ok(());
-    }
-    if over.emptied {
-        let _ = crate::within::removed(&aside);
+    let aside = Aside::of(&stack, &over.service);
+    if over.emptied || !aside.holds() {
+        aside.forgotten();
         return Ok(());
     }
     let claim = engine::claimed(ctx, DOING).await?;
     let _ = engine::ran(ctx, &stack, &over.service, false).await;
-    put_back(ctx, &stack, &over.service);
-    let _ = engine::ran(ctx, &stack, &over.service, true).await;
+    let returned = aside.put_back();
+    if returned.is_ok() {
+        let _ = engine::ran(ctx, &stack, &over.service, true).await;
+    }
     engine::released(claim).await;
-    Ok(())
-}
-
-/// Where the directory of `service` beneath `stack` is moved to.
-fn aside(stack: &Path, service: &str) -> PathBuf {
-    configuration(stack, &format!("{service}{ASIDE}"))
-}
-
-/// Whether anything is at `path`, a link itself included.
-fn stands(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok()
+    returned.map_err(|why| Box::new(refusing::not_put_back(&over.name, &why)))
 }
 
 /// Write down how far the request service is with starting over.
