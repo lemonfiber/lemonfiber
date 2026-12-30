@@ -454,9 +454,7 @@ fn waiting_on_the_operator(
     manifest: &lemonfiber_manifest::Manifest,
 ) -> [Box<dyn Check>; 4] {
     [
-        Box::new(crate::doctor::keys_left::KeysLeftCheck::new(Arc::new(
-            crate::seed::run::left::Known::of(ctx),
-        ))),
+        Box::new(deferring::keys_left(ctx)),
         Box::new(crate::doctor::owed::OwedCheck::new(Arc::new(
             crate::settings::run::Handed::of(ctx),
         ))),

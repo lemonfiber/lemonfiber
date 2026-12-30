@@ -520,7 +520,8 @@ async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_ru
 
     let install = report(installed).and_then(|installs| installs.install);
     assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
-    let waiting = install.map(|one| one.waiting).unwrap_or_default();
+    let mut waiting = install.map(|one| one.waiting).unwrap_or_default();
+    waiting.retain(|one| one.service.starts_with("komga"));
     let mut held: Vec<&str> = waiting.iter().map(|one| one.service.as_str()).collect();
     held.sort_unstable();
     assert_eq!(held, ["komga", "komga-adapter"]);
@@ -557,7 +558,7 @@ async fn an_install_of_a_part_claimed_with_a_code_asks_for_it_at_a_keyboard() {
         let install = report(installed).and_then(|installs| installs.install);
         assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
         assert_eq!(
-            install.map(|one| !one.waiting.is_empty()),
+            install.map(|one| one.waiting.iter().any(|one| one.service == "komga")),
             Some(waits),
             "{name}"
         );

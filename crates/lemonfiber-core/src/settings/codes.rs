@@ -26,13 +26,13 @@ impl Codes {
     /// Every code of `installed` as the record of who holds each part and the secret store
     /// stand now.
     pub(super) fn of(ctx: &Ctx, installed: &[Installed]) -> Self {
-        let coded = |one: &Installed| {
+        let takes_one = |one: &Installed| {
             one.declared
                 .secrets
                 .iter()
                 .any(|secret| secret.lapses_s.is_some())
         };
-        if !installed.iter().any(coded) {
+        if !installed.iter().any(takes_one) {
             return Self::default();
         }
         let secrets = super::Stores::of(ctx).secrets;
