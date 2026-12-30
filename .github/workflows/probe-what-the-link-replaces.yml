@@ -89,10 +89,14 @@ jobs:
           cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
             cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
             python3 scripts/counted_but_not_named.py < report.json
+            echo aW1wb3J0IGpzb24sc3lzLHJlLGNvbGxlY3Rpb25zCiMgcGVyYnVpbGQucHkgPCByZXBvcnQuanNvbiA6IGZvciBlYWNoIGZpbGUgdGhlIHN1bW1hcnkgZmFpbHMgb24sIGVhY2ggZnVuY3Rpb24ncyBsaW5lcyBpdHMgYmVzdCBzaW5nbGUgYnVpbGQgbGVhdmVzIHVuY292ZXJlZApSPWpzb24ubG9hZChzeXMuc3RkaW4pCnNob3J0PXt9CmZvciBydW4gaW4gUlsnZGF0YSddOgogICAgZm9yIGYgaW4gcnVuWydmaWxlcyddOgogICAgICAgIGw9Zlsnc3VtbWFyeSddWydsaW5lcyddCiAgICAgICAgaWYgbFsnY291bnQnXT5sWydjb3ZlcmVkJ106IHNob3J0W2ZbJ2ZpbGVuYW1lJ11dPWxbJ2NvdW50J10tbFsnY292ZXJlZCddCmdyb3Vwcz1jb2xsZWN0aW9ucy5kZWZhdWx0ZGljdChsaXN0KQpmb3IgcnVuIGluIFJbJ2RhdGEnXToKICAgIGZvciBmbiBpbiBydW5bJ2Z1bmN0aW9ucyddOgogICAgICAgIGZzPWZuWydmaWxlbmFtZXMnXQogICAgICAgIGlmIGZzWzBdIG5vdCBpbiBzaG9ydDogY29udGludWUKICAgICAgICBycz1bciBmb3IgciBpbiBmblsncmVnaW9ucyddIGlmIHJbNV09PTBdCiAgICAgICAgaWYgbm90IHJzOiBjb250aW51ZQogICAgICAgIGNvZGU9W3IgZm9yIHIgaW4gcnMgaWYgcls3XT09MF0KICAgICAgICBsaW5lcz17fQogICAgICAgIGZvciBMIGluIHJhbmdlKG1pbihyWzBdIGZvciByIGluIHJzKSxtYXgoclsyXSBmb3IgciBpbiBycykrMSk6CiAgICAgICAgICAgIGhlcmU9W3JbNF0gZm9yIHIgaW4gY29kZSBpZiByWzBdPT1MXQogICAgICAgICAgICBhcm91bmQ9W3IgZm9yIHIgaW4gcnMgaWYgKHJbMF0sclsxXSk8KEwsMSkgYW5kIChyWzJdLHJbM10pPihMLDEpXQogICAgICAgICAgICBpZiBhcm91bmQ6CiAgICAgICAgICAgICAgICBpbm5lcj1tYXgoYXJvdW5kLGtleT1sYW1iZGEgcjooclswXSxyWzFdKSkKICAgICAgICAgICAgICAgIGlmIGlubmVyWzddPT0wOiBoZXJlLmFwcGVuZChpbm5lcls0XSkKICAgICAgICAgICAgICAgIGVsaWYgbm90IGhlcmU6IGNvbnRpbnVlCiAgICAgICAgICAgIGlmIGhlcmU6IGxpbmVzW0xdPW1heChoZXJlKQogICAgICAgIGdyb3Vwc1soZnNbMF0scnNbMF1bMF0scnNbMF1bMV0pXS5hcHBlbmQoKGZuWyduYW1lJ10sbGluZXMpKQpmb3IgZixuIGluIHNvcnRlZChzaG9ydC5pdGVtcygpKToKICAgIHByaW50KCcjIycsZi5zcGxpdCgnL2NyYXRlcy8nLDEpWy0xXSxuKQogICAgZm9yIChnLGEsYiksYnVpbGRzIGluIHNvcnRlZChncm91cHMuaXRlbXMoKSk6CiAgICAgICAgaWYgZyE9ZjogY29udGludWUKICAgICAgICBtaXNzPVsoc29ydGVkKGwgZm9yIGwsYyBpbiBscy5pdGVtcygpIGlmIGM9PTApLG5tKSBmb3Igbm0sbHMgaW4gYnVpbGRzXQogICAgICAgIGJlc3Q9bWluKG1pc3Msa2V5PWxhbWJkYSBtOmxlbihtWzBdKSkKICAgICAgICBpZiBiZXN0WzBdOgogICAgICAgICAgICBwcmludChmJyAgZm4gYXQge2F9OntifSBidWlsZHM9e2xlbihidWlsZHMpfSBiZXN0IG1pc3NlcyB7YmVzdFswXVs6NDBdfSB7YmVzdFsxXVstOTA6XX0nKQogICAgICAgICAgICBmb3IgbSxubSBpbiBtaXNzWzo2XTogcHJpbnQoJyAgICAgJyxsZW4obSksbVs6MzBdLG5tWzo2MF0pCg== | base64 -d > "$RUNNER_TEMP/perbuild.py"
+            python3 "$RUNNER_TEMP/perbuild.py" < report.json | tee perbuild.txt
             exit 1
           }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: lines
-          path: lcov.info
+          path: |
+            lcov.info
+            perbuild.txt
