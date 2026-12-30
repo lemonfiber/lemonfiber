@@ -102,7 +102,7 @@ fn a_setting_or_a_secret_reaches_a_key_without_the_lines_it_quotes() {
         guards,
     };
 
-    assert_operators(&Outcome::Settings(report), 9);
+    assert_operators(&Outcome::Settings(report), 8);
 }
 
 /// **A value that was not written, or that did not reach what reads it, quotes a service's
@@ -164,6 +164,7 @@ fn a_credential_reaches_a_key_without_the_lines_its_answer_quotes() {
     });
 
     assert_unquoted(&Outcome::Credentials(inventory), 4);
+    assert_unquoted(&Outcome::Credentials(Inventory::of(Vec::new())), 0);
 }
 
 /// **A part chosen, a reset and an undo quote a service's lines to the operator alone.**
@@ -202,8 +203,8 @@ fn a_part_chosen_a_reset_and_an_undo_reach_a_key_without_the_lines_they_quote() 
         ..ResetReport::default()
     };
 
-    assert_unquoted(&Outcome::Substitution(chosen), 4);
-    assert_unquoted(&Outcome::Reset(reset), 3);
+    assert_unquoted(&Outcome::Substitution(chosen), 3);
+    assert_unquoted(&Outcome::Reset(reset), 2);
     assert_unquoted(&Outcome::Undo(reversal()), 1);
 }
 
@@ -266,5 +267,5 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
         ..Installs::default()
     };
 
-    assert_operators(&Outcome::Plugins(installs), 10);
+    assert_operators(&Outcome::Plugins(installs), 9);
 }

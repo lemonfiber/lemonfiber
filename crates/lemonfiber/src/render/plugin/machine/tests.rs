@@ -360,3 +360,18 @@ fn a_starting_files_placeholders_are_drawn_and_an_updates_changed_ones_set_side_
         .text()
         .contains("naming secrets differently"));
 }
+
+/// What a service wrote last is drawn beneath the proof that asked it, a line each, with
+/// nothing in it that moves the terminal; a proof with none says nothing of it.
+#[test]
+fn what_a_service_wrote_last_is_drawn_beneath_its_proof() {
+    let wrote = ["migrating".to_owned(), "\u{1b}[2Jno room".to_owned()];
+
+    let said = super::said(&wrote).text();
+
+    assert!(said.contains("It last said:"), "{said}");
+    assert!(said.contains("migrating"), "{said}");
+    assert!(said.contains("no room"), "{said}");
+    assert!(!said.contains('\u{1b}'), "{said}");
+    assert_eq!(super::said(&[]).text(), "");
+}

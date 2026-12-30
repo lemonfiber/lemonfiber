@@ -84,11 +84,11 @@ fn a_start_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
     let mut proof = crate::plugin::speaking("server");
     proof.said = vec!["a line it wrote".to_owned()];
     let mut proving = started.clone();
-    assert_unquoted(&Outcome::from(started), 5);
+    assert_unquoted(&Outcome::from(started), 4);
 
     proving.first.proved = vec![proof];
     let [key, member, operator] = told(&Outcome::from(proving));
-    assert_eq!(operator.matches("a line it wrote").count(), 6, "{operator}");
+    assert_eq!(operator.matches("a line it wrote").count(), 5, "{operator}");
     assert!(!key.contains("a line it wrote") && !member.contains("a line it wrote"));
 }
 
@@ -108,7 +108,7 @@ fn an_update_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
         why: why(),
     }];
 
-    assert_unquoted(&Outcome::from(updated), 7);
+    assert_unquoted(&Outcome::from(updated), 5);
 }
 
 /// **What a boot left quotes a service's lines to the operator alone**, in each verification

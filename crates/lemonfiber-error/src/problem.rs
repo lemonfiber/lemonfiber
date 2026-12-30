@@ -139,6 +139,7 @@ impl Remedy {
     /// than an exotic one. So the withholding happens here rather than at each of the
     /// dozens of call sites: a rule you have to remember at every one of them is a
     /// rule that holds until somebody is in a hurry.
+    #[must_use]
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));
         self
@@ -347,8 +348,6 @@ impl Problem {
         self
     }
 
-    /// Attach the underlying technical detail, verbatim.
-    #[must_use]
     /// Attach the underlying technical detail, with any credential in it withheld.
     ///
     /// Detail is where a service's own words are quoted verbatim, and a service that
@@ -356,6 +355,7 @@ impl Problem {
     /// than an exotic one. So the withholding happens here rather than at each of the
     /// dozens of call sites: a rule you have to remember at every one of them is a
     /// rule that holds until somebody is in a hurry.
+    #[must_use]
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));
         self
