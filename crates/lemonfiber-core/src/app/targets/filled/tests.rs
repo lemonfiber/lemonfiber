@@ -361,3 +361,21 @@ async fn an_act_that_runs_into_an_answer_kept_against_a_plugin_says_so_once() {
     assert!(identified(&next, &fillers).await.is_none());
     assert_eq!(heard.said().len(), 2, "the next act says it again");
 }
+
+/// **Only a plugin's part is asked over a contract**: one that speaks it and that no plugin
+/// brought is asked nothing, and is never taken for a part this build asks its own way.
+#[tokio::test]
+async fn a_part_no_plugin_brought_is_asked_nothing_over_a_contract() {
+    let (project, ctx, fake) = adapted("unbrought", true);
+    let fillers = settled_on_the_adapter(&[adapting(&BOTH, &["identity.source@1"])], &project);
+    let mut unbrought = fillers
+        .filling("identity.source")
+        .map(|(filler, _)| filler.clone())
+        .unwrap_or_else(|| unreachable!("the adapter fills it"));
+    unbrought.origin = crate::origin::Origin::Bundled;
+
+    let spoken = super::spoken(&ctx, &unbrought, "identity.source", 1).await;
+
+    assert!(matches!(spoken, super::Spoken::Unanswered));
+    assert!(fake.requests().is_empty(), "{:?}", fake.requests());
+}

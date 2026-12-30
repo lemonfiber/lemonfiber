@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{cleared, fills, held, witness};
+use super::{against, cleared, fills, held, witness};
 use crate::app::plugins::tests::unrewritable;
 use crate::app::Ctx;
 use crate::config::paths::NONCONFORMING;
@@ -107,6 +107,13 @@ fn a_record_the_disk_will_not_read_fills_nothing() {
     let (ctx, dir) = keeping("unopenable");
     assert!(std::fs::create_dir_all(dir.join(NONCONFORMING)).is_ok());
 
-    assert!(held(&ctx).is_err());
+    let unread = held(&ctx).err().map(|unread| unread.summary);
+    assert!(unread.is_some());
     assert!(!fills(&ctx, "plex", "media.serve"));
+    assert!(
+        against(&ctx, "plex", "media.serve")
+            .zip(unread)
+            .is_some_and(|(why, unread)| why.starts_with(&unread)),
+        "what keeps it from filling names the record that could not be read"
+    );
 }

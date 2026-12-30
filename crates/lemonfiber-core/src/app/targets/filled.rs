@@ -192,10 +192,8 @@ pub(super) async fn spoken_with(
     let Some(named) = filler.brought_by() else {
         return Spoken::Unanswered;
     };
-    if !conformance::fills(ctx, named, capability) {
-        if let Some(why) = conformance::against(ctx, named, capability) {
-            ctx.said_once(&why).await;
-        }
+    if let Some(why) = conformance::against(ctx, named, capability) {
+        ctx.said_once(&why).await;
         return Spoken::Unanswered;
     }
     if ctx.asker.is_nobody() && credential.is_some_and(|one| super::last_refused(ctx, one)) {

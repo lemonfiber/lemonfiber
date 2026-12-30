@@ -35,11 +35,7 @@ pub(crate) fn held(ctx: &Ctx) -> Result<Vec<Nonconforming>, Box<Problem>> {
 /// Whether `plugin` may fill `capability`: nothing is kept against it for that
 /// capability, and the record says so.
 pub(crate) fn fills(ctx: &Ctx, plugin: &str, capability: &str) -> bool {
-    held(ctx).is_ok_and(|held| {
-        !held
-            .iter()
-            .any(|one| one.plugin == plugin && one.capability == capability)
-    })
+    against(ctx, plugin, capability).is_none()
 }
 
 /// What keeps `plugin` from filling `capability`, in words: the answer kept against it, or

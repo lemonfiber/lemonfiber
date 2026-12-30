@@ -435,24 +435,6 @@ impl Ctx {
         self
     }
 
-    /// The same context, asked by a surface by itself rather than by somebody now.
-    #[must_use]
-    pub const fn by_itself(mut self) -> Self {
-        self.asker = Asker::Itself;
-        self
-    }
-
-    /// Say `what` through the narrator, where this run has not said it before.
-    pub(crate) async fn said_once(&self, what: &str) {
-        let is_new = self
-            .said
-            .lock()
-            .is_ok_and(|mut said| said.insert(what.to_owned()));
-        if is_new {
-            self.narrator.say(what).await;
-        }
-    }
-
     /// The same context, walking trees through the given seam.
     ///
     /// Lets a reckoning be driven over a tree a test described, so what a full disk
