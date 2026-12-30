@@ -11,8 +11,8 @@ use super::super::{
     answering, document, next, on, project_of, record_of, source, stack_of, updating, REPINNED,
 };
 use super::keeping::{
-    archived, cut_off, database, files_in, handed, held, kept, machine, root, updated, EARLIER,
-    KEEPING, NEWER,
+    cut_off, database, files_in, handed, held, kept, machine, root, updated, EARLIER, KEEPING,
+    NEWER,
 };
 use crate::app::plugins::aside::{self, Aside};
 use crate::app::{dispatch, engine, Command, Ctx};
@@ -151,7 +151,7 @@ const STACKS: &str = "navidrome";
 /// What `name`'s newer version is taken off to, its service having moved in place of
 /// `replaced`: what was left undone, whether the version put back runs, and each start.
 async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Started)> {
-    let mut ctx = archived(stuck(name).await, |_| ());
+    let mut ctx = handed(stuck(name).await, None);
     std::fs::write(database(&ctx), NEWER).ok()?;
     ctx.seams.engine = Arc::new(Reporting::holding(
         &["komga", STACKS, "audiobookshelf"],
