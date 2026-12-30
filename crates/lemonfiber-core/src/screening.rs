@@ -22,6 +22,7 @@ mod signing;
 mod tuned;
 mod tuning;
 
+use crate::app::targets::connected::opened_as;
 use crate::app::targets::{media, Media};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play::{
@@ -37,7 +38,7 @@ use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_M
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
 pub(crate) use lacking::{lacking, Lacking};
-use refusing::{failed, nobody, not_an_item, refused, unanswered};
+use refusing::{failed, nobody, not_an_item, not_as_them, refused, unanswered};
 use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
@@ -276,7 +277,7 @@ async fn granted(ctx: &Ctx, named: &str, device: &str) -> Result<GrantReport, Bo
         return Err(refused(NOT_A_DEVICE, "That is not a device id"));
     }
     let server = server(ctx).await?;
-    let member = member(server.identity.as_ref(), named).await?;
+    let member = themself(ctx, &server, named).await?;
     let lasts_until = grants::until(ctx.today())
         .map(grants::written)
         .unwrap_or_default();
@@ -316,7 +317,7 @@ async fn watched(
         return Err(not_an_item());
     }
     let server = server(ctx).await?;
-    let member = member(server.identity.as_ref(), named).await?;
+    let member = themself(ctx, &server, named).await?;
     if !ctx.dry_run {
         server
             .serve
@@ -511,6 +512,15 @@ async fn member(server: &dyn Household, named: &str) -> Result<Member, Box<Probl
                 "Nobody in this household is known by that",
             )
         })
+}
+
+/// The member a name or an id means, whose account a session may be opened on or written on
+/// here: on a server lemonfiber does not run, somebody who was there before lemonfiber only
+/// where they ask for it themselves.
+async fn themself(ctx: &Ctx, server: &Media, named: &str) -> Result<Member, Box<Problem>> {
+    let member = member(server.identity.as_ref(), named).await?;
+    opened_as(ctx, &member.id).map_err(not_as_them)?;
+    Ok(member)
 }
 
 /// Said where what was part-way through could not be read.

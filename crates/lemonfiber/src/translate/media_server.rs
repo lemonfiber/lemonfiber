@@ -43,10 +43,12 @@ fn media_server(action: Option<MediaServerCommand>, entered: &dyn Fn(&str) -> St
         Some(MediaServerCommand::Disconnect {
             remove,
             forget,
+            agree_start_over,
             offer,
         }) => Owning::Disconnect(Leaving {
             remove,
             forget,
+            agree_start_over,
             agreement: offer.filter(|name| !name.trim().is_empty()),
         }),
     }))

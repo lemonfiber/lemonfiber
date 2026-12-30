@@ -16,6 +16,7 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
             lines.extend(taken_out(leaving));
         }
         lines.put("The stack uses the media server lemonfiber runs.");
+        lines.extend(unwired(report));
         lines.put("  Connect one of your own with: lemonfiber media-server connect <address>");
         return lines;
     };
@@ -23,6 +24,7 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     lines.extend(shown(server));
     if let Some(leaving) = &report.leaving {
         lines.extend(left(leaving, report.agreement.is_some()));
+        lines.extend(starting_over(report));
         lines.extend(next(report));
         return lines;
     }
@@ -53,17 +55,37 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
              from your yes until your server lets lemonfiber in."
         ));
     }
-    if let Some(over) = &report.starts_over {
-        lines.put(format!(
-            "{over} starts over: every request, everybody it knows and the settings you made in \
-             it are forgotten. Everybody is invited again. lemonfiber makes a backup first, and \
-             changes nothing if that fails."
-        ));
-    }
+    lines.extend(starting_over(report));
     if let Some(said) = &report.guessing_said {
         lines.put(said.clone());
     }
     lines.extend(next(report));
+    lines
+}
+
+/// What is forgotten where the request service starts over.
+fn starting_over(report: &ConnectionReport) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(over) = &report.starts_over {
+        lines.put(format!(
+            "{over} starts over: every request, everybody it knows and the settings you made in \
+             it are forgotten, what is asked before it does too. Everybody is invited again. \
+             lemonfiber makes a backup first, and changes nothing if that fails; it makes \
+             another just before {over} starts over."
+        ));
+    }
+    lines
+}
+
+/// How many connections beside it are left to be made.
+fn unwired(report: &ConnectionReport) -> Lines {
+    let mut lines = Lines::default();
+    if report.unwired > 0 {
+        lines.put(format!(
+            "  {} connections beside it are not made yet; make them with: lemonfiber seed",
+            report.unwired
+        ));
+    }
     lines
 }
 
@@ -170,8 +192,10 @@ pub(super) fn folder(folder: &ConnectionFolder) -> String {
 fn left(leaving: &ConnectionLeaving, offered: bool) -> Lines {
     let mut lines = Lines::default();
     if offered {
-        lines.put(if leaving.account.is_none() {
+        lines.put(if leaving.account.is_none() && leaving.left.is_empty() {
             "Nothing was made there. The stack goes back to the media server lemonfiber runs."
+        } else if leaving.account.is_none() {
+            "It never let lemonfiber in. The stack goes back to the media server lemonfiber runs."
         } else if leaving.forgets {
             "It does not answer, so all of this stays there:"
         } else {
@@ -240,12 +264,7 @@ fn next(report: &ConnectionReport) -> Lines {
         lines.put("  Once you approved the code, run: lemonfiber media-server let-in");
         lines.put("  Or sign in once: lemonfiber media-server let-in --name <your administrator>");
     }
-    if report.unwired > 0 {
-        lines.put(format!(
-            "  {} connections beside it are not made yet; make them with: lemonfiber seed",
-            report.unwired
-        ));
-    }
+    lines.extend(unwired(report));
     lines
 }
 

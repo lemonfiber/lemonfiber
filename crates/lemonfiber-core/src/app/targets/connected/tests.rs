@@ -5,9 +5,10 @@ use lemonfiber_contract::capabilities::server::connect;
 use lemonfiber_contract::client::Call;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{
-    permit, Act, COMING_AND_GOING, NOT_RUN, ON_KEYS, ON_PEOPLE, READING, THEIR_OWN, UNREAD,
+use super::holding::{
+    Act, AS_THEM, COMING_AND_GOING, NOT_RUN, ON_KEYS, ON_PEOPLE, READING, THEIR_OWN,
 };
+use super::{permit, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
 use crate::test_support::a_context;

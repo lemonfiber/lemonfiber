@@ -6,112 +6,23 @@
 //! list is not sent. A record that is there and cannot be read says no server is
 //! lemonfiber's own, so every media server is held to the lists until it reads again.
 
-use std::sync::Arc;
-
-use lemonfiber_contract::capabilities::identity::source;
-use lemonfiber_contract::capabilities::media::serve;
-use lemonfiber_contract::capabilities::owner::claim;
-use lemonfiber_contract::capabilities::server::connect;
-use lemonfiber_contract::client::{Call, Permit};
 use serde::{Deserialize, Serialize};
 
 use crate::app::Command;
 use crate::app::{record, Ctx};
+use crate::config::held::Hold;
 use crate::config::paths;
 use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
 use crate::error::{Problem, Remedy};
 use crate::instant::Instant;
 use crate::wiring::{Fillers, Operated};
 
+mod holding;
 mod keys;
 mod people;
 
-/// An act of a contract: the capability, and the operation.
-type Act = (&'static str, &'static str);
-
-/// The acts that read, and leave the server as it was.
-const READING: [Act; 31] = [
-    (source::CAPABILITY, "startup_completed"),
-    (source::CAPABILITY, "household"),
-    (source::CAPABILITY, "standing"),
-    (source::CAPABILITY, "when_invited"),
-    (source::CAPABILITY, "libraries"),
-    (source::CAPABILITY, "ratings"),
-    (source::CAPABILITY, "country"),
-    (source::CAPABILITY, "sessions"),
-    (source::CAPABILITY, "signs_devices_in"),
-    (source::CAPABILITY, "passwords_changed"),
-    (serve::CAPABILITY, "title"),
-    (serve::CAPABILITY, "part_way"),
-    (serve::CAPABILITY, "picture"),
-    (serve::CAPABILITY, "holdings"),
-    (serve::CAPABILITY, "playing"),
-    (serve::CAPABILITY, "has_item"),
-    (serve::CAPABILITY, "series_held"),
-    (serve::CAPABILITY, "answers_to"),
-    (serve::CAPABILITY, "listed_as"),
-    (serve::CAPABILITY, "known_proxies"),
-    (serve::CAPABILITY, "allowed_origins"),
-    (serve::CAPABILITY, "declared"),
-    (serve::CAPABILITY, "sessions"),
-    (serve::CAPABILITY, "played"),
-    (serve::CAPABILITY, "channels"),
-    (serve::CAPABILITY, "guide"),
-    (claim::CAPABILITY, "owner"),
-    (claim::CAPABILITY, "claimed_by"),
-    (connect::CAPABILITY, "who"),
-    (connect::CAPABILITY, "guessing"),
-    (connect::CAPABILITY, "sees"),
-];
-
-/// The acts on lemonfiber's own account there: made, given another password and taken away.
-const COMING_AND_GOING: [Act; 4] = [
-    (connect::CAPABILITY, "ask_in"),
-    (connect::CAPABILITY, "let_in"),
-    (connect::CAPABILITY, "leave"),
-    (source::CAPABILITY, "replace_admin_password"),
-];
-
-/// The acts a person signed in does on their own account: signing a device in and out,
-/// and watching.
-const THEIR_OWN: [Act; 9] = [
-    (source::CAPABILITY, "whoever"),
-    (source::CAPABILITY, "sign_in_by_code"),
-    (source::CAPABILITY, "signed_by_code"),
-    (serve::CAPABILITY, "signed_in"),
-    (serve::CAPABILITY, "sign_out"),
-    (serve::CAPABILITY, "approve_code"),
-    (serve::CAPABILITY, "progressed"),
-    (serve::CAPABILITY, "tune"),
-    (serve::CAPABILITY, "untune"),
-];
-
-/// The acts on a key: each is held to the keys lemonfiber made there.
-const ON_KEYS: [Act; 6] = [
-    (serve::CAPABILITY, "filed_as"),
-    (serve::CAPABILITY, "dated"),
-    (serve::CAPABILITY, "astray"),
-    (serve::CAPABILITY, "account"),
-    (serve::CAPABILITY, "mint"),
-    (serve::CAPABILITY, "revoke"),
-];
-
-/// The acts on a person's account: each is held to the accounts lemonfiber made there.
-const ON_PEOPLE: [Act; 10] = [
-    (source::CAPABILITY, "invite"),
-    (source::CAPABILITY, "claim"),
-    (source::CAPABILITY, "unclaim"),
-    (source::CAPABILITY, "allow"),
-    (source::CAPABILITY, "claimable"),
-    (source::CAPABILITY, "suspend"),
-    (source::CAPABILITY, "reset"),
-    (source::CAPABILITY, "unhold"),
-    (source::CAPABILITY, "opens_without_password"),
-    (source::CAPABILITY, "withdraw"),
-];
-
-/// Said of an act left to whoever runs the server.
-const NOT_RUN: &str = "lemonfiber does not run this media server, so it changed nothing there";
+pub(crate) use holding::permit;
+use holding::{posted, Ledger, MISREAD};
 
 /// Said where the record of the connection cannot be read.
 const UNREAD: &str = "the record of which media server lemonfiber is connected to could not be \
@@ -136,6 +47,9 @@ pub(crate) struct Connected {
     pub(crate) account: Option<Account>,
     /// The line that stands in its place in the stack.
     pub(crate) line: crate::line::Line,
+    /// Each name lemonfiber asked for an account of its own under and never read back.
+    #[serde(default)]
+    pub(crate) letting_in: Vec<String>,
     /// Each key lemonfiber made there and has not revoked.
     #[serde(default)]
     pub(crate) keys: Vec<keys::Made>,
@@ -152,6 +66,13 @@ pub(crate) struct Connected {
     /// server until everything lemonfiber made there is out of it.
     #[serde(default)]
     pub(crate) leaving: Option<Vec<String>>,
+    /// Whether lemonfiber's own account there was asked to be removed.
+    #[serde(default)]
+    pub(crate) own_going: bool,
+    /// Whether the server lemonfiber runs takes its place again: the line stands no more, and
+    /// nothing is handed to the adapter until that server answers.
+    #[serde(default)]
+    pub(crate) returning: bool,
     /// The code its owner can approve there, until lemonfiber is let in.
     #[serde(default)]
     pub(crate) code: Option<Code>,
@@ -173,6 +94,9 @@ pub(crate) struct StartingOver {
     /// Whether it stands as at its first start.
     #[serde(default)]
     pub(crate) emptied: bool,
+    /// Whether it starts over as the stack goes back to the server lemonfiber runs.
+    #[serde(default)]
+    pub(crate) going_back: bool,
 }
 
 /// The server lemonfiber is connected to, as it was proved.
@@ -204,24 +128,6 @@ pub(crate) struct Account {
     pub(crate) id: String,
 }
 
-/// What holds calls to the adapter answering for `service` to the acts allowed on a server
-/// lemonfiber does not run: nothing where lemonfiber runs it. `media` is whether that
-/// adapter answers for a media server at all.
-pub(crate) fn permit(ctx: &Ctx, service: &str, media: bool) -> Option<Arc<dyn Permit>> {
-    let ledger = match recorded(ctx) {
-        Ok(connected) => {
-            let connected = connected.filter(|connected| connected.service == service)?;
-            Some(Ledger {
-                ctx: ctx.clone(),
-                mark: connected.mark,
-            })
-        }
-        Err(_) if media => None,
-        Err(_) => return None,
-    };
-    Some(Arc::new(Held { ledger }))
-}
-
 /// `fillers`, the service whose place the connected server takes standing for that server.
 pub(crate) fn standing_in(ctx: &Ctx, fillers: Fillers) -> Fillers {
     match recorded(ctx) {
@@ -229,7 +135,10 @@ pub(crate) fn standing_in(ctx: &Ctx, fillers: Fillers) -> Fillers {
             &connected.service,
             &Operated {
                 server: connected.server.id,
-                account: connected.account.map(|account| account.name),
+                account: connected
+                    .account
+                    .filter(|_| !connected.returning)
+                    .map(|account| account.name),
             },
         ),
         Ok(None) | Err(_) => fillers,
@@ -238,7 +147,30 @@ pub(crate) fn standing_in(ctx: &Ctx, fillers: Fillers) -> Fillers {
 
 /// Whether the service `id` stands for a server the operator runs themselves.
 pub(crate) fn stands_for_theirs(ctx: &Ctx, id: &str) -> bool {
-    matches!(recorded(ctx), Ok(Some(connected)) if connected.service == id)
+    matches!(recorded(ctx), Ok(Some(connected)) if connected.service == id && !connected.returning)
+}
+
+/// Whether the account `id` was on the connected server before lemonfiber.
+pub(crate) fn there_before(ctx: &Ctx, id: &str) -> bool {
+    matches!(recorded(ctx), Ok(Some(connected)) if connected.people.iter().all(|one| one.id != id))
+}
+
+/// Whether a session on the account `id` may be opened, or something written on it as the
+/// person it is of: where lemonfiber runs the server or made the account, and otherwise only
+/// for that person, signed in to it.
+///
+/// # Errors
+///
+/// Why not, in words.
+pub(crate) fn opened_as(ctx: &Ctx, id: &str) -> Result<(), &'static str> {
+    let ours = recorded(ctx)
+        .map_err(|_| UNREAD)?
+        .is_none_or(|connected| connected.people.iter().any(|one| one.id == id));
+    if ours || ctx.speaking.as_deref() == Some(id) {
+        Ok(())
+    } else {
+        Err(people::ONLY_THEM)
+    }
 }
 
 /// Whether `command` may be carried out where the operator runs the media server: not where
@@ -270,7 +202,7 @@ pub(crate) async fn shown(
     manifest: &lemonfiber_manifest::Manifest,
     services: &mut [crate::docker::Service],
 ) {
-    let Ok(Some(connected)) = recorded(ctx) else {
+    let Some(connected) = (recorded(ctx).ok().flatten()).filter(|one| !one.returning) else {
         return;
     };
     let Some(service) = services
@@ -306,87 +238,84 @@ pub(crate) fn recorded(ctx: &Ctx) -> Result<Option<Connected>, Box<Problem>> {
     record::read(at.as_deref())
 }
 
-/// Holds each call to the lists.
-struct Held {
-    /// What lemonfiber made there; nothing where the record of it cannot be read.
-    ledger: Option<Ledger>,
+/// Hold the record still until what is answered is dropped: what is written where the adapter
+/// reads its credential is written under it alone, so the two never say different servers.
+///
+/// # Errors
+///
+/// Why it could not be held, in words.
+pub(crate) fn still(ctx: &Ctx) -> Result<Option<Hold>, String> {
+    super::beside_env(ctx, paths::CONNECTED)
+        .map(|at| Hold::taken(&at))
+        .transpose()
+        .map_err(|why| why.to_string())
 }
 
-/// Said where the connection ended while something there was being asked about.
-const ENDED: &str = "lemonfiber is no longer connected to this media server";
-
-/// Said where what crossed is not what the act posts or answers.
-const MISREAD: &str = "what was asked could not be read, so nothing was done with it";
-
-/// What lemonfiber made on the server it is connected to, as the record holds it.
-struct Ledger {
-    ctx: Ctx,
-    /// What the name of each key made there ends in.
-    mark: String,
-}
-
-impl Ledger {
-    /// The record as it stands.
-    fn made(&self) -> Result<Connected, String> {
-        recorded(&self.ctx)
-            .map_err(|_| UNREAD.to_owned())?
-            .ok_or_else(|| ENDED.to_owned())
-    }
-
-    /// Change the record as `change` does.
-    fn change(&self, change: &dyn Fn(&mut Connected)) -> Result<(), String> {
-        self.made()?;
-        record::changed::<Option<Connected>>(&self.ctx, paths::CONNECTED, &mut |kept| {
-            if let Some(connected) = kept {
-                change(connected);
-            }
-        })
-        .map_err(|problem| problem.summary)
+/// Find that `server`, the id of a connected one or none for the one lemonfiber runs, is still
+/// what answers for `service`.
+///
+/// # Errors
+///
+/// Where it is another by now, one of them is taking the other's place, or the record cannot
+/// be read.
+pub(crate) fn unmoved(ctx: &Ctx, service: &str, server: Option<&str>) -> Result<(), String> {
+    let connected = recorded(ctx)
+        .map_err(|_| UNREAD.to_owned())?
+        .filter(|connected| connected.service == service);
+    let same = connected.as_ref().map(|one| one.server.id.as_str()) == server
+        && connected.is_none_or(|connected| !connected.returning);
+    if same {
+        Ok(())
+    } else {
+        Err(CHANGED.to_owned())
     }
 }
 
-/// `text` read as what an act posts or answers.
-fn posted<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
-    serde_json::from_str(text).map_err(|_| MISREAD.to_owned())
+/// Take from the connected server's adapter whatever credential it holds for another server,
+/// before anything is started in front of it.
+///
+/// # Errors
+///
+/// Where it holds one that could not be taken from it.
+pub(crate) fn kept_apart(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let Some(connected) = recorded(ctx)? else {
+        return Ok(());
+    };
+    let server = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .ok()
+        .and_then(|manifest| super::hosted(ctx, &manifest));
+    server.map_or(Ok(()), |server| {
+        server
+            .apart_from_others(ctx, &connected.server.id)
+            .map_err(|why| {
+                Box::new(crate::connecting::refusing::filler_silent(
+                    server.name(),
+                    Some(&why),
+                ))
+            })
+    })
 }
 
-impl Permit for Held {
-    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
-        let act = (call.capability, call.operation);
-        let listed =
-            READING.contains(&act) || THEIR_OWN.contains(&act) || COMING_AND_GOING.contains(&act);
-        let tried_open = act == (source::CAPABILITY, "whoever") && !names_a_password(call.asked);
-        if listed && !tried_open {
-            return Ok(None);
-        }
-        let ledger = self.ledger.as_ref().ok_or(UNREAD)?;
-        if ON_KEYS.contains(&act) {
-            return ledger.asking_of_a_key(call);
-        }
-        if ON_PEOPLE.contains(&act) {
-            return ledger.asking_of_a_person(call).map(|()| None);
-        }
-        Err(NOT_RUN.to_owned())
+/// `name` written down once more in `begun`: at most twice, for what an earlier ask never
+/// learned the outcome of and for the ask at hand.
+pub(crate) fn begin(begun: &mut Vec<String>, name: &str) {
+    if begun.iter().filter(|one| *one == name).count() < 2 {
+        begun.push(name.to_owned());
     }
+}
 
-    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
-        let act = (call.capability, call.operation);
-        match &self.ledger {
-            Some(ledger) if ON_KEYS.contains(&act) => ledger.answering_of_a_key(call, answer),
-            Some(ledger) if ON_PEOPLE.contains(&act) => {
-                ledger.answering_of_a_person(call, answer).map(|()| None)
-            }
-            _ => Ok(None),
-        }
+/// `name` taken out of `begun` once, its ask having come to an end that is known.
+pub(crate) fn settle(begun: &mut Vec<String>, name: &str) {
+    if let Some(at) = begun.iter().position(|one| one == name) {
+        begun.remove(at);
     }
 }
 
-/// Whether a sign-in posting `asked` carries a password, an account being never tried
-/// without one.
-fn names_a_password(asked: &str) -> bool {
-    serde_json::from_str::<source::whoever::Asked>(asked)
-        .is_ok_and(|asked| !asked.password.is_empty())
-}
+/// Said where another server took the place of the one something was meant for.
+const CHANGED: &str = "another media server took the place of the one this was meant for, so \
+                       nothing was asked of it";
 
 #[cfg(test)]
 mod tests;

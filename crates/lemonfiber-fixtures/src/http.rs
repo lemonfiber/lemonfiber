@@ -177,6 +177,8 @@ pub struct Fake {
     seen: Mutex<Vec<Request>>,
     octets: Mutex<Vec<(Request, Vec<u8>)>>,
     held: Mutex<Vec<Option<String>>>,
+    /// What a fragment of the URL answers from when a test said so, before the script is read.
+    since: Mutex<Vec<(&'static str, Replies)>>,
 }
 
 /// What a fake taking only octets says to a request carrying none.
@@ -395,13 +397,34 @@ impl Fake {
             seen: Mutex::new(Vec::new()),
             octets: Mutex::new(Vec::new()),
             held: Mutex::new(Vec::new()),
+            since: Mutex::new(Vec::new()),
         }
+    }
+
+    /// From now on, answer whatever holds `fragment` with each of `answers` in turn, the last
+    /// repeating, whatever the script says: another server answering where one did.
+    pub fn from_now(&self, fragment: &'static str, answers: Vec<Answer>) {
+        if let Ok(mut since) = self.since.lock() {
+            since.insert(0, (fragment, Replies::InTurn(Mutex::new(answers.into()))));
+        }
+    }
+
+    /// What was said to answer `request` since the script was written.
+    fn said_since(&self, request: &Request) -> Option<Answer> {
+        let since = self.since.lock().ok()?;
+        since
+            .iter()
+            .find(|(fragment, _)| request.url.contains(fragment))
+            .map(|(_, replies)| replies.answer())
     }
 
     /// What answers this request; `octets` says whether it carries them.
     fn resolved(&self, request: &Request, octets: bool) -> Resolved<'_> {
         if self.octets_only && !octets {
             return Resolved::Answer(Answer::unreached(ONLY_OCTETS));
+        }
+        if let Some(answer) = self.said_since(request) {
+            return Resolved::Answer(answer);
         }
         Resolved::Answer(match &self.script {
             Script::Always(answer) => answer.clone(),

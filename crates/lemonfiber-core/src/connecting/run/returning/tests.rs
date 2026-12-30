@@ -1,0 +1,147 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::support::Recording;
+use serde_json::json;
+
+use super::super::leaving::resumed;
+use super::super::tests::{
+    agreed, at, handed, holding_ours, kept, machine, ours, serving, told, who, ID,
+};
+use super::super::Candidate;
+use crate::app::targets::connected::recorded;
+use crate::app::{Ctx, Leaving, Owning};
+use crate::error::codes::connect as codes;
+use crate::error::Code;
+use crate::model::ConnectionStanding;
+use crate::ports::process::Output;
+use crate::ports::service::Household as _;
+use crate::stack::compose::Action;
+
+/// Leave the server under the offer that stands.
+async fn left(ctx: &Ctx) -> Result<ConnectionStanding, Code> {
+    let leaving = |agreement| {
+        Owning::Disconnect(Leaving {
+            agreement,
+            ..Leaving::default()
+        })
+    };
+    let offer = told(ctx, &leaving(None)).await?.agreement;
+    told(ctx, &leaving(offer)).await.map(|one| one.standing)
+}
+
+/// Whether the record says that the server lemonfiber runs takes its place again.
+fn returning(ctx: &Ctx) -> bool {
+    matches!(recorded(ctx), Ok(Some(connected)) if connected.returning)
+}
+
+/// A runner under which nothing is started.
+fn refusing() -> Arc<Recording> {
+    let output = |status, stderr: &str| Output {
+        status: Some(status),
+        stdout: String::new(),
+        stderr: stderr.to_owned(),
+    };
+    Arc::new(Recording::answering(Ok(output(0, ""))).but("up", output(1, "no room")))
+}
+
+/// Cut off where the containers were not exchanged, the adapter holds no password, and the
+/// next wiring of the stack hands it over once the server lemonfiber runs answers.
+#[tokio::test(start_paused = true)]
+async fn a_way_back_that_did_not_start_hands_no_password_over_until_it_is_finished() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-unstarted", &http, &crate::test_support::egress::ran());
+    let of_ours = holding_ours(&ctx);
+    assert!(agreed(&ctx).await.is_ok());
+    let mut stuck = ctx.clone();
+    stuck.seams.runner = refusing();
+
+    assert_eq!(left(&stuck).await, Err(codes::NOT_STANDING));
+
+    assert!(returning(&ctx));
+    assert_eq!(handed(&ctx), json!({ "server": ID }));
+    let read = told(&ctx, &Owning::Read).await.map(|one| one.standing);
+    assert_eq!(read, Ok(ConnectionStanding::None));
+
+    http.from_now(at("who"), vec![ours()]);
+    assert!(resumed(&ctx).await.is_ok());
+    assert!(!kept(&ctx));
+    assert_eq!(handed(&ctx), of_ours);
+}
+
+/// While the server that is left still answers, nothing is handed over, and nothing else is
+/// connected in between.
+#[tokio::test(start_paused = true)]
+async fn no_password_is_handed_over_while_the_other_server_answers() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-theirs", &http, &crate::test_support::egress::ran());
+    holding_ours(&ctx);
+    assert!(agreed(&ctx).await.is_ok());
+
+    assert_eq!(left(&ctx).await, Err(codes::NOT_STANDING));
+
+    assert!(returning(&ctx));
+    assert_eq!(handed(&ctx), json!({ "server": ID }));
+    let again = super::super::tests::connecting(None);
+    assert_eq!(told(&ctx, &again).await.err(), Some(codes::NOT_STANDING));
+    assert!(resumed(&ctx.clone().rehearsing()).await.is_ok() && returning(&ctx));
+}
+
+/// What a wiring of the stack that began before hands over is refused, whichever way the
+/// server changed meanwhile, and what it asks of the adapter it reached is not sent.
+#[tokio::test(start_paused = true)]
+async fn an_act_begun_for_one_server_hands_and_asks_nothing_of_the_other() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-stale", &http, &crate::test_support::egress::ran());
+    holding_ours(&ctx);
+    let before = Candidate::here(&ctx)
+        .unwrap_or_else(|why| unreachable!("{}", why.summary))
+        .server;
+    let household = before.identifying(&ctx).await;
+    let password = crate::test_support::a_password();
+    assert!(agreed(&ctx).await.is_ok());
+
+    assert!(before.hand_upstream(&ctx, &password).is_err());
+    assert_eq!(handed(&ctx), json!({ "server": ID }));
+    let sent = http.requests().len();
+    let asked = match &household {
+        Some(household) => household.household().await.map(drop),
+        None => unreachable!("the adapter is reached"),
+    };
+    assert!(matches!(
+        asked,
+        Err(crate::ports::service::Failure::LeftToOperator { .. })
+    ));
+    assert_eq!(http.requests().len(), sent);
+
+    let mut theirs = Candidate::here(&ctx)
+        .unwrap_or_else(|why| unreachable!("{}", why.summary))
+        .server;
+    if let Some(operated) = &mut theirs.served.operated {
+        operated.account = Some("lemonfiber-a1b2c3".to_owned());
+    }
+    http.from_now(at("who"), vec![ours()]);
+    assert!(left(&ctx).await.is_ok());
+    let of_ours = handed(&ctx);
+    assert!(theirs.hand_upstream(&ctx, &password).is_err());
+    assert_eq!(handed(&ctx), of_ours);
+}
+
+/// A password of lemonfiber's own server that is with the adapter all the same, as after a
+/// restore of its files, is taken from it before anything is started.
+#[tokio::test(start_paused = true)]
+async fn nothing_starts_in_front_of_the_other_server_with_a_password_of_this_one() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-restored", &http, &crate::test_support::egress::ran());
+    let of_ours = holding_ours(&ctx);
+    assert!(agreed(&ctx).await.is_ok());
+    let at = crate::test_support::media::key_at(&ctx)
+        .map(|key| key.with_file_name(lemonfiber_contract::adapter::UPSTREAM_FILE))
+        .unwrap_or_default();
+    assert!(std::fs::write(at, of_ours.to_string()).is_ok());
+    assert_eq!(handed(&ctx), of_ours);
+
+    let start = Action::Start(Vec::new());
+    assert!(crate::app::engine::before(&ctx, &start, &[]).is_ok());
+
+    assert_eq!(handed(&ctx), json!({ "server": ID }));
+}

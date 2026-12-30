@@ -1,10 +1,9 @@
 //! Another address for the server that is connected: proved as the first one was, taken only
 //! where that same server answers, and put back where the stack cannot reach it there.
 
-use super::{given, proved, reached, standing, started, Candidate};
-use crate::app::targets::connected::{recorded, Connected, Server};
-use crate::app::{record, Connecting, Ctx};
-use crate::config::paths::CONNECTED;
+use super::{changed, given, proved, reached, standing, standing_now, started, Candidate};
+use crate::app::targets::connected::{Connected, Server};
+use crate::app::{Connecting, Ctx};
 use crate::connecting::address::Address;
 use crate::connecting::refusing;
 use crate::error::{Diagnose as _, Problem};
@@ -15,7 +14,7 @@ use crate::ports::docker::Lifecycle;
 /// Prove the connected server at the address in `asked`, and reach it there from now on
 /// where the operator agreed.
 pub(super) async fn moved(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = recorded(ctx)? else {
+    let Some(connected) = standing_now(ctx)? else {
         return Err(Box::new(refusing::none_connected()));
     };
     let candidate = Candidate::here(ctx)?;
@@ -93,13 +92,11 @@ async fn answers_here(ctx: &Ctx, address: &Address) -> Result<bool, Box<Problem>
 /// Where the server is written down as `connected` says, and nothing else of the record
 /// changed.
 fn placed(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Problem>> {
-    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
-        if let Some(kept) = kept {
-            kept.address.clone_from(&connected.address);
-            kept.household.clone_from(&connected.household);
-            kept.server = connected.server.clone();
-            kept.line = connected.line.clone();
-        }
+    changed(ctx, &mut |kept| {
+        kept.address.clone_from(&connected.address);
+        kept.household.clone_from(&connected.household);
+        kept.server = connected.server.clone();
+        kept.line = connected.line.clone();
     })
 }
 

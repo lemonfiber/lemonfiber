@@ -285,7 +285,7 @@ pub struct Arguments {
     /// authority vouches for it.
     pub certificate: Option<String>,
     /// Whether the operator agrees that the request service starts over, where the offer to
-    /// connect a media server of theirs names one that does.
+    /// connect a media server of theirs, or to disconnect it, names one that does.
     pub agree_start_over: Option<bool>,
     /// The path a media server the operator runs knows the stack's media folder under.
     pub folder_there: Option<String>,

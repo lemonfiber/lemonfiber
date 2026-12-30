@@ -80,6 +80,7 @@ fn owning(action: &str, given: Arguments) -> Result<Command, Refused> {
             remove: given.names,
             forget: given.forget.unwrap_or(false),
             agreement: filled(given.offer),
+            agree_start_over: given.agree_start_over.unwrap_or(false),
         }),
     };
     Ok(Command::Wiring(Linking::Own(asked)))

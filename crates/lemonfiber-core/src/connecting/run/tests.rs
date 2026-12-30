@@ -43,7 +43,7 @@ pub(super) fn who(id: &str, set_up: bool) -> Answer {
 }
 
 /// The server lemonfiber runs, as its adapter answers until another stands in its place.
-fn ours() -> Answer {
+pub(super) fn ours() -> Answer {
     who("the-stacks-own", true)
 }
 
@@ -145,9 +145,11 @@ fn giving_up(agreement: Option<&str>) -> Owning {
     })
 }
 
-/// Leave a server that never let lemonfiber in, agreeing to the offer.
-async fn given_up(ctx: &Ctx) -> Result<ConnectionReport, Code> {
+/// Leave a server that never let lemonfiber in, agreeing to the offer, the one lemonfiber runs
+/// answering over `http` once it stands again.
+async fn given_up(ctx: &Ctx, http: &Fake) -> Result<ConnectionReport, Code> {
     let name = told(ctx, &giving_up(None)).await?.agreement;
+    http.from_now(at("who"), vec![ours()]);
     told(ctx, &giving_up(name.as_deref())).await
 }
 
@@ -280,7 +282,7 @@ async fn a_yes_puts_the_server_in_place_under_the_mark_that_was_read_and_asks_fo
 }
 
 /// What the server's adapter reads as its upstream's credential.
-fn handed(ctx: &Ctx) -> serde_json::Value {
+pub(super) fn handed(ctx: &Ctx) -> serde_json::Value {
     media::key_at(ctx)
         .map(|key| key.with_file_name(lemonfiber_contract::adapter::UPSTREAM_FILE))
         .and_then(|at| std::fs::read(at).ok())
@@ -288,25 +290,32 @@ fn handed(ctx: &Ctx) -> serde_json::Value {
         .unwrap_or_default()
 }
 
+/// The password of lemonfiber's own server kept for it here and handed to its adapter: what
+/// that adapter then holds.
+pub(super) fn holding_ours(ctx: &Ctx) -> serde_json::Value {
+    let password = crate::test_support::a_password();
+    let recorded = crate::app::targets::record_secret(
+        ctx,
+        crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
+        &password,
+        crate::seed::OPERATION,
+    );
+    assert!(recorded.is_ok());
+    let candidate = super::Candidate::here(ctx).ok();
+    assert!(candidate.is_some_and(|one| one.server.hand_upstream(ctx, &password).is_ok()));
+    json!({ "username": "admin", "password": password })
+}
+
 /// The password of lemonfiber's own server is taken from the adapter before another server
-/// stands behind it, and is back once that one is left.
+/// stands behind it, is not back while the containers are exchanged, and is once that one is
+/// left and its own answers.
 #[tokio::test(start_paused = true)]
 async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
     let http = serving(who(ID, true), &[]);
     let held = Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = crate::test_support::egress::ran();
     let ctx = machine("withheld", &http, &runner);
-    let ours = crate::test_support::a_password();
-    assert!(crate::app::targets::record_secret(
-        &ctx,
-        crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
-        &ours,
-        crate::seed::OPERATION,
-    )
-    .is_ok());
-    let of_ours = json!({ "username": "admin", "password": ours });
-    let candidate = super::Candidate::here(&ctx).ok();
-    assert!(candidate.is_some_and(|one| one.server.hand_upstream(&ctx, &ours).is_ok()));
+    let of_ours = holding_ours(&ctx);
     assert_eq!(handed(&ctx), of_ours, "the adapter holds it before");
     let looked = ctx.clone();
     let seen = Arc::clone(&held);
@@ -324,11 +333,12 @@ async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
     ctx.seams.runner = Arc::new(looking);
 
     assert!(agreed(&ctx).await.is_ok());
-    assert!(given_up(&ctx).await.is_ok());
+    assert!(given_up(&ctx, &http).await.is_ok());
 
     let seen = held.lock().map(|seen| seen.clone()).unwrap_or_default();
-    assert_eq!(seen.first(), Some(&json!({ "server": ID })));
-    assert_eq!(seen.last(), Some(&of_ours));
+    assert!(seen.len() >= 2, "{seen:?}");
+    assert!(seen.iter().all(|one| *one == json!({ "server": ID })));
+    assert_eq!(handed(&ctx), of_ours);
 }
 
 /// Nothing signs in there while lemonfiber has no account there, whatever password it holds.
@@ -354,7 +364,12 @@ async fn a_server_that_is_another_or_was_never_set_up_is_left_and_nothing_is_kep
         ("unset", who(ID, false), codes::OWN_SERVER_NOT_SET_UP),
         ("silent", Answer::unreached("refused"), codes::FILLER_SILENT),
     ] {
-        let http = serving(answer, &[]);
+        let asks = usize::try_from(crate::patience::RESTART.asks).unwrap_or_default();
+        let times = if tag == "silent" { asks } else { 1 };
+        let http = serving(answer.clone(), &[]);
+        let turns = [ours(), ours()].into_iter();
+        let turns = turns.chain(std::iter::repeat_n(answer, times));
+        http.from_now(at("who"), turns.chain([ours()]).collect());
         let runner = crate::test_support::egress::ran();
         let ctx = machine(tag, &http, &runner);
 
@@ -490,7 +505,7 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     );
     assert!(kept(&ctx) && runner.seen().len() == before);
 
-    let report = given_up(&ctx).await;
+    let report = given_up(&ctx, &http).await;
 
     assert_eq!(report.map(|one| one.standing), Ok(ConnectionStanding::None));
     assert!(!kept(&ctx));

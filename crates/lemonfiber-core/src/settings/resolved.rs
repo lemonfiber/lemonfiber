@@ -65,7 +65,10 @@ impl Resolved {
             entering: None,
             machine: crate::app::project::machine_name(ctx),
             environment: ctx.environment,
-            connected: crate::app::targets::connected::recorded(ctx).ok().flatten(),
+            connected: crate::app::targets::connected::recorded(ctx)
+                .ok()
+                .flatten()
+                .filter(|connected| !connected.returning),
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
             fillers: manifest.map(|manifest| {

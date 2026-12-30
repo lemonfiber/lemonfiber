@@ -1,12 +1,11 @@
 //! Being let in to a server that was put in place: by the code its owner approves there or by
 //! one sign-in of theirs, which makes the one account lemonfiber has there, its password
-//! kept before it is used.
+//! kept and its name written down before it is asked for.
 
-use super::{coded, named, read, same, standing, Candidate, DOING};
-use crate::app::targets::connected::{recorded, Account, Connected};
+use super::{changed, coded, named, read, same, standing, standing_now, Candidate, DOING};
+use crate::app::targets::connected::{begin, settle, Account, Connected};
 use crate::app::targets::{self, MediaServer};
-use crate::app::{record, Ctx, SigningIn};
-use crate::config::paths::CONNECTED;
+use crate::app::{Ctx, SigningIn};
 use crate::connecting::refusing;
 use crate::error::{Diagnose, Problem};
 use crate::model::{ConnectionReport, ConnectionStanding};
@@ -21,7 +20,7 @@ pub(super) async fn let_in(
     ctx: &Ctx,
     signing_in: Option<&SigningIn>,
 ) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = recorded(ctx)? else {
+    let Some(connected) = standing_now(ctx)? else {
         return Err(Box::new(refusing::none_connected()));
     };
     let waiting = standing(&connected);
@@ -42,10 +41,18 @@ pub(super) async fn let_in(
             name: named(&connected.mark, nth),
             password: password.clone(),
         };
+        changed(ctx, &mut |connected| {
+            begin(&mut connected.letting_in, &account.name)
+        })?;
         let let_in = adapter
             .let_in(&by, &account)
             .await
             .map_err(|failure| candidate.silent(&failure))?;
+        if !matches!(let_in, LetIn::Made { .. }) {
+            changed(ctx, &mut |connected| {
+                settle(&mut connected.letting_in, &account.name)
+            })?;
+        }
         came = (let_in, account.name);
         if came.0 != (LetIn::NameTaken {}) {
             break;
@@ -94,11 +101,10 @@ async fn made(
     account: Account,
     password: &str,
 ) -> Result<ConnectionReport, Box<Problem>> {
-    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
-        if let Some(connected) = kept {
-            connected.account = Some(account.clone());
-            connected.code = None;
-        }
+    changed(ctx, &mut |connected| {
+        connected.letting_in.retain(|name| *name != account.name);
+        connected.account = Some(account.clone());
+        connected.code = None;
     })?;
     let candidate = Candidate::here(ctx)?;
     candidate

@@ -56,6 +56,7 @@ use crate::router::Serving;
 use crate::routing::{Serves, Taking};
 use coded::CODE;
 
+pub(crate) use caller::speaking;
 pub use caller::{Caller, Keyed, Knocking};
 
 /// Where a password is exchanged for a session.

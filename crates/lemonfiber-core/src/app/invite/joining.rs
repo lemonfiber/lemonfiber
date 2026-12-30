@@ -6,6 +6,7 @@
 
 use lemonfiber_sidecar::TokenHash;
 
+use crate::app::targets::connected::there_before;
 use crate::app::Ctx;
 use crate::companion::Material;
 use crate::error::Problem;
@@ -29,8 +30,15 @@ pub(super) struct Joining {
 /// The join link for `member`, offered with `standing`, or why there is none.
 ///
 /// A claim token is minted and its hash recorded on the offer for every standing but
-/// `joined`, which has nothing to claim and is handed a link that only adds the house.
+/// `joined`, which has nothing to claim and is handed a link that only adds the house. Somebody
+/// whose account was on a connected server before lemonfiber is handed none at all.
 pub(super) async fn joining(ctx: &Ctx, member: &Member, standing: InvitationStanding) -> Joining {
+    if there_before(ctx, &member.id) {
+        return Joining {
+            join: None,
+            unjoinable: Some(THERE_BEFORE.to_owned()),
+        };
+    }
     let material = match crate::companion::paired(ctx).await {
         Ok(pairing) => pairing.material,
         Err(problem) => return unjoinable(&problem),
@@ -97,6 +105,11 @@ fn unjoinable(problem: &Problem) -> Joining {
         )),
     }
 }
+
+/// Said of somebody whose account lemonfiber did not make.
+const THERE_BEFORE: &str = "They had this account on that media server before lemonfiber, so \
+                            nothing about it was changed. They sign in with the password they \
+                            have there.";
 
 /// Said where the claim token could not be minted or recorded.
 const UNREADIED: &str = "The app cannot be handed this invitation, because its claim could \

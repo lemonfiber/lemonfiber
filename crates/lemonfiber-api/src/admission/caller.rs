@@ -4,6 +4,7 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::response::Response;
 use lemonfiber_core::app::admitting::{Caller as Admitted, Calling};
+use lemonfiber_core::app::Ctx;
 use lemonfiber_core::keys::Scope;
 
 use crate::refusal::Refusal;
@@ -77,6 +78,18 @@ impl Caller {
             Self::Machine | Self::Operator => None,
         }
     }
+}
+
+/// `ctx` as this caller's own run: spoken by the household member they are, where they carry
+/// a session that member signed in to. A key for a member was handed to a program, by the
+/// operator too, so it speaks as nobody.
+#[must_use]
+pub(crate) fn speaking(ctx: &Ctx, caller: &Caller) -> Ctx {
+    let member = match caller {
+        Caller::Member(id) => Some(id.clone()),
+        Caller::Machine | Caller::Operator | Caller::Key(_) => None,
+    };
+    ctx.clone().spoken_by(member)
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for Caller {

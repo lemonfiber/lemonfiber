@@ -8,7 +8,7 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::client::Call;
 use serde::Deserialize;
 
-use super::{posted, Account, Connected, Ledger};
+use super::{begin, posted, settle, Account, Connected, Ledger};
 use crate::ports::service::Member;
 
 /// Said of an account lemonfiber did not write down as one it made.
@@ -19,24 +19,31 @@ pub(super) const THERE_BEFORE: &str =
 pub(super) const NO_ADMINISTRATOR: &str =
     "lemonfiber makes nobody an administrator of a media server it does not run";
 
+/// Said of a session on an account lemonfiber did not write down as one it made.
+pub(super) const ONLY_THEM: &str =
+    "this person had an account on that media server before lemonfiber, so only they can use it, \
+     signed in with their own password";
+
 /// Which account an act is on, as every act on one names it.
 #[derive(Deserialize)]
-struct On {
-    id: String,
+pub(super) struct On {
+    pub(super) id: String,
 }
 
-impl Ledger {
+/// Whose account an act is done as, as every such act names it.
+#[derive(Deserialize)]
+pub(super) struct Them {
+    pub(super) member: String,
+}
+
+impl Ledger<'_> {
     /// Whether an act on a person's account may be asked: one that makes an account, and one
     /// on an account lemonfiber made.
     pub(super) fn asking_of_a_person(&self, call: Call<'_>) -> Result<(), String> {
         match call.operation {
             "invite" => {
                 let asked: source::invite::Asked = posted(call.asked)?;
-                self.change(&|connected| {
-                    if !connected.inviting.contains(&asked.name) {
-                        connected.inviting.push(asked.name.clone());
-                    }
-                })
+                self.change(&|connected| begin(&mut connected.inviting, &asked.name))
             }
             "claim" => {
                 let asked: source::claim::Asked = posted(call.asked)?;
@@ -77,6 +84,12 @@ impl Ledger {
             }
             _ => Ok(()),
         }
+    }
+
+    /// Forget that somebody was invited, the ask never having reached the server.
+    pub(super) fn uninvited(&self, call: Call<'_>) -> Result<(), String> {
+        let asked: source::invite::Asked = posted(call.asked)?;
+        self.change(&|connected| settle(&mut connected.inviting, &asked.name))
     }
 
     /// Whether `which` is an account lemonfiber made for somebody there.
