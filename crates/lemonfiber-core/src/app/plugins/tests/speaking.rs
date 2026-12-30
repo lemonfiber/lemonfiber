@@ -526,7 +526,11 @@ async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_ru
     assert_eq!(held, ["komga", "komga-adapter"]);
     let wanted = crate::model::Wanted::Secret {
         secret: "komga:claim-code".to_owned(),
-        shown: Some("The code the account shows".to_owned()),
+        shown: Some(
+            "The code the account shows. Where the part turns out to be held already, any code \
+             entered starts it and settles that"
+                .to_owned(),
+        ),
     };
     assert!(
         waiting.iter().all(|one| one.wants == [wanted.clone()]),
@@ -537,6 +541,34 @@ async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_ru
     assert!(http.requests().is_empty(), "nothing was asked");
     let written = document(&ctx);
     assert!(written.contains(crate::project::WAITING), "{written}");
+}
+
+/// At a keyboard the install asks for the code once the image is here, and a part whose code was
+/// given waits no longer.
+#[tokio::test]
+async fn an_install_of_a_part_claimed_with_a_code_asks_for_it_at_a_keyboard() {
+    for (name, typed, waits) in [("coded-given", "4321", false), ("coded-blank", "", true)] {
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let typing = crate::test_support::Typing::answering(typed);
+        let ctx = proving(name, runner.clone(), Fake::silent()).with_asking(typing.clone());
+
+        let installed = installing(&ctx, &source(name, &coded())).await;
+
+        let install = report(installed).and_then(|installs| installs.install);
+        assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
+        assert_eq!(
+            install.map(|one| !one.waiting.is_empty()),
+            Some(waits),
+            "{name}"
+        );
+        assert!(runner.ran("pull"), "{name}: {:?}", runner.seen());
+        let asked = typing.asked();
+        assert!(
+            matches!(asked.as_slice(), [(question, true)]
+                if question.contains("The code the account shows (komga:claim-code)")),
+            "{name}: {asked:?}"
+        );
+    }
 }
 
 #[tokio::test]

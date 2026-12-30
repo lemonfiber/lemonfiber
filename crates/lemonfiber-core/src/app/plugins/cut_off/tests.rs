@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
-use super::{lock_of, running, said, stopped};
+use super::{lock_of, noted, opened, running, said, stopped};
 use crate::app::plugins::tests::proving;
 use crate::app::{Ctx, ALREADY_WORKING};
 use crate::error::codes::life::UNCLAIMED_RUNNING;
@@ -59,7 +59,7 @@ async fn an_install_cut_off_is_stopped_and_said_with_what_installs_it_again() {
     assert!(
         matches!(
             said.first().map(|one| (one.connection.as_str(), &one.state)),
-            Some(("reads kept stopped", State::Skipped { reason }))
+            Some(("reads kept stopped", State::LeftOff { reason }))
                 if reason.contains("lemonfiber plugin install reads")
         ),
         "{said:?}"
@@ -177,4 +177,26 @@ fn the_command_names_the_source_it_was_installed_from() {
     assert_eq!(super::command(&one), "lemonfiber plugin install ./reads");
     one.signed = "a key".to_owned();
     assert_eq!(super::command(&one), "lemonfiber plugin install reads");
+}
+
+/// **Where the filesystem keeps no lock, what an install left is refused**, and never taken for
+/// dead; installing it again on one that keeps them settles it.
+#[tokio::test]
+async fn an_install_on_a_filesystem_that_keeps_no_lock_is_never_taken_for_dead() {
+    let runner = recording();
+    let ctx = cut_off("cut-off-unlocked", runner.clone(), &kept());
+    let at = lock_of(&ctx, PLUGIN).unwrap_or_default();
+    let unkept = opened(&at).and_then(|file| noted(&file, false));
+    assert!(unkept.is_ok(), "{unkept:?}");
+
+    let refusal = stopped(&ctx).await.err();
+
+    assert_eq!(refusal.as_ref().map(|one| one.code), Some(UNRECORDED));
+    assert!(refusal
+        .and_then(|one| one.detail)
+        .is_some_and(|why| why.contains("keeps no lock")));
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+
+    drop(running(&ctx, PLUGIN).await);
+    assert!(stopped(&ctx).await.is_ok_and(|said| said.len() == 1));
 }

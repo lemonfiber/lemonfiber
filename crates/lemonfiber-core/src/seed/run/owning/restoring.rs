@@ -3,8 +3,9 @@
 use std::path::PathBuf;
 
 use super::carrying::resting_on;
-use super::recording::UNDER;
+use super::recording::{record_unknown, ELSEWHERE};
 use super::{Ctx, FIELD};
+use crate::instant::Instant;
 use crate::plugin::Installed;
 
 /// Each service whose state a restore of the one service `restored` puts back: that
@@ -30,11 +31,12 @@ pub(crate) enum Unforgotten {
     Unwritten(crate::config::store::Failure),
 }
 
-/// A forgetting of who holds each of `services`, or every service lemonfiber records as
-/// its own where `services` is none, in the baseline kept at `path`.
+/// A forgetting at `at` of who holds each of `services`, or every service the baseline kept at
+/// `path` says that of where `services` is none, each then to be asked again.
 pub(crate) struct Forgetting {
     path: PathBuf,
     services: Option<Vec<String>>,
+    at: Instant,
 }
 
 /// The baseline text a forgetting wrote over, and where.
@@ -56,9 +58,8 @@ impl Replaced {
 }
 
 impl Forgetting {
-    /// Forget, in the baseline as it is kept now, that lemonfiber holds each service this
-    /// names, writing it only where that changes it, and say what it wrote over where it
-    /// did.
+    /// Forget, in the baseline as it is kept now, who holds each service this names, writing it
+    /// only where that changes it, and say what it wrote over where it did.
     ///
     /// # Errors
     ///
@@ -69,15 +70,17 @@ impl Forgetting {
             (super::super::Loaded::Formed(baseline), Some(text)) => (baseline, text),
             _ => return Err(Unforgotten::Unread),
         };
-        let services = self.services.unwrap_or_else(|| baseline.recording(FIELD));
-        let mut changed = false;
+        let mut services: Vec<String> = [FIELD, ELSEWHERE]
+            .iter()
+            .flat_map(|field| baseline.recording(field))
+            .filter(|one| self.services.as_ref().is_none_or(|all| all.contains(one)))
+            .collect();
+        services.sort_unstable();
+        services.dedup();
         for service in &services {
-            for field in [FIELD, UNDER] {
-                changed |= baseline.expected(service, field).is_some();
-                baseline.forget(service, field);
-            }
+            record_unknown(&mut baseline, service, self.at);
         }
-        if !changed {
+        if services.is_empty() {
             return Ok(None);
         }
         let contents = serde_json::to_string(&baseline).unwrap_or_default();
@@ -105,7 +108,13 @@ pub(crate) fn unrestoring(
     if matches!(super::super::load_baseline(ctx), super::super::Loaded::Lost) {
         return Err(Unforgotten::Unread);
     }
-    Ok(super::super::baseline::baseline_path(ctx).map(|path| Forgetting { path, services }))
+    Ok(
+        super::super::baseline::baseline_path(ctx).map(|path| Forgetting {
+            path,
+            services,
+            at: ctx.stamp(),
+        }),
+    )
 }
 
 #[cfg(test)]

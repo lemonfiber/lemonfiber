@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::container::{Fields, Mount, Rehearsal, UserMode, Value};
 
-use super::recording::{ours, record_ours, unstamped};
+use super::recording::{ours, record_ours, record_unknown, unstamped};
 use super::{Ctx, FIELD};
 use crate::plugin::{Installed, Placed, Proving, Verdict};
 
@@ -274,7 +274,7 @@ pub(crate) fn read_open(would: &Installed, proofs: &[Proving]) -> Vec<String> {
 /// who holds each service of either, where it is not a rehearsal and the baseline reads:
 /// one recorded lemonfiber's under `was`'s install, or under none, is recorded so under
 /// `would`'s where `would` brings it [`unchanged`] and its update did not read it open, as
-/// each of `opened` was; any other recorded so under none is forgotten.
+/// each of `opened` was; any other recorded so under none is to be asked again.
 pub(crate) fn carried(ctx: &Ctx, (was, would): (&Installed, &Installed), opened: &[String]) {
     if ctx.dry_run {
         return;
@@ -300,7 +300,7 @@ pub(crate) fn carried(ctx: &Ctx, (was, would): (&Installed, &Installed), opened:
         if unchanged(was, would, id) && !opened.iter().any(|one| one == id) {
             record_ours(&mut baseline, (id, would.installed_at), at);
         } else if unstamped(&baseline, id) {
-            baseline.forget(id, FIELD);
+            record_unknown(&mut baseline, id, at);
         }
     }
     super::super::save_baseline(ctx, &baseline);

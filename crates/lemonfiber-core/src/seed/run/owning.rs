@@ -52,11 +52,11 @@ pub(crate) use opening::{
     unopened_here, unopened_now, unpublished,
 };
 pub(crate) use recording::{
-    carried_back, claimed_under, forgotten, held_by_somebody, ours, unvouched,
+    carried_back, claimed_under, forgotten, may_be_held, ours, to_ask, unvouched,
 };
 use recording::{claimed_now, record_elsewhere, record_not_ours, record_ours};
 #[cfg(test)]
-pub(crate) use recording::{ELSEWHERE, UNDER};
+pub(crate) use recording::{ELSEWHERE, UNDER, UNKNOWN};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};

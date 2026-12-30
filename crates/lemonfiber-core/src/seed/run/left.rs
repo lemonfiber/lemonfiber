@@ -55,7 +55,7 @@ pub(super) async fn seed_keys_left(
                 ours: Some("none".to_owned()),
             },
             Some((client, keys)) => minted::revoking(client.as_ref(), &keys).await,
-            None if moved => unasked(other, &names.join(" or ")),
+            None if moved => unasked(ctx, other, &names.join(" or ")).await,
             None => continue,
         };
         wirings.push(Wiring::settled(
@@ -81,14 +81,17 @@ async fn filed(
     Some((client, keys))
 }
 
-/// What is said of `server`, which cannot be asked for the keys filed as `names`.
-fn unasked(server: &MediaServer, names: &str) -> State {
-    State::Skipped {
-        reason: format!(
-            "{name} cannot be asked now, so any key filed there as {names} opens it again once \
-             it runs. The first seed that can ask it revokes them, or delete them in {name} \
-             itself, under its API keys",
-            name = server.name(),
-        ),
+/// What is said of `server`, which cannot be asked for the keys filed as `names`: left off where
+/// the engine says it does not run, since no seed changes that, and skipped otherwise.
+async fn unasked(ctx: &Ctx, server: &MediaServer, names: &str) -> State {
+    let reason = format!(
+        "{name} cannot be asked now, so any key filed there as {names} opens it again once it \
+         runs. The first seed that can ask it revokes them, or delete them in {name} itself, \
+         under its API keys",
+        name = server.name(),
+    );
+    match crate::app::engine::Containers::listed(ctx).await {
+        Ok(now) if !now.live(server.id()) => State::LeftOff { reason },
+        _ => State::Skipped { reason },
     }
 }

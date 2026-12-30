@@ -20,6 +20,27 @@ pub(crate) const ELSEWHERE: &str = "held-elsewhere";
 /// What [`ELSEWHERE`] records of such a part.
 const SOMEBODY_ELSE: &str = "somebody-else";
 
+/// The field of the baseline that records that a part was held, and that who holds it now is to
+/// be asked again: its state or its version was put in place of what that was recorded of.
+pub(crate) const UNKNOWN: &str = "holder-unknown";
+
+/// What [`UNKNOWN`] records of such a part.
+const TO_ASK: &str = "to-ask";
+
+/// Forget who holds the part `id`, and record at `at` that it is to be asked again.
+pub(super) fn record_unknown(baseline: &mut Baseline, id: &str, at: Instant) {
+    for field in [FIELD, UNDER, ELSEWHERE] {
+        baseline.forget(id, field);
+    }
+    baseline.record(id, UNKNOWN, TO_ASK, at);
+}
+
+/// Whether who holds the part `id` is to be asked again.
+pub(crate) fn to_ask(ctx: &Ctx, id: &str) -> bool {
+    let (baseline, _) = super::super::load_baseline(ctx).starting();
+    baseline.expected(id, UNKNOWN).is_some()
+}
+
 /// The install made at `installed_at`, as the baseline records it.
 fn stamp(installed_at: Option<Instant>) -> Option<String> {
     installed_at.map(|at| at.seconds().to_string())
@@ -54,6 +75,7 @@ pub(crate) fn record_ours(
     at: Instant,
 ) {
     baseline.record(id, FIELD, OURS, at);
+    baseline.forget(id, UNKNOWN);
     match stamp(installed_at) {
         Some(under) => baseline.record(id, UNDER, &under, at),
         None => baseline.forget(id, UNDER),
@@ -65,19 +87,24 @@ pub(crate) fn record_not_ours(baseline: &mut Baseline, id: &str, at: Instant) {
     baseline.record(id, FIELD, NOT_OURS, at);
 }
 
-/// Whether each part is recorded as held, by lemonfiber under whichever install or by
-/// somebody else; each is where the baseline does not read, since nothing then says that a part
-/// that ran is not held.
-pub(crate) fn held_by_somebody(ctx: &Ctx) -> impl Fn(&str) -> bool {
+/// Whether each part may be held: recorded so, by lemonfiber under whichever install or by
+/// somebody else, or to be asked again; each may where the baseline does not read, since nothing
+/// then says that a part that ran is not held.
+pub(crate) fn may_be_held(ctx: &Ctx) -> impl Fn(&str) -> bool {
     let (baseline, unread) = super::super::load_baseline(ctx).starting();
-    move |id| unread || recorded_ours(&baseline, id) || baseline.expected(id, ELSEWHERE).is_some()
+    move |id| {
+        let recorded = |field| baseline.expected(id, field).is_some();
+        unread || recorded_ours(&baseline, id) || recorded(ELSEWHERE) || recorded(UNKNOWN)
+    }
 }
 
 /// Whether `baseline` was changed at `at` by recording whether somebody else holds the part
-/// `id`.
+/// `id`, which has just said for certain who does.
 pub(super) fn record_elsewhere(baseline: &mut Baseline, id: &str, held: bool, at: Instant) -> bool {
+    let unknown = baseline.expected(id, UNKNOWN).is_some();
+    baseline.forget(id, UNKNOWN);
     if baseline.expected(id, ELSEWHERE).is_some() == held {
-        return false;
+        return unknown;
     }
     if held {
         baseline.record(id, ELSEWHERE, SOMEBODY_ELSE, at);
@@ -142,7 +169,7 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
     }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
     let held = |baseline: &Baseline, id: &str| {
-        [FIELD, UNDER, ELSEWHERE]
+        [FIELD, UNDER, ELSEWHERE, UNKNOWN]
             .iter()
             .any(|field| baseline.expected(id, field).is_some())
     };
@@ -156,7 +183,7 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
         return Ok(());
     }
     for id in services {
-        for field in [FIELD, UNDER, ELSEWHERE] {
+        for field in [FIELD, UNDER, ELSEWHERE, UNKNOWN] {
             baseline.forget(id, field);
         }
     }
@@ -207,7 +234,7 @@ pub(crate) fn claimed_under(ctx: &Ctx, installed: &Installed) -> Vec<String> {
 /// its services and those of the version it replaced, `was`, where it is not a rehearsal
 /// and the baseline reads: each of `claimed`, recorded lemonfiber's under `was`'s install
 /// before the update, that is still recorded lemonfiber's is so again under that install,
-/// and every other record that lemonfiber holds one of them is forgotten. A record that
+/// and every other recorded so is to be asked again. A record that
 /// one is not lemonfiber's is kept.
 pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), claimed: &[String]) {
     if ctx.dry_run {
@@ -234,8 +261,7 @@ pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), cl
         if claimed.iter().any(|one| one == id) {
             record_ours(&mut baseline, (id, was.installed_at), at);
         } else {
-            baseline.forget(id, FIELD);
-            baseline.forget(id, UNDER);
+            record_unknown(&mut baseline, id, at);
         }
     }
     super::super::save_baseline(ctx, &baseline);

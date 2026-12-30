@@ -136,22 +136,50 @@ pub(crate) fn holdable(
     .collect()
 }
 
-/// Each service of what is installed that waits for the code its part is claimed with; none
-/// where what is installed cannot be read.
-pub(crate) fn uncoded(ctx: &Ctx) -> Vec<String> {
+/// One code a part of what is installed waits for.
+pub(crate) struct Awaited {
+    /// The plugin the part is one of.
+    pub(crate) installed: Installed,
+    /// The code, by its name in the secret store.
+    pub(crate) setting: String,
+    /// Where it is shown.
+    pub(crate) why: String,
+    /// Each service that waits for it.
+    pub(crate) services: Vec<String>,
+}
+
+/// Each code a part of what is installed waits for; none where what is installed cannot be
+/// read.
+pub(crate) fn awaited(ctx: &Ctx) -> Vec<Awaited> {
     let register = crate::app::plugins::read_or_empty(ctx);
     let codes = Codes::of(ctx, register.installed());
-    let awaited = |one: &Installed, placed: &crate::plugin::Placed| {
-        one.codes(placed)
-            .iter()
-            .any(|code| !codes.held(&super::named(&one.plugin, code), || true))
-    };
-    register
-        .installed()
-        .iter()
-        .flat_map(|one| one.services.iter().map(move |placed| (one, placed)))
-        .filter(|(one, placed)| awaited(one, placed))
-        .map(|(_, placed)| placed.service.clone())
+    let mut awaited = Vec::new();
+    for one in register.installed() {
+        for secret in &one.declared.secrets {
+            let setting = super::named(&one.plugin, &secret.id);
+            if codes.held(&setting, || true) {
+                continue;
+            }
+            let services = one.services.iter();
+            awaited.push(Awaited {
+                installed: one.clone(),
+                setting,
+                why: secret.why.clone(),
+                services: services
+                    .filter(|placed| one.codes(placed).contains(&secret.id))
+                    .map(|placed| placed.service.clone())
+                    .collect(),
+            });
+        }
+    }
+    awaited
+}
+
+/// Each service of what is installed that waits for the code its part is claimed with.
+pub(crate) fn uncoded(ctx: &Ctx) -> Vec<String> {
+    awaited(ctx)
+        .into_iter()
+        .flat_map(|one| one.services)
         .collect()
 }
 

@@ -118,7 +118,7 @@ pub(crate) use surveyed::{beside_waiting, read_beside};
 mod colliding;
 mod forming;
 mod twice;
-mod uncoded;
+pub(crate) mod uncoded;
 mod updating;
 pub(crate) mod writing;
 

@@ -523,7 +523,15 @@ pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> (Strin
         .map(|one| format!(", which failed: {}", one.because))
         .collect::<Vec<_>>()
         .concat();
-    (format!("{why}, so lemonfiber stops it again{failed}"), left)
+    let next = if owning::to_ask(ctx, part) {
+        "; it was held before, so the next start of a form that holds it asks again"
+    } else {
+        ""
+    };
+    (
+        format!("{why}, so lemonfiber stops it again{failed}{next}"),
+        left,
+    )
 }
 
 /// `parts` stopped, with each service declared `with` one of them: every service the stop

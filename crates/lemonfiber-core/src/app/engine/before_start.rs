@@ -8,15 +8,18 @@ use super::{installing, readied, starts, unheld, Readied};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::LifecycleReport;
+use crate::settings::run::Awaited;
 use crate::stack::compose::Action;
 
-/// Each install that was cut off stopped, then what `action` installs before it starts, answering `offer` with each of `approved`, or the
-/// report it ends with where nothing answers what it offers to install.
+/// Each install that was cut off stopped, then what `action` installs before it starts,
+/// answering `offer` with each of `approved`, or the report it ends with where nothing answers
+/// what it offers to install.
 ///
 /// # Errors
 ///
-/// Where an install that was cut off could not be told or stopped, the engine cannot hold a fence the start or an install needs, or an install was
-/// answered for another offer or did not hold.
+/// Where an install that was cut off could not be told or stopped, the engine cannot hold a
+/// fence the start or an install needs, or an install was answered for another offer or did not
+/// hold.
 pub(super) async fn installed(
     ctx: &Ctx,
     forms: &[String],
@@ -51,5 +54,32 @@ pub(super) async fn installed(
     if installed.services.is_empty() {
         unheld::refused(ctx, forms, action, &[]).await?;
     }
+    coded(ctx, forms, action, &mut installed).await;
     Ok(ControlFlow::Continue(installed))
+}
+
+/// Each code a part that `action` over `forms` holds waits for asked of the operator, but those
+/// of what `installed` holds, whose install asked them; each that could not be entered said with
+/// what the installs left.
+pub(super) async fn coded(ctx: &Ctx, forms: &[String], action: &Action, installed: &mut Brought) {
+    let services = &installed.services;
+    let among = |one: &Awaited| {
+        let held = match action {
+            Action::Start(named) if !named.is_empty() => {
+                one.services.iter().any(|service| named.contains(service))
+            }
+            _ => {
+                let joins = &one.installed.forms;
+                forms.is_empty()
+                    || joins.is_empty()
+                    || joins.iter().any(|form| forms.contains(form))
+            }
+        };
+        held && !one
+            .services
+            .iter()
+            .any(|service| services.contains(service))
+    };
+    let unsettled = Box::pin(crate::app::plugins::uncoded::asked(ctx, &among)).await;
+    installed.unsettled.extend(unsettled);
 }

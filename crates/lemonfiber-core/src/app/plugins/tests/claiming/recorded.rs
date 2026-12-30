@@ -578,3 +578,83 @@ async fn a_part_an_install_read_open_for_want_of_its_code_is_stopped_and_said() 
         Some("lemonfiber settings secret komga:claim-code")
     );
 }
+
+/// **Where the record of who holds what cannot be read, a coded part nobody owns is never
+/// opened**: nothing waits then, so a start may run it, but it is closed as every part nothing is
+/// recorded of, and that start stops it, whether its adapter says that nobody owns it or says
+/// nothing.
+#[tokio::test(start_paused = true)]
+async fn a_part_that_runs_on_a_record_nobody_can_read_stays_closed_and_is_stopped() {
+    for (name, owner) in [
+        ("claim-unread-open", "open"),
+        ("claim-unread-silent", "500"),
+    ] {
+        let (ctx, runner) = running_uncoded(name, owner).await;
+        assert!(std::fs::write(baseline_of(&ctx), "{").is_ok());
+        assert!(crate::settings::run::uncoded(&ctx).is_empty(), "{name}");
+        let register = crate::app::plugins::read_or_empty(&ctx);
+        let kept_off = |ctx: &crate::app::Ctx| {
+            let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
+            crate::seed::run::owning::kept_off(
+                &crate::test_support::egress::fillers(ctx, register.installed()),
+                register.installed(),
+                &baseline,
+            )
+        };
+        assert!(kept_off(&ctx).contains("komga"), "{name}");
+
+        let before = crate::app::engine::Containers::default();
+        let first = crate::app::engine::first::started(&ctx, &before, &["komga".to_owned()]).await;
+
+        assert!(runner.ran("stop"), "{name}: {first:?}");
+        assert!(!first.unclaimed.is_empty(), "{name}: {first:?}");
+        assert!(
+            first
+                .opened
+                .iter()
+                .all(|one| !one.connection.ends_with("open to the household")),
+            "{name}: {first:?}"
+        );
+        assert!(kept_off(&ctx).contains("komga"), "{name}");
+    }
+}
+
+/// **A part that was held and is to be asked again runs closed and is asked**: opened where it is
+/// lemonfiber's, left as it is where it is somebody else's, stopped and waiting for its code from
+/// then on where it is nobody's, and stopped and asked again by the next start where nothing
+/// answers.
+#[tokio::test(start_paused = true)]
+async fn a_part_to_be_asked_again_is_judged_by_the_start_that_runs_it() {
+    use crate::seed::run::owning::{to_ask, ELSEWHERE, UNKNOWN};
+    for (name, owner, stops, waits, again) in [
+        ("claim-asked-ours", "ours", false, false, false),
+        ("claim-asked-theirs", "theirs", false, false, false),
+        ("claim-asked-open", "open", true, true, false),
+        ("claim-asked-silent", "500", true, false, true),
+    ] {
+        let (ctx, runner) = running_uncoded(name, owner).await;
+        let mut baseline = crate::baseline::Baseline::new();
+        baseline.record("komga", UNKNOWN, "to-ask", ctx.stamp());
+        crate::seed::run::save_baseline(&ctx, &baseline);
+        assert!(crate::settings::run::uncoded(&ctx).is_empty(), "{name}");
+
+        let before = crate::app::engine::Containers::default();
+        let named = ["komga".to_owned(), "komga-adapter".to_owned()];
+        let first = crate::app::engine::first::started(&ctx, &before, &named).await;
+
+        assert_eq!(runner.ran("stop"), stops, "{name}: {first:?}");
+        assert_eq!(
+            !crate::settings::run::uncoded(&ctx).is_empty(),
+            waits,
+            "{name}"
+        );
+        assert_eq!(to_ask(&ctx, "komga"), again, "{name}");
+        assert_eq!(recorded(&ctx).as_deref() == Some("ours"), owner == "ours");
+        let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+        assert_eq!(
+            baseline.expected("komga", ELSEWHERE).is_some(),
+            owner == "theirs",
+            "{name}"
+        );
+    }
+}

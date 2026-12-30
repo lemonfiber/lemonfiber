@@ -98,7 +98,8 @@ async fn every_key_left_at_a_server_the_household_does_not_watch_on_is_revoked()
 }
 
 /// **A server that is stopped is named as the household leaves it**, with the names its keys
-/// are filed under and where they are deleted, and is not spoken of on every seed after.
+/// are filed under and where they are deleted, as nothing a seed is to come back to, and is not
+/// spoken of on every seed after.
 #[tokio::test]
 async fn a_server_that_cannot_be_asked_is_named_as_the_household_leaves_it() {
     let http = filing(&["a-former-key"]);
@@ -108,7 +109,7 @@ async fn a_server_that_cannot_be_asked_is_named_as_the_household_leaves_it() {
     assert!(
         matches!(
             wirings.first().map(|one| &one.state),
-            Some(State::Skipped { reason })
+            Some(State::LeftOff { reason })
                 if reason.contains("lemonfiber-request-gate or Seerr") && reason.contains("API keys")
         ),
         "{wirings:?}"
@@ -116,6 +117,25 @@ async fn a_server_that_cannot_be_asked_is_named_as_the_household_leaves_it() {
     assert!(seeded("emby-left-since", &http, (false, false, false))
         .await
         .is_empty());
+}
+
+/// One that runs and does not answer is one the next seed comes back to.
+#[tokio::test]
+async fn a_server_that_runs_and_does_not_answer_is_left_to_the_next_seed() {
+    let http = Fake::by_path(vec![(
+        requests::intake("minted_as"),
+        requests::answered(&"Seerr"),
+    )]);
+
+    let wirings = seeded("emby-left-silent", &http, (true, true, false)).await;
+
+    assert!(
+        matches!(
+            wirings.first().map(|one| &one.state),
+            Some(State::Skipped { .. })
+        ),
+        "{wirings:?}"
+    );
 }
 
 /// A rehearsal says how many it would revoke and revokes none.

@@ -97,6 +97,7 @@ async fn answered(
     if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
+    super::before_start::coded(ctx, forms, &Action::Up, &mut installed).await;
     let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if ctx.dry_run {
