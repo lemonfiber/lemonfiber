@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use lemonfiber_adapters::Local;
 use lemonfiber_core::app::{dispatch, Command, Ctx};
 use lemonfiber_core::config::Settings;
-use lemonfiber_core::ports::process::{Failure, Output, Runner};
+use lemonfiber_core::ports::process::{Emitted, Failure, Output, Progress, Runner};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::spoke;
 
@@ -26,6 +26,8 @@ const GOES_ON: Duration = Duration::from_secs(3);
 /// other program without running it.
 struct Starting {
     start: Vec<String>,
+    /// Whether what the start says is read as it says it.
+    streamed: bool,
 }
 
 #[async_trait]
@@ -35,6 +37,16 @@ impl Runner for Starting {
             return Local.run(&self.start).await;
         }
         Ok(spoke(""))
+    }
+
+    async fn stream(&self, argv: &[String]) -> Result<Emitted, Failure> {
+        if self.streamed && argv.iter().any(|word| word == "up") {
+            return Local.stream(&self.start).await;
+        }
+        let said = self.run(argv).await?;
+        let (sender, receiver) = tokio::sync::mpsc::channel(1);
+        let _ = sender.send(Progress::Ended(said.status)).await;
+        Ok(Emitted::of(receiver))
     }
 }
 
@@ -49,9 +61,9 @@ async fn shell() -> String {
 }
 
 /// A machine keeping its settings in `dir`, whose start of the stack is `start`.
-fn machine(dir: &Path, start: Vec<String>) -> Ctx {
+fn machine(dir: &Path, start: Vec<String>, streamed: bool) -> Ctx {
     lemonfiber_testing::a_context()
-        .runner(Arc::new(Starting { start }))
+        .runner(Arc::new(Starting { start, streamed }))
         .images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
         .settings(Settings {
             env_file: Some(dir.join(".env")),
@@ -71,8 +83,7 @@ async fn in_time(holds: impl Fn() -> bool) -> bool {
 }
 
 /// The stack is given back only once nothing of the start it was taken for goes on.
-#[tokio::test]
-async fn a_start_ended_part_way_is_over_before_the_stack_is_given_back() {
+async fn ended_part_way(streamed: bool) {
     let scratch = Scratch::new("start-ended-part-way");
     let dir: PathBuf = scratch.path().to_path_buf();
     let (begun, went_on) = (dir.join("begun"), dir.join("went-on"));
@@ -83,7 +94,7 @@ async fn a_start_ended_part_way_is_over_before_the_stack_is_given_back() {
         GOES_ON.as_secs(),
         went_on.display(),
     );
-    let ctx = machine(&dir, vec![shell().await, "-c".to_owned(), script]);
+    let ctx = machine(&dir, vec![shell().await, "-c".to_owned(), script], streamed);
     let work = tokio::spawn(async move {
         let start = Command::Up {
             forms: Vec::new(),
@@ -102,4 +113,14 @@ async fn a_start_ended_part_way_is_over_before_the_stack_is_given_back() {
 
     tokio::time::sleep(GOES_ON + Duration::from_secs(1)).await;
     assert!(!went_on.exists(), "what the start began went on after it");
+}
+
+#[tokio::test]
+async fn a_start_ended_part_way_is_over_before_the_stack_is_given_back() {
+    ended_part_way(false).await;
+}
+
+#[tokio::test]
+async fn a_start_read_as_it_goes_is_over_before_the_stack_is_given_back() {
+    ended_part_way(true).await;
 }

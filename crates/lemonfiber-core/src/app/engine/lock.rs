@@ -65,7 +65,10 @@ use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
 use crate::plural::s;
-use crate::ports::FileSystem;
+use crate::ports::process::Survivor;
+use crate::ports::{FileSystem, Runner};
+
+pub(crate) mod left;
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";
@@ -116,15 +119,25 @@ struct Held {
     /// What this operation wrote, so a claim another took by force is not removed with it.
     written: String,
     filesystem: Arc<dyn FileSystem>,
+    /// Asked for what may still run of what this operation stopped.
+    runner: Arc<dyn Runner>,
 }
 
 impl Held {
     /// Remove the claim, where it is still the one this operation wrote. One cut short after
-    /// it was written, as by a disk that filled up, still is.
+    /// it was written, as by a disk that filled up, still is. Where something of what was
+    /// stopped may still run, the claim stays and names it.
     async fn given_back(self) {
         let standing = self.filesystem.read(&self.path).await;
-        if standing.is_some_and(|standing| self.written.starts_with(&standing)) {
+        if !standing.is_some_and(|standing| self.written.starts_with(&standing)) {
+            return;
+        }
+        let left = self.runner.remaining().await;
+        if left.is_empty() {
             self.filesystem.remove(&self.path).await;
+        } else {
+            let naming = left::naming(&self.written, &left);
+            self.filesystem.write(&self.path, &naming).await;
         }
     }
 }
@@ -208,6 +221,7 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
                 path: path.to_path_buf(),
                 written,
                 filesystem: Arc::clone(&ctx.seams.filesystem),
+                runner: Arc::clone(&ctx.seams.runner),
             })));
         }
         // Checked after the attempt rather than before it, so the last look before
@@ -295,6 +309,9 @@ fn removed_meanwhile(waited: Duration) -> Problem {
 /// have taken the stack, and its claim is not this one's to remove. A claim this
 /// process wrote is never asked about: it is another client of this server, still going.
 ///
+/// A claim that names what may still run of an operation that was stopped is taken once none
+/// of it does, whoever wrote it, this process too.
+///
 /// A claim with nothing in it names nobody to ask about: a run stopped between making it and
 /// writing it left it. It is taken once it has stood for as long as a run waits, since a run
 /// that is still going writes its claim at once.
@@ -306,6 +323,9 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
         return left_empty(ctx, path).await;
     }
     let held = holding(&read);
+    if !held.left.is_empty() {
+        return emptied(ctx, path, &read, &held.left).await;
+    }
     let Some(pid) = held.pid.parse::<u32>().ok() else {
         return Ok(false);
     };
@@ -318,6 +338,36 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
     taken_away(ctx, path).await?;
     ctx.narrator.say(&abandoned(&held)).await;
     Ok(true)
+}
+
+/// Whether none of `left`, which the claim `read` at `path` names, still runs, the claim having
+/// been taken away if so.
+async fn emptied(
+    ctx: &Ctx,
+    path: &Path,
+    read: &str,
+    left: &[Survivor],
+) -> Result<bool, Box<Problem>> {
+    let standing = ctx.seams.runner.standing(left).await;
+    if !standing.is_empty() || ctx.seams.filesystem.read(path).await.as_deref() != Some(read) {
+        return Ok(false);
+    }
+    taken_away(ctx, path).await?;
+    ctx.narrator.say(ALL_ENDED).await;
+    Ok(true)
+}
+
+/// What is said when the stack is taken once nothing of a stopped operation runs any more.
+const ALL_ENDED: &str =
+    "everything an operation that was stopped had started has ended — taking the stack";
+
+/// Everything a stopped operation may have left running on this machine, as the claim on the
+/// stack names it.
+pub(crate) async fn left_running(ctx: &Ctx) -> Vec<Survivor> {
+    match lockfile(ctx) {
+        Some(path) => left::standing(ctx, &path).await,
+        None => Vec::new(),
+    }
 }
 
 /// Whether the claim at `path`, which has nothing in it, has stood for as long as a run
@@ -408,6 +458,8 @@ struct Holder {
     since: Option<u64>,
     /// What that run is doing, where the claim said what.
     doing: String,
+    /// What may still run of it, where it was stopped.
+    left: Vec<Survivor>,
 }
 
 /// Read back what the claim beside the settings says about whoever holds it.
@@ -423,7 +475,12 @@ fn holding(held: &str) -> Holder {
         .next()
         .and_then(|stamp| stamp.trim().parse::<u64>().ok());
     let doing = lines.next().unwrap_or_default().trim().to_owned();
-    Holder { pid, since, doing }
+    Holder {
+        pid,
+        since,
+        doing,
+        left: left::named(held),
+    }
 }
 
 /// What is said to an operator who has just been put in a queue.
@@ -432,6 +489,9 @@ fn holding(held: &str) -> Holder {
 /// in progress, and that this is waiting rather than stuck.
 async fn meanwhile(ctx: &Ctx, path: &Path) -> String {
     let held = holder(ctx, path).await;
+    if !held.left.is_empty() {
+        return format!("{} — waiting for it to end", still_runs(&held));
+    }
     format!(
         "{} is already working on this stack{} — waiting for it to finish",
         another(&held.pid),
@@ -443,11 +503,41 @@ async fn meanwhile(ctx: &Ctx, path: &Path) -> String {
 /// beside work still going on, and the run it rehearses waits for that work.
 async fn beside(ctx: &Ctx, path: &Path) -> String {
     let held = holder(ctx, path).await;
+    if !held.left.is_empty() {
+        return format!(
+            "{} — what this rehearses would wait for it to end",
+            still_runs(&held)
+        );
+    }
     format!(
         "{} is working on this stack{} — what this rehearses would wait for it to finish",
         another(&held.pid),
         about(&held.doing)
     )
+}
+
+/// That an operation was stopped, and what of it may still run.
+fn still_runs(held: &Holder) -> String {
+    format!(
+        "an operation on this stack{} was stopped, and this may still run of it: {}",
+        about(&held.doing),
+        left::listed(&held.left)
+    )
+}
+
+/// The refusal for a stack something of a stopped operation may still work on.
+fn left_at_work(path: &Path, held: &Holder, waited: Duration) -> Problem {
+    Problem::new(
+        super::super::ALREADY_WORKING,
+        still_runs(held),
+        format!(
+            "Something still working on the containers would undo what this was asked to do, so \
+             this one waited {} for it to end and then stopped without doing anything.",
+            counted(waited.as_secs(), "second")
+        ),
+        Remedy::new("End it on this machine or wait until it has ended, then try again"),
+    )
+    .with_detail(format!("The claim is at {}.", path.display()))
 }
 
 /// What to tell an operator whose turn never came.
@@ -461,7 +551,11 @@ async fn beside(ctx: &Ctx, path: &Path) -> String {
 /// is a flag of the command line, so that surface says it beside the remedy, and the
 /// remedy here is the one every surface can offer.
 async fn refusal(ctx: &Ctx, path: &Path, waited: Duration) -> Problem {
-    let held = holder(ctx, path).await;
+    let mut held = holder(ctx, path).await;
+    if !held.left.is_empty() {
+        held.left = ctx.seams.runner.standing(&held.left).await;
+        return left_at_work(path, &held, waited);
+    }
 
     Problem::new(
         super::super::ALREADY_WORKING,

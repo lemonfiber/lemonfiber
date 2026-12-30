@@ -124,6 +124,7 @@ fn running() -> Vec<Outcome> {
             condition: lemonfiber_core::docker::Condition::Inactive,
             undeclared: Vec::new(),
             services: Vec::new(),
+            left_running: Vec::new(),
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),

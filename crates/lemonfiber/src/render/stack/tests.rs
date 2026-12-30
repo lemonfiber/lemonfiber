@@ -499,6 +499,7 @@ fn a_status_report_leads_with_the_condition() {
         undeclared: Vec::new(),
         services: vec![service("sonarr", State::Unhealthy, None)],
         scheduled: Vec::new(),
+        left_running: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -577,6 +578,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
         }],
         services: vec![service("sonarr", State::Absent, None)],
         scheduled: Vec::new(),
+        left_running: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -614,6 +616,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
         }],
         services: vec![service("sonarr", State::Absent, None)],
         scheduled: Vec::new(),
+        left_running: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -640,12 +643,26 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
         undeclared: Vec::new(),
         services: vec![service("sonarr", State::Absent, None)],
         scheduled: Vec::new(),
+        left_running: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
     };
 
     assert!(!status(&report).text().contains("does not declare"));
+}
+
+#[test]
+fn what_a_stopped_operation_left_running_is_named_and_a_stack_with_nothing_left_says_nothing() {
+    let left = [lemonfiber_core::ports::process::Survivor {
+        pid: 41,
+        started: 1_786_147_200,
+        name: "docker-compose".to_owned(),
+    }];
+    let said = super::left_running(&left).text();
+    assert!(said.contains("was stopped"), "{said}");
+    assert!(said.contains("docker-compose (process 41)"), "{said}");
+    assert!(super::left_running(&[]).text().is_empty());
 }
 
 #[test]
