@@ -291,3 +291,29 @@ fn what_the_run_settled_is_what_a_line_is_written_for() {
     }
     assert_eq!(word("a\u{3}b"), LEFT_OUT);
 }
+
+/// A path of Windows stands as it is on a Windows machine, and between quotes where it holds a
+/// space, unless it ends in the backslash that would take the closing quote with it.
+#[test]
+fn a_windows_path_is_handed_back_whole_on_windows() {
+    assert_eq!(typed(r"C:\Media\Films", WINDOWS), r"C:\Media\Films");
+    assert_eq!(typed(r"C:\Media\", WINDOWS), r"C:\Media\");
+    assert_eq!(typed(r"C:\My Media", WINDOWS), r#""C:\My Media""#);
+    for shells in [WINDOWS, ANY, &[Shell::PowerShell], &[Shell::Cmd]] {
+        assert_eq!(typed(r"C:\My Media\", shells), UNTYPED);
+    }
+}
+
+/// What one shell of Windows reads in a bare word is never left bare for either.
+#[test]
+fn a_word_a_windows_shell_reads_something_in_is_never_left_bare() {
+    for shells in [POSIX, WINDOWS, ANY] {
+        for word in ["@args", "=5", "a,b"] {
+            assert_eq!(typed(word, shells), format!("\"{word}\""), "{shells:?}");
+        }
+    }
+    assert_eq!(typed("%NAME%", POSIX), "\"%NAME%\"");
+    for shells in [WINDOWS, ANY] {
+        assert_eq!(typed("%NAME%", shells), UNTYPED);
+    }
+}

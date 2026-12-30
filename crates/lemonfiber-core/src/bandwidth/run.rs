@@ -374,8 +374,12 @@ fn nothing_measured() -> Problem {
         "Half of an unknown number holds nothing back. Rather than write a setting \
          that would do nothing while looking like it was working, this is refused \
          until there is a figure to take a share of.",
-        Remedy::new("Say what the line carries, or give a figure instead of a share")
-            .with_detail("lemonfiber bandwidth --line 60MiB/6MiB, or --down 2MiB"),
+        Remedy::new("Say what the line carries")
+            .with_detail("lemonfiber bandwidth --line 60MiB/6MiB"),
+    )
+    .or_try(
+        Remedy::new("Or give a figure instead of a share")
+            .with_detail("lemonfiber bandwidth --down 2MiB"),
     )
 }
 

@@ -329,3 +329,67 @@ fn a_command_that_is_none_is_found_and_prose_naming_the_product_is_not() {
         );
     }
 }
+
+/// Each command a remedy's detail in `text` is given as, a value put into it read as one word.
+fn details(text: &str) -> Vec<String> {
+    text.split(DETAIL)
+        .skip(1)
+        .filter_map(|given| {
+            let given = given.trim_start();
+            let given = given.strip_prefix("format!(").unwrap_or(given).trim_start();
+            let (said, _) = given.strip_prefix('"')?.split_once('"')?;
+            said.starts_with(NAMED).then(|| said.replace("{}", "x"))
+        })
+        .collect()
+}
+
+/// Whether the command line reads the whole of `command` as a command, a value it would refuse
+/// or one still to be filled in aside.
+fn is_whole(command: &str) -> bool {
+    use clap::error::ErrorKind::{InvalidSubcommand, UnknownArgument};
+    let read = Cli::command().try_get_matches_from(command.split_whitespace());
+    !read.is_err_and(|refused| matches!(refused.kind(), InvalidSubcommand | UnknownArgument))
+}
+
+/// A detail that begins as a command is one to its end, so that copying it whole runs it: what
+/// is said about it stands in the remedy's own words.
+#[test]
+fn a_detail_that_begins_as_a_command_is_nothing_else() {
+    let past: Vec<String> = sources()
+        .iter()
+        .filter(|(path, _)| !crate::source_tree::test_only(path))
+        .flat_map(|(path, text)| {
+            details(crate::source_tree::production(text))
+                .into_iter()
+                .filter(|said| !is_whole(said))
+                .map(move |said| format!("{}: {said}", path.display()))
+        })
+        .collect();
+
+    assert!(
+        past.is_empty(),
+        "these go on as a sentence after the command, and copied whole they are refused: \
+         {past:#?}"
+    );
+}
+
+#[test]
+fn a_command_that_goes_on_as_a_sentence_is_told_from_one_that_ends() {
+    let said = r#".with_detail("lemonfiber seed writes what is missing").with_detail(format!(
+        "lemonfiber config show {}", key))"#;
+
+    let found = details(said);
+
+    assert_eq!(
+        found,
+        [
+            "lemonfiber seed writes what is missing",
+            "lemonfiber config show x"
+        ]
+    );
+    let whole: Vec<bool> = found.iter().map(|said| is_whole(said)).collect();
+    assert_eq!(whole, [false, true]);
+    assert!(!is_whole(
+        "lemonfiber space, then answer the offer it names"
+    ));
+}

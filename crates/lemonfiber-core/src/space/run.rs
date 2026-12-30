@@ -96,8 +96,8 @@ pub(crate) async fn admits(ctx: &Ctx) -> Result<(), Box<Problem>> {
             "A service that cannot write its database may not merely stop — it can \
              take the file with it, which turns a disk that is full into work that \
              is gone. Fetching more onto it is what this is protecting against.",
-            Remedy::new("Free space, then run this again")
-                .with_detail("lemonfiber space, then answer the offer it names"),
+            Remedy::new("Free space by answering the offer this names, then run this again")
+                .with_detail("lemonfiber space"),
         )
         .in_state(State::Guided),
     ))

@@ -384,16 +384,16 @@ impl Writing {
         match self {
             Self::Ours => None,
             Self::Changed => Some(
-                Remedy::new("You have changed this since lemonfiber wrote it, so it is left alone")
-                    .with_detail("lemonfiber reset names the offer that restores lemonfiber's own"),
+                Remedy::new("You have changed this since lemonfiber wrote it, so it is left alone. A reset puts lemonfiber's own back, once you answer the offer it names")
+                    .with_detail("lemonfiber reset"),
             ),
             Self::Adopted => Some(
-                Remedy::new("This is a value you set and lemonfiber adopted, so it is left alone")
-                    .with_detail("lemonfiber reset names the offer that restores lemonfiber's own"),
+                Remedy::new("This is a value you set and lemonfiber adopted, so it is left alone. A reset puts lemonfiber's own back, once you answer the offer it names")
+                    .with_detail("lemonfiber reset"),
             ),
             Self::TheirsAlone => Some(
-                Remedy::new("lemonfiber has never written this, so it will not start now")
-                    .with_detail("lemonfiber seed writes what is missing"),
+                Remedy::new("lemonfiber has never written this, so it will not start now. A seed writes what is missing")
+                    .with_detail("lemonfiber seed"),
             ),
             // The setting is named through its own constant rather than spelled here,
             // so a rename reaches this sentence and an operator is never told to read
@@ -401,10 +401,10 @@ impl Writing {
             Self::Unmanaged => Some(
                 Remedy::new(
                     "You declared this unmanaged, so lemonfiber observes it and writes \
-                             nothing",
+                             nothing. This reads back what you declared",
                 )
                 .with_detail(format!(
-                    "lemonfiber config show {} reads back what you declared",
+                    "lemonfiber config show {}",
                     crate::config::UNMANAGED_KEY
                 )),
             ),

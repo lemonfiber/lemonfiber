@@ -518,8 +518,11 @@ fn unconforming(manifest: &lemonfiber_plugin::Manifest, unpassed: &[String]) -> 
         ),
         "Nothing was installed and nothing was written. A plugin fills a capability only where \
          a recording it ships answers each case of the contract, and these do not.",
-        Remedy::new("Take it up with whoever published the plugin, naming each case")
-            .with_detail("lemonfiber plugin conform shows what every case came to"),
+        Remedy::new(
+            "Take it up with whoever published the plugin, naming each case. This shows what \
+             every case came to",
+        )
+        .with_detail("lemonfiber plugin conform <path>"),
     )
     .in_state(State::Guided)
     .with_detail(unpassed.join("; "))

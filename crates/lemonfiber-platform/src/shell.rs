@@ -273,7 +273,8 @@ pub fn words<Word: AsRef<str>>(words: &[Word]) -> String {
 /// `word` as somebody types it at any of `shells`: as it is where each hands it back
 /// unchanged, in double quotes where each reads nothing in it there, in single quotes where
 /// those that have them write it alike and the others run nothing in it, and nothing where none
-/// of these holds or a letter of it is a key a terminal acts on.
+/// of these holds, a letter of it is a key a terminal acts on, or a backslash at its end would
+/// stand before the closing quote, which a program on Windows then reads as part of the word.
 fn typed(word: &str, shells: &[Shell]) -> Option<String> {
     let kept = |letter: char| {
         letter.is_alphanumeric()
@@ -288,6 +289,9 @@ fn typed(word: &str, shells: &[Shell]) -> Option<String> {
     }
     if !word.is_empty() && !word.starts_with(['@', '=']) && word.chars().all(kept) {
         return Some(word.to_owned());
+    }
+    if word.ends_with('\\') && shells.iter().any(|shell| *shell != Shell::Posix) {
+        return None;
     }
     if !word
         .chars()

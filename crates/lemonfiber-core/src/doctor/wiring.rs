@@ -310,9 +310,11 @@ fn unreachable(managed: &Managed, wired: &Wired) -> Problem {
         ),
         "Nothing downloads through a client the service cannot reach, so the queue fills \
          and never empties",
-        Remedy::new("Keep your value and make the client reachable, or put lemonfiber's back")
-            .with_detail(
-            "lemonfiber adopt keeps yours; lemonfiber reset names the offer that restores lemonfiber's",
-        ),
+        Remedy::new("Keep your value and make the client reachable")
+            .with_detail("lemonfiber adopt"),
+    )
+    .or_try(
+        Remedy::new("Or put lemonfiber's back, by answering the offer this names")
+            .with_detail("lemonfiber reset"),
     )
 }
