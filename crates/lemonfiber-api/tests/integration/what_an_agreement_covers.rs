@@ -124,6 +124,7 @@ fn a_reset_an_upgrade_and_a_restore_carry_the_agreement_into_the_command() {
             // A yes carrying no listing is the standing consent, which is what
             // `confirm` alone has always meant here.
             consent: restore::Consent::Standing,
+            without_backup: None,
         }))
     );
 }

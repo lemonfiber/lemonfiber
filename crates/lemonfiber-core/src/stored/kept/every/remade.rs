@@ -52,6 +52,16 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::restoring,
     },
     Entry {
+        accessor: "awaited",
+        what: "what the last restores put back that has not been healthy since",
+        why:
+            "Each service by name, with the backup made before it was replaced, so that backup is \
+              kept until what was restored works. It goes once everything has been healthy. \
+              Removing it before then lets that backup be pruned like any other.",
+        secret: false,
+        at: Paths::awaited,
+    },
+    Entry {
         accessor: "earlier",
         what: "the version of each plugin its last update replaced",
         why: "What undoing that update puts back: its record, what it shipped, and a copy of the \

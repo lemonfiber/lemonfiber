@@ -458,6 +458,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
             undeclared: Vec::new(),
             services: Vec::new(),
             scheduled: Vec::new(),
+            since_restore: None,
             disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
             marked: Vec::new(),
@@ -491,6 +492,8 @@ fn the_rest_of_them() -> Vec<Outcome> {
             rehearsed: false,
             would: Preview {
                 crossing: None,
+                keeps_first: None,
+                unbacked: None,
                 manifest: an_archive(),
                 downgrade: false,
                 relocation: None,

@@ -309,6 +309,7 @@ pub(crate) async fn settled_into(
     };
     super::recreated::answered(ctx, manifest, before, &halted).await;
     report.first = first;
+    report.since_restore = crate::app::restore::awaiting::looked(ctx, &settled, true);
     report.condition = Some(condition(&settled));
     report.services = settled;
     let project =

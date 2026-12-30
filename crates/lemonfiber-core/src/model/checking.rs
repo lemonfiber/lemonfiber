@@ -222,6 +222,10 @@ pub struct StatusReport {
     /// Apart from the services, which are kept running: one of these has a container
     /// only while a run of it is going, and its health is the exit of its last run.
     pub scheduled: Vec<crate::model::ScheduledService>,
+    /// What the last restores put back, as this look found it, and the backup kept until it has
+    /// been healthy. Absent where nothing is waited for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since_restore: Option<super::SinceRestore>,
     /// How long each way of acting on these services takes them away for.
     ///
     /// Here so that a surface can say it before it asks the operator to confirm,

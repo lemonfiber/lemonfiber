@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One restore some of whose services have not been healthy since.",
+  "type": "object",
+  "properties": {
+    "kept_first": {
+      "description": "The backup made first, kept until they have been healthy. Absent where the restore went on\nwithout one, so nothing leads back.",
+      "anyOf": [
+        {
+          "$ref": "BackupKeptFirst.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "restored_at": {
+      "description": "When it was.",
+      "$ref": "Instant.json"
+    },
+    "services": {
+      "description": "Each service it put back that has not been healthy since.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "restored_at",
+    "services"
+  ]
+}

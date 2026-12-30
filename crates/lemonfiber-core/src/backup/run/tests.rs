@@ -23,7 +23,7 @@ mod held;
 async fn captured(
     archive: &Arc<FakeArchive>,
     plan: crate::backup::Plan,
-    taking: Taking,
+    taking: Taking<'_>,
 ) -> Result<Report, Box<crate::error::Problem>> {
     let engine = Handing::willing();
     let hands = Hands {
@@ -201,7 +201,7 @@ async fn an_archive_noted_before_a_removal_is_passed_over_and_an_unread_note_pru
     let pruned = || async {
         super::surplus(
             &dir,
-            Retention::keeping(1),
+            super::Taking::of(Retention::keeping(1), true),
             &Scope::WholeStack,
             FRESH,
             archive.as_ref(),

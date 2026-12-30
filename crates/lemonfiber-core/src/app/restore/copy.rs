@@ -81,6 +81,11 @@ pub(super) async fn copied(
 }
 
 impl Copy {
+    /// Each service it puts back files of.
+    pub(super) fn served(&self) -> Vec<String> {
+        self.beside.served.iter().cloned().collect()
+    }
+
     /// Every place of it in the order they are switched in, lemonfiber's configuration last.
     pub(super) fn places(&self) -> Vec<Place> {
         self.services

@@ -52,6 +52,7 @@ fn everything(confirm: bool) -> Arguments {
         archive: Some("lemonfiber-full-1700000000.tar.gz".to_owned()),
         at: Some(Instant::from_seconds(1_700_000_000)),
         repoint: true,
+        without_backup: Some("0f0f0f0f".to_owned()),
         write: true,
         logs: Some(12),
         filenames: true.into(),

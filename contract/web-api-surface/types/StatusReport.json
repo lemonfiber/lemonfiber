@@ -48,6 +48,12 @@
       ],
       "required": true
     },
+    "since_restore": {
+      "type": [
+        "anyOf(null,ref:SinceRestore)"
+      ],
+      "required": false
+    },
     "undeclared": {
       "type": [
         "array[ref:Undeclared]"

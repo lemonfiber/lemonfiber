@@ -5,6 +5,7 @@
 //! its own, which is why the same request behaves identically whether it arrived
 //! as a subcommand, a keypress or an HTTP route.
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -87,42 +88,47 @@ fn walking(json: bool) -> std::sync::Arc<dyn lemonfiber_core::walkthrough::Narra
     }
 }
 
-/// A restore, which is the same command asked twice.
+/// A restore of `archive`, which is the same command asked twice, or the question which backups
+/// there are where none is named.
 ///
-/// The first asks what the archive holds and overwrites nothing; the second
-/// overwrites. An operator at a shell is present for both, so this makes both and
-/// prints the listing between them — which is the same pair of answers a browser
-/// gets as two requests, with the operator's decision in the gap.
+/// The first asks what the archive holds and overwrites nothing; the second overwrites, and
+/// the listing is printed between them. A first answer that refuses ends the run.
 ///
-/// A first answer that refuses ends the run: there is nothing to be shown, and
-/// asking again would only produce the same refusal after the operator had been
-/// told once.
-async fn restoring(ctx: &Ctx, archive: Kept, repoint: bool, json: bool) -> ExitCode {
+/// # Errors
+///
+/// How the run ended, where an archive was named.
+async fn restoring(
+    ctx: &Ctx,
+    archive: Option<PathBuf>,
+    (repoint, without_backup): (bool, Option<String>),
+    json: bool,
+) -> Result<Command, ExitCode> {
+    let Some(archive) = archive.map(Kept::At) else {
+        return Ok(Command::Archives);
+    };
     let looking = Command::Restore(Restoring {
         archive: archive.clone(),
         repoint,
         consent: Consent::List,
+        without_backup: None,
     });
     match dispatch(looking, ctx).await {
         Ok(outcome) => render(&outcome, json),
-        Err(problem) => return complain(&problem),
+        Err(problem) => return Err(complain(&problem)),
     }
-    // Standing consent rather than a name for the listing just printed. The two
-    // commands are one run over one look, so there is no gap for the archive to
-    // move in — which is exactly what the operator who typed the agreement in
-    // advance was agreeing to.
     let doing = Command::Restore(Restoring {
         archive,
         repoint,
         consent: Consent::Standing,
+        without_backup: agreed(without_backup),
     });
-    match dispatch(doing, ctx).await {
+    Err(match dispatch(doing, ctx).await {
         Ok(outcome) => {
             render(&outcome, json);
             settled(&outcome)
         }
         Err(problem) => complain(&problem),
-    }
+    })
 }
 
 /// What the environment says about this terminal's character set.
@@ -378,18 +384,13 @@ async fn main() -> ExitCode {
             return passing::answering(&config, listen).await
         }
         // A restore is the one request that is the same command twice: what it
-        // would overwrite, and then the overwrite. Both are dispatched, so what
-        // an operator is shown before it happens is the command's own answer
-        // rather than this surface's rendering of one.
-        //
-        // Naming no archive asks which there are, the fork `forms` and `explain`
-        // take on their own word: a surface that has to name one cannot know the
-        // names in advance, and the browser cannot look in the directory at all.
+        // would overwrite, and then the overwrite. Naming no archive asks which
+        // there are, the fork `forms` and `explain` take on their own word.
         Request::Restore {
-            archive: Some(archive),
+            archive,
             repoint,
-        } => return restoring(&ctx, Kept::At(archive), repoint, cli.json).await,
-        Request::Restore { archive: None, .. } => Command::Archives,
+            without_backup,
+        } => taken!(restoring(&ctx, archive, (repoint, without_backup), cli.json).await),
     };
 
     answered(command, &ctx, cli.json).await

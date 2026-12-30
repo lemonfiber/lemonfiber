@@ -45,6 +45,12 @@ impl Machine {
         Self::over(self.scratch, false, seconds)
     }
 
+    /// The same machine as it stands, `seconds` into the day.
+    pub(crate) fn later(mut self, seconds: u64) -> Self {
+        self.ctx.seams.clock = Stopped::into_today(seconds);
+        self
+    }
+
     /// Laid out beneath `scratch`, `seconds` into the day.
     pub(crate) fn over(scratch: Scratch, own: bool, seconds: u64) -> Self {
         let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
@@ -116,7 +122,7 @@ impl Machine {
             &self.ctx,
             &Kept::At(archive.to_path_buf()),
             false,
-            &Consent::Standing,
+            (&Consent::Standing, None),
         )
         .await
     }

@@ -17,7 +17,6 @@ use crate::app::plugins::aside::{overtaken, SetAside};
 use crate::app::rehearsal::Rehearsal;
 use crate::app::{engine, scheduled, Command, Ctx};
 use crate::archive::Archiving;
-use crate::backup::run::spared;
 use crate::config::paths::Paths;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::switching::{returned, settled, switch, Before, Place, Unswitched};
@@ -28,7 +27,7 @@ use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 use super::copy::emptied;
 use super::refusals::{astray, not_switched, unmended, unrestored};
 use super::refused::Refused;
-use super::RESTORE;
+use super::{awaiting, RESTORE};
 
 /// How far a restore had come when its record was last written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,21 +176,20 @@ impl Record {
 }
 
 /// What a restore still owes once it has landed: each of `devices` it revoked journaled and
-/// told of, and, where it `is_whole`, the backups it was made from counted again, and what an update that was cut off kept moved away.
+/// told of, and, where it `is_whole`, what an update that was cut off kept moved away.
 ///
 /// # Errors
 ///
 /// Returns the refusal where one of them failed, each having been tried.
 pub(super) async fn followed(
     ctx: &Ctx,
-    archives: &Archiving,
     is_whole: bool,
     devices: &[device_keys::Record],
 ) -> Result<Vec<SetAside>, Box<Problem>> {
     let revoked = device_keys::run::restored(ctx, devices).await;
     let mut set_aside = Vec::new();
+    awaiting::landed(ctx, is_whole);
     if is_whole {
-        spared::settled(&archives.paths.backups());
         set_aside = overtaken(ctx)?;
     }
     revoked?;
@@ -241,6 +239,7 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     if record.stage == Stage::Switching {
         let discarded = returned(&record.before, time).map_err(|why| refused(&why))?;
         let forgot = record.forgot.as_ref().map(Replaced::undone);
+        awaiting::returned(ctx);
         let _ = std::fs::remove_file(&at);
         emptied(ctx, discarded).await;
         ctx.narrator.say(RETURNED).await;
@@ -261,7 +260,7 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     } = &landed.revoked;
     let journal = archives.paths.journal();
     let told = keys::run::restored(ctx, &journal, (again.as_slice(), claims.as_slice())).await;
-    let owed = followed(ctx, archives, record.is_whole, devices).await;
+    let owed = followed(ctx, record.is_whole, devices).await;
     landed.settled(ctx, Vec::new()).await;
     ctx.narrator.say(FINISHED).await;
     if record.is_whole {

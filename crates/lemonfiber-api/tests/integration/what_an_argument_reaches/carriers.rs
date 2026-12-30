@@ -1,13 +1,13 @@
 //! Where each argument is carried in the command it reaches, and how to give one.
 
 use super::acting::{
-    exactly_what, AGE, ALLOWED, ARCHIVE, AT_THE_CAP, CAPABILITY, CARRIES, DOWNLOAD, FOLLOWED,
-    HOURS, ITEM, KEPT, LIBRARY, MINUTES, MONTHLY, NARROWED, OFFER, PERIOD, POLICY, REASON, REMOVAL,
-    SEASON, SHARE, UNRATED, WAITING, WARNED,
+    exactly_what, AGE, ALLOWED, AT_THE_CAP, CAPABILITY, CARRIES, DOWNLOAD, FOLLOWED, HOURS, ITEM,
+    KEPT, LIBRARY, MINUTES, MONTHLY, NARROWED, OFFER, PERIOD, POLICY, REASON, REMOVAL, SEASON,
+    SHARE, UNRATED, WAITING, WARNED,
 };
 use lemonfiber_api::actions::{named, Arguments, Disturbing, Only, Refused, OFFERED};
 use lemonfiber_core::app::plugins::Asked as Installing;
-use lemonfiber_core::app::restore::{Consent as RestoreConsent, Kept};
+use lemonfiber_core::app::restore::Consent as RestoreConsent;
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Answer, Asking, Chosen, Decision, Filling, Keeping, Linking};
 use lemonfiber_core::app::{Command, MigrateAction, QualityAction, Setting, Waiting};
@@ -26,6 +26,12 @@ use plugins::{
     carries_approved, carries_credential, carries_declined, carries_inputs, carries_plugin,
     carries_recipe, carries_signers, carries_source, give_approved, give_credential, give_declined,
     give_inputs, give_plugin, give_recipe, give_signers, give_source,
+};
+
+mod archiving;
+use archiving::{
+    carries_archive, carries_repoint, carries_without_backup, give_archive, give_repoint,
+    give_without_backup,
 };
 
 mod filing;
@@ -322,17 +328,6 @@ fn carries_service(command: &Command) -> bool {
         || matches!(command, Command::Run { service, .. } if service == "sonarr")
 }
 
-/// Whether the command has the archive it was named in it, as a name rather than a
-/// path — which is the whole of what a browser may ask to be read.
-fn carries_archive(command: &Command) -> bool {
-    matches!(command, Command::Restore(Restoring { archive: Kept::Named(name), .. }) if name == ARCHIVE)
-}
-
-/// Whether the command has the accepted re-point in it.
-fn carries_repoint(command: &Command) -> bool {
-    matches!(command, Command::Restore(Restoring { repoint: true, .. }))
-}
-
 fn give_forms(given: &mut Arguments) {
     given.forms = vec!["tv".to_owned()];
 }
@@ -359,14 +354,6 @@ fn give_agreement(given: &mut Arguments) {
 
 fn give_service(given: &mut Arguments) {
     given.service = Some("sonarr".to_owned());
-}
-
-fn give_archive(given: &mut Arguments) {
-    given.archive = Some(ARCHIVE.to_owned());
-}
-
-fn give_repoint(given: &mut Arguments) {
-    given.repoint = true;
 }
 
 /// Whether the command has the one thing it was told to add in it.
@@ -651,7 +638,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 77] = [
+pub(super) const SWEEPS: [Sweep; 78] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -669,6 +656,11 @@ pub(super) const SWEEPS: [Sweep; 77] = [
     ("at", give_at, carries_at),
     ("now", give_now, carries_now),
     ("repoint", give_repoint, carries_repoint),
+    (
+        "without_backup",
+        give_without_backup,
+        carries_without_backup,
+    ),
     ("write", give_write, carries_write),
     ("logs", give_logs, carries_logs),
     ("filenames", give_filenames, carries_filenames),

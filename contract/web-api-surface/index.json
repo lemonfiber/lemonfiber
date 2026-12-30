@@ -368,6 +368,7 @@
     "REPAIR-1": 400,
     "RESTORE-11": 400,
     "RESTORE-15": 409,
+    "RESTORE-16": 409,
     "SERVE-6": 500,
     "SERVE-7": 500,
     "SERVE-8": 500,

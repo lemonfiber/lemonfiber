@@ -36,9 +36,21 @@
       ],
       "required": true
     },
+    "kept_first": {
+      "type": [
+        "anyOf(null,ref:BackupKeptFirst)"
+      ],
+      "required": false
+    },
     "keys_again": {
       "type": [
         "array[ref:RestoredKey]"
+      ],
+      "required": true
+    },
+    "nothing_leads_back": {
+      "type": [
+        "boolean"
       ],
       "required": true
     },

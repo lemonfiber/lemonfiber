@@ -22,6 +22,17 @@
       "description": "Whether the archive is old enough that a compatibility warning applies.",
       "type": "boolean"
     },
+    "keeps_first": {
+      "description": "The backup this restore first makes of what it replaces. Absent where nothing is there to\nkeep, or where it cannot be made.",
+      "anyOf": [
+        {
+          "$ref": "RestoreKeepsFirst.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "manifest": {
       "description": "The archive's own account of itself — its scope, version and contents.",
       "$ref": "BackupManifest.json"
@@ -31,6 +42,17 @@
       "anyOf": [
         {
           "$ref": "Relocation.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "unbacked": {
+      "description": "Why that backup cannot be made, where it cannot: the restore then goes on only where that\nis agreed to by an answer of its own.",
+      "anyOf": [
+        {
+          "$ref": "RestoreUnbacked.json"
         },
         {
           "type": "null"

@@ -8,9 +8,12 @@
     "done": null,
     "rehearsed": false,
     "would": {
-      "agreement": "f2e11a10",
+      "agreement": "3b7c6d67",
       "crossing": null,
       "downgrade": false,
+      "keeps_first": {
+        "bytes": 136
+      },
       "manifest": {
         "created_at": 1893456000,
         "data_root": "/srv/lemonfiber/data",

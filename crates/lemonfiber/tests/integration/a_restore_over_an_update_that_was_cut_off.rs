@@ -144,6 +144,7 @@ async fn a_whole_restore_over_an_update_that_was_cut_off_is_what_stays() {
             archive: Kept::At(report.path),
             repoint: false,
             consent: Consent::Standing,
+            without_backup: None,
         });
         let restored = match dispatch(restore, &machine.ctx).await {
             Ok(Outcome::Restore(restored)) => restored.done,

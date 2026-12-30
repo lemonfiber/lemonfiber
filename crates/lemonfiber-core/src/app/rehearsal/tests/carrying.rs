@@ -31,6 +31,7 @@ fn a_rehearsal_carries_the_confirmable_commands_without_their_yes() {
             archive: restore::Kept::Named("anything".to_owned()),
             repoint: false,
             consent: restore::Consent::Standing,
+            without_backup: None,
         }),
         Command::Repair {
             consent: repair::Consent::Standing,

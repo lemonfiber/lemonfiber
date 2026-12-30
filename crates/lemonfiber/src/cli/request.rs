@@ -524,16 +524,16 @@ pub enum Request {
     Notify(RawNotify),
     /// Restore your configuration from a backup archive.
     ///
-    /// Verifies the archive and lists what it holds before anything is
-    /// overwritten. A restore onto a different data root is refused until
-    /// `--repoint` accepts moving it to this machine's.
-    ///
-    /// Name an archive, or name nothing and be told which backups this machine has kept.
+    /// Lists what the archive holds, then backs up what it replaces. A different data root is
+    /// refused until `--repoint`. Name nothing to be told which backups there are.
     Restore {
         /// The archive to restore from.
         archive: Option<PathBuf>,
         /// Accept re-pointing to this machine's data root where it differs.
         #[arg(long)]
         repoint: bool,
+        /// Go on without that backup, as the refusal named it.
+        #[arg(long)]
+        without_backup: Option<String>,
     },
 }

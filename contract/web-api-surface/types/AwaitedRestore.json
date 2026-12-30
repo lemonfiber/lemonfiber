@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "kept_first": {
+      "type": [
+        "anyOf(null,ref:BackupKeptFirst)"
+      ],
+      "required": false
+    },
+    "restored_at": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "services": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -21,6 +21,17 @@
       }
     },
     {
+      "name": "without_backup",
+      "type": {
+        "default": null,
+        "description": "The reading of what a restore replaces for good, as it named itself, that is agreed to go\non without a backup made first, where none can be made. An answer of its own that no other\nstands for.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
       "name": "offer",
       "type": {
         "default": null,
