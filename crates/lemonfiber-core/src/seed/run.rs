@@ -108,7 +108,7 @@ pub(crate) use subtitles::{
 pub(crate) use watching::{remonitored, unwatching};
 use withholding::{acted_on, ActedOn};
 pub(crate) use withholding::{
-    filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
+    declared, filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
     unmanaged_here, watched, Watched,
 };
 

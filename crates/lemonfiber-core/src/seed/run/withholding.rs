@@ -240,16 +240,26 @@ pub(crate) fn filled(
     .numbered(crate::app::targets::ordinals(ctx))
 }
 
+/// The stack's manifest as it reads now.
+///
+/// # Errors
+///
+/// Where the stack cannot be read.
+pub(crate) fn declared(
+    ctx: &crate::app::Ctx,
+) -> Result<lemonfiber_manifest::Manifest, Box<crate::error::Problem>> {
+    ctx.stack
+        .checked_manifest(ctx.today())
+        .map_err(|failure| Box::new(failure.problem()))
+}
+
 /// What a pass acts on, as the stack and the record of what is installed read now.
 ///
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read.
 fn read(ctx: &crate::app::Ctx) -> Result<ActedOn, Box<crate::error::Problem>> {
-    let manifest = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let manifest = declared(ctx)?;
     let register = crate::app::plugins::read(ctx)?;
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
