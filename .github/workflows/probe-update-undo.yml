@@ -1,0 +1,80 @@
+name: probe-update-undo
+# The generated contract, clippy over every target, and every test with the coverage gate.
+on:
+  push:
+    branches: [probe/undo-house-5]
+permissions:
+  contents: read
+concurrency:
+  group: probe-undo-house-5
+  cancel-in-progress: true
+
+jobs:
+  undo-household:
+    name: undo-an-update-of-the-household
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUNS: 'true'
+    steps:
+      - name: Why the undo does not run
+        if: env.RUNS != 'true'
+        run: echo "::notice title=The undo is skipped::Nothing it reads changed in this pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUNS == 'true'
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: The plugin at Emby 4.11.0.22
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/emby
+          ref: 4202545c53cf0027c07db8427bd0b363b54ae8f2
+          path: .undo/earlier
+          persist-credentials: false
+      - name: The plugin at Emby 4.11.0.28, of the same version number
+        if: env.RUNS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/emby
+          ref: c251459c745863ffa3333ccc6c63a8902c0e5765
+          path: .undo/later
+          persist-credentials: false
+      # The build carries this plugin, so each checkout is given ids and a port of its own.
+      - name: Ids and a port no plugin this build carries has
+        if: env.RUNS == 'true'
+        run: |
+          set -euo pipefail
+          for release in earlier later; do
+            manifest=".undo/${release}/plugin.toml"
+            sed --in-place --regexp-extended \
+              --expression '/^native +=/!s/"emby(-adapter)?"/"screen\1"/' \
+              --expression 's/^(port +=) 8097$/\1 8098/' \
+              --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://screen:8096"]|' "${manifest}"
+            test "$(grep --count --extended-regexp '^id += "screen(-adapter)?"$' "${manifest}")" = 3
+            grep --extended-regexp '^port += 8098$' "${manifest}"
+            grep --fixed-strings 'args = ["--upstream", "http://screen:8096"]' "${manifest}"
+          done
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        if: env.RUNS == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: env.RUNS == 'true'
+      - name: The undo
+        if: env.RUNS == 'true'
+        env:
+          UNDO_HOUSEHOLD_EARLIER: ${{ github.workspace }}/.undo/earlier
+          UNDO_HOUSEHOLD_LATER: ${{ github.workspace }}/.undo/later
+        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What every container said, where the undo failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
