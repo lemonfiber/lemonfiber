@@ -494,7 +494,55 @@ async fn the_name_of_an_older_or_another_listing_is_refused_and_removes_nothing(
     assert!(files.join("sonarr").exists() && files.join("radarr").exists());
 }
 
-/// A name given for a listing is held to it also where the engine answers after all.
+/// What the listing calls itself while the engine says nothing.
+async fn name_unseen(ctx: &Ctx) -> String {
+    let asked = Command::Forget {
+        confirm: false,
+        unseen: None,
+    };
+    match dispatch(asked, ctx).await {
+        Ok(Outcome::Stored(shown)) => shown.agreement.unwrap_or_default(),
+        answer => unreachable!("the listing answers with itself: {answer:?}"),
+    }
+}
+
+/// The yes to go on without Docker takes nothing from under a service Docker does say runs.
+#[tokio::test]
+async fn the_listings_own_name_removes_nothing_while_a_service_runs() {
+    let eraser = Erasing::willing();
+    let silent = over(Arc::clone(&eraser), Reporting::absent());
+    let name = name_unseen(&silent).await;
+    assert_eq!(name.len(), 8);
+    for confirm in [false, true] {
+        let running = Reporting::holding(&["sonarr"], Lifecycle::Running, Health::None);
+        let asked = Command::Forget {
+            confirm,
+            unseen: Some(name.clone()),
+        };
+        let refused = dispatch(asked, &over(Arc::clone(&eraser), running)).await;
+        assert_eq!(refused.err().map(|why| why.code), Some(IN_USE));
+    }
+    assert!(eraser.asked().is_empty());
+}
+
+/// A listing whose jobs could not be read is not the one of a machine without any.
+#[tokio::test]
+async fn a_listing_whose_jobs_could_not_be_read_goes_by_another_name() {
+    let mut names = Vec::new();
+    for hidden in [false, true] {
+        let manager = Hosting::with(Manager::Systemd);
+        if hidden {
+            manager.hide("it is locked");
+        }
+        let ctx = over(Erasing::willing(), Reporting::absent())
+            .with_hosting(manager as Arc<dyn lemonfiber_core::ports::Host>);
+        names.push(name_unseen(&ctx).await);
+    }
+    assert_ne!(names.first(), names.last());
+}
+
+/// A name given for a listing is held to it also where the engine answers after all, in words that
+/// are about this listing and without the name that would carry it out.
 #[tokio::test]
 async fn a_name_that_is_not_the_listings_is_refused_where_the_engine_answers_too() {
     let eraser = Erasing::willing();
@@ -503,7 +551,14 @@ async fn a_name_that_is_not_the_listings_is_refused_where_the_engine_answers_too
         unseen: Some("another".to_owned()),
     };
     let refused = dispatch(asked, &ctx(Arc::clone(&eraser))).await.err();
-    assert_eq!(refused.map(|why| why.code), Some(ANOTHER_READING));
+    let Some(refused) = refused else {
+        unreachable!("a name nothing goes by carried a removal")
+    };
+    assert_eq!(refused.code, ANOTHER_READING);
+    assert!(refused.meaning.contains("Nothing was removed."));
+    assert!(!refused.meaning.contains("library") && !refused.meaning.contains("drive"));
+    let on: Vec<_> = refused.remedies.iter().map(|one| &one.detail).collect();
+    assert_eq!(on, [&Some("lemonfiber forget".to_owned())]);
     assert!(eraser.asked().is_empty());
 }
 
