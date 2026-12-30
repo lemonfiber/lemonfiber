@@ -35,7 +35,7 @@ Options:
 
           `e` there writes what is in view to a file.
 
-          What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: a title only a service holds, somebody who is not a member, the name of another home folder, a name that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.
+          What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: a title only a service holds, somebody who is not a member, the name of another home folder, a name of fewer than four letters or one that is also an ordinary word, a password that nothing marks as one. Read all of it before you share it.
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
