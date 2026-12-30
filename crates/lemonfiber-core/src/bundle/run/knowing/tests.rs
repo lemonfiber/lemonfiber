@@ -588,12 +588,13 @@ fn logging(name: &str) -> Ctx {
 async fn a_bundle_holds_no_name_lemonfiber_knows() {
     let mut ctx = logging("bundled");
     ctx.settings.data_root = Some(PathBuf::from("/home/joop/media"));
-    let _ = ctx.settings.env_file.as_deref().map(|env| {
-        std::fs::write(
-            env,
-            "# Alettas nas is for Aletta\nDATA_ROOT=/home/joop/media\n",
-        )
-    });
+    let files = lemonfiber_fixtures::remembering::Remembering::default();
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    files.put(
+        &env,
+        "# Alettas nas is for Aletta\nDATA_ROOT=/home/joop/media\n",
+    );
+    let ctx = ctx.with_filesystem(Arc::new(files));
 
     let bundle = collect(&ctx, "0.20.0", &Wanted::default()).await;
 

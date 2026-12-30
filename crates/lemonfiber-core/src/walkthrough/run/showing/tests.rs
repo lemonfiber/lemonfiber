@@ -10,7 +10,7 @@ use crate::app::Ctx;
 use crate::ports::media::TitleKind;
 use crate::ports::service::Library;
 use crate::test_support::media;
-use crate::walkthrough::Step;
+use crate::walkthrough::{Reason, Step, Stopped};
 
 /// `ctx` with this much patience.
 fn patient(mut ctx: Ctx, patience: Duration) -> Ctx {
@@ -186,4 +186,17 @@ async fn an_answer_that_takes_too_long_ends_the_wait_where_it_was_to_end() {
     let ctx = patient(ctx_watching(&Fake::default()), LONGEST);
     let (found, _, _) = waited(&ctx, &Shelf::holding(Some(true)).after(AGAIN), &kinds).await;
     assert_eq!(found, Shown::There);
+}
+
+#[test]
+fn a_title_not_there_and_a_server_that_did_not_answer_are_stops_of_their_own() {
+    assert_eq!(Shown::There.stop(), None);
+    assert_eq!(
+        Shown::Absent(LONGEST).stop(),
+        Some(Stopped::after(Reason::NotVisible, LONGEST))
+    );
+    assert_eq!(
+        Shown::Unanswered(LONGEST).stop(),
+        Some(Stopped::after(Reason::Unanswered, LONGEST))
+    );
 }

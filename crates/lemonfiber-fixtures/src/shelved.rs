@@ -47,19 +47,25 @@ impl Shelf {
 #[async_trait]
 impl Library for Shelf {
     async fn has_item(&self, kind: TitleKind, _term: &str) -> Result<bool, Failure> {
-        if let Some(after) = self.after {
-            tokio::time::sleep(after).await;
-        }
-        self.holds
-            .map(|holds| holds && self.only.is_none_or(|only| only == kind))
-            .ok_or_else(|| Failure::Unavailable {
-                service: "jellyfin".to_owned(),
-            })
+        held(self, kind).await
     }
 
     async fn rescan(&self) -> Result<(), Failure> {
         Ok(())
     }
+}
+
+/// Whether `shelf` holds a title of `kind`, once it has taken its time.
+async fn held(shelf: &Shelf, kind: TitleKind) -> Result<bool, Failure> {
+    if let Some(after) = shelf.after {
+        tokio::time::sleep(after).await;
+    }
+    shelf
+        .holds
+        .map(|holds| holds && shelf.only.is_none_or(|only| only == kind))
+        .ok_or_else(|| Failure::Unavailable {
+            service: "jellyfin".to_owned(),
+        })
 }
 
 #[cfg(test)]
