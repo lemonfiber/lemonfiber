@@ -201,6 +201,7 @@
       "PluginPlaced",
       "PluginRemoval",
       "PluginSharing",
+      "PluginTaking",
       "Provider",
       "QualityReport",
       "Reader",

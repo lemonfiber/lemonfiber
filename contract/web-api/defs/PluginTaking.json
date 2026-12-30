@@ -32,6 +32,13 @@
     "shape": {
       "description": "The shape it takes.",
       "$ref": "PluginShape.json"
+    },
+    "unclosed": {
+      "description": "That its network cannot be closed from its first moment and what that leaves open, where\nit is a VPN guard that does not say where it reads its last rules.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

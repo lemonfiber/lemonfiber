@@ -18,18 +18,19 @@ use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 const SHELL: &str = "/bin/sh";
 
 /// Prints each address it is given at which something answers a name lookup, whatever it
-/// answers.
+/// answers, all of them asked at once.
 const SCRIPT: &str = "\
 for at in \"$@\"; do
-said=\"$(nslookup -type=a -timeout=2 localhost \"$at\" 2>&1)\"
-case \"$said\" in *Name:*|*\"an't find\"*) echo \"$at\" ;; esac
-done";
+( said=\"$(nslookup -type=a -timeout=2 localhost \"$at\" 2>&1)\"
+case \"$said\" in *Name:*|*\"an't find\"*) echo \"$at\" ;; esac ) &
+done
+wait";
 
 /// The name the script is told it runs under.
 const CALLED: &str = "sh";
 
-/// How long the run is given.
-const WITHIN: Duration = Duration::from_secs(60);
+/// How long the run is given, less than a check of the doctor is.
+const WITHIN: Duration = Duration::from_secs(12);
 
 /// The most of what it writes that is read.
 const READ_AT_MOST: usize = 4096;

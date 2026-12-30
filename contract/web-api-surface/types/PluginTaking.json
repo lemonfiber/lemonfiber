@@ -35,6 +35,12 @@
         "ref:PluginShape"
       ],
       "required": true
+    },
+    "unclosed": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

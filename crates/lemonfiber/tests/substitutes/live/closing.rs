@@ -35,9 +35,8 @@ const CLOSED: &str = "services.guard-closed";
 const ASKING: &str = "lemonfiber-arm-asking";
 
 /// What asks, again and again: a name nobody asked before of the engine's own resolver, a
-/// connection to this
-/// machine at `$AT` on `$PORT`, and beside those, saying each time that it tries, an address
-/// far off at `$FAR` in each way a program has.
+/// connection to this machine at `$AT` on `$PORT`, and beside those, saying each time that it
+/// tries, an address far off at `$FAR` in each way a program has.
 const ASKS: &str = r#"while :; do
 echo "tried $(date +%s)"
 nc -z -w 1 "$FAR" 443
@@ -156,8 +155,9 @@ fn found<'d>(doctor: &'d Ran, check: &str) -> Option<(&'d str, &'d str)> {
 }
 
 /// The doctor held to saying where on this machine a resolver answers `guard`'s network, the
-/// arm's own at `outward`; and `status` and the doctor held to saying that `guard`'s network is not closed from its first
-/// moment while that is so, and to saying nothing of it where it is `closed`.
+/// arm's own at `outward`; and `status` and the doctor held to saying that `guard`'s network is
+/// not closed from its first moment while that is so, and to saying nothing of it where it is
+/// `closed`.
 fn kept_saying(core: &Core, (guard, outward): (&str, &str), closed: bool) {
     let status = core.run(&["status"], "");
     assert_eq!(said_alone(&status, guard), !closed, "{}", status.printed);
@@ -172,7 +172,8 @@ fn kept_saying(core: &Core, (guard, outward): (&str, &str), closed: bool) {
     );
 }
 
-/// Whether `up`, a start or a status, said `guard`'s network is not closed before the guard closes it.
+/// Whether `up`, a start or a status, said `guard`'s network is not closed before the guard
+/// closes it.
 fn said_alone(up: &Ran, guard: &str) -> bool {
     let documents = match &up.said {
         serde_json::Value::Array(documents) => documents.as_slice(),

@@ -748,6 +748,7 @@ that it is a fault of the stack.
 | `STACK-29` | `GUARD_UNCLOSED` | error | 1 | 502 | 0.20.0 | Raised where a VPN guard was started and its last rules were not shown to stand. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-30` | `GUARD_AWAITED` | error | 1 | 409 | 0.20.0 | Raised where services inside another's network are not started, or did not come back. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-31` | `GUARD_ALONE` | warning | 1 | 409 | 0.20.0 | Raised where a VPN guard's network is not closed from its first moment. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-32` | `GUARD_OVERHEARD` | warning | 1 | 409 | 0.20.0 | Raised where a resolver on this machine answers what a VPN guard's network can ask it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

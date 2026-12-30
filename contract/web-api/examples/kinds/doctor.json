@@ -568,7 +568,7 @@
           "cause": null,
           "code": "STACK-31",
           "detail": null,
-          "meaning": "The network of this VPN guard is not closed from its first moment, but once the guard has closed it itself. Each service inside it is held back until then, so nothing goes past the tunnel. What is missing is the second lock, which holds even where the first would fail.",
+          "meaning": "The network of this VPN guard is not closed from its first moment, but once the guard has closed it itself. Each service lemonfiber runs inside it is held back until then, so none of them goes past the tunnel. A container you put in that network yourself is not, and can reach the internet past the VPN until then.",
           "outcome": "warn",
           "remedies": [
             {
@@ -578,7 +578,23 @@
           ],
           "severity": "warning",
           "state": "actionable",
-          "summary": "gluetun does not say where it reads its last rules, so its network is not closed before gluetun has closed it itself. Each service inside it waits until it is, and starts after: qbittorrent"
+          "summary": "gluetun does not say where it reads its last rules, so lemonfiber cannot close its network from its first moment. Each time gluetun starts, and until it has closed that network itself, a container you put in there yourself can reach the internet past the VPN. Each service inside it waits until that network is closed, and starts after: qbittorrent"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.guard-names",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Names asked beside the VPN while a guard starts",
+        "verdict": {
+          "outcome": "unverified",
+          "reason": "whether this machine answers name lookups is not known: this machine's own addresses are not known before the first start",
+          "remedy": {
+            "action": "Start the stack, then check again",
+            "detail": null
+          }
         }
       },
       {

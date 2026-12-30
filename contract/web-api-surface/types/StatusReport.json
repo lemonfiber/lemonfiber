@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "guarded_alone": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "marked": {
       "type": [
         "array[ref:PluginMark]"

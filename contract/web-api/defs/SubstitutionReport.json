@@ -18,6 +18,13 @@
         "$ref": "CredentialGrantEnded.json"
       }
     },
+    "guarded_alone": {
+      "description": "Each VPN guard the change leaves services inside whose network lemonfiber cannot close\nfrom its first moment, since it does not say where it reads its last rules, in words\nnaming it and what that leaves open. Empty for a change of any other capability.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "guards": {
       "description": "Each of lemonfiber's own guards this act moved onto its plugin after its own\nchange, or on a reading would move, for good and with no yes of its own; one it\ncould not move stays on offer and says why.",
       "type": "array",

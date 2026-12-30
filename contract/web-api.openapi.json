@@ -17389,6 +17389,13 @@
           "shape": {
             "$ref": "#/components/schemas/PluginShape",
             "description": "The shape it takes."
+          },
+          "unclosed": {
+            "description": "That its network cannot be closed from its first moment and what that leaves open, where\nit is a VPN guard that does not say where it reads its last rules.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -24599,6 +24606,13 @@
             },
             "type": "array"
           },
+          "guarded_alone": {
+            "description": "Each running VPN guard whose network is closed only once it has closed it itself, in\nwords naming it, why, and each service held back inside until then.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "marked": {
             "description": "Each mark a proof owed a service that did not hold left on it, those left running\nfirst: whether the service was stopped again or left running and why, with each\nsuch proof and what it came to.\n\nBeside the services, as what waits is, because a service stopped again may have no\ncontainer to be listed by.",
             "items": {
@@ -25291,6 +25305,13 @@
             "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",
             "items": {
               "$ref": "#/components/schemas/CredentialGrantEnded"
+            },
+            "type": "array"
+          },
+          "guarded_alone": {
+            "description": "Each VPN guard the change leaves services inside whose network lemonfiber cannot close\nfrom its first moment, since it does not say where it reads its last rules, in words\nnaming it and what that leaves open. Empty for a change of any other capability.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
