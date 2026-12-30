@@ -286,8 +286,13 @@ async fn moving(
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    let settling = (&Action::Up, addressed.as_slice(), &held);
-    settled_into(ctx, &manifest, &mut report, settling).await?;
+    settled_into(
+        ctx,
+        &manifest,
+        &mut report,
+        (&Action::Up, &addressed, &held),
+    )
+    .await?;
     Ok(report)
 }
 
