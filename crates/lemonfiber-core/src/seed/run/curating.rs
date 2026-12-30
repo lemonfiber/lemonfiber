@@ -16,6 +16,13 @@ use crate::app::targets::{spoken, Spoken};
 use crate::ports::service::{Client as _, DownloadClient, RootFolder, COMPLETED_FROM};
 use crate::wiring::{Filler, Fillers};
 
+/// The folder a category's completed downloads land in.
+const COMPLETED: crate::wiring::Field = crate::wiring::Field {
+    capability: curate::CAPABILITY,
+    major: curate::MAJOR,
+    since: COMPLETED_FROM,
+};
+
 /// A service that files media, as the core asks it: the service itself, and the service
 /// asked for it, which is the adapter of its plugin in front of it where one fronts it.
 #[derive(Clone, Copy)]
@@ -50,9 +57,7 @@ impl<'a> Curator<'a> {
     /// Whether it is handed the folder its downloads complete into: where the service asked
     /// for it declares `library.curate` at the minor that carries one.
     pub(crate) fn takes_completed(self) -> bool {
-        self.answering
-            .declares(curate::CAPABILITY, curate::MAJOR)
-            .is_some_and(|minor| minor >= COMPLETED_FROM)
+        self.answering.takes(&COMPLETED)
     }
 
     /// The curator over `library.curate`, through the service asked for it: nothing where

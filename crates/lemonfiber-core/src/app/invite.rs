@@ -237,8 +237,12 @@ fn entered((page, drawn): (&Page, &Drawn), secret: &Secret) -> InvitationEntry {
     }
 }
 
-/// The minor of `identity.source` an account can be offered with a password from.
-const PASSWORDS_FROM: u32 = 3;
+/// The password an account of `identity.source` is offered with.
+const PASSWORDS: crate::wiring::Field = crate::wiring::Field {
+    capability: source::CAPABILITY,
+    major: source::MAJOR,
+    since: 3,
+};
 
 /// The page an invitation is answered on, where the media server's adapter can give an account
 /// the password it starts with. Asked before anything is made or reset.
@@ -263,11 +267,7 @@ fn speaks_passwords(
     let older = fillers
         .filling(source::CAPABILITY)
         .map(|(filler, _)| filler)
-        .filter(|filler| {
-            filler
-                .declares(source::CAPABILITY, source::MAJOR)
-                .is_some_and(|minor| minor < PASSWORDS_FROM)
-        });
+        .filter(|filler| filler.predates(&PASSWORDS));
     older.map_or(Ok(()), |filler| {
         Err(Box::new(declining::before_links(filler)))
     })

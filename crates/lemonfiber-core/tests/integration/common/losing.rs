@@ -138,6 +138,20 @@ impl Home {
         self
     }
 
+    /// The same house, `plugin` stating that it does not offer `operation`.
+    pub fn withholding(self, plugin: Adapted, operation: &str) -> Self {
+        let Some(mut installed) = plugin.installed() else {
+            unreachable!("the bundle pins {}", plugin.plugin)
+        };
+        for placed in &mut installed.services {
+            for offered in placed.offers.values_mut() {
+                offered.operations.remove(operation);
+            }
+        }
+        plugin.moved_in_as(&self.ctx, installed);
+        self
+    }
+
     /// The same house, `plugin`'s adapter asked over no contract of `capability`.
     pub fn never_speaking(self, plugin: Adapted, capability: &str) -> Self {
         let Some(mut installed) = plugin.installed() else {

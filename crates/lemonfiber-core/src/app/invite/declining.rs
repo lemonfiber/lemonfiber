@@ -23,16 +23,18 @@ use crate::wiring::Fillers;
 /// The decline service's id in the stack manifest.
 pub(crate) const SERVICE: &str = "decline";
 
-/// The minor of `invite.decline` an invitation carries its sealed password from, and the service
-/// is told which media server it acts on.
-const LINKS_FROM: u32 = 1;
+/// The sealed password an invitation of `invite.decline` carries, and which media server the
+/// service acts on.
+const LINKS: crate::wiring::Field = crate::wiring::Field {
+    capability: decline::CAPABILITY,
+    major: decline::MAJOR,
+    since: 1,
+};
 
 /// Whether `filler`, the decline service, speaks a contract from before personal links. One not
 /// asked over that contract is not told apart here.
 pub(crate) fn from_before_links(filler: &crate::wiring::Filler) -> bool {
-    filler
-        .declares(decline::CAPABILITY, decline::MAJOR)
-        .is_some_and(|minor| minor < LINKS_FROM)
+    filler.predates(&LINKS)
 }
 
 /// How long the page's own address may take to answer over HTTPS.

@@ -42,6 +42,20 @@ mod removing;
 /// Registering a source, which the indexer search's contract gained after its first minor.
 const ADDING: lemonfiber_contract::Named = search::add_indexer::OPERATION;
 
+/// The protocol an indexer is reached over.
+const PROTOCOL: crate::wiring::Field = crate::wiring::Field {
+    capability: search::CAPABILITY,
+    major: search::MAJOR,
+    since: PROTOCOL_AND_REMOVAL_FROM,
+};
+
+/// That an indexer takes a changed key.
+const REKEYED: crate::wiring::Field = crate::wiring::Field {
+    capability: search::CAPABILITY,
+    major: search::MAJOR,
+    since: REKEYED_FROM,
+};
+
 /// The field a source's key fingerprint is kept under in the indexer search's baseline,
 /// before the name the core registers the source as.
 const SOURCE_KEY: &str = "source key: ";
@@ -171,8 +185,8 @@ async fn registered(
         registered_as,
     } = one;
     let named = &serving.name;
-    let declared = match adding(fillers, indexer, named) {
-        Ok(declared) => declared,
+    let searching = match adding(fillers, indexer, named) {
+        Ok(searching) => searching,
         Err(state) => return state,
     };
     let Spoken::Over(asked) = spoken(ctx, speaking, source::CAPABILITY, source::MAJOR).await else {
@@ -191,7 +205,7 @@ async fn registered(
         api,
         protocol: IndexerProtocol::Torrent,
     };
-    handed(ctx, fillers, &handing, (indexer, declared, baseline)).await
+    handed(ctx, &handing, (indexer, searching, baseline)).await
 }
 
 /// One indexer handed to the indexer search: the name it is said by, the name the core
@@ -203,12 +217,12 @@ struct Handing<'a> {
     protocol: IndexerProtocol,
 }
 
-/// The minor of `indexer.search@1` `indexer` declares, which says which fields it takes, where
-/// it offers `add_indexer`, or what handing it `named` comes to where it does not.
-fn adding(fillers: &Fillers, indexer: &Filler, named: &str) -> Result<Option<u32>, State> {
+/// The service asked for `indexer`, where it offers `add_indexer`, or what handing it `named`
+/// comes to where it does not.
+fn adding<'f>(fillers: &'f Fillers, indexer: &'f Filler, named: &str) -> Result<&'f Filler, State> {
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
     if searching.offers(&ADDING) {
-        Ok(searching.declares(ADDING.capability, ADDING.major))
+        Ok(searching)
     } else {
         Err(State::Unmatched {
             reason: format!(
@@ -219,12 +233,11 @@ fn adding(fillers: &Fillers, indexer: &Filler, named: &str) -> Result<Option<u32
     }
 }
 
-/// What handing `handing` to `indexer`, declaring `declared`, came to.
+/// What handing `handing` to `indexer`, asked through `searching`, came to.
 async fn handed(
     ctx: &Ctx,
-    fillers: &Fillers,
     handing: &Handing<'_>,
-    (indexer, declared, baseline): (&Filler, Option<u32>, &mut Baseline),
+    (indexer, searching, baseline): (&Filler, &Filler, &mut Baseline),
 ) -> State {
     let Handing {
         named,
@@ -232,9 +245,7 @@ async fn handed(
         api,
         protocol,
     } = handing;
-    if *protocol == IndexerProtocol::Usenet
-        && declared.is_none_or(|minor| minor < PROTOCOL_AND_REMOVAL_FROM)
-    {
+    if *protocol == IndexerProtocol::Usenet && !searching.takes(&PROTOCOL) {
         return State::Unmatched {
             reason: format!(
                 "{} declares no minor that holds a Usenet indexer, so {named} is not handed to \
@@ -243,7 +254,6 @@ async fn handed(
             ),
         };
     }
-    let searching = fillers.fronting(indexer).unwrap_or(indexer);
     let Spoken::Over(adding) = spoken(ctx, searching, search::CAPABILITY, search::MAJOR).await
     else {
         return unasked(&indexer.name, search::CAPABILITY);
@@ -253,7 +263,7 @@ async fn handed(
         baseline.expected(&indexer.id, &field(registered_as)),
         &api.api_key,
     );
-    let rekeys = declared.is_some_and(|minor| minor >= REKEYED_FROM);
+    let rekeys = searching.takes(&REKEYED);
     let given = TorznabIndexer {
         dry_run: ctx.dry_run,
         name: (*registered_as).to_owned(),

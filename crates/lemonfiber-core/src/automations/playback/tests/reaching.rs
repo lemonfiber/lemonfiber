@@ -567,3 +567,27 @@ async fn the_recorder_keeps_what_each_of_its_wakes_came_to() {
     let (completed, why) = crate::test_support::woke(&broken, "playback");
     assert!(!completed && why.is_some());
 }
+
+#[tokio::test]
+async fn a_media_server_that_states_nothing_has_no_statistics_whatever_minor_it_declares() {
+    let (_project, ctx) = reporting("playback-unstated", playing());
+    let register =
+        crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let mut silent = crate::plugin::Register::empty();
+    for one in register.installed() {
+        let mut one = one.clone();
+        for placed in &mut one.services {
+            placed.offers.clear();
+        }
+        let _ = silent.record(one);
+    }
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &silent).is_ok());
+
+    let shown = asked(&ctx, PlaybackStatsAction::Show).await;
+
+    assert_eq!(
+        shown.map(|report| report.state),
+        Some(PlaybackState::Unconfigured)
+    );
+}

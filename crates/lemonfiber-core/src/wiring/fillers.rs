@@ -28,6 +28,17 @@ use naming::keeps_the_stacks_names;
 pub use super::handing::{crosses, granted, Holder};
 use super::{settle_trusting, Chosen, Reaches};
 
+/// Something a contract carries only from a minor on: a field, or what a field may hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Field {
+    /// The capability whose contract holds it.
+    pub capability: &'static str,
+    /// The contract's major.
+    pub major: u32,
+    /// The minor it was added at.
+    pub since: u32,
+}
+
 /// Where a service answers inside the stack's network.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
@@ -173,9 +184,22 @@ impl Filler {
 
     /// The minor it declares for `capability` at `major`, `0` where it names none; none
     /// where it is not asked over that contract.
-    #[must_use]
-    pub fn declares(&self, capability: &str, major: u32) -> Option<u32> {
+    fn declares(&self, capability: &str, major: u32) -> Option<u32> {
         lemonfiber_contract::declared_minor(&self.contracts, capability, major)
+    }
+
+    /// Whether it takes `field`: it is asked over that contract, and declares a minor that
+    /// holds it.
+    #[must_use]
+    pub fn takes(&self, field: &Field) -> bool {
+        self.declares(field.capability, field.major)
+            .is_some_and(|minor| minor >= field.since)
+    }
+
+    /// Whether it is asked over the contract of `field` at a minor from before it.
+    #[must_use]
+    pub fn predates(&self, field: &Field) -> bool {
+        self.contracted(field.capability, field.major) && !self.takes(field)
     }
 
     /// Whether its plugin states that it offers `operation`. One that states nothing offers
@@ -268,6 +292,18 @@ pub struct Fillers {
     /// Every service left to the operator, by id, with each adapter that writes one: named
     /// as ever, and reached by nothing asked of these fillers.
     unmanaged: BTreeSet<String>,
+}
+
+#[cfg(test)]
+impl Fillers {
+    /// The service `id` stating nothing of what it offers.
+    pub(crate) fn silenced(&mut self, id: &str) {
+        self.services
+            .iter_mut()
+            .chain(self.asks.iter_mut().flat_map(|ask| ask.fillers.iter_mut()))
+            .filter(|filler| filler.id == id)
+            .for_each(|filler| filler.stated.clear());
+    }
 }
 
 impl Fillers {

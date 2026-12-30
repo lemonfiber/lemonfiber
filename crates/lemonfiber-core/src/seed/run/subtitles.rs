@@ -87,15 +87,18 @@ async fn watched_at(finder: &dyn fetch::Fills, which: Kind, at: &Address) -> boo
         .is_ok_and(|held| held.enabled && held.host == at.host && held.port == at.port)
 }
 
+/// A curator's id as text.
+const TEXT_IDS: crate::wiring::Field = crate::wiring::Field {
+    capability: fetch::CAPABILITY,
+    major: fetch::MAJOR,
+    since: SUBTITLE_TEXT_IDS,
+};
+
 /// Whether the finder `asker` may be handed the curator's id `id`: any id where it declares
 /// the minor that takes them as text, and before it only an id its curator answered as an
 /// integer.
 fn takes(asker: Cleared<'_>, id: &CuratorId) -> bool {
-    id.answered_as_integer()
-        || asker
-            .answering()
-            .declares(fetch::CAPABILITY, fetch::MAJOR)
-            .is_some_and(|minor| minor >= SUBTITLE_TEXT_IDS)
+    id.answered_as_integer() || asker.answering().takes(&TEXT_IDS)
 }
 
 /// What holding a subtitle finder to the household's languages is called where it is

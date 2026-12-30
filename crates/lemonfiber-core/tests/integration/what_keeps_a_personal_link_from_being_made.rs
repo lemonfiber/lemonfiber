@@ -304,6 +304,38 @@ async fn a_request_service_that_cannot_end_sessions_is_said_to_keep_the_device()
     }
 }
 
+/// A request service whose plugin states nothing is said to keep a lost device signed in, and a
+/// media server whose plugin states nothing resets nobody and is the one to update.
+#[tokio::test]
+async fn a_plugin_that_states_nothing_is_taken_to_end_no_session_and_reset_nobody() {
+    let requests =
+        Home::new("lost-unstated", Lifecycle::Running, Vec::new()).stating_nothing(REQUESTS);
+    let said = requests.reset(true, true).await;
+    let places = said.map(|said| said.entry.signed_out).unwrap_or_default();
+    assert!(
+        places
+            .iter()
+            .any(|one| one.said.contains("cannot be told to sign anybody out")),
+        "{places:?}"
+    );
+    assert!(!requests.ended());
+
+    let server =
+        Home::new("reset-unstated", Lifecycle::Running, Vec::new()).stating_nothing(media::MOVED);
+    assert_eq!(code(server.reset(false, false).await), "INVITE-14");
+    assert_eq!(times(&server, "reset"), 0);
+}
+
+/// A media server whose plugin says it gives no account a new password resets nobody.
+#[tokio::test]
+async fn a_plugin_that_says_it_resets_nobody_is_not_asked_to() {
+    let home = Home::new("reset-withheld", Lifecycle::Running, Vec::new())
+        .withholding(media::MOVED, "reset");
+
+    assert_eq!(code(home.reset(false, false).await), "REISSUE-11");
+    assert_eq!(times(&home, "reset"), 0);
+}
+
 /// A one-time code is given beside the link where it is asked for.
 #[tokio::test]
 async fn a_code_is_given_beside_the_link() {

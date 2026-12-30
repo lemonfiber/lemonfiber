@@ -269,6 +269,27 @@ async fn a_tool_that_refuses_is_not_reported_as_wired() {
 }
 
 #[tokio::test]
+async fn an_indexer_whose_plugin_states_nothing_hands_no_indexer_and_names_the_update() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-unstated");
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+    let mut fillers = beside(&project, (SEEDING, cross_seed(None)), feeding());
+    fillers.silenced(INDEXER.adapter);
+
+    let wirings = handed(&project, "cross-seed", &fillers, (http.clone(), false)).await;
+
+    let command = format!("lemonfiber plugin update {}", INDEXER.plugin);
+    assert!(
+        wirings.iter().any(|wiring| matches!(&wiring.state,
+            State::Skipped { reason } if reason.contains(&command))),
+        "{wirings:?}"
+    );
+    assert!(sent::<serde_json::Value>(&http, USE_INDEXERS).is_empty());
+}
+
+#[tokio::test]
 async fn an_indexer_below_the_minor_that_answers_feeds_hands_no_indexer_and_says_why() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("automating-feeds");
     let http = Fake::by_path(vec![

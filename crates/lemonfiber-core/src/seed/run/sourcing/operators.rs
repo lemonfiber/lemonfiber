@@ -170,8 +170,8 @@ async fn handed_as(
             cure: withheld.cure(),
         };
     }
-    let declared = match adding(fillers, indexer, named) {
-        Ok(declared) => declared,
+    let searching = match adding(fillers, indexer, named) {
+        Ok(searching) => searching,
         Err(state) => return state,
     };
     let categories = match super::caps::categories(ctx, &given.address, &given.key).await {
@@ -188,7 +188,7 @@ async fn handed_as(
         },
         protocol,
     };
-    handed(ctx, fillers, &handing, (indexer, declared, baseline)).await
+    handed(ctx, &handing, (indexer, searching, baseline)).await
 }
 
 /// Where the operator's key may not be handed to `indexer`, asked through the adapter
