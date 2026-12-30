@@ -129,7 +129,7 @@ async fn an_account_that_cannot_be_given_the_password_is_left_to_the_operator_wi
         unreachable!("the media server is not let out: {done:?}")
     };
     assert!(shut.why.contains("did not give admin"), "{shut:?}");
-    let reveal = format!("lemonfiber credentials --reveal {} --confirm", setting);
+    let reveal = format!("lemonfiber credentials --reveal {setting} --confirm");
     for step in [
         "http://127.0.0.1:",
         "without a password",
