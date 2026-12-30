@@ -103,7 +103,7 @@ async fn looked_at(drive: &Drive) -> Presence {
         .or_else(|| drive.readings.last().copied())
         .unwrap_or(Presence::Gone);
     if let (Presence::Gone, Some(path)) = (read, &drive.taking) {
-        let _ = std::fs::remove_dir_all(path);
+        let _ = tokio::fs::remove_dir_all(path).await;
     }
     read
 }
