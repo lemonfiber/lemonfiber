@@ -18,6 +18,7 @@ use crate::doctor::credentials::CredentialsCheck;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
+use crate::doctor::guides::GuidesCheck;
 use crate::doctor::locked_out::{Locked, LockedOutCheck};
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::playing::{Household, PlayingCheck};
@@ -497,6 +498,16 @@ async fn provider_accounts(
             .map(|aggregator| Arc::new(aggregator) as Arc<dyn Indexers>),
         ctx.today(),
         ctx.seams.clock.now(),
+    )
+}
+
+/// Whether the upstream quality guides can be reached, so a sync that would come back empty,
+/// leaving the profiles in place stale rather than unconfigured, is reported.
+pub(super) fn guides(ctx: &Ctx) -> GuidesCheck {
+    let reaching = &ctx.settings.reaching;
+    GuidesCheck::new(
+        ctx.seams.http.clone(),
+        reaching.allows(crate::config::REACH_GUIDES_KEY),
     )
 }
 

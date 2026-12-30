@@ -16,7 +16,6 @@ mod deferring;
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
 use crate::doctor::environment::EnvironmentCheck;
-use crate::doctor::guides::GuidesCheck;
 use crate::doctor::headroom::HeadroomCheck;
 use crate::doctor::indexer::IndexerCheck;
 use crate::doctor::{examine, Check, Finding, Narrowing, Verdict};
@@ -332,15 +331,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     let vpn = deferring::tunnel(ctx, manifest, project.as_deref(), disruptive);
     let credentials = deferring::credentials(ctx, manifest, project.as_deref());
     let indexer = indexer_still_answers(ctx);
-    // Whether the upstream quality guides can be reached, so a sync that would come
-    // back empty — leaving the profiles in place stale rather than unconfigured — is
-    // reported rather than silently missed.
-    let guides = GuidesCheck::new(
-        ctx.seams.http.clone(),
-        ctx.settings
-            .reaching
-            .allows(crate::config::REACH_GUIDES_KEY),
-    );
+    let guides = deferring::guides(ctx);
     // Whether the disk can plausibly hold a library at the chosen quality, projected
     // against the free space so an implausible choice is caught before it fills the
     // disk. The hungriest preset in force is the basis — the one that stresses the
