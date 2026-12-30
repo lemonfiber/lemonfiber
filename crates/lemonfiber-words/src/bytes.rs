@@ -82,25 +82,15 @@ pub fn humanize(bytes: u64) -> String {
     format!("{bytes} B")
 }
 
-/// A size in the decimal gigabytes the rest of the product quotes — the same units the
-/// quality presets and the free-space checks use, so two numbers an operator sees on one
-/// screen mean the same thing.
+/// A span of sizes as a person reads it: each end as [`humanize`] writes it, the unit
+/// once where both ends share it.
 #[must_use]
-pub fn decimal(bytes: u64) -> String {
-    /// One decimal gigabyte.
-    const GB: u64 = 1_000_000_000;
-    /// One decimal megabyte.
-    const MB: u64 = 1_000_000;
-
-    if bytes >= GB {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a size shown to one decimal place; the lost precision is far below \
-                      what is printed"
-        )]
-        return format!("{:.1} GB", bytes as f64 / GB as f64);
+pub fn span(least: u64, most: u64) -> String {
+    let (low, high) = (humanize(least), humanize(most));
+    match (low.split_once(' '), high.split_once(' ')) {
+        (Some((figure, unit)), Some((_, same))) if unit == same => format!("{figure}–{high}"),
+        _ => format!("{low}–{high}"),
     }
-    format!("{} MB", bytes / MB)
 }
 
 #[cfg(test)]
