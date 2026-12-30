@@ -23,8 +23,12 @@ fn media_server(action: Option<MediaServerCommand>, entered: &dyn Fn(&str) -> St
             address,
             household,
             certificate,
+            agree_start_over,
             offer,
-        }) => Owning::Connect(connecting(address, household, certificate, offer)),
+        }) => Owning::Connect(Connecting {
+            agree_start_over,
+            ..connecting(address, household, certificate, offer)
+        }),
         Some(MediaServerCommand::Address {
             address,
             household,
@@ -60,6 +64,7 @@ fn connecting(
         household,
         certificate,
         agreement: offer.filter(|name| !name.trim().is_empty()),
+        agree_start_over: false,
     }
 }
 

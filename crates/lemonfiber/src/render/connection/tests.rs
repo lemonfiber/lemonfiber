@@ -31,6 +31,7 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
         reads: Vec::new(),
         folders: Vec::new(),
         replaces: None,
+        starts_over: None,
         guessing: None,
         guessing_said: None,
         code: None,
@@ -282,4 +283,29 @@ fn leaving_one_that_never_let_lemonfiber_in_says_nothing_was_made() {
 
     assert!(said.contains("Nothing was made there"), "{said}");
     assert!(!said.contains("own log"), "{said}");
+}
+
+#[test]
+fn an_offer_that_makes_the_request_service_start_over_says_so_and_asks_apart_for_it() {
+    let offered = |over: Option<&str>| {
+        said(&ConnectionReport {
+            starts_over: over.map(str::to_owned),
+            agreement: Some("00ff".to_owned()),
+            ..report(ConnectionStanding::Offered)
+        })
+    };
+
+    let over = offered(Some("Requests"));
+    for part in [
+        "Requests starts over: every request, everybody it knows and the settings",
+        "makes a backup first",
+        "--offer 00ff --agree-start-over",
+    ] {
+        assert!(over.contains(part), "{part}: {over}");
+    }
+    let whole = offered(None);
+    assert!(
+        !whole.contains("starts over") && !whole.contains("--agree"),
+        "{whole}"
+    );
 }

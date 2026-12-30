@@ -11,9 +11,11 @@ mod folders;
 mod leaving;
 mod letting_in;
 mod moving;
+mod starting_over;
 
 pub(crate) use folders::folders;
 pub(crate) use leaving::resumed;
+pub(crate) use starting_over::resumed as started_over;
 
 use lemonfiber_contract::capabilities::server::connect;
 
@@ -88,6 +90,7 @@ const fn none() -> ConnectionReport {
         reads: Vec::new(),
         folders: Vec::new(),
         replaces: None,
+        starts_over: None,
         guessing: None,
         guessing_said: None,
         code: None,
@@ -216,19 +219,24 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     {
         return Err(Box::new(refusing::our_own(given.address.as_str())));
     }
-    unused(ctx).await?;
+    let over = starting_over::used(ctx).await?;
     let guessing = adapter
         .guessing(&proved.stated.version)
         .await
         .map_err(|failure| candidate.silent(&failure))?;
     let answered = asked.agreement.as_deref();
     let mark = answered.and_then(marked).map_or_else(|| drawn(ctx), Ok)?;
-    let record = begun(ctx, &candidate, (&given, &proved), mark).await?;
+    let record = Connected {
+        starting_over: over,
+        ..begun(ctx, &candidate, (&given, &proved), mark).await?
+    };
+    let over = record.starting_over.as_ref();
     let offer = offer(&record, guessing);
     let offered = ConnectionReport {
         standing: ConnectionStanding::Offered,
         reads: folders::READS.map(str::to_owned).to_vec(),
         replaces: Some(candidate.server.name().to_owned()),
+        starts_over: over.map(|over| over.name.clone()),
         guessing: Some(guessing),
         guessing_said: Some(guessing_said(guessing).to_owned()),
         agreement: Some(offer.clone()),
@@ -237,8 +245,14 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     if answered.is_some_and(|name| name != offer) {
         return Err(Box::new(refusing::offer_moved(&offer)));
     }
+    if answered.is_some() || asked.agree_start_over {
+        starting_over::agreed(over, asked.agree_start_over)?;
+    }
     if ctx.dry_run || answered.is_none() {
         return Ok(offered);
+    }
+    if let Some(over) = over {
+        starting_over::backed_up(ctx, over).await?;
     }
     record::keep(
         targets::beside_env(ctx, CONNECTED).as_deref(),
@@ -254,27 +268,6 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
             let _ = left(ctx, &candidate).await;
             Err(why)
         }
-    }
-}
-
-/// Find that the request service was never set up, so it knows nobody of another media server.
-async fn unused(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let manifest = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map_err(|why| Box::new(why.problem()))?;
-    let fillers = targets::fillers_here(ctx, &manifest);
-    let Some(filler) = targets::request_service(&fillers) else {
-        return Ok(());
-    };
-    let answered = match targets::requests_as_owner(ctx, filler).await {
-        Some(requests) => requests.initialized().await.ok(),
-        None => None,
-    };
-    match answered {
-        Some(false) => Ok(()),
-        Some(true) => Err(Box::new(refusing::requests_in_use(&filler.name))),
-        None => Err(Box::new(refusing::requests_unread(&filler.name))),
     }
 }
 
@@ -310,6 +303,10 @@ fn offer(record: &Connected, guessing: Guessing) -> String {
             guessing_said(guessing),
             folders::READS[0],
             folders::READS[1],
+            record
+                .starting_over
+                .as_ref()
+                .map_or("", |over| over.service.as_str()),
         ]),
     ])
 }
@@ -377,6 +374,7 @@ async fn begun(
         inviting: Vec::new(),
         leaving: None,
         code: None,
+        starting_over: None,
     })
 }
 

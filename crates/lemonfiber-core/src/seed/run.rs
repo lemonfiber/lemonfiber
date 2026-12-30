@@ -114,13 +114,14 @@ pub(crate) use withholding::{
 };
 
 /// Finish leaving a media server of the operator's own where a run before this one began to,
-/// wire the stack, and try each connection the pass found not answering again after the
+/// start the request service over where one is connected in place of another, wire the stack, and try each connection the pass found not answering again after the
 /// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
 /// reached answers within it. Once the passes are done, each claim recipe whose part
 /// answers `Ours` and that has not held since its plugin was installed or updated runs. The
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     crate::connecting::run::resumed(ctx).await?;
+    Box::pin(crate::connecting::run::started_over(ctx)).await?;
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;

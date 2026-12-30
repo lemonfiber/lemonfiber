@@ -55,6 +55,11 @@ pub(super) fn about() -> String {
 /// A transport the server answers over as `who` once it was offered and agreed to, letting lemonfiber in as each of `let_in`
 /// in turn.
 pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
+    serving_beside(who, let_in, false)
+}
+
+/// [`serving`], its request service `set_up` or not.
+pub(super) fn serving_beside(who: Answer, let_in: &[LetIn], set_up: bool) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
         ("/about", vec![Answer::reply(200, about())]),
         (
@@ -62,7 +67,7 @@ pub(super) fn serving(who: Answer, let_in: &[LetIn]) -> Arc<Fake> {
             vec![answered(&lemonfiber_fixtures::upstream::media::declared())],
         ),
         (at("guessing"), vec![answered(&Guessing::LocksNone)]),
-        (intake("initialized"), vec![answered(&false)]),
+        (intake("initialized"), vec![answered(&set_up)]),
         (at("who"), vec![ours(), ours(), who]),
         (
             at("ask_in"),
@@ -122,12 +127,13 @@ pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> 
     ctx
 }
 
-fn connecting(agreement: Option<&str>) -> Owning {
+pub(super) fn connecting(agreement: Option<&str>) -> Owning {
     Owning::Connect(Connecting {
         address: LAN.to_owned(),
         household: None,
         certificate: None,
         agreement: agreement.map(str::to_owned),
+        agree_start_over: false,
     })
 }
 
@@ -513,6 +519,7 @@ async fn a_certificate_digest_that_is_none_is_refused_and_one_written_in_pairs_i
             household: None,
             certificate: Some(certificate),
             agreement: None,
+            agree_start_over: false,
         })
     };
 
@@ -678,10 +685,10 @@ fn requesting(name: &str, answer: Answer, runs: bool) -> Ctx {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_request_service_set_up_with_another_server_or_not_saying_so_is_refused() {
+async fn a_request_service_that_does_not_say_whether_it_is_set_up_is_refused() {
     for (tag, answer, runs, code) in [
         ("fresh", answered(&false), true, None),
-        ("used", answered(&true), true, Some(codes::REQUESTS_IN_USE)),
+        ("used", answered(&true), true, None),
         ("failing", unavailable(), true, Some(codes::REQUESTS_IN_USE)),
         (
             "stopped",

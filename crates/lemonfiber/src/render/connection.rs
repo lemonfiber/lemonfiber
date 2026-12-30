@@ -53,6 +53,13 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
              from your yes until your server lets lemonfiber in."
         ));
     }
+    if let Some(over) = &report.starts_over {
+        lines.put(format!(
+            "{over} starts over: every request, everybody it knows and the settings you made in \
+             it are forgotten. Everybody is invited again. lemonfiber makes a backup first, and \
+             changes nothing if that fails."
+        ));
+    }
     if let Some(said) = &report.guessing_said {
         lines.put(said.clone());
     }
@@ -213,7 +220,12 @@ fn next(report: &ConnectionReport) -> Lines {
     let mut lines = Lines::default();
     if let Some(offer) = &report.agreement {
         lines.put(format!(
-            "  Agree by running this again with: --offer {offer}"
+            "  Agree by running this again with: --offer {offer}{}",
+            if report.starts_over.is_some() {
+                " --agree-start-over"
+            } else {
+                ""
+            }
         ));
     }
     if let Some(code) = &report.code {

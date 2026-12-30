@@ -95,9 +95,22 @@ fn give_folder_there(given: &mut Arguments) {
     given.folder_there = Some("/media".to_owned());
 }
 
+fn carries_agree_start_over(command: &Command) -> bool {
+    connecting(command).is_some_and(|one| one.agree_start_over)
+}
+
+fn give_agree_start_over(given: &mut Arguments) {
+    given.agree_start_over = Some(true);
+}
+
 /// Every argument such a server is connected, let in, moved, asked about its folders or left
 /// with.
-pub(super) const SWEEPS: [super::Sweep; 7] = [
+pub(super) const SWEEPS: [super::Sweep; 8] = [
+    (
+        "agree_start_over",
+        give_agree_start_over,
+        carries_agree_start_over,
+    ),
     ("folder_there", give_folder_there, carries_folder_there),
     ("names", give_names, carries_names),
     ("forget", give_forget, carries_forget),

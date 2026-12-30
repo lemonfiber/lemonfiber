@@ -16,6 +16,7 @@ pub(super) fn everything(confirm: bool) -> Arguments {
         household_address: Some("https://films.example.org".to_owned()),
         certificate: Some("ab".repeat(32)),
         folder_there: Some("/media".to_owned()),
+        agree_start_over: Some(true),
         server_password: Some(Handed("a password".to_owned())),
         names: vec!["ana".to_owned()],
         forget: Some(true),

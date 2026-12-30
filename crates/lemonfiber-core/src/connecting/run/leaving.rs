@@ -370,6 +370,9 @@ async fn finished(
 /// Forget the connection, the password of the account lemonfiber had there and the path the
 /// server knew the media folder under, and start the server lemonfiber runs in its place.
 async fn ended(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
+    if let Some(connected) = recorded(ctx)? {
+        super::starting_over::left(ctx, &connected).await?;
+    }
     let _ = forget_secret(
         ctx,
         crate::config::CONNECTED_SERVER_PASSWORD_KEY,

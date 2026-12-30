@@ -71,6 +71,24 @@ pub(crate) fn read_unlinked(
     }
 }
 
+/// Take away `at` with everything in it, a link inside taken away as the link alone.
+///
+/// # Errors
+///
+/// Where something in it cannot be read or taken away, which leaves the rest of it.
+pub(crate) fn removed(at: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(at)? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            removed(&path)?;
+        } else {
+            std::fs::remove_file(&path)?;
+        }
+    }
+    std::fs::remove_dir(at)
+}
+
 /// The directory a file sits in, which is what a file lemonfiber writes into a
 /// container's directory is held beneath.
 ///

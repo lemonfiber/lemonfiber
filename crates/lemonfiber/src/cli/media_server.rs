@@ -20,6 +20,10 @@ pub enum MediaServerCommand {
         /// compared it with the one your server shows.
         #[arg(long, value_name = "SHA256")]
         certificate: Option<String>,
+        /// Agree that the request service starts over, where the offer says it does: every
+        /// request, everybody it knows and the settings made in it are forgotten.
+        #[arg(long)]
+        agree_start_over: bool,
         /// The offer being answered, as the run that made it printed it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
