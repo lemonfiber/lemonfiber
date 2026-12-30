@@ -8,7 +8,7 @@
         "command": "lemonfiber watch",
         "definition": null,
         "forms": null,
-        "guarantees": "stops the stack if the data location disappears",
+        "guarantees": "stops the stack if the data location disappears, passes the forwarded port of the VPN on, clears stuck downloads where that is on, and removes the subtitles of titles that were deleted",
         "missing": null,
         "name": "watch",
         "output": null,

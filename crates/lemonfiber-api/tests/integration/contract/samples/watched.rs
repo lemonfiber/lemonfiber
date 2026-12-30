@@ -151,7 +151,9 @@ fn metrics() -> lemonfiber_core::model::MetricsReport {
         proof: Proof {
             state: ProofState::Unproven,
             checked: Some(1_762_500_300),
-            against: "the metrics store and the dashboards generated from the stack".to_owned(),
+            against: "the metrics store and the dashboards generated from the stack, without \
+                      asking a renderer whether the numbers reach it"
+                .to_owned(),
             why: Some("qbittorrent-exporter did not answer its last scrape".to_owned()),
         },
         hosted: true,

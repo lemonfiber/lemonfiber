@@ -23,6 +23,7 @@ use crate::origin::Origin;
 use crate::plugin::first_party::FirstParty;
 use crate::plugin::{Asking, Installed, Placed};
 
+use super::choosing::{settled_on, stacks};
 use super::{Chosen, Reaches, Settled, Unfilled, Whose, Wired};
 
 /// Everything installed that claims a capability: the stack's services in declaration
@@ -122,25 +123,20 @@ fn asked(
         );
     }
 
-    let picked = chosen
-        .filler(capability)
-        .map(|service| {
-            (
-                service,
-                Whose::Operator,
-                chosen.why(capability).map(str::to_owned),
-            )
-        })
-        .or_else(|| {
-            wiring
-                .filled_by
-                .as_deref()
-                .map(|service| (service, Whose::Stack, wiring.why.clone()))
-        })
-        .filter(|_| names.len() > 1 || !stood_in.is_empty())
-        .and_then(|(service, whose, why)| {
-            answering(installed, trusted, &names, service).map(|service| (service, whose, why))
-        });
+    let picked = settled_on(
+        (installed, trusted),
+        &names,
+        chosen.filler(capability),
+        wiring.filled_by.as_deref(),
+    )
+    .filter(|_| names.len() > 1 || !stood_in.is_empty())
+    .map(|(service, whose)| {
+        let why = match whose {
+            Whose::Operator => chosen.why(capability).map(str::to_owned),
+            Whose::Stack => wiring.why.clone(),
+        };
+        (service, whose, why)
+    });
 
     match picked {
         Some((service, whose, why)) => (
@@ -167,27 +163,6 @@ fn asked(
     }
 }
 
-/// The claimant among `names` answering for the service `chose` names: that service where
-/// it claims, and otherwise the adapter in front of it that the first-party plugin moved
-/// in its place brings, which stands where it stood. Another plugin's service fronting
-/// it is never credited with the choice.
-pub(super) fn answering(
-    installed: &[Installed],
-    trusted: &[FirstParty],
-    names: &[String],
-    chose: &str,
-) -> Option<String> {
-    if names.iter().any(|one| one == chose) {
-        return Some(chose.to_owned());
-    }
-    crate::project::moving(installed, chose, trusted)?
-        .services
-        .iter()
-        .filter(|placed| placed.fronts.as_deref() == Some(chose))
-        .map(|placed| placed.service.clone())
-        .find(|adapter| names.contains(adapter))
-}
-
 /// Every link the stack declares, then the core's own ask of each capability only it asks
 /// that something here claims, then every ask each installed plugin's services make,
 /// answered against everything installed that claims what it asks.
@@ -195,6 +170,9 @@ pub(super) fn answering(
 /// An ask the stack declares for a service a first-party part has moved in place of is
 /// left out: the part's own service asks for itself, by its plugin's asks, and each of
 /// those is settled by the stack's choice for that capability as every plugin's ask is.
+///
+/// A choice the stack made for what lemonfiber itself asks is no link of its own: it settles
+/// the core's ask.
 ///
 /// A link naming a `why` it should not have, or asking for something of the wrong
 /// shape, is the validator's business rather than this one's: what is read here is a
@@ -220,6 +198,7 @@ pub fn settle_trusting(
 ) -> Vec<Wired> {
     let stack = manifest.wirings.iter().filter_map(|wiring| {
         let reaches = match (wiring.asks.as_deref(), wiring.to.as_deref()) {
+            (Some(_), None) if wiring.by == lemonfiber_manifest::ITSELF => return None,
             (Some(_), None) if crate::project::moving(installed, &wiring.by, trusted).is_some() => {
                 return None;
             }
@@ -440,9 +419,7 @@ fn spoken_by(
 /// A plugin's ask as a link of the stack's, carrying the stack's own choice for that
 /// capability.
 fn plugins_ask(manifest: &Manifest, by: &str, ask: &Asking) -> Wiring {
-    let stacks = manifest.wirings.iter().find(|wiring| {
-        wiring.asks.as_deref() == Some(ask.capability.as_str()) && wiring.filled_by.is_some()
-    });
+    let stacks = stacks(manifest, &ask.capability);
     Wiring {
         by: by.to_owned(),
         asks: Some(ask.capability.clone()),

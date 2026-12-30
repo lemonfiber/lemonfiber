@@ -281,6 +281,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         moves: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     })
@@ -594,6 +595,7 @@ fn a_reset_reverts_nothing_until_its_reading_is_answered() {
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
 
     let stage = super::weighed(

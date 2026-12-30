@@ -1,5 +1,11 @@
 {
   "fields": {
+    "along": {
+      "type": [
+        "array[ref:Along]"
+      ],
+      "required": true
+    },
     "asked_by": {
       "type": [
         "array[string]"
@@ -42,7 +48,19 @@
       ],
       "required": true
     },
+    "starts_called": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "stops": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "stops_called": {
       "type": [
         "array[string]"
       ],

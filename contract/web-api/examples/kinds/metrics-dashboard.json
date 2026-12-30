@@ -4,14 +4,14 @@
     "name": "stack",
     "panels": [
       {
-        "query": "up",
+        "query": "max by (job) (up)",
         "series": [],
-        "title": "up"
+        "title": "Answered the last scrape (1 is up, 0 is down)"
       },
       {
-        "query": "scrape_duration_seconds",
+        "query": "max by (job) (scrape_duration_seconds)",
         "series": [],
-        "title": "scrape_duration_seconds"
+        "title": "Time the last scrape took, in seconds"
       }
     ],
     "range": 86400,

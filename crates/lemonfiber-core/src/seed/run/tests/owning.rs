@@ -523,12 +523,9 @@ mod opening;
 mod restarting;
 mod shutting;
 
-/// The media server the stack's every installed part is served by, chosen over the rest.
-pub(super) const SERVING: &str = "navidrome-adapter";
-
-/// Every part the bundle installs, with `media.serve` chosen to be [`SERVING`], and each
-/// part speaking `capability` at `major` that the choice takes out of its form, with the
-/// part each fronts recorded as lemonfiber's.
+/// Every part the bundle installs beside another media server chosen to serve and to sign
+/// in, and each part speaking `capability` at `major` that the choice takes out of its form,
+/// Jellyfin's among them, with the part each fronts recorded as lemonfiber's.
 pub(super) fn served_by_one(
     capability: &str,
     major: u32,
@@ -538,10 +535,20 @@ pub(super) fn served_by_one(
     Vec<crate::wiring::Filler>,
     Baseline,
 ) {
-    let installed = crate::test_support::adapted::installed_parts();
+    use crate::test_support::{media, MEDIA_ADAPTER};
+    use lemonfiber_contract::capabilities::{identity::source, media::serve};
+    let mut installed = crate::test_support::adapted::installed_parts();
+    let speaking = lemonfiber_contract::spoken(capability, major);
+    for placed in installed.iter_mut().flat_map(|one| &mut one.services) {
+        if placed.service == media::ADAPTER && !placed.speaks.contains(&speaking) {
+            placed.speaks.push(speaking.clone());
+        }
+    }
+    installed.push(crate::test_support::a_media_server_of(&["movies", "tv"]));
     let choice = format!(
-        "{}={SERVING}",
-        lemonfiber_contract::capabilities::media::serve::CAPABILITY
+        "{}={MEDIA_ADAPTER},{}={MEDIA_ADAPTER}",
+        serve::CAPABILITY,
+        source::CAPABILITY
     );
     let fillers = crate::test_support::stack()
         .manifest()
@@ -600,7 +607,7 @@ async fn a_part_a_choice_took_out_of_its_form_is_not_claimed() {
     assert!(
         passed
             .iter()
-            .any(|one| one.id == crate::test_support::listening::ADAPTER),
+            .any(|one| one.id == crate::test_support::media::ADAPTER),
         "{passed:?}"
     );
     assert!(naming_none_of(&wirings, &fillers, &passed), "{wirings:?}");

@@ -308,6 +308,9 @@ pub(crate) async fn answer(
         match installs.install {
             Some(install) if install.recorded => {
                 brought.unsettled = installs.unsettled;
+                crate::seed::run::lost_aloud(ctx, installs.watched.as_deref()).await;
+                brought.watched =
+                    crate::seed::run::joined(brought.watched.take(), installs.watched);
                 brought.services.extend(
                     install
                         .would
@@ -350,6 +353,8 @@ pub(crate) struct Brought {
     pub(super) services: Vec<String>,
     /// Each step after the last of them that did not come through.
     pub(super) unsettled: Vec<crate::model::Unsettled>,
+    /// What the outside watcher lost to them, where it lost anything.
+    pub(super) watched: Option<String>,
 }
 
 /// The report of a start that wrote and started nothing, because it answered none of the
@@ -381,6 +386,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         swept: Vec::new(),
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
+        created_again: Vec::new(),
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
@@ -388,6 +394,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         unsettled: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),

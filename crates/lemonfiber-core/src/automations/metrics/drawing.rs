@@ -35,16 +35,12 @@ pub(super) async fn drawn(
     name: &str,
     range: Option<&str>,
 ) -> Result<MetricsDashboard, Box<Problem>> {
-    let generated = super::generated(ctx)?;
+    let generated = super::generated(ctx).await?;
     let dashboard = generated
         .into_iter()
         .find(|dashboard| dashboard.name == name)
         .ok_or_else(|| {
-            crate::automations::refused(
-                NO_SUCH_DASHBOARD,
-                AUTOMATION,
-                format!("no dashboard is named {name}"),
-            )
+            crate::automations::refused(NO_SUCH_DASHBOARD, AUTOMATION, unnamed(ctx, name))
         })?;
     let kept = u64::from(crate::settings::metrics_keep_days(ctx)) * A_DAY;
     let range = match range {
@@ -86,6 +82,18 @@ pub(super) async fn drawn(
         step,
         panels: drawn,
     })
+}
+
+/// Why no dashboard is drawn as `name`: the service it would be drawn for is not in the
+/// stack here, or none is named so.
+fn unnamed(ctx: &Ctx, name: &str) -> String {
+    let declared = super::targets::every(ctx)
+        .is_ok_and(|every| every.scraped.iter().any(|target| target.drawn_as == name));
+    if declared {
+        format!("{name} has not been started here, so nothing is measured of it")
+    } else {
+        format!("no dashboard is named {name}")
+    }
 }
 
 /// `panel` drawn from `start` to `end`, a point every `step`, all in whole seconds.
