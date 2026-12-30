@@ -218,7 +218,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     kept::listed(ctx, &mut report, &members_by_id, &reasons).await;
     report.findings.append(&mut findings);
     report.noted.append(&mut noted);
-    report.restored = restored.flatten();
+    report.restored = restored;
     Ok(report)
 }
 
