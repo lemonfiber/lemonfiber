@@ -384,11 +384,19 @@ pub struct Installed {
     )]
     pub installed_at: Option<crate::instant::Instant>,
     /// Each credential of another service the operator granted it, as a third-party plugin.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "super::granted::counted"
+    )]
     pub granted: Vec<super::granted::Grant>,
     /// Each credential of another service the operator declined to grant it, which waits
     /// on the credentials read until it is granted.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "super::granted::counted"
+    )]
     pub declined: Vec<super::granted::Grant>,
 }
 

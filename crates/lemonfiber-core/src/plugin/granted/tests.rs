@@ -153,3 +153,37 @@ fn only_the_approval_a_plugin_asks_for_lets_it_through() {
     assert!(super::lets_through(&asking, "core@charts"));
     assert!(!super::lets_through(&asking, "core@other"));
 }
+
+/// A record holding a grant that names no service reads, with that grant counting as none and
+/// every other as it stands; one whose grant contradicts itself does not read.
+#[test]
+fn a_recorded_grant_that_names_no_service_counts_as_none() {
+    let installed = crate::test_support::an_installed("reader", Vec::new());
+    let read = |granted: serde_json::Value| {
+        let mut record = serde_json::to_value(&installed).unwrap_or_default();
+        if let Some(record) = record.as_object_mut() {
+            record.insert("granted".to_owned(), granted.clone());
+            record.insert("declined".to_owned(), granted);
+        }
+        let read = serde_json::from_value::<Installed>(record).ok()?;
+        let named = |grants: Vec<Grant>| -> Vec<String> {
+            grants.into_iter().map(|one| one.credential).collect()
+        };
+        Some((named(read.granted), named(read.declined)))
+    };
+    let unnamed = serde_json::json!([
+        { "credential": "SONARR_API_KEY", "for": "library.curate" },
+        { "credential": "core", "owner": "core", "for": "metrics.render" },
+        { "credential": "RADARR_API_KEY", "of": "radarr", "for": "library.curate" },
+        { "credential": "USENET_PASS", "owner": "operator", "for": "download.usenet" },
+    ]);
+
+    let kept = ["RADARR_API_KEY", "USENET_PASS"]
+        .map(str::to_owned)
+        .to_vec();
+    assert_eq!(read(unnamed), Some((kept.clone(), kept)));
+    let contradicting = serde_json::json!([
+        { "credential": "USENET_PASS", "owner": "operator", "of": "sabnzbd", "for": "download.usenet" },
+    ]);
+    assert_eq!(read(contradicting), None);
+}

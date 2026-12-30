@@ -151,6 +151,32 @@ impl TryFrom<Written> for Grant {
     }
 }
 
+impl Written {
+    /// Whether it names the service it is about: the one whose credential it is, or the one let
+    /// reach the core.
+    const fn names_its_service(&self) -> bool {
+        match self.owner {
+            Whose::Service => self.of.is_some(),
+            Whose::Core => self.asks.is_some(),
+            Whose::Operator => true,
+        }
+    }
+}
+
+/// The grants a record holds, one that does not name its service counting as none, so that it
+/// lets nothing through and its credential waits as one nobody approved does.
+///
+/// # Errors
+///
+/// Where the list, or any other grant in it, does not read.
+pub(super) fn counted<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Grant>, D::Error> {
+    Vec::<Written>::deserialize(from)?
+        .into_iter()
+        .filter(Written::names_its_service)
+        .map(|written| Grant::try_from(written).map_err(serde::de::Error::custom))
+        .collect()
+}
+
 impl From<Grant> for Written {
     fn from(grant: Grant) -> Self {
         let (owner, of) = grant.owner.written();
