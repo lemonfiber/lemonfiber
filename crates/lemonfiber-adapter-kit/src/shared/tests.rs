@@ -427,7 +427,7 @@ async fn a_directory_lists_each_plain_file_in_order_passing_over_links_and_direc
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_directory_lists_each_directory_in_it_in_order_passing_over_links_and_files() {
-    let directories = Directories::new("directories");
+    let directories = Directories::new("listed-directories");
     let within = directories.shared.join("cf");
     let _ = std::fs::create_dir_all(within.join("streaming"));
     let _ = std::fs::create_dir_all(within.join("anime"));
