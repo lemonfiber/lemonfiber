@@ -1,0 +1,110 @@
+name: probe-placed-job
+on:
+  push:
+    branches: [probe/placed-job]
+permissions:
+  contents: read
+concurrency:
+  group: probe-placed-job
+  cancel-in-progress: true
+jobs:
+  placed:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The binary, and the one without the cure
+        run: |
+          cargo build -p lemonfiber --locked
+          mkdir -p "$HOME/bin" && cp target/debug/lemonfiber "$HOME/bin/lemonfiber"
+          python3 - <<'PY'
+          for path, cure, without in [
+              ("autostart.rs", "if self.pinned.is_empty() && self.last_run.is_none() {\n            return Err(Held::NeverStarted);", "if false {\n            return Err(Held::NeverStarted);"),
+              ("app/setup/background.rs", "crate::app::boot::dealt_with(ctx).await;", "if false { crate::app::boot::dealt_with(ctx).await; }"),
+          ]:
+              at = "crates/lemonfiber-core/src/" + path
+              text = open(at).read()
+              assert text.count(cure) == 1, path
+              open(at, "w").write(text.replace(cure, without))
+          PY
+          cargo build -p lemonfiber --locked
+          cp target/debug/lemonfiber "$HOME/bin/uncured"
+      - name: systemd starts nothing where setup placed the job
+        if: runner.os == 'Linux'
+        run: |
+          set +e -uo pipefail
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          for _ in $(seq 30); do systemctl --user is-system-running && break; sleep 1; done
+          placed() {
+            local binary=$1 home=$HOME/$2
+            mkdir -p "$home/media"
+            docker ps -aq | xargs -r docker rm -f
+            rm -rf "$HOME/.config/lemonfiber" "$HOME/.local/share/lemonfiber" "$HOME/.local/state/lemonfiber" "$HOME"/.config/systemd/user/lemonfiber*
+            systemctl --user daemon-reload
+            timeout 900 "$binary" setup --yes --json --protocols none --library docker --data-location "$home/media" \
+              --household false --notifications problems --autostart true > "$home/setup.out" 2>&1 &
+            local setup=$!
+            unit=
+            for _ in $(seq 300); do
+              unit=$(systemctl --user list-unit-files --no-legend 2>/dev/null | awk '/lemonfiber/ && /boot/ {print $1}' | head -1)
+              [ -n "$unit" ] && break
+              kill -0 "$setup" 2>/dev/null || break
+              sleep 1
+            done
+            [ -n "$unit" ] || { cat "$home/setup.out"; echo "no job was placed"; return 2; }
+            for _ in $(seq 60); do
+              began=$(systemctl --user show "$unit" -p ExecMainStartTimestamp --value)
+              state=$(systemctl --user show "$unit" -p ActiveState --value)
+              [ -n "$began" ] && { [ "$state" = inactive ] || [ "$state" = failed ]; } && break
+              sleep 1
+            done
+            there=$(docker ps -a --format '{{.Names}} {{.Image}}')
+            echo "== $2: $unit, begun at ${began:-never}"
+            systemctl --user status "$unit" --no-pager -l || true
+            systemctl --user show "$unit" -p ActiveState -p ExecMainStartTimestamp -p ExecMainStatus
+            find "$HOME/.config" "$HOME/.local" -name 'boot*.log' -exec sh -c 'echo "-- $1"; cat "$1"' _ {} \;
+            said=$(find "$HOME/.config" "$HOME/.local" -name 'boot*.log' -exec cat {} +)
+            kill "$setup" 2>/dev/null; wait "$setup" 2>/dev/null
+            systemctl --user stop "$unit"; systemctl --user disable "$unit"
+            echo "$there"
+          }
+          placed "$HOME/bin/lemonfiber" cured || exit 1
+          grep -q "has not restarted since" <<< "$said" || { echo "the job did not say it starts nothing"; exit 1; }
+          [ "$state" = inactive ] || { echo "the job goes on: $state"; exit 1; }
+          [ -z "$there" ] || { echo "something was started"; exit 1; }
+          placed "$HOME/bin/uncured" uncured || exit 1
+          if grep -qE "has not restarted since|nothing was ever started" <<< "$said"; then echo "the uncured one did not start"; exit 1; fi
+          [ "$state" != inactive ] || [ -n "$there" ] || { echo "the uncured one started nothing either"; exit 1; }
+      - name: launchd starts nothing where nothing was ever started
+        if: runner.os == 'macOS'
+        run: |
+          set +e -uo pipefail
+          for one in lemonfiber uncured; do
+            export HOME_WAS=$HOME
+            home=$RUNNER_TEMP/$one; mkdir -p "$home"
+            rm -rf "$HOME/.config/lemonfiber" "$HOME/.local/share/lemonfiber" "$HOME/.local/state/lemonfiber"
+            "$HOME/bin/$one" hosting install boot; echo "exit $?"
+            sleep 30
+            launchctl print "gui/$(id -u)" | grep -i lemonfiber || true
+            logs=$(find "$HOME" "$home" -name 'boot*.log' 2>/dev/null)
+            echo "$logs"
+            said=$(cat $logs)
+            echo "== $one"; echo "$said"
+            "$HOME/bin/$one" hosting remove boot || true
+            if [ "$one" = lemonfiber ]; then
+              grep -q "nothing was ever started" <<< "$said" || { echo "the job did not say it starts nothing"; exit 1; }
+            else
+              if grep -q "nothing was ever started" <<< "$said"; then echo "the uncured one starts nothing either"; exit 1; fi
+            fi
+            [ -z "$logs" ] || rm -f $logs
+          done
