@@ -54,28 +54,19 @@ pub(crate) async fn wiring(
     }
 }
 
-/// What this stack wires to what, and what nothing fills.
+/// What this stack wires to what and what nothing fills, with the stack's manifest and what is
+/// installed that it was read from.
 ///
 /// # Errors
 ///
-/// Returns the [`Problem`] a surface should render when the stack cannot be read, or
-/// when what it declares does not hold together. Boxed as the listings beside it are.
-pub fn listing(ctx: &Ctx) -> Result<WiringReport, Box<Problem>> {
-    listed(ctx).map(|(_, _, report)| report)
-}
-
-/// [`listing`], with the stack's manifest and what is installed that it was read from.
+/// The [`Problem`] for a stack or a record of what is installed that cannot be read, and for a
+/// stack whose declarations do not hold together.
 fn listed(ctx: &Ctx) -> Result<(Manifest, Vec<Installed>, WiringReport), Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
 
-    // What is installed is read with the stack, because a plugin's service that claims
-    // what the stack asks for is a candidate like any other. A record that is there and
-    // cannot be read refuses the listing, for the reason it refuses a diagnosis: an
-    // answer that quietly left a stranger's service out would settle a contest nobody
-    // was told about.
     let installed = crate::app::plugins::read(ctx)?;
     let wired = super::settle(
         &manifest,
