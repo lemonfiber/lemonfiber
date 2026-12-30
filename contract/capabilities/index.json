@@ -322,7 +322,7 @@
       ],
       "openapi": "server.connect/v1/openapi.json",
       "operations": 6,
-      "sha256": "f07117b8122fb6485061b5de3d9935ec15ba65ad2664a735b1b04298d7a4dd32"
+      "sha256": "28d63f30f1e391f93033f3528fd8bbfd8d593b96df703b5480860568a601bb5e"
     }
   ]
 }

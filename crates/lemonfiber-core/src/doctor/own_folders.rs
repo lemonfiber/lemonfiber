@@ -1,5 +1,7 @@
 //! Whether the operator's own media server sees the folders the stack keeps its media in.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
@@ -13,19 +15,24 @@ pub(crate) const CHECK: &str = "services.own-folders";
 /// The heading the summary is read under.
 const TITLE: &str = "Your own media server sees lemonfiber's media folders";
 
-/// Says of each media folder of the stack whether the operator's own server sees it.
+/// The operator's own server, asked about the stack's media folders.
+#[async_trait]
+pub trait Seeing: Send + Sync {
+    /// Each media folder of the stack, and whether that server sees it.
+    async fn folders(&self) -> Vec<ConnectionFolder>;
+}
+
+/// Asks the operator's own server whether it sees each media folder of the stack.
 pub struct OwnFoldersCheck {
-    /// The service that server stands in the place of, where one is connected.
-    service: Option<String>,
-    /// Each media folder of the stack.
-    folders: Vec<ConnectionFolder>,
+    /// The service that server stands in the place of and the server, where one is connected.
+    server: Option<(String, Arc<dyn Seeing>)>,
 }
 
 impl OwnFoldersCheck {
-    /// A check over `folders`, as the server standing for `service` was asked about them.
+    /// A check over `server`, by the service it stands in the place of.
     #[must_use]
-    pub const fn new(service: Option<String>, folders: Vec<ConnectionFolder>) -> Self {
-        Self { service, folders }
+    pub const fn new(server: Option<(String, Arc<dyn Seeing>)>) -> Self {
+        Self { server }
     }
 }
 
@@ -36,17 +43,23 @@ impl Check for OwnFoldersCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let Some(service) = &self.service else {
-            return vec![skipped("no media server of your own is connected")];
-        };
-        if self.folders.is_empty() {
-            return vec![skipped("the stack keeps no media folder").about(service)];
-        }
-        self.folders
-            .iter()
-            .map(|folder| found(folder).about(service))
-            .collect()
+        ran(self).await
     }
+}
+
+/// What the server says of each folder.
+async fn ran(check: &OwnFoldersCheck) -> Vec<Finding> {
+    let Some((service, server)) = &check.server else {
+        return vec![skipped("no media server of your own is connected")];
+    };
+    let folders = server.folders().await;
+    if folders.is_empty() {
+        return vec![skipped("the stack keeps no media folder").about(service)];
+    }
+    folders
+        .iter()
+        .map(|folder| found(folder).about(service))
+        .collect()
 }
 
 /// That there is nothing to ask, for `reason`.

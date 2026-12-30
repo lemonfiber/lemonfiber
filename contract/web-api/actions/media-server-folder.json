@@ -1,0 +1,18 @@
+{
+  "action": "media-server-folder",
+  "arguments": [
+    {
+      "name": "folder_there",
+      "type": {
+        "default": null,
+        "description": "The path a media server the operator runs knows the stack's media folder under.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

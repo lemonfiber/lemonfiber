@@ -198,6 +198,7 @@
     "CONNECT-22": 400,
     "CONNECT-23": 409,
     "CONNECT-24": 409,
+    "CONNECT-25": 400,
     "CONNECT-3": 409,
     "CONNECT-4": 409,
     "CONNECT-5": 409,

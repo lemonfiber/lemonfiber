@@ -247,6 +247,18 @@
       },
       {
         "category": "services",
+        "check": "services.own-folders",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Your own media server sees lemonfiber's media folders",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "no media server of your own is connected"
+        }
+      },
+      {
+        "category": "services",
         "check": "config.household-telling",
         "origin": {
           "origin": "bundled"

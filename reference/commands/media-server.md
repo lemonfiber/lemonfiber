@@ -14,6 +14,7 @@ Commands:
   connect     Connect a media server you run yourself
   address     Reach the connected server at another address
   let-in      Go on once you approved the code at your server, or sign in there once
+  folder      Say under which path your server knows the folder lemonfiber keeps its media in
   disconnect  Leave the connected server, and go back to the one lemonfiber runs
   help        Print this message or the help of the given subcommand(s)
 
@@ -145,6 +146,42 @@ Options:
 
       --name <NAME>
           Sign in once as this administrator of your server, in place of the code
+
+      --dry-run
+          Say what would happen, and change nothing
+
+      --force
+          Take the stack from a run that claimed it and did not give it back
+
+      --stack-dir <PATH>
+          Operate a stack directory of your own instead of the built-in one
+
+      --config-dir <PATH>
+          Keep lemonfiber's own configuration under a directory of your own
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
+  -h, --help
+          Print help (see a summary with '-h')
+```
+
+## `lemonfiber media-server folder`
+
+```text
+Say under which path your server knows the folder lemonfiber keeps its media in.
+
+Needed where that is another path than here, for example where your server runs in a container. Your server is asked whether it sees a file that is there already; nothing is made or removed there or in the folder. `lemonfiber history` lists the change with the run that `lemonfiber undo` takes back.
+
+Usage: lemonfiber media-server folder [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          The path your server knows it under, such as `/media`
+
+Options:
+      --json
+          Print machine-readable output
 
       --dry-run
           Say what would happen, and change nothing

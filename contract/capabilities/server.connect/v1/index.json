@@ -23,7 +23,7 @@
     },
     {
       "path": "server.connect/v1/operations/sees.json",
-      "sha256": "3181f01574b6abf51831265ed0b2d94a8007780fb4723620a8d85d46a26089ca"
+      "sha256": "ec12a50f5a1cffaeee5458e342330ac1a1129e5b5e768bd063fce984964b9252"
     },
     {
       "path": "server.connect/v1/operations/leave.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "server.connect/v1/conformance.json",
-      "sha256": "ce310c5d06433080b889f9e62ddf2ecc029a8388506be5b60e5b2cb13b56069f"
+      "sha256": "485a042ebf8881d889fb90285ba6ba44c7eca28f6e56215b17af727ab764e1a0"
     }
   ],
   "major": 1

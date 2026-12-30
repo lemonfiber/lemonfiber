@@ -7,7 +7,7 @@
     {"asked":{"version":"0.0"},"case":"guessing-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"guessing","since":0},
     {"asked":{},"case":"ask_in-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"ask_in","since":0},
     {"asked":{"account":{"name":"conformance-lemonfiber","password":"{minted}"},"by":{"by":"signing-in","name":"{upstream:username}","password":"{upstream:password}"}},"case":"let_in-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"let_in","since":0},
-    {"asked":{"folder":"/data/conformance","mark":".conformance-unheld"},"case":"sees-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sees","since":0},
+    {"asked":{"entry":".conformance-unheld","folder":"/data/conformance"},"case":"sees-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sees","since":0},
     {"asked":{"id":"{identity.source@1/whoever-answers#/id}"},"case":"leave-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"leave","since":0}
   ]
 }

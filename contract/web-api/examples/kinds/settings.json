@@ -139,6 +139,18 @@
       },
       {
         "choices": null,
+        "default": null,
+        "description": "The path your own media server knows lemonfiber's media folder under, where it is another than here.",
+        "environment": null,
+        "name": "LEMONFIBER_MEDIA_FOLDER_THERE",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "on",
         "description": "Whether each member's viewing history is kept.",
         "environment": null,

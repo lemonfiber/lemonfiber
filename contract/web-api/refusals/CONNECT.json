@@ -84,6 +84,11 @@
     "status": 409,
     "description": "Said where the engine will not set what the program in front of the server needs."
   },
+  "CONNECT-25": {
+    "name": "NOT_A_FOLDER",
+    "status": 400,
+    "description": "Said where what was given is no path a server could know a folder under."
+  },
   "CONNECT-3": {
     "name": "UNREACHED",
     "status": 409,

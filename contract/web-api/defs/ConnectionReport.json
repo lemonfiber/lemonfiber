@@ -28,6 +28,13 @@
         }
       ]
     },
+    "folders": {
+      "description": "Each media folder of the stack, where this reads how a connected server stands.",
+      "type": "array",
+      "items": {
+        "$ref": "ConnectionFolder.json"
+      }
+    },
     "guessing": {
       "description": "What the release it runs is known to do with somebody who keeps guessing passwords,\nwhere the server was just proved.",
       "anyOf": [
@@ -62,6 +69,13 @@
       "type": "array",
       "items": {
         "$ref": "ConnectionMaking.json"
+      }
+    },
+    "reads": {
+      "description": "What lemonfiber asks there about the stack's media folders, in words, where the server\nis offered.",
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     },
     "rehearsed": {
@@ -101,6 +115,8 @@
     "rehearsed",
     "standing",
     "makes",
+    "reads",
+    "folders",
     "unwired"
   ]
 }

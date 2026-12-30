@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "folders": {
+      "type": [
+        "array[ref:ConnectionFolder]"
+      ],
+      "required": true
+    },
     "name": {
       "type": [
         "string"

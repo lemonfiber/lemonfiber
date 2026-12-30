@@ -182,6 +182,8 @@ that it is a fault of the stack.
 | `CONNECT-22` | `OUR_OWN` | error | 1 | 400 | 0.20.0 | Said where the address given opens the media server lemonfiber runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONNECT-23` | `REQUESTS_IN_USE` | error | 1 | 409 | 0.20.0 | Said where the request service is set up with another media server, or does not say. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONNECT-24` | `ENGINE_REFUSES` | error | 1 | 409 | 0.20.0 | Said where the engine will not set what the program in front of the server needs. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-25` | `NOT_A_FOLDER` | error | 1 | 400 | 0.20.0 | Said where what was given is no path a server could know a folder under. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONNECT-26` | `FOLDER_NOT_SEEN` | warning | 1 | 500 | 0.20.0 | Raised where the operator's own server does not see a media folder of the stack. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `CRED` — credentials a service refuses
 

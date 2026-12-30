@@ -9,18 +9,18 @@
             "additionalProperties": false,
             "description": "What the operation is asked with.",
             "properties": {
-              "folder": {
-                "description": "The port's `folder`.",
+              "entry": {
+                "description": "The port's `entry`.",
                 "type": "string"
               },
-              "mark": {
-                "description": "The port's `mark`.",
+              "folder": {
+                "description": "The port's `folder`.",
                 "type": "string"
               }
             },
             "required": [
               "folder",
-              "mark"
+              "entry"
             ],
             "title": "Asked",
             "type": "object"
@@ -38,6 +38,10 @@
               "additionalProperties": false,
               "description": "Whether a folder of the stack is seen from the server, and by which libraries.",
               "properties": {
+                "exactly": {
+                  "description": "Whether the server does not say which system it runs on, so the path of each library was\ncompared as it is written, capital letters and slashes too.",
+                  "type": "boolean"
+                },
                 "read_by": {
                   "description": "The name of each library reading that folder, or one it is in.",
                   "items": {
@@ -46,13 +50,14 @@
                   "type": "array"
                 },
                 "seen": {
-                  "description": "Whether the folder there holds the mark lemonfiber put in it here.",
+                  "description": "Whether the folder there holds the file it was asked about.",
                   "type": "boolean"
                 }
               },
               "required": [
                 "seen",
-                "read_by"
+                "read_by",
+                "exactly"
               ],
               "title": "FolderSeen",
               "type": "object"

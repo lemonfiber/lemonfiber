@@ -18,6 +18,12 @@
       ],
       "required": false
     },
+    "folders": {
+      "type": [
+        "array[ref:ConnectionFolder]"
+      ],
+      "required": true
+    },
     "guessing": {
       "type": [
         "anyOf(null,ref:Guessing)"
@@ -39,6 +45,12 @@
     "makes": {
       "type": [
         "array[ref:ConnectionMaking]"
+      ],
+      "required": true
+    },
+    "reads": {
+      "type": [
+        "array[string]"
       ],
       "required": true
     },
