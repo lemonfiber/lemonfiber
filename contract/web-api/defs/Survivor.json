@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A process that may still run after the program that started it was stopped.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "What the platform calls it.",
+      "type": "string"
+    },
+    "pid": {
+      "description": "The number the platform gave it.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "started": {
+      "description": "When it started, in whole seconds since the epoch: with the number, which process it is.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "pid",
+    "started",
+    "name"
+  ]
+}

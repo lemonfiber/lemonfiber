@@ -99,7 +99,13 @@ fn outside(path: &Path, segments: &[&str]) -> bool {
 #[test]
 fn talking_to_the_outside_world_only_happens_in_adapters() {
     let confined: [(&str, &[&str]); 9] = [
-        ("tokio::process", &["lemonfiber-adapters/src/process.rs"]),
+        (
+            "tokio::process",
+            &[
+                "lemonfiber-adapters/src/process.rs",
+                "lemonfiber-adapters/src/process/tree.rs",
+            ],
+        ),
         (
             "std::process::Command",
             &["lemonfiber-adapters/src/process.rs"],
@@ -123,7 +129,7 @@ fn talking_to_the_outside_world_only_happens_in_adapters() {
             ],
         ),
         ("reqwest", &["lemonfiber-adapters/src/http.rs"]),
-        ("sysinfo", &["lemonfiber-adapters/src/filesystem.rs"]),
+        ("sysinfo", &["lemonfiber-adapters/src/system.rs"]),
         // The TLS the HTTP and NNTP adapters both wrap a connection in, and the
         // reason a static Linux build carries no system TLS.
         ("rustls", &["lemonfiber-adapters/src/tls.rs"]),

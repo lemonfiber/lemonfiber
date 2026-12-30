@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "left_running": {
+      "type": [
+        "array[ref:Survivor]"
+      ],
+      "required": true
+    },
     "marked": {
       "type": [
         "array[ref:PluginMark]"

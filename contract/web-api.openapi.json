@@ -24915,6 +24915,13 @@
             },
             "type": "array"
           },
+          "left_running": {
+            "description": "What may still run on this machine of an operation on the stack that was stopped, for\nwhich the stack is not given back.",
+            "items": {
+              "$ref": "#/components/schemas/Survivor"
+            },
+            "type": "array"
+          },
           "marked": {
             "description": "Each mark a proof owed a service that did not hold left on it, those left running\nfirst: whether the service was stopped again or left running and why, with each\nsuch proof and what it came to.\n\nBeside the services, as what waits is, because a service stopped again may have no\ncontainer to be listed by.",
             "items": {
@@ -24968,6 +24975,7 @@
           "services",
           "undeclared",
           "scheduled",
+          "left_running",
           "disturbs"
         ],
         "type": "object"
@@ -26121,6 +26129,33 @@
             "type": "string"
           }
         ]
+      },
+      "Survivor": {
+        "description": "A process that may still run after the program that started it was stopped.",
+        "properties": {
+          "name": {
+            "description": "What the platform calls it.",
+            "type": "string"
+          },
+          "pid": {
+            "description": "The number the platform gave it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "started": {
+            "description": "When it started, in whole seconds since the epoch: with the number, which process it is.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pid",
+          "started",
+          "name"
+        ],
+        "type": "object"
       },
       "Switched": {
         "description": "What narrowing the active set moved.\n\nThree lists rather than a before and an after, because the operator's question\nis not \"what is running now\" — they can ask that — but \"what did that do\". The\nmiddle list is the one that makes the verb worth having: it is the promise that\na download in flight was not interrupted to change the shape of the stack\naround it.",

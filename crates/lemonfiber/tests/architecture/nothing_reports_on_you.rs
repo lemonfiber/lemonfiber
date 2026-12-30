@@ -165,6 +165,13 @@ const NAMED: &[(&str, Reach, &str)] = &[
 /// is the other half of the question: nothing carries it anywhere.
 const MINTING: &[(&str, &str)] = &[
     (
+        "crates/lemonfiber-adapters/src/process/tree.rs",
+        "the mark one program lemonfiber starts carries in its environment, by which what it \
+         started is found where it is stopped. Drawn anew for every program, held in memory while \
+         that program runs, opens nothing and is never written down, so it names one program and \
+         nothing about the installation",
+    ),
+    (
         "crates/lemonfiber-core/src/listener/drawing.rs",
         "the port the stack's own containers reach the core on. It is kept beside the settings \
          and told to those containers and the fences before them; the doctor names it to the \

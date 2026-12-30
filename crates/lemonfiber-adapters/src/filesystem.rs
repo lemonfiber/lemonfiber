@@ -9,18 +9,17 @@
 //! flag that refuses a link — is asked of `lemonfiber_platform`, so nothing here asks
 //! what it is running on.
 //!
-//! `sysinfo` lives here and nowhere else, which an architecture test enforces.
+//! What this machine says of its mounts is asked of [`crate::system`].
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lemonfiber_platform::fs;
-use sysinfo::{DiskRefreshKind, Disks};
 
 use lemonfiber_ports::filesystem::{
-    pick, Beneath, Eraser, Fault, FileSystem, Identity, Mount, Ownership, Presence, Storage,
-    StorageFacts, Volume,
+    pick, Beneath, Eraser, Fault, FileSystem, Identity, Ownership, Presence, Storage, StorageFacts,
+    Volume,
 };
 
 /// How long the platform is given to describe the volume behind a path.
@@ -210,34 +209,8 @@ impl Storage for Disk {
 }
 
 /// The volume behind a path, with only that volume's space read.
-///
-/// The mounts are listed without reading any of their sizes, and only the one the
-/// path sits on is then asked for its space. Reading every mount's size asks every
-/// mount on the machine, and one that will not answer holds up the answer about a
-/// path that was never on it.
 fn described(path: &Path) -> StorageFacts {
-    let mut disks: Vec<sysinfo::Disk> =
-        Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing())
-            .map(Vec::from)
-            .unwrap_or_default();
-    let chosen = disks
-        .iter_mut()
-        .filter(|disk| path.starts_with(disk.mount_point()))
-        .max_by_key(|disk| disk.mount_point().components().count());
-    let mounts: Vec<Mount> = chosen
-        .into_iter()
-        .map(|disk| {
-            disk.refresh_specifics(DiskRefreshKind::nothing().with_storage());
-            Mount {
-                point: disk.mount_point().to_path_buf(),
-                kind: disk.file_system().to_string_lossy().into_owned(),
-                removable: disk.is_removable(),
-                available: disk.available_space(),
-                total: disk.total_space(),
-            }
-        })
-        .collect();
-    pick(&mounts, path)
+    pick(&crate::system::mounts_of(path), path)
 }
 
 #[async_trait]

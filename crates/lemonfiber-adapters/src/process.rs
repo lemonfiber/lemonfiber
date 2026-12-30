@@ -15,11 +15,14 @@ use lemonfiber_error::withheld::withheld_text;
 use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader, ReadBuf,
 };
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::mpsc::{channel, Sender};
+use tokio::process::{ChildStdin, ChildStdout, Command};
+use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::task::JoinHandle;
 
-use lemonfiber_ports::process::{Failure, Output, Progress, Runner};
+use lemonfiber_ports::process::{Emitted, Emitting, Failure, Output, Progress, Runner, Survivor};
+
+mod tree;
+use tree::Running;
 
 /// How many emitted lines may wait unread before the process is made to pause —
 /// a display keeps up with a pull's output, so a small buffer is enough.
@@ -47,39 +50,74 @@ impl Runner for Local {
         ran(argv, env).await
     }
 
-    async fn stream(
-        &self,
-        argv: &[String],
-    ) -> Result<tokio::sync::mpsc::Receiver<Progress>, Failure> {
-        stream(argv)
+    async fn stream(&self, argv: &[String]) -> Result<Emitted, Failure> {
+        stream(argv).map(Emitted::of)
     }
+
+    async fn run_apart(&self, argv: &[String]) -> Result<Output, Failure> {
+        apart(argv).await
+    }
+
+    async fn remaining(&self) -> Vec<Survivor> {
+        tree::remaining()
+    }
+
+    async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
+        tree::standing(these)
+    }
+}
+
+/// How long a program run apart is waited for before it is answered as having succeeded.
+const APART_WITHIN: Duration = Duration::from_secs(10);
+
+/// Run a program that is never stopped: unmarked, and on its own once it was waited for.
+async fn apart(argv: &[String]) -> Result<Output, Failure> {
+    let (program, arguments) = named(argv)?;
+    let mut child = Command::new(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(false)
+        .spawn()
+        .map_err(|err| started(program, &err))?;
+    let status = match tokio::time::timeout(APART_WITHIN, child.wait()).await {
+        Ok(ended) => ended.ok().and_then(|status| status.code()),
+        Err(_still_running) => Some(0),
+    };
+    Ok(Output {
+        status,
+        stdout: String::new(),
+        stderr: String::new(),
+    })
+}
+
+/// The program `argv` names, and its arguments.
+fn named(argv: &[String]) -> Result<(&String, &[String]), Failure> {
+    argv.split_first().ok_or_else(|| Failure::Unusable {
+        program: String::new(),
+        reason: "no program was given".to_owned(),
+    })
 }
 
 /// Spawn the program with these variables set and wait for it, or say why it could
 /// not be spawned.
 ///
-/// The child is killed if this is dropped before it ends — work ended part-way
-/// takes the program it was running with it rather than leaving it to finish on
-/// its own — and when it outlasts [`RUN_WITHIN`]. Either way what it had written is
-/// kept, and a program stopped this way has no exit status, which is what every
-/// caller already reads as a run that did not succeed.
+/// The program and everything it started are stopped if this is dropped before it ends, and
+/// when it outlasts [`RUN_WITHIN`]. Either way what it had written is kept, and a program
+/// stopped this way has no exit status, which every caller reads as a run that did not
+/// succeed.
 async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
-    let Some((program, arguments)) = argv.split_first() else {
-        return Err(Failure::Unusable {
-            program: String::new(),
-            reason: "no program was given".to_owned(),
-        });
-    };
+    let (program, arguments) = named(argv)?;
 
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(arguments)
         .envs(env.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|err| started(program, &err))?;
+        .stderr(Stdio::piped());
+    let mut child = Running::start(command).map_err(|err| started(program, &err))?;
 
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let status = waited(&mut child, &mut stdout, &mut stderr).await;
@@ -94,16 +132,16 @@ async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failur
 ///
 /// What it writes is read into buffers this borrows rather than owns, so what had
 /// arrived when the time ran out is still there once the wait is abandoned.
-async fn waited(child: &mut Child, stdout: &mut Vec<u8>, stderr: &mut Vec<u8>) -> Option<i32> {
-    let (out, err) = (child.stdout.take(), child.stderr.take());
+async fn waited(child: &mut Running, stdout: &mut Vec<u8>, stderr: &mut Vec<u8>) -> Option<i32> {
+    let (out, err) = (child.stdout(), child.stderr());
     let ending = async {
         let ((), (), exit) = tokio::join!(drained(out, stdout), drained(err, stderr), child.wait());
-        exit.ok().and_then(|exit| exit.code())
+        exit.and_then(|exit| exit.code())
     };
     match tokio::time::timeout(RUN_WITHIN, ending).await {
         Ok(status) => status,
         Err(_overran) => {
-            let _killed = child.kill().await;
+            child.stop();
             None
         }
     }
@@ -134,9 +172,8 @@ fn started(program: &str, err: &std::io::Error) -> Failure {
     }
 }
 
-/// Send each line a reader produces until it is spent. A send to a receiver that
-/// has walked away is let go rather than acted on: the task that owns the child
-/// kills it once the receiver is gone, and the reading ends when its output does.
+/// Send each line a reader produces until it is spent. A send to a receiver that has gone is
+/// let go: the program was stopped with it, and the reading ends when its output does.
 async fn forward<R: AsyncRead + Unpin + Send + 'static>(reader: R, sender: Sender<Progress>) {
     let mut lines = BufReader::new(reader).lines();
     while let Ok(Some(line)) = lines.next_line().await {
@@ -144,65 +181,65 @@ async fn forward<R: AsyncRead + Unpin + Send + 'static>(reader: R, sender: Sende
     }
 }
 
-/// Nothing of the runner's is read: a stream is the child it spawns and the two
-/// readers draining it, and the runner holds nothing that changes either.
-fn stream(argv: &[String]) -> Result<tokio::sync::mpsc::Receiver<Progress>, Failure> {
-    let Some((program, arguments)) = argv.split_first() else {
-        return Err(Failure::Unusable {
-            program: String::new(),
-            reason: "no program was given".to_owned(),
-        });
-    };
+/// A program whose lines are handed over as it writes them, then its exit.
+struct Streaming {
+    lines: Receiver<Progress>,
+    child: Running,
+    until: tokio::time::Instant,
+    over: bool,
+}
 
-    let mut child = Command::new(program)
+#[async_trait]
+impl Emitting for Streaming {
+    async fn next(&mut self) -> Option<Progress> {
+        handed(self).await
+    }
+}
+
+/// The next thing `streaming` hands over, or nothing once its exit was.
+async fn handed(streaming: &mut Streaming) -> Option<Progress> {
+    if streaming.over {
+        return None;
+    }
+    let going = async {
+        if let Some(line) = streaming.lines.recv().await {
+            return line;
+        }
+        let ended = streaming.child.wait().await;
+        Progress::Ended(ended.and_then(|exit| exit.code()))
+    };
+    let next = tokio::time::timeout_at(streaming.until, going).await;
+    let next = next.unwrap_or_else(|_overran| {
+        streaming.child.stop();
+        Progress::Ended(None)
+    });
+    streaming.over = matches!(next, Progress::Ended(_));
+    Some(next)
+}
+
+/// Start a program whose lines are read as they land, both of its outputs side by side, so
+/// that what it writes to one is not held back until the other closes.
+fn stream(argv: &[String]) -> Result<Streaming, Failure> {
+    let (program, arguments) = named(argv)?;
+    let mut command = Command::new(program);
+    command
         .args(arguments)
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|err| started(program, &err))?;
-
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-    let (sender, receiver) = channel(BACKLOG);
-    // One task owns the child; a reader task per stream sends lines as they
-    // land, so stderr (where compose writes its progress) is not held back
-    // until stdout closes. The exit follows once both streams are spent.
-    //
-    // A receiver that goes away first is work that was ended part-way, and the
-    // child goes with it: dropped here, it is killed rather than left to finish a
-    // start or a pull nobody is waiting on any more. One that outlasts
-    // [`RUN_WITHIN`] is killed too, and ends with no exit status, as a run does.
-    tokio::spawn(async move {
-        let readers: Vec<_> = [
-            stdout.map(|out| tokio::spawn(forward(out, sender.clone()))),
-            stderr.map(|err| tokio::spawn(forward(err, sender.clone()))),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        let ended = {
-            let ending = async {
-                for reader in readers {
-                    let _ = reader.await;
-                }
-                child.wait().await.ok().and_then(|exit| exit.code())
-            };
-            tokio::select! {
-                status = ending => Some(status),
-                () = sender.closed() => return,
-                () = tokio::time::sleep(RUN_WITHIN) => None,
-            }
-        };
-        let status = if let Some(status) = ended {
-            status
-        } else {
-            let _killed = child.kill().await;
-            None
-        };
-        let _ = sender.send(Progress::Ended(status)).await;
-    });
-    Ok(receiver)
+        .stderr(Stdio::piped());
+    let mut child = Running::start(command).map_err(|err| started(program, &err))?;
+    let (sender, lines) = channel(BACKLOG);
+    if let Some(out) = child.stdout() {
+        tokio::spawn(forward(out, sender.clone()));
+    }
+    if let Some(err) = child.stderr() {
+        tokio::spawn(forward(err, sender));
+    }
+    Ok(Streaming {
+        lines,
+        child,
+        until: tokio::time::Instant::now() + RUN_WITHIN,
+        over: false,
+    })
 }
 
 /// How much of what a bridged program writes to its standard error is kept.
@@ -247,12 +284,12 @@ type Ending = Pin<Box<dyn Future<Output = io::Result<()>> + Send>>;
 
 /// A running program whose standard input and output are one stream, and whose standard error is kept for its refusal.
 ///
-/// Dropped before it ends, the program is killed and reaped by the runtime.
+/// Dropped before it ends, the program is stopped with everything it started.
 pub(crate) struct Bridged {
     program: String,
     stdin: Option<ChildStdin>,
     stdout: Option<ChildStdout>,
-    child: Option<Child>,
+    child: Option<Running>,
     said: Arc<Mutex<Vec<u8>>>,
     reading: Option<JoinHandle<()>>,
     ending: Option<Ending>,
@@ -264,29 +301,22 @@ pub(crate) struct Bridged {
 ///
 /// [`Failure::NotFound`] when the program is not on the path, [`Failure::Unusable`] when it would not start.
 pub(crate) fn bridged(argv: &[String]) -> Result<Bridged, Failure> {
-    let Some((program, arguments)) = argv.split_first() else {
-        return Err(Failure::Unusable {
-            program: String::new(),
-            reason: "no program was given".to_owned(),
-        });
-    };
-    let mut child = Command::new(program)
+    let (program, arguments) = named(argv)?;
+    let mut command = Command::new(program);
+    command
         .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|err| started(program, &err))?;
+        .stderr(Stdio::piped());
+    let mut child = Running::start(command).map_err(|err| started(program, &err))?;
     let said = Arc::new(Mutex::new(Vec::new()));
     let reading = child
-        .stderr
-        .take()
+        .stderr()
         .map(|stderr| tokio::spawn(kept(stderr, Arc::clone(&said))));
     Ok(Bridged {
         program: program.clone(),
-        stdin: child.stdin.take(),
-        stdout: child.stdout.take(),
+        stdin: child.stdin(),
+        stdout: child.stdout(),
         child: Some(child),
         said,
         reading,
@@ -312,12 +342,12 @@ impl Bridged {
         let said = Arc::clone(&self.said);
         let reading = self.reading.take();
         Box::pin(async move {
-            let waiting = child.as_mut().map(Child::wait);
+            let waiting = child.as_mut().map(Running::wait);
             let status = tokio::time::timeout(ENDS_WITHIN, OptionFuture::from(waiting))
                 .await
                 .ok()
                 .flatten()
-                .and_then(Result::ok);
+                .flatten();
             if status.is_some_and(|status| status.success()) {
                 return Ok(());
             }

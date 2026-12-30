@@ -39,7 +39,7 @@ mod holding;
 mod inflight;
 mod installing;
 mod invoking;
-mod lock;
+pub(crate) mod lock;
 mod offered;
 mod parting;
 pub(crate) use offered::{answering, restarted, switched, up, within};

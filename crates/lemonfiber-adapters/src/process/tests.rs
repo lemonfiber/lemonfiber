@@ -1,13 +1,13 @@
 use super::{Failure, Local, Progress, Runner};
 
-fn argv(parts: &[&str]) -> Vec<String> {
+pub(super) fn argv(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
 /// The shell itself. Git for Windows
 /// names a launcher `sh` as well, which keeps its own hold on the output of the shell it
 /// starts and leaves that shell running when it is stopped.
-async fn shell() -> String {
+pub(super) async fn shell() -> String {
     let asked = "command -v cygpath >/dev/null && cygpath -w /usr/bin/sh || echo sh";
     Local
         .run(&argv(&["sh", "-c", asked]))
@@ -309,4 +309,20 @@ mod bridging {
             Err(Failure::Unusable { reason, .. }) if reason == "no program was given"
         ));
     }
+}
+
+#[tokio::test]
+async fn a_program_run_apart_that_goes_on_is_answered_as_having_succeeded() {
+    let asked = argv(&[&shell().await, "-c", "sleep 2"]);
+    tokio::time::pause();
+    let ran = Local.run_apart(&asked).await;
+    assert_eq!(ran.map(|output| output.status).ok(), Some(Some(0)));
+}
+
+#[tokio::test]
+async fn a_program_run_apart_that_is_not_there_is_said_to_be_missing() {
+    let ran = Local
+        .run_apart(&argv(&["lemonfiber-no-such-program"]))
+        .await;
+    assert!(matches!(ran, Err(Failure::NotFound { .. })), "{ran:?}");
 }
