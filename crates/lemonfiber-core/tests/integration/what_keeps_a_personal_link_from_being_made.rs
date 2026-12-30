@@ -1,7 +1,7 @@
 //! What keeps an account from being offered with a personal link, each with nothing left behind
 //! that somebody could get in with and a refusal that says what to do.
 
-use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{Invitation, WayIn};
 use lemonfiber_core::ports::docker::Lifecycle;

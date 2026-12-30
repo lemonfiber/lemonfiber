@@ -264,12 +264,12 @@ pub(crate) fn run_out(offered: &[Offered], cutoff: Instant) -> Spent {
     spent
 }
 
-/// A household as the media server answered it, beside what this program had on record as it
-/// asked.
+/// A household as the media server answered it, beside what this program had on record just
+/// before it asked.
 pub(crate) struct Seen<'a> {
     /// Every account it answered.
     pub(crate) household: &'a [Member],
-    /// The record as it stood then.
+    /// The record as it stood before.
     pub(crate) offers: &'a Offers,
 }
 
