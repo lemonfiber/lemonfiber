@@ -39,6 +39,16 @@ async fn a_guard_not_taking_the_key_says_why_without_naming_it() {
 }
 
 #[tokio::test]
+async fn a_guard_that_takes_the_key_and_does_not_refuse_it_stops_the_key() {
+    let guard = Kept::default().enforcing(keeping(&["old"])).keyless();
+    let why = told(&guard, sha256("new")).await.err().unwrap_or_default();
+    assert_eq!(guard.handed(), vec![keeping(&["old", "new"])]);
+    for said in ["could not be told", "does not refuse 2"] {
+        assert!(why.contains(said), "{said}: {why}");
+    }
+}
+
+#[tokio::test]
 async fn a_guard_not_answering_what_it_enforces_is_handed_nothing_and_stops_the_key() {
     let guard = Kept::default().untold();
     let why = told(&guard, sha256("new")).await.err().unwrap_or_default();

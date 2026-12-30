@@ -15,6 +15,7 @@ pub struct Kept {
     tries: Vec<Tried>,
     untold: bool,
     unlisted: bool,
+    keyless: bool,
 }
 
 impl Kept {
@@ -60,10 +61,22 @@ impl Kept {
         }
     }
 
+    /// The same, taking each envelope and leaving the keys it names out of what it enforces.
+    #[must_use]
+    pub fn keyless(self) -> Self {
+        Self {
+            keyless: true,
+            ..self
+        }
+    }
+
     /// What it enforces: the last envelope it took, or the one it was set to.
     #[must_use]
     pub fn enforced(&self) -> Option<Guarded> {
-        let taken = (!self.refusing).then(|| self.handed().pop()).flatten();
+        let mut taken = (!self.refusing).then(|| self.handed().pop()).flatten();
+        if let Some(taken) = taken.as_mut().filter(|_| self.keyless) {
+            taken.kept_out.clear();
+        }
         self.enforced.as_ref()?;
         taken.or_else(|| self.enforced.clone())
     }

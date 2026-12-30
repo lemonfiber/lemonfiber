@@ -483,6 +483,23 @@ async fn guarded_findings(
     (chosen, keyed): (bool, bool),
     refused: &[&str],
 ) -> Vec<crate::doctor::Finding> {
+    let choice = chosen.then(|| format!("stream.guard={}", crate::test_support::STREAM_GUARD));
+    let filed = vec![crate::test_support::media::answered(&["one"])];
+    findings_over(name, minor, (choice, keyed), refused, (Vec::new(), filed)).await
+}
+
+/// [`guarded_findings`] with `choice` made, `others` installed as well, each keyed, and the
+/// media servers listing keys as `filed` in turn.
+async fn findings_over(
+    name: &str,
+    minor: u32,
+    (choice, keyed): (Option<String>, bool),
+    refused: &[&str],
+    (others, filed): (
+        Vec<crate::plugin::Installed>,
+        Vec<lemonfiber_fixtures::http::Answer>,
+    ),
+) -> Vec<crate::doctor::Finding> {
     use crate::test_support::{media, STREAM_GUARD};
     use lemonfiber_contract::capabilities::stream::guard;
     let asked = |operation| {
@@ -499,25 +516,36 @@ async fn guarded_findings(
     let project = lemonfiber_fixtures::scratch::Scratch::new(name);
     let mut ctx = crate::test_support::contracted_context(&project, STREAM_GUARD, false)
         .build()
-        .with_http(lemonfiber_fixtures::http::Fake::by_path(vec![
-            (media::serve("filed_as"), media::answered(&["one"])),
-            (asked("guarding"), media::answered(&Some(enforced))),
+        .with_http(lemonfiber_fixtures::http::Fake::by_path_in_turn(vec![
+            (media::serve("filed_as"), filed),
+            (asked("guarding"), vec![media::answered(&Some(enforced))]),
             (
                 asked("tried"),
-                media::answered(&Vec::<crate::ports::service::Tried>::new()),
+                vec![media::answered(&Vec::<crate::ports::service::Tried>::new())],
             ),
         ]));
+    let beside: Vec<String> = others
+        .iter()
+        .flat_map(|one| &one.services)
+        .filter(|placed| !placed.speaks.is_empty())
+        .map(|placed| placed.service.clone())
+        .collect();
+    let running: Vec<&str> = std::iter::once(STREAM_GUARD)
+        .chain(beside.iter().map(String::as_str))
+        .collect();
+    ctx.seams.engine = std::sync::Arc::new(
+        crate::test_support::contracted_engine(&running).alongside(media::running()),
+    );
     let env = crate::test_support::env_without_password(name);
     ctx.settings.env_file = Some(env.to_path_buf());
-    if chosen {
-        let choice = format!("{}={STREAM_GUARD}", guard::CAPABILITY);
+    if let Some(choice) = choice {
         assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &choice).is_ok());
     }
     let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-    for (service, key) in [
-        (media::ADAPTER, media::KEY),
-        (STREAM_GUARD, crate::test_support::CONTRACTED_KEY),
-    ] {
+    let contracted = running
+        .iter()
+        .map(|service| (*service, crate::test_support::CONTRACTED_KEY));
+    for (service, key) in std::iter::once((media::ADAPTER, media::KEY)).chain(contracted) {
         let at = crate::plugin::key_file(&stack, service);
         assert!(std::fs::create_dir_all(at.parent().unwrap_or(&at)).is_ok());
         if keyed || service != STREAM_GUARD {
@@ -528,6 +556,7 @@ async fn guarded_findings(
     for one in media::moved()
         .into_iter()
         .chain([crate::test_support::a_stream_guard(minor)])
+        .chain(others)
     {
         assert!(register.record(one).is_ok());
     }
@@ -586,4 +615,75 @@ async fn the_guarded_keys_check_asks_the_installed_guard_and_the_media_server() 
                 && reason.contains("lemonfiber wiring fill"))),
         "{contested:?}"
     );
+}
+
+/// Where the household signs in through another server than it watches from, the keys at both
+/// are held against what the guard refuses, and a list either does not give is said.
+#[tokio::test]
+async fn the_guarded_keys_check_asks_the_server_watched_from_and_the_one_signed_in_through() {
+    use crate::doctor::Verdict;
+    use crate::test_support::media::{answered, unavailable};
+    let none = || answered(&Vec::<String>::new());
+    let choice = "identity.source=media-adapter,media.serve=jellyfin-adapter,\
+                  stream.guard=stream-guard";
+    let mut found = Vec::new();
+    for (name, second) in [
+        ("deferring-between-left", vec![answered(&["two"]), none()]),
+        ("deferring-between-unread", vec![unavailable()]),
+    ] {
+        let filed = [vec![answered(&["one"]), none()], second].concat();
+        let others = vec![crate::test_support::a_contracted_media_server(None)];
+        let findings = findings_over(
+            name,
+            1,
+            (Some(choice.to_owned()), true),
+            &["one"],
+            (others, filed),
+        )
+        .await;
+        found.push(
+            findings
+                .into_iter()
+                .map(|one| one.verdict)
+                .collect::<Vec<_>>(),
+        );
+    }
+    assert!(
+        matches!(found.as_slice(), [left, unread]
+            if matches!(left.as_slice(), [Verdict::Warn(one)]
+                if one.code == crate::error::codes::guard::UNREFUSED)
+                && matches!(unread.as_slice(), [Verdict::Unverified { .. }])),
+        "{found:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_guarded_keys_check_names_another_guard_that_still_enforces() {
+    use crate::doctor::Verdict;
+    let another = crate::test_support::contracted(
+        "another",
+        "another-guard",
+        lemonfiber_contract::capabilities::stream::guard::CAPABILITY,
+    );
+    for minor in [0, 1] {
+        let findings = findings_over(
+            &format!("deferring-guard-beside-{minor}"),
+            minor,
+            (Some("stream.guard=stream-guard".to_owned()), true),
+            &["one"],
+            (
+                vec![another.clone()],
+                vec![crate::test_support::media::answered(&["one"])],
+            ),
+        )
+        .await;
+        assert!(
+            findings
+                .iter()
+                .any(|one| matches!(&one.verdict, Verdict::Warn(problem)
+                if problem.code == crate::error::codes::guard::BESIDE
+                    && format!("{problem:?}").contains("lemonfiber plugin remove another"))),
+            "{minor}: {findings:?}"
+        );
+    }
 }

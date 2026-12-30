@@ -152,14 +152,28 @@ async fn keys_that_cannot_be_read_leave_the_guard_those_it_refuses() {
     assert_eq!(held.kept_out.len(), 1);
     let http = listing(None, &[media::answered(&held)]);
     let (sent, state) = handed("envelope-unlisted", &http, 1).await;
-    assert_eq!(state, Some(State::AlreadyWired));
+    assert!(
+        matches!(&state, Some(State::Skipped { reason }) if reason.contains("is not known")),
+        "{state:?}"
+    );
     assert!(sent.is_empty());
+}
+
+/// `held` with the key `two` kept out as well.
+fn beside_two(held: &crate::ports::service::Guarded) -> crate::ports::service::Guarded {
+    let mut after = held.clone();
+    after.kept_out.push(crate::ports::digest::sha256("two"));
+    after.kept_out.sort_unstable();
+    after
 }
 
 #[tokio::test]
 async fn a_new_key_is_named_to_the_guard_of_the_fillers_given_and_to_one_at_minor_0_never() {
     let held = first("key-named-first", 1).await;
-    let http = listing(Some("one"), &[media::answered(&held)]);
+    let http = listing(
+        Some("one"),
+        &[media::answered(&held), media::answered(&beside_two(&held))],
+    );
     let (ctx, project) = machine("key-named", Arc::clone(&http), false);
 
     let unguarded = crate::test_support::stack_fillers(Vec::new(), &[], Some(&project), &[]);
@@ -310,7 +324,10 @@ async fn a_guard_the_stack_chose_is_handed_every_change_with_another_beside_it()
         );
         assert_eq!(envelopes(&rules).len(), 1, "{name}");
 
-        let keys = listing(Some("one"), &[media::answered(&held)]);
+        let keys = listing(
+            Some("one"),
+            &[media::answered(&held), media::answered(&beside_two(&held))],
+        );
         let (ctx, _) = machine(&format!("{name}-key"), Arc::clone(&keys), false);
         let told = crate::app::keeping_out::kept_out(&ctx, &fillers, "two").await;
         assert!(told.is_ok(), "{name}: {told:?}");
@@ -325,3 +342,5 @@ async fn a_guard_the_stack_chose_is_handed_every_change_with_another_beside_it()
         "{asked:?}"
     );
 }
+
+mod between;

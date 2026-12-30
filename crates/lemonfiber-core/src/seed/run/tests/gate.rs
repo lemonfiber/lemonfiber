@@ -733,6 +733,17 @@ async fn a_gate_the_media_servers_key_may_not_reach_holds_none() {
 
     assert_eq!(revoked(&http), vec!["stale".to_owned()], "{wirings:?}");
     assert!(gate.routes().is_empty());
+
+    let unlisted = vec![(media::serve("filed_as"), media::unavailable())];
+    let unread = super::super::gate::seed_gate_routes(
+        &ctx.with_http(Fake::by_path(unlisted)),
+        &stack(true),
+        &fillers,
+        server.as_ref(),
+    )
+    .await;
+    let said = format!("{unread:?}");
+    assert!(said.contains("until lemonfiber seed revokes it"), "{said}");
 }
 
 /// A stack that names no gate of its own asked for no route to the media server, even
