@@ -157,7 +157,7 @@ pub(in crate::app::plugins) async fn closing(
             "accounts in {} are switched off, each named in the answer with what lets them in \
              again: of whoever is not in the household now, and of whoever lost their password or \
              chose their first one since. Whoever has stopped administering it since comes back \
-             without that role",
+             without that role, or switched off where it cannot be taken alone",
             was.plugin
         ),
     };
@@ -358,7 +358,7 @@ async fn removed(
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
     }
     let (server, plugin) = (server.as_ref(), would.plugin.as_str());
-    let roles = Roles::read(server, &among.out).await;
+    let roles = Roles::read(server, &among.out).await?;
     for (one, out) in among.out {
         let member = &roles.named(staying, one);
         match out {
@@ -367,7 +367,7 @@ async fn removed(
             Out::Reset => said.push(came_back_reset(member, plugin, UNDONE)),
             Out::Shut => said.push(came_shut(member, plugin, UNDONE)),
             Out::Off => said.extend(role_taken(member, plugin)),
-            Out::Demoted => said.push(roles.let_in(server, one, plugin).await?),
+            Out::Demoted => said.push(roles.let_in(server, one, plugin).await),
             Out::Removed => {}
         }
         if !matches!(out, Out::Demoted | Out::Removed) {

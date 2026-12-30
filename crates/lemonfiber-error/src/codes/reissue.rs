@@ -26,10 +26,11 @@ codes! {
         status: 500,
         since: "0.11.0",
         meaning: "The account named administers the media server, so its password is not one to \
-            reset. This is the account lemonfiber signs in as, and taking its password away \
-            would leave nothing to sign in with.",
-        remedy: "Reset a household member instead. To change the administrator's own password, \
-            do it in the media server's settings.",
+            reset: a way in given now would let them administer it again. Where it is the \
+            account lemonfiber signs in as, it would leave nothing to sign in with.",
+        remedy: "Where they are not to administer it, take that role away on the media server's \
+            own page first, then reset them. To change an administrator's own password, do it in \
+            the media server's settings.",
         household: fault,
     }
     /// Said where the media server refused to make the account claimable again.

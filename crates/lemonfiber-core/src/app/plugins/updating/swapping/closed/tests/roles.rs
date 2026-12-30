@@ -8,8 +8,9 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
 use super::super::{closing, staying, Aside, Returning};
-use super::{house, keeping_out, kept, with_a_door, DOOR};
+use super::{answering_after, house, keeping_out, kept, with_a_door, DOOR};
 use crate::app::staying::Staying;
+use crate::ports::service::Member;
 use crate::test_support::media;
 
 /// What an undo came to for Bea, who administered the media server when its data was copied and
@@ -43,13 +44,20 @@ async fn demoted(
     (came, said, http)
 }
 
+/// Bea, switched off, who administers the media server still or does not.
+fn bea_off(administers: bool) -> [Member; 1] {
+    let mut bea = media::member("b8e4", "Bea", true);
+    bea.access.disabled = true;
+    bea.access.administrator = administers;
+    [bea]
+}
+
 /// Somebody who has stopped administering the media server since comes back as a member who signs
 /// in as before, and is named.
 #[tokio::test(start_paused = true)]
 async fn an_undo_gives_nobody_an_administrators_role_back() {
-    let mut off = media::member("b8e4", "Bea", true);
-    off.access.disabled = true;
-    let (came, said, http) = demoted("closed-role", media::answered(&[off]), media::taken()).await;
+    let after = media::answered(&bea_off(false));
+    let (came, said, http) = demoted("closed-role", after, media::taken()).await;
 
     assert_eq!(came, Ok(()));
     assert!(
@@ -63,59 +71,94 @@ async fn an_undo_gives_nobody_an_administrators_role_back() {
     assert_eq!(media::asked_about(&sent, "claimable"), ["b8e4"]);
 }
 
-/// Where the role stays, nobody can tell, or she cannot be switched on again, the undo goes no
-/// further, and why is said.
+/// Where the role stays on an account that is off, or she cannot be switched on again, the undo
+/// goes on with her off, and what lets her in again is said.
 #[tokio::test(start_paused = true)]
-async fn a_role_that_cannot_be_taken_again_turns_the_undo_back() {
-    let mut still = media::member("b8e4", "Bea", true);
-    still.access.administrator = true;
-    let member = media::member("b8e4", "Bea", true);
-    let (untaken, unlit) = (
-        "does not say that the role is gone",
-        "could not be switched on",
+async fn somebody_whose_role_cannot_be_taken_alone_stays_off_and_is_named() {
+    let (kept, unlit) = (
+        "Take the role from them on",
+        "could not be switched on again",
     );
-    for (name, after, on, words, asked) in [
-        (
-            "closed-role-kept",
-            media::answered(&[still]),
-            media::taken(),
-            untaken,
-            0,
-        ),
-        (
-            "closed-role-untold",
-            media::refusing(),
-            media::taken(),
-            untaken,
-            0,
-        ),
-        (
-            "closed-role-off",
-            media::answered(&[member]),
-            media::refusing(),
-            unlit,
-            1,
-        ),
+    for (name, administers, on, words, asked) in [
+        ("closed-role-kept", true, media::taken(), kept, 0),
+        ("closed-role-off", false, media::refusing(), unlit, 1),
     ] {
-        let (came, _, http) = demoted(name, after, on).await;
+        let after = media::answered(&bea_off(administers));
+        let (came, said, http) = demoted(name, after, on).await;
+        assert_eq!(came, Ok(()));
+        assert!(
+            said.iter()
+                .any(|one| one.contains(words) && one.contains("lemonfiber reissue Bea")),
+            "{said:?}"
+        );
+        let sent = http.requests();
+        assert_eq!(media::asked_about(&sent, "suspend"), ["b8e4"]);
+        assert_eq!(media::asked_about(&sent, "claimable").len(), asked);
+    }
+}
+
+/// An answer that she is switched off is not believed: where the media server says she is on, or
+/// does not say, the undo is turned back.
+#[tokio::test(start_paused = true)]
+async fn an_account_not_read_back_as_switched_off_turns_the_undo_back() {
+    let on = [media::member("b8e4", "Bea", true)];
+    for (name, after, words) in [
+        (
+            "closed-role-lit",
+            media::answered(&on),
+            "Bea is not switched off",
+        ),
+        (
+            "closed-role-gone",
+            media::answered(&[media::member("c", "C", true)]),
+            "Bea is not",
+        ),
+        ("closed-role-untold", media::refusing(), "could not be read"),
+    ] {
+        let (came, _, http) = demoted(name, after, media::taken()).await;
         assert!(
             came.as_ref().is_err_and(|why| why.contains(words)),
             "{came:?}"
         );
-        let on = media::asked_about(&http.requests(), "claimable");
-        assert_eq!(on.len(), asked);
+        assert!(media::asked_about(&http.requests(), "claimable").is_empty());
     }
+}
+
+/// Somebody who cannot be switched off either turns the undo back.
+#[tokio::test(start_paused = true)]
+async fn somebody_whose_role_cannot_be_taken_at_all_turns_the_undo_back() {
+    let (ctx, _) = house("closed-role-on", true);
+    let mut own = media::member("own", "admin", true);
+    own.access.administrator = true;
+    let member = media::member("b8e4", "Bea", true);
+    let mut bea = member.clone();
+    bea.access.administrator = true;
+    let mut routes = media::household(&[own.clone(), bea], &member, &[]);
+    routes.insert(0, (media::identity("suspend"), vec![media::refusing()]));
+    let ctx = ctx.with_http(Fake::by_path_in_turn(routes));
+    let staying = Staying {
+        now: Some(vec![own, member]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    assert!(
+        came.as_ref()
+            .is_some_and(|(came, _)| came.as_ref().is_err_and(|why| why.contains("Bea"))),
+        "{came:?}"
+    );
 }
 
 /// An administrator switched off for another reason is not switched on again.
 #[tokio::test(start_paused = true)]
 async fn an_administrator_who_left_stays_off() {
-    let (ctx, _) = house("closed-role-gone", true);
+    let (ctx, _) = house("closed-role-left", true);
     let mut own = media::member("own", "admin", true);
     own.access.administrator = true;
     let mut bea = media::member("b8e4", "Bea", true);
     bea.access.administrator = true;
-    let http = Fake::by_path_in_turn(media::household(&[own.clone(), bea.clone()], &bea, &[]));
+    let http = answering_after(&[own.clone(), bea.clone()], &bea_off(true), &bea);
     let ctx = ctx.with_http(http.clone());
     let staying = Staying {
         now: Some(vec![own]),

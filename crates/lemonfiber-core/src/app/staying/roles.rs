@@ -1,5 +1,5 @@
 //! The role of administrator in older data that comes back: taken again from whoever does not
-//! have it now, and read back, since not every adapter takes it where it switches an account off.
+//! have it now. What came of it is read back from the service, never taken from an answer.
 
 use lemonfiber_contract::capabilities::identity::source;
 
@@ -7,28 +7,48 @@ use super::{Out, Staying};
 use crate::app::putting_back::Noted;
 use crate::ports::service::{Allowed, Member};
 
-/// Who administers the service once everybody who does not belong in it is switched off.
+/// Everybody in the service once whoever does not belong in it is switched off, as it says then.
 pub(crate) struct Roles {
-    /// Everybody in it then, where one of those administered it in the older data and it said.
-    after: Option<Vec<Member>>,
+    /// Each of them; nobody where none was switched off.
+    after: Vec<Member>,
 }
 
 impl Roles {
-    /// Who administers `server` now that each of `out` was kept out of it.
-    pub(crate) async fn read(server: &dyn source::Fills, out: &[(&Member, Out)]) -> Self {
-        let administered =
-            |(member, why): &(&Member, Out)| member.access.administrator && *why != Out::Removed;
-        let after = if out.iter().any(administered) {
-            server.household().await.ok()
-        } else {
-            None
+    /// Who `server` says is in it now that each of `out` was kept out, each it was asked to switch
+    /// off being off.
+    ///
+    /// # Errors
+    ///
+    /// Where one of those is on still as far as can be told, whatever switching them off answered.
+    pub(crate) async fn read(
+        server: &dyn source::Fills,
+        out: &[(&Member, Out)],
+    ) -> Result<Self, String> {
+        let shut: Vec<&Member> = out
+            .iter()
+            .filter(|(_, why)| *why != Out::Removed)
+            .map(|(member, _)| *member)
+            .collect();
+        if shut.is_empty() {
+            return Ok(Self { after: Vec::new() });
+        }
+        let after = server
+            .household()
+            .await
+            .map_err(|why| format!("whether they are switched off could not be read: {why}"))?;
+        let is_off = |member: &&&Member| {
+            let mut now = after.iter();
+            now.any(|one| one.id == member.id && one.access.disabled)
         };
-        Self { after }
+        match shut.iter().find(|member| !is_off(member)) {
+            Some(on) => Err(format!("{} is not switched off", on.name)),
+            None => Ok(Self { after }),
+        }
     }
 
     /// Whether `member`, who administered the service in the older data, does no more.
     fn is_lost(&self, member: &Member) -> bool {
-        let mut after = self.after.iter().flatten();
+        let mut after = self.after.iter();
         member.access.administrator
             && after.any(|one| one.id == member.id && !one.access.administrator)
     }
@@ -68,41 +88,45 @@ impl Roles {
     }
 
     /// Switch `member`, who was switched off to take a role they do not have now, on again as the
-    /// member they are, with their password: what is said of them in `plugin`.
-    ///
-    /// # Errors
-    ///
-    /// Where their account administers `server` still, as far as can be told, or could not be
-    /// switched on: it stays off.
+    /// member they are, with their password: what is said of them in `plugin`. Where their account
+    /// administers `server` still, as far as can be told, or cannot be switched on, it stays off,
+    /// and what lets them in again is said.
     pub(crate) async fn let_in(
         &self,
         server: &dyn source::Fills,
         member: &Member,
         plugin: &str,
-    ) -> Result<Noted, String> {
+    ) -> Noted {
         let name = &member.name;
-        if !self.is_lost(member) {
-            return Err(format!(
-                "{name} administered {plugin} in that data and does not now, and {plugin} does not \
-                 say that the role is gone from their account"
-            ));
-        }
-        let on = server.claimable(&member.id, &Allowed::default()).await;
-        on.map_err(|why| {
+        let became = if self.is_lost(member) {
+            match server.claimable(&member.id, &Allowed::default()).await {
+                Ok(()) => format!(
+                    "it was taken again: they sign in as a member, with the password that data \
+                     holds. {plugin} itself can give the role again. Where you had set how many \
+                     wrong passwords lock their account there, set that again too"
+                ),
+                Err(why) => format!(
+                    "it was taken again by switching the account off, and it could not be switched \
+                     on again ({why}), so it stays off. Run lemonfiber reissue {name} to switch it \
+                     on, and they choose a new password. {plugin} itself can give the role again \
+                     after that"
+                ),
+            }
+        } else {
             format!(
-                "{name} was switched off to take a role they do not have now, and could not be \
-                 switched on again: {why}"
+                "their account is switched off: {plugin} does not say that this took the role. \
+                 Take the role from them on {plugin}'s own page, then run lemonfiber reissue \
+                 {name}, which takes no administrator, to switch the account on again, and they \
+                 choose a new password"
             )
-        })?;
-        Ok(Noted {
+        };
+        Noted {
             target: name.clone(),
             because: format!(
                 "their account administered {plugin} in the data that came back, a role taken from \
-                 them since, so it was taken again: they sign in as a member, with the password \
-                 that data holds. {plugin} itself can give the role again. Where you had set how \
-                 many wrong passwords lock their account there, set that again too"
+                 them since, so {became}"
             ),
-        })
+        }
     }
 }
 
