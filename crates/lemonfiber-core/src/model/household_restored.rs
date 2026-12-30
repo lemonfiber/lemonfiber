@@ -13,6 +13,9 @@ pub struct HouseholdRestored {
     /// Each who is in the household now and not in what came back, by name: they need a new
     /// invitation.
     pub invite_again: Vec<String>,
+    /// Each account that administered the media server when the backup was made and has had that
+    /// role taken away since: it does not come back with it.
+    pub role_ended: Vec<RoleEnded>,
     /// Why who left the household could not be told, or not wholly, where it could not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub household_untold: Option<String>,
@@ -35,6 +38,17 @@ pub struct HouseholdRestored {
     /// where they do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub household_shut: Option<HouseholdShut>,
+}
+
+/// One account that does not come back with the role of administrator it had in a backup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "RestoreRoleEnded")]
+pub struct RoleEnded {
+    /// Whose it is.
+    pub name: String,
+    /// Whether it is kept out as well, and named among those that are, rather than a member's
+    /// that is switched on.
+    pub kept_out: bool,
 }
 
 /// One account that comes back switched on with a restore.
@@ -117,6 +131,8 @@ pub struct HouseholdChoice {
     pub names: Vec<ComesBack>,
     /// Each account of the backup that is kept out, read beside those of `names`.
     pub kept_out: Vec<KeptOut>,
+    /// Each account of the backup that comes back without the role of administrator it had.
+    pub role_ended: Vec<RoleEnded>,
     /// What is chosen.
     pub choice: Choice,
     /// Whether that is done. Until its offer is answered nothing is.
@@ -140,7 +156,8 @@ pub struct KeptOut {
     /// The command that gives them a new way in, where one does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<String>,
-    /// Why it could not be told whether it has a password, where it is switched off for that.
+    /// Why it is switched off, where that is not that its holder left: it could not be told
+    /// whether it has a password, or it could not be made a member's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
 }
@@ -166,6 +183,9 @@ pub struct HouseholdAfterRestore {
     pub kept_out: Vec<KeptOut>,
     /// Each who was in the household before it and has not been invited again, by name.
     pub invite_again: Vec<String>,
+    /// Each account that administered the media server when the backup was made and came back
+    /// without that role, for as long as something else of the restore still stands.
+    pub role_ended: Vec<RoleEnded>,
     /// What could not be told of who left the household.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untold: Option<String>,

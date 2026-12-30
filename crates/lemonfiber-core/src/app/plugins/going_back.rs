@@ -126,12 +126,12 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
     let consent = super::Consent::default();
     let (from, to) = (&judged.now.version, &judged.would.version);
     let saying = format!(
-        "putting {} back from {from} to {to} stops {} while it comes on. {}",
+        "putting {} back from {from} to {to}: {}",
         change.target,
-        super::offering::stopping(&judged.now).join(", "),
         update
             .said()
             .into_iter()
+            .chain(judged.stops.iter().map(|one| one.because.clone()))
             .chain(judged.leaves.iter().map(|one| one.because.clone()))
             .collect::<Vec<_>>()
             .join(". ")
@@ -181,7 +181,8 @@ fn still_closed(plugin: &str, closed: Option<String>) -> Option<Noted> {
 /// what becomes of its versions and its data.
 fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal {
     let (now, would) = (&judged.now, &judged.would);
-    let mut noted = judged.leaves.clone();
+    let stops = judged.stops.iter().filter(|_| rehearsed);
+    let mut noted: Vec<Noted> = stops.chain(&judged.leaves).cloned().collect();
     if !judged.aside.state.is_empty() {
         noted.push(Noted {
             target: would.plugin.clone(),

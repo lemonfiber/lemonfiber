@@ -760,3 +760,36 @@ async fn an_undo_that_would_switch_everybody_off_says_so_before_it() {
     );
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
 }
+
+/// Everything that stops for an undo, the door before the plugin among it, and that accounts are
+/// switched off, is said by its rehearsal and by the act before anything stops.
+#[tokio::test(start_paused = true)]
+async fn everything_an_undo_stops_is_said_before_it_does() {
+    let (mut ctx, seen) = holding_accounts(behind_a_door(moved("undone-foretold").await));
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    ctx.narrator = heard.clone();
+    let stopping = [
+        "komga: stopped until 1.2.0 is on",
+        "door: stopped until nobody who must stay out is left",
+        "accounts in komga are switched off",
+    ];
+    let mut rehearsing = ctx.clone();
+    rehearsing.dry_run = true;
+
+    let would = undo(&rehearsing, last(&ctx)).await;
+
+    let said = would.as_ref().map(noted).unwrap_or_default();
+    assert!(stopping.iter().all(|one| said.contains(one)), "{would:?}");
+    assert!(!seen.ran("stop") && !seen.ran("rm") && !seen.ran("up"));
+
+    let _ = undo(&ctx, last(&ctx)).await;
+
+    let said = heard.said();
+    let before = said
+        .iter()
+        .find(|one| one.starts_with("putting komga back"));
+    assert!(
+        before.is_some_and(|line| stopping.iter().all(|one| line.contains(one))),
+        "{said:?}"
+    );
+}

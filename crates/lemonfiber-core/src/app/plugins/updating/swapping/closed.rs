@@ -57,7 +57,8 @@ pub(in crate::app::plugins) struct KeptOut {
 /// # Errors
 ///
 /// Where whoever was removed since cannot be told, or the version coming back cannot first be
-/// started where nobody else reaches it, with nothing changed.
+/// started where nobody else reaches it, or accounts would come back in a service the stack
+/// runs itself, with nothing changed.
 pub(in crate::app::plugins) async fn staying(
     ctx: &Ctx,
     returning: &Returning<'_>,
@@ -65,6 +66,14 @@ pub(in crate::app::plugins) async fn staying(
 ) -> Result<Option<Staying>, Box<Problem>> {
     let aside = returning.aside;
     let plugin = aside.was.plugin.as_str();
+    if aside::holds_the_stacks(aside) && holds_accounts(&aside.to) {
+        return Err(cannot(
+            plugin,
+            "It would put older data of a service the stack runs itself back, which holds the \
+             household's accounts, so whoever left the household since could come in again",
+            "Leave it as it is, or restore a whole backup",
+        ));
+    }
     if !holds_accounts(&aside.was) || aside.state.is_empty() {
         return Ok(None);
     }
@@ -111,6 +120,43 @@ pub(super) async fn tried(
     })
 }
 
+/// What undoing the update `returning` was kept for stops of what leads the household to the
+/// service that holds its accounts, and whose accounts it switches off: nothing where no
+/// accounts come back with it.
+pub(in crate::app::plugins) async fn closing(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    (manifest, installed): (&Manifest, &[Installed]),
+) -> Vec<Noted> {
+    let was = &returning.aside.was;
+    if !holds_accounts(was) || returning.aside.state.is_empty() {
+        return Vec::new();
+    }
+    let leading = leading(manifest, installed);
+    let running = crate::settings::running(ctx, &leading).await;
+    let shut = running.unwrap_or(leading);
+    let doors = (!shut.is_empty()).then(|| Noted {
+        target: shut.join(", "),
+        because: format!(
+            "{}: stopped until nobody who must stay out is left in the data of {} that comes \
+             back, and nobody reaches anything through it until then",
+            shut.join(", "),
+            was.plugin
+        ),
+    });
+    let accounts = Noted {
+        target: was.plugin.clone(),
+        because: format!(
+            "accounts in {} are switched off, each named in the answer with what lets them in \
+             again: of whoever is not in the household now, and of whoever lost their password or \
+             chose their first one since. Whoever has stopped administering it since comes back \
+             without that role, or switched off where it cannot be taken alone",
+            was.plugin
+        ),
+    };
+    doors.into_iter().chain([accounts]).collect()
+}
+
 /// Keep out again everybody of the older data who is not in the household as `staying`
 /// says, `noted` being whether every removal since that data was copied could be noted and
 /// `would` holding its accounts: started where this machine alone reaches it, with
@@ -132,7 +178,8 @@ pub(super) async fn withdrawn(
             target: would.plugin.clone(),
             because: "it did not say who was in the household before the update was undone, so \
                       only whoever lemonfiber removed since, and whoever had no password when \
-                      its data was copied, is kept out of it"
+                      its data was copied, is kept out of it, and nobody who has stopped \
+                      administering it since could be told, so they do so again"
                 .to_owned(),
         });
     }

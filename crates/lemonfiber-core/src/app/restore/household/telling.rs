@@ -6,7 +6,9 @@ use crate::app::staying::alone::{Kept, Stuck};
 use crate::app::staying::Out;
 use crate::app::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
-use crate::model::{Choice, HouseholdRestored, HouseholdShut, KeptOut, KeptOutHow, StuckIn};
+use crate::model::{
+    Choice, HouseholdRestored, HouseholdShut, KeptOut, KeptOutHow, RoleEnded, StuckIn,
+};
 use crate::plugin::Installed;
 use crate::ports::service::Untried;
 
@@ -153,20 +155,32 @@ pub(super) fn all_out(kept: &Kept, earlier: &[(String, KeptOut)]) -> Vec<(String
     all
 }
 
+/// Each whose role was taken since the backup as `kept` has it, with whom of `earlier` it did not
+/// find with that role any more.
+pub(super) fn all_ended(kept: &Kept, earlier: &[RoleEnded]) -> Vec<RoleEnded> {
+    let mut all = kept.role_ended.clone();
+    let gone = earlier
+        .iter()
+        .filter(|one| kept.role_ended.iter().all(|now| now.name != one.name));
+    all.extend(gone.cloned());
+    all
+}
+
 /// Each account of `out` as an answer names it.
 pub(super) fn named_out(out: &[(String, KeptOut)]) -> Vec<KeptOut> {
     out.iter().map(|(_, one)| one.clone()).collect()
 }
 
-/// What `kept` came to, `out` being everybody kept out and `untold` what could not be told of who
-/// left.
+/// What `kept` came to, `out` being everybody kept out, `role_ended` each without the role they had
+/// and `untold` what could not be told of who left.
 pub(super) fn came(
     untold: Option<String>,
     kept: &Kept,
-    out: &[(String, KeptOut)],
+    (out, role_ended): (&[(String, KeptOut)], &[RoleEnded]),
 ) -> HouseholdRestored {
     HouseholdRestored {
         kept_out: named_out(out),
+        role_ended: role_ended.to_vec(),
         invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
         household_untold: untold,
         household_noted: kept.said.clone(),
@@ -196,6 +210,11 @@ pub(super) fn said(name: &str, out: &Out) -> KeptOut {
         Out::Untold(why) => Some(format!(
             "whether that account has a password could not be told: {why}"
         )),
+        Out::Demoted => Some(
+            "it administered the media server when the backup was made, and could not be made a \
+             member's: what to do first is said beside this"
+                .to_owned(),
+        ),
         _ => None,
     };
     KeptOut {

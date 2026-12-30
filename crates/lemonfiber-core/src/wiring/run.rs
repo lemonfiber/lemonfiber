@@ -260,19 +260,6 @@ fn key_taken_back(
         .map_err(|failure| Box::new(failure.problem()))
 }
 
-/// What `chosen` would mean for who signs in and who can be invited, where it leaves the
-/// household watching from a media server that holds none of the accounts lemonfiber makes.
-fn signing_in(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    installed: &crate::plugin::Register,
-    chosen: &super::Chosen,
-) -> Option<String> {
-    let fillers = super::Fillers::of(manifest, installed.installed(), chosen, None);
-    crate::app::invite::itself::here(ctx, manifest, &fillers)
-        .map(|apart| format!("{}.", apart.said()))
-}
-
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its
 /// fence, each it starts, and every service still running brought up on the project it
 /// wrote; each that could not be is answered.

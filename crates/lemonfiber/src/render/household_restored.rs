@@ -3,7 +3,7 @@
 
 use lemonfiber_core::model::{
     Choice, ComesBack, HouseholdAfterRestore, HouseholdChoice, HouseholdForetold,
-    HouseholdRestored, HouseholdToldBy, KeptOut, KeptOutHow, StuckIn,
+    HouseholdRestored, HouseholdToldBy, KeptOut, KeptOutHow, RoleEnded, StuckIn,
 };
 use lemonfiber_words::text::plain;
 
@@ -64,6 +64,7 @@ pub(super) fn restored(household: &HouseholdRestored) -> Lines {
     }
     lines.extend(coming(&household.household_back));
     lines.extend(kept_out(&household.kept_out, &household.invite_again));
+    lines.extend(role_ended(&household.role_ended));
     if let Some(why) = &household.household_untold {
         lines.put(plain(why));
     }
@@ -87,6 +88,7 @@ pub(super) fn standing(household: Option<&HouseholdAfterRestore>) -> Lines {
     };
     lines.spaced(format!("Since the restore of {}:", household.at.said()));
     lines.extend(kept_out(&household.kept_out, &household.invite_again));
+    lines.extend(role_ended(&household.role_ended));
     if let Some(why) = &household.untold {
         lines.put(plain(why));
     }
@@ -115,6 +117,7 @@ pub(super) fn chosen(report: &HouseholdChoice) -> Lines {
         lines.spaced("These do not come back:");
         lines.extend(kept_out(&report.kept_out, &[]));
     }
+    lines.extend(role_ended(&report.role_ended));
     let name = report.name.as_deref().map(plain).unwrap_or_default();
     let command = report.choice.command();
     let (done, about) = match report.choice {
@@ -170,6 +173,20 @@ fn stuck(stuck: &[StuckIn]) -> Lines {
     let mut lines = Lines::default();
     for one in stuck {
         lines.put(format!("  {}: {}", plain(&one.name), plain(&one.why)));
+    }
+    lines
+}
+
+/// Each account that comes back without the role of administrator it had, by name.
+fn role_ended(ended: &[RoleEnded]) -> Lines {
+    let mut lines = Lines::default();
+    if !ended.is_empty() {
+        let names: Vec<&str> = ended.iter().map(|one| one.name.as_str()).collect();
+        lines.put(format!(
+            "They administered the media server in the backup and have stopped since, so they do \
+             not come back as administrators: {}.",
+            plain(&names.join(", "))
+        ));
     }
     lines
 }

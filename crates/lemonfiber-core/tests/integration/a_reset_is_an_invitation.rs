@@ -256,6 +256,24 @@ async fn the_account_it_signs_in_as_is_refused() {
     );
 }
 
+/// Somebody switched off whose account still administers the server is refused a new way in,
+/// which would hand that role back, and is reset once the role is gone there.
+#[tokio::test]
+async fn somebody_switched_off_gets_a_way_in_only_once_the_role_is_gone() {
+    for (scratch, administers) in [("role-kept", true), ("role-gone", false)] {
+        let mut ana = media::member("9", "Ana", true);
+        ana.access.disabled = true;
+        ana.access.administrator = administers;
+        let http = Fake::by_path_in_turn(media::household(&[owner(), ana.clone()], &ana, &[]));
+
+        let ran = reissuing(scratch, "ana", http, false).await;
+
+        let refused = administers.then(|| "REISSUE-3".to_owned());
+        assert_eq!(ran.refusal, refused, "{scratch}");
+        assert_eq!(ran.reset_somebody(), !administers, "{scratch}");
+    }
+}
+
 /// Nobody by that name is said as such, and nothing is sent.
 #[tokio::test]
 async fn nobody_by_that_name_is_said_rather_than_guessed_at() {

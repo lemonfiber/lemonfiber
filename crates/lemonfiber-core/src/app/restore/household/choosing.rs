@@ -5,7 +5,7 @@ use super::{coming, forgotten, loaded, may_go, named_out, Back, Owed, Phase, AGA
 use crate::app::{engine, record, Ctx};
 use crate::error::codes::restore::{CHOICE_MOVED, CHOICE_REFUSED, NOT_NAMED};
 use crate::error::{Code, Problem, Remedy, State};
-use crate::model::{Choice, Choosing, HouseholdChoice, KeptOut};
+use crate::model::{Choice, Choosing, HouseholdChoice, KeptOut, RoleEnded};
 
 /// Every refusal of a choice for who comes back that a client branches on.
 pub const REFUSALS: [Code; 2] = [NOT_NAMED, CHOICE_REFUSED];
@@ -78,8 +78,9 @@ impl Owed {
 enum One<'a> {
     /// One that comes back, to keep out.
     Back(&'a Back),
-    /// Everybody who comes back, to say yes to, with everybody who is kept out.
-    All(&'a [Back], &'a [(String, KeptOut)]),
+    /// Everybody who comes back, to say yes to, with everybody who is kept out and each who comes
+    /// back without the role they had.
+    All(&'a [Back], &'a [(String, KeptOut)], &'a [RoleEnded]),
 }
 
 impl One<'_> {
@@ -95,11 +96,11 @@ impl One<'_> {
     fn report(&self, done: bool) -> HouseholdChoice {
         let (choice, name, said) = match self {
             Self::Back(one) => (Choice::KeepOut, Some(&one.name), kept_out(&one.name)),
-            Self::All(_, out) => (Choice::Agree, None, everybody(out.is_empty())),
+            Self::All(_, out, _) => (Choice::Agree, None, everybody(out.is_empty())),
         };
-        let (all, out) = match self {
-            Self::All(all, out) => (*all, *out),
-            Self::Back(_) => (&[][..], &[][..]),
+        let (all, out, ended) = match self {
+            Self::All(all, out, ended) => (*all, *out, *ended),
+            Self::Back(_) => (&[][..], &[][..], &[][..]),
         };
         let mut words: Vec<&str> = self.id().into_iter().collect();
         words.extend(all.iter().flat_map(|one| [one.id.as_str(), &one.name]));
@@ -110,12 +111,14 @@ impl One<'_> {
                 one.why.as_deref().unwrap_or_default(),
             ]);
         }
+        words.extend(ended.iter().map(|one| one.name.as_str()));
         words.push(&said);
         HouseholdChoice {
             rehearsed: false,
             name: name.cloned(),
             names: coming(all),
             kept_out: named_out(out),
+            role_ended: ended.to_vec(),
             choice,
             done,
             offer: crate::agreement::over(&words),
@@ -174,7 +177,7 @@ fn found<'a>(
             }
         }
         Choice::Agree => match owed.filter(|owed| owed.phase == Phase::Asking) {
-            Some(owed) => Ok(One::All(back, &owed.out)),
+            Some(owed) => Ok(One::All(back, &owed.out, &owed.role_ended)),
             None => Err(Box::new(unasked())),
         },
     }

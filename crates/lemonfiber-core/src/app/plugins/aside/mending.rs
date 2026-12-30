@@ -13,7 +13,7 @@ use crate::plugin::{Installed, Register};
 use crate::seed::run::owning;
 
 use super::refused::{cut_off, half_way, left, unbegun, unfinished, unrecorded};
-use super::{dropped, held, journalled, put_back, Aside, ABOUT, COMING};
+use super::{departing, dropped, held, journalled, put_back, Aside, Since, ABOUT, COMING};
 
 /// What putting an update that was cut off back is called where it holds the stack.
 const MENDING: &str = "plugin update";
@@ -169,7 +169,7 @@ fn says_nothing(at: &Path) -> bool {
 }
 
 /// Bring the plugin of `aside`, whose update was cut off, to the version the record names, or
-/// let go of what was kept where the record names the plugin no more.
+/// move what was kept out of the way where the record names the plugin no more.
 ///
 /// # Errors
 ///
@@ -184,7 +184,9 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
     }
     match register.holds(&was.plugin) {
         None => {
-            dropped(ctx, &was.plugin);
+            if let Some(moved) = departing::gone(ctx, &was.plugin) {
+                ctx.narrator.say(&moved.because).await;
+            }
             return Ok(());
         }
         Some(now) if is_same(now, to) => return completed(ctx, aside, register).await,
@@ -202,7 +204,7 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
         ))
         .await;
     let _rested = quiet(ctx, claim, MENDING, [was, to]).await?;
-    let (back, restored) = put_back(ctx, aside, &register, &stack).await;
+    let (back, restored) = put_back(ctx, aside, &register, (&stack, Since::Kept)).await;
     if restored.placed {
         for noted in &back.noted {
             let said = format!("{}: {}", noted.target, noted.because);

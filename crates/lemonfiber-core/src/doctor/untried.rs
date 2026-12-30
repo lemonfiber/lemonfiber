@@ -43,7 +43,7 @@ impl UntriedCheck {
         let plugin = &holding.plugin;
         let mut problem = Problem::declared(PASSWORDS_UNTOLD, untold(holding));
         problem.remedies = vec![Remedy::new(format!("Update {plugin}"))
-            .with_detail(format!("lemonfiber plugin update {plugin}"))];
+            .with_detail(format!("lemonfiber plugin update {plugin} {plugin}"))];
         Verdict::Warn(problem)
     }
 }

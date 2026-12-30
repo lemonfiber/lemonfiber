@@ -25,14 +25,17 @@ use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Installed, Placed, Register, Restored};
 
+mod departing;
 mod expiring;
 mod mending;
 mod overtaken;
 mod refused;
 mod returning;
+mod since;
 mod state;
 mod withdrawing;
 
+pub(super) use departing::{forgotten, leaving};
 pub(crate) use expiring::swept;
 pub(crate) use mending::{halfway, mended, mended_under, unmended, Unmended};
 pub use overtaken::SetAside;
@@ -41,6 +44,7 @@ pub(super) use refused::unkept;
 pub(super) use returning::{
     captured_since, earlier, given_back, one_change_away, only_held_in_data, readable, Returning,
 };
+pub(super) use since::{came_on, taken_back, Since};
 pub(super) use withdrawing::is_noted;
 pub(crate) use withdrawing::{stays, withdrawn};
 
@@ -48,8 +52,8 @@ pub(crate) use withdrawing::{stays, withdrawn};
 /// plugin's id, until the update holds.
 const COMING: &str = ".coming";
 
-/// What stands between a plugin's id and the moment a restore of everything set aside what an
-/// update of it that was cut off kept.
+/// What stands between a plugin's id and the moment something kept of it was moved out of the
+/// way of every later act.
 const LEFT: &str = ".left-";
 
 /// What describes the version kept.
@@ -187,8 +191,22 @@ fn moved<'a>(was: &'a Installed, to: &Installed) -> Vec<&'a Placed> {
     was.services.iter().filter(|one| !stays(one)).collect()
 }
 
+/// Where what is moved out of the way of `plugin` now goes: a name nothing holds yet.
+fn left_for(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
+    let root = root(ctx)?;
+    let mut at = ctx.stamp();
+    loop {
+        let into = root.join(format!("{plugin}{LEFT}{}", at.seconds()));
+        if into.symlink_metadata().is_err() {
+            return Some(into);
+        }
+        at = at.later(1);
+    }
+}
+
 /// Keep `was`, whose containers are off and which the update stamped `stamp` replaces with
-/// `to`, whole, before anything of it is written over.
+/// `to`, whole, before anything of it is written over, and what each service of `to` named in
+/// `over` holds, which the stack ran itself until it was stopped for this.
 ///
 /// # Errors
 ///
@@ -196,11 +214,11 @@ fn moved<'a>(was: &'a Installed, to: &Installed) -> Vec<&'a Placed> {
 pub(super) async fn kept(
     ctx: &Ctx,
     versions: (&Installed, &Installed),
-    stack: &Path,
+    (stack, over): (&Path, &[String]),
     stamp: Instant,
 ) -> Result<Aside, Box<Problem>> {
     let into = coming(ctx, &versions.0.plugin).ok_or_else(nowhere)?;
-    let made = filled(ctx, versions, stack, (&into, stamp)).await;
+    let made = filled(ctx, versions, (stack, over), (&into, stamp)).await;
     if made.is_err() {
         let _ = tokio::fs::remove_dir_all(&into).await;
     }
@@ -211,11 +229,12 @@ pub(super) async fn kept(
 async fn filled(
     ctx: &Ctx,
     (was, to): (&Installed, &Installed),
-    stack: &Path,
+    (stack, over): (&Path, &[String]),
     (into, stamp): (&Path, Instant),
 ) -> Result<Aside, Box<Problem>> {
     let mut state = BTreeMap::new();
-    for placed in moved(was, to) {
+    let over = to.services.iter().filter(|one| over.contains(&one.service));
+    for placed in moved(was, to).into_iter().chain(over) {
         let copy = copy_of(into, &placed.service);
         let held = state::out(ctx, stack, placed, &copy).await?;
         state.insert(placed.service.clone(), held);
@@ -334,15 +353,6 @@ pub(super) fn held(ctx: &Ctx, aside: &Aside) {
     }
 }
 
-/// Take away every version kept of `plugin`, which is removed.
-pub(super) fn forgotten(ctx: &Ctx, plugin: &str) {
-    unlaid(ctx);
-    if let Some(root) = root(ctx) {
-        let _ = std::fs::remove_dir_all(root.join(plugin));
-        let _ = std::fs::remove_dir_all(root.join(format!("{plugin}{COMING}")));
-    }
-}
-
 /// Note with the version `aside` keeps that `shut` is about to stop, so whatever ends the undo
 /// starts it again, a later command included.
 ///
@@ -374,22 +384,23 @@ fn unlaid(ctx: &Ctx) {
 /// Take `aside`'s new version off and put the version kept back on with its data, `names`
 /// being what the record held before the update, which it holds again: what went back, and
 /// what of the version kept is on. What was kept goes once all of it is back, and otherwise
-/// stays for the next act to try again.
+/// stays for the next act to try again. What the new version stored goes, or is kept where
+/// nothing puts it back, as `since` says.
 pub(super) fn put_back<'a>(
     ctx: &'a Ctx,
     aside: &'a Aside,
     names: &'a Register,
-    stack: &'a Path,
+    (stack, since): (&'a Path, Since),
 ) -> BoxFuture<'a, (Reversal, Restored)> {
-    Box::pin(on_again(ctx, aside, names, stack))
+    Box::pin(on_again(ctx, aside, names, (stack, since)))
 }
 
-/// [`put_back`], step by step.
+/// [`put_back`], step by step. No service starts before what it keeps is back.
 async fn on_again(
     ctx: &Ctx,
     aside: &Aside,
     names: &Register,
-    stack: &Path,
+    (stack, since): (&Path, Since),
 ) -> (Reversal, Restored) {
     let was = &aside.was;
     if let Some(left) = unnamed(ctx, aside, names) {
@@ -401,16 +412,24 @@ async fn on_again(
     let unreturned = if stands {
         Vec::new()
     } else {
+        since::settled(ctx, aside, (stack, since)).await;
         returned(ctx, aside, stack).await
     };
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
     back.noted.extend(super::granting::keys::wanting(ctx, was));
-    if !whole {
-        return (back, missing(was));
+    let restored = if whole {
+        super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await
+    } else {
+        missing(was)
+    };
+    if whole || !holds_the_stacks(aside) {
+        back.left
+            .extend(super::bringing_back::brought_back(ctx, &aside.to, Some(was)).await);
     }
-    let restored =
-        super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await;
+    if !whole {
+        return (back, restored);
+    }
     if restored.placed {
         dropped(ctx, &was.plugin);
     } else {
@@ -424,6 +443,13 @@ async fn on_again(
         });
     }
     (back, restored)
+}
+
+/// Whether `aside` keeps the data of a service the stack runs itself where the version kept is
+/// on, which may start on no other.
+pub(super) fn holds_the_stacks(aside: &Aside) -> bool {
+    let mut kept = aside.state.keys();
+    kept.any(|one| aside.was.services.iter().all(|own| own.service != *one))
 }
 
 /// `was`, not on the machine again.

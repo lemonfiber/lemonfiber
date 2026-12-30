@@ -8,7 +8,7 @@ use super::{coming, loaded, stuck_in};
 use crate::app::staying::alone::Kept;
 use crate::app::{record, Ctx};
 use crate::instant::Instant;
-use crate::model::{HouseholdAfterRestore, KeptOut, KeptOutHow};
+use crate::model::{HouseholdAfterRestore, KeptOut, KeptOutHow, RoleEnded};
 use crate::ports::service::Member;
 
 /// What it came to, as it is written down.
@@ -20,6 +20,9 @@ struct Last {
     kept_out: Vec<(String, KeptOut)>,
     /// Each who has to be invited again, by name.
     invite_again: Vec<String>,
+    /// Each whose role of administrator did not come back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    role_ended: Vec<RoleEnded>,
     /// What could not be told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     untold: Option<String>,
@@ -31,12 +34,12 @@ struct Last {
     older_untold: Option<String>,
 }
 
-/// Write down what `kept` came to, `out` being everybody kept out, in place of what an earlier
-/// restore did.
+/// Write down what `kept` came to, `out` being everybody kept out and `role_ended` each without the
+/// role they had, in place of what an earlier restore did.
 pub(super) fn kept(
     ctx: &Ctx,
     (kept, at): (&Kept, Instant),
-    out: Vec<(String, KeptOut)>,
+    (out, role_ended): (Vec<(String, KeptOut)>, Vec<RoleEnded>),
     untold: Option<String>,
 ) {
     let Some(path) = ctx
@@ -50,6 +53,7 @@ pub(super) fn kept(
         at,
         kept_out: out,
         invite_again: kept.joined.iter().map(|one| one.name.clone()).collect(),
+        role_ended,
         untold,
         older: kept
             .older
@@ -76,6 +80,7 @@ pub(crate) fn reading(ctx: &Ctx, members: Option<&[Member]>) -> Option<Household
             at: owed.at,
             kept_out: Vec::new(),
             invite_again: Vec::new(),
+            role_ended: Vec::new(),
             untold: owed.untold.clone(),
             older_password: Vec::new(),
             older_password_untold: None,
@@ -151,6 +156,7 @@ fn standing(ctx: &Ctx, members: Option<&[Member]>) -> Option<HouseholdAfterResto
         at: last.at,
         kept_out,
         invite_again,
+        role_ended: last.role_ended,
         untold: last.untold,
         older_password,
         older_password_untold: last.older_untold,

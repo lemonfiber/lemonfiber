@@ -58,6 +58,7 @@ mod again;
 mod agreeing;
 mod older;
 mod own;
+mod roles;
 mod unstated;
 
 /// The media server signing lemonfiber's own account in, whatever password it is asked with.
@@ -84,6 +85,28 @@ fn unchanged() -> Answer {
 /// The minor of `identity.source` that offers trying an account without a password.
 const TRIED_FROM: u32 = 2;
 
+/// What a media server answers that says who is in the household with each of `told` in turn, and
+/// `changed` of the passwords changed.
+fn telling(told: Vec<Answer>, changed: Answer) -> Vec<(&'static str, Vec<Answer>)> {
+    let mut routes = media::household(&[], &bea(), &[]);
+    routes.retain(|(path, _)| *path != media::identity("household"));
+    routes.push((media::identity("household"), told));
+    routes.extend([signing_in(), signed_in()]);
+    routes.push((media::identity("passwords_changed"), vec![changed]));
+    let tried = media::identity("opens_without_password");
+    routes.push((tried, vec![media::answered(&Opening::Asks)]));
+    routes
+}
+
+/// A media server holding `members` that takes every write and remembers it.
+fn accepting(members: &[Member]) -> Arc<Fake> {
+    let mut routes = media::household(members, &bea(), &[]);
+    routes.extend([signing_in(), signed_in()]);
+    let tried = media::identity("opens_without_password");
+    routes.insert(0, (tried, vec![media::answered(&Opening::Asks)]));
+    media::remembering(routes)
+}
+
 /// How long each command to the engine takes.
 const COMMAND: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -104,17 +127,11 @@ impl Machine {
     /// The same, `changed` being what it says of the passwords changed.
     fn recording(name: &str, told: Vec<Answer>, (refuses, changed): (bool, Answer)) -> Self {
         let env_file = crate::test_support::env_at(name, "a-password");
-        let mut routes = media::household(&[], &bea(), &[]);
-        routes.retain(|(path, _)| *path != media::identity("household"));
-        routes.push((media::identity("household"), told));
-        routes.extend([signing_in(), signed_in()]);
-        routes.push((media::identity("passwords_changed"), vec![changed]));
-        let tried = media::identity("opens_without_password");
-        routes.push((tried, vec![media::answered(&Opening::Asks)]));
+        let mut routes = telling(told, changed);
         if refuses {
             routes.insert(0, ("/suspend", vec![Answer::reply(500, "{}")]));
         }
-        let http = Fake::by_path_in_turn(routes);
+        let http = media::remembering(routes);
         let stopped = Arc::new(AtomicBool::new(true));
         let (up, down) = (Arc::clone(&stopped), Arc::clone(&stopped));
         let runner = Arc::new(
@@ -189,6 +206,16 @@ impl Machine {
         let ran = self.runner.seen().into_iter();
         ran.filter(|argv| argv.iter().any(|word| word == "up"))
             .collect()
+    }
+
+    /// Whether what holds the accounts was stopped after it was last started.
+    fn is_stopped(&self) -> bool {
+        let ran = self.runner.seen();
+        let last = ran
+            .iter()
+            .rev()
+            .find(|argv| argv.iter().any(|word| word == "up" || word == "stop"));
+        last.is_some_and(|argv| argv.iter().any(|word| word == "stop"))
     }
 
     /// Put the backup back, cut off as the media server is first started on the restored data.
@@ -422,13 +449,7 @@ async fn a_media_server_somebody_could_not_be_kept_out_of_stays_stopped_until_th
     );
 
     let mut again = machine;
-    let mut routes = media::household(&house.then, &bea(), &[]);
-    routes.retain(|(path, _)| *path != media::identity("household"));
-    routes.push((media::identity("household"), vec![answered(&house.then)]));
-    routes.extend([signing_in(), signed_in()]);
-    let tried = media::identity("opens_without_password");
-    routes.push((tried, vec![media::answered(&Opening::Asks)]));
-    again.http = Fake::by_path_in_turn(routes);
+    again.http = accepting(&house.then);
     again.ctx = again.ctx.with_http(again.http.clone());
 
     let came = again.next_start().await.unwrap_or_default();

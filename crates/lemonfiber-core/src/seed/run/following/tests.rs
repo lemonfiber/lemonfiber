@@ -59,7 +59,7 @@ fn a_step_is_left_only_where_it_did_not_come_through() {
 /// in place of what was left before it, and every other step stays as it was left.
 #[test]
 fn the_last_move_taken_says_what_is_left_of_the_steps_it_held_again() {
-    let [routes, monitors] = HELD_TO_WHAT_IS_INSTALLED;
+    let [routes, monitors, _] = HELD_TO_WHAT_IS_INSTALLED;
     let earlier = || {
         vec![
             unsettled("The dashboard", "it was closed"),
@@ -97,7 +97,7 @@ fn the_last_move_taken_says_what_is_left_of_the_steps_it_held_again() {
 /// where that one left nothing.
 #[tokio::test]
 async fn an_act_refused_after_a_move_says_what_the_move_left() {
-    let [routes, _] = HELD_TO_WHAT_IS_INSTALLED;
+    let [routes, _, _] = HELD_TO_WHAT_IS_INSTALLED;
     let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     let ctx = crate::test_support::a_context()
         .build()

@@ -16,14 +16,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::plugins::proving;
 use crate::app::putting_back::Noted;
-use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck, Unkept};
+use crate::app::staying::alone::{self, said_of, Came, Kept, Stuck};
 use crate::app::staying::{holds_accounts, removals, Changes, Out, Staying};
 use crate::app::{engine, project, quiesced, record, Ctx};
 use crate::config::paths::Paths;
 use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
-use crate::model::{HouseholdRestored, HouseholdShut, KeptOut};
+use crate::model::{HouseholdRestored, HouseholdShut, KeptOut, RoleEnded};
 use crate::plugin::{Installed, Register};
 
 use super::copy::Copy;
@@ -35,16 +35,18 @@ mod choosing;
 mod foretelling;
 mod last;
 mod telling;
+mod unsettled;
 
-use administrator::Unrighted;
 use back::{coming, may_go, Back};
 pub(crate) use choosing::chosen;
 pub use choosing::REFUSALS;
 pub(super) use foretelling::{foretold, outside};
 pub(crate) use last::{reading, told};
 use telling::{
-    all_out, came, giving, named_out, stays_shut, stuck_in, unagreed, unkept, unlocking, untold,
+    all_ended, all_out, came, giving, named_out, stays_shut, stuck_in, unagreed, unkept, unlocking,
+    untold,
 };
+use unsettled::Unsettled;
 
 /// What brought the older data back, as what is said of whoever is kept out names it.
 const RESTORED: Came = Came {
@@ -111,6 +113,9 @@ pub(super) struct Owed {
     /// Each who is kept out, by the media server's id for them, where a yes to that is waited for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     out: Vec<(String, KeptOut)>,
+    /// Each whose role of administrator does not come back, where a yes is waited for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    role_ended: Vec<RoleEnded>,
 }
 
 /// How far keeping out whoever left is.
@@ -183,6 +188,7 @@ pub(super) async fn asked(
             phase: Phase::Owed,
             back: Vec::new(),
             out: Vec::new(),
+            role_ended: Vec::new(),
         },
         stood,
     }))
@@ -400,8 +406,10 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
     Some(match kept {
         Ok(kept) => {
             let out = all_out(&kept, &owed.out);
-            let mut came = came(owed.untold.clone(), &kept, &out);
-            last::kept(ctx, (&kept, owed.at), out.clone(), owed.untold.clone());
+            let role_ended = all_ended(&kept, &owed.role_ended);
+            let mut came = came(owed.untold.clone(), &kept, (&out, &role_ended));
+            let named = (out.clone(), role_ended.clone());
+            last::kept(ctx, (&kept, owed.at), named, owed.untold.clone());
             let is_asked = owed.untold.is_some() || is_unread(&kept);
             if !is_asked || owed.phase != Phase::Owed {
                 forgotten(ctx);
@@ -419,6 +427,7 @@ pub(crate) async fn settled(ctx: &Ctx, _claim: &engine::Claim) -> Option<Househo
                 Owed {
                     back,
                     out,
+                    role_ended,
                     phase: Phase::Asking,
                     stuck: Vec::new(),
                     ..owed
@@ -473,48 +482,6 @@ pub(crate) fn unkept_of(ctx: &Ctx) -> Option<String> {
 fn forgotten(ctx: &Ctx) {
     if let Some(archives) = &ctx.archives {
         let _ = std::fs::remove_file(archives.paths.household_owed());
-    }
-}
-
-/// Why the household does not reach the restored accounts yet.
-enum Unsettled {
-    /// Whoever left could not be kept out of them.
-    Somebody(String),
-    /// These accounts of them could not be.
-    Accounts(Vec<Stuck>),
-    /// Whoever administers the media server with them has lost the password they had.
-    Unlocked(String),
-    /// Lemonfiber's own account opens without a password and could not be given one.
-    Bare {
-        /// Why it could not be.
-        why: String,
-        /// The setting the password it is to have is kept under.
-        held_as: String,
-    },
-}
-
-impl From<String> for Unsettled {
-    fn from(why: String) -> Self {
-        Self::Somebody(why)
-    }
-}
-
-impl From<Unkept> for Unsettled {
-    fn from(why: Unkept) -> Self {
-        match why {
-            Unkept::Somebody(why) => Self::Somebody(why),
-            Unkept::Accounts(stuck) => Self::Accounts(stuck),
-            Unkept::Lasting(why) => Self::Unlocked(why),
-        }
-    }
-}
-
-impl From<Unrighted> for Unsettled {
-    fn from(why: Unrighted) -> Self {
-        match why {
-            Unrighted::Shut(why) => Self::Somebody(why),
-            Unrighted::Open { why, held_as } => Self::Bare { why, held_as },
-        }
     }
 }
 

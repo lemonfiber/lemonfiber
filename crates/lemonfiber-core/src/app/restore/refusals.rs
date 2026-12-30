@@ -173,7 +173,7 @@ pub(crate) fn newer_data(was: &Release, now: &Release) -> Problem {
     let service = &was.service;
     let remedy = match &now.plugin {
         Some(plugin) => Remedy::new(format!("Update {plugin} first, then restore"))
-            .with_detail(format!("lemonfiber plugin update {plugin}")),
+            .with_detail(format!("lemonfiber plugin update {plugin} {plugin}")),
         None => Remedy::new("Update lemonfiber first, then restore"),
     };
     Problem::new(

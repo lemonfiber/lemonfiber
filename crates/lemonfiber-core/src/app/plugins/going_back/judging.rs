@@ -40,6 +40,8 @@ pub(super) struct Judged {
     pub(super) said: Vec<Noted>,
     /// What is said of each capability nothing fills once the earlier version is on.
     pub(super) leaves: Vec<Noted>,
+    /// What is said of everything that stops for it, and of whose accounts it switches off.
+    pub(super) stops: Vec<Noted>,
 }
 
 /// Judge undoing the update `change` says.
@@ -93,6 +95,12 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         (without.installed(), &stack_manifest),
         &crate::app::targets::chosen_fillers(ctx),
     );
+    account.install.restarts =
+        super::super::interrupting::restarts(ctx, &would, Some(&now), &account.install.waiting)
+            .await;
+    let doors = (&stack_manifest, held.installed());
+    let mut stops = stopping((&now, &returning), &account.install.restarts);
+    stops.extend(super::super::updating::closing(ctx, &returning, doors).await);
     Ok(Judged {
         held,
         now,
@@ -105,7 +113,35 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         account,
         said,
         leaves,
+        stops,
     })
+}
+
+/// What is said of each service that stops while `returning` takes the place of `now`: `now`'s
+/// own, each the stack runs itself in whose place it stands, and each of `restarts`, which
+/// starts again with it.
+fn stopping((now, returning): (&Installed, &Returning<'_>), restarts: &[String]) -> Vec<Noted> {
+    let own = super::super::offering::stopping(now);
+    let taken = aside::taken_back(now, returning);
+    let version = &returning.aside.was.version;
+    [
+        (own, format!("stopped until {version} is on")),
+        (
+            taken,
+            format!("stopped, since {} {version} runs in its place", now.plugin),
+        ),
+        (
+            restarts.to_vec(),
+            "stopped and started again with it".to_owned(),
+        ),
+    ]
+    .into_iter()
+    .filter(|(services, _)| !services.is_empty())
+    .map(|(services, until)| Noted {
+        because: format!("{}: {until}", services.join(", ")),
+        target: services.join(", "),
+    })
+    .collect()
 }
 
 /// What is said of each capability `now` fills that nothing would once `would` is on instead,

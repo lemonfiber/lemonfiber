@@ -5,7 +5,6 @@ use crate::app::credentials::reinstating::{reinstated, Reinstated};
 use crate::app::targets::{hosted, record_secret, recorded_secret, MediaServer};
 use crate::ports::service::{Opening, Signed};
 use crate::test_support::media;
-use lemonfiber_fixtures::http::Fake;
 
 /// The password that replaced the one the backup holds.
 const IN_FORCE: &str = "in-force-now";
@@ -50,7 +49,7 @@ async fn the_same_backup_goes_back_twice_with_a_repair_in_between() {
     routes.push((set, vec![media::taken()]));
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Asks)]));
-    machine.http = Fake::by_path_in_turn(routes);
+    machine.http = media::remembering(routes);
     machine.ctx = machine.ctx.with_http(machine.http.clone());
 
     let first = machine.restored().await.household;

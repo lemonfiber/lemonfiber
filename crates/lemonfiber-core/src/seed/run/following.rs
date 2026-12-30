@@ -1,12 +1,12 @@
 //! The steps that follow an act once it held: what the proxy serves, what the outside watcher
-//! covers and what the dashboard shows, each brought in step with what is installed and
-//! settled then, and each named where it did not come through.
+//! covers, what the request gate forwards to and what the dashboard shows, each brought in
+//! step with what is installed and settled then, and each named where it did not come through.
 
 use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::status::watch;
 
-use super::{fronting, showing, watching, Ctx};
+use super::{fronting, gate, showing, watching, Ctx};
 use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
 use crate::error::Remedy;
@@ -15,17 +15,30 @@ use crate::seed::State;
 use crate::update::run::Moved;
 
 /// Every step that holds the stack to what is installed, whichever plugin the act was on.
-const HELD_TO_WHAT_IS_INSTALLED: [&str; 2] = [fronting::CONNECTION, watching::CONNECTION];
+const HELD_TO_WHAT_IS_INSTALLED: [&str; 3] =
+    [fronting::CONNECTION, watching::CONNECTION, gate::CONNECTION];
 
 /// The command that tries a step again.
 const AGAIN: &str = "lemonfiber seed";
 
-/// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
-/// installing, updating or removing a plugin owes both: each that did not come through.
+/// Hold the proxy's routes, the outside watcher's monitors and the request gate's routes to
+/// what is installed now, as installing, updating or removing a plugin owes them: each that
+/// did not come through.
 pub(crate) async fn reinstalled(ctx: &Ctx) -> Vec<Unsettled> {
     let routes = rerouted(ctx).await;
     let monitors = rewatched(ctx).await;
-    routes.into_iter().chain(monitors).collect()
+    let gated = regated(ctx).await;
+    routes.into_iter().chain(monitors).chain(gated).collect()
+}
+
+/// Hold the request gate to its routes: why it did not come through, where it did not.
+async fn regated(ctx: &Ctx) -> Option<Unsettled> {
+    let (why, remedy) = gate::regate(ctx).await?.into_iter().find_map(outstanding)?;
+    Some(Unsettled {
+        step: gate::CONNECTION.to_owned(),
+        why,
+        remedy,
+    })
 }
 
 /// Hold the proxy to its routes: why it did not come through, where it did not.

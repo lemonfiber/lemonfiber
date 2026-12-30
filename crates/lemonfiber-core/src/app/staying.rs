@@ -18,12 +18,14 @@ pub(crate) use opening::{is_offered, untold, Openings};
 pub(crate) use own::{
     given_where_none, held_or_made, own_refused, own_secured, own_shut_out, withheld, Unsecured,
 };
+use roles::role_lost;
 
 pub(crate) mod alone;
 mod older;
 mod opening;
 mod own;
 pub(crate) mod removals;
+pub(crate) mod roles;
 
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +64,8 @@ pub(crate) enum Out {
     /// In it, and whether their account in the older data asks for a password could not be
     /// told, for this reason.
     Untold(Untried),
+    /// In it, and administering the service in the older data alone.
+    Demoted,
 }
 
 /// Everybody of the older data who does not belong in the household.
@@ -216,8 +220,9 @@ impl Staying {
 
     /// Why `member` of the older data does not belong in the household as that data holds them,
     /// where they do not: never the account lemonfiber signs in with. Where only one of the two
-    /// has a password on it, they do not either, nor where the older data's could not be told, or
-    /// where the older data alone holds them switched off, which may be how it was locked.
+    /// has a password on it, they do not either, nor where the older data's could not be told,
+    /// where the older data alone holds them switched off, which may be how it was locked, or
+    /// where it alone has them administer it.
     fn out(&self, member: &Member, opens: &Openings) -> Option<Out> {
         if is_own(member) {
             return None;
@@ -227,7 +232,9 @@ impl Staying {
             _ if self.barred.contains(&member.id) => Some(Out::Gone),
             Some(Some(now)) if now.access.disabled => Some(Out::Off),
             Some(Some(_)) if is_off => Some(Out::Shut),
-            Some(Some(now)) => self.unlike(now, opens.asks(member)),
+            Some(Some(now)) => self
+                .unlike(now, opens.asks(member))
+                .or_else(|| self.ended_role(member).then_some(Out::Demoted)),
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
             Some(None) => Some(Out::Gone),
             None if is_off => Some(Out::Off),
@@ -285,26 +292,15 @@ fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option
     out.iter()
         .filter(|(one, _)| administers(one))
         .min_by_key(|(_, why)| match why {
-            Out::Off | Out::Shut => 0,
-            Out::Gone => 1,
-            Out::Reset => 2,
-            Out::Open => 3,
-            Out::Untold(_) => 4,
-            Out::Removed => 5,
+            Out::Demoted => 0,
+            Out::Off | Out::Shut => 1,
+            Out::Gone => 2,
+            Out::Reset => 3,
+            Out::Open => 4,
+            Out::Untold(_) => 5,
+            Out::Removed => 6,
         })
         .map(|(one, _)| *one)
-}
-
-/// What is said beside it where `member` administered `plugin`, whose account is switched off.
-fn role_lost(member: &Member, plugin: &str) -> String {
-    if !member.access.administrator {
-        return String::new();
-    }
-    format!(
-        ". They administered {plugin} and come back as a member: make them administrator again \
-         in {plugin} once they have chosen a new password, and not before, since reissue takes \
-         no administrator"
-    )
 }
 
 /// Whether `placed` answers for the household's accounts.
@@ -380,18 +376,6 @@ pub(crate) fn came_shut(member: &Member, plugin: &str, came: &str) -> Noted {
              {plugin} itself lets the password they had then open it again{role}"
         ),
     }
-}
-
-/// What is said of `member`, whose account in `plugin` stays switched off as it was: nothing
-/// but where they administer it in the older data, a role that switching it off takes away.
-pub(crate) fn role_taken(member: &Member, plugin: &str) -> Option<Noted> {
-    member.access.administrator.then(|| Noted {
-        target: member.name.clone(),
-        because: format!(
-            "their account is switched off, as before, and it administered {plugin} in the data \
-             that came back. It lost that role, so switched on again it is a member's"
-        ),
-    })
 }
 
 /// What is said of `member`, whose account in `plugin` is switched off since the older data

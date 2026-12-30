@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Recording;
 use lemonfiber_fixtures::watching::Watching;
 
@@ -59,7 +59,7 @@ fn machine(name: &str, taken: &[bool], set: Vec<Answer>) -> (Machine, Open) {
     routes.push((media::identity("passwords_changed"), vec![unchanged()]));
     let tried = media::identity("opens_without_password");
     routes.push((tried, vec![media::answered(&Opening::Asks)]));
-    machine.http = Fake::by_path_in_turn(routes);
+    machine.http = media::remembering(routes);
     let open = Open::default();
     let (runner, seen) = (Arc::clone(&machine.runner), Arc::clone(&open));
     let server: Arc<dyn Http> = machine.http.clone();

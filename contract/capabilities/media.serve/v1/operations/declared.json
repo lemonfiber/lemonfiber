@@ -476,7 +476,7 @@
                         "$ref": "#/$defs/TokenField"
                       },
                       "type": "array",
-                      "x-lemonfiber-since": 11
+                      "x-lemonfiber-since": 10
                     },
                     "headers": {
                       "description": "The request headers the upstream also reads a token from; a request carrying a\ntoken in more than one place the declaration names, or one in another shape, is\nrefused.",
@@ -491,7 +491,7 @@
                         "string",
                         "null"
                       ],
-                      "x-lemonfiber-since": 11
+                      "x-lemonfiber-since": 10
                     },
                     "parameters": {
                       "description": "The query parameters the upstream also reads a token from, carried into the\nquestion as it came; a request carrying more than one of them, one under another\nspelling, or one in another shape is refused.",

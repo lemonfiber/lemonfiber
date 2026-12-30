@@ -1,7 +1,7 @@
 //! A restore where the media server's plugin does not say that an account can be tried without a
 //! password.
 
-use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::http::Answer;
 
 use super::agreeing::{is_open, started, NOBODY};
 use super::{
@@ -202,7 +202,7 @@ async fn restored_claimed(name: &str, signs: Answer) -> (Machine, HouseholdResto
     assert!(said.contains("does not say where the household's accounts are held"));
     let mut routes = media::household(&house.then, &bea(), &[]);
     routes.push((media::identity("whoever"), vec![signs]));
-    machine.http = Fake::by_path_in_turn(routes);
+    machine.http = media::remembering(routes);
     machine.ctx = machine.ctx.with_http(machine.http.clone());
     let done = machine.restored().await.household;
     (machine, done)

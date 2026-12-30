@@ -8,14 +8,16 @@
 //! [`mod@serve`] name the path each operation is asked at, so a script answers the contract
 //! rather than the server behind it.
 
+use std::sync::{Arc, Mutex};
+
 use lemonfiber_contract::capabilities::{identity::source, media::serve};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::Installed;
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Http, Request, Response};
 use lemonfiber_core::ports::service::{
     Access, Certificate, Invited, Member, NamedLibrary, Opening,
 };
-use lemonfiber_fixtures::http::Answer;
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
 pub use super::adapted::{
@@ -175,6 +177,71 @@ pub fn household(
         (identity("withdraw"), vec![taken()]),
         (identity("suspend"), vec![taken()]),
     ]
+}
+
+/// What was done to the accounts of a server since it last came with other ones.
+#[derive(Default)]
+struct Done {
+    /// Whom it last said it holds, before any of that.
+    held: String,
+    /// Each operation on an account that was taken, with whose, in order.
+    each: Vec<(&'static str, String)>,
+}
+
+/// The operations on an account a server of [`remembering`] remembers.
+const REMEMBERED: [&str; 3] = ["withdraw", "suspend", "claimable"];
+
+/// A media server answering by `routes`, each in turn, that remembers whom it switched off, let in
+/// again or took away: it says so of the accounts of each `household` those routes answer, until
+/// they answer other ones, as data that is put back does.
+#[must_use]
+pub fn remembering(routes: Vec<(&'static str, Vec<Answer>)>) -> Arc<Fake> {
+    let server = Fake::by_path_in_turn(routes);
+    let done = Arc::new(Mutex::new(Done::default()));
+    Fake::handing(move |request| {
+        let (server, done) = (Arc::clone(&server), Arc::clone(&done));
+        Box::pin(async move {
+            let answer = server.send(&request).await?;
+            Ok(done.lock().map_or(answer.clone(), |mut done| {
+                done.remembered(&request, answer.clone())
+            }))
+        })
+    })
+}
+
+impl Done {
+    /// `answer` to `request` as a server that did all of this gives it.
+    fn remembered(&mut self, request: &Request, answer: Response) -> Response {
+        let operation = REMEMBERED
+            .iter()
+            .find(|one| request.url.contains(identity(one)));
+        if let Some(operation) = operation.filter(|_| (200..300).contains(&answer.status)) {
+            let whose = asked_about(std::slice::from_ref(request), operation);
+            self.each
+                .extend(whose.into_iter().map(|id| (*operation, id)));
+        }
+        if !request.url.contains(identity("household")) {
+            return answer;
+        }
+        let Ok(mut held) = serde_json::from_str::<Vec<Member>>(&answer.body) else {
+            return answer;
+        };
+        if self.held != answer.body {
+            self.held.clone_from(&answer.body);
+            self.each.clear();
+        }
+        for (operation, id) in &self.each {
+            if *operation == "withdraw" {
+                held.retain(|one| one.id != *id);
+            }
+            for one in held.iter_mut().filter(|one| one.id == *id) {
+                one.access.disabled = *operation == "suspend";
+                one.access.administrator = false;
+            }
+        }
+        let body = serde_json::to_string(&held).unwrap_or_default();
+        Response { body, ..answer }
+    }
 }
 
 /// `ctx` asking its media server moved into its plugin through `fillers` it was handed,

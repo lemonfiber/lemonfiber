@@ -82,7 +82,8 @@ codes! {
             with its data, and the next command tries again. The message names the plugin and \
             what stands in the way.",
         remedy: "Fix what stands in the way, then ask again. Or take the plugin off the machine \
-            with lemonfiber plugin remove, or restore a whole backup with lemonfiber restore.",
+            with lemonfiber plugin remove, which moves the version kept and its data out of the \
+            way, or restore a whole backup with lemonfiber restore.",
         household: fault,
     }
 }

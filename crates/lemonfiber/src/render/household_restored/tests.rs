@@ -3,7 +3,7 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     Choice, ComesBack, HouseholdAfterRestore, HouseholdChoice, HouseholdForetold,
-    HouseholdRestored, HouseholdShut, HouseholdToldBy, KeptOut, KeptOutHow, StuckIn,
+    HouseholdRestored, HouseholdShut, HouseholdToldBy, KeptOut, KeptOutHow, RoleEnded, StuckIn,
 };
 
 use super::{foretold, restored, standing};
@@ -30,6 +30,14 @@ fn two() -> Vec<KeptOut> {
             why: Some("nobody could try it".to_owned()),
         },
     ]
+}
+
+/// Fay, who does not come back as an administrator.
+fn ended() -> Vec<RoleEnded> {
+    vec![RoleEnded {
+        name: "Fay".to_owned(),
+        kept_out: false,
+    }]
 }
 
 /// Two who could not be kept out.
@@ -81,6 +89,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
     let done = said(&restored(&HouseholdRestored {
         kept_out: two(),
         invite_again: vec!["Dirk".to_owned()],
+        role_ended: ended(),
         household_untold: Some("Not all could be told.".to_owned()),
         household_noted: vec![Noted {
             target: "Ada".to_owned(),
@@ -92,6 +101,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
         "Bea was removed again",
         "Cas is switched off, because nobody could try it. For a new way in: lemonfiber reissue Cas",
         "invite them again: Dirk.",
+        "do not come back as administrators: Fay.",
         "Not all could be told.",
         "Ada: she stays on",
         "does not work any more",
@@ -121,6 +131,7 @@ fn what_still_stands_of_the_last_restore_is_said_of_the_household() {
         at: Instant::from_seconds(1_800_000_000),
         kept_out: two(),
         invite_again: Vec::new(),
+        role_ended: ended(),
         untold: Some("Not all could be told.".to_owned()),
         older_password: vec!["Ada".to_owned(), "Eva".to_owned()],
         older_password_untold: Some("there may be more".to_owned()),
@@ -129,6 +140,7 @@ fn what_still_stands_of_the_last_restore_is_said_of_the_household() {
     })));
     assert!(after.starts_with("Since the restore of"), "{after}");
     assert!(after.contains("Cas is switched off"), "{after}");
+    assert!(after.contains("as administrators: Fay."), "{after}");
     assert!(after.contains("Not all could be told."), "{after}");
     assert!(after.contains("could not be kept out: Bea"), "{after}");
     assert!(
@@ -174,6 +186,7 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
                 name: (!is_all).then(|| "Bea".to_owned()),
                 names: if is_all { all } else { Vec::new() },
                 kept_out: if is_all { two() } else { Vec::new() },
+                role_ended: if is_all { ended() } else { Vec::new() },
                 choice,
                 done,
                 said: "It follows".to_owned(),
@@ -202,6 +215,7 @@ fn a_choice_says_what_follows_and_what_goes_ahead() {
         asked.contains("Cas is switched off, because nobody could try it. For a new way in"),
         "{asked}"
     );
+    assert!(asked.contains("as administrators: Fay."), "{asked}");
     assert!(
         asked.contains("household agree --offer 00000000"),
         "{asked}"
