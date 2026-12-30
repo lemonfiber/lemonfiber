@@ -6333,16 +6333,16 @@
               "null"
             ]
           },
+          "how": {
+            "$ref": "#/components/schemas/Fell",
+            "description": "How it was seen not to stay up."
+          },
           "name": {
             "description": "What it is called in front of an operator.",
             "type": "string"
           },
-          "restarting": {
-            "description": "Whether it keeps being started again, rather than having stopped with an error.",
-            "type": "boolean"
-          },
           "said": {
-            "description": "The last lines it wrote, each value the secret store holds withheld.",
+            "description": "The last lines it wrote, each cut to a length and with each value the secret store holds\nwithheld; none to a key or a member, neither of which is handed them.",
             "items": {
               "type": "string"
             },
@@ -6356,7 +6356,7 @@
         "required": [
           "service",
           "name",
-          "restarting"
+          "how"
         ],
         "type": "object"
       },
@@ -6964,6 +6964,26 @@
           "asked"
         ],
         "type": "object"
+      },
+      "Fell": {
+        "description": "How a service was seen not to stay up.",
+        "oneOf": [
+          {
+            "const": "keeps-restarting",
+            "description": "It fell again, or went on waiting to be started again.",
+            "type": "string"
+          },
+          {
+            "const": "stopped",
+            "description": "It failed and is not running.",
+            "type": "string"
+          },
+          {
+            "const": "undecided",
+            "description": "It had not yet stayed up when the wait for it ended.",
+            "type": "string"
+          }
+        ]
       },
       "FetchOutcome": {
         "description": "What a fetch came to.",
@@ -9871,6 +9891,13 @@
             "type": "string",
             "x-lemonfiber-secret": true
           },
+          "logs": {
+            "description": "What it reads of the services' logs, in one sentence. Absent for a member's key, which\nreads none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "description": "The name it was minted under.",
             "type": "string"
@@ -12099,6 +12126,13 @@
           },
           "caution": {
             "description": "What is worth knowing before handing the key over, where anything is: how to\nserve the stack so another machine can reach it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logs": {
+            "description": "What it reads of the services' logs, in one sentence. Absent for a member's key, which\nreads none.",
             "type": [
               "string",
               "null"

@@ -202,11 +202,13 @@ impl crate::app::Outcome {
                 ..installs
             }),
             Self::Ran(report) => Self::Ran(report.unlogged()),
-            Self::Boot(report) => Self::Boot(crate::app::unquoted::boot(report)),
+            Self::Boot(report) => Self::Boot(crate::app::outcome::unquoted::boot(report)),
             Self::Lifecycle(report) => {
-                Self::Lifecycle(Box::new(crate::app::unquoted::lifecycle(*report)))
+                Self::Lifecycle(Box::new(crate::app::outcome::unquoted::lifecycle(*report)))
             }
-            Self::Update(report) => Self::Update(Box::new(crate::app::unquoted::update(*report))),
+            Self::Update(report) => {
+                Self::Update(Box::new(crate::app::outcome::unquoted::update(*report)))
+            }
             Self::Copying(copying) => Self::Copying(copying.for_a_key()),
             Self::Doctor(report) => Self::Doctor(crate::model::DoctorReport {
                 findings: report.findings.into_iter().map(unlogged_finding).collect(),

@@ -165,6 +165,7 @@ fn a_claim_is_shown_once_as_a_link_and_a_code_with_when_it_lapses() {
         said.contains("Minted the key camera as a claim, with the scope read, for other."),
         "{said}"
     );
+    assert!(said.contains("It reads the logs."), "{said}");
     assert!(said.contains(&format!("  {link}")), "{said}");
     assert!(
         drawn_under(&said, "The same link, for a camera:", &link),
