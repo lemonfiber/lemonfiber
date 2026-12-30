@@ -102,6 +102,25 @@ pub struct Unread {
     pub protocol: Protocol,
 }
 
+impl Unread {
+    /// `unread`, named in a sentence that says it cannot be told whether anything is
+    /// downloading there; nothing where it names none.
+    #[must_use]
+    pub fn said(unread: &[Self]) -> Option<String> {
+        let names: Vec<&str> = unread.iter().map(|one| one.service.as_str()).collect();
+        match names.as_slice() {
+            [] => None,
+            [one] => Some(format!(
+                "{one} did not answer, so it cannot be told whether anything is downloading there."
+            )),
+            many => Some(format!(
+                "{} did not answer, so it cannot be told whether anything is downloading there.",
+                many.join(", ")
+            )),
+        }
+    }
+}
+
 /// What is still coming down inside what a stop would stop.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct InFlightReport {
@@ -121,23 +140,6 @@ impl InFlightReport {
     }
 }
 
-/// `unread`, named in a sentence that says it cannot be told whether anything is
-/// downloading there; nothing where it names none.
-#[must_use]
-pub fn untold(unread: &[Unread]) -> Option<String> {
-    let names: Vec<&str> = unread.iter().map(|one| one.service.as_str()).collect();
-    match names.as_slice() {
-        [] => None,
-        [one] => Some(format!(
-            "{one} did not answer, so it cannot be told whether anything is downloading there."
-        )),
-        many => Some(format!(
-            "{} did not answer, so it cannot be told whether anything is downloading there.",
-            many.join(", ")
-        )),
-    }
-}
-
 /// Say `again`, that `services` are started again, with how many downloads that interrupts
 /// there, and the title of none.
 pub(crate) async fn said_interrupting(ctx: &Ctx, again: &str, services: &[String]) {
@@ -145,7 +147,7 @@ pub(crate) async fn said_interrupting(ctx: &Ctx, again: &str, services: &[String
     ctx.narrator
         .say(&interrupting(again, read.downloads.len()))
         .await;
-    if let Some(said) = untold(&read.unread) {
+    if let Some(said) = Unread::said(&read.unread) {
         ctx.narrator.say(&said).await;
     }
 }
@@ -236,10 +238,12 @@ pub async fn in_flight(ctx: &Ctx, forms: &[String], services: &[String]) -> InFl
 /// The service a stop interrupts where the client asked at `asked` stops: the one it stands
 /// in front of, or itself.
 fn standing_behind(fillers: &Fillers, asked: &str) -> String {
-    fillers
+    let fronted = fillers
         .service(asked)
-        .and_then(|adapter| fillers.fronted_by(adapter))
-        .map_or_else(|| asked.to_owned(), |upstream| upstream.id.clone())
+        .and_then(|adapter| fillers.fronted_by(adapter));
+    fronted
+        .map_or(asked, |upstream| upstream.id.as_str())
+        .to_owned()
 }
 
 /// Those of `silent` the engine does not say are stopped or not there: every one of them

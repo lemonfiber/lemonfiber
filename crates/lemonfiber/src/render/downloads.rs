@@ -1,6 +1,6 @@
 //! What is still coming down, said in a way an operator can act on.
 
-use lemonfiber_core::app::{untold, InFlightReport, Unread};
+use lemonfiber_core::app::{InFlightReport, Unread};
 use lemonfiber_core::dashboard::Protocol;
 use lemonfiber_error::plural::s;
 use lemonfiber_words::text::{fitted, plain};
@@ -55,7 +55,7 @@ pub(crate) fn interrupting(read: &InFlightReport) -> Lines {
 /// Each client that did not say what it is downloading, or nothing where every one did.
 pub(super) fn silent(unread: &[Unread]) -> Lines {
     let mut lines = Lines::default();
-    if let Some(said) = untold(unread) {
+    if let Some(said) = Unread::said(unread) {
         lines.spaced(plain(&said));
     }
     lines

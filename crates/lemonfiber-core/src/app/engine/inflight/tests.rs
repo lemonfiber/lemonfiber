@@ -2,13 +2,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{in_flight, interrupting, stopped_beside, untold, InFlightReport, Unread};
+use super::{in_flight, interrupting, said_interrupting, stopped_beside, InFlightReport, Unread};
 use crate::app::Ctx;
 use crate::config::{Protocols, Settings};
 use crate::dashboard::Protocol;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
 use crate::test_support::{a_context, env_without_password, nowhere, torrent, usenet};
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -209,6 +210,33 @@ async fn a_client_that_does_not_answer_is_named() {
     }
 }
 
+/// What starts a service again says of a client there that did not answer that it cannot be
+/// told what is interrupted.
+#[tokio::test]
+async fn a_restart_names_a_client_that_did_not_answer() {
+    let env = env_without_password("in-flight-said");
+    let settings = Settings {
+        env_file: Some(env.to_path_buf()),
+        ..Settings::default()
+    };
+    let heard = Arc::new(Heard::default());
+    let ctx = torrent::reaching_theirs(
+        a_context()
+            .settings(settings)
+            .build()
+            .with_patience(Duration::ZERO)
+            .with_http(Fake::silent() as Arc<dyn Http>)
+            .with_narrator(Arc::clone(&heard) as Arc<dyn crate::ports::Narrator>),
+        &["dl"],
+    );
+
+    said_interrupting(&ctx, "guard starts again", &named(&[torrent::THEIR_CLIENT])).await;
+
+    let said = heard.said();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said.concat().contains(torrent::THEIR_CLIENT), "{said:?}");
+}
+
 /// A client the engine says does not run has nothing a stop interrupts.
 #[tokio::test]
 async fn a_client_that_does_not_run_is_not_named() {
@@ -227,9 +255,11 @@ fn clients_that_did_not_answer_are_said_in_one_sentence() {
         protocol: Protocol::Torrent,
     };
 
-    assert_eq!(untold(&[]), None);
-    assert!(untold(&[one("a")]).is_some_and(|said| said.starts_with("a did not answer")));
-    assert!(untold(&[one("a"), one("b")]).is_some_and(|said| said.starts_with("a, b did not")));
+    assert_eq!(Unread::said(&[]), None);
+    assert!(Unread::said(&[one("a")]).is_some_and(|said| said.starts_with("a did not answer")));
+    assert!(
+        Unread::said(&[one("a"), one("b")]).is_some_and(|said| said.starts_with("a, b did not"))
+    );
 }
 
 /// A plugin's own service is asked by its id, the client and the adapter in front of it

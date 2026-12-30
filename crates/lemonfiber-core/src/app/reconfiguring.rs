@@ -93,7 +93,7 @@ fn refusal(findings: &Findings, unread: Option<String>, settled: bool) -> Option
             s(active)
         ));
     }
-    if let Some(said) = super::engine::untold(&findings.active_unread) {
+    if let Some(said) = super::engine::Unread::said(&findings.active_unread) {
         return Some(format!(
             "{said} Nothing was written. Re-run with --wait to wait for it, or with --confirm to \
              go ahead."

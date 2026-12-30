@@ -67,7 +67,7 @@ pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
 pub(crate) use inflight::{drained, Ways, GO_AHEAD};
 pub(crate) use inflight::{halt, said_interrupting, teardown};
-pub use inflight::{in_flight, untold, InFlightReport, Unfinished, Unread, Waiting};
+pub use inflight::{in_flight, InFlightReport, Unfinished, Unread, Waiting};
 #[cfg(test)]
 pub(crate) use installing::left_out;
 pub use installing::{

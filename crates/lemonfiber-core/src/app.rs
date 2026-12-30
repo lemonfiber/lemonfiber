@@ -133,8 +133,8 @@ pub use setup::SetupAction;
 
 pub use engine::{
     claimed, diagnose, in_flight, offline, pull_progress, released, start_progress, started,
-    unstarted, untold, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed,
-    LogsReport, Offline, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
+    Offline, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};
@@ -146,10 +146,7 @@ pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
 // are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};
 
-/// Every refusal a run on the stack answers with, by its code: another run holding it, a
-/// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, a restart of what waits, and a
-/// wait for a download client that did not answer.
+/// Every refusal a run on the stack answers with, by its code.
 pub const REFUSALS: [Code; 9] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
