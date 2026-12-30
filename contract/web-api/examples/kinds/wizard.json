@@ -3,6 +3,7 @@
   "data": {
     "asks": false,
     "at": "welcome",
+    "disk": null,
     "guard": [
       {
         "asks": "choice",

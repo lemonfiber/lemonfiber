@@ -11,6 +11,17 @@
       "description": "The step the operator is on.",
       "$ref": "WizardStep.json"
     },
+    "disk": {
+      "description": "The disk the data location is on, where one was just given and at the review.",
+      "anyOf": [
+        {
+          "$ref": "DataDisk.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "guard": {
       "description": "What the VPN step asks of the egress guard where one carries the torrents, in the\norder it asks it: empty where nothing fills the guard or it asks nothing.",
       "type": "array",
