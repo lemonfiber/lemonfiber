@@ -269,6 +269,7 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
     let earlier = std::mem::take(&mut installs.unsettled);
     let mut unsettled = crate::seed::run::left(earlier, guards.iter());
     unsettled.extend(ports);
+    unsettled.extend(Box::pin(crate::seed::run::reopened_since(ctx, &before)).await);
     Ok(Installs {
         unsettled,
         unvetted: crate::overlay::unvetted(ctx).filter(|_| starts),

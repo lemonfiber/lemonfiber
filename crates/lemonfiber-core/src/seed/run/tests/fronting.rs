@@ -7,14 +7,14 @@ use crate::instant::Instant;
 use crate::ports::service::{Route, Routing, Tls};
 
 /// Where a proxy is asked what it serves.
-const ROUTING: &str = "/lemonfiber/proxy.front/v1/routing";
+pub(super) const ROUTING: &str = "/lemonfiber/proxy.front/v1/routing";
 
 /// Where a proxy is handed a routing table.
-const APPLY: &str = "/lemonfiber/proxy.front/v1/apply";
+pub(super) const APPLY: &str = "/lemonfiber/proxy.front/v1/apply";
 
 /// A plugin `routed` whose service `proxy`, which the household reaches, speaks
 /// `proxy.front` where `speaking`: the proxy, which is given no route to itself.
-fn the_proxy(speaking: bool) -> crate::plugin::Installed {
+pub(super) fn the_proxy(speaking: bool) -> crate::plugin::Installed {
     let mut installed = crate::test_support::contracted("routed", "proxy", "proxy.front");
     for placed in &mut installed.services {
         placed.reached = Some(crate::plugin::Reached::Household {

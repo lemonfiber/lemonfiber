@@ -6,11 +6,12 @@ use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::status::watch;
 
-use super::{fronting, gate, showing, watching, Ctx};
+use super::{fronting, gate, owning, showing, watching, Ctx};
 use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
 use crate::error::Remedy;
 use crate::model::Unsettled;
+use crate::plugin::Installed;
 use crate::seed::State;
 use crate::update::run::Moved;
 
@@ -51,6 +52,29 @@ pub(crate) async fn rerouted(ctx: &Ctx) -> Option<Unsettled> {
         (front::CAPABILITY, front::MAJOR),
     )
     .await
+}
+
+/// Bring each part that belongs to whoever comes to it first to how lemonfiber's record says it
+/// stands to the household, where what is installed is no longer `before`: an install that claimed
+/// its part starts it before anybody holds it, so without the port it is reached at. Each that did
+/// not come through.
+pub(crate) async fn reopened_since(ctx: &Ctx, before: &[Installed]) -> Vec<Unsettled> {
+    if crate::app::plugins::read_or_empty(ctx).installed() == before {
+        return Vec::new();
+    }
+    let unopened = owning::unopened_now(ctx);
+    let turned = Box::pin(owning::followed(ctx, &unopened)).await;
+    turned
+        .into_iter()
+        .filter_map(|one| {
+            let (why, remedy) = outstanding(one.state)?;
+            Some(Unsettled {
+                step: one.connection,
+                why,
+                remedy,
+            })
+        })
+        .collect()
 }
 
 /// Hold the outside watcher to its monitors: why it did not come through, where it did not.

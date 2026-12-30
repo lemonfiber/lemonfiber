@@ -293,4 +293,15 @@ fn a_service_declaring_egress_is_also_answered_on_its_port_and_no_other_is() {
         ),
         [5055, 25600]
     );
+    for (closed, left) in [("seerr", 25600), ("lookup", 5055)] {
+        assert_eq!(
+            super::lan_ports(
+                &services,
+                std::slice::from_ref(&plugin),
+                &std::iter::once(closed.to_owned()).collect()
+            ),
+            [left],
+            "{closed}"
+        );
+    }
 }

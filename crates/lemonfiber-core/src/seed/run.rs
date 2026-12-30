@@ -98,7 +98,9 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
+pub(crate) use following::{
+    aloud, left, moved_aloud, reinstalled, reopened_since, rerouted, reshown, rewatched,
+};
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};

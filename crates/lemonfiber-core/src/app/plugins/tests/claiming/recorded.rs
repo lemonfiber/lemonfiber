@@ -68,6 +68,40 @@ async fn a_plugin_removed_leaves_no_record_that_lemonfiber_holds_its_part() {
     assert_eq!(recorded(&ctx), None);
 }
 
+/// The record goes before the part is touched, so a removal cut off in between leaves no record
+/// that speaks for a part whose data it took.
+#[tokio::test]
+async fn a_plugins_record_is_forgotten_before_its_part_is_touched() {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over("claim-recorded-before", &http);
+    let installed = installing(&ctx, &source("claim-before", &claiming())).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (noting, at) = (Arc::clone(&seen), baseline_of(&ctx));
+    let note = move || {
+        let kept = std::fs::read_to_string(&at).unwrap_or_default();
+        if let Ok(mut seen) = noting.lock() {
+            seen.push(kept.contains("\"ours\""));
+        }
+    };
+    let also = note.clone();
+    let answering = lemonfiber_fixtures::support::spoke("");
+    ctx.seams.runner = Arc::new(
+        lemonfiber_fixtures::support::Recording::answering(Ok(answering))
+            .on("rm", note)
+            .on("stop", also),
+    );
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    let recorded = seen.lock().map(|seen| seen.clone()).unwrap_or_default();
+    assert!(
+        !recorded.is_empty() && !recorded.contains(&true),
+        "{recorded:?}"
+    );
+}
+
 /// What a start of the part at `ctx`, whose adapter answers 500 to who holds it, asked.
 async fn silently_started(ctx: &mut crate::app::Ctx) -> Vec<crate::seed::run::owning::Asked> {
     ctx.seams.http = answering_claims(&["500"], "ours", 200) as Arc<dyn Http>;

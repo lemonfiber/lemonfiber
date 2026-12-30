@@ -210,10 +210,6 @@ async fn a_part_opened_runs_on_the_entry_that_publishes_it() {
         let mut baseline = Baseline::new();
         recorded_held(&ctx, &fillers, &mut baseline).await;
         crate::seed::run::save_baseline(&ctx, &baseline);
-        let written =
-            crate::app::engine::invocation(&ctx, &[], &crate::stack::compose::Action::Stop(vec![]))
-                .await;
-        assert!(written.is_ok(), "{:?}", written.err());
         let runner = Arc::new(Recording::answering(Ok(answered)));
         ctx.seams.runner = runner.clone();
         ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(&[ASKER]).labelled(
@@ -279,6 +275,33 @@ fn a_turn_comes_to_the_first_step_that_did_not_come_through() {
     ] {
         assert_eq!(came_to(brought, routed, shown), came);
     }
+}
+
+/// **No path of a failed restart says a stored secret**: not the last words of a service that did
+/// not come up, and not the engine's of a part it would not start or stop.
+#[tokio::test(start_paused = true)]
+async fn what_did_not_come_up_is_said_without_a_stored_secret() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("unrisen-withheld");
+    let mut ctx = running(&project, saying(Answer::reply(200, "true"), taken()), true);
+    crate::test_support::given_secret(&ctx, "asking", "password");
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&[ASKER], Lifecycle::Running, Health::Unhealthy)
+            .saying(ASKER, "no database at given"),
+    );
+
+    let unrisen = crate::settings::restarting::brought_up(&ctx, &[], &[ASKER.to_owned()]).await;
+
+    let said = unrisen.err().map(|one| one.said()).unwrap_or_default();
+    assert!(said.contains("no database at <withheld>"), "{said}");
+
+    ctx.seams.runner = Arc::new(Recording::answering(Ok(engine_refuses(
+        "the engine is busy with given",
+    ))));
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let refused = crate::app::engine::ran(&ctx, &stack, ASKER, false).await;
+
+    let said = refused.err().unwrap_or_default();
+    assert!(said.ends_with(BUSY), "{said}");
 }
 
 #[tokio::test]

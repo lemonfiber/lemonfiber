@@ -521,6 +521,7 @@ mod moved;
 mod opening;
 
 mod restarting;
+mod shutting;
 
 /// The media server the stack's every installed part is served by, chosen over the rest.
 pub(super) const SERVING: &str = "navidrome-adapter";

@@ -66,3 +66,23 @@ async fn a_job_of_this_installation_comes_off_with_its_settings() {
     assert!(removal.is_some());
     assert_eq!(manager.withdrawn(), ["upkeep"]);
 }
+
+/// Who holds each part is forgotten with the settings, so a file that stays behind speaks for no
+/// part of the next install.
+#[tokio::test]
+async fn a_removal_of_the_settings_forgets_who_holds_each_part() {
+    let ctx = a_machine();
+    let field = crate::seed::run::owning::FIELD;
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record("seerr", field, "ours", ctx.stamp());
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    let recorded = || {
+        let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+        baseline.expected("seerr", field).map(str::to_owned)
+    };
+    assert_eq!(recorded().as_deref(), Some("ours"));
+
+    assert!(confirmed(&ctx, Tier::Configuration).await.is_some());
+
+    assert_eq!(recorded(), None);
+}

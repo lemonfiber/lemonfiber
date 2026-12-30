@@ -6,10 +6,11 @@ use lemonfiber_fixtures::passwords::{a_password, another_password};
 
 use super::super::returned;
 use super::*;
-use crate::app::targets::{last_refused, refused_now, replaced_secret};
+use crate::app::targets::{last_refused, note_owed, owed_secret, refused_now, replaced_secret};
 use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::{Check, Verdict};
 use crate::repair::Attempt;
+use crate::settings::Shown;
 use crate::test_support::media;
 
 /// The password in force, unlike any word a sentence holds.
@@ -303,6 +304,34 @@ async fn a_run_cut_off_before_the_server_was_given_it_is_done_again() {
     assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
     assert!(machine.kept() == Some(earlier()));
     assert!(machine.handed() == Some(held()));
+}
+
+/// **A password set again is owed its replacement again**, so the next seed makes the one the
+/// server had refused, whether the server took the one in force already or was given it now.
+#[tokio::test]
+async fn a_password_set_again_is_owed_its_replacement_again() {
+    for (name, signs_in) in [
+        ("returned-owed", Answers::default().signs_in),
+        ("returned-owed-taken", vec![signed(), refuses(), signed()]),
+    ] {
+        let machine = Machine::answering(
+            name,
+            Answers {
+                signs_in,
+                ..Answers::default()
+            },
+        );
+        let setting = &machine.server.setting;
+        assert!(note_owed(&machine.ctx, setting, Shown::Refused).is_ok());
+
+        assert_eq!(returned(&machine.ctx, &machine.server).await, Ok(()));
+
+        assert_eq!(
+            owed_secret(&machine.ctx, setting),
+            Some(Shown::Owed),
+            "{name}"
+        );
+    }
 }
 
 /// Whether the next look at a run cut off once the server was given the password in force,
