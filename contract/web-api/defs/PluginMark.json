@@ -3,6 +3,13 @@
   "description": "What a proof owed a service that did not hold left on it.",
   "type": "object",
   "properties": {
+    "plugin": {
+      "description": "The plugin that service is of, whose proofs are asked again by its name.\n\nThe operator's alone, as the proofs it names are.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "proofs": {
       "description": "Each proof owed it that did not hold, with what asking it came to: at least one.\n\nThe operator's alone, by the per-run token or the operator's session: absent to every\nother credential, which is not that none failed.",
       "type": [

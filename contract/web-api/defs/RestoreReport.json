@@ -156,6 +156,13 @@
         "type": "string"
       }
     },
+    "role_ended": {
+      "description": "Each account that administered the media server when the backup was made and has had that\nrole taken away since: it does not come back with it.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreRoleEnded.json"
+      }
+    },
     "scope": {
       "description": "What was restored.",
       "$ref": "Scope.json"
@@ -199,6 +206,7 @@
     "nothing_leads_back",
     "kept_out",
     "invite_again",
+    "role_ended",
     "household_noted",
     "older_password",
     "household_back"

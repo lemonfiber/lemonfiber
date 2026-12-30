@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "kept_out": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

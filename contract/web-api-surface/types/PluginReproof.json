@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "cleared": {
       "type": [
         "boolean"
@@ -29,6 +35,60 @@
         "array[ref:PluginProving]"
       ],
       "required": true
+    },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
+    "runs": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "starts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
+    "unclaimed": {
+      "type": [
+        "array[ref:Unclaimed]"
+      ],
+      "required": false
+    },
+    "unstarted": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
     }
   },
   "variants": []

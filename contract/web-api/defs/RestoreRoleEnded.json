@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One account that does not come back with the role of administrator it had in a backup.",
+  "type": "object",
+  "properties": {
+    "kept_out": {
+      "description": "Whether it is kept out as well, and named among those that are, rather than a member's\nthat is switched on.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "Whose it is.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "kept_out"
+  ]
+}

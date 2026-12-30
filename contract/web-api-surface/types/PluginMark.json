@@ -1,5 +1,11 @@
 {
   "fields": {
+    "plugin": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "proofs": {
       "type": [
         "array|null[ref:PluginMarkedProof]"

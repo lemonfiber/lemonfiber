@@ -44,6 +44,13 @@
       "description": "Whether this run only said what it would do.",
       "type": "boolean"
     },
+    "role_ended": {
+      "description": "Each account of the backup that comes back without the role of administrator it had.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreRoleEnded.json"
+      }
+    },
     "said": {
       "description": "What follows from it.",
       "type": "string"
@@ -53,6 +60,7 @@
     "rehearsed",
     "names",
     "kept_out",
+    "role_ended",
     "choice",
     "done",
     "said",

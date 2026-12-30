@@ -42,6 +42,13 @@
         "null"
       ]
     },
+    "role_ended": {
+      "description": "Each account that administered the media server when the backup was made and came back\nwithout that role, for as long as something else of the restore still stands.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreRoleEnded.json"
+      }
+    },
     "stuck": {
       "description": "Each account that could not be kept out, for which the media server stays stopped.",
       "type": "array",
@@ -61,6 +68,7 @@
     "at",
     "kept_out",
     "invite_again",
+    "role_ended",
     "older_password",
     "back",
     "stuck"

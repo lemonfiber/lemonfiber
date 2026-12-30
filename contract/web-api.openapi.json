@@ -9358,6 +9358,13 @@
               "null"
             ]
           },
+          "role_ended": {
+            "description": "Each account that administered the media server when the backup was made and came back\nwithout that role, for as long as something else of the restore still stands.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreRoleEnded"
+            },
+            "type": "array"
+          },
           "stuck": {
             "description": "Each account that could not be kept out, for which the media server stays stopped.",
             "items": {
@@ -9377,6 +9384,7 @@
           "at",
           "kept_out",
           "invite_again",
+          "role_ended",
           "older_password",
           "back",
           "stuck"
@@ -9427,6 +9435,13 @@
             "description": "Whether this run only said what it would do.",
             "type": "boolean"
           },
+          "role_ended": {
+            "description": "Each account of the backup that comes back without the role of administrator it had.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreRoleEnded"
+            },
+            "type": "array"
+          },
           "said": {
             "description": "What follows from it.",
             "type": "string"
@@ -9436,6 +9451,7 @@
           "rehearsed",
           "names",
           "kept_out",
+          "role_ended",
           "choice",
           "done",
           "said",
@@ -9834,11 +9850,19 @@
               "string",
               "null"
             ]
+          },
+          "role_ended": {
+            "description": "Each account that administered the media server when the backup was made and has had that\nrole taken away since: it does not come back with it.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreRoleEnded"
+            },
+            "type": "array"
           }
         },
         "required": [
           "kept_out",
           "invite_again",
+          "role_ended",
           "household_noted",
           "older_password",
           "household_back"
@@ -17037,6 +17061,13 @@
         "additionalProperties": false,
         "description": "What a proof owed a service that did not hold left on it.",
         "properties": {
+          "plugin": {
+            "description": "The plugin that service is of, whose proofs are asked again by its name.\n\nThe operator's alone, as the proofs it names are.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "proofs": {
             "description": "Each proof owed it that did not hold, with what asking it came to: at least one.\n\nThe operator's alone, by the per-run token or the operator's session: absent to every\nother credential, which is not that none failed.",
             "items": {
@@ -17892,6 +17923,13 @@
             "description": "Whether its adapters were asked, rather than only said to be.",
             "type": "boolean"
           },
+          "claimed": {
+            "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "cleared": {
             "description": "Whether every answer kept against the plugin was cleared, which a proof that did\nnot hold never does.",
             "type": "boolean"
@@ -17911,6 +17949,69 @@
             "description": "Each proof asked, or that would be asked, with what it came to.",
             "items": {
               "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
+          "proved": {
+            "description": "Each proof owed a service it started, with what asking it came to; on a rehearsal,\neach it would ask, with nothing.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
+          "runs": {
+            "description": "Each such service that runs, since it could not be stopped: asked as it runs, and stopped\nwhere a proof does not hold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "starts": {
+            "description": "Each service held back because a proof owed it did not hold that is started to ask it\nagain, or would be.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came\nto could not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unchecked": {
+            "description": "Each part lemonfiber's record says it holds whose holder it could not check, left\nrunning.",
+            "items": {
+              "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
+          },
+          "unclaimed": {
+            "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
+            "items": {
+              "$ref": "#/components/schemas/Unclaimed"
+            },
+            "type": "array"
+          },
+          "unstarted": {
+            "description": "Why what it was to start did not start or come up, where it did not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
             },
             "type": "array"
           }
@@ -21339,7 +21440,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Why it could not be told whether it has a password, where it is switched off for that.",
+            "description": "Why it is switched off, where that is not that its holder left: it could not be told\nwhether it has a password, or it could not be made a member's.",
             "type": [
               "string",
               "null"
@@ -21538,6 +21639,13 @@
             },
             "type": "array"
           },
+          "role_ended": {
+            "description": "Each account that administered the media server when the backup was made and has had that\nrole taken away since: it does not come back with it.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreRoleEnded"
+            },
+            "type": "array"
+          },
           "scope": {
             "$ref": "#/components/schemas/Scope",
             "description": "What was restored."
@@ -21581,6 +21689,7 @@
           "nothing_leads_back",
           "kept_out",
           "invite_again",
+          "role_ended",
           "household_noted",
           "older_password",
           "household_back"
@@ -21719,6 +21828,24 @@
           "differs",
           "outcome",
           "names"
+        ],
+        "type": "object"
+      },
+      "RestoreRoleEnded": {
+        "description": "One account that does not come back with the role of administrator it had in a backup.",
+        "properties": {
+          "kept_out": {
+            "description": "Whether it is kept out as well, and named among those that are, rather than a member's\nthat is switched on.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Whose it is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kept_out"
         ],
         "type": "object"
       },

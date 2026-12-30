@@ -19,7 +19,7 @@
       "type": "string"
     },
     "why": {
-      "description": "Why it could not be told whether it has a password, where it is switched off for that.",
+      "description": "Why it is switched off, where that is not that its holder left: it could not be told\nwhether it has a password, or it could not be made a member's.",
       "type": [
         "string",
         "null"

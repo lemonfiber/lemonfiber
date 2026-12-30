@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "role_ended": {
+      "type": [
+        "array[ref:RestoreRoleEnded]"
+      ],
+      "required": true
+    },
     "stuck": {
       "type": [
         "array[ref:RestoreStuckIn]"

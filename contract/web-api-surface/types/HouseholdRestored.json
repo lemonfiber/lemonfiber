@@ -47,6 +47,12 @@
         "null|string"
       ],
       "required": false
+    },
+    "role_ended": {
+      "type": [
+        "array[ref:RestoreRoleEnded]"
+      ],
+      "required": true
     }
   },
   "variants": []
