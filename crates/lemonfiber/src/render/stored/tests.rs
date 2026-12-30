@@ -255,3 +255,16 @@ fn a_removal_that_cannot_see_the_containers_says_how_they_go() {
         assert!(!said.contains("the containers are untouched"), "{said}");
     }
 }
+
+/// Where Docker does not answer, the listing names the yes that removes it all the same.
+#[test]
+fn a_removal_docker_says_nothing_of_names_its_own_yes() {
+    let asked = kept(&Stored {
+        agreement: Some("0f0f0f0f".to_owned()),
+        ..stored(&a_layout(), Removal::Unconfirmed)
+    })
+    .text();
+    assert!(asked.contains("Start Docker and add --confirm"), "{asked}");
+    assert!(asked.contains("add --unseen 0f0f0f0f"), "{asked}");
+    assert!(asked.contains("lost for good"), "{asked}");
+}

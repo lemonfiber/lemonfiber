@@ -447,6 +447,58 @@ async fn a_silent_engine_refuses_a_removal_that_is_not_agreed_to_by_its_own_name
     assert_eq!(eraser.asked().len(), 2);
 }
 
+/// The yes to a listing is for that listing alone: once a service has files that were not on it, and
+/// over another installation, its name is refused and nothing goes.
+#[tokio::test]
+async fn the_name_of_an_older_or_another_listing_is_refused_and_removes_nothing() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("stored-older");
+    let laid = |name: &str| {
+        let root = scratch.path().join(name);
+        Paths::rooted(&root.join("cfg"), &root.join("share"))
+    };
+    let (own, other) = (laid("own"), laid("other"));
+    let files = own.stack().join("config");
+    assert!(std::fs::create_dir_all(files.join("sonarr")).is_ok());
+    let eraser = Erasing::willing();
+    let at = |paths: &Paths| {
+        over(Arc::clone(&eraser), Reporting::absent()).with_archives(Archiving {
+            paths: paths.clone(),
+            vault: Arc::new(Unasked),
+        })
+    };
+    let asked = |unseen: Option<String>| Command::Forget {
+        confirm: false,
+        unseen,
+    };
+    let mut names = Vec::new();
+    for paths in [&own, &other] {
+        match dispatch(asked(None), &at(paths)).await {
+            Ok(Outcome::Stored(shown)) => names.extend(shown.agreement),
+            answer => unreachable!("the listing answers with itself: {answer:?}"),
+        }
+    }
+    assert_eq!(names.len(), 2);
+    assert!(std::fs::create_dir_all(files.join("radarr")).is_ok());
+
+    for name in names {
+        let refused = dispatch(asked(Some(name)), &at(&own)).await.err();
+        assert_eq!(refused.map(|why| why.code), Some(ANOTHER_READING));
+    }
+    let agreed = Command::Forget {
+        confirm: true,
+        unseen: None,
+    };
+    let refused = dispatch(agreed, &at(&own)).await.err();
+    assert!(
+        refused.as_ref().is_some_and(|why| {
+            why.code == USE_UNKNOWN && why.meaning.contains("among them: radarr, sonarr")
+        }),
+        "{refused:?}"
+    );
+    assert!(eraser.asked().is_empty());
+    assert!(files.join("sonarr").exists() && files.join("radarr").exists());
+}
+
 /// A name given for a listing is held to it also where the engine answers after all.
 #[tokio::test]
 async fn a_name_that_is_not_the_listings_is_refused_where_the_engine_answers_too() {

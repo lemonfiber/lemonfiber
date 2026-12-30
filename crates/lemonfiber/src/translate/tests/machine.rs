@@ -1,6 +1,7 @@
 //! Diagnoses, removals, credentials and what is already here, as commands.
 
 use super::*;
+use crate::translate::forgetting;
 use lemonfiber_core::app::Diagnosing;
 
 /// The start a login makes is asked for by the same word as the other two, and
@@ -737,4 +738,17 @@ fn agreeing_to_go_without_a_backup_reaches_the_removal_as_an_answer_of_its_own()
         Command::Uninstall(removal.clone().unbacked(Some("deadbeef".to_owned())))
     );
     assert_eq!(asked("  "), Command::Uninstall(removal));
+}
+
+/// The listing agreed to is carried as it was named, and one left empty names none.
+#[test]
+fn a_removal_of_everything_carries_the_listing_it_is_agreed_to() {
+    let asked = |unseen: Option<&str>| forgetting(true, unseen.map(str::to_owned));
+    let carried = |unseen: Option<&str>| Command::Forget {
+        confirm: true,
+        unseen: unseen.map(str::to_owned),
+    };
+    assert_eq!(asked(Some("0f0f0f0f")), carried(Some("0f0f0f0f")));
+    assert_eq!(asked(Some("  ")), carried(None));
+    assert_eq!(asked(None), carried(None));
 }

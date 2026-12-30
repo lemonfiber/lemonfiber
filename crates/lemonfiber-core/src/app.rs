@@ -490,12 +490,8 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         // an availability check another command could be blocked by would be one this
         // product had made a precondition of itself.
         Command::SelfUpdate { to } => Ok(Outcome::SelfUpdate(stands(ctx, to.as_deref()).await)),
-        // The one write here, and it is the same answer twice: unconfirmed it lists
-        // what would go, confirmed it goes.
-        Command::Forget { confirm, unseen } => stored::forget(ctx, confirm, unseen.as_deref())
-            .await
-            .map(Outcome::Stored),
-        // The same shape, over the operator's own disk: unconfirmed it accounts and offers,
+        Command::Forget { confirm, unseen } => stored::forgotten(ctx, confirm, unseen).await,
+        // Over the operator's own disk: unconfirmed it accounts and offers,
         // confirmed it takes what the account named as costing nothing.
         Command::Space(asked) => reclaimed(ctx, asked).await,
         // The one download the account leaves with the operator, asked for by name and

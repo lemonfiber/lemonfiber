@@ -16,13 +16,14 @@ use std::path::Path;
 use crate::config::paths::Paths;
 use crate::error::{Code, Problem, Remedy, State};
 use crate::held::switching::Place;
+use crate::platform::HOST_OS;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
 use crate::uninstall::{in_place, Backups};
 
 use crate::app::hosting::jobs;
-use crate::app::{engine, Ctx};
+use crate::app::{engine, Ctx, Outcome};
 use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN, USE_UNKNOWN};
 
 /// The refusals of a removal that a client branches on.
@@ -62,7 +63,8 @@ async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
     }
 }
 
-/// What `listed` names itself: over everything it says would go.
+/// What `listed` names itself: eight hexadecimal digits over every directory, file and service it
+/// says would go, each with where it lies, and every job with whether it stays.
 fn naming(listed: &Stored) -> String {
     let mut words: Vec<&str> = listed.roots.iter().map(|root| root.at.as_str()).collect();
     for kept in &listed.kept {
@@ -72,7 +74,10 @@ fn naming(listed: &Stored) -> String {
         words.push(&service.service);
         words.extend(service.at.iter().map(String::as_str));
     }
-    words.extend(listed.jobs.iter().flatten().map(|job| job.name.as_str()));
+    for job in listed.jobs.iter().flatten() {
+        words.extend([job.name.as_str(), job.what.as_str()]);
+        words.push(job.kept.as_deref().unwrap_or_default());
+    }
     let only = listed.only_backups.as_ref();
     words.extend(only.map(|left| left.at.as_str()));
     crate::agreement::over(&words)
@@ -155,6 +160,20 @@ pub(crate) async fn running(ctx: &Ctx) -> Option<Vec<String>> {
         .collect();
     running.sort();
     Some(running)
+}
+
+/// What [`forget`] answers with, asked as a command asks it.
+///
+/// # Errors
+///
+/// As [`forget`] refuses.
+pub(crate) async fn forgotten(
+    ctx: &Ctx,
+    confirm: bool,
+    unseen: Option<String>,
+) -> Result<Outcome, Box<Problem>> {
+    let done = forget(ctx, confirm, unseen.as_deref()).await;
+    done.map(Outcome::Stored)
 }
 
 /// Remove everything lemonfiber keeps on this machine, or say what that would be.
@@ -278,8 +297,12 @@ fn use_unknown(listed: &Stored, agreement: &str) -> Problem {
             .with_detail("lemonfiber forget --confirm"),
     )
     .or_try(
-        Remedy::new("Or remove it all the same, which is an answer of its own")
-            .with_detail(format!("lemonfiber forget --unseen {agreement}")),
+        Remedy::new("Or remove it all the same, which is an answer of its own").with_detail(
+            format!(
+                "lemonfiber forget --unseen {}",
+                crate::shell::typed(agreement, HOST_OS)
+            ),
+        ),
     )
     .in_state(State::Guided)
 }
