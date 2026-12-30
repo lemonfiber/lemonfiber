@@ -96,12 +96,12 @@ fn a_service_without_a_check_counts_once_it_has_run_for_a_while() {
     let running = services(&[("sonarr", State::Running)]);
     let patient = machine(120);
     assert!(restored(&patient, &["sonarr"], Some("first.tar.gz")));
-    let still = looked(&patient, &running, true).map(|one| one.awaiting.len());
+    let still = looked(&patient, &running, false).map(|one| one.awaiting.len());
     assert_eq!(still, Some(1), "it was seen running for the first time");
 
     let ctx = machine(0);
     assert!(restored(&ctx, &["sonarr"], Some("first.tar.gz")));
-    let done = looked(&ctx, &running, true).map(|one| one.awaiting.len());
+    let done = looked(&ctx, &running, false).map(|one| one.awaiting.len());
     assert_eq!(done, Some(0));
 }
 
@@ -162,13 +162,29 @@ fn what_was_kept_from_before_a_removal_waits_for_a_restore_of_everything_to_be_h
 }
 
 /// A record that cannot be read never lets a backup be pruned.
-#[test]
-fn a_record_that_cannot_be_read_is_never_taken_for_nothing() {
-    let ctx = machine(0);
+#[tokio::test]
+async fn a_record_that_cannot_be_read_is_never_taken_for_nothing() {
+    let names: Vec<String> = (1..=9)
+        .map(|day| format!("lemonfiber-full-{day}.tar.gz"))
+        .collect();
+    let kept: Vec<_> = names
+        .iter()
+        .zip(1_u64..)
+        .map(|(name, day)| (name.as_str(), crate::instant::Instant::from_seconds(day)))
+        .collect();
+    let vault = Arc::new(FakeArchive::keeping_backups(&kept));
+    let ctx = keeping_apart(crate::test_support::a_context().build(), &vault);
+    let from = std::path::Path::new("/backups/another.tar.gz");
+    let pruned = || async {
+        let made = crate::backup::run::first_of(&ctx, &crate::backup::Scope::WholeStack, (from, 0));
+        made.await.map(|report| report.pruned.len()).ok()
+    };
+    assert!(pruned().await.is_some_and(|pruned| pruned > 0));
     let at = ctx.archives.as_ref().map(|kept| kept.paths.awaited());
     let at = at.unwrap_or_default();
     let _ = at.parent().map(std::fs::create_dir_all);
     assert!(std::fs::write(&at, "{").is_ok());
     assert!(protected(&ctx).is_err());
     assert_eq!(looked(&ctx, &[], true), None);
+    assert_eq!(pruned().await, Some(0));
 }

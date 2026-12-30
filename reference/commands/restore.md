@@ -8,9 +8,7 @@ Part of the [command reference](../commands.md).
 ```text
 Restore your configuration from a backup archive.
 
-Verifies the archive and lists what it holds before anything is overwritten. A restore onto a different data root is refused until `--repoint` accepts moving it to this machine's.
-
-Name an archive, or name nothing and be told which backups this machine has kept.
+Lists what the archive holds, then backs up what it replaces. A different data root is refused until `--repoint`. Name nothing to be told which backups there are.
 
 Usage: lemonfiber restore [OPTIONS] [ARCHIVE]
 
@@ -27,6 +25,9 @@ Options:
 
       --dry-run
           Say what would happen, and change nothing
+
+      --without-backup <WITHOUT_BACKUP>
+          Go on without that backup, as the refusal named it
 
       --force
           Take the stack from a run that claimed it and did not give it back

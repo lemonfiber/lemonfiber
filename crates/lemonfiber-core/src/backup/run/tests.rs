@@ -201,7 +201,7 @@ async fn an_archive_noted_before_a_removal_is_passed_over_and_an_unread_note_pru
     let pruned = || async {
         super::surplus(
             &dir,
-            Retention::keeping(1),
+            super::Taking::of(Retention::keeping(1), true),
             &Scope::WholeStack,
             FRESH,
             archive.as_ref(),

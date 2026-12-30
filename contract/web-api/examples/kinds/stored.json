@@ -451,6 +451,12 @@
         "why": "How far putting a backup back has got, so the next command finishes it or takes it back where it was cut off. It names each directory it replaces and each key that stops working with it, by its digest and never its secret, and goes when the restore ends. Removing it before then leaves a restore that was cut off half done."
       },
       {
+        "at": "/srv/lemonfiber/restored-awaited.json",
+        "secret": false,
+        "what": "what the last restores put back that has not been healthy since",
+        "why": "Each service by name, with the backup made before it was replaced, so that backup is kept until what was restored works. It goes once everything has been healthy. Removing it before then lets that backup be pruned like any other."
+      },
+      {
         "at": "/srv/lemonfiber/plugin-earlier",
         "secret": true,
         "what": "the version of each plugin its last update replaced",

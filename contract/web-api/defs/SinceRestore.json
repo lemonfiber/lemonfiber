@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a look at the services came to for what the last restores put back.",
+  "type": "object",
+  "properties": {
+    "awaiting": {
+      "description": "Each restore some of whose services have not been healthy since.",
+      "type": "array",
+      "items": {
+        "$ref": "AwaitedRestore.json"
+      }
+    },
+    "ordinary_again": {
+      "description": "Each backup made first, by its path, that counts as an ordinary one again: everything that\nrestore put back has been healthy.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "ordinary_again",
+    "awaiting"
+  ]
+}

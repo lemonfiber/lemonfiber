@@ -156,6 +156,12 @@
       ],
       "required": true
     },
+    "since_restore": {
+      "type": [
+        "anyOf(null,ref:SinceRestore)"
+      ],
+      "required": false
+    },
     "stack_edits": {
       "type": [
         "array[ref:StackEdit]"

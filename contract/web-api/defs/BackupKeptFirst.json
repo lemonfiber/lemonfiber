@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A backup made of what a restore replaced.",
+  "type": "object",
+  "properties": {
+    "bytes": {
+      "description": "How large it is, in bytes.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "is_protected": {
+      "description": "Whether it is kept when older backups are pruned, until what was restored has been healthy.\nOtherwise an earlier one still is, which holds the last state anybody saw working, or\nnothing was restored that can be healthy.",
+      "type": "boolean"
+    },
+    "path": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "puts_back": {
+      "description": "The command that puts it back, ready to type.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "path",
+    "bytes",
+    "is_protected",
+    "puts_back"
+  ]
+}

@@ -185,6 +185,17 @@
         "$ref": "Service.json"
       }
     },
+    "since_restore": {
+      "description": "What this start saw of what the last restores put back: which backup counts as an ordinary\none again, and what has not been healthy yet. Absent where nothing is waited for.",
+      "anyOf": [
+        {
+          "$ref": "SinceRestore.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "stack_edits": {
       "description": "Stack files the operator has edited, left as they set them rather than\noverwritten with lemonfiber's own. Empty in the ordinary case; a named entry\nwarns that an upgrade would change a file they changed, and shows the diff.",
       "type": "array",

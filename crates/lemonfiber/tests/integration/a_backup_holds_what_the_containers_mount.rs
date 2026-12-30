@@ -347,6 +347,14 @@ fn made_on(path: &Path, day: u64) {
     assert!(dated.is_ok(), "{}", path.display());
 }
 
+/// `machine`, every service it holds files of running and healthy.
+fn healthy(mut machine: Machine) -> Machine {
+    let services = ["sonarr", "radarr", "caddy"];
+    let engine = Reporting::holding(&services, Lifecycle::Running, Health::Healthy);
+    machine.ctx.seams.engine = Arc::new(engine);
+    machine
+}
+
 /// `machine`, whose engine holds no container any more.
 fn without_containers(mut machine: Machine) -> Machine {
     let engine = Reporting::holding(&[], Lifecycle::Exited, Health::None);
@@ -470,11 +478,17 @@ async fn a_new_install_leaves_the_newest_backup_from_before_a_removal_until_it_i
 
     let one = machine.taken(Some("sonarr")).await;
     machine.put_back(&one.path).await;
-    assert_eq!(beneath(&backups).len(), 8, "one service is not everything");
+    assert_eq!(beneath(&backups).len(), 9, "one service is not everything");
     machine.put_back(&before).await;
     let machine = machine.anew(10);
     let _ = machine.taken(None).await;
-    assert!(!before.exists(), "it is counted again once it is put back");
+    assert!(before.exists(), "nothing put back has been healthy yet");
+    let machine = healthy(machine);
+    let looked = dispatch(Command::Status { forms: Vec::new() }, &machine.ctx).await;
+    assert!(looked.is_ok(), "{looked:?}");
+    let machine = machine.anew(11);
+    let _ = machine.taken(None).await;
+    assert!(!before.exists(), "it is counted again once that is healthy");
 }
 
 /// A restore of everything leaves the locks the runs are kept apart by alone, so one that is held

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The backup a restore makes first, said before it begins.",
+  "type": "object",
+  "properties": {
+    "bytes": {
+      "description": "The bytes it takes, about.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "protects": {
+      "description": "The backup, by its path, that stays the protected one, where that is one made before an\nearlier restore. Absent where it is this one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "bytes"
+  ]
+}

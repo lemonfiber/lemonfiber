@@ -29,6 +29,8 @@ pub struct Handing {
     mapped: Option<u64>,
     /// Whether it says it handed everything over and handed nothing.
     is_silent: bool,
+    /// Whether it refuses to unpack anything.
+    is_full: bool,
 }
 
 impl Handing {
@@ -52,6 +54,15 @@ impl Handing {
     pub fn silent() -> Arc<Self> {
         Arc::new(Self {
             is_silent: true,
+            ..Self::default()
+        })
+    }
+
+    /// One that hands over what it is asked for and refuses to unpack anything.
+    #[must_use]
+    pub fn unpacking_nothing() -> Arc<Self> {
+        Arc::new(Self {
+            is_full: true,
             ..Self::default()
         })
     }
@@ -92,6 +103,11 @@ impl Handing {
     fn answers(&self, owner: &Owner, writes: bool) -> std::result::Result<(), Failure> {
         if let Ok(mut asked) = self.asked.lock() {
             asked.push((owner.service.clone(), writes));
+        }
+        if writes && self.is_full {
+            return Err(Failure::Unreachable {
+                reason: "the disk is full".to_owned(),
+            });
         }
         let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
         if *left == Some(0) {

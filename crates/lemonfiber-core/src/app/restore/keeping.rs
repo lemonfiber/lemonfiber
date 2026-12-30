@@ -99,15 +99,14 @@ pub(super) async fn kept(
 
 /// What a restore of `scope` replaces for good where no backup is made first.
 fn lost(ctx: &Ctx, scope: &Scope) -> Vec<String> {
-    match (scope, &ctx.archives) {
-        (Scope::Service { name }, _) => vec![name.clone()],
-        (_, Some(archives)) => Grounds::of(ctx, &archives.paths)
-            .standing()
-            .into_iter()
-            .chain(["lemonfiber's own settings, passwords and records".to_owned()])
-            .collect(),
-        (_, None) => Vec::new(),
+    if let Scope::Service { name } = scope {
+        return vec![name.clone()];
     }
+    let archives = ctx.archives.iter();
+    archives
+        .flat_map(|archives| Grounds::of(ctx, &archives.paths).standing())
+        .chain(["lemonfiber's own settings, passwords and records".to_owned()])
+        .collect()
 }
 
 /// What going on without the backup of `scope` that was `refused` comes to.

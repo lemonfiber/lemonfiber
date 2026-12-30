@@ -23,6 +23,7 @@ use crate::error::Problem;
 use crate::instant::Instant;
 
 use crate::app::engine::{self, Claim};
+use crate::app::restore::awaiting;
 use crate::app::scheduled::rested;
 use crate::app::{quiesced, Ctx};
 use crate::error::codes::backup::STILL_RUNNING;

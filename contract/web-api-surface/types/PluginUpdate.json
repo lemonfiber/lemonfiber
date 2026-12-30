@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "steps": {
+      "type": [
+        "array[ref:UpdateChange]"
+      ],
+      "required": false
+    },
     "stopped": {
       "type": [
         "null|string"
