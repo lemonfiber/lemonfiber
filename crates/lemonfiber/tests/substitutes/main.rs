@@ -487,7 +487,11 @@ fn an_identity_source_standing_in_holds_the_member_whose_request_reaches_a_grab_
     let Some((arm, one, asked)) = standing_in(Runner::Identifying) else {
         return;
     };
-    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
+    let substitution = live::Substitution {
+        also: vec![SERVES.to_owned()],
+        ..one.substitution()
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[substitution]);
 }
 
 #[test]
