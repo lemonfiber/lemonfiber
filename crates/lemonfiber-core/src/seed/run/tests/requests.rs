@@ -85,7 +85,8 @@ async fn without_the_gate_no_curator_is_handed_over_and_it_is_said() {
             "Sonarr into Seerr",
             &crate::seed::State::Unmatched {
                 reason: "the request service reaches a curator only through the request gate, \
-                         and the stack runs none"
+                         and the stack runs none, so nothing the household asks for is sent \
+                         on to it"
                     .to_owned(),
             }
         )],
@@ -93,6 +94,50 @@ async fn without_the_gate_no_curator_is_handed_over_and_it_is_said() {
     );
     assert!(
         told::<FulfilmentTarget>(&http.requests(), "add_fulfilment_target", "target").is_empty()
+    );
+}
+
+/// A pass over a stack with no request gate says that nothing asked for is sent on, and the
+/// request service still follows the media server's libraries, no curator named to it.
+#[tokio::test]
+async fn without_the_gate_a_pass_says_nothing_is_sent_on_and_the_libraries_are_still_followed() {
+    let mut routes = a_curator(television_folder());
+    routes.extend([
+        (intake("initialized"), vec![answered(&true)]),
+        (
+            intake("fulfilment_targets"),
+            vec![answered(&Vec::<RegisteredTarget>::new())],
+        ),
+        (
+            intake("follow_arrivals"),
+            vec![answered(&crate::ports::service::Arrivals::default())],
+        ),
+    ]);
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = asking("arrivals-ungated", http.clone(), &[TELEVISION, REQUESTS]);
+
+    let wirings = super::super::seed_requests(
+        &ctx,
+        &[],
+        &moved(Vec::new(), |_| {}),
+        &mut crate::baseline::Baseline::new(),
+    )
+    .await;
+
+    let [curator, followed] = wirings.as_slice() else {
+        unreachable!("one line for the curator and one for what is followed: {wirings:?}");
+    };
+    assert_eq!(curator.connection, "Sonarr into Seerr");
+    assert!(
+        matches!(&curator.state, crate::seed::State::Unmatched { reason }
+            if reason.contains("nothing the household asks for is sent on")),
+        "{curator:?}"
+    );
+    assert_eq!(followed.connection, "What arrives, seen by Seerr");
+    assert_eq!(followed.state, crate::seed::State::AlreadyWired);
+    assert_eq!(
+        told::<serde_json::Value>(&http.requests(), "follow_arrivals", "ours"),
+        [serde_json::json!([])]
     );
 }
 

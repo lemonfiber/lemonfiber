@@ -106,12 +106,7 @@ fn what_is_said_names_both_servers_and_keeps_every_account() {
     let said = left(&choice, true)
         .map(|(_, _, said)| said)
         .unwrap_or_default();
-    assert!(
-        said.contains("an account made in Navidrome itself"),
-        "{said}"
-    );
-    assert!(
-        said.ends_with("Whoever has an account in Jellyfin keeps it"),
-        "{said}"
-    );
+    let names_the_server = said.contains("an account made in Navidrome itself");
+    let keeps_accounts = said.ends_with("Whoever has an account in Jellyfin keeps it");
+    assert_eq!((names_the_server, keeps_accounts), (true, true));
 }

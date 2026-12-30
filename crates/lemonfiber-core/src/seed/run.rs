@@ -15,6 +15,7 @@ use crate::listener::Drawing;
 mod again;
 mod aggregators;
 mod applications;
+mod arriving;
 mod automating;
 mod baseline;
 mod clients;
@@ -44,6 +45,7 @@ pub(crate) mod gate;
 mod keys;
 mod managing;
 mod minted;
+mod outside;
 pub(crate) mod owning;
 pub(crate) mod provider;
 mod published;
@@ -312,6 +314,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
+    wirings.extend(outside::kept(ctx));
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the
@@ -359,6 +362,7 @@ async fn seed_requests(
     taken_back::note_held(ctx, services, fillers, baseline).await;
     let mut wirings = seed_fulfilment_targets(ctx, services, fillers).await;
     wirings.extend(taken_back::seed_taken_back(ctx, services, fillers, baseline).await);
+    wirings.extend(arriving::seed_arrivals(ctx, fillers).await);
     wirings
 }
 

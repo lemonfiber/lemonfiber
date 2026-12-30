@@ -62,6 +62,17 @@ fn answering(at_its_pin: bool) -> Arc<Fake> {
 /// Each guard's plugin answering as [`answering`] does, its account of itself naming
 /// its contract with `written` after the major.
 fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
+    let gate = Arc::new(guards::Gate::default());
+    holding(&gate, Vec::new(), (at_its_pin, written))
+}
+
+/// Each guard's plugin answering as [`saying`] says, `request.gate` answered from `held` and
+/// each path of `others` as it says.
+fn holding(
+    held: &Arc<guards::Gate>,
+    others: Vec<(&'static str, Answer)>,
+    (at_its_pin, written): (bool, &str),
+) -> Arc<Fake> {
     let (gate, decline) = (guards::GATE.contract(), guards::DECLINE.contract());
     let spoken = |capability: &str, major: u32| {
         format!(
@@ -69,7 +80,7 @@ fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
             lemonfiber_contract::spoken(capability, major)
         )
     };
-    let beside = Fake::by_path(vec![
+    let own = vec![
         (
             asked_about(gate),
             about(
@@ -88,10 +99,9 @@ fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
         ),
         ("/health", Answer::reply(200, r#"{"key":null}"#)),
         ("/lemonfiber/", Answer::reply(401, "")),
-    ]);
-    guards::Serving::beside(beside)
-        .gate(&Arc::new(guards::Gate::default()))
-        .transport()
+    ];
+    let beside = Fake::by_path(others.into_iter().chain(own).collect());
+    guards::Serving::beside(beside).gate(held).transport()
 }
 
 /// A machine running both guards as the stack's own services, which this build moves
@@ -729,3 +739,4 @@ async fn an_up_moves_the_guards_once_and_its_rehearsal_takes_none() {
 }
 
 mod behind;
+mod routed;

@@ -6,7 +6,7 @@
 
 use super::{
     observe_or_skip, observe_or_untold, same_base_url, unreached, wire_one, AppSync, Application,
-    Journal, MediaServer, Naming, Random, Requests, State, Wiring, ADMIN,
+    Journal, Naming, Requests, State, Wiring, ADMIN,
 };
 use crate::instant::Instant;
 use crate::ports::media::Kind;
@@ -14,12 +14,13 @@ use crate::ports::service::{
     Credential, Endpoint, Failure, FulfilmentTarget, IdentitySource, Protocol,
     RegisteredApplication, RegisteredTarget, TargetFiling,
 };
-use crate::secret;
 
+mod administering;
 mod handing;
 mod refused;
 mod telling;
 
+pub use administering::{wire_media_server_admin, Keep, Left};
 pub use handing::{Carried, Handing};
 use refused::{unestablished, unsigned};
 pub use telling::wire_household_telling;
@@ -356,79 +357,9 @@ pub(super) fn describe_application(service: &str, application: &Application) -> 
     format!("{} indexer sync via {service}", application.name)
 }
 
-/// Where a minted password is recorded before any service is given it, or why it could
-/// not be: a service set to a password nothing recorded is one lemonfiber is locked out
-/// of, so nothing here sets one this refused.
-pub type Keep<'a> = &'a (dyn Fn(&str) -> Result<(), String> + Sync);
-
-/// A connection whose minted password could not be recorded, and so was never set.
-fn unkept(why: &str) -> State {
-    let detail = format!(
-        "the password lemonfiber generated could not be recorded, so it was not set: {why}"
-    );
-    State::Failed { detail }
-}
-
 /// What the report calls the media server being the identity the request service signs
 /// in against.
 pub const IDENTITY: &str = "The media server as the request service's identity";
-
-/// The first half of making the media server the identity source for the request
-/// service: the media server's admin credential.
-///
-/// The media server has no key to read, so its admin password is one
-/// lemonfiber mints, records through `keep`, and only then sets by driving the
-/// first-run wizard; a wizard already run by the household leaves its password
-/// unknown, so the wiring is skipped rather than reset. One recorded and then not
-/// taken is replaced by the next run, which finds the wizard still waiting and mints
-/// again.
-///
-/// Apart from the second half, [`wire_request_identity`], because what the request service
-/// is pointed at may need this credential first: the request gate's media server key is
-/// minted with it.
-///
-/// # Errors
-///
-/// The state the connection rests in where there is no credential to go on with.
-pub async fn wire_media_server_admin(
-    server: &dyn MediaServer,
-    random: &dyn Random,
-    recorded: Option<&str>,
-    rehearsing: bool,
-    keep: Keep<'_>,
-) -> Result<String, State> {
-    let completed = match server.startup_completed().await {
-        Ok(done) => done,
-        Err(failure) => return Err(unreached(&failure)),
-    };
-    if completed {
-        return match recorded {
-            Some(password) => Ok(password.to_owned()),
-            None => Err(State::Skipped {
-                reason: "The media server was set up outside lemonfiber, so its admin password is unknown; a later run cannot complete this until it is set up through lemonfiber".to_owned(),
-            }),
-        };
-    }
-    // A wizard that has not run is an account a real pass would create, with a password
-    // it would mint. Reported without minting one, for the reason the torrent client's
-    // is: a value made up to describe a rehearsal has to go somewhere afterwards.
-    if rehearsing {
-        return Err(State::WouldWire {
-            yours: None,
-            ours: None,
-        });
-    }
-    let Some(password) = secret::generate(random) else {
-        return Err(State::Failed {
-            detail: crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned(),
-        });
-    };
-    keep(&password).map_err(|why| unkept(&why))?;
-    match server.create_admin(ADMIN, &password).await {
-        Ok(()) => Ok(password),
-        Err(failure) => Err(unreached(&failure)),
-    }
-}
 
 /// The second half: the request service signed in through the media server at
 /// `server_url`, spoken to in `protocol`, as the administrator with `password`, which on

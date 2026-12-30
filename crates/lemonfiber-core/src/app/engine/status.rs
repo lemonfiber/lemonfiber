@@ -94,6 +94,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         waiting,
         unowned,
         marked,
+        nonconforming: crate::app::plugins::nonconforming(ctx),
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)
             .into_iter()

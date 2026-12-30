@@ -89,7 +89,8 @@ pub(crate) async fn read(
     polled: Polled,
     event: wire::EventKind,
 ) -> Option<wire::Rendered> {
-    let outcome = dispatch(Command::Surface(Surfacing::Polled(polled)), ctx)
+    let ctx = ctx.clone().by_itself();
+    let outcome = dispatch(Command::Surface(Surfacing::Polled(polled)), &ctx)
         .await
         .ok()?;
     let outcome = match event.audience() {

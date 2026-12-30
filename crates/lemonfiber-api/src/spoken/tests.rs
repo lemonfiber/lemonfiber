@@ -128,6 +128,7 @@ fn logged() -> [Outcome; 2] {
             unowned: Vec::new(),
             waiting: Vec::new(),
             marked: Vec::new(),
+            nonconforming: Vec::new(),
             scheduled: vec![ScheduledService {
                 id: "configarr".to_owned(),
                 name: "Configarr".to_owned(),
@@ -242,6 +243,7 @@ fn marked() -> [Outcome; 2] {
             unowned: Vec::new(),
             waiting: Vec::new(),
             marked: marks,
+            nonconforming: Vec::new(),
             scheduled: Vec::new(),
         }),
         Outcome::Plugins(lemonfiber_core::plugin::Installs {

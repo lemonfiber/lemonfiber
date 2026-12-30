@@ -106,6 +106,9 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(unfenced),
         Box::new(left_behind),
         Box::new(left_over),
+        Box::new(crate::doctor::outside_contract::OutsideContractCheck::new(
+            ctx.clone(),
+        )),
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),
@@ -397,11 +400,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         crate::autostart::run::load(ctx).wanted().on_boot(),
         ctx.settings.home.clone(),
     );
-    let overlay = crate::doctor::overlay::OverlayCheck::new(
-        ctx.seams.filesystem.clone(),
-        ctx.settings.env_file.clone(),
-    )
-    .beside(crate::app::project::directory(ctx));
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
@@ -410,6 +408,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(storage),
         Box::new(vpn),
         Box::new(credentials),
+        Box::new(deferring::administrator(ctx, manifest)),
         Box::new(indexer),
         Box::new(providers),
         Box::new(guides),
@@ -438,7 +437,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     ];
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.push(Box::new(permissions));
-    checks.push(Box::new(overlay));
+    checks.push(Box::new(overlaid(ctx)));
     checks.extend(reached_through_the_proxy(ctx, stack));
     checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
         crate::settings::answering::unread(ctx, manifest, &stack.installed),
@@ -465,6 +464,15 @@ fn waiting_on_the_operator(
             crate::app::plugins::granting::OperatorsWaiting::of(ctx, manifest),
         ))),
     ]
+}
+
+/// What the operator's overlay adds to the project written beside it.
+fn overlaid(ctx: &Ctx) -> crate::doctor::overlay::OverlayCheck {
+    crate::doctor::overlay::OverlayCheck::new(
+        ctx.seams.filesystem.clone(),
+        ctx.settings.env_file.clone(),
+    )
+    .beside(crate::app::project::directory(ctx))
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring

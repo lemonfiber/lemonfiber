@@ -39,6 +39,13 @@
         "$ref": "PluginMark.json"
       }
     },
+    "nonconforming": {
+      "description": "Each capability a plugin is asked nothing of, since it answered outside that contract,\nuntil a proof it passes clears it.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginNonconforming.json"
+      }
+    },
     "scheduled": {
       "description": "Each run-and-exit service, with how its last run ended.\n\nApart from the services, which are kept running: one of these has a container\nonly while a run of it is going, and its health is the exit of its last run.",
       "type": "array",

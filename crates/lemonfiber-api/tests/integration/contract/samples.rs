@@ -74,6 +74,7 @@ fn a_stack_standing() -> StatusReport {
         waiting: Vec::new(),
         marked: Vec::new(),
         scheduled: vec![a_scheduled_service()],
+        nonconforming: Vec::new(),
     }
 }
 
