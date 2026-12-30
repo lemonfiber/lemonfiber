@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::serving::server;
 use super::{service, written, Chosen};
 use crate::plugin::Installed;
-use crate::wiring::{filled, settle, substitute, Along, Apart, Substitution};
+use crate::wiring::{filled, settle, substitute, Along, SignedInApart, Substitution};
 
 const SERVE: &str = lemonfiber_contract::capabilities::media::serve::CAPABILITY;
 const SOURCE: &str = lemonfiber_contract::capabilities::identity::source::CAPABILITY;
@@ -72,8 +72,8 @@ fn along(was: Option<&str>, to: &str) -> Vec<Along> {
 }
 
 /// A household that watches through `watched` and signs in through `signed_in`.
-fn apart(watched: &str, signed_in: &str) -> Apart {
-    Apart {
+fn apart(watched: &str, signed_in: &str) -> SignedInApart {
+    SignedInApart {
         watched: format!("{watched} the stand-in"),
         signed_in: format!("{signed_in} the stand-in"),
     }
@@ -232,7 +232,7 @@ fn two_servers_called_the_same_are_told_apart_by_their_services() {
 
     assert_eq!(
         made.and_then(|one| one.apart),
-        Some(Apart {
+        Some(SignedInApart {
             watched: "The server (jellyfin-adapter)".to_owned(),
             signed_in: "The server (emby-adapter)".to_owned(),
         })
