@@ -48,6 +48,13 @@
         "secret": {
           "description": "The secret, by its name in the secret store.",
           "type": "string"
+        },
+        "shown": {
+          "description": "Where its value is shown, where it is a code a part is claimed with.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

@@ -68,7 +68,7 @@
       }
     },
     "unowned": {
-      "description": "Each running service the household reaches that belongs to whoever comes to it first\nand that lemonfiber does not hold for certain, with how it stands.",
+      "description": "Each running service that belongs to whoever comes to it first and that lemonfiber does\nnot hold for certain, reached by the household or not, with how it stands.",
       "type": "array",
       "items": {
         "$ref": "Unowned.json"

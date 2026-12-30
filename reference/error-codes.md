@@ -169,6 +169,7 @@ that it is a fault of the stack.
 | `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-8` | `ADMINISTRATOR_REFUSED` | error | 1 | 500 | 0.20.0 | Raised where the media server takes none of the passwords lemonfiber holds for its administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-9` | `STILL_OPENS` | warning | 1 | 500 | 0.20.0 | Raised where a password the request service was signed in with was not replaced after, so it still opens the media server. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-10` | `KEYS_LEFT` | warning | 1 | 500 | 0.20.0 | Raised where a key lemonfiber filed at a media server the household left is not known to be gone. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 

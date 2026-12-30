@@ -312,7 +312,7 @@
         "origin": {
           "origin": "bundled"
         },
-        "title": "Who becomes the owner of what the household reaches",
+        "title": "Who becomes the owner of what belongs to whoever comes first",
         "verdict": {
           "note": null,
           "outcome": "pass"
@@ -429,6 +429,18 @@
           "severity": "warning",
           "state": "guided",
           "summary": "Moving jellyfin, prowlarr, qbittorrent, radarr, sonarr onto its plugin is on offer"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.keys-left",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Keys left at a media server the household left",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
         }
       },
       {

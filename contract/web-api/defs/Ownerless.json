@@ -8,17 +8,22 @@
       "const": "closed"
     },
     {
-      "description": "Open to the household, and it says itself that nobody owns it any more.",
+      "description": "To be closed to the household until lemonfiber holds it, while a port or a name of it is\nstill served to the household, or may be.",
+      "type": "string",
+      "const": "reachable"
+    },
+    {
+      "description": "Not closed, and it says itself that nobody owns it.",
       "type": "string",
       "const": "lost"
     },
     {
-      "description": "Open to the household, and it does not take the key lemonfiber holds for it.",
+      "description": "Not closed, and it does not take the key lemonfiber holds for it.",
       "type": "string",
       "const": "refused"
     },
     {
-      "description": "Open to the household, and it does not say who owns it.",
+      "description": "Not closed, and it does not say who owns it.",
       "type": "string",
       "const": "silent"
     },

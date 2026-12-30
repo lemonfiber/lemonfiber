@@ -38,6 +38,12 @@
         "string"
       ],
       "required": true
+    },
+    "shown": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": [
