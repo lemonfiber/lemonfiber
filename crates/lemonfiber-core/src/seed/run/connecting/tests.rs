@@ -286,6 +286,30 @@ fn every_curation_ask_the_shipped_stack_makes_is_connected_or_said() {
                 "sonarr".to_owned(),
                 Some(Connection::Fulfilment { kind: Kind::Tv })
             ),
+            (
+                "unpackerr".to_owned(),
+                "lidarr".to_owned(),
+                Some(Connection::Extraction {
+                    media: "music".to_owned(),
+                    category: "music".to_owned(),
+                })
+            ),
+            (
+                "unpackerr".to_owned(),
+                "radarr".to_owned(),
+                Some(Connection::Extraction {
+                    media: "movies".to_owned(),
+                    category: "movies".to_owned(),
+                })
+            ),
+            (
+                "unpackerr".to_owned(),
+                "sonarr".to_owned(),
+                Some(Connection::Extraction {
+                    media: "tv".to_owned(),
+                    category: "tv".to_owned(),
+                })
+            ),
         ]
     );
     assert_eq!(
