@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A destination a filter can deliver to.",
+  "type": "object",
+  "properties": {
+    "curates": {
+      "description": "Whether it is a curator, which follows what it is sent, rather than a download\nclient.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "The name the watcher was handed it by.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "curates"
+  ]
+}

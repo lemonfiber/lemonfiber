@@ -36,7 +36,10 @@ pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 #[cfg(test)]
 pub(crate) use filtering::kept_as;
-pub(crate) use filtering::{refiltered, unfilterable, with_owed, OPERATION as FILTERING};
+pub(crate) use filtering::{
+    concerned as filters_concerned, foretold, handed as filters_handed, refiltered, unfilterable,
+    with_owed, Settling, OPERATION as FILTERING,
+};
 pub use filtering::{
     Condition, DraftedFilter, DraftedLimit, FilterAction, FilterChange, Wanting, Which,
 };
@@ -114,6 +117,33 @@ pub(crate) async fn tested(ctx: &Ctx, failing: bool) {
         crossseeding::tested(ctx, &fillers, failing).await;
         announcing::tested(ctx, &fillers, failing).await;
     }
+}
+
+/// Hand the announce filters lemonfiber keeps to the watcher, and take each step still owed
+/// it: why some of it is still to be done. None on a rehearsal, where all of it is done, or
+/// where the stack cannot be read.
+pub(crate) async fn filters_rehanded(ctx: &Ctx) -> Option<String> {
+    if ctx.dry_run || !filtering::concerned(ctx) {
+        return None;
+    }
+    let (_, _, fillers) = crate::seed::run::read_managed(ctx).ok()?;
+    announcing::rehanded(ctx, &fillers).await
+}
+
+/// Why `run` cannot be put back for what the announce watcher holds, with what it was made
+/// to; none where it changed no filter, it can be, or the watcher does not say.
+pub(crate) async fn held_elsewhere(
+    ctx: &Ctx,
+    run: &[&crate::journal::Change],
+) -> Option<(String, String)> {
+    let filtered = |change: &&crate::journal::Change| {
+        matches!(change.kind, crate::journal::Kind::Filtered { .. })
+    };
+    if !run.iter().any(filtered) {
+        return None;
+    }
+    let (_, _, fillers) = crate::seed::run::read_managed(ctx).ok()?;
+    announcing::held_elsewhere(ctx, &fillers, run).await
 }
 
 /// Each automation this stack runs, with whether it works.

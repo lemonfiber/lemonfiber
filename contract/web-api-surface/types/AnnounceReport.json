@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "choices": {
+      "type": [
+        "anyOf(null,ref:AnnounceChoices)"
+      ],
+      "required": false
+    },
     "destinations": {
       "type": [
         "array[ref:AnnounceDestination]"
@@ -29,6 +35,12 @@
         "array[ref:HeldMatch]"
       ],
       "required": true
+    },
+    "leaving": {
+      "type": [
+        "array[ref:FilterLeaving]"
+      ],
+      "required": false
     },
     "proof": {
       "type": [

@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "beyond": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "exact": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "made_as": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "priority": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    },
+    "revision": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "trackers": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "wants": {
+      "type": [
+        "ref:AnnounceWants"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

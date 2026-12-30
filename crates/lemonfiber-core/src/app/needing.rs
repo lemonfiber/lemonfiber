@@ -7,8 +7,9 @@
 //! service that cannot do it.
 
 use lemonfiber_contract::capabilities::media::serve;
+use lemonfiber_contract::capabilities::release::announce;
 
-use super::{Command, Ctx, Viewing};
+use super::{AnnounceAction, Automating, Command, Ctx, Viewing};
 use crate::wiring::Fillers;
 
 /// An operation of a contract a command asks.
@@ -29,8 +30,15 @@ const APPROVING: Needed = Needed {
     operation: "approve_code",
 };
 
+/// Holding the announce filters lemonfiber keeps.
+pub(crate) const MAKING_FILTERS: Needed = Needed {
+    capability: announce::CAPABILITY,
+    major: announce::MAJOR,
+    operation: "use_filters",
+};
+
 /// Every operation some command asks that its contract gained after its first minor.
-pub const NEEDED: [Needed; 1] = [APPROVING];
+pub const NEEDED: [Needed; 2] = [APPROVING, MAKING_FILTERS];
 
 impl Needed {
     /// How a standing names it: `capability@major/operation`.
@@ -68,6 +76,9 @@ impl Command {
     pub const fn needed_operation(&self) -> Option<Needed> {
         match self {
             Command::Viewing(Viewing::ApproveDevice { .. }) => Some(APPROVING),
+            Command::Automations(Automating::Announce(AnnounceAction::Filter(_))) => {
+                Some(MAKING_FILTERS)
+            }
             _ => None,
         }
     }

@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::{entry, store, OPERATION};
-use super::{refiltered, UNDOING};
+use super::{foretold, refiltered, UNDOING};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::codes::undo::CANNOT_SUCCEED;
@@ -56,7 +56,7 @@ fn names(ctx: &Ctx) -> Vec<String> {
 }
 
 async fn undone(ctx: &Ctx, at: Instant) -> Result<(), crate::error::Code> {
-    crate::app::putting_back::undo(ctx, Some(at))
+    crate::app::putting_back::undo(ctx, Some(at), &crate::app::putting_back::Agreed::Unasked)
         .await
         .map(drop)
         .map_err(|problem| problem.code)
@@ -113,8 +113,8 @@ async fn an_undo_is_refused_where_the_filters_are_not_as_the_run_left_them_or_ca
 }
 
 /// The refusal [`refiltered`] is handed the words of.
-fn left(target: &str, why: &str) -> crate::error::Problem {
-    crate::error::Problem::declared(CANNOT_SUCCEED, format!("{target}: {why}"))
+fn left(run: &str, target: &str, why: &str) -> crate::error::Problem {
+    crate::error::Problem::declared(CANNOT_SUCCEED, format!("{run}, {target}: {why}"))
 }
 
 /// Every change the journal of `ctx` holds.
@@ -128,7 +128,7 @@ fn journal(ctx: &Ctx) -> Vec<Change> {
 /// Put back the last change of `ctx`, as an undo does once it was judged.
 fn last_put_back(ctx: &Ctx, run: &[Change]) -> Result<(), Box<crate::error::Problem>> {
     let run: Vec<&Change> = run.iter().collect();
-    refiltered(ctx, &run, Instant::from_seconds(9), &left)
+    refiltered(ctx, &run, (Instant::from_seconds(9), "the run"), left)
 }
 
 #[test]
@@ -141,6 +141,25 @@ fn a_filter_that_changed_after_it_was_judged_is_left_and_so_is_every_other_of_th
     assert!(refused.is_err_and(|refused| refused.code == CANNOT_SUCCEED));
     assert_eq!(names(&ctx), ["movies"]);
     assert_eq!(journal(&ctx).len(), 2);
+}
+
+#[test]
+fn a_change_of_the_run_made_to_something_else_is_passed_over() {
+    let ctx = machine("undo-filter-among-others");
+    made(&ctx, 1, "a", Some(&rule("a", "films")));
+    let mut run = journal(&ctx);
+    run.push(Change {
+        at: Instant::from_seconds(1),
+        operation: OPERATION.to_owned(),
+        target: "a directory".to_owned(),
+        kind: Kind::Made {
+            path: "/nowhere".to_owned(),
+        },
+    });
+    let read: Vec<&Change> = run.iter().collect();
+    assert!(foretold(&read).is_empty());
+    assert!(last_put_back(&ctx, &run).is_ok());
+    assert!(names(&ctx).is_empty());
 }
 
 #[tokio::test]
@@ -189,4 +208,38 @@ fn an_undo_the_journal_does_not_take_puts_no_filter_back() {
     assert!(std::fs::create_dir(&at).is_ok());
     assert!(last_put_back(&ctx, &run).is_err());
     assert_eq!(names(&ctx), ["films"]);
+}
+
+#[test]
+fn what_an_undo_means_for_an_original_is_said_by_what_the_undo_does() {
+    let copy = AnnounceRule {
+        original: Some(crate::ports::service::AnnounceOriginal {
+            id: "7".to_owned(),
+            name: "by hand".to_owned(),
+            was_on: true,
+        }),
+        ..rule("a", "films")
+    };
+    let at = Instant::from_seconds(1);
+    let of = |operation: &str, previous: Option<&AnnounceRule>, current: Option<&AnnounceRule>| {
+        let change = entry(
+            (at, operation),
+            "a",
+            previous.cloned(),
+            current.cloned(),
+            None,
+        );
+        let said = foretold(&[&change]);
+        said.into_iter()
+            .map(|(name, because)| format!("{name}: {because}"))
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let taken = of(OPERATION, None, Some(&copy));
+    assert!(taken.starts_with("by hand: films, made from it, is removed"));
+    assert!(taken.contains("switched on again"));
+    assert!(of(UNDOING, None, Some(&copy)).contains("stays as it is"));
+    assert!(of(OPERATION, Some(&copy), None).contains("comes back"));
+    assert_eq!(of(OPERATION, Some(&copy), Some(&copy)), "");
+    assert_eq!(of(OPERATION, None, Some(&rule("a", "films"))), "");
 }

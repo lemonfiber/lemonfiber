@@ -38,6 +38,7 @@ pub(crate) fn noted<T>(into: &std::sync::Mutex<Vec<T>>, what: T) {
     }
 }
 
+pub mod announcing;
 pub mod applications;
 pub mod attestations;
 pub mod collecting;

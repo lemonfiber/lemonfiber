@@ -493,16 +493,82 @@ fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
     }
 }
 
+/// A filter made in lemonfiber from one that is off, holding a match at its cap.
+fn a_filter_kept() -> lemonfiber_core::model::FilterRead {
+    use lemonfiber_core::model::{FilterKept, FilterRead, OriginalRead, OriginalState};
+    use lemonfiber_core::ports::service::{
+        AnnounceFilter, AnnounceFilterSet, AnnounceWants, CapPer, GrabCap, HandedFilter, RuleCap,
+    };
+    FilterRead {
+        filter: AnnounceFilter {
+            name: "films".to_owned(),
+            enabled: true,
+            destination: "qbittorrent".to_owned(),
+            cap: Some(GrabCap {
+                grabs: 2,
+                window: 3_600,
+            }),
+            grabs: 2,
+            capped: true,
+            last_matched: Some(Instant::from_seconds(1_762_500_100)),
+            set: Some(AnnounceFilterSet {
+                id: "4".to_owned(),
+                made_as: Some("9f86d081884c7d65".to_owned()),
+                exact: true,
+                trackers: vec!["IPTorrents".to_owned()],
+                wants: AnnounceWants {
+                    resolutions: vec!["2160p".to_owned()],
+                    ..AnnounceWants::default()
+                },
+                priority: 0,
+                beyond: 0,
+                revision: "c1a5".to_owned(),
+            }),
+        },
+        silent: false,
+        unlimited: false,
+        held: None,
+        kept: Some(FilterKept {
+            rule: HandedFilter {
+                id: "9f86d081884c7d65".to_owned(),
+                name: "films".to_owned(),
+                enabled: true,
+                trackers: vec!["IPTorrents".to_owned()],
+                destination: "qbittorrent".to_owned(),
+                cap: RuleCap {
+                    grabs: 2,
+                    per: CapPer::Hour,
+                },
+                wants: AnnounceWants {
+                    resolutions: vec!["2160p".to_owned()],
+                    ..AnnounceWants::default()
+                },
+                priority: 0,
+            },
+            id: "9f86d081884c7d65".to_owned(),
+            revision: "3".to_owned(),
+            handed_over: true,
+            why: None,
+            put_back: Some(Instant::from_seconds(1_762_500_050)),
+            original: Some(OriginalRead {
+                id: "2".to_owned(),
+                name: "films by hand".to_owned(),
+                state: OriginalState::Off,
+            }),
+        }),
+    }
+}
+
 /// Announce-driven grabbing proved by a replayed line, one channel connected, one filter
 /// holding a match at its cap, a line replayed and caught.
 fn an_announce() -> lemonfiber_core::model::AnnounceReport {
     use lemonfiber_core::model::{
-        AnnounceFiltered, AnnounceReport, AnnounceState, FilterRead, Proof, ProofState, Reloaded,
-        Replayed,
+        AnnounceFiltered, AnnounceReport, AnnounceState, FilterLeaving, Proof, ProofState,
+        Reloaded, Replayed,
     };
     use lemonfiber_core::ports::service::{
-        AnnounceChannel, AnnounceChannelState, AnnounceDestination, AnnounceFilter,
-        CredentialTaken, GrabCap, HeldBecause, HeldMatch,
+        AnnounceChannel, AnnounceChannelState, AnnounceChoices, AnnounceDestination,
+        ChoiceDestination, CredentialTaken, HeldBecause, HeldMatch,
     };
     AnnounceReport {
         state: AnnounceState::Holding,
@@ -520,21 +586,23 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
             state: AnnounceChannelState::Connected,
             last_line: Some(Instant::from_seconds(1_762_500_200)),
         }],
-        filters: vec![FilterRead {
-            filter: AnnounceFilter {
-                name: "films".to_owned(),
-                enabled: true,
-                destination: "qbittorrent".to_owned(),
-                cap: Some(GrabCap {
-                    grabs: 2,
-                    window: 3_600,
-                }),
-                grabs: 2,
-                capped: true,
-                last_matched: Some(Instant::from_seconds(1_762_500_100)),
-            },
-            silent: false,
+        filters: vec![a_filter_kept()],
+        leaving: vec![FilterLeaving {
+            id: "2c26b46b68ffc68f".to_owned(),
+            name: "series".to_owned(),
+            gone: true,
+            original: Some("series by hand".to_owned()),
         }],
+        choices: Some(AnnounceChoices {
+            trackers: vec!["IPTorrents".to_owned()],
+            destinations: vec![ChoiceDestination {
+                name: "qbittorrent".to_owned(),
+                curates: false,
+            }],
+            resolutions: vec!["1080p".to_owned(), "2160p".to_owned()],
+            sources: vec!["WEB-DL".to_owned()],
+            codecs: vec!["x265".to_owned()],
+        }),
         held: vec![HeldMatch {
             filter: "films".to_owned(),
             release: "Sintel.2010.2160p.WEB".to_owned(),
@@ -555,6 +623,7 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
             takes_everything: false,
             original: None,
             handed_over: true,
+            why: None,
         }),
         rehearsed: false,
     }

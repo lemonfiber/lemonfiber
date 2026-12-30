@@ -55,7 +55,7 @@ fn a_caller_changing_a_filter_waits_for_the_one_changing_it_and_each_is_answered
     let mut waited = false;
     let (first, second) = std::thread::scope(|scope| {
         let mut later = None;
-        let first = changed(&ctx, &id, false, &mut |filters| {
+        let first = changed(&ctx, (&id, None), false, &mut |filters| {
             let mut rule = filters.find(&id).map(|kept| kept.rule.clone());
             let one = Named {
                 id: id.clone(),

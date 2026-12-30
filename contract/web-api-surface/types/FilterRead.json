@@ -30,6 +30,18 @@
       ],
       "required": true
     },
+    "held": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "kept": {
+      "type": [
+        "anyOf(null,ref:FilterKept)"
+      ],
+      "required": false
+    },
     "last_matched": {
       "type": [
         "anyOf(null,ref:Instant)"
@@ -42,7 +54,19 @@
       ],
       "required": true
     },
+    "set": {
+      "type": [
+        "anyOf(null,ref:AnnounceFilterSet)"
+      ],
+      "required": false
+    },
     "silent": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "unlimited": {
       "type": [
         "boolean"
       ],

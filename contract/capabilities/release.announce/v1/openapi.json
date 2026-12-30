@@ -98,6 +98,9 @@
     "/lemonfiber/release.announce/v1/channels": {
       "$ref": "operations/channels.json"
     },
+    "/lemonfiber/release.announce/v1/choices": {
+      "$ref": "operations/choices.json"
+    },
     "/lemonfiber/release.announce/v1/destinations": {
       "$ref": "operations/destinations.json"
     },
@@ -113,6 +116,9 @@
     "/lemonfiber/release.announce/v1/replay": {
       "$ref": "operations/replay.json"
     },
+    "/lemonfiber/release.announce/v1/switch_original": {
+      "$ref": "operations/switch_original.json"
+    },
     "/lemonfiber/release.announce/v1/test_line": {
       "$ref": "operations/test_line.json"
     },
@@ -121,6 +127,9 @@
     },
     "/lemonfiber/release.announce/v1/use_destinations": {
       "$ref": "operations/use_destinations.json"
+    },
+    "/lemonfiber/release.announce/v1/use_filters": {
+      "$ref": "operations/use_filters.json"
     }
   }
 }

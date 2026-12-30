@@ -39,6 +39,13 @@
         "takes_everything": {
           "description": "Whether it takes everything its trackers announce, wanting nothing of a release.",
           "type": "boolean"
+        },
+        "why": {
+          "description": "Why the watcher does not have it yet, where it is known.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -97,6 +104,13 @@
         "state": {
           "type": "string",
           "const": "removed"
+        },
+        "why": {
+          "description": "Why the watcher does not have it yet, where it is known.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

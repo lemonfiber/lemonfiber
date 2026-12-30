@@ -66,6 +66,23 @@ fn letting_a_device_in_asks_the_media_servers_approve_code_at_the_minor_it_arriv
 }
 
 #[test]
+fn a_change_to_an_announce_filter_asks_the_watchers_use_filters() {
+    let removing = Command::Automations(crate::app::Automating::Announce(
+        crate::app::AnnounceAction::Filter(crate::app::FilterAction::Remove {
+            which: crate::app::Which::Id("a".to_owned()),
+            revision: None,
+            confirm: false,
+        }),
+    ));
+    assert_eq!(
+        removing
+            .needed_operation()
+            .map(|one| (one.named(), one.since())),
+        Some(("release.announce@1/use_filters".to_owned(), Some(1)))
+    );
+}
+
+#[test]
 fn every_operation_named_is_one_its_contract_gained_after_its_first_minor() {
     for needed in NEEDED {
         assert!(

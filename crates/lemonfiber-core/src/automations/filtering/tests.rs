@@ -13,10 +13,10 @@ mod commanding;
 mod holding;
 mod keeping;
 
-const TRACKER: &str = "a-tracker";
+const TRACKER: &str = "tracker";
 const CURATOR: &str = "Films";
 
-fn machine(name: &str) -> Ctx {
+pub(in crate::automations) fn machine(name: &str) -> Ctx {
     let scratch = Scratch::named(name);
     let dir = scratch.to_path_buf();
     let _ = std::fs::create_dir_all(dir.join("config"));
@@ -60,7 +60,7 @@ fn theirs(beyond: usize) -> Seen {
     }
 }
 
-fn drafted(name: &str) -> DraftedFilter {
+pub(in crate::automations) fn drafted(name: &str) -> DraftedFilter {
     DraftedFilter {
         name: name.to_owned(),
         enabled: true,
@@ -120,13 +120,13 @@ fn named(ctx: &Ctx, name: &str) -> Named {
         })
 }
 
-fn rules(ctx: &Ctx) -> Vec<AnnounceRule> {
+pub(in crate::automations) fn rules(ctx: &Ctx) -> Vec<AnnounceRule> {
     kept(ctx)
         .map(|filters| filters.iter().map(|one| one.rule.clone()).collect())
         .unwrap_or_default()
 }
 
-fn journal(ctx: &Ctx) -> Vec<Change> {
+pub(in crate::automations) fn journal(ctx: &Ctx) -> Vec<Change> {
     crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .map(|journal| journal.changes().to_vec())
@@ -355,7 +355,7 @@ fn a_new_filter_whose_id_another_has_is_refused_and_the_other_is_left_as_it_is()
 }
 
 /// Where the filters of `ctx` are kept.
-fn kept_at(ctx: &Ctx) -> std::path::PathBuf {
+pub(in crate::automations) fn kept_at(ctx: &Ctx) -> std::path::PathBuf {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     env.with_file_name(crate::config::paths::ANNOUNCE_FILTERS)
 }

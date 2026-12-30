@@ -324,7 +324,7 @@ fn every_case_publishes_its_minor(capability: &crate::Capability) {
 }
 
 /// Every operation added after its contract's major was published.
-const ADDED: [(&str, &str); 77] = [
+const ADDED: [(&str, &str); 80] = [
     ("download.usenet@1", "set_provider"),
     ("library.curate@1", "forget_download_client"),
     ("library.curate@1", "cutoff_unmet"),
@@ -396,6 +396,9 @@ const ADDED: [(&str, &str); 77] = [
     ("torrent.crossseed@1", "test_match"),
     ("torrent.crossseed@1", "test_file"),
     ("release.announce@1", "test_line"),
+    ("release.announce@1", "choices"),
+    ("release.announce@1", "use_filters"),
+    ("release.announce@1", "switch_original"),
     ("music.curate@1", "remove"),
     ("music.curate@1", "files"),
     ("books.curate@1", "remove"),

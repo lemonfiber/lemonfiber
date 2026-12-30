@@ -1,0 +1,113 @@
+{
+  "post": {
+    "operationId": "switch_original",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "OriginalSwitch": {
+                "additionalProperties": false,
+                "description": "The one thing asked of a filter somebody made in the watcher's own screen: that it is on,\nor off.",
+                "properties": {
+                  "enabled": {
+                    "description": "Whether it is to be on.",
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "description": "The watcher's own id for it.",
+                    "type": "string"
+                  },
+                  "made_into": {
+                    "description": "The id lemonfiber gave the filter made from it.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "enabled",
+                  "made_into"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "given": {
+                "$ref": "#/$defs/OriginalSwitch",
+                "description": "The port's `given`."
+              }
+            },
+            "required": [
+              "given"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "How a filter somebody made in the watcher's own screen stands.",
+              "properties": {
+                "enabled": {
+                  "description": "Whether it is on.",
+                  "type": "boolean"
+                },
+                "there": {
+                  "description": "Whether the watcher holds it.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "there",
+                "enabled"
+              ],
+              "title": "OriginalStanding",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

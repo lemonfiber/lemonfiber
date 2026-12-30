@@ -13,11 +13,13 @@ use super::clients::{held, Held, Holder};
 use super::connecting::{pairings, Cleared, Connection};
 use super::restarting::Restarting;
 use super::Ctx;
-use crate::app::needing::Needed;
+use crate::app::needing::{Needed, MAKING_FILTERS};
 use crate::app::targets::{spoken, Spoken};
+use crate::automations::Settling;
 use crate::ports::service::{
-    AnnounceDestinations, AnnounceTarget, Announcing, Applied, Credential, CrossSeedClient,
-    CrossSeedIndexers, CrossSeeding, Failure, Feeding, Handed, Protocol, TorznabFeed,
+    not_yet, AnnounceDestinations, AnnounceTarget, Announcing, Applied, Credential,
+    CrossSeedClient, CrossSeedIndexers, CrossSeeding, Failure, Feeding, Handed, Protocol,
+    TorznabFeed,
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};
@@ -106,6 +108,7 @@ pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring
         let announcing = (announce::CAPABILITY, announce::MAJOR);
         if let Some(watcher) = asked(ctx, fillers, answering, announcing).await {
             wirings.extend(destinations(ctx, &watcher, &one, &held).await);
+            wirings.extend(filters(ctx, &watcher, &one.asker).await);
         }
     }
     wirings
@@ -370,6 +373,46 @@ async fn destinations(
         connection,
         settled(ctx, watcher, handed, &ours).await,
     ))
+}
+
+/// Every announce filter lemonfiber keeps handed to `watcher`, and each filter one was made
+/// from that no longer stands as the take-over left it; nothing where none is kept or owed.
+async fn filters(ctx: &Ctx, watcher: &Restarting, asker: &Cleared<'_>) -> Vec<Wiring> {
+    let connection = format!("{} holding lemonfiber's filters", asker.name);
+    let declared = asker
+        .answering()
+        .declares(MAKING_FILTERS.capability, MAKING_FILTERS.major);
+    if !crate::automations::filters_concerned(ctx) {
+        return Vec::new();
+    }
+    if !MAKING_FILTERS.reached_at(declared) {
+        let reason = not_yet(asker.answering().brought_by().unwrap_or(&asker.id));
+        return vec![Wiring::settled(connection, State::Skipped { reason })];
+    }
+    let watcher = announce::Adapter(watcher.adapter().clone());
+    let handed = crate::automations::filters_handed(ctx, &watcher).await;
+    let Settling {
+        changed,
+        short,
+        astray,
+    } = handed.unwrap_or_default();
+    let state = match (short, changed) {
+        (Some(detail), _) => State::Failed { detail },
+        (None, true) if ctx.dry_run => State::WouldWire {
+            yours: None,
+            ours: Some("the filters lemonfiber keeps".to_owned()),
+        },
+        (None, true) => State::Wired,
+        (None, false) => State::AlreadyWired,
+    };
+    std::iter::once(Wiring::settled(connection, state))
+        .chain(astray.into_iter().map(|(name, reason)| {
+            Wiring::settled(
+                format!("{} leaving {name} as it is", asker.name),
+                State::Skipped { reason },
+            )
+        }))
+        .collect()
 }
 
 /// `filler`, reached at `at` in `protocol` with `credential`, as a destination filing

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A filter lemonfiber keeps, beside how the watcher holds it.",
+  "type": "object",
+  "properties": {
+    "handed_over": {
+      "description": "Whether the watcher holds it as it is kept.",
+      "type": "boolean"
+    },
+    "id": {
+      "description": "The id it is kept under.",
+      "type": "string"
+    },
+    "original": {
+      "description": "The filter in the watcher's own screen it was made from.",
+      "anyOf": [
+        {
+          "$ref": "OriginalRead.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "put_back": {
+      "description": "When it was last put back after somebody changed or removed it in the watcher's own\nscreen.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "revision": {
+      "description": "The revision it is kept at, which a change of it names.",
+      "type": "string"
+    },
+    "rule": {
+      "description": "The filter, whole, as lemonfiber keeps it.",
+      "$ref": "HandedFilter.json"
+    },
+    "why": {
+      "description": "Why it does not, where it is known.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "rule",
+    "id",
+    "revision",
+    "handed_over"
+  ]
+}

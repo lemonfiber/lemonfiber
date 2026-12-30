@@ -37,6 +37,7 @@ fn filter(name: &str, destination: &str, enabled: bool, cap: Option<GrabCap>) ->
         grabs: 1,
         capped: cap.is_some(),
         last_matched: None,
+        set: None,
     }
 }
 
@@ -206,10 +207,16 @@ fn a_watcher_says_each_channel_filter_hold_and_refused_destination() {
                     }),
                 ),
                 silent: true,
+                unlimited: false,
+                held: None,
+                kept: None,
             },
             FilterRead {
                 filter: filter("tv", "sabnzbd", false, None),
                 silent: false,
+                unlimited: false,
+                held: None,
+                kept: None,
             },
         ],
         held: vec![
@@ -352,12 +359,14 @@ fn what_a_change_to_a_filter_came_to_is_said_in_words() {
         takes_everything,
         original: None,
         handed_over,
+        why: (!handed_over).then(|| "it is down".to_owned()),
     };
     let (id, name) = ("a".to_owned(), "films".to_owned());
     let removed = |handed_over| AnnounceFiltered::Removed {
         id: id.clone(),
         name: name.clone(),
         handed_over,
+        why: None,
     };
     let takes_over = AnnounceFiltered::TakesOver {
         original: lemonfiber_core::ports::service::AnnounceOriginal {
@@ -377,7 +386,7 @@ fn what_a_change_to_a_filter_came_to_is_said_in_words() {
         (
             kept(false, false),
             false,
-            "The filter is kept. The announce watcher does not have the change yet.",
+            "The filter is kept. The announce watcher does not have the change yet: it is down.",
         ),
         (
             kept(true, false),
@@ -411,4 +420,116 @@ fn what_a_change_to_a_filter_came_to_is_said_in_words() {
         let said = announce(&report).text();
         assert!(said.contains(words), "{words} in {said}");
     }
+}
+
+#[test]
+fn a_filter_lemonfiber_keeps_says_what_of_it_the_watcher_does_not_have_and_its_original() {
+    use lemonfiber_core::model::{FilterKept, FilterLeaving, OriginalRead, OriginalState};
+    let read = |handed_over: bool, state| FilterRead {
+        filter: filter("films", "Films", true, None),
+        silent: false,
+        unlimited: true,
+        held: (!handed_over).then(|| "the adapter is down".to_owned()),
+        kept: Some(FilterKept {
+            rule: (&crate::render::fixtures::announce_rule()).into(),
+            id: "a".to_owned(),
+            revision: "1".to_owned(),
+            handed_over,
+            why: handed_over.then(|| "never said".to_owned()),
+            put_back: handed_over.then(|| Instant::from_seconds(1_800_000_000)),
+            original: Some(OriginalRead {
+                id: "7".to_owned(),
+                name: "by hand".to_owned(),
+                state,
+            }),
+        }),
+    };
+    let mut unmade = read(true, OriginalState::Off);
+    if let Some(kept) = unmade.kept.as_mut() {
+        kept.original = None;
+    }
+    let mut refused = read(false, OriginalState::Off);
+    if let Some(kept) = refused.kept.as_mut() {
+        kept.why = Some("the name is taken".to_owned());
+    }
+    let leaving = |gone, original: Option<&str>| FilterLeaving {
+        id: "b".to_owned(),
+        name: "series".to_owned(),
+        gone,
+        original: original.map(str::to_owned),
+    };
+    let report = AnnounceReport {
+        filters: vec![
+            read(true, OriginalState::Off),
+            read(false, OriginalState::Owed),
+            read(true, OriginalState::On),
+            read(true, OriginalState::Gone),
+            read(true, OriginalState::Unread),
+            unmade,
+            refused,
+        ],
+        leaving: vec![
+            leaving(true, Some("mine")),
+            leaving(false, None),
+            leaving(false, Some("mine")),
+        ],
+        ..announcing(AnnounceState::Ready)
+    };
+    let said = announce(&report).text();
+    for words in [
+        "Filter films to Films: enabled, no limit",
+        "the announce watcher does not have it yet: the name is taken",
+        "  held: the adapter is down",
+        "own screen is overwritten",
+        "  the announce watcher does not have it yet\n",
+        "  put back ",
+        "  made from by hand, which is off",
+        "which is still to be switched off",
+        "which is on\n",
+        "which is gone from the announce watcher",
+        "which could not be read",
+        "mine, which series was made from, is still to be switched on again.",
+        "still holds the removed filter series. mine, which it was made from, is switched on again",
+        "still holds the removed filter series.\n",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+}
+
+#[test]
+fn a_filter_whose_limit_a_burst_can_pass_says_so() {
+    let mut held = filter(
+        "films",
+        "Films",
+        true,
+        Some(GrabCap {
+            grabs: 2,
+            window: 3_600,
+        }),
+    );
+    held.set = Some(lemonfiber_core::ports::service::AnnounceFilterSet {
+        id: "7".to_owned(),
+        made_as: None,
+        exact: false,
+        trackers: Vec::new(),
+        wants: lemonfiber_core::ports::service::AnnounceWants::default(),
+        priority: 0,
+        beyond: 0,
+        revision: String::new(),
+    });
+    let report = AnnounceReport {
+        filters: vec![FilterRead {
+            filter: held,
+            silent: false,
+            unlimited: false,
+            held: None,
+            kept: None,
+        }],
+        ..announcing(AnnounceState::Ready)
+    };
+    let said = announce(&report).text();
+    assert!(
+        said.contains("a burst of matches can pass its limit"),
+        "{said}"
+    );
 }

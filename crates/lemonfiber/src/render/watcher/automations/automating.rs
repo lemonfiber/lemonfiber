@@ -4,10 +4,12 @@
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     AnnounceFiltered, AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport,
-    CrossSeedState, Reloaded, Replayed, Searched,
+    CrossSeedState, FilterKept, FilterLeaving, FilterRead, OriginalState, Reloaded, Replayed,
+    Searched,
 };
 use lemonfiber_core::ports::service::{
-    AnnounceChannelState, CredentialTaken, HeldBecause, IndexerAnswered, MatchDecision,
+    AnnounceChannel, AnnounceChannelState, CredentialTaken, HeldBecause, IndexerAnswered,
+    MatchDecision,
 };
 
 use super::proved_by;
@@ -104,46 +106,14 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
         announcing(report.state)
     ));
     proved_by(&mut lines, PROOF, &report.proof);
-    for channel in &report.channels {
-        let state = match channel.state {
-            AnnounceChannelState::Connected => "connected",
-            AnnounceChannelState::Disconnected => "disconnected",
-        };
-        let last = channel.last_line.map_or_else(
-            || "no line yet".to_owned(),
-            |when| format!("last line {}", at(when)),
-        );
-        lines.put(format!(
-            "{} on {} for {}: {state}, {last}",
-            channel.name, channel.network, channel.tracker
-        ));
+    for one in &report.channels {
+        lines.put(channel(one));
     }
     for read in &report.filters {
-        let filter = &read.filter;
-        let mut said = vec![if filter.enabled {
-            "enabled"
-        } else {
-            "disabled"
-        }
-        .to_owned()];
-        if let Some(cap) = filter.cap {
-            said.push(format!(
-                "{} of {} grabs in {} s",
-                filter.grabs, cap.grabs, cap.window
-            ));
-        }
-        if filter.capped {
-            said.push("holding at its cap".to_owned());
-        }
-        if read.silent {
-            said.push("silent".to_owned());
-        }
-        lines.put(format!(
-            "Filter {} to {}: {}",
-            filter.name,
-            filter.destination,
-            said.join(", ")
-        ));
+        filter(&mut lines, read);
+    }
+    for one in &report.leaving {
+        lines.put(leaving(one));
     }
     for held in &report.held {
         let because = match &held.because {
@@ -169,6 +139,108 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
         lines.put(format!("{} lines left unparsed.", report.unparsed));
     }
     lines
+}
+
+/// A channel a tracker announces in, and when it last did.
+fn channel(channel: &AnnounceChannel) -> String {
+    let state = match channel.state {
+        AnnounceChannelState::Connected => "connected",
+        AnnounceChannelState::Disconnected => "disconnected",
+    };
+    let last = channel.last_line.map_or_else(
+        || "no line yet".to_owned(),
+        |when| format!("last line {}", at(when)),
+    );
+    format!(
+        "{} on {} for {}: {state}, {last}",
+        channel.name, channel.network, channel.tracker
+    )
+}
+
+/// A filter as the watcher holds it, and how lemonfiber keeps it where it does.
+fn filter(lines: &mut Lines, read: &FilterRead) {
+    let filter = &read.filter;
+    let mut said = vec![if filter.enabled {
+        "enabled"
+    } else {
+        "disabled"
+    }
+    .to_owned()];
+    if let Some(cap) = filter.cap {
+        said.push(format!(
+            "{} of {} grabs in {} s",
+            filter.grabs, cap.grabs, cap.window
+        ));
+    }
+    if filter.capped {
+        said.push("holding at its cap".to_owned());
+    }
+    if read.silent {
+        said.push("silent".to_owned());
+    }
+    if read.unlimited {
+        said.push("no limit".to_owned());
+    } else if filter.set.as_ref().is_some_and(|set| !set.exact) {
+        said.push("a burst of matches can pass its limit".to_owned());
+    }
+    lines.put(format!(
+        "Filter {} to {}: {}",
+        filter.name,
+        filter.destination,
+        said.join(", ")
+    ));
+    if let Some(why) = &read.held {
+        lines.put(format!("  held: {why}"));
+    }
+    if let Some(kept) = &read.kept {
+        standing(lines, kept);
+    }
+}
+
+/// How lemonfiber keeps a filter, beneath how the watcher holds it.
+fn standing(lines: &mut Lines, kept: &FilterKept) {
+    lines.put("  made in lemonfiber: a change in the announce watcher's own screen is overwritten");
+    if !kept.handed_over {
+        let why = kept
+            .why
+            .as_ref()
+            .map_or_else(String::new, |why| format!(": {why}"));
+        lines.put(format!("  the announce watcher does not have it yet{why}"));
+    }
+    if let Some(when) = kept.put_back {
+        lines.put(format!("  put back {}", at(when)));
+    }
+    if let Some(original) = &kept.original {
+        let state = match original.state {
+            OriginalState::Off => "which is off",
+            OriginalState::Owed => "which is still to be switched off",
+            OriginalState::On => "which is on",
+            OriginalState::Gone => "which is gone from the announce watcher",
+            OriginalState::Unread => "which could not be read",
+        };
+        lines.put(format!("  made from {}, {state}", original.name));
+    }
+}
+
+/// What is still to be done in the watcher for a filter lemonfiber no longer keeps.
+fn leaving(one: &FilterLeaving) -> String {
+    match (&one.original, one.gone) {
+        (Some(original), true) => {
+            format!(
+                "{original}, which {} was made from, is still to be switched on again.",
+                one.name
+            )
+        }
+        (Some(original), false) => format!(
+            "The announce watcher still holds the removed filter {}. {original}, which it was made \
+             from, is switched on again once it is gone.",
+            one.name
+        ),
+        (None, _) => format!(
+            "The announce watcher still holds the removed filter {}.",
+            one.name
+        ),
+    }
 }
 
 /// An instant, as a moment.
@@ -210,12 +282,14 @@ fn replay(replayed: &Replayed) -> String {
 /// What a change to a filter came to, in words, as what it would come to where it was
 /// `rehearsed`.
 fn changed(filtered: &AnnounceFiltered, rehearsed: bool) -> String {
-    let waiting = |handed_over: bool| {
+    let waiting = |handed_over: bool, why: &Option<String>| {
         if handed_over || rehearsed {
-            ""
-        } else {
-            " The announce watcher does not have the change yet."
+            return String::new();
         }
+        let why = why
+            .as_ref()
+            .map_or_else(String::new, |why| format!(": {why}"));
+        format!(" The announce watcher does not have the change yet{why}.")
     };
     let everything = |takes_everything: bool| {
         if takes_everything {
@@ -228,12 +302,13 @@ fn changed(filtered: &AnnounceFiltered, rehearsed: bool) -> String {
         AnnounceFiltered::Kept {
             takes_everything,
             handed_over,
+            why,
             ..
         } => format!(
             "The filter {} kept.{}{}",
             if rehearsed { "would be" } else { "is" },
             everything(*takes_everything),
-            waiting(*handed_over)
+            waiting(*handed_over, why)
         ),
         AnnounceFiltered::TakesOver {
             original,
@@ -247,11 +322,14 @@ fn changed(filtered: &AnnounceFiltered, rehearsed: bool) -> String {
             everything(*takes_everything)
         ),
         AnnounceFiltered::Removed {
-            name, handed_over, ..
+            name,
+            handed_over,
+            why,
+            ..
         } => format!(
             "The filter {name} {} removed.{}",
             if rehearsed { "would be" } else { "is" },
-            waiting(*handed_over)
+            waiting(*handed_over, why)
         ),
         AnnounceFiltered::Unconfirmed { name, .. } => {
             format!("The filter {name} is kept. Add --confirm to remove it.")

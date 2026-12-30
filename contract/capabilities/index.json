@@ -261,8 +261,8 @@
         1
       ],
       "openapi": "release.announce/v1/openapi.json",
-      "operations": 9,
-      "sha256": "19cea77a66c8e2a3b0bbafbcf35b054fee57b1c5721759a61ac9c6b5ca1e85dd"
+      "operations": 12,
+      "sha256": "f1ffe7c3cb5028526ed0f3368f392c69a5e6007dc45ce2e385f202f41fbfae24"
     },
     {
       "capability": "music.curate",
