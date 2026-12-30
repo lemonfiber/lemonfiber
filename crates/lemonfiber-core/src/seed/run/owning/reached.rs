@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_manifest::{Bind, Service};
+use lemonfiber_manifest::Service;
 
 use super::opening::{first_come, household};
 use super::Ctx;
@@ -100,29 +100,23 @@ impl Seen {
     }
 
     /// The service publishing the port the household reaches the part `id` at, and that port;
-    /// nothing where it is reached by its name alone.
+    /// nothing where it is reached by its name alone, or is one of the stack's own, which speaks
+    /// no contract that claims one.
     fn doorway<'a>(&'a self, id: &'a str) -> Option<(&'a str, u16)> {
-        let own = self
-            .services
+        let placed = self
+            .installed
             .iter()
-            .filter(|service| service.id == id && service.bind == Some(Bind::Lan))
-            .find(|_| !crate::project::moved_in_place(&self.installed, id));
-        let (in_its_place, port) = match own {
-            Some(service) => (crate::plugin::stack_lan(service), service.port),
-            None => self
-                .installed
-                .iter()
-                .flat_map(|plugin| &plugin.services)
-                .find(|placed| placed.service == id)
-                .map(|placed| match &placed.reached {
-                    Some(Reached::Household { port, .. }) => (placed.lan(), Some(*port)),
-                    _ => (None, None),
-                })?,
+            .flat_map(|plugin| &plugin.services)
+            .find(|placed| placed.service == id)?;
+        let Some(Reached::Household { port, .. }) = &placed.reached else {
+            return None;
         };
-        match in_its_place {
-            Some(port) => Some((self.proxy()?, port)),
-            None => Some((id, port?)),
-        }
+        let publisher = if placed.lan().is_some() {
+            self.proxy()?
+        } else {
+            id
+        };
+        Some((publisher, *port))
     }
 
     /// Whether a container of `service` is up, or on its way there.

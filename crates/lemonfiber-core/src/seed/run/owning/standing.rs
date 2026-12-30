@@ -105,13 +105,11 @@ async fn still_reached(
         return standing;
     }
     let reading = async {
-        match Seen::now(ctx).await {
-            Some(seen) => seen.still_reached(ctx, &standing).await,
-            None => BTreeSet::new(),
-        }
+        let seen = Seen::now(ctx).await?;
+        Some(seen.still_reached(ctx, &standing).await)
     };
     let read = tokio::time::timeout(ANSWERED_WITHIN, reading).await;
-    read.unwrap_or_else(|_| standing.clone())
+    read.unwrap_or(Some(standing)).unwrap_or_default()
 }
 
 /// [`unowned`] for the stack as it stands now: none where what is here or what runs cannot

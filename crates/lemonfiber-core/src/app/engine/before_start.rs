@@ -83,3 +83,6 @@ pub(super) async fn coded(ctx: &Ctx, forms: &[String], action: &Action, installe
     let unsettled = crate::app::plugins::uncoded::asked(ctx, &among).await;
     installed.unsettled.extend(unsettled);
 }
+
+#[cfg(test)]
+mod tests;

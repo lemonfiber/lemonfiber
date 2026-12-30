@@ -265,6 +265,19 @@ fn undoing_a_refused_replacement_leaves_no_refusal_on_the_earlier_value() {
     assert!(!is_refused());
 }
 
+/// A mark taken away from what the store does not hold changes nothing of it.
+#[test]
+fn a_mark_is_taken_away_from_what_is_held_alone() {
+    let scratch = Scratch::new("secrets-mark-unheld");
+    let path = secrets_in(&scratch);
+    assert!(kept_now(&path, "komga:token", "first").is_ok());
+
+    assert!(super::secrets::taken(&path, "komga:other").is_ok());
+
+    assert_eq!(value(&path, "komga:token").as_deref(), Some("first"));
+    assert_eq!(value(&path, "komga:other"), None);
+}
+
 #[test]
 fn a_replacement_with_no_earlier_copy_is_left_and_said_to_be_entered_again() {
     let scratch = Scratch::new("secrets-unkept");

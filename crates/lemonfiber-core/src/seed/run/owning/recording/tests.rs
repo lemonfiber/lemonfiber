@@ -1,5 +1,5 @@
 use super::super::FIELD;
-use super::{ours, record_ours, recorded_ours, reread};
+use super::{ours, record_ours, recorded_ours, reread, ELSEWHERE};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
 use crate::ports::service::Owner;
@@ -109,4 +109,17 @@ fn a_record_naming_no_install_is_written_under_the_install_its_part_is_first_rea
     assert!(!ours(&baseline, "part", REMADE), "it now names the install");
     assert!(!unstamped, "with no install known there is nothing to name");
     assert!(ours(&unknown, "part", REMADE));
+}
+
+/// That somebody else holds a part is recorded while its adapter says so, and no longer once it
+/// says that nobody does.
+#[test]
+fn a_part_somebody_else_held_is_recorded_so_until_it_says_otherwise() {
+    let mut baseline = Baseline::new();
+    let at = Instant::from_seconds(150);
+    for (owner, held) in [(Owner::Theirs, true), (Owner::Open, false)] {
+        assert!(reread(&mut baseline, ("part", MADE, at), Some(&Ok(owner))));
+        assert_eq!(baseline.expected("part", ELSEWHERE).is_some(), held);
+        assert!(!reread(&mut baseline, ("part", MADE, at), Some(&Ok(owner))));
+    }
 }
