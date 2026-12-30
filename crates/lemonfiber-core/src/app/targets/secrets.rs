@@ -237,11 +237,16 @@ pub(crate) fn last_refused(ctx: &Ctx, key: &str) -> bool {
 }
 
 /// Note that the service takes the credential recorded for `key`, where it refused it when
-/// it was last asked.
+/// it was last asked: a replacement refused for it is owed again.
 pub(crate) fn taken_now(ctx: &Ctx, key: &str) {
-    if !last_refused(ctx, key) {
-        return;
+    if last_refused(ctx, key) {
+        seen_taken(ctx, key);
     }
+}
+
+/// Note that the service was seen to take the very credential recorded for `key`: a
+/// replacement refused for it is owed again. Best effort, as [`refused_now`] is.
+pub(crate) fn seen_taken(ctx: &Ctx, key: &str) {
     if let (Some(secrets), Some(name)) = (crate::settings::secrets_at(ctx), held_as(key)) {
         let _ = crate::settings::taken(&secrets, &name);
     }

@@ -3,7 +3,7 @@
 use lemonfiber_contract::capabilities::identity::source;
 
 use super::pending::forgotten;
-use crate::app::targets::{recorded_secret, refused_now, replaced_secret, taken_now, MediaServer};
+use crate::app::targets::{recorded_secret, refused_now, replaced_secret, seen_taken, MediaServer};
 use crate::app::Ctx;
 use crate::config::store::{withheld_text, REDACTED};
 use crate::config::MEDIA_SERVER_ADMIN_USER;
@@ -82,7 +82,7 @@ pub(crate) async fn reinstated(
     };
     let still_open = proven(server, client, &held, opened).await?;
     forgotten(ctx, setting);
-    taken_now(ctx, setting);
+    seen_taken(ctx, setting);
     Ok(Reinstated::Set { still_open })
 }
 

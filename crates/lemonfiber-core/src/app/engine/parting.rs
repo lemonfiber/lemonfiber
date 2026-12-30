@@ -62,7 +62,7 @@ pub(crate) async fn ran(
         }
         Ok(refused) => Err(format!(
             "the container engine refused: {}",
-            refused.stderr.trim()
+            super::first::withheld::said(ctx, refused.stderr.trim())
         )),
         Err(why) => Err(why.to_string()),
     };

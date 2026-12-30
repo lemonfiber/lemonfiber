@@ -16,6 +16,7 @@ mod claiming;
 mod coded;
 mod installing;
 mod opening;
+mod reached;
 mod recording;
 mod resetting;
 mod restarts;
@@ -47,7 +48,8 @@ pub(crate) use installing::{claimed_as_installed, Installing};
 #[cfg(test)]
 pub(crate) use opening::came_to;
 pub(crate) use opening::{
-    followed, recorded_held, requests_closed, shut, unopened, unopened_here, unopened_now,
+    followed, joined, recorded_held, requests_closed, settled, shut, shut_among, unopened,
+    unopened_here, unopened_now,
 };
 #[cfg(test)]
 pub(crate) use recording::UNDER;

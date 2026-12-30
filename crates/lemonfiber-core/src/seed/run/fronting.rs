@@ -6,11 +6,14 @@
 //! proxy keeps how it holds TLS: that is the proxy's to say, and the table carries back
 //! what it answered.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_manifest::Service;
 
 use super::restarting::Restarting;
 use super::Ctx;
+use crate::app::engine::Containers;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::error::Remedy;
@@ -96,6 +99,23 @@ pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) -> Option
         return None;
     }
     republished(ctx).await
+}
+
+/// The service behind each route the proxy serves now: none where no proxy lemonfiber writes
+/// routes to runs, and nothing where one runs and does not say.
+pub(super) async fn routed_to(ctx: &Ctx, fillers: &Fillers) -> Option<BTreeSet<String>> {
+    let writes = fillers
+        .filling(front::CAPABILITY)
+        .filter(|(asker, _)| asker.contracted(front::CAPABILITY, front::MAJOR))
+        .map(|(asker, _)| fillers.proxy().unwrap_or(asker));
+    let now = Containers::read(ctx).await;
+    if writes.is_none_or(|proxy| !now.unread() && !now.live(&proxy.id)) {
+        return Some(BTreeSet::new());
+    }
+    let (proxy, _) = asked(ctx, fillers).await?;
+    let served = front::Adapter(proxy.adapter().clone()).routing().await;
+    let routes = served.ok()?.routes;
+    Some(routes.into_iter().map(|route| route.host).collect())
 }
 
 /// The id of the proxy; nothing where the stack or the record of what is installed cannot be

@@ -6,8 +6,8 @@ use lemonfiber_words::text::plain;
 
 use super::Lines;
 
-/// Each of `unowned`, those closed to the household apart from those it reaches, with what to
-/// do about each.
+/// Each of `unowned`, those closed to the household apart from every other, with what to do about
+/// each.
 pub(super) fn unowned(unowned: &[Unowned]) -> Lines {
     let mut lines = Lines::default();
     let closed = |one: &&Unowned| one.standing == Ownerless::Closed;
@@ -17,7 +17,7 @@ pub(super) fn unowned(unowned: &[Unowned]) -> Lines {
             unowned.iter().filter(closed).collect::<Vec<_>>(),
         ),
         (
-            "Reached by the household, and not held by lemonfiber:",
+            "Not held by lemonfiber for certain:",
             unowned.iter().filter(|one| !closed(one)).collect(),
         ),
     ] {

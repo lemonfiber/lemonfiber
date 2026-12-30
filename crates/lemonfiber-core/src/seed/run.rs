@@ -130,15 +130,13 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
     let before = owning::unopened_now(ctx);
     let first = Box::pin(pass(ctx, adopt)).await?;
     let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
-    report
-        .wirings
-        .extend(crate::app::plugins::claimed::seeded(ctx).await);
-    report.wirings.extend(listening::left(ctx, served).await);
-    report.wirings.extend(closed);
-    report
-        .wirings
-        .extend(Box::pin(owning::followed(ctx, &before)).await);
-    report.wirings.extend(Box::pin(owning::unsure(ctx)).await);
+    let mut wirings = std::mem::take(&mut report.wirings);
+    wirings.extend(crate::app::plugins::claimed::seeded(ctx).await);
+    wirings.extend(listening::left(ctx, served).await);
+    let opened = Box::pin(owning::followed(ctx, &before)).await;
+    wirings.extend(owning::joined(closed, opened));
+    wirings.extend(Box::pin(owning::unsure(ctx)).await);
+    report.wirings = crate::app::engine::first::withheld::wirings(ctx, wirings);
     Ok(report)
 }
 
@@ -304,6 +302,12 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(quality::seed_quality(ctx, &fillers).await);
     wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
 
+    // Written down before the proxy is handed a route, so a seed cut off between the two
+    // leaves no name leading to a part its record calls closed.
+    let keeps = (!lost || adopt) && !ctx.dry_run;
+    if keeps {
+        save_baseline(ctx, &baseline);
+    }
     wirings.extend(
         fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
     );
@@ -328,7 +332,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // operator's own value. The whole pass records into `baseline` in memory either
     // way, because that is what the comparison is made from; this is the line that
     // makes the difference between a question and an answer.
-    if (!lost || adopt) && !ctx.dry_run {
+    if keeps {
         save_baseline(ctx, &baseline);
     }
 

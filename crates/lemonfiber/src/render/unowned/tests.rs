@@ -18,7 +18,7 @@ fn a_closed_service_is_said_apart_from_one_the_household_reaches() {
     .text();
 
     let (closed, reached) = said
-        .split_once("Reached by the household, and not held by lemonfiber:")
+        .split_once("Not held by lemonfiber for certain:")
         .unwrap_or_default();
     assert!(closed.contains("Not open to the household yet:"), "{said}");
     assert!(

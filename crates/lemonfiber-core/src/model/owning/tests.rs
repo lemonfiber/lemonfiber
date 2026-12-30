@@ -13,9 +13,15 @@ fn each_way_it_stands_is_said_by_name_and_with_what_to_do() {
         ),
         (
             Ownerless::Lost,
-            "Nobody owns Seerr any more",
-            "closes it to the household",
+            "Nobody owns Seerr now",
+            "keeps it closed to the household",
             Some("lemonfiber seed"),
+        ),
+        (
+            Ownerless::Reachable,
+            "The household may still reach Seerr",
+            "closes it to the household",
+            Some("lemonfiber up"),
         ),
         (
             Ownerless::Refused,

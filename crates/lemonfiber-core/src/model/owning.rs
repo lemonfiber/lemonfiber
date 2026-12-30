@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::error::Remedy;
 
-/// A service the household reaches that belongs to whoever comes to it first, while
+/// A service that belongs to whoever comes to it first, reached by the household or not, while
 /// lemonfiber does not hold it for certain.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Unowned {
@@ -27,11 +27,14 @@ pub struct Unowned {
 pub enum Ownerless {
     /// Closed to the household until lemonfiber holds it.
     Closed,
-    /// Open to the household, and it says itself that nobody owns it any more.
+    /// To be closed to the household until lemonfiber holds it, while a port or a name of it is
+    /// still served to the household, or may be.
+    Reachable,
+    /// Not closed, and it says itself that nobody owns it.
     Lost,
-    /// Open to the household, and it does not take the key lemonfiber holds for it.
+    /// Not closed, and it does not take the key lemonfiber holds for it.
     Refused,
-    /// Open to the household, and it does not say who owns it.
+    /// Not closed, and it does not say who owns it.
     Silent,
     /// Kept unmanaged by the operator, and it says itself that nobody owns it.
     Nobodys,
@@ -65,8 +68,12 @@ impl Ownerless {
                 "Nobody in the household can reach {name} yet: whoever signs in to it first \
                  becomes its owner, and lemonfiber does not hold it yet"
             ),
+            Self::Reachable => format!(
+                "The household may still reach {name}, though lemonfiber does not hold it yet: \
+                 whoever signs in to it first becomes its owner"
+            ),
             Self::Lost => {
-                format!("Nobody owns {name} any more, so whoever signs in first becomes its owner")
+                format!("Nobody owns {name} now, so whoever signs in first becomes its owner")
             }
             Self::Refused => format!(
                 "{name} does not take the key lemonfiber holds for it: somebody else owns it, \
@@ -90,9 +97,13 @@ impl Ownerless {
                 "Run the seed, which opens it once lemonfiber holds it, and do first what it \
                  says is in the way"
             }
+            Self::Reachable => {
+                "Start the stack now, which closes it to the household, and do first what the \
+                 start says is in the way"
+            }
             Self::Lost => {
-                "Run the seed now, which closes it to the household, sets it up again and opens \
-                 it"
+                "Run the seed now, which sets it up again and keeps it closed to the household \
+                 until lemonfiber holds it"
             }
             Self::Refused => "Run the seed, and do what it says of it",
             Self::Silent => "Look at whether it runs, and run the seed once it answers",
@@ -105,6 +116,7 @@ impl Ownerless {
     const fn command(self) -> Option<&'static str> {
         match self {
             Self::Closed | Self::Lost | Self::Refused => Some("lemonfiber seed"),
+            Self::Reachable => Some("lemonfiber up"),
             Self::Silent => Some("lemonfiber status"),
             Self::Nobodys | Self::Unguarded => None,
         }

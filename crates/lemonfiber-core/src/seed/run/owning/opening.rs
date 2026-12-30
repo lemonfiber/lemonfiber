@@ -3,14 +3,18 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_manifest::{Bind, Manifest, Service};
 
+use super::reached::Seen;
+use super::standing::nobodys;
 use super::{kept_off, ours, record_not_ours, record_ours, Ctx};
 use crate::baseline::Baseline;
 use crate::plugin::{Installed, Reached};
 use crate::seed::{State, Wiring};
 use crate::settings::restarting::Unrestarted;
+use crate::stack::compose::Action;
 use crate::wiring::{Filler, Fillers};
 
 /// The contracts whose speaker stands in front of a part that belongs to whoever comes to
@@ -19,6 +23,12 @@ const FIRST_COME: [(&str, u32); 2] = [
     (claim::CAPABILITY, claim::MAJOR),
     (intake::CAPABILITY, intake::MAJOR),
 ];
+
+/// Why a part closed to the household is not closed after all.
+const STILL_REACHED: &str = "the household may still reach it, by its port or by its name";
+
+/// Why a part open to the household is not open after all.
+const UNPUBLISHED: &str = "it runs without the port the household reaches it at";
 
 /// Each service of `services` and `installed` closed to the household: each it reaches that
 /// belongs to whoever comes to it first, among `fillers`, and that `baseline` does not
@@ -94,9 +104,11 @@ fn request_services(fillers: &Fillers) -> impl Iterator<Item = (&Filler, &Filler
         .map(|speaker| (fillers.fronted_by(speaker).unwrap_or(speaker), speaker))
 }
 
-/// Record in `baseline` each request service lemonfiber has come to hold: each that takes
-/// the key lemonfiber minted for it.
-pub(crate) async fn recorded_held(ctx: &Ctx, fillers: &Fillers, baseline: &mut Baseline) {
+/// Whether `baseline` was changed: each request service recorded in it that lemonfiber has
+/// come to hold, as it takes the key lemonfiber minted for it and does not say that nobody
+/// owns it.
+pub(crate) async fn recorded_held(ctx: &Ctx, fillers: &Fillers, baseline: &mut Baseline) -> bool {
+    let mut held = false;
     for (part, speaker) in request_services(fillers) {
         if ours(baseline, &part.id, speaker.installed_at) {
             continue;
@@ -104,88 +116,198 @@ pub(crate) async fn recorded_held(ctx: &Ctx, fillers: &Fillers, baseline: &mut B
         let Some(requests) = crate::app::targets::requests_as_owner(ctx, speaker).await else {
             continue;
         };
-        if requests.answers().await.is_ok() {
+        if requests.answers().await.is_ok() && !matches!(requests.owned().await, Ok(false)) {
             record_ours(baseline, (&part.id, speaker.installed_at), ctx.stamp());
+            held = true;
         }
     }
+    held
 }
 
-/// Whether `baseline` was changed: each request service it records as lemonfiber's that
-/// says itself nobody owns it recorded as not held. One whose key is refused, that somebody
-/// else owns or that does not answer is left as it is recorded.
-async fn recorded_lost(ctx: &Ctx, fillers: &Fillers, baseline: &mut Baseline) -> bool {
-    let mut lost = false;
-    for (part, speaker) in request_services(fillers) {
-        if !ours(baseline, &part.id, speaker.installed_at) {
-            continue;
-        }
-        let Some(requests) = crate::app::targets::requests_as_owner(ctx, speaker).await else {
-            continue;
-        };
-        if matches!(requests.owned().await, Ok(false)) {
+/// Each part the household reaches, among `among` or speaking for one of them where that is
+/// given, that `baseline` recorded as lemonfiber's and that says itself nobody owns it, by its
+/// id, recorded in `baseline` as not held. One whose key is refused, that somebody else owns or
+/// that does not answer is left as it is recorded.
+async fn recorded_lost(
+    ctx: &Ctx,
+    (services, installed, fillers): (&[Service], &[Installed], &Fillers),
+    baseline: &mut Baseline,
+    among: Option<&[String]>,
+) -> Vec<String> {
+    let reached = household(services, installed);
+    let mut lost = Vec::new();
+    for (part, speaker) in first_come(fillers).filter(|(part, speaker)| {
+        reached.contains(part.id.as_str())
+            && among.is_none_or(|among| among.contains(&part.id) || among.contains(&speaker.id))
+    }) {
+        if ours(baseline, &part.id, speaker.installed_at) && nobodys(ctx, speaker).await {
             record_not_ours(baseline, &part.id, ctx.stamp());
-            lost = true;
+            lost.push(part.id.clone());
         }
     }
     lost
 }
 
-/// Close to the household each request service nobody owns any more, before anything else is
-/// asked of it, and say how that came out.
+/// Whether the record was changed, each part [`recorded_lost`] finds `among` those given written
+/// down as not held; and, where that could not be written down, each such part, still open.
+async fn disowned(ctx: &Ctx, among: Option<&[String]>) -> (bool, Vec<Wiring>) {
+    let Some((services, installed, fillers)) = crate::seed::run::managed(ctx) else {
+        return (false, Vec::new());
+    };
+    let (mut baseline, unread) = super::super::load_baseline(ctx).starting();
+    if unread {
+        return (false, Vec::new());
+    }
+    let stack = (services.as_slice(), installed.as_slice(), &fillers);
+    let lost = recorded_lost(ctx, stack, &mut baseline, among).await;
+    if lost.is_empty() {
+        return (false, Vec::new());
+    }
+    let Err(why) = super::super::written_baseline(ctx, &baseline) else {
+        return (true, Vec::new());
+    };
+    let open = lost.iter().map(|id| {
+        let name = fillers.service(id).map_or(id.as_str(), |one| &one.name);
+        let detail = format!("that nobody owns it could not be written down: {why}");
+        Wiring::settled(turning(name, true), State::Failed { detail })
+    });
+    (false, open.collect())
+}
+
+/// Close to the household each part nobody owns any more, before anything else is asked of it,
+/// and take from it each way it still has to one that was closed before; how that came out. A
+/// way to one closed before that is not taken yet is left to [`settled`], which says it.
 pub(crate) async fn shut(ctx: &Ctx) -> Vec<Wiring> {
     if ctx.dry_run {
         return Vec::new();
     }
-    let Some((_, _, fillers)) = crate::seed::run::managed(ctx) else {
-        return Vec::new();
-    };
     let before = unopened_now(ctx);
-    let (mut baseline, unread) = super::super::load_baseline(ctx).starting();
-    if unread || !recorded_lost(ctx, &fillers, &mut baseline).await {
-        return Vec::new();
+    let (changed, mut unkept) = disowned(ctx, None).await;
+    let mut said = Box::pin(turned(ctx, &before, false)).await;
+    if !changed {
+        said.retain(|one| one.state == State::Wired);
     }
-    super::super::save_baseline(ctx, &baseline);
-    Box::pin(followed(ctx, &before)).await
+    said.append(&mut unkept);
+    said
 }
 
-/// Each part opened or closed to the household since `before` was read, and the proxy where
-/// it publishes a port or a name for one, brought up on the project as it stands now where
-/// it runs on another, and how that came out.
+/// [`shut`] for each of `among` alone, once it answers; and each part closed then, where one of
+/// them was, which [`followed`] opens again once it is held.
+pub(crate) async fn shut_among(
+    ctx: &Ctx,
+    among: &[String],
+) -> (Vec<Wiring>, Option<BTreeSet<String>>) {
+    let before = unopened_now(ctx);
+    let (changed, unkept) = disowned(ctx, Some(among)).await;
+    if !changed {
+        return (unkept, None);
+    }
+    let said = Box::pin(turned(ctx, &before, false)).await;
+    (said, Some(unopened_now(ctx)))
+}
+
+/// Each part lemonfiber holds now recorded so, and each brought to how it stands recorded, as
+/// [`followed`] says.
+pub(crate) async fn settled(ctx: &Ctx, before: &BTreeSet<String>) -> Vec<Wiring> {
+    if let (false, Some((_, _, fillers))) = (ctx.dry_run, crate::seed::run::managed(ctx)) {
+        let (mut baseline, unread) = super::super::load_baseline(ctx).starting();
+        if !unread && recorded_held(ctx, &fillers, &mut baseline).await {
+            super::super::save_baseline(ctx, &baseline);
+        }
+    }
+    Box::pin(followed(ctx, before)).await
+}
+
+/// Each part opened or closed to the household since `before` was read, each closed one it can
+/// reach all the same and each open one that runs without its port, brought to how it is
+/// recorded with the proxy, and how that came out.
 pub(crate) async fn followed(ctx: &Ctx, before: &BTreeSet<String>) -> Vec<Wiring> {
-    if ctx.dry_run {
-        return Vec::new();
-    }
+    Box::pin(turned(ctx, before, true)).await
+}
+
+/// `said` first, each part said again in `later` as that says it.
+pub(crate) fn joined(mut said: Vec<Wiring>, later: Vec<Wiring>) -> Vec<Wiring> {
+    said.retain(|one| later.iter().all(|last| last.connection != one.connection));
+    said.extend(later);
+    said
+}
+
+/// What [`followed`] does; where not `opening`, leaving each open part without its port as it
+/// is.
+async fn turned(ctx: &Ctx, before: &BTreeSet<String>, opening: bool) -> Vec<Wiring> {
     let now = unopened_now(ctx);
-    let turned: Vec<String> = now.symmetric_difference(before).cloned().collect();
-    if turned.is_empty() {
+    if ctx.dry_run || (!opening && now.is_empty()) {
         return Vec::new();
     }
-    let proxy = super::super::fronting::proxying(ctx);
+    let Some(seen) = Seen::now(ctx).await else {
+        return Vec::new();
+    };
+    let mut owed: BTreeSet<String> = now.symmetric_difference(before).cloned().collect();
+    owed.extend(seen.still_reached(ctx, &now).await);
+    if opening {
+        owed.extend(seen.unpublished(&now));
+    }
+    if owed.is_empty() {
+        return Vec::new();
+    }
+    let parts: Vec<String> = (owed.iter().map(String::as_str))
+        .chain(seen.proxy())
+        .map(str::to_owned)
+        .collect();
+    let brought = rebrought(ctx, &parts).await;
+    let routed = match Box::pin(super::super::fronting::refront(ctx)).await {
+        None => super::super::following::unasked(ctx, front::CAPABILITY, front::MAJOR)
+            .await
+            .map(|(reason, _)| State::Skipped { reason }),
+        routed => routed,
+    };
+    let shown = Box::pin(super::super::showing::reshow(ctx)).await;
+    let state = came_to(brought, routed, shown);
+    let (reached, unpublished) = match Seen::now(ctx).await {
+        Some(after) => (
+            after.still_reached(ctx, &now).await,
+            after.unpublished(&now),
+        ),
+        None => (BTreeSet::new(), BTreeSet::new()),
+    };
+    let wirings = owed.iter().map(|id| {
+        let left = if reached.contains(id) {
+            Some(STILL_REACHED)
+        } else {
+            unpublished.contains(id).then_some(UNPUBLISHED)
+        };
+        let came = match (&state, left) {
+            (State::Wired, Some(left)) => State::Failed {
+                detail: left.to_owned(),
+            },
+            _ => state.clone(),
+        };
+        Wiring::settled(turning(seen.called(id), now.contains(id)), came)
+    });
+    crate::app::engine::first::withheld::wirings(ctx, wirings.collect())
+}
+
+/// Each of `parts` that runs on another entry than the project gives it now brought up on that,
+/// the project written first.
+///
+/// # Errors
+///
+/// [`Unrestarted`], where the project could not be written or a part did not come up.
+async fn rebrought(ctx: &Ctx, parts: &[String]) -> Result<(), Unrestarted> {
+    let stopping = Action::Stop(parts.to_vec());
+    Box::pin(crate::app::engine::invocation(ctx, &[], &stopping))
+        .await
+        .map_err(|refused| Unrestarted::Refused(crate::app::engine::worded(&refused)))?;
     let mut named = Vec::new();
-    for one in turned.iter().chain(&proxy) {
+    for one in parts {
         if crate::app::project::outdated(ctx, one).await {
             named.push(one.clone());
         }
     }
-    let brought = if named.is_empty() {
-        Ok(())
-    } else {
-        Box::pin(crate::settings::restarting::brought_up(ctx, &named, &[])).await
-    };
-    let routed = Box::pin(super::super::fronting::refront(ctx)).await;
-    let shown = Box::pin(super::super::showing::reshow(ctx)).await;
-    let state = came_to(brought, routed, shown);
-    let fillers = crate::seed::run::managed(ctx).map(|(_, _, fillers)| fillers);
-    turned
-        .iter()
-        .map(|id| {
-            let name = fillers
-                .as_ref()
-                .and_then(|fillers| fillers.service(id))
-                .map_or(id.as_str(), |one| one.name.as_str());
-            Wiring::settled(turning(name, now.contains(id)), state.clone())
-        })
-        .collect()
+    if named.is_empty() {
+        return Ok(());
+    }
+    Box::pin(crate::settings::restarting::brought_up(ctx, &named, &[])).await
 }
 
 /// What opening or closing a part came to: the first of bringing it up, handing the proxy its

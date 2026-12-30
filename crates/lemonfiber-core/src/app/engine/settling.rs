@@ -308,7 +308,7 @@ pub(crate) async fn settled_into(
         Err(problem) => return Err(super::first::carried(problem, &first)),
     };
     super::recreated::answered(ctx, manifest, before, &halted).await;
-    report.first = first;
+    report.first = super::first::answered(ctx, first).await;
     report.condition = Some(condition(&settled));
     report.services = settled;
     let project =

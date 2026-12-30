@@ -186,6 +186,10 @@ impl Secrets {
     fn keep(&mut self, name: &str, value: &str, from: Source, at: u64) {
         let before = self.held.remove(name);
         let previous_shown = before.as_ref().is_some_and(|kept| kept.shown.is_some());
+        let shown = before
+            .as_ref()
+            .filter(|kept| kept.value == value && kept.shown.is_some())
+            .map(|_| Shown::Owed);
         let previous = before.map(|kept| kept.value);
         self.held.insert(
             name.to_owned(),
@@ -194,7 +198,7 @@ impl Secrets {
                 from,
                 at,
                 previous,
-                shown: None,
+                shown,
                 previous_shown,
                 refused: None,
             },
@@ -357,7 +361,7 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
 }
 
 /// The secret `name` in the store at `path` noted as `owed`; the note goes with the value, so a
-/// replacement carries none.
+/// replacement carries none, and the same value recorded again keeps it.
 ///
 /// # Errors
 ///
@@ -398,7 +402,8 @@ pub(crate) fn refused(path: &Path, name: &str, at: u64) -> Result<(), Failure> {
     })
 }
 
-/// Take the mark [`refused`] left on what is held under `name` away.
+/// Take the mark [`refused`] left on what is held under `name` away, a replacement it is owed
+/// and that was refused for it owed again.
 ///
 /// # Errors
 ///
@@ -407,6 +412,7 @@ pub(crate) fn taken(path: &Path, name: &str) -> Result<(), Failure> {
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
         if let Some(kept) = secrets.held.get_mut(name) {
             kept.refused = None;
+            kept.shown = kept.shown.map(|_| Shown::Owed);
         }
         Ok(())
     })

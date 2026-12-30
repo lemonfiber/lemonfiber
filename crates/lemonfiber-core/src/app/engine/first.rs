@@ -14,6 +14,7 @@ use super::recreated::Containers;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
+use crate::seed::run::owning;
 use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
@@ -52,18 +53,26 @@ pub(crate) async fn halting(
     before: &Containers,
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
-    let mut opened = Box::pin(crate::seed::run::owning::shut(ctx)).await;
-    let unopened = crate::seed::run::owning::unopened_now(ctx);
+    let mut opened = Box::pin(owning::shut(ctx)).await;
+    let unopened = owning::unopened_now(ctx);
     let (mut first, halted) = judged(ctx, before, addressed).await;
-    opened.extend(Box::pin(crate::seed::run::owning::followed(ctx, &unopened)).await);
-    first.opened = opened;
-    first.unowned = crate::seed::run::owning::unowned_here(
-        ctx,
-        crate::seed::run::owning::Asking::BesideTheClaimed,
-    )
-    .await;
+    opened.append(&mut first.opened);
+    first.opened = owning::joined(opened, Box::pin(owning::settled(ctx, &unopened)).await);
+    first.unowned = owning::unowned_here(ctx, owning::Asking::BesideTheClaimed).await;
     let held = withheld::held(ctx);
     (withheld::first_start(held.as_deref(), first), halted)
+}
+
+/// `first` once everything started has settled: each part that says now that nobody owns it
+/// closed to the household, each lemonfiber holds now opened to it, and how each it does not
+/// hold for certain stands then.
+pub(crate) async fn answered(ctx: &Ctx, mut first: FirstStart) -> FirstStart {
+    let closed = Box::pin(owning::shut(ctx)).await;
+    let unopened = owning::unopened_now(ctx);
+    let opened = Box::pin(owning::settled(ctx, &unopened)).await;
+    first.opened = owning::joined(owning::joined(first.opened, closed), opened);
+    first.unowned = owning::unowned_here(ctx, owning::Asking::BesideTheClaimed).await;
+    first
 }
 
 /// What [`halting`] came to, before anything is withheld from it.

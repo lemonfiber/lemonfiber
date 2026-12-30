@@ -1,5 +1,5 @@
-//! Whether a service that belongs to whoever comes to it first is closed to the household,
-//! or open to it while lemonfiber does not hold it.
+//! Whether lemonfiber holds each service that belongs to whoever comes to it first, and how one
+//! it does not hold stands.
 
 use std::sync::Arc;
 
@@ -17,7 +17,7 @@ const CHECK: &str = "config.unowned";
 const FAMILY: &str = "config.unowned.";
 
 /// The heading an operator reads this under.
-const TITLE: &str = "Who becomes the owner of what the household reaches";
+const TITLE: &str = "Who becomes the owner of what belongs to whoever comes first";
 
 /// Where the services lemonfiber does not hold for certain are read when the check runs.
 #[async_trait]
@@ -85,7 +85,7 @@ fn problem(one: &Unowned) -> Problem {
     } else {
         (
             OWNERLESS,
-            "Everybody at home can reach it, and its owner can change everything in it.",
+            "Its owner can change everything in it, and whoever reaches it can become that.",
         )
     };
     Problem::new(code, one.why.clone(), meaning, one.remedy.clone()).in_state(State::Guided)

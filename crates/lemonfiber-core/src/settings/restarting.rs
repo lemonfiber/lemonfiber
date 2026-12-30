@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use crate::app::engine::first::withheld;
 use crate::app::Ctx;
 use crate::model::{FirstStart, Unran};
 use crate::ports::docker::{Failure, Lifecycle};
@@ -104,17 +105,14 @@ pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {
 /// they could not.
 pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> {
     let brought = brought_up(ctx, services, &[]).await;
-    brought.err().map(|unrestarted| withheld(ctx, &unrestarted))
+    brought.err().map(|unrestarted| unrestarted.said())
 }
 
 /// [`restarted`], with what first starting each of `services` came to: each part claimed
 /// as soon as it is ready, before the rest is waited on, and none stopped again waited on.
 pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<String>, FirstStart) {
     let (brought, first) = brought(ctx, services, &[], true).await;
-    (
-        brought.err().map(|unrestarted| withheld(ctx, &unrestarted)),
-        first,
-    )
+    (brought.err().map(|unrestarted| unrestarted.said()), first)
 }
 
 /// `services` stopped where they run, for a change to be written while none of them can
@@ -133,7 +131,7 @@ pub(crate) async fn paused(ctx: &Ctx, services: &[String]) -> Result<(), String>
         Ok(refused) => {
             let why = refused.stderr.trim();
             let said = format!("the container engine would not stop them: {why}");
-            Err(withheld(ctx, &Unrestarted::Refused(said)))
+            Err(withheld::said(ctx, &said))
         }
         Err(why) => Err(why.to_string()),
     }
@@ -146,7 +144,7 @@ pub(crate) async fn resumed(
     services: &[String],
     paused: &[String],
 ) -> Vec<(String, String)> {
-    let unrisen: Vec<(String, String)> = match brought_up(ctx, services, paused).await {
+    match brought_up(ctx, services, paused).await {
         Ok(()) => Vec::new(),
         Err(Unrestarted::Refused(why)) => services
             .iter()
@@ -156,15 +154,7 @@ pub(crate) async fn resumed(
             .into_iter()
             .map(|one| (one.service, one.because))
             .collect(),
-    };
-    let held = crate::app::engine::first::withheld::held(ctx);
-    unrisen
-        .into_iter()
-        .map(|(service, why)| {
-            let said = crate::app::engine::first::withheld::text(held.as_deref(), &why);
-            (service, said)
-        })
-        .collect()
+    }
 }
 
 /// What is said of `service`, stopped or restarted for a change to a file it reads, that did
@@ -174,13 +164,6 @@ pub(crate) fn unrisen(service: &str, why: &str) -> String {
         "it did not come up again: {why}; {} up --service {service} starts it",
         crate::PRODUCT
     )
-}
-
-/// What `unrestarted` says, with each value the secret store holds withheld from the
-/// words the services and the engine wrote into it.
-fn withheld(ctx: &Ctx, unrestarted: &Unrestarted) -> String {
-    let held = crate::app::engine::first::withheld::held(ctx);
-    crate::app::engine::first::withheld::text(held.as_deref(), &unrestarted.said())
 }
 
 /// Why a restart did not bring its services up.
@@ -208,7 +191,7 @@ impl Unrestarted {
 
 /// `services` brought up again on the project a change wrote, and each of them the engine
 /// created again, with each of `started` just before, waited on until it is healthy and
-/// answers.
+/// answers; no value the secret store holds is left in what is said of one that did not.
 ///
 /// # Errors
 ///
@@ -245,8 +228,7 @@ async fn brought(
     if !kept.is_empty() {
         if let Err(why) = ran(ctx, kept).await {
             let first = claimed(ctx, &before, services, claiming).await.0;
-            let held = crate::app::engine::first::withheld::held(ctx);
-            let why = crate::app::engine::first::withheld::text(held.as_deref(), &why);
+            let why = withheld::said(ctx, &why);
             return (Err(Unrestarted::Refused(why)), first);
         }
         crate::app::project::behind::rejoined(ctx, services).await;
@@ -264,10 +246,14 @@ async fn brought(
         crate::app::engine::came_up_within(ctx, &manifest, &before, started, patience, &halted)
             .await;
     if unran.is_empty() {
-        (Ok(()), first)
-    } else {
-        (Err(Unrestarted::Unrisen(unran)), first)
+        return (Ok(()), first);
     }
+    let held = withheld::held(ctx);
+    let said = unran.into_iter().map(|one| Unran {
+        because: withheld::text(held.as_deref(), &one.because),
+        ..one
+    });
+    (Err(Unrestarted::Unrisen(said.collect())), first)
 }
 
 /// What first starting `services` came to, and what it stopped again, where `claiming`;

@@ -86,6 +86,11 @@ pub(crate) fn text(held: Option<&[String]>, text: &str) -> String {
     )
 }
 
+/// `words` with every value the secret store holds withheld, as [`text`] withholds them.
+pub(crate) fn said(ctx: &Ctx, words: &str) -> String {
+    text(held(ctx).as_deref(), words)
+}
+
 /// `wiring` with each of `held` withheld from every word in it: what it connects, how it
 /// turned out, and what it breaks and what to do about it; where nothing says what is held,
 /// every word but what it connects, which lemonfiber wrote, withheld whole.

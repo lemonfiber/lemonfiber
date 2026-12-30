@@ -7,7 +7,8 @@ use std::time::Duration;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::Manifest;
 
-use super::opening::{first_come, household, unopened};
+use super::opening::{first_come, unopened};
+use super::reached::Seen;
 use super::{ours, Ctx};
 use crate::model::{Ownerless, Unowned};
 use crate::plugin::Installed;
@@ -44,9 +45,9 @@ pub(crate) enum Asking {
     BesideTheClaimed,
 }
 
-/// Each part of `manifest`'s and `installed`'s that the household reaches, that belongs to
-/// whoever comes to it first and that lemonfiber does not hold for certain, as `asking` asks
-/// them: those `running` alone, where what runs is given.
+/// Each part of `manifest`'s and `installed`'s that belongs to whoever comes to it first and that
+/// lemonfiber does not hold for certain, as `asking` asks them, reached by the household or not:
+/// those `running` alone, where what runs is given.
 pub(crate) async fn unowned(
     ctx: &Ctx,
     (manifest, installed): (&Manifest, &[Installed]),
@@ -57,18 +58,20 @@ pub(crate) async fn unowned(
     let (baseline, _) = super::super::load_baseline(ctx).starting();
     let theirs = super::super::unmanaged(ctx, manifest, installed);
     let closed = unopened(&fillers, (&manifest.services, installed), &baseline);
-    let reached = household(&manifest.services, installed);
+    let reached = still_reached(ctx, (&closed, &theirs), running).await;
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let asked = first_come(&fillers)
-        .filter(|(part, _)| reached.contains(part.id.as_str()))
         .filter(|(part, _)| running.is_none_or(|running| running.contains(&part.id)))
         .filter(|(part, _)| seen.insert(&part.id))
         .map(|(part, speaker)| {
             let unmanaged = theirs.contains(&part.id);
             let recorded = ours(&baseline, &part.id, speaker.installed_at);
             let shut = closed.contains(&part.id) && !unmanaged;
+            let still = reached.contains(&part.id);
             async move {
-                let standing = if shut {
+                let standing = if shut && still {
+                    Some(Ownerless::Reachable)
+                } else if shut {
                     Some(Ownerless::Closed)
                 } else if asking == Asking::BesideTheClaimed && claimed(speaker) {
                     None
@@ -84,6 +87,31 @@ pub(crate) async fn unowned(
         .into_iter()
         .flatten()
         .collect()
+}
+
+/// Each of `closed` that is `running` and none of `theirs`, that the household may reach all the
+/// same: every one of them where that is not said in time.
+async fn still_reached(
+    ctx: &Ctx,
+    (closed, theirs): (&BTreeSet<String>, &BTreeSet<String>),
+    running: Option<&BTreeSet<String>>,
+) -> BTreeSet<String> {
+    let standing: BTreeSet<String> = closed
+        .difference(theirs)
+        .filter(|id| running.is_some_and(|running| running.contains(*id)))
+        .cloned()
+        .collect();
+    if standing.is_empty() {
+        return standing;
+    }
+    let reading = async {
+        match Seen::now(ctx).await {
+            Some(seen) => seen.still_reached(ctx, &standing).await,
+            None => BTreeSet::new(),
+        }
+    };
+    let read = tokio::time::timeout(ANSWERED_WITHIN, reading).await;
+    read.unwrap_or_else(|_| standing.clone())
 }
 
 /// [`unowned`] for the stack as it stands now: none where what is here or what runs cannot
@@ -162,6 +190,7 @@ pub(crate) async fn unsure(ctx: &Ctx) -> Vec<Wiring> {
             let state = match one.standing {
                 Ownerless::Nobodys | Ownerless::Unguarded => return None,
                 Ownerless::Refused => State::Refused { reason: one.why },
+                Ownerless::Reachable => State::Failed { detail: one.why },
                 Ownerless::Closed | Ownerless::Lost | Ownerless::Silent => {
                     State::Skipped { reason: one.why }
                 }
@@ -192,6 +221,20 @@ const fn standing(said: Said, (unmanaged, recorded): (bool, bool)) -> Option<Own
         (_, Some(false), false) => Some(Ownerless::Refused),
         (_, None, false) => Some(Ownerless::Silent),
     }
+}
+
+/// Whether the part behind `speaker` says itself, within the time it has, that nobody owns it.
+pub(super) async fn nobodys(ctx: &Ctx, speaker: &Filler) -> bool {
+    let asking = async {
+        if claimed(speaker) {
+            let asked = super::asked(ctx, speaker).await?;
+            return Some(matches!(asked.owner().await, Ok(Owner::Open)));
+        }
+        let requests = crate::app::targets::requests_as_owner(ctx, speaker).await?;
+        Some(matches!(requests.owned().await, Ok(false)))
+    };
+    let said = tokio::time::timeout(ANSWERED_WITHIN, asking).await;
+    matches!(said, Ok(Some(true)))
 }
 
 /// What the part behind `speaker` says within the time it has.

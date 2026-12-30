@@ -85,9 +85,16 @@ pub(crate) fn reread(
 
 /// Forget, in the baseline, every record of who holds each service of `installed`, where
 /// it is not a rehearsal and the baseline reads.
-pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
+///
+/// # Errors
+///
+/// Returns the store's failure where the baseline could not be written.
+pub(crate) fn forgotten(
+    ctx: &Ctx,
+    installed: &Installed,
+) -> Result<(), crate::config::store::Failure> {
     if ctx.dry_run {
-        return;
+        return Ok(());
     }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
     let held = |baseline: &Baseline, id: &str| {
@@ -100,13 +107,13 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
         .filter(|id| held(&baseline, id))
         .collect();
     if lost || services.is_empty() {
-        return;
+        return Ok(());
     }
     for id in services {
         baseline.forget(id, FIELD);
         baseline.forget(id, UNDER);
     }
-    super::super::save_baseline(ctx, &baseline);
+    super::super::written_baseline(ctx, &baseline)
 }
 
 /// Forget, in the baseline, every record that lemonfiber holds a service of `installed`

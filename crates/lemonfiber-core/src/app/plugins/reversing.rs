@@ -14,14 +14,15 @@ mod emptied;
 pub(super) use emptied::naming;
 
 /// Put an install back as [`reversing`] does, forgetting first every record that
-/// lemonfiber holds one of its services.
+/// lemonfiber holds one of its services. One that could not be forgotten speaks for this install
+/// alone, so it opens nothing of a later one.
 pub(super) async fn uninstalled(
     ctx: &Ctx,
     would: &Installed,
     stack: &Path,
     stamp: Instant,
 ) -> Reversal {
-    crate::seed::run::owning::forgotten(ctx, would);
+    let _ = crate::seed::run::owning::forgotten(ctx, would);
     reversing(ctx, would, stack, stamp).await
 }
 

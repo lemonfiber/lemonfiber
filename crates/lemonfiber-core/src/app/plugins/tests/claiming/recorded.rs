@@ -161,7 +161,7 @@ async fn a_part_first_claimed_by_an_update_that_was_put_back_is_left_with_no_rec
         unreachable!("what is installed could not be read")
     };
     for one in register.installed() {
-        crate::seed::run::owning::forgotten(&ctx, one);
+        assert!(crate::seed::run::owning::forgotten(&ctx, one).is_ok());
     }
     assert_eq!(
         recorded(&ctx),

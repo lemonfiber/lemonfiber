@@ -131,7 +131,8 @@ pub(crate) async fn remove(
         .say(&interrupting(&going.plugin, &interrupts))
         .await;
 
-    crate::seed::run::owning::forgotten(ctx, &going);
+    crate::seed::run::owning::forgotten(ctx, &going)
+        .map_err(|failure| Box::new(failure.problem()))?;
 
     // Off the machine before the files that describe it go back.
     let stayed = !taken_off(ctx, &going).await;

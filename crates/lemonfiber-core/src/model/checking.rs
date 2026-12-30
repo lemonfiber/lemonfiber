@@ -190,8 +190,8 @@ pub struct StatusReport {
     /// Beside the services, as what was filtered is: one that is not there is listed
     /// here and nowhere else, because it is waiting rather than failing to start.
     pub waiting: Vec<crate::model::Waiting>,
-    /// Each running service the household reaches that belongs to whoever comes to it first
-    /// and that lemonfiber does not hold for certain, with how it stands.
+    /// Each running service that belongs to whoever comes to it first and that lemonfiber does
+    /// not hold for certain, reached by the household or not, with how it stands.
     pub unowned: Vec<crate::model::Unowned>,
     /// Each mark a proof owed a service that did not hold left on it, those left running
     /// first: whether the service was stopped again or left running and why, with each

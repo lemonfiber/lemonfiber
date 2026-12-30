@@ -25,7 +25,7 @@ async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {
         &super::part(Owner::Theirs, Owner::Ours),
     )
     .await;
-    crate::seed::run::owning::forgotten(&rehearsing, &installed);
+    assert!(crate::seed::run::owning::forgotten(&rehearsing, &installed).is_ok());
     crate::seed::run::owning::carried_back(&rehearsing, (&installed, &installed), &[]);
     assert!(crate::seed::run::owning::unvouched(&rehearsing, &installed).is_ok());
     let mut would = installed.clone();
@@ -39,6 +39,6 @@ async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {
         baseline.expected(SERVICE, crate::seed::run::owning::UNDER),
         None
     );
-    crate::seed::run::owning::forgotten(&ctx, &installed);
+    assert!(crate::seed::run::owning::forgotten(&ctx, &installed).is_ok());
     assert_eq!(recorded(), None, "the part is one of the plugin's services");
 }
