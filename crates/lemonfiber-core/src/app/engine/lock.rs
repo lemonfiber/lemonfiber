@@ -58,18 +58,21 @@
 //! is in flight would make the safe command the awkward one.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
+
+use tokio::runtime::Handle;
 
 use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
 use crate::ports::process::{Stopped, Survivor};
-use crate::ports::{FileSystem, Narrator, Runner};
 
 pub(crate) mod left;
+mod owed;
 mod said;
-use said::{abandoned, beside, counted, meanwhile, refusal, unnamed};
+use owed::{ending, Held};
+use said::{abandoned, beside, counted, meanwhile, refusal};
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";
@@ -127,82 +130,25 @@ impl Claim {
         working
     }
 
-    /// Give back every claim whose operation was ended with what was to give it back, as
-    /// this process ends.
+    /// Have every claim let go of on `runtime` be owed from now on, since that runtime ends
+    /// and cuts off whatever would give one back there.
+    pub fn owed_on(runtime: &Handle) {
+        owed::ends(runtime);
+    }
+
+    /// Give back every claim that is owed, as this process ends.
     pub async fn all_given_back() {
-        let owed = std::mem::take(&mut *OWED.lock().unwrap_or_else(PoisonError::into_inner));
-        for held in owed {
-            held.given_back().await;
-        }
-    }
-}
-
-/// The claim file, and the filesystem it is removed through.
-#[derive(Clone)]
-struct Held {
-    path: PathBuf,
-    /// What this operation wrote, so a claim another took by force is not removed with it.
-    written: String,
-    filesystem: Arc<dyn FileSystem>,
-    /// Asked which of what this operation stopped still runs.
-    runner: Arc<dyn Runner>,
-    /// What may still run of what this operation stopped.
-    stopped: Stopped,
-    /// Told what is left where the claim cannot be made to name it.
-    narrator: Arc<dyn Narrator>,
-    /// Whether nothing is left to do about it.
-    given: bool,
-}
-
-/// Every claim an operation let go of that nothing gave back, since what was to do that was
-/// ended first.
-static OWED: Mutex<Vec<Held>> = Mutex::new(Vec::new());
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        if !self.given {
-            OWED.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(self.clone());
-        }
-    }
-}
-
-impl Held {
-    /// Remove the claim, where it is still the one this operation wrote. One cut short after
-    /// it was written, as by a disk that filled up, still is. Where something of what was
-    /// stopped may still run, the claim stays and names it.
-    async fn given_back(mut self) {
-        self.let_go().await;
-        self.given = true;
-    }
-
-    /// Remove the claim, or have it name what may still run.
-    async fn let_go(&self) {
-        let standing = self.filesystem.read(&self.path).await;
-        if !standing.is_some_and(|standing| self.written.starts_with(&standing)) {
-            return;
-        }
-        let left = self.runner.standing(&self.stopped.left()).await;
-        if left.is_empty() {
-            self.filesystem.remove(&self.path).await;
-            return;
-        }
-        let naming = left::naming(&self.written, &left);
-        self.filesystem.write(&self.path, &naming).await;
-        let named = self.filesystem.read(&self.path).await;
-        if named.as_deref() != Some(naming.as_str()) {
-            self.narrator.say(&unnamed(&self.path, &left)).await;
-        }
+        owed::all_given_back().await;
     }
 }
 
 impl Drop for Claim {
     /// Dropping cannot wait, so the removal is handed to the runtime the work was
-    /// running on. Outside a runtime there is nothing to hand it to, and the claim is owed
-    /// until [`Claim::all_given_back`] is asked for.
+    /// running on. Outside a runtime, and on one that is ending, there is nothing to hand it
+    /// to, and the claim is owed until [`Claim::all_given_back`] is asked for.
     fn drop(&mut self) {
-        if let (Some(held), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
+        let runtime = Handle::try_current().ok().filter(|_| !ending());
+        if let (Some(held), Some(runtime)) = (self.0.take(), runtime) {
             runtime.spawn(async move { held.given_back().await });
         }
     }

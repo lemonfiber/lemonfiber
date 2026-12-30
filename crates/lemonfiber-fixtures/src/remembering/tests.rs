@@ -40,3 +40,13 @@ async fn a_full_disk_keeps_what_it_held_and_nothing_written_after() {
     disk.write(at, "theirs").await;
     assert_eq!(disk.read(at).await.as_deref(), Some("ours"));
 }
+
+#[tokio::test]
+async fn a_read_that_is_cut_off_answers_nothing_once() {
+    let disk = Remembering::default();
+    let at = Path::new("/stack/claim");
+    disk.write(at, "ours").await;
+    disk.cut_off();
+    assert_eq!(disk.read(at).await, None);
+    assert_eq!(disk.read(at).await.as_deref(), Some("ours"));
+}

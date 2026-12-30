@@ -9,8 +9,9 @@ use std::io::IsTerminal as _;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use lemonfiber_core::app::Claim;
 use lemonfiber_platform::ending::{Ending, Listening};
-use tokio::runtime::Builder;
+use tokio::runtime::{Builder, Handle};
 use tokio::sync::oneshot::{channel, Sender};
 
 /// How long what a run was doing is given to be stopped once it was told to end.
@@ -37,12 +38,13 @@ pub(crate) fn unless_told(work: impl Future<Output = ExitCode>) -> ExitCode {
             Ok(ending) = told => Err(ending),
         }
     });
+    Claim::owed_on(runtime.handle());
     match ended {
         Ok(_) => drop(runtime),
         Err(_) => runtime.shutdown_timeout(LET_GO),
     }
     if let Ok(closing) = Builder::new_current_thread().enable_all().build() {
-        closing.block_on(lemonfiber_core::app::Claim::all_given_back());
+        closing.block_on(Claim::all_given_back());
     }
     ended.unwrap_or_else(|ending: Ending| {
         ending.take();
@@ -57,6 +59,7 @@ async fn heard(mut listening: Listening, tell: Sender<Ending>) {
     if crate::keyboard::waiting() {
         at_once(ending);
     }
+    Claim::owed_on(&Handle::current());
     let _ = tell.send(ending);
     at_once(listening.told().await);
 }

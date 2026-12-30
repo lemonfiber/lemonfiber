@@ -198,3 +198,32 @@ async fn a_claim_nothing_gave_back_is_given_back_as_this_process_ends() {
 
     assert!(files.read(&lock).await.is_none());
 }
+
+#[tokio::test]
+async fn a_claim_let_go_of_on_a_runtime_that_ends_is_owed_even_where_it_was_being_given_back() {
+    let (ctx, _runner) = machine(&[]);
+    let files = Arc::new(Remembering::default());
+    let ctx = ctx.with_filesystem(Arc::clone(&files) as Arc<_>);
+    let lock = PathBuf::from("/config/lifecycle.lock");
+    Claim::owed_on(&tokio::runtime::Handle::current());
+
+    let dropped = claimed(&ctx, "up").await;
+    assert!(dropped.is_ok());
+    drop(dropped);
+    for _ in 0..10 {
+        tokio::task::yield_now().await;
+    }
+    assert!(files.at(&lock).is_some(), "nothing here gives it back");
+    Claim::all_given_back().await;
+    assert!(files.at(&lock).is_none());
+
+    let cut_off = claimed(&ctx, "up").await;
+    assert!(cut_off.is_ok());
+    if let Ok(claim) = cut_off {
+        files.cut_off();
+        released(claim).await;
+    }
+    assert!(files.at(&lock).is_some(), "the read was cut off");
+    Claim::all_given_back().await;
+    assert!(files.at(&lock).is_none());
+}
