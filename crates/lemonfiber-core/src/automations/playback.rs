@@ -34,7 +34,7 @@ pub(crate) use watched::{hidden, watched};
 const AGAINST: &str = "the play recorded last";
 
 /// The operation a media server answers what is played on it from.
-const SESSIONS: Needed = Needed {
+pub(super) const SESSIONS: Needed = Needed {
     capability: serve::CAPABILITY,
     major: serve::MAJOR,
     operation: "sessions",

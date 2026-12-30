@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a reset came to at one place somebody was signed in.",
+  "type": "object",
+  "properties": {
+    "how": {
+      "description": "Whether they are signed out there.",
+      "$ref": "SignedOutHow.json"
+    },
+    "place": {
+      "description": "Where.",
+      "$ref": "SignedOutOf.json"
+    },
+    "said": {
+      "description": "The same in words every surface can show.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "place",
+    "how",
+    "said"
+  ]
+}
