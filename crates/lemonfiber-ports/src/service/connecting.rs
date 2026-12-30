@@ -128,6 +128,9 @@ pub struct FolderSeen {
     pub seen: bool,
     /// The name of each library reading that folder, or one it is in.
     pub read_by: Vec<String>,
+    /// Whether the server does not say which system it runs on, so the path of each library was
+    /// compared as it is written, capital letters and slashes too.
+    pub exactly: bool,
 }
 
 /// Connecting to a media server lemonfiber does not run.

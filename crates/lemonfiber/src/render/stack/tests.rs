@@ -711,6 +711,7 @@ fn a_server_the_operator_runs_is_shown_as_theirs_with_where_it_is_and_whether_it
                 there: "/media/movies".to_owned(),
                 seen: lemonfiber_core::model::FolderSight::Seen,
                 libraries: vec!["Films".to_owned()],
+                compared_exactly: true,
             }],
         }),
         ..service("media", State::Running, None)

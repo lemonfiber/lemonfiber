@@ -120,12 +120,25 @@ fn made(making: &ConnectionMaking) -> String {
     }
 }
 
+/// What is added where no library was told to read a folder and paths were compared `exactly`.
+const fn as_written(exactly: bool) -> &'static str {
+    if exactly {
+        ". Your server doesn't say which system it runs on, so paths were compared exactly: capital \
+         letters and slashes count"
+    } else {
+        ""
+    }
+}
+
 /// Whether the server sees `folder`, and what to do where it does not.
 pub(super) fn folder(folder: &ConnectionFolder) -> String {
     let path = &folder.path;
     match folder.seen {
         FolderSight::Seen if folder.libraries.is_empty() => {
-            format!("{path}: your server sees it, and no library there reads it")
+            format!(
+                "{path}: your server sees it, and no library there reads it{}",
+                as_written(folder.compared_exactly)
+            )
         }
         FolderSight::Seen => format!(
             "{path}: your server sees it, read by {}",

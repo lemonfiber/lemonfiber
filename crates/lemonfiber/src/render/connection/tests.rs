@@ -155,6 +155,7 @@ fn each_folder_says_which_of_the_four_it_is() {
         there: "/media/movies".to_owned(),
         seen,
         libraries: libraries.iter().map(|name| (*name).to_owned()).collect(),
+        compared_exactly: true,
     };
     for (one, part, unseen) in [
         (
@@ -162,7 +163,7 @@ fn each_folder_says_which_of_the_four_it_is() {
             "read by Films",
             false,
         ),
-        (folder(FolderSight::Seen, &[]), "no library there", false),
+        (folder(FolderSight::Seen, &[]), "compared exactly", false),
         (
             folder(FolderSight::NotSeen, &[]),
             "at /media/movies. If it knows",
@@ -178,6 +179,11 @@ fn each_folder_says_which_of_the_four_it_is() {
         assert!(said.contains(part), "{said}");
         assert_eq!(said.contains("does not see"), unseen, "{said}");
     }
+}
+
+#[test]
+fn nothing_is_said_of_exact_paths_where_the_server_says_its_system() {
+    assert_eq!(super::as_written(false), "");
 }
 
 fn leaving() -> ConnectionLeaving {

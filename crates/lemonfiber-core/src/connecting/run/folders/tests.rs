@@ -50,6 +50,7 @@ fn seen(seen: bool, read_by: &[&str]) -> Answer {
     answered(&FolderSeen {
         seen,
         read_by: read_by.iter().map(|name| (*name).to_owned()).collect(),
+        exactly: true,
     })
 }
 
@@ -88,12 +89,15 @@ async fn a_folder_is_asked_about_at_its_own_path_by_a_file_that_is_in_it() {
             there: path,
             seen: FolderSight::Seen,
             libraries: vec!["Films".to_owned(), r"Mo\e2\80\aevies".to_owned()],
+            compared_exactly: true,
         })
     );
     assert!(read
         .iter()
         .filter(|one| Some(*one) != movies)
-        .all(|one| one.seen == FolderSight::Empty && one.libraries.is_empty()));
+        .all(|one| one.seen == FolderSight::Empty
+            && one.libraries.is_empty()
+            && !one.compared_exactly));
     assert!(read.len() > 1);
     let bodies: Vec<String> = asked(&http, "sees")
         .into_iter()
@@ -141,6 +145,32 @@ async fn the_path_it_is_known_under_is_recorded_asked_about_and_taken_back() {
     let undone = Box::pin(crate::app::putting_back::undo(&ctx, run)).await;
     assert!(undone.is_ok());
     assert_eq!(media_folder_there(&ctx), None);
+}
+
+/// What the server is asked is written as its own computer writes a path, whatever this one
+/// writes.
+#[tokio::test(start_paused = true)]
+async fn a_server_on_another_system_is_asked_as_that_system_writes_a_path() {
+    for (nth, known, movies) in [
+        (0, r"D:\Media", r"D:\Media\movies"),
+        (1, "/library", "/library/movies"),
+    ] {
+        let (ctx, http, media) = connected(&format!("folders-system-{nth}"), seen(true, &[])).await;
+        film(&media, "movies");
+
+        let said = folders(&ctx, &Owning::Folder(known.to_owned())).await;
+
+        assert_eq!(
+            named(&said, "movies").map(|one| one.there.as_str()),
+            Some(movies)
+        );
+        let written = serde_json::json!(movies).to_string();
+        assert!(asked(&http, "sees")
+            .into_iter()
+            .filter_map(|one| one.body)
+            .all(|body| body.contains(&written)));
+        assert_eq!(asked(&http, "sees").len(), 1);
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -230,6 +260,7 @@ fn what_cannot_be_told_never_reads_as_not_seen() {
     let answer = |seen| FolderSeen {
         seen,
         read_by: Vec::new(),
+        exactly: true,
     };
     let film = Held::File(FILM.to_owned());
     for (holds, answered, sees) in [

@@ -32,6 +32,7 @@ pub(in super::super) fn a_connection() -> lemonfiber_core::model::ConnectionRepo
             there: "/media/movies".to_owned(),
             seen: lemonfiber_core::model::FolderSight::Seen,
             libraries: vec!["Films".to_owned()],
+            compared_exactly: true,
         }],
         replaces: Some("Media server".to_owned()),
         guessing: Some(lemonfiber_core::ports::service::Guessing::LocksNone),

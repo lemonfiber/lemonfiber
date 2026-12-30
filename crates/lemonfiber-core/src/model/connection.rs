@@ -124,6 +124,9 @@ pub struct ConnectionFolder {
     pub seen: FolderSight,
     /// The name of each library there reading it, where that server answered.
     pub libraries: Vec<String>,
+    /// Whether that server does not say which system it runs on, so its libraries were told by
+    /// their paths as they are written, capital letters and slashes too.
+    pub compared_exactly: bool,
 }
 
 /// What connecting the operator's own media server came to.

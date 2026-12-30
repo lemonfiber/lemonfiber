@@ -9,6 +9,7 @@ fn folder(seen: FolderSight, libraries: &[&str]) -> ConnectionFolder {
         there: "/media/movies".to_owned(),
         seen,
         libraries: libraries.iter().map(|name| (*name).to_owned()).collect(),
+        compared_exactly: true,
     }
 }
 
@@ -54,9 +55,15 @@ async fn each_of_the_four_is_told_apart_and_only_one_reads_as_not_seen() {
             Verdict::Unverified { reason: silent, .. },
         ] if read.contains("by Films")
             && unread.contains("no library")
+            && unread.contains("compared exactly")
             && problem.code == FOLDER_NOT_SEEN
             && problem.meaning.contains("/media/movies")
             && empty.contains("holds no file yet")
             && silent.contains("was not asked")
     ));
+}
+
+#[test]
+fn nothing_is_said_of_exact_paths_where_the_server_says_its_system() {
+    assert_eq!(super::as_written(false), "");
 }

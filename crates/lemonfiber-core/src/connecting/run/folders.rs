@@ -102,6 +102,7 @@ async fn asked(ctx: &Ctx, connected: &Connected, known: Option<&str>) -> Vec<Con
             path,
             there,
             seen: sight(&holds, answer.as_ref()),
+            compared_exactly: answer.as_ref().is_some_and(|answer| answer.exactly),
             libraries: answer.map_or_else(Vec::new, |answer| {
                 answer
                     .read_by
