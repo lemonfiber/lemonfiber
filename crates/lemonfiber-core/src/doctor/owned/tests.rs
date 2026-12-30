@@ -34,7 +34,8 @@ async fn verdicts(parts: Vec<Asked>) -> Vec<Verdict> {
                         name: format!("Part {at}"),
                         secrets: vec!["CLAIMER_PASSWORD".to_owned()],
                         accounts: None,
-                        opts: false,
+                        opts: Some(false),
+                        updating: String::new(),
                     },
                     match answer {
                         Asked::Holding(owner) => Some(owning::Part::answering(Some(owner))),
@@ -104,7 +105,8 @@ async fn theirs(accounts: Option<Accounts>) -> Option<Problem> {
         name: "Part".to_owned(),
         secrets: Vec::new(),
         accounts,
-        opts: false,
+        opts: Some(false),
+        updating: String::new(),
     };
     let owner = Arc::new(owning::Part::answering(Some(Owner::Theirs))) as Arc<dyn Ownership>;
     OwnedCheck::new(vec![(part, Some(owner))])
@@ -202,7 +204,8 @@ async fn a_part_answering_with_no_answer_while_it_starts_is_unverified_never_any
             name: "Part 0".to_owned(),
             secrets: Vec::new(),
             accounts: None,
-            opts: false,
+            opts: Some(false),
+            updating: String::new(),
         },
         Some(Arc::new(owning::Part::garbled("502 Bad Gateway")) as Arc<dyn Ownership>),
     )])
@@ -228,7 +231,8 @@ async fn opting(part: owning::Part) -> Vec<(String, Verdict)> {
             name: "Plex".to_owned(),
             secrets: Vec::new(),
             accounts: None,
-            opts: true,
+            opts: Some(true),
+            updating: String::new(),
         },
         Some(Arc::new(part) as Arc<dyn Ownership>),
     )])
@@ -297,7 +301,8 @@ async fn only_a_part_lemonfiber_holds_at_a_minor_declaring_it_is_asked_to_opt_ou
             name: "Plex".to_owned(),
             secrets: Vec::new(),
             accounts: None,
-            opts: false,
+            opts: Some(false),
+            updating: String::new(),
         },
         Some(Arc::clone(&part) as Arc<dyn Ownership>),
     )])
@@ -321,4 +326,30 @@ async fn a_part_keeping_no_opt_out_says_so_and_one_not_answering_is_unverified()
             if reason.contains("could not be asked to opt its account out")),
         "{found:?}"
     );
+}
+
+#[tokio::test]
+async fn what_a_part_shares_is_not_known_where_its_plugin_states_nothing() {
+    let part = Arc::new(owning::Part::answering(Some(Owner::Ours)).unheld(vec![unheld("x")]));
+    let found = OwnedCheck::new(vec![(
+        Part {
+            id: "plex".to_owned(),
+            name: "Plex".to_owned(),
+            secrets: Vec::new(),
+            accounts: None,
+            opts: None,
+            updating: "lemonfiber plugin update plex".to_owned(),
+        },
+        Some(Arc::clone(&part) as Arc<dyn Ownership>),
+    )])
+    .run()
+    .await;
+
+    assert!(
+        matches!(found.get(1).map(|one| (one.check.as_str(), &one.verdict)),
+            Some(("config.claimed.sharing.plex", Verdict::Unverified { remedy, .. }))
+                if remedy.detail.as_deref() == Some("lemonfiber plugin update plex")),
+        "{found:?}"
+    );
+    assert_eq!(part.opt_outs(), 0);
 }

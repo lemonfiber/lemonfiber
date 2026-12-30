@@ -273,6 +273,28 @@ fn speaks_passwords(
     })
 }
 
+/// Whether the media server's adapter gives an account it holds a new password.
+///
+/// # Errors
+///
+/// Where its plugin states that it does not, or states nothing, naming the service.
+fn resets(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<(), Box<crate::error::Problem>> {
+    let fillers = super::targets::fillers_here(ctx, manifest);
+    match fillers.filling(source::CAPABILITY) {
+        Some((filler, _)) if !filler.offers(&source::reset::OPERATION) => {
+            Err(Box::new(if filler.may_gain(&source::reset::OPERATION) {
+                declining::before_links(filler)
+            } else {
+                refusals::resets_nobody(&filler.name)
+            }))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Refuse an invitation, before anything is made, where the media server chosen signs the
 /// household in itself.
 async fn refused_where_it_signs_in_itself(ctx: &Ctx) -> Result<(), Box<crate::error::Problem>> {

@@ -50,6 +50,40 @@ pub struct Adapted {
     pub port: u16,
 }
 
+/// `placed` stating that it offers every operation of each contract it speaks up to the minor it
+/// declares, where its own manifest states nothing.
+pub fn stating(placed: &mut lemonfiber_core::plugin::Placed) {
+    if !placed.offers.is_empty() {
+        return;
+    }
+    for held in lemonfiber_contract::capabilities::all() {
+        let declared = lemonfiber_contract::declared_minor(&placed.speaks, held.name, held.major);
+        let Some(minor) = declared else {
+            continue;
+        };
+        let operations = held
+            .operations
+            .iter()
+            .filter(|operation| operation.since <= minor)
+            .map(|operation| operation.name.to_owned())
+            .collect();
+        placed.offers.insert(
+            lemonfiber_contract::spoken(held.name, held.major),
+            lemonfiber_contract::Offered {
+                operations,
+                ..lemonfiber_contract::Offered::default()
+            },
+        );
+    }
+}
+
+/// `placed` speaking `speaks`, and stating every operation of it as [`stating`] does.
+pub fn restated(placed: &mut lemonfiber_core::plugin::Placed, speaks: Vec<String>) {
+    placed.speaks = speaks;
+    placed.offers.clear();
+    stating(placed);
+}
+
 impl Adapted {
     /// The plugin as the bundle pins it, recorded as installed from its embedded tree, each
     /// contract in [`AT_LEAST`] declared at no less than the minor named there.
@@ -71,6 +105,9 @@ impl Adapted {
                     placed.speaks.push(format!("{capability}@{major}.{minor}"));
                 }
             }
+        }
+        for placed in &mut installed.services {
+            stating(placed);
         }
         Some(installed)
     }

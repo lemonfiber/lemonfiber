@@ -11,7 +11,6 @@
 use lemonfiber_contract::capabilities::indexer::{search, SOURCE_TAG};
 
 use super::{field, Ctx, SOURCE_KEY};
-use crate::app::needing::Needed;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{Failure, IndexerRemoval, IndexerRemoved, RemovesIndexers as _};
@@ -20,11 +19,7 @@ use crate::wiring::{Filler, Fillers};
 
 /// Taking an indexer back out, which the indexer search's contract gained after its first
 /// minor.
-const REMOVING: Needed = Needed {
-    capability: search::CAPABILITY,
-    major: search::MAJOR,
-    operation: "remove_indexer",
-};
+const REMOVING: lemonfiber_contract::Named = search::remove_indexer::OPERATION;
 
 /// Ask `indexer` to take back out each indexer the core registered there and does not
 /// name among `offered`, each reported on its own.
@@ -43,11 +38,12 @@ pub(super) async fn taken_back(
         return Vec::new();
     }
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
-    if !REMOVING.reached_at(searching.declares(REMOVING.capability, REMOVING.major)) {
-        let why = format!("it does not declare {}", REMOVING.named());
+    if !searching.offers(&REMOVING) {
+        let why = searching.unoffered(&REMOVING);
+        let updates = searching.may_gain(&REMOVING);
         return gone
             .iter()
-            .map(|name| still_held(name, &indexer.name, (&why, true)))
+            .map(|name| still_held(name, &indexer.name, (&why, updates)))
             .collect();
     }
     let Spoken::Over(asked) = spoken(ctx, searching, search::CAPABILITY, search::MAJOR).await

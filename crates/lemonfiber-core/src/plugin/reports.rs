@@ -406,6 +406,49 @@ impl Nonconforming {
     }
 }
 
+/// A plugin installed here that does not state what it offers of a contract it speaks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginUnstated")]
+pub struct Unstated {
+    /// The plugin.
+    pub plugin: String,
+}
+
+impl Unstated {
+    /// Each of `installed` that speaks a contract and does not state what it offers of any.
+    #[must_use]
+    pub fn among(installed: &[super::Installed]) -> Vec<Self> {
+        installed
+            .iter()
+            .filter(|one| {
+                one.services
+                    .iter()
+                    .any(|placed| !placed.speaks.is_empty() && placed.offers.is_empty())
+            })
+            .map(|one| Self {
+                plugin: one.plugin.clone(),
+            })
+            .collect()
+    }
+
+    /// That the plugin offers nothing until it is updated, and the command that updates it.
+    #[must_use]
+    pub fn said(&self) -> String {
+        format!(
+            "{} does not say what it offers, so what needs an answer to that is left out until {} \
+             has updated it.",
+            self.plugin,
+            update_command(&self.plugin)
+        )
+    }
+}
+
+/// The command that updates `plugin`.
+#[must_use]
+pub fn update_command(plugin: &str) -> String {
+    format!("lemonfiber plugin update {plugin}")
+}
+
 /// The command that proves `plugin` again.
 #[must_use]
 pub fn prove_command(plugin: &str) -> String {

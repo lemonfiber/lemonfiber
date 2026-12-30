@@ -1,7 +1,7 @@
 use super::{declared, served_at, Standing};
 use crate::admission::Caller;
 use crate::read::published::{Ruled, BESIDE};
-use lemonfiber_core::app::needing::{Needed, NEEDED};
+use lemonfiber_core::app::needing::NEEDED;
 use lemonfiber_core::app::standing::{StackStanding, Unready, Unserved};
 use lemonfiber_core::config::{Settings, REACH_REGISTRY_KEY};
 use lemonfiber_core::keys::Scope;
@@ -34,7 +34,7 @@ fn every_caller() -> [Caller; 6] {
 fn reaching(refused: Option<&'static str>) -> StackStanding {
     StackStanding {
         switched_off: refused.map(str::to_owned).into_iter().collect(),
-        reaches: NEEDED.iter().map(Needed::named).collect(),
+        reaches: NEEDED.iter().map(ToString::to_string).collect(),
         ..StackStanding::default()
     }
 }

@@ -201,6 +201,9 @@ pub struct StatusReport {
     /// until a proof it passes clears it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nonconforming: Vec<crate::plugin::Nonconforming>,
+    /// Each plugin that does not state what it offers, which offers nothing until it is updated.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unstated: Vec<crate::plugin::Unstated>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

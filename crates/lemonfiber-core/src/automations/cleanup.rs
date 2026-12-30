@@ -30,11 +30,7 @@ const AUTOMATION: &str = "library cleanup";
 
 /// What cleanup needs filled to run.
 fn runs_on() -> String {
-    format!(
-        "{} at minor {} and library.curate for video",
-        SESSIONS.capability,
-        SESSIONS.since().unwrap_or_default()
-    )
+    format!("{SESSIONS} offered and library.curate for video")
 }
 
 /// What a cleanup command asks for.

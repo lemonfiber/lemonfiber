@@ -119,6 +119,20 @@ impl Home {
                     spoken.clone_into(one);
                 }
             }
+            let speaks = placed.speaks.clone();
+            lemonfiber_testing::adapted::restated(placed, speaks);
+        }
+        plugin.moved_in_as(&self.ctx, installed);
+        self
+    }
+
+    /// The same house, `plugin` stating nothing of what it offers, whatever it declares.
+    pub fn stating_nothing(self, plugin: Adapted) -> Self {
+        let Some(mut installed) = plugin.installed() else {
+            unreachable!("the bundle pins {}", plugin.plugin)
+        };
+        for placed in &mut installed.services {
+            placed.offers.clear();
         }
         plugin.moved_in_as(&self.ctx, installed);
         self

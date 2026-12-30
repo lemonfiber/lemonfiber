@@ -230,13 +230,13 @@ pub(crate) fn served_at(action: &str) -> String {
     ACTION.replace("{action}", action)
 }
 
-/// Whether the service asked for the operation `command` asks that its contract gained
-/// after its first minor declares a minor reaching it, as `standing` says; a command
-/// asking no such operation always does.
+/// Whether the service asked for the operation `command` asks that its contract gained after
+/// its first minor offers it, as `standing` says; a command asking no such operation is always
+/// reached.
 fn reaches(standing: &StackStanding, command: &Command) -> bool {
     command
         .needed_operation()
-        .is_none_or(|needed| standing.reaches.contains(&needed.named()))
+        .is_none_or(|needed| standing.reaches.contains(&needed.to_string()))
 }
 
 /// What one request comes to for `caller`: what [`may`] answers for its command at the

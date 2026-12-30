@@ -14,7 +14,10 @@ fn declaring(tag: &str, speaks: &[&str]) -> Vec<String> {
         &["identity.source", "media.serve"],
         Some(8080),
     );
-    placed.speaks = speaks.iter().map(|one| (*one).to_owned()).collect();
+    crate::test_support::adapted::restated(
+        &mut placed,
+        speaks.iter().map(|one| (*one).to_owned()).collect(),
+    );
     let installed = [an_installed("plex", vec![placed])];
     let chosen = Chosen::read(Some("identity.source=plex-adapter"));
     let fillers = crate::test_support::stack()
@@ -59,8 +62,8 @@ fn letting_a_device_in_asks_the_media_servers_approve_code_at_the_minor_it_arriv
     let needed = approving.needed_operation();
 
     assert_eq!(
-        needed.map(|one| (one.named(), one.since())),
-        Some(("media.serve@1/approve_code".to_owned(), Some(9)))
+        needed.map(|one| (one.to_string(), one.since)),
+        Some(("media.serve@1/approve_code".to_owned(), 9))
     );
     assert_eq!(Command::Seed.needed_operation(), None);
 }
@@ -68,10 +71,26 @@ fn letting_a_device_in_asks_the_media_servers_approve_code_at_the_minor_it_arriv
 #[test]
 fn every_operation_named_is_one_its_contract_gained_after_its_first_minor() {
     for needed in NEEDED {
-        assert!(
-            needed.since().is_some_and(|since| since > 0),
-            "{}",
-            needed.named()
-        );
+        assert!(needed.since > 0, "{needed}");
     }
+}
+
+#[test]
+fn a_media_server_that_states_nothing_reaches_nothing_whatever_minor_it_declares() {
+    let project = Scratch::new("needing-unstated");
+    let mut placed = a_placed(
+        "plex-adapter",
+        &["identity.source", "media.serve"],
+        Some(8080),
+    );
+    placed.speaks = vec!["identity.source@1".to_owned(), "media.serve@1.9".to_owned()];
+    let installed = [an_installed("plex", vec![placed])];
+    let chosen = Chosen::read(Some("identity.source=plex-adapter"));
+    let fillers = crate::test_support::stack()
+        .manifest()
+        .map(|manifest| Fillers::of(&manifest, &installed, &chosen, Some(&project)))
+        .unwrap_or_default();
+
+    assert!(fillers.filling("identity.source").is_some());
+    assert_eq!(reached_by(&fillers), Vec::<String>::new());
 }

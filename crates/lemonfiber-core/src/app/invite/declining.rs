@@ -321,7 +321,6 @@ fn unanswerable() -> Problem {
 /// Said where the plugin that brought `filler` is from before personal links.
 pub(super) fn before_links(filler: &crate::wiring::Filler) -> Problem {
     let name = &filler.name;
-    let plugin = filler.brought_by().unwrap_or(&filler.id);
     Problem::new(
         codes::invite::BEFORE_LINKS,
         format!(
@@ -330,7 +329,7 @@ pub(super) fn before_links(filler: &crate::wiring::Filler) -> Problem {
         "An invited account starts with a password nobody is told, and this version of the \
          plugin cannot give or carry one",
         Remedy::new(format!("Update {name}'s plugin, then run this again"))
-            .with_detail(format!("lemonfiber plugin update {plugin}")),
+            .with_detail(filler.updating()),
     )
 }
 

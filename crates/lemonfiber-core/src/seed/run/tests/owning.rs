@@ -611,7 +611,7 @@ const OPT_OUT: &str = "/lemonfiber/owner.claim/v1/opt_out";
 fn claimer_at(minor: u32) -> crate::plugin::Installed {
     let mut installed = claimer();
     for placed in &mut installed.services {
-        placed.speaks = vec![format!("owner.claim@1.{minor}")];
+        crate::test_support::adapted::restated(placed, vec![format!("owner.claim@1.{minor}")]);
     }
     installed
 }

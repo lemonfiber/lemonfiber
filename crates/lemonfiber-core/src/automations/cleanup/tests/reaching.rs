@@ -87,7 +87,7 @@ fn declaring(ctx: &Ctx) {
         let mut one = one.clone();
         for placed in &mut one.services {
             let (capability, minor) = if placed.service == media::ADAPTER {
-                (serve::CAPABILITY, SESSIONS.since().unwrap_or_default())
+                (serve::CAPABILITY, SESSIONS.since)
             } else if [curators::FILM.adapter, curators::TELEVISION.adapter]
                 .contains(&placed.service.as_str())
             {
@@ -99,6 +99,8 @@ fn declaring(ctx: &Ctx) {
                 .speaks
                 .retain(|spoken| !spoken.starts_with(capability));
             placed.speaks.push(format!("{capability}@1.{minor}"));
+            let speaks = placed.speaks.clone();
+            crate::test_support::adapted::restated(placed, speaks);
         }
         let _ = rewritten.record(one);
     }

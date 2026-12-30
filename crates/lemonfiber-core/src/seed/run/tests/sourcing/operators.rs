@@ -228,7 +228,7 @@ async fn an_indexer_is_not_handed_to_a_search_below_the_minor_that_adds_indexers
 
     assert!(
         matches!(yours(&wirings).map(|one| &one.state), Some(State::Unmatched { reason })
-            if reason.contains("does not declare indexer.search@1/add_indexer")
+            if reason.contains("does not offer indexer.search@1/add_indexer")
                 && reason.contains("your indexer indexer.example")),
         "{wirings:?}"
     );
@@ -302,7 +302,7 @@ async fn an_indexer_lemonfiber_may_not_reach_is_not_asked_its_categories() {
 fn third_party(project: &std::path::Path, granted: bool) -> crate::wiring::Fillers {
     let mut search = contracted(SEARCHING, SEARCH, "indexer.search");
     for placed in &mut search.services {
-        placed.speaks = vec!["indexer.search@1.5".to_owned()];
+        crate::test_support::adapted::restated(placed, vec!["indexer.search@1.5".to_owned()]);
     }
     if granted {
         search.granted = vec![crate::plugin::Grant {

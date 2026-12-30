@@ -350,6 +350,9 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     for answered in &report.nonconforming {
         lines.put(plain(&answered.said()));
     }
+    for silent in &report.unstated {
+        lines.put(plain(&silent.said()));
+    }
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));
     lines

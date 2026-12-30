@@ -28,7 +28,7 @@ pub struct StackStanding {
     /// Whether household members may mint keys for themselves.
     pub members_mint: bool,
     /// Each operation a command asks that its contract gained after its first minor and
-    /// the service asked for it declares, as `capability@major/operation`.
+    /// the service asked for it offers, as `capability@major/operation`.
     pub reaches: Vec<String>,
     /// The origin a browser plays a title from, which the page's policy allows, where
     /// the core knows one: built from the stack's front door, never from a request.

@@ -115,6 +115,8 @@ pub struct Filler {
     /// The host outside the stack that holds the accounts it answers for, where its plugin
     /// names one.
     pub accounts_at: Option<String>,
+    /// What its plugin states it offers of each contract; empty where it states nothing.
+    pub stated: lemonfiber_contract::Offers,
     /// The API it answers the stack's other services in, where it names one.
     pub native: Option<String>,
     /// The id of the stack's service it runs in the place of, where it does.
@@ -174,6 +176,56 @@ impl Filler {
     #[must_use]
     pub fn declares(&self, capability: &str, major: u32) -> Option<u32> {
         lemonfiber_contract::declared_minor(&self.contracts, capability, major)
+    }
+
+    /// Whether its plugin states that it offers `operation`. One that states nothing offers
+    /// nothing, whatever minor it declares.
+    #[must_use]
+    pub fn offers(&self, operation: &lemonfiber_contract::Named) -> bool {
+        self.stated
+            .get(&lemonfiber_contract::spoken(
+                operation.capability,
+                operation.major,
+            ))
+            .is_some_and(|offered| offered.operations.contains(operation.operation))
+    }
+
+    /// Whether it is asked over contracts and its plugin does not state what it offers of them,
+    /// which an update of the plugin brings.
+    #[must_use]
+    pub fn states_nothing(&self) -> bool {
+        !self.contracts.is_empty() && self.stated.is_empty()
+    }
+
+    /// Whether an update of its plugin may bring `operation`, which it does not offer: where its
+    /// plugin states nothing, or declares a minor from before the operation.
+    #[must_use]
+    pub fn may_gain(&self, operation: &lemonfiber_contract::Named) -> bool {
+        self.states_nothing()
+            || self
+                .declares(operation.capability, operation.major)
+                .is_none_or(|minor| minor < operation.since)
+    }
+
+    /// The command that updates the plugin that brought it.
+    #[must_use]
+    pub fn updating(&self) -> String {
+        crate::plugin::update_command(self.brought_by().unwrap_or(&self.id))
+    }
+
+    /// Why `operation` is not asked of it, which does not offer it.
+    #[must_use]
+    pub fn unoffered(&self, operation: &lemonfiber_contract::Named) -> String {
+        if self.states_nothing() {
+            format!(
+                "{}'s plugin does not say what it offers, so whether it offers {operation} is not \
+                 known until {} has updated it",
+                self.name,
+                self.updating()
+            )
+        } else {
+            format!("{} does not offer {operation}", self.name)
+        }
     }
 
     /// The settings of the secrets lemonfiber writes into its `upstream.json`, where it is

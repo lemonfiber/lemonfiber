@@ -22,6 +22,13 @@ pub struct Named {
     pub since: u32,
 }
 
+impl std::fmt::Display for Named {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let contract = crate::spoken(self.capability, self.major);
+        write!(f, "{contract}/{}", self.operation)
+    }
+}
+
 /// An operation an adapter says something of, and why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reasoned {

@@ -80,15 +80,12 @@ pub(crate) struct Claimable<'f> {
 }
 
 /// Opting the account a part is claimed through out of what the outside service collects.
-pub(crate) const OPTING: crate::app::needing::Needed = crate::app::needing::Needed {
-    capability: claim::CAPABILITY,
-    major: claim::MAJOR,
-    operation: "opt_out",
-};
+pub(crate) const OPTING: lemonfiber_contract::Named = claim::opt_out::OPERATION;
 
-/// Whether `speaker` declares a minor of `owner.claim` that holds `opt_out`.
-pub(crate) fn opts(speaker: &Filler) -> bool {
-    OPTING.reached_at(speaker.declares(claim::CAPABILITY, claim::MAJOR))
+/// Whether `speaker` states that it offers `opt_out`, or nothing where it does not state what
+/// it offers.
+pub(crate) fn opts(speaker: &Filler) -> Option<bool> {
+    (!speaker.states_nothing()).then(|| speaker.offers(&OPTING))
 }
 
 /// Every part here claimed over `owner.claim` that the operator's choices leave in its
@@ -239,11 +236,11 @@ async fn one(
     (wiring, certain, beside)
 }
 
-/// `wiring`, warning, where it is a part just claimed whose speaker declares `opt_out`, of
+/// `wiring`, warning, where it is a part just claimed whose speaker offers `opt_out`, of
 /// each opt-out `asked` answers its account does not hold, or that it could not be asked;
 /// as it is anywhere else, and where every one is held or the part keeps none.
 async fn opted(claimable: Claimable<'_>, mut wiring: Wiring, asked: &claim::Adapter) -> Wiring {
-    if wiring.state != State::Wired || !opts(claimable.speaker) {
+    if wiring.state != State::Wired || opts(claimable.speaker) != Some(true) {
         return wiring;
     }
     let name = claimable.part.name.as_str();

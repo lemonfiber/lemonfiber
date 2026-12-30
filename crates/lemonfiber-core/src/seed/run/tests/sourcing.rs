@@ -67,7 +67,7 @@ fn beside_holding(
 ) -> crate::wiring::Fillers {
     let mut search = contracted(SEARCHING, SEARCH, "indexer.search");
     for placed in &mut search.services {
-        placed.speaks = vec![format!("indexer.search@1.{minor}")];
+        crate::test_support::adapted::restated(placed, vec![format!("indexer.search@1.{minor}")]);
     }
     let mut installed: Vec<crate::plugin::Installed> = sources
         .iter()
@@ -318,7 +318,7 @@ async fn a_search_below_the_minor_that_adds_indexers_is_not_asked_and_the_pass_s
         matches!(
             wirings.as_slice(),
             [one] if matches!(&one.state, State::Unmatched { reason }
-                if reason.contains("does not declare indexer.search@1/add_indexer")
+                if reason.contains("does not offer indexer.search@1/add_indexer")
                     && reason.contains(SOURCE))
         ),
         "{wirings:?}"
@@ -496,3 +496,40 @@ mod operators;
 
 #[path = "sourcing/removing.rs"]
 mod removing;
+
+#[tokio::test]
+async fn a_search_that_states_nothing_is_handed_no_source_and_asked_nothing_out() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-unstated");
+    let http = answering(answered(&IndexerAdded::Added));
+    let mut fillers = beside(&project, 5);
+    fillers.silenced(SEARCH);
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(
+        SEARCH,
+        "source key: lemonfiber: removed/trackarr",
+        "a-fingerprint",
+        crate::instant::Instant::from_seconds(1_793_404_800),
+    );
+
+    let running = [SOURCE, SEARCH];
+    let wirings = reaching_over(
+        &project,
+        &fillers,
+        (http.clone(), false),
+        &running,
+        &mut baseline,
+    )
+    .await;
+
+    let command = format!("lemonfiber plugin update {SEARCHING}");
+    let said = wirings
+        .iter()
+        .filter(|one| match &one.state {
+            State::Unmatched { reason } | State::Skipped { reason } => reason.contains(&command),
+            _ => false,
+        })
+        .count();
+    assert_eq!(said, 2, "{wirings:?}");
+    assert!(handed(&http).is_empty());
+    assert!(!http.asked_for("remove_indexer"));
+}

@@ -35,6 +35,17 @@ pub(crate) fn signs_in_itself(itself: &crate::model::SignsInItself) -> crate::er
     )
 }
 
+/// Said where the plugin of the media server `name` states that it gives no account a new
+/// password.
+pub(crate) fn resets_nobody(name: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::reissue::RESETS_NOBODY,
+        format!("{name}'s plugin does not offer to give an account a new password"),
+        "Nothing was changed: the password they had still works",
+        crate::error::Remedy::new(format!("Give them a new password in {name} itself")),
+    )
+}
+
 /// Said where the invitation is for nobody: the name is blank, or only spaces.
 ///
 /// The media server refuses this too, in its own words, which are `400` and a link

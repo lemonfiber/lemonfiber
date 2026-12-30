@@ -535,4 +535,15 @@ codes! {
             names. Where that fails, update the plugin.",
         household: fault,
     }
+    /// Raised where a plugin does not state what it offers of a contract it speaks.
+    STATES_NOTHING = "PLUGIN-61" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A plugin does not say which operations it offers, so lemonfiber takes it to \
+            offer none. Whatever needs one of them is left out or said to be unknown; what is \
+            already set up runs on.",
+        remedy: "Update the plugin with lemonfiber plugin update, naming it.",
+        household: fault,
+    }
 }

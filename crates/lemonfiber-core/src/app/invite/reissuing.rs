@@ -104,6 +104,7 @@ async fn attempted(
             return Err(Box::new(at_the_terminal(&member.name)));
         }
         super::speaks_passwords(ctx, manifest)?;
+        super::resets(ctx, manifest)?;
         let reset = administering::Reset {
             server,
             manifest,
@@ -169,6 +170,7 @@ impl Renewing<'_> {
         } = *self;
         let reachable = super::sendable(ctx, port).await?;
         let name = member.name.clone();
+        super::resets(ctx, manifest)?;
         let page = super::served(ctx, manifest).await?;
         if rehearsed {
             let entry = InvitationEntry {

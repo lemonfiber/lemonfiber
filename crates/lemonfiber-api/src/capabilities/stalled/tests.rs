@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use lemonfiber_core::app::needing::{Needed, NEEDED};
+use lemonfiber_core::app::needing::NEEDED;
 use lemonfiber_core::app::standing::{Act, StackStanding};
 use lemonfiber_core::keys::Scope;
 use lemonfiber_error::codes::stack::SERVICE_MARKED;
@@ -54,7 +54,7 @@ fn each_act_is_told_in_the_households_words_with_the_operator_told_and_no_servic
 #[test]
 fn only_a_member_is_told_which_of_their_acts_is_stalled() {
     let standing = StackStanding {
-        reaches: NEEDED.iter().map(Needed::named).collect(),
+        reaches: NEEDED.iter().map(ToString::to_string).collect(),
         stalled: EVERY.to_vec(),
         ..StackStanding::default()
     };

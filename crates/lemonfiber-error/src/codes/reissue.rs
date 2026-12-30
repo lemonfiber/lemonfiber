@@ -110,4 +110,14 @@ codes! {
             with lemonfiber remove and their name.",
         household: fault,
     }
+    /// Said where the media server's plugin states that it gives no account a new password.
+    RESETS_NOBODY = "REISSUE-11" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The media server's plugin says it does not give an account a new password, so \
+            nothing was reset. The password they had still works.",
+        remedy: "Give them a new password in the media server itself.",
+        household: fault,
+    }
 }

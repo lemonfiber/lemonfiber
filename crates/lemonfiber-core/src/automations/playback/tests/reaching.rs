@@ -21,7 +21,7 @@ use crate::test_support::media;
 /// A machine whose media server moved into its plugin, its adapter speaking playback
 /// reporting and answering as `http` does.
 fn reporting(name: &str, http: Arc<Fake>) -> (Scratch, Ctx) {
-    declaring(name, http, SESSIONS.since().unwrap_or_default())
+    declaring(name, http, SESSIONS.since)
 }
 
 /// A machine whose media server moved into its plugin, its adapter declaring `minor` of its
@@ -45,6 +45,8 @@ fn declaring(name: &str, http: Arc<Fake>, minor: u32) -> (Scratch, Ctx) {
             placed
                 .speaks
                 .push(format!("{}@{}.{minor}", serve::CAPABILITY, serve::MAJOR));
+            let speaks = placed.speaks.clone();
+            crate::test_support::adapted::restated(placed, speaks);
         }
         let _ = rewritten.record(one);
     }
@@ -118,7 +120,7 @@ async fn a_stack_whose_media_server_reports_playback_lists_the_statistics_and_pr
 
 #[tokio::test]
 async fn a_media_server_declaring_the_minor_below_what_is_played_has_no_statistics() {
-    let answered_at = SESSIONS.since().unwrap_or_default();
+    let answered_at = SESSIONS.since;
     for (minor, state) in [
         (answered_at.saturating_sub(1), PlaybackState::Unconfigured),
         (answered_at, PlaybackState::Verifying),

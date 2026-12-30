@@ -26,7 +26,6 @@
 use lemonfiber_contract::capabilities::indexer::{search, source, SOURCE_TAG};
 
 use super::Ctx;
-use crate::app::needing::Needed;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{
@@ -41,11 +40,7 @@ pub(crate) mod operators;
 mod removing;
 
 /// Registering a source, which the indexer search's contract gained after its first minor.
-const ADDING: Needed = Needed {
-    capability: search::CAPABILITY,
-    major: search::MAJOR,
-    operation: "add_indexer",
-};
+const ADDING: lemonfiber_contract::Named = search::add_indexer::OPERATION;
 
 /// The field a source's key fingerprint is kept under in the indexer search's baseline,
 /// before the name the core registers the source as.
@@ -208,19 +203,17 @@ struct Handing<'a> {
     protocol: IndexerProtocol,
 }
 
-/// The minor of `indexer.search@1` `indexer` declares, where it declares one that answers
-/// `add_indexer`, or what handing it `named` comes to where it declares none.
+/// The minor of `indexer.search@1` `indexer` declares, which says which fields it takes, where
+/// it offers `add_indexer`, or what handing it `named` comes to where it does not.
 fn adding(fillers: &Fillers, indexer: &Filler, named: &str) -> Result<Option<u32>, State> {
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
-    let declared = searching.declares(ADDING.capability, ADDING.major);
-    if ADDING.reached_at(declared) {
-        Ok(declared)
+    if searching.offers(&ADDING) {
+        Ok(searching.declares(ADDING.capability, ADDING.major))
     } else {
         Err(State::Unmatched {
             reason: format!(
-                "{} does not declare {}, so {named} is not registered with it",
-                indexer.name,
-                ADDING.named()
+                "{}, so {named} is not registered with it",
+                searching.unoffered(&ADDING)
             ),
         })
     }

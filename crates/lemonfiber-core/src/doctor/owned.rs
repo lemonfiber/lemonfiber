@@ -44,9 +44,10 @@ pub struct Part {
     /// Where the accounts that decide who holds it are kept, where its plugin names other
     /// services that keep them.
     pub accounts: Option<Accounts>,
-    /// Whether it is asked to opt its account out, speaking `owner.claim` at a minor that
-    /// declares `opt_out`.
-    pub opts: bool,
+    /// Whether its speaker offers to opt its account out, nothing where that is not stated.
+    pub opts: Option<bool>,
+    /// The command that updates the plugin that speaks for it.
+    pub updating: String,
 }
 
 /// Reports who holds every part that belongs to whoever claims it first.
@@ -93,7 +94,7 @@ async fn ran(check: &OwnedCheck) -> Vec<Finding> {
             Some(owner) => Some(owner.owner().await),
             None => None,
         };
-        let opts = part.opts && matches!(held, Some(Ok(Owner::Ours)));
+        let ours = matches!(held, Some(Ok(Owner::Ours)));
         findings.push(
             Finding::in_category(
                 Category::Config,
@@ -103,11 +104,36 @@ async fn ran(check: &OwnedCheck) -> Vec<Finding> {
             )
             .about(&part.id),
         );
-        if let Some(owner) = owner.as_deref().filter(|_| opts) {
-            findings.extend(sharing(part, owner.opt_out().await));
+        let Some(owner) = owner.as_deref().filter(|_| ours) else {
+            continue;
+        };
+        match part.opts {
+            Some(true) => findings.extend(sharing(part, owner.opt_out().await)),
+            Some(false) => {}
+            None => findings.push(unstated(part)),
         }
     }
     findings
+}
+
+/// Said of `part`, held by lemonfiber, where its plugin does not state whether it can opt the
+/// account out: what the account shares is then not known.
+fn unstated(part: &Part) -> Finding {
+    let name = part.name.as_str();
+    Finding::in_category(
+        Category::Config,
+        &format!("{SHARING}{}", part.id),
+        &format!("What {name}'s account shares"),
+        Verdict::Unverified {
+            reason: format!(
+                "{name}'s plugin does not say what it offers, so whether its account still \
+                 shares what it could opt out of is not known"
+            ),
+            remedy: Remedy::new("Update it, then run the diagnosis again")
+                .with_detail(part.updating.clone()),
+        },
+    )
+    .about(&part.id)
 }
 
 /// What `part`, held by lemonfiber, answered being asked to opt its account out: a finding

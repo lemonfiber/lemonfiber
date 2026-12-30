@@ -279,10 +279,13 @@ async fn an_indexer_below_the_minor_that_answers_feeds_hands_no_indexer_and_says
     let below = INDEXER.installed().map(|mut installed| {
         for placed in &mut installed.services {
             if placed.service == INDEXER.adapter {
-                placed.speaks = vec![lemonfiber_contract::spoken(
-                    search::CAPABILITY,
-                    search::MAJOR,
-                )];
+                crate::test_support::adapted::restated(
+                    placed,
+                    vec![lemonfiber_contract::spoken(
+                        search::CAPABILITY,
+                        search::MAJOR,
+                    )],
+                );
             }
         }
         installed
@@ -299,7 +302,7 @@ async fn an_indexer_below_the_minor_that_answers_feeds_hands_no_indexer_and_says
     assert!(
         wirings.iter().any(|wiring| matches!(&wiring.state,
             State::Skipped { reason }
-                if reason.contains("does not declare indexer.search@1/feeds"))),
+                if reason.contains("does not offer indexer.search@1/feeds"))),
         "{wirings:?}"
     );
     assert!(sent::<serde_json::Value>(&http, USE_INDEXERS).is_empty());
@@ -411,7 +414,10 @@ fn feeding() -> Option<crate::plugin::Installed> {
     INDEXER.installed().map(|mut installed| {
         for placed in &mut installed.services {
             if placed.service == INDEXER.adapter {
-                placed.speaks = vec!["indexer.search@1.2".to_owned()];
+                crate::test_support::adapted::restated(
+                    placed,
+                    vec!["indexer.search@1.2".to_owned()],
+                );
             }
         }
         installed
