@@ -62,6 +62,7 @@ pub(crate) mod stranded;
 pub mod telling;
 pub(crate) mod undelivered;
 pub(crate) mod unfenced;
+pub(crate) mod unread_settings;
 pub mod vpn;
 pub mod waiting;
 pub(crate) mod waking;

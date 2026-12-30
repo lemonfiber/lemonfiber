@@ -1,7 +1,11 @@
 //! The walled store of viewing history: one file a day under lemonfiber's data directory,
-//! each holding the plays that started on it and that day's totals, and beside them what
-//! the recorder keeps of itself, the last proof, the backfill asked for and whose history
-//! is hidden.
+//! each holding the plays kept under a member that started on it and that day's totals, and
+//! beside them what the recorder keeps of itself, the last proof, the backfill asked for and
+//! whose history is hidden.
+//!
+//! A play kept under nobody has no row: it is in its day's totals alone. No row is named by
+//! what was played or by the media server's session, so nothing kept says of two plays that
+//! they were one member's.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -13,9 +17,9 @@ use super::super::Proved;
 use crate::app::Ctx;
 use crate::config::held::Hold;
 use crate::error::{Diagnose as _, Problem};
-use crate::instant::Instant;
+use crate::instant::{Instant, DAY};
 use crate::model::PlaybackReporting;
-use crate::ports::service::{PlayedItem, Streaming};
+use crate::ports::service::PlayedItem;
 
 /// The directory each day's file is in, under the playback directory.
 const DAYS: &str = "days";
@@ -35,47 +39,25 @@ const HIDDEN: &str = "hidden.json";
 /// A backfill asked for and not yet taken by the recorder.
 const ASKED: &str = "backfill-asked.json";
 
-/// One play.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// One play kept under a member.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Play {
     /// When it started, or when it was first heard where the server did not say.
     pub(super) started: Instant,
-    /// When it was last heard.
+    /// When it was last heard under its member.
     pub(super) heard: Instant,
-    /// The account it played under; none while members' history is off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) account: Option<String>,
-    /// What it played; none while members' history is off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) item: Option<PlayedItem>,
+    /// The account it played under.
+    pub(super) account: String,
+    /// What it played.
+    pub(super) item: PlayedItem,
     /// The furthest position heard, in whole seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) furthest: Option<u64>,
     /// How long the item runs, in whole seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) runtime: Option<u64>,
-    /// Since when it has been paused, while it is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) paused_since: Option<Instant>,
     /// How many seconds of it were counted as watched.
     pub(super) seconds: u64,
-}
-
-impl Play {
-    /// Whether it is kept under a member.
-    pub(super) const fn is_members(&self) -> bool {
-        self.account.is_some() || self.item.is_some()
-    }
-
-    /// The same play, naming nobody and nothing.
-    pub(super) fn unnamed(self) -> Self {
-        Self {
-            account: None,
-            item: None,
-            ..self
-        }
-    }
 }
 
 /// One day's totals, naming nobody.
@@ -90,39 +72,141 @@ pub(super) struct Totals {
 
 /// One day's file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "Written")]
 pub(super) struct Day {
-    /// Each play that started on it, by its session id.
+    /// Each play kept under a member that started on it, by its row.
     pub(super) plays: BTreeMap<String, Play>,
     /// Its totals.
     pub(super) totals: Totals,
+    /// The start of the last day on which a play counted into it was heard under nobody.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) unnamed: Option<Instant>,
+    /// The start of the newest play the server reported that is counted into it, while the
+    /// backfill runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) reported: Option<Instant>,
+}
+
+impl Day {
+    /// Keep `play` under a row of its own, answering which.
+    pub(super) fn keep(&mut self, play: Play) -> String {
+        let started = play.started.seconds();
+        let mut nth = 0_u64;
+        while self.plays.contains_key(&row(started, nth)) {
+            nth += 1;
+        }
+        let row = row(started, nth);
+        self.plays.insert(row.clone(), play);
+        row
+    }
+
+    /// Note that a play counted into it was heard at `at` under nobody.
+    pub(super) fn heard_unnamed(&mut self, at: Instant) {
+        self.unnamed = self.unnamed.max(Some(day_of(at)));
+    }
+
+    /// The same day with nothing left of it but its totals.
+    pub(super) fn forgotten(mut self) -> Self {
+        for play in std::mem::take(&mut self.plays).into_values() {
+            self.heard_unnamed(play.heard);
+        }
+        self.reported = None;
+        self
+    }
+}
+
+/// The row of the `nth` play that started at `started`.
+fn row(started: u64, nth: u64) -> String {
+    format!("{started}:{nth}")
+}
+
+/// The start of the day `at` falls on.
+pub(super) const fn day_of(at: Instant) -> Instant {
+    at.earlier(at.seconds() % DAY)
+}
+
+/// A day's file as it is written: a play in it that names nobody is one more of the totals,
+/// and each play that names somebody is under a row that says nothing of it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    plays: BTreeMap<String, serde_json::Value>,
+    totals: Totals,
+    #[serde(default)]
+    unnamed: Option<Instant>,
+    #[serde(default)]
+    reported: Option<Instant>,
+}
+
+/// When a play was last heard, of one that names nobody.
+#[derive(Deserialize)]
+struct Heard {
+    heard: Instant,
+}
+
+impl From<Written> for Day {
+    fn from(written: Written) -> Self {
+        let mut day = Self {
+            plays: BTreeMap::new(),
+            totals: written.totals,
+            unnamed: written.unnamed,
+            reported: written.reported,
+        };
+        for play in written.plays.into_values() {
+            if let Ok(play) = Play::deserialize(&play) {
+                day.keep(play);
+            } else if let Ok(play) = Heard::deserialize(&play) {
+                day.heard_unnamed(play.heard);
+            }
+        }
+        day
+    }
+}
+
+/// A session playing now, as far as counting it needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Running {
+    /// The start of the day it is counted into.
+    pub(super) counted: Instant,
+    /// When it was last heard.
+    pub(super) heard: Instant,
+    /// Since when it has been paused, while it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) paused_since: Option<Instant>,
+    /// The row it is kept under; none where it is kept under nobody.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) row: Option<String>,
 }
 
 /// The play recorded last, and what the media server said of it when it was.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Recorded {
-    /// Its session id.
-    pub(super) session: String,
-    /// When it started, which names the day it is filed under.
-    pub(super) filed: Instant,
-    /// The account the server said it played under; none while members' history is off.
+    /// The start of the day it is counted into.
+    pub(super) counted: Instant,
+    /// Whose it is; none where it is kept under nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) account: Option<String>,
-    /// The item the server said it played; none while members' history is off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) item: Option<String>,
+    pub(super) named: Option<Said>,
 }
 
-impl Recorded {
-    /// The same play, naming nobody and nothing.
-    pub(super) fn unnamed(self) -> Self {
-        Self {
-            account: None,
-            item: None,
-            ..self
-        }
-    }
+/// What the media server said of a play kept under a member.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Said {
+    /// Its session id.
+    pub(super) session: String,
+    /// The row it is kept under.
+    pub(super) row: String,
+    /// The account the server said it played under.
+    pub(super) account: String,
+    /// The item the server said it played.
+    pub(super) item: String,
+}
+
+/// The play recorded last, or none where what is written is not one.
+fn as_recorded<'de, D: serde::Deserializer<'de>>(written: D) -> Result<Option<Recorded>, D::Error> {
+    serde_json::Value::deserialize(written).map(|written| Recorded::deserialize(written).ok())
 }
 
 /// What the recorder keeps of itself.
@@ -139,8 +223,22 @@ pub(super) struct Recorder {
     #[serde(default)]
     pub(super) unanswered: bool,
     /// The play recorded last.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "as_recorded",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(super) recorded: Option<Recorded>,
+    /// When the history kept per member was last deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) deleted: Option<Instant>,
+    /// The start of the last day a deletion could not read, whose plays name no title to
+    /// library cleanup once its file is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) unread: Option<Instant>,
+    /// Each session playing now, by its id, until it is gone.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) running: BTreeMap<String, Running>,
     /// Whether the server keeps playback reporting.
     #[serde(default)]
     pub(super) reporting: PlaybackReporting,
@@ -150,6 +248,19 @@ pub(super) struct Recorder {
     /// Whether the backfill has reached the newest play before the recorder listened.
     #[serde(default)]
     pub(super) done: bool,
+}
+
+impl Recorder {
+    /// Name nobody and nothing any more: not the play recorded last, and none that is
+    /// playing.
+    pub(super) fn unname(&mut self) {
+        if let Some(recorded) = self.recorded.as_mut() {
+            recorded.named = None;
+        }
+        for running in self.running.values_mut() {
+            running.row = None;
+        }
+    }
 }
 
 /// Where the record is kept: the playback directory, and nothing where the context has no
@@ -234,18 +345,32 @@ pub(super) fn keep_day(ctx: &Ctx, on: Date, kept: &Day) -> Result<(), Box<Proble
 }
 
 /// Each day a file is kept for, oldest first.
-pub(super) fn days(ctx: &Ctx) -> Vec<Date> {
+///
+/// # Errors
+///
+/// Where the days are there and cannot be listed.
+pub(super) fn days(ctx: &Ctx) -> Result<Vec<Date>, Box<Problem>> {
     let Some(dir) = at(ctx).map(|dir| dir.join(DAYS)) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let mut days: Vec<Date> = std::fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| dated(&entry.path()))
-        .collect();
-    days.sort();
-    days
+    match std::fs::read_dir(&dir) {
+        Ok(listed) => {
+            let mut days: Vec<Date> = listed
+                .flatten()
+                .filter_map(|entry| dated(&entry.path()))
+                .collect();
+            days.sort();
+            Ok(days)
+        }
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(why) => Err(Box::new(
+            crate::config::store::Failure::Unreadable {
+                path: dir,
+                reason: why.to_string(),
+            }
+            .problem(),
+        )),
+    }
 }
 
 /// The day a file is the file of, where it is one.
@@ -259,16 +384,5 @@ fn dated(path: &Path) -> Option<Date> {
 pub(super) fn forget_day(ctx: &Ctx, day: Date) {
     if let Some(path) = day_file(ctx, day) {
         let _ = std::fs::remove_file(path);
-    }
-}
-
-/// What the media server said of one session, as the record keeps it: filed under `session`
-/// on the day of `filed`.
-pub(super) fn recorded_of(said: &Streaming, session: String, filed: Instant) -> Recorded {
-    Recorded {
-        session,
-        filed,
-        account: Some(said.account.clone()),
-        item: Some(said.item.id.clone()),
     }
 }

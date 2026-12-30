@@ -99,6 +99,21 @@ pub(super) fn keep(ctx: &Ctx, kept: &Kept) -> Result<(), Box<Problem>> {
     crate::app::record::keep(file(ctx, KEPT).as_deref(), kept)
 }
 
+/// Let go of every plan drawn and of what the last apply came to, each of which names what
+/// was played; an apply under way stays one.
+///
+/// # Errors
+///
+/// Where what cleanup keeps cannot be read or written.
+pub(crate) fn forget(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let applying = kept(ctx)?.applying;
+    let nothing = Kept {
+        applying,
+        ..Kept::default()
+    };
+    keep(ctx, &nothing)
+}
+
 /// Keep that the operator is told the plan `id` is ready, answering whether they were not
 /// told of it before and that is now kept.
 pub(super) fn first_told(ctx: &Ctx, id: &str) -> bool {

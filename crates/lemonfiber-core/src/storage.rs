@@ -63,18 +63,22 @@ pub enum Linked {
 /// file is created new, which is refused through a link, because the directory is one
 /// containers can write to.
 pub(crate) async fn test_link(filesystem: &dyn FileSystem, dir: &Path) -> Linked {
-    test_link_into(filesystem, dir, dir).await
+    test_link_into(filesystem, dir, dir).await.0
 }
 
 /// The same test from `dir` into `into`: the file is made under the one and its second name
-/// under the other. Both must exist already.
-pub(crate) async fn test_link_into(filesystem: &dyn FileSystem, dir: &Path, into: &Path) -> Linked {
+/// under the other. Both must exist already. Answers with it each of the two that is still
+/// there after it was removed.
+pub(crate) async fn test_link_into(
+    filesystem: &dyn FileSystem,
+    dir: &Path,
+    into: &Path,
+) -> (Linked, Vec<PathBuf>) {
     let (probe, linked) = names(dir, into);
 
     if let Err(fault) = filesystem.touch(&probe).await {
-        return Linked::Unwritable {
-            message: fault.message,
-        };
+        let message = fault.message;
+        return (Linked::Unwritable { message }, Vec::new());
     }
 
     let original = filesystem.identify(&probe).await.ok();
@@ -92,9 +96,14 @@ pub(crate) async fn test_link_into(filesystem: &dyn FileSystem, dir: &Path, into
         }
     };
 
-    filesystem.remove(&linked).await;
-    filesystem.remove(&probe).await;
-    result
+    let mut left = Vec::new();
+    for made in [linked, probe] {
+        filesystem.remove(&made).await;
+        if filesystem.identify(&made).await.is_ok() {
+            left.push(made);
+        }
+    }
+    (result, left)
 }
 
 /// The probe file's name under `dir` and the second name under `into` it is linked to, both

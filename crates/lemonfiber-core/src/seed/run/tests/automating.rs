@@ -733,3 +733,34 @@ async fn a_curator_holding_no_minted_key_holds_a_watcher_reaching_only_curators_
     );
     assert!(sent::<serde_json::Value>(&http, USE_DESTINATIONS).is_empty());
 }
+
+/// What is left out and cannot be read is not nothing: the tool goes on with what it was
+/// handed, and that is said.
+#[tokio::test]
+async fn a_list_of_indexers_kept_out_that_cannot_be_read_hands_nothing_over_and_says_so() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-left-out-unread");
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (
+            crate::test_support::indexer::searching("feeds"),
+            answered(&[&feed_of("A Source")]),
+        ),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+    let ctx = fed_ctx(&project, http.clone(), true);
+    let fillers = beside(&project, (SEEDING, cross_seed(None)), feeding());
+    let settings = project.join(crate::config::paths::SETTINGS);
+    leaving_out(&ctx, "A Source,");
+    for damaged in [false, true] {
+        if damaged {
+            assert!(std::fs::write(&settings, "{").is_ok());
+        }
+        let wirings = super::super::automating::seed_automations(&ctx, &fillers).await;
+        assert!(
+            matches!(searching(&wirings), Some(State::Failed { detail })
+                if detail.contains("no indexer is handed over")),
+            "{wirings:?}"
+        );
+    }
+    assert!(sent::<serde_json::Value>(&http, USE_INDEXERS).is_empty());
+}

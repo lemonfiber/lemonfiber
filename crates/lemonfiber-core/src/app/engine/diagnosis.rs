@@ -452,12 +452,16 @@ fn who_gets_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> [Box<dyn 
 }
 
 /// What waits on the operator: each secret a service is held back for, and each credential
-/// of theirs a third-party plugin's service waits to be granted.
+/// of theirs a third-party plugin's service waits to be granted, and each setting to be given
+/// again because it cannot be read.
 fn waiting_on_the_operator(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-) -> [Box<dyn Check>; 2] {
+) -> [Box<dyn Check>; 3] {
     [
+        Box::new(crate::doctor::unread_settings::UnreadSettingsCheck::new(
+            ctx.clone(),
+        )),
         Box::new(crate::doctor::waiting::WaitingCheck::new(Arc::new(
             crate::settings::run::HeldBack::of(ctx, manifest),
         ))),

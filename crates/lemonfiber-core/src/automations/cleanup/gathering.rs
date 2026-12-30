@@ -12,6 +12,7 @@ use lemonfiber_contract::capabilities::media::serve;
 
 use super::choosing::{Asked, Held, Played, Unplaced};
 use crate::app::Ctx;
+use crate::instant::{Instant, DAY};
 use crate::ports::media::Kind;
 use crate::ports::service::{
     CuratorId, EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,
@@ -23,6 +24,10 @@ const AT_ONCE: usize = 8;
 
 /// Why history being off keeps cleanup from choosing.
 const HISTORY_OFF: &str = "members' history is off, so whose plays protect an item cannot be told";
+
+/// Why plays that name no title keep cleanup from choosing, before the day it can again.
+const UNNAMED: &str = "plays were heard that name no title, so whether one was of a film or an \
+    episode that looks unwatched cannot be told; a plan can be drawn again from";
 
 /// Why a record of playback that cannot be read keeps cleanup from choosing.
 const UNREADABLE: &str = "the record of playback could not be read";
@@ -44,7 +49,7 @@ pub(super) struct Gap {
 
 impl Gap {
     /// What answered short, saying `why`.
-    const fn short(why: String) -> Self {
+    pub(super) const fn short(why: String) -> Self {
         Self {
             why,
             unasked: false,
@@ -69,6 +74,8 @@ pub(super) struct Read {
     pub(super) held: Vec<Held>,
     /// Each curator that could not be read whole, and why.
     pub(super) curators: Vec<Gap>,
+    /// When the history it was read from had last been deleted.
+    pub(super) deleted: Option<Instant>,
 }
 
 /// Whether this stack runs library cleanup: it records playback and a curator files video.
@@ -84,8 +91,10 @@ pub(super) fn runs(fillers: &Fillers) -> bool {
 
 /// Everything cleanup weighs, read now, or why it cannot choose.
 pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
-    if !crate::settings::member_history(ctx) {
-        return Err(Gap::short(HISTORY_OFF.to_owned()));
+    match crate::settings::members_history(ctx) {
+        Ok(true) => {}
+        Ok(false) => return Err(Gap::short(HISTORY_OFF.to_owned())),
+        Err(why) => return Err(Gap::short(format!("{HISTORY_OFF}: {why}"))),
     }
     let proof = super::super::playback::proof(ctx);
     if proof.state != crate::model::ProofState::Working {
@@ -96,6 +105,9 @@ pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
     }
     let plays =
         super::super::playback::plays(ctx).map_err(|_| Gap::unasked(UNREADABLE.to_owned()))?;
+    if let Some(from) = unplaceable_until(ctx, plays.unnamed) {
+        return Err(Gap::short(format!("{UNNAMED} {}", from.said())));
+    }
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let serving = manifest
         .as_ref()
@@ -104,7 +116,7 @@ pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
         .await
         .flatten()
         .ok_or_else(|| Gap::unasked(SERVER_SILENT.to_owned()))?;
-    let (played, unplaced) = placed(server, plays).await?;
+    let (played, unplaced) = placed(server, plays.named).await?;
     let asked = asked(ctx, fillers).await?;
     let (held, curators) = held(ctx, fillers, &played).await;
     Ok(Read {
@@ -113,7 +125,16 @@ pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
         asked,
         held,
         curators,
+        deleted: plays.deleted,
     })
+}
+
+/// When no play heard on the day that starts at `unnamed`, the last on which one named no
+/// title, is within the idle days any more; none where that is past.
+pub(crate) fn unplaceable_until(ctx: &Ctx, unnamed: Option<Instant>) -> Option<Instant> {
+    let idle = u64::from(crate::settings::cleanup_idle_days(ctx));
+    let from = unnamed?.later((idle + 1) * DAY);
+    (ctx.stamp() < from).then_some(from)
 }
 
 /// Each play placed on the title and the item it was of by `server`, and each it no longer
@@ -122,10 +143,7 @@ async fn placed(
     server: Arc<dyn serve::Fills>,
     plays: Vec<super::super::playback::PlayKept>,
 ) -> Result<(Vec<Played>, Vec<Unplaced>), Gap> {
-    let ids: BTreeSet<String> = plays
-        .iter()
-        .filter_map(|play| play.item.as_ref().map(|item| item.id.clone()))
-        .collect();
+    let ids: BTreeSet<String> = plays.iter().map(|play| play.item.id.clone()).collect();
     let answers: Vec<(String, Result<Option<Place>, Failure>)> = stream::iter(ids)
         .map(|id| {
             let server = Arc::clone(&server);
@@ -155,16 +173,14 @@ async fn placed(
     let mut played = Vec::new();
     let mut unplaced = Vec::new();
     for play in plays {
-        let Some(item) = play.item else {
-            continue;
-        };
+        let item = play.item;
         match places.get(&item.id).copied().flatten() {
             Some(place) => played.push(Played {
                 kind: place.kind,
                 reference: place.reference,
                 episode: place.episode,
                 heard: play.heard,
-                account: play.account,
+                account: Some(play.account),
                 finished: play.finished,
             }),
             None => unplaced.push(Unplaced {

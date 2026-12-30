@@ -1,6 +1,7 @@
 codes! {
     /// Raised where a cleanup plan was asked while the record of playback cannot be read, its
-    /// proof is not working, or members' history is off.
+    /// proof is not working, members' history is off, or a play that names no title was heard
+    /// within the idle days.
     NO_WATCH_DATA = "CLEANUP-1" {
         severity: Error,
         status: 409,
@@ -9,7 +10,8 @@ codes! {
             cannot be read now, so no candidate is chosen. It never falls back to deleting on \
             age alone.",
         remedy: "Run lemonfiber playback-stats prove and put right what it names, or turn \
-            members' history back on with LEMONFIBER_MEMBER_HISTORY; the message says which.",
+            members' history back on with LEMONFIBER_MEMBER_HISTORY; the message says which, and \
+            from which day where only waiting helps.",
         household: fault,
     }
     /// Raised where a plan asked to be applied no longer matches what the library holds.

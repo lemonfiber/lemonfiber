@@ -347,6 +347,10 @@ fn consequence(ctx: &Ctx, readers: &Readers, setting: &str, value: Option<&str>)
         return (value.and_then(|value| own::switched(setting, value).ok()) == Some(true))
             .then(|| own::BROWSER_PUSH_NOTE.to_owned());
     }
+    if setting == own::MEMBER_HISTORY {
+        return (value.and_then(|value| own::switched(setting, value).ok()) == Some(false))
+            .then(|| own::MEMBER_HISTORY_NOTE.to_owned());
+    }
     if crate::outbound::behalf::switched(setting).is_some() {
         let register = crate::app::plugins::read(ctx).ok()?;
         return crate::outbound::behalf::consequence(register.installed(), setting, value);

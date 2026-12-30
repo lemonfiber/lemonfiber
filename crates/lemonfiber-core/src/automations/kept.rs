@@ -4,6 +4,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Ctx;
+use crate::error::Problem;
 use crate::model::{Proof, ProofState};
 
 /// Why an automation whose proof never ran is not proved.
@@ -37,6 +38,21 @@ pub(crate) enum Came {
     },
 }
 
+impl Came {
+    /// The same, without any credential what was asked may have put in its words.
+    pub(crate) fn withheld(self) -> Self {
+        match self {
+            Self::Working => Self::Working,
+            Self::Unproven { why } => Self::Unproven {
+                why: crate::ports::service::told(&why),
+            },
+            Self::Unknown { why } => Self::Unknown {
+                why: crate::ports::service::told(&why),
+            },
+        }
+    }
+}
+
 /// The record `name` keeps, or its default where there is none or it cannot be read.
 pub(crate) fn beside<T: Default + DeserializeOwned>(ctx: &Ctx, name: &str) -> T {
     crate::app::record::beside(ctx, name)
@@ -48,12 +64,26 @@ pub(crate) fn amend_beside<T: Default + Serialize + DeserializeOwned>(
     name: &str,
     change: impl FnOnce(&mut T),
 ) {
+    let _ = amended_beside(ctx, name, change);
+}
+
+/// The same, or why it could not be kept.
+///
+/// # Errors
+///
+/// Where there is nowhere to keep it, or it cannot be written.
+pub(crate) fn amended_beside<T: Default + Serialize + DeserializeOwned>(
+    ctx: &Ctx,
+    name: &str,
+    change: impl FnOnce(&mut T),
+) -> Result<(), Box<Problem>> {
     if ctx.dry_run {
-        return;
+        return Ok(());
     }
     let mut kept = beside(ctx, name);
     change(&mut kept);
-    crate::app::record::keep_beside(ctx, name, &kept);
+    let at = crate::app::targets::beside_env(ctx, name);
+    crate::app::record::keep(at.as_deref(), &kept)
 }
 
 /// The proof `proved` keeps, run against `against`: unproven where it never ran.
