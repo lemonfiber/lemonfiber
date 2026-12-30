@@ -497,7 +497,8 @@ fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
 /// holding a match at its cap, a line replayed and caught.
 fn an_announce() -> lemonfiber_core::model::AnnounceReport {
     use lemonfiber_core::model::{
-        AnnounceReport, AnnounceState, FilterRead, Proof, ProofState, Reloaded, Replayed,
+        AnnounceFiltered, AnnounceReport, AnnounceState, FilterRead, Proof, ProofState, Reloaded,
+        Replayed,
     };
     use lemonfiber_core::ports::service::{
         AnnounceChannel, AnnounceChannelState, AnnounceDestination, AnnounceFilter,
@@ -547,6 +548,11 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
         reloaded: Some(Reloaded::Loaded { filters: 1 }),
         replayed: Some(Replayed::Caught {
             filter: "films".to_owned(),
+        }),
+        filtered: Some(AnnounceFiltered::Kept {
+            id: "9f86d081884c7d65".to_owned(),
+            revision: Some("3".to_owned()),
+            takes_everything: false,
         }),
         rehearsed: false,
     }

@@ -48,8 +48,9 @@ use letting_in::{
 
 mod automating;
 use automating::{
-    carries_filter, carries_hidden, carries_tracker, give_filter, give_hidden, give_tracker,
-    replays_line,
+    carries_announce_filter, carries_enabled, carries_filter, carries_hidden, carries_revision,
+    carries_tracker, give_announce_filter, give_enabled, give_filter, give_hidden, give_revision,
+    give_tracker, removes_filter, replays_line,
 };
 
 mod running;
@@ -57,8 +58,8 @@ use running::{carries_at, carries_now, give_at, give_now};
 
 mod settling;
 use settling::{
-    carries_key, carries_secret, carries_settings, carries_value, carries_values, give_key,
-    give_secret, give_settings, give_value, give_values,
+    carries_a_yes, carries_key, carries_secret, carries_settings, carries_value, carries_values,
+    give_key, give_secret, give_settings, give_value, give_values,
 };
 
 mod viewing;
@@ -177,20 +178,9 @@ fn carries_agreement(command: &Command) -> bool {
                 ..
             })
     ) || carries_a_yes(command)
+        || removes_filter(command)
         || matches!(command, Command::Uninstall(asked) if asked.confirm)
         || matches!(command, Command::Update(asked) if asked.confirm)
-}
-
-/// Whether a repairing run was told yes, in either of the two ways of saying it.
-///
-/// A repair carries the agreement inside the consent rather than beside it, because
-/// what was agreed to and whether anything was are one decision. An offer is the
-/// only shape that carries no yes, which is what makes it the offer.
-fn carries_a_yes(command: &Command) -> bool {
-    match command {
-        Command::Repair { consent, .. } => !matches!(consent, Consent::Offer),
-        _ => false,
-    }
 }
 
 /// Whether the command has the check whose warning is being answered in it.
@@ -625,7 +615,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 80] = [
+pub(super) const SWEEPS: [Sweep; 83] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -688,6 +678,13 @@ pub(super) const SWEEPS: [Sweep; 80] = [
     ("line", give_line, carries_line),
     ("tracker", give_tracker, carries_tracker),
     ("filter", give_filter, carries_filter),
+    (
+        "announce_filter",
+        give_announce_filter,
+        carries_announce_filter,
+    ),
+    ("revision", give_revision, carries_revision),
+    ("enabled", give_enabled, carries_enabled),
     ("hidden", give_hidden, carries_hidden),
     ("cap", give_cap, carries_cap),
     ("exceeded", give_exceeded, carries_exceeded),

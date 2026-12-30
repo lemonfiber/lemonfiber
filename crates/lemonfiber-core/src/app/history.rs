@@ -185,10 +185,7 @@ fn did(kind: &Kind) -> String {
             grant,
             given,
         } => granted(plugin, &grant.credential, *given),
-        Kind::Overlaid { path, current, .. } => match current {
-            None => format!("saw the overlay {path} taken away"),
-            Some(_) => format!("saw the overlay {path} change"),
-        },
+        Kind::Overlaid { path, current, .. } => overlaid(path, current.is_some()),
         Kind::Certified { service, .. } => {
             format!("replaced the internal certificate of {service}")
         }
@@ -230,6 +227,15 @@ fn granted(plugin: &str, credential: &str, given: bool) -> String {
         format!("granted {credential} to {plugin}")
     } else {
         format!("ended {plugin}'s grant of {credential}")
+    }
+}
+
+/// The overlay at `path` seen changed where one is there `now`, and taken away otherwise.
+fn overlaid(path: &str, now: bool) -> String {
+    if now {
+        format!("saw the overlay {path} change")
+    } else {
+        format!("saw the overlay {path} taken away")
     }
 }
 

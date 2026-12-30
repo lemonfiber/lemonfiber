@@ -90,6 +90,7 @@ pub(super) fn carries_title(command: &Command) -> bool {
             command,
             Command::Automations(Automating::Cleanup(CleanupAction::Apply { id })) if id == TITLE
         )
+        || super::automating::filter_named(command) == Some(TITLE)
 }
 
 pub(super) fn give_language(given: &mut Arguments) {

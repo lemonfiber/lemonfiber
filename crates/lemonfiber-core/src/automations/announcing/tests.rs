@@ -651,3 +651,31 @@ async fn a_watcher_whose_plugin_declares_no_test_is_asked_none_and_said_not_to_b
         }
     }
 }
+
+#[tokio::test]
+async fn a_filter_lemonfiber_keeps_is_switched_and_the_report_says_what_that_came_to() {
+    let project = Scratch::new("announce-filter-switched");
+    let mut ctx = machine(&project, watcher(None, caught(FILTER)));
+    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let rule = crate::test_support::an_announce_rule(FILTER);
+    assert!(crate::automations::refiltered(&env, &rule.id, Some(&rule), None).is_ok());
+
+    let report = asked(
+        &ctx,
+        AnnounceAction::Filter(crate::app::FilterAction::Switch {
+            which: crate::app::Which::Name(FILTER.to_owned()),
+            revision: None,
+            enabled: false,
+        }),
+    )
+    .await;
+
+    assert!(
+        report.as_ref().is_ok_and(|report| matches!(
+            &report.filtered,
+            Some(crate::model::AnnounceFiltered::Kept { id, takes_everything: true, .. }) if *id == rule.id
+        )),
+        "{report:?}"
+    );
+}

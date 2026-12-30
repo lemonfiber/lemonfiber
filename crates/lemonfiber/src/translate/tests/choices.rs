@@ -609,3 +609,139 @@ fn each_metrics_command_reaches_the_core_as_its_action() {
         );
     }
 }
+
+/// What `lemonfiber announce filter` with `line` after it reaches the core as.
+fn filter_asked(line: &[&str]) -> Option<lemonfiber_core::app::AnnounceAction> {
+    use clap::Parser as _;
+    use lemonfiber::cli::{Cli, Request};
+    let whole = ["lemonfiber", "announce", "filter"].iter().chain(line);
+    match Cli::try_parse_from(whole).ok()?.command? {
+        Request::Beside(asked) => match crate::translate::beside(asked) {
+            Command::Automations(Automating::Announce(action)) => Some(action),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+#[test]
+fn a_filter_is_made_from_the_command_line_with_everything_named_of_it() {
+    use lemonfiber_core::app::{AnnounceAction, DraftedFilter, DraftedLimit, FilterAction};
+    use lemonfiber_core::ports::service::AnnounceWants;
+    let one = |value: &str| vec![value.to_owned()];
+    let line = [
+        "add",
+        "films",
+        "--destination",
+        "Films",
+        "--off",
+        "--limit",
+        "5/day",
+        "--tracker",
+        "a",
+        "--word",
+        "b",
+        "--without",
+        "c",
+        "--title",
+        "d",
+        "--year",
+        "2010",
+        "--resolution",
+        "1080p",
+        "--source",
+        "WEB-DL",
+        "--codec",
+        "x265",
+        "--group",
+        "e",
+        "--without-group",
+        "f",
+        "--category",
+        "g",
+        "--smallest",
+        "1KiB",
+        "--largest",
+        "1MiB",
+        "--freeleech",
+        "--priority",
+        "-3",
+    ];
+    let expected = DraftedFilter {
+        name: "films".to_owned(),
+        enabled: false,
+        trackers: one("a"),
+        destination: "Films".to_owned(),
+        limit: Some(DraftedLimit {
+            grabs: 5.into(),
+            per: "day".to_owned(),
+        }),
+        wants: AnnounceWants {
+            words: one("b"),
+            without: one("c"),
+            titles: one("d"),
+            years: vec![2010],
+            resolutions: one("1080p"),
+            sources: one("WEB-DL"),
+            codecs: one("x265"),
+            groups: one("e"),
+            without_groups: one("f"),
+            smallest: Some(1024),
+            largest: Some(1024 * 1024),
+            categories: one("g"),
+            freeleech: true,
+        },
+        priority: -3,
+    };
+    assert_eq!(
+        filter_asked(&line),
+        Some(AnnounceAction::Filter(FilterAction::Save {
+            drafted: Box::new(expected),
+            replaces: None,
+        }))
+    );
+    for unread in [["--limit", "five"], ["--smallest", "big"]] {
+        let line = [["add", "films"], ["--destination", "Films"], unread].concat();
+        assert_eq!(filter_asked(&line), None);
+    }
+}
+
+#[test]
+fn a_filter_is_shown_changed_in_part_switched_and_removed_from_the_command_line() {
+    use lemonfiber_core::app::{AnnounceAction, FilterAction, FilterChange, Wanting, Which};
+    let films = || Which::Name("films".to_owned());
+    let switch = |enabled| FilterAction::Switch {
+        which: films(),
+        revision: None,
+        enabled,
+    };
+    let remove = |confirm| FilterAction::Remove {
+        which: films(),
+        revision: None,
+        confirm,
+    };
+    let edit = FilterAction::Amend {
+        name: "films".to_owned(),
+        change: Box::new(FilterChange {
+            name: Some("movies".to_owned()),
+            wants: Wanting {
+                freeleech: Some(false),
+                ..Wanting::default()
+            },
+            ..FilterChange::default()
+        }),
+    };
+    assert_eq!(filter_asked(&["show"]), Some(AnnounceAction::Show));
+    for (line, action) in [
+        (vec!["on", "films"], switch(true)),
+        (vec!["off", "films"], switch(false)),
+        (vec!["remove", "films"], remove(false)),
+        (vec!["remove", "films", "--confirm"], remove(true)),
+        (
+            vec!["edit", "films", "--rename", "movies", "--freeleech=false"],
+            edit,
+        ),
+    ] {
+        assert_eq!(filter_asked(&line), Some(AnnounceAction::Filter(action)));
+    }
+}

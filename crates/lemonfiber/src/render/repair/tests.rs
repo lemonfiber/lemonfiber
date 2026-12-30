@@ -774,3 +774,30 @@ fn nothing_but_a_repair_or_an_undo_is_said_as_one() {
     .text()
     .is_empty());
 }
+
+#[test]
+fn an_announce_filter_put_back_is_named_by_what_it_was() {
+    let rule = || Some(Box::new(crate::render::fixtures::announce_rule()));
+    let undo = |value, left| Undo {
+        target: "films".to_owned(),
+        action: Action::Refilter {
+            id: "a".to_owned(),
+            value,
+            left,
+        },
+    };
+    let said = |undo| reversed(&putting_back(vec![undo], Vec::new())).text();
+    for (undo, words) in [
+        (
+            undo(rule(), None),
+            "the announce filter films back to what it was",
+        ),
+        (
+            undo(None, rule()),
+            "the announce filter films removed, as it was",
+        ),
+    ] {
+        let said = said(undo);
+        assert!(said.contains(words), "{words} in {said}");
+    }
+}

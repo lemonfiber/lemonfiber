@@ -569,6 +569,46 @@
             "type": "object"
           },
           {
+            "description": "Put an announce filter lemonfiber keeps back to what it was.",
+            "properties": {
+              "does": {
+                "const": "refilter",
+                "type": "string"
+              },
+              "id": {
+                "description": "The filter, by the id lemonfiber gave it.",
+                "type": "string"
+              },
+              "left": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnounceRule"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What the change left, which has to still be kept."
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnounceRule"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What to put back, or `None` to remove it."
+              }
+            },
+            "required": [
+              "does",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Ask a curator to grab a release again by its fingerprint and lift its blocklist\nentry.",
             "properties": {
               "does": {
@@ -1355,6 +1395,87 @@
         ],
         "type": "object"
       },
+      "AnnounceFiltered": {
+        "description": "What a change to a filter came to; on a rehearsal, what it would come to.",
+        "oneOf": [
+          {
+            "description": "It is kept.",
+            "properties": {
+              "id": {
+                "description": "The id it is kept under.",
+                "type": "string"
+              },
+              "revision": {
+                "description": "The revision it is kept at; absent on the rehearsal of a new one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "const": "kept",
+                "type": "string"
+              },
+              "takes_everything": {
+                "description": "Whether it takes everything its trackers announce, wanting nothing of a release.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "state",
+              "id",
+              "takes_everything"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It is removed.",
+            "properties": {
+              "id": {
+                "description": "The id it was kept under.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "state": {
+                "const": "removed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "id",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Its removal was not agreed to, so it is kept.",
+            "properties": {
+              "id": {
+                "description": "The id it is kept under.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "state": {
+                "const": "unconfirmed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "id",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AnnounceReport": {
         "description": "Announce-driven grabbing, and what an announce command did with it.",
         "properties": {
@@ -1371,6 +1492,17 @@
               "$ref": "#/components/schemas/AnnounceDestination"
             },
             "type": "array"
+          },
+          "filtered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnounceFiltered"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a change to a filter came to; absent where none was asked."
           },
           "filters": {
             "description": "Each filter, and whether it is silent.",
@@ -1444,6 +1576,59 @@
         ],
         "type": "object"
       },
+      "AnnounceRule": {
+        "additionalProperties": false,
+        "description": "One filter lemonfiber keeps, whole.",
+        "properties": {
+          "cap": {
+            "$ref": "#/components/schemas/RuleCap",
+            "description": "Its cap."
+          },
+          "destination": {
+            "description": "The one destination it delivers to, by the name the watcher was handed it by.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it is on.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The id lemonfiber gave it, which never changes.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "priority": {
+            "description": "The order it is asked in, the highest first.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "trackers": {
+            "description": "Each tracker it is held against, one or more, as the watcher names it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wants": {
+            "$ref": "#/components/schemas/AnnounceWants",
+            "description": "What it wants of a release."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "trackers",
+          "destination",
+          "cap",
+          "wants",
+          "priority"
+        ],
+        "type": "object"
+      },
       "AnnounceState": {
         "description": "Where announce-driven grabbing stands.",
         "oneOf": [
@@ -1496,6 +1681,121 @@
           "filter",
           "why"
         ],
+        "type": "object"
+      },
+      "AnnounceWants": {
+        "additionalProperties": false,
+        "description": "What a filter wants of a release; nothing wanted is everything taken.",
+        "properties": {
+          "categories": {
+            "default": [],
+            "description": "Categories, any one of them, as the tracker names them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "codecs": {
+            "default": [],
+            "description": "Codecs, any one of them, as the watcher names them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "freeleech": {
+            "default": false,
+            "description": "Whether it is taken only where it is freeleech.",
+            "type": "boolean"
+          },
+          "groups": {
+            "default": [],
+            "description": "Release groups, any one of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "largest": {
+            "default": null,
+            "description": "The most bytes it holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resolutions": {
+            "default": [],
+            "description": "Resolutions, any one of them, as the watcher names them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "smallest": {
+            "default": null,
+            "description": "The fewest bytes it holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sources": {
+            "default": [],
+            "description": "Sources, any one of them, as the watcher names them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "titles": {
+            "default": [],
+            "description": "Titles, any one of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "without": {
+            "default": [],
+            "description": "Words its name does not hold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "without_groups": {
+            "default": [],
+            "description": "Release groups it is not from.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "words": {
+            "default": [],
+            "description": "Words its name holds, any one of them, `*` and `?` standing for any text and any\ncharacter.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "years": {
+            "default": [],
+            "description": "Years, any one of them.",
+            "items": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "Answer": {
@@ -2820,6 +3120,26 @@
           "exceeded"
         ],
         "type": "object"
+      },
+      "CapPer": {
+        "description": "What a cap counts its grabs over: the last hour, day or week.",
+        "oneOf": [
+          {
+            "const": "hour",
+            "description": "The last hour.",
+            "type": "string"
+          },
+          {
+            "const": "day",
+            "description": "The last day.",
+            "type": "string"
+          },
+          {
+            "const": "week",
+            "description": "The last week.",
+            "type": "string"
+          }
+        ]
       },
       "Capabilities": {
         "description": "Every capability this stack has, by the path its request is served at.",
@@ -6267,6 +6587,13 @@
                   "null"
                 ]
               },
+              "field": {
+                "description": "The argument that was refused, spelled as the request spells it, where one was.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "meaning": {
                 "description": "What it means for the operator.",
                 "type": "string"
@@ -6342,6 +6669,13 @@
               },
               "detail": {
                 "description": "The underlying technical detail, available but never leading.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "field": {
+                "description": "The argument that was refused, spelled as the request spells it, where one was.",
                 "type": [
                   "string",
                   "null"
@@ -6519,6 +6853,96 @@
             "type": "string"
           }
         ]
+      },
+      "DraftedFilter": {
+        "additionalProperties": false,
+        "description": "A filter as it was given, not checked yet.",
+        "properties": {
+          "destination": {
+            "description": "The one destination it delivers to.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it is on.",
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftedLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The most it grabs inside a window. A filter without one is refused."
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "priority": {
+            "default": 0,
+            "description": "The order it is asked in, the highest first.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "trackers": {
+            "description": "Each tracker it is held against, one or more, by the names the watcher gives them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wants": {
+            "$ref": "#/components/schemas/AnnounceWants",
+            "default": {
+              "categories": [],
+              "codecs": [],
+              "freeleech": false,
+              "groups": [],
+              "largest": null,
+              "resolutions": [],
+              "smallest": null,
+              "sources": [],
+              "titles": [],
+              "without": [],
+              "without_groups": [],
+              "words": [],
+              "years": []
+            },
+            "description": "What it wants of a release; nothing is everything."
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "trackers",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "DraftedLimit": {
+        "additionalProperties": false,
+        "description": "A limit as it was given, not checked yet.",
+        "properties": {
+          "grabs": {
+            "description": "The most grabs, a whole number from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "per": {
+            "description": "What they are counted over: `hour`, `day` or `week`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grabs",
+          "per"
+        ],
+        "type": "object"
       },
       "Dropped": {
         "description": "A profile left out of a closure, and what it would have needed.\n\nThe provider travels with the profile because a name on its own sends the\noperator looking for a fault. What they have is a stack not configured for\none of the two ways of downloading, which is a sentence rather than a word.",
@@ -18357,6 +18781,13 @@
               "null"
             ]
           },
+          "field": {
+            "description": "The argument that was refused, spelled as the request spells it, where one was.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "meaning": {
             "description": "What it means for the operator.",
             "type": "string"
@@ -20981,6 +21412,27 @@
           "credential",
           "settled",
           "consumers"
+        ],
+        "type": "object"
+      },
+      "RuleCap": {
+        "additionalProperties": false,
+        "description": "The most grabs a filter makes inside its window.",
+        "properties": {
+          "grabs": {
+            "description": "The grabs, one or more.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "per": {
+            "$ref": "#/components/schemas/CapPer",
+            "description": "What they are counted over."
+          }
+        },
+        "required": [
+          "grabs",
+          "per"
         ],
         "type": "object"
       },
@@ -37902,6 +38354,220 @@
         }
       }
     },
+    "/api/actions/announce-filter-remove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "confirm": {
+                    "default": false,
+                    "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "default": null,
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revision": {
+                    "default": null,
+                    "description": "The revision an announce filter was read at, as the announce read gives it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/announce-filter-save": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "announce_filter": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/DraftedFilter"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "An announce filter, whole."
+                  },
+                  "id": {
+                    "default": null,
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revision": {
+                    "default": null,
+                    "description": "The revision an announce filter was read at, as the announce read gives it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/announce-filter-switch": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "enabled": {
+                    "default": null,
+                    "description": "Whether an announce filter is to be on.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "default": null,
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "revision": {
+                    "default": null,
+                    "description": "The revision an announce filter was read at, as the announce read gives it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/announce-prove": {
       "post": {
         "requestBody": {
@@ -38082,7 +38748,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -38331,7 +38997,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -40287,7 +40953,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -40964,7 +41630,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -42180,7 +42846,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -42523,7 +43189,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -43017,7 +43683,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, an announce filter, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"

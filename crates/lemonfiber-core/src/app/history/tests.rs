@@ -565,3 +565,29 @@ fn a_cleared_setting_reads_with_the_default_kept_at_the_act() {
         "cleared komga:mode, so its readers' defaults were written again"
     );
 }
+
+#[test]
+fn a_change_to_an_announce_filter_reads_as_what_became_of_it() {
+    let named = |name: &str| Some(Box::new(crate::test_support::an_announce_rule(name)));
+    let filtered = |previous, current| crate::journal::Kind::Filtered {
+        id: "a".to_owned(),
+        previous,
+        current,
+    };
+    for (kind, words) in [
+        (
+            filtered(None, named("films")),
+            "made the announce filter films",
+        ),
+        (
+            filtered(named("films"), None),
+            "removed the announce filter films",
+        ),
+        (
+            filtered(named("films"), named("movies")),
+            "changed the announce filter movies",
+        ),
+    ] {
+        assert_eq!(did(&kind), words);
+    }
+}

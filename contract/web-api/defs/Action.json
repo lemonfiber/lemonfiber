@@ -486,6 +486,46 @@
       ]
     },
     {
+      "description": "Put an announce filter lemonfiber keeps back to what it was.",
+      "type": "object",
+      "properties": {
+        "does": {
+          "type": "string",
+          "const": "refilter"
+        },
+        "id": {
+          "description": "The filter, by the id lemonfiber gave it.",
+          "type": "string"
+        },
+        "left": {
+          "description": "What the change left, which has to still be kept.",
+          "anyOf": [
+            {
+              "$ref": "AnnounceRule.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "description": "What to put back, or `None` to remove it.",
+          "anyOf": [
+            {
+              "$ref": "AnnounceRule.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "does",
+        "id"
+      ]
+    },
+    {
       "description": "Ask a curator to grab a release again by its fingerprint and lift its blocklist\nentry.",
       "type": "object",
       "properties": {

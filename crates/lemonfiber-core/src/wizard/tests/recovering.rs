@@ -606,3 +606,18 @@ fn a_file_cleaned_out_is_named_by_where_it_was() {
         "the deletion of /data/film.mkv by library cleanup"
     );
 }
+
+#[test]
+fn a_change_to_an_announce_filter_is_named_by_the_filter() {
+    let filtered = Change {
+        at: Instant::EPOCH,
+        operation: "announce filters".to_owned(),
+        target: "films".to_owned(),
+        kind: Kind::Filtered {
+            id: "a".to_owned(),
+            previous: None,
+            current: None,
+        },
+    };
+    assert_eq!(described(&filtered), "the announce filter films");
+}

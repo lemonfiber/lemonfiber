@@ -5,7 +5,10 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, ANNOUNCE, CROSS_SEED, QUALITY, QUALITY_SYNC, SUBTITLES, SUBTITLES_FETCH};
+use super::{
+    Paths, ANNOUNCE, ANNOUNCE_FILTERS, CROSS_SEED, QUALITY, QUALITY_SYNC, SUBTITLES,
+    SUBTITLES_FETCH,
+};
 
 impl Paths {
     /// The operator's quality choice: which preset is in force, globally and per
@@ -48,5 +51,12 @@ impl Paths {
     #[must_use]
     pub fn announce(&self) -> PathBuf {
         self.config.join(ANNOUNCE)
+    }
+
+    /// The announce filters the operator made. Kept with configuration so a backup carries
+    /// them.
+    #[must_use]
+    pub fn announce_filters(&self) -> PathBuf {
+        self.config.join(ANNOUNCE_FILTERS)
     }
 }

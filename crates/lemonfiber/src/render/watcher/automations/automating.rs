@@ -3,8 +3,8 @@
 
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
-    AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, Reloaded,
-    Replayed, Searched,
+    AnnounceFiltered, AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport,
+    CrossSeedState, Reloaded, Replayed, Searched,
 };
 use lemonfiber_core::ports::service::{
     AnnounceChannelState, CredentialTaken, HeldBecause, IndexerAnswered, MatchDecision,
@@ -94,6 +94,9 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
             "The line replayed, nothing grabbed: {}",
             replay(replayed)
         ));
+    }
+    if let Some(filtered) = &report.filtered {
+        lines.put(changed(filtered, report.rehearsed));
     }
     lines.put(format!(
         "Announce grabbing by {} is {}.",
@@ -201,6 +204,34 @@ fn replay(replayed: &Replayed) -> String {
         Replayed::Unparsed => "the line could not be read".to_owned(),
         Replayed::Unsupported { why } => format!("it cannot decide a line without grabbing: {why}"),
         Replayed::Unanswered { why } => format!("not decided: {why}"),
+    }
+}
+
+/// What a change to a filter came to, in words, as what it would come to where it was
+/// `rehearsed`.
+fn changed(filtered: &AnnounceFiltered, rehearsed: bool) -> String {
+    match filtered {
+        AnnounceFiltered::Kept {
+            takes_everything, ..
+        } => {
+            let kept = if rehearsed {
+                "The filter would be kept."
+            } else {
+                "The filter is kept."
+            };
+            if *takes_everything {
+                format!("{kept} It takes everything its trackers announce.")
+            } else {
+                kept.to_owned()
+            }
+        }
+        AnnounceFiltered::Removed { name, .. } if rehearsed => {
+            format!("The filter {name} would be removed.")
+        }
+        AnnounceFiltered::Removed { name, .. } => format!("The filter {name} is removed."),
+        AnnounceFiltered::Unconfirmed { name, .. } => {
+            format!("The filter {name} is kept. Add --confirm to remove it.")
+        }
     }
 }
 

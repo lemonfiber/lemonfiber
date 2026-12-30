@@ -6,16 +6,16 @@
 
 pub(crate) use lemonfiber_api::actions::{
     named, Arguments, Handed, Only, Refused, TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE,
-    TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING,
-    TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DECLINED,
-    TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN,
-    TAKES_INTERRUPTING, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE,
-    TAKES_LINE, TAKES_LOST, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW,
-    TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
-    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER,
-    TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
-    TAKES_WITH_CODE,
+    TAKES_ANNOUNCE_FILTER, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS,
+    TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL,
+    TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_ENABLED, TAKES_FILTER,
+    TAKES_FORMS, TAKES_HIDDEN, TAKES_INTERRUPTING, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT,
+    TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_LOST, TAKES_MEDIA_TYPE, TAKES_NAME,
+    TAKES_NARROWING, TAKES_NOW, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
+    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_REVISION, TAKES_RUN,
+    TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
+    TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE,
+    TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -142,6 +142,9 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         tracker: takes(TAKES_TRACKER).then(|| TRACKER.to_owned()),
         filter: takes(TAKES_FILTER).then(|| FILTER.to_owned()),
         hidden: takes(TAKES_HIDDEN).then_some(true),
+        announce_filter: takes(TAKES_ANNOUNCE_FILTER).then(filtered),
+        revision: takes(TAKES_REVISION).then(|| REVISION.to_owned()),
+        enabled: takes(TAKES_ENABLED).then_some(true),
         cap: takes(TAKES_SHARING).then(|| MONTHLY.to_owned()),
         exceeded: takes(TAKES_SHARING).then(|| AT_THE_CAP.to_owned()),
         unrestricted_for: takes(TAKES_SHARING).then_some(MINUTES),
@@ -329,3 +332,22 @@ pub(crate) const AT_THE_CAP: &str = "pause";
 /// How long the limits may be lifted for. Not an hour, so a command carrying it
 /// cannot pass for one carrying a round default.
 pub(crate) const MINUTES: u64 = 37;
+
+/// The revision an announce filter was read at.
+pub(crate) const REVISION: &str = "7";
+
+/// The announce filter an action is given whole.
+pub(crate) fn filtered() -> lemonfiber_core::app::DraftedFilter {
+    lemonfiber_core::app::DraftedFilter {
+        name: FILTER.to_owned(),
+        enabled: true,
+        trackers: vec![TRACKER.to_owned()],
+        destination: "Films".to_owned(),
+        limit: Some(lemonfiber_core::app::DraftedLimit {
+            grabs: 5.into(),
+            per: "day".to_owned(),
+        }),
+        wants: lemonfiber_core::ports::service::AnnounceWants::default(),
+        priority: 0,
+    }
+}

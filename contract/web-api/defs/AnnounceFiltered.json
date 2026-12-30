@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a change to a filter came to; on a rehearsal, what it would come to.",
+  "oneOf": [
+    {
+      "description": "It is kept.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The id it is kept under.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision it is kept at; absent on the rehearsal of a new one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "const": "kept"
+        },
+        "takes_everything": {
+          "description": "Whether it takes everything its trackers announce, wanting nothing of a release.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "id",
+        "takes_everything"
+      ]
+    },
+    {
+      "description": "It is removed.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The id it was kept under.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "removed"
+        }
+      },
+      "required": [
+        "state",
+        "id",
+        "name"
+      ]
+    },
+    {
+      "description": "Its removal was not agreed to, so it is kept.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The id it is kept under.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "unconfirmed"
+        }
+      },
+      "required": [
+        "state",
+        "id",
+        "name"
+      ]
+    }
+  ]
+}

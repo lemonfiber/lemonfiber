@@ -18,6 +18,12 @@
       ],
       "required": false
     },
+    "field": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "meaning": {
       "type": [
         "string"

@@ -3,6 +3,8 @@
 
 use clap::Subcommand;
 
+use super::FilterCommand;
+
 /// What runs beside the stack, each its own command.
 #[derive(Debug, Subcommand)]
 pub enum Beside {
@@ -128,6 +130,9 @@ pub enum AnnounceCommand {
         #[arg(long)]
         filter: Option<String>,
     },
+    /// Show, make, change, switch or remove the filters lemonfiber keeps.
+    #[command(subcommand)]
+    Filter(Box<FilterCommand>),
     /// Prove the wiring: each destination's credential, and the line a filter last matched,
     /// replayed.
     Prove,

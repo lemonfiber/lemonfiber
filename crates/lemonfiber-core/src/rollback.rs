@@ -329,6 +329,20 @@ fn resettled(
     later: &[Change],
     holds: &dyn Fn(&str) -> Option<String>,
 ) -> Option<Standing> {
+    if let Kind::Filtered { id, .. } = &change.kind {
+        return later
+            .iter()
+            .any(|one| matches!(&one.kind, Kind::Filtered { id: later, .. } if later == id))
+            .then(|| {
+                Standing::refused(
+                    &format!(
+                        "a later change to the announce filter {} would be undone with it",
+                        change.target
+                    ),
+                    Some("put the later change back first"),
+                )
+            });
+    }
     let Kind::Setting { name, current, .. } = &change.kind else {
         return None;
     };

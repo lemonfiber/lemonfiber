@@ -5,19 +5,22 @@
 //! the pipeline proved, and a member's own viewing history hidden or shown again.
 
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
-    PlaybackStatsAction, WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, FilterAction,
+    MetricsAction, PlaybackStatsAction, WatchedAction, Which,
 };
 
 use super::{Arguments, Refused};
 
 /// Every act on an automation.
-const ABOUT: [&str; 14] = [
+const ABOUT: [&str; 17] = [
     "cross-seed-search",
     "cross-seed-prove",
     "announce-reload",
     "announce-replay",
     "announce-prove",
+    "announce-filter-save",
+    "announce-filter-switch",
+    "announce-filter-remove",
     "playback-stats-backfill",
     "playback-stats-prove",
     "playback-stats-forget",
@@ -38,8 +41,9 @@ pub(super) fn about_automations(action: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Where a replay names no tracker, an apply names no plan, or hiding a viewing history says
-/// not whether to hide it.
+/// Where a replay names no tracker, an apply names no plan, a change to a filter names no
+/// filter or not the revision it was read at, or hiding a viewing history says not whether to
+/// hide it.
 pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refused> {
     let missing = |argument: &str| Refused::Missing {
         action: action.to_owned(),
@@ -70,6 +74,34 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
             tracker: given.tracker.ok_or_else(|| missing("tracker"))?,
             filter: given.filter,
         }),
+        "announce-filter-save" => filtering(FilterAction::Save {
+            drafted: Box::new(
+                given
+                    .announce_filter
+                    .ok_or_else(|| missing("announce_filter"))?,
+            ),
+            replaces: match (given.id, given.revision) {
+                (None, None) => None,
+                (Some(id), Some(revision)) => Some((id, revision)),
+                (None, Some(_)) => return Err(missing("id")),
+                (Some(_), None) => return Err(missing("revision")),
+            },
+        }),
+        "announce-filter-switch" => filtering(FilterAction::Switch {
+            which: Which::Id(given.id.ok_or_else(|| missing("id"))?),
+            revision: Some(given.revision.ok_or_else(|| missing("revision"))?),
+            enabled: given.enabled.ok_or_else(|| missing("enabled"))?,
+        }),
+        "announce-filter-remove" => filtering(FilterAction::Remove {
+            which: Which::Id(given.id.ok_or_else(|| missing("id"))?),
+            revision: Some(given.revision.ok_or_else(|| missing("revision"))?),
+            confirm: given.confirm,
+        }),
         _ => Automating::Announce(AnnounceAction::Prove),
     }))
+}
+
+/// What is asked of an announce filter, as the automations are asked it.
+const fn filtering(asked: FilterAction) -> Automating {
+    Automating::Announce(AnnounceAction::Filter(asked))
 }

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a cap counts its grabs over: the last hour, day or week.",
+  "oneOf": [
+    {
+      "description": "The last hour.",
+      "type": "string",
+      "const": "hour"
+    },
+    {
+      "description": "The last day.",
+      "type": "string",
+      "const": "day"
+    },
+    {
+      "description": "The last week.",
+      "type": "string",
+      "const": "week"
+    }
+  ]
+}

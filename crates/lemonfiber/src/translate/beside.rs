@@ -2,12 +2,14 @@
 //! and each automation.
 
 use lemonfiber::cli::{
-    AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, MetricsCommand, PlaybackStatsCommand,
+    AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, FilterCommand, MetricsCommand,
+    PlaybackStatsCommand, RawFilter,
 };
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
-    PlaybackStatsAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, DraftedFilter,
+    DraftedLimit, FilterAction, FilterChange, MetricsAction, PlaybackStatsAction, Wanting, Which,
 };
+use lemonfiber_core::ports::service::AnnounceWants;
 
 /// What watches the stack from outside, or each automation running beside it.
 pub(crate) fn beside(asked: Beside) -> Command {
@@ -71,6 +73,85 @@ fn announce(action: AnnounceCommand) -> Command {
             tracker,
             filter,
         },
+        AnnounceCommand::Filter(asked) => filter(*asked),
         AnnounceCommand::Prove => AnnounceAction::Prove,
     }))
+}
+
+fn filter(asked: FilterCommand) -> AnnounceAction {
+    let switch = |name, enabled| FilterAction::Switch {
+        which: Which::Name(name),
+        revision: None,
+        enabled,
+    };
+    AnnounceAction::Filter(match asked {
+        FilterCommand::Show => return AnnounceAction::Show,
+        FilterCommand::Add {
+            name,
+            destination,
+            off,
+            about,
+        } => {
+            let change = changed(None, None, about);
+            FilterAction::Save {
+                drafted: Box::new(DraftedFilter {
+                    name,
+                    enabled: !off,
+                    trackers: change.trackers.unwrap_or_default(),
+                    destination,
+                    limit: change.limit,
+                    wants: change.wants.made_to(AnnounceWants::default()),
+                    priority: change.priority.unwrap_or_default(),
+                }),
+                replaces: None,
+            }
+        }
+        FilterCommand::Edit {
+            name,
+            rename,
+            destination,
+            about,
+        } => FilterAction::Amend {
+            name,
+            change: Box::new(changed(rename, destination, about)),
+        },
+        FilterCommand::On { name } => switch(name, true),
+        FilterCommand::Off { name } => switch(name, false),
+        FilterCommand::Remove { name, confirm } => FilterAction::Remove {
+            which: Which::Name(name),
+            revision: None,
+            confirm,
+        },
+    })
+}
+
+/// What is changed of a filter, a list nobody named left as it is.
+fn changed(name: Option<String>, destination: Option<String>, about: RawFilter) -> FilterChange {
+    FilterChange {
+        name,
+        trackers: named(about.tracker),
+        destination,
+        limit: about.limit.map(|(grabs, per)| DraftedLimit { grabs, per }),
+        wants: Wanting {
+            words: named(about.word),
+            without: named(about.without),
+            titles: named(about.title),
+            years: named(about.year),
+            resolutions: named(about.resolution),
+            sources: named(about.source),
+            codecs: named(about.codec),
+            groups: named(about.group),
+            without_groups: named(about.without_group),
+            smallest: about.smallest,
+            largest: about.largest,
+            categories: named(about.category),
+            freeleech: about.freeleech,
+        },
+        priority: about.priority,
+    }
+}
+
+/// The values named, or nothing where none was.
+fn named<T>(values: Vec<T>) -> Option<Vec<T>> {
+    (!values.is_empty()).then_some(values)
 }

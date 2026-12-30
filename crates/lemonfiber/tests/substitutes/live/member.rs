@@ -300,7 +300,6 @@ fn only_an_outside_look_up_that_has_not_answered_is_waited_on() {
             code,
             problem: None,
             retry_after: None,
-            field: None,
         })
     };
     let unchecked = refused(Some(&NOT_CHECKED));

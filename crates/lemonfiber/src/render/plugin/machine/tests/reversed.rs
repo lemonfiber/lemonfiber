@@ -715,3 +715,18 @@ fn a_removal_only_read_names_what_it_would_stop() {
     assert_eq!(stopped(false), ["komga", "komga-stats"]);
     assert!(stopped(true).is_empty());
 }
+
+#[test]
+fn an_announce_filter_put_back_is_said_by_its_name() {
+    assert_eq!(
+        super::super::reversal::undone(&Undo {
+            target: "films".to_owned(),
+            action: Action::Refilter {
+                id: "a".to_owned(),
+                value: None,
+                left: None,
+            },
+        }),
+        "put the announce filter films back"
+    );
+}

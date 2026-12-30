@@ -20,7 +20,7 @@ codes! {
         household: fault,
     }
     /// Raised where a filter is saved or switched on without a limit on its grabs.
-    NO_LIMIT = "ANNOUNCE-3" {
+    NO_FILTER_LIMIT = "ANNOUNCE-3" {
         severity: Error,
         status: 400,
         since: "0.20.0",
@@ -47,7 +47,7 @@ codes! {
         household: fault,
     }
     /// Raised where a filter is saved under a name another filter has.
-    NAME_TAKEN = "ANNOUNCE-6" {
+    FILTER_NAME_TAKEN = "ANNOUNCE-6" {
         severity: Error,
         status: 409,
         since: "0.20.0",
@@ -107,6 +107,15 @@ codes! {
         since: "0.20.0",
         meaning: "This filter was made in the announce watcher's own screen, so it is not lemonfiber's to switch or remove, and nothing was changed.",
         remedy: "Save it in lemonfiber with a limit to make it lemonfiber's own, or change it in the announce watcher's own screen.",
+        household: fault,
+    }
+    /// Raised where this machine will not supply the randomness a new filter's id is made of.
+    NO_FILTER_ID = "ANNOUNCE-13" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A new filter is told apart from every other by an id made of randomness, and this machine supplied none, so nothing was saved.",
+        remedy: "Save it again. If it keeps happening, restart the machine.",
         household: fault,
     }
 }

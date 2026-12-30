@@ -12,6 +12,7 @@ mod credentials;
 mod device_keys;
 mod downloads;
 mod entering;
+mod filtering;
 mod keys;
 mod live;
 mod logs;
@@ -73,6 +74,7 @@ pub use whom::RawWhom;
 pub use beside::{
     AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, MetricsCommand, PlaybackStatsCommand,
 };
+pub use filtering::{FilterCommand, RawFilter};
 pub use request::Request;
 pub use settings::SettingsCommand;
 pub use shelf::RawShelf;

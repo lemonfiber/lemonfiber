@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a filter wants of a release; nothing wanted is everything taken.",
+  "type": "object",
+  "properties": {
+    "categories": {
+      "description": "Categories, any one of them, as the tracker names them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "codecs": {
+      "description": "Codecs, any one of them, as the watcher names them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "freeleech": {
+      "description": "Whether it is taken only where it is freeleech.",
+      "type": "boolean",
+      "default": false
+    },
+    "groups": {
+      "description": "Release groups, any one of them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "largest": {
+      "description": "The most bytes it holds.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
+    "resolutions": {
+      "description": "Resolutions, any one of them, as the watcher names them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "smallest": {
+      "description": "The fewest bytes it holds.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
+    "sources": {
+      "description": "Sources, any one of them, as the watcher names them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "titles": {
+      "description": "Titles, any one of them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "without": {
+      "description": "Words its name does not hold.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "without_groups": {
+      "description": "Release groups it is not from.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "words": {
+      "description": "Words its name holds, any one of them, `*` and `?` standing for any text and any\ncharacter.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "years": {
+      "description": "Years, any one of them.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "integer",
+        "format": "uint16",
+        "maximum": 65535,
+        "minimum": 0
+      }
+    }
+  },
+  "additionalProperties": false
+}

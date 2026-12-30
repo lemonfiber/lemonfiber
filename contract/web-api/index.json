@@ -3,6 +3,9 @@
   "actions": {
     "accept": "actions/accept.json",
     "adopt": "actions/adopt.json",
+    "announce-filter-remove": "actions/announce-filter-remove.json",
+    "announce-filter-save": "actions/announce-filter-save.json",
+    "announce-filter-switch": "actions/announce-filter-switch.json",
     "announce-prove": "actions/announce-prove.json",
     "announce-reload": "actions/announce-reload.json",
     "announce-replay": "actions/announce-replay.json",
@@ -612,6 +615,9 @@
     "actions": {
       "accept": "examples/actions/accept.json",
       "adopt": "examples/actions/adopt.json",
+      "announce-filter-remove": "examples/actions/announce-filter-remove.json",
+      "announce-filter-save": "examples/actions/announce-filter-save.json",
+      "announce-filter-switch": "examples/actions/announce-filter-switch.json",
       "announce-prove": "examples/actions/announce-prove.json",
       "announce-reload": "examples/actions/announce-reload.json",
       "announce-replay": "examples/actions/announce-replay.json",

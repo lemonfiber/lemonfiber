@@ -36,6 +36,7 @@ fn configuration_and_regenerable_data_are_kept_apart() {
         paths.subtitles_fetch(),
         paths.cross_seed(),
         paths.announce(),
+        paths.announce_filters(),
         paths.notifications(),
         paths.autostart(),
         paths.boot(),

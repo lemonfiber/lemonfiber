@@ -81,6 +81,27 @@ fn stack() -> Vec<(&'static str, About, Value)> {
             json!({ "line": "New Torrent: Sintel.2010.1080p.BluRay", "tracker": "tracker" }),
         ),
         ("announce-prove", Automating, json!({})),
+        (
+            "announce-filter-save",
+            Automating,
+            json!({
+                "announce_filter": {
+                    "name": "films", "enabled": true, "trackers": ["tracker"],
+                    "destination": "Films", "limit": { "grabs": 5, "per": "day" },
+                    "wants": { "resolutions": ["1080p"] },
+                },
+            }),
+        ),
+        (
+            "announce-filter-switch",
+            Automating,
+            json!({ "id": "9f86d081884c7d65", "revision": "3", "enabled": false }),
+        ),
+        (
+            "announce-filter-remove",
+            Automating,
+            json!({ "id": "9f86d081884c7d65", "revision": "3", "confirm": true }),
+        ),
         ("playback-stats-backfill", Automating, json!({})),
         ("playback-stats-prove", Automating, json!({})),
         (

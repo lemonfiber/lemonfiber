@@ -1,6 +1,6 @@
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
-    PlaybackStatsAction, WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, DraftedFilter,
+    FilterAction, MetricsAction, PlaybackStatsAction, WatchedAction, Which,
 };
 use lemonfiber_core::keys::Scope;
 
@@ -35,6 +35,34 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
             filter: None,
         })),
         Command::Automations(Automating::Announce(AnnounceAction::Prove)),
+        Command::Automations(Automating::Announce(AnnounceAction::Filter(
+            FilterAction::Save {
+                drafted: Box::new(DraftedFilter {
+                    name: "films".to_owned(),
+                    enabled: true,
+                    trackers: vec!["tracker".to_owned()],
+                    destination: "Films".to_owned(),
+                    limit: None,
+                    wants: lemonfiber_core::ports::service::AnnounceWants::default(),
+                    priority: 0,
+                }),
+                replaces: None,
+            },
+        ))),
+        Command::Automations(Automating::Announce(AnnounceAction::Filter(
+            FilterAction::Switch {
+                which: Which::Id("a".to_owned()),
+                revision: Some("1".to_owned()),
+                enabled: true,
+            },
+        ))),
+        Command::Automations(Automating::Announce(AnnounceAction::Filter(
+            FilterAction::Remove {
+                which: Which::Id("a".to_owned()),
+                revision: Some("1".to_owned()),
+                confirm: true,
+            },
+        ))),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Prove)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Record)),

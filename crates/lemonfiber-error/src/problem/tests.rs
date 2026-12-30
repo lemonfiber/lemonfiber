@@ -261,3 +261,14 @@ fn a_problem_is_written_with_its_steps_and_its_wait_only_where_it_has_them() {
     );
     assert_eq!(written.get("retry_after"), Some(&serde_json::json!(7)));
 }
+
+#[test]
+fn the_argument_refused_is_carried_only_where_one_was() {
+    let said = |problem| serde_json::to_value(problem).ok();
+    let about = said(a_problem().about("wants.codecs"));
+    assert_eq!(
+        about.as_ref().and_then(|said| said.get("field")),
+        Some(&serde_json::json!("wants.codecs"))
+    );
+    assert!(said(a_problem()).is_some_and(|said| said.get("field").is_none()));
+}

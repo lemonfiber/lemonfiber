@@ -4,6 +4,9 @@
     "capabilities": {
       "/api/actions/accept": "available",
       "/api/actions/adopt": "available",
+      "/api/actions/announce-filter-remove": "available",
+      "/api/actions/announce-filter-save": "available",
+      "/api/actions/announce-filter-switch": "available",
       "/api/actions/announce-prove": "available",
       "/api/actions/announce-reload": "available",
       "/api/actions/announce-replay": "available",

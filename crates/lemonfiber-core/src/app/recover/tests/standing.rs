@@ -129,3 +129,34 @@ fn a_file_cleaned_out_is_left_standing_and_named() {
         ))
     );
 }
+
+/// An announce filter is put back where what the change left is still what is kept, and is
+/// left and named where somebody changed it since.
+#[test]
+fn an_announce_filter_is_put_back_only_while_it_is_as_the_change_left_it() {
+    let env = scratch("filtered").join(".env");
+    let rule = || Some(Box::new(crate::test_support::an_announce_rule("films")));
+    let carried = |value, left| {
+        carrying_out(
+            &lemonfiber_adapters::Disk,
+            &[Undo {
+                target: "films".to_owned(),
+                action: Action::Refilter {
+                    id: "a".to_owned(),
+                    value,
+                    left,
+                },
+            }],
+            &env,
+            Vec::new(),
+        )
+        .ok()
+        .map(|carried| (carried.done.len(), carried.theirs))
+    };
+    assert_eq!(carried(rule(), None), Some((1, Vec::new())));
+    assert_eq!(
+        carried(rule(), None),
+        Some((0, vec!["the announce filter films".to_owned()]))
+    );
+    assert_eq!(carried(None, rule()), Some((1, Vec::new())));
+}
