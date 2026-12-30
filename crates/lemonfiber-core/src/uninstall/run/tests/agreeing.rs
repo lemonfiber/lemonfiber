@@ -482,7 +482,7 @@ async fn a_client_that_does_not_answer_is_named_and_ends_a_wait_with_nothing_rem
         .collect();
     let asked = Removing::surveying(Tier::Services)
         .confirmed(true)
-        .waiting(Waiting::ForTheDownloads);
+        .waiting(crate::app::Waiting::ForTheDownloads);
     let refused = uninstall(&ctx, asked).await.err();
 
     assert_eq!(unread, vec![torrent::PLUGIN.to_owned()]);
