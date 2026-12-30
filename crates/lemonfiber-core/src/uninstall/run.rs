@@ -113,6 +113,11 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
             .iter()
             .zip(gathered.found.iter())
             .map(|(entry, found)| against(entry, ctx.environment, *found))
+            .chain(
+                tier.touches_configuration()
+                    .then(|| crate::connecting::run::left_behind(ctx))
+                    .flatten(),
+            )
             .collect(),
         backup: (tier.touches_configuration()
             && !gathered.backups.as_ref().is_some_and(|left| left.alone))

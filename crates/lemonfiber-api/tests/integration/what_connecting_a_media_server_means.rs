@@ -84,7 +84,7 @@ fn a_sign_in_there_names_both_halves_or_neither() {
 
 /// Agreeing that the request service starts over is said by its own argument, and by no other.
 #[test]
-fn agreeing_to_a_start_over_is_carried_by_connecting_alone() {
+fn agreeing_to_a_start_over_is_carried_by_connecting_and_leaving_alone() {
     let given = |agree| Arguments {
         address: Some("http://192.168.1.20:8096".to_owned()),
         agree_start_over: Some(agree),
@@ -95,6 +95,17 @@ fn agreeing_to_a_start_over_is_carried_by_connecting_alone() {
         assert!(matches!(
             command,
             Ok(Command::Wiring(Linking::Own(Owning::Connect(one)))) if one.agree_start_over == agree
+        ));
+        let left = named(
+            "media-server-disconnect",
+            Arguments {
+                address: None,
+                ..given(agree)
+            },
+        );
+        assert!(matches!(
+            left,
+            Ok(Command::Wiring(Linking::Own(Owning::Disconnect(one)))) if one.agree_start_over == agree
         ));
     }
     assert_eq!(

@@ -20,10 +20,11 @@ use lemonfiber_contract::capabilities::request::{gate, intake};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
-use crate::ports::filesystem::Readable;
+use crate::ports::filesystem::{Beneath, Readable};
 use crate::ports::service::Protocol;
 use crate::wiring::{Address, Filler, Fillers};
 
+use super::connected;
 use super::downloads::host_fillers;
 use super::filled::{spoken, Spoken};
 use super::layout::project_directory;
@@ -267,8 +268,9 @@ impl MediaServer {
     ///
     /// # Errors
     ///
-    /// Why the adapter's configuration would not take it, in words; and where the server has
-    /// not let lemonfiber in, which has no account there.
+    /// Why the adapter's configuration would not take it, in words; where the server has not
+    /// let lemonfiber in, which has no account there; and where another server than this one
+    /// stands behind the adapter by now, or is taking its place.
     pub(crate) fn hand_upstream(&self, ctx: &Ctx, password: &str) -> Result<(), String> {
         let administrator = self
             .administrator()
@@ -277,29 +279,56 @@ impl MediaServer {
             UPSTREAM_USERNAME: administrator,
             UPSTREAM_PASSWORD: password,
         });
-        if let Some((operated, fields)) = self
-            .served
-            .operated
-            .as_ref()
-            .zip(credential.as_object_mut())
-        {
-            fields.insert(UPSTREAM_SERVER.to_owned(), operated.server.clone().into());
+        let server = self.served.operated.as_ref().map(|one| one.server.as_str());
+        if let Some((server, fields)) = server.zip(credential.as_object_mut()) {
+            fields.insert(UPSTREAM_SERVER.to_owned(), server.into());
         }
+        let _still = connected::still(ctx)?;
+        connected::unmoved(ctx, self.id(), server)?;
         self.write_upstream(ctx, &credential)
     }
 
     /// Whatever credential the server's adapter reads as its upstream's taken from it, so it
-    /// signs in nowhere until it is handed another.
+    /// signs in nowhere until it is handed another, and then only at the server `server` names.
+    /// Asked by whoever holds the record of the connection [`connected::still`].
     ///
     /// # Errors
     ///
     /// Why the adapter's configuration would not take it, in words.
-    pub(crate) fn withhold_upstream(&self, ctx: &Ctx) -> Result<(), String> {
-        let server = self.served.operated.as_ref().map(|one| one.server.as_str());
-        self.write_upstream(
-            ctx,
-            &serde_json::json!({ UPSTREAM_SERVER: server.unwrap_or_default() }),
-        )
+    pub(crate) fn withhold_upstream(&self, ctx: &Ctx, server: &str) -> Result<(), String> {
+        self.write_upstream(ctx, &serde_json::json!({ UPSTREAM_SERVER: server }))
+    }
+
+    /// [`Self::withhold_upstream`], where the adapter holds a credential for another server
+    /// than the one `server` names, or for none it names.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::withhold_upstream`], and where the record could not be held still.
+    pub(crate) fn apart_from_others(&self, ctx: &Ctx, server: &str) -> Result<(), String> {
+        let _still = connected::still(ctx)?;
+        let Some(configuration) = self.filler.confined_to.as_deref() else {
+            return Ok(());
+        };
+        let held = ctx
+            .seams
+            .confined
+            .read(&configuration.join(UPSTREAM_FILE), configuration);
+        let named = match held {
+            Beneath::Absent => return Ok(()),
+            Beneath::Read(text) => serde_json::from_str::<serde_json::Value>(&text).ok(),
+            Beneath::Escaped => None,
+        };
+        let of_that_server = named.is_some_and(|held| {
+            held.get(UPSTREAM_SERVER)
+                .and_then(serde_json::Value::as_str)
+                == Some(server)
+        });
+        if of_that_server {
+            Ok(())
+        } else {
+            self.withhold_upstream(ctx, server)
+        }
     }
 
     /// `credential` written where the server's adapter reads its upstream's.

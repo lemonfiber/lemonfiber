@@ -485,3 +485,47 @@ async fn an_answer_its_permit_refuses_is_refused_and_told_to_nobody() {
     ));
     assert_eq!(told.count(), 0);
 }
+
+/// Lets every call through, and counts those nothing came of.
+#[derive(Default)]
+struct Counting(std::sync::atomic::AtomicUsize);
+
+impl Permit for Counting {
+    fn asking(&self, _call: Call<'_>) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+
+    fn answering(&self, _call: Call<'_>, _answer: &str) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+
+    fn untaken(&self, _call: Call<'_>) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[tokio::test]
+async fn a_permit_is_told_only_where_it_is_certain_that_nothing_came_of_a_call() {
+    let refusal = |kind: &str, status| {
+        Answer::served(
+            status,
+            "application/problem+json",
+            format!(r#"{{"kind":"{kind}","detail":"no"}}"#),
+        )
+    };
+    for (answer, told) in [
+        (Answer::unreached("refused"), 1),
+        (Answer::went_quiet("no answer"), 0),
+        (refusal("unavailable", 503), 0),
+        (Answer::reply(200, "7"), 0),
+    ] {
+        let counting = Arc::new(Counting::default());
+        let (_, client, _) = adapter(answer.clone());
+        let client = client.permitted_by(Arc::clone(&counting) as Arc<dyn Permit>);
+
+        let _ = asked::<u32>(&client).await;
+
+        let counted = counting.0.load(std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(counted, told, "{answer:?}");
+    }
+}

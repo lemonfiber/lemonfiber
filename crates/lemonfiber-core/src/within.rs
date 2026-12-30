@@ -136,7 +136,7 @@ pub(crate) fn brought_back(from: &Path, to: &Path) -> std::io::Result<()> {
             std::fs::rename(entry.path(), landed)?;
         }
     }
-    Ok(())
+    lemonfiber_platform::fs::sync_directory(to)
 }
 
 /// Whether anything is at `path`, a link itself included.

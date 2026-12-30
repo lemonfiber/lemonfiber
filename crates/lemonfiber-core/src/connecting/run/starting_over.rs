@@ -2,18 +2,19 @@
 //!
 //! Once the operator agreed to it apart from the offer, a backup of it is made and unpacked to
 //! find it readable, before anything else is changed. It is emptied only once the server let
-//! lemonfiber in, so leaving before that keeps every request. What its directory holds is moved
-//! aside and the files it first starts with are laid in its place; one cut off anywhere is
-//! found by what was moved aside, and finished by the next run.
+//! lemonfiber in, so leaving before that keeps every request, or, where the server is left,
+//! once the one lemonfiber runs answers in its place. Another backup is made just before, with
+//! the service stopped, so what was asked since the first is in one too. What its directory
+//! holds is moved aside and the files it first starts with are laid in its place; one cut off
+//! anywhere is found by what was moved aside, and finished by the next run.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::app::plugins::writing::{first_files, laid};
 use crate::app::targets::connected::{recorded, Connected, StartingOver};
-use crate::app::{engine, project, record, targets, Ctx};
+use crate::app::{engine, project, targets, Ctx};
 use crate::backup::area;
-use crate::config::paths::CONNECTED;
 use crate::connecting::refusing;
 use crate::copying::Meter;
 use crate::error::{Diagnose, Problem};
@@ -26,15 +27,22 @@ use aside::Aside;
 /// What a claim on the stack says it is held for.
 const DOING: &str = "starting the request service over";
 
+/// Said where what was moved aside could not be taken away.
+const BESIDE: &str = "what it held before is still beside it and could not be taken away";
+
 /// The directory a backup is unpacked into to be found readable.
 const PROOF: &str = ".proof";
 
-/// The request service here, where it knows the people of another media server.
+/// The request service here, where it knows the people of another media server than the one
+/// that comes in its place.
 ///
 /// # Errors
 ///
-/// Where it does not say, or is none that can start over.
-pub(super) async fn used(ctx: &Ctx) -> Result<Option<StartingOver>, Box<Problem>> {
+/// Where it does not say, and as `stuck` words it, where it is none that can start over.
+pub(super) async fn used(
+    ctx: &Ctx,
+    stuck: fn(&str) -> Problem,
+) -> Result<Option<StartingOver>, Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -58,12 +66,34 @@ pub(super) async fn used(ctx: &Ctx) -> Result<Option<StartingOver>, Box<Problem>
                         name: part.name.clone(),
                         plugin: plugin.to_owned(),
                         emptied: false,
+                        going_back: false,
                     })
                 })
-                .ok_or_else(|| Box::new(refusing::requests_in_use(&part.name)))
+                .ok_or_else(|| Box::new(stuck(&part.name)))
         }
         None => Err(Box::new(refusing::requests_unread(&filler.name))),
     }
+}
+
+/// The request service that starts over as `connected` is left: one that knows the people
+/// there, which it does not while its start over for that server never began.
+///
+/// # Errors
+///
+/// As [`used`].
+pub(super) async fn used_there(
+    ctx: &Ctx,
+    connected: &Connected,
+) -> Result<Option<StartingOver>, Box<Problem>> {
+    let pending = connected.starting_over.as_ref();
+    if pending.is_some_and(|over| !over.emptied && !over.going_back) {
+        return Ok(None);
+    }
+    let over = used(ctx, refusing::requests_would_stay).await?;
+    Ok(over.map(|over| StartingOver {
+        going_back: true,
+        ..over
+    }))
 }
 
 /// Hold what the operator agreed to against what starts over.
@@ -90,7 +120,7 @@ pub(super) async fn backed_up(ctx: &Ctx, over: &StartingOver) -> Result<(), Box<
     let stack = stack(ctx)?;
     let claim = engine::claimed(ctx, DOING).await?;
     let taken = match engine::ran(ctx, &stack, &over.service, false).await {
-        Ok(()) => captured(ctx, &claim, over).await,
+        Ok(()) => captured(ctx, &claim, over).await.map(drop),
         Err(why) => Err(refused(why)),
     };
     let started = engine::ran(ctx, &stack, &over.service, true).await;
@@ -99,19 +129,20 @@ pub(super) async fn backed_up(ctx: &Ctx, over: &StartingOver) -> Result<(), Box<
     started.map_err(refused)
 }
 
-/// Capture `over` and unpack what was captured into a directory of its own, which goes again.
+/// Capture `over` and unpack what was captured into a directory of its own, which goes again;
+/// where what was captured is.
 async fn captured(
     ctx: &Ctx,
     claim: &engine::Claim,
     over: &StartingOver,
-) -> Result<(), Box<Problem>> {
+) -> Result<PathBuf, Box<Problem>> {
     let refused = |why: String| Box::new(refusing::not_started_over(&over.name, &why));
     let report = crate::backup::run::behind(ctx, claim, Some(over.service.clone())).await?;
     if let Some(missing) = report.missing.first() {
         return Err(refused(format!("its backup does not hold {missing}")));
     }
     let Some(archives) = &ctx.archives else {
-        return Ok(());
+        return Ok(report.path);
     };
     let into = archives.paths.backups().join(PROOF);
     let _ = crate::within::removed(&into);
@@ -121,7 +152,15 @@ async fn captured(
         .extract(&report.path, &targets, Arc::new(Untold) as Arc<dyn Meter>)
         .await;
     let _ = crate::within::removed(&into);
-    read.map_err(|fault| refused(format!("its backup cannot be read: {}", fault.message)))
+    read.map(|_| report.path)
+        .map_err(|fault| refused(format!("its backup cannot be read: {}", fault.message)))
+}
+
+/// Take away a backup that was unpacked to be found readable by a run that was cut off.
+fn unproved(ctx: &Ctx) {
+    if let Some(archives) = ctx.archives.as_ref().filter(|_| !ctx.dry_run) {
+        let _ = crate::within::removed(&archives.paths.backups().join(PROOF));
+    }
 }
 
 /// A copy nobody is told of.
@@ -140,20 +179,45 @@ impl Meter for Untold {
 ///
 /// Why it could not, which leaves it for the next run.
 pub(crate) async fn resumed(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    unproved(ctx);
     let over = recorded(ctx)?
         .filter(|connected| connected.account.is_some() && !ctx.dry_run)
-        .and_then(|connected| connected.starting_over);
+        .and_then(|connected| connected.starting_over)
+        .filter(|over| !over.going_back);
+    over_from_here(ctx, over).await
+}
+
+/// Start the request service over where the operator agreed to that as they left the server,
+/// once the one lemonfiber runs answers in its place, or finish doing so.
+///
+/// # Errors
+///
+/// As [`resumed`].
+pub(super) async fn gone_back(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let over = recorded(ctx)?
+        .and_then(|connected| connected.starting_over)
+        .filter(|over| over.going_back);
+    over_from_here(ctx, over).await
+}
+
+/// Start `over` over, the stack claimed for the while.
+async fn over_from_here(ctx: &Ctx, over: Option<StartingOver>) -> Result<(), Box<Problem>> {
     let Some(over) = over else {
         return Ok(());
     };
     let claim = engine::claimed(ctx, DOING).await?;
-    let started = started_over(ctx, over).await;
+    let started = started_over(ctx, &claim, over).await;
     engine::released(claim).await;
     started
 }
 
-/// Empty `over` where it was not yet, start it, and take away what was moved aside.
-async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>> {
+/// Empty `over` where it was not yet, once a backup holds what it held until now, start it, and
+/// take away what was moved aside.
+async fn started_over(
+    ctx: &Ctx,
+    claim: &engine::Claim,
+    over: StartingOver,
+) -> Result<(), Box<Problem>> {
     let refused = |why: String| Box::new(refusing::not_started_over(&over.name, &why));
     let stack = stack(ctx)?;
     let aside = Aside::of(&stack, &over.service);
@@ -162,6 +226,15 @@ async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>>
         engine::ran(ctx, &stack, &over.service, false)
             .await
             .map_err(refused)?;
+        if !aside.holds() {
+            match captured(ctx, claim, &over).await {
+                Ok(at) => ctx.narrator.say(&kept_until_now(&over.name, &at)).await,
+                Err(why) => {
+                    let _ = engine::ran(ctx, &stack, &over.service, true).await;
+                    return Err(why);
+                }
+            }
+        }
         let emptied = first_files(ctx, &installed, &over.service).and_then(|files| {
             aside.taken(ctx.seams.confined.as_ref())?;
             laid(ctx, &installed, &stack, files)
@@ -191,6 +264,15 @@ async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>>
         noted(ctx, None)?;
     }
     Ok(())
+}
+
+/// What is said once everything the request service, called `name`, held is in the backup `at`.
+fn kept_until_now(name: &str, at: &Path) -> String {
+    format!(
+        "{name} starts over now. Everything it held until now, what was asked since you agreed \
+         to this too, is in the backup {}",
+        at.display()
+    )
 }
 
 /// Have the engine read the directory of `over` anew, so the service is not started on what
@@ -234,14 +316,21 @@ async fn put_back(
 /// Why the services it stops for that could not be claimed, or what it held not put back,
 /// which leaves it stopped.
 pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Problem>> {
-    let Some(over) = &connected.starting_over else {
+    let Some(over) = connected
+        .starting_over
+        .as_ref()
+        .filter(|over| !over.going_back)
+    else {
         return Ok(());
     };
     let stack = stack(ctx)?;
     let aside = Aside::of(&stack, &over.service);
     if over.emptied || !aside.holds() {
-        aside.forgotten();
-        return Ok(());
+        return if aside.forgotten() {
+            Ok(())
+        } else {
+            Err(Box::new(refusing::not_started_over(&over.name, BESIDE)))
+        };
     }
     let claim = engine::claimed(ctx, DOING).await?;
     let _ = engine::ran(ctx, &stack, &over.service, false).await;
@@ -252,10 +341,8 @@ pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Pro
 
 /// Write down how far the request service is with starting over.
 fn noted(ctx: &Ctx, over: Option<&StartingOver>) -> Result<(), Box<Problem>> {
-    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
-        if let Some(connected) = kept {
-            connected.starting_over = over.cloned();
-        }
+    super::changed(ctx, &mut |connected| {
+        connected.starting_over = over.cloned()
     })
 }
 

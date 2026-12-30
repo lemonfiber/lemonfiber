@@ -92,6 +92,10 @@ pub trait Permit: Send + Sync {
     ///
     /// Why the answer may not be read, though the call was made.
     fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String>;
+
+    /// `call` was let through and nothing came of it: no connection was made to the adapter,
+    /// or it answered that it never does what was asked.
+    fn untaken(&self, _call: Call<'_>) {}
 }
 
 /// Told nothing: for a client nothing keeps standing for.
@@ -191,8 +195,13 @@ impl Contracted {
         let posted = self.permitted(call)?.unwrap_or_else(|| written.clone());
         let fetched = self
             .exchange(Method::Post, &path, operation, Some(posted), bounds, true)
-            .await?;
-        let answer = self.answer(operation, &fetched)?;
+            .await
+            .inspect_err(|failure| {
+                self.untaken(call, matches!(failure, Failure::Unavailable { .. }));
+            })?;
+        let answer = self
+            .answer(operation, &fetched)
+            .inspect_err(|failure| self.untaken(call, never_done(failure)))?;
         let read = self.read_as(call, answer)?;
         serde_json::from_str(read.as_deref().unwrap_or(answer))
             .map_err(|why| self.outside(operation, &format!("the answer did not read: {why}")))
@@ -209,6 +218,13 @@ impl Contracted {
                 service: self.service.clone(),
                 detail,
             })
+    }
+
+    /// Tell the permit that nothing came of `call`, where `nothing` did.
+    fn untaken(&self, call: Call<'_>, nothing: bool) {
+        if let Some(permit) = self.permit.as_ref().filter(|_| nothing) {
+            permit.untaken(call);
+        }
     }
 
     /// What the caller of `call` reads in place of `answer`, where its permit says.
@@ -367,6 +383,15 @@ impl Contracted {
             detail: why.to_owned(),
         }
     }
+}
+
+/// Whether an adapter that answered `failure` never does what it was asked. One whose server
+/// does not answer says that it is unavailable, which leaves open what became of the call.
+const fn never_done(failure: &Failure) -> bool {
+    matches!(
+        failure,
+        Failure::Unsupported { .. } | Failure::Disallowed { .. }
+    )
 }
 
 /// Whether a response declares itself a problem document.

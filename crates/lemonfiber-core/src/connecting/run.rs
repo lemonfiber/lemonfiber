@@ -11,10 +11,12 @@ mod folders;
 mod leaving;
 mod letting_in;
 mod moving;
+mod returning;
 mod starting_over;
+mod taking_over;
 
 pub(crate) use folders::folders;
-pub(crate) use leaving::resumed;
+pub(crate) use leaving::{left_behind, resumed};
 pub(crate) use starting_over::resumed as started_over;
 
 use lemonfiber_contract::capabilities::server::connect;
@@ -59,9 +61,15 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
     }
 }
 
+/// The connection as it stands: none where the server lemonfiber runs is taking its place
+/// again.
+fn standing_now(ctx: &Ctx) -> Result<Option<Connected>, Box<Problem>> {
+    Ok(recorded(ctx)?.filter(|connected| !connected.returning))
+}
+
 /// How the one connected stands.
 fn read(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = recorded(ctx)? else {
+    let Some(connected) = standing_now(ctx)? else {
         return Ok(none());
     };
     let now = Instant::of(ctx.seams.clock.now());
@@ -205,10 +213,8 @@ impl Candidate {
 
 /// Prove the server `asked` names, and connect it where the operator agreed.
 async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Box<Problem>> {
-    if let Some(connected) = recorded(ctx)? {
-        return Err(Box::new(refusing::already(&connected.server.name)));
-    }
     let candidate = Candidate::here(ctx)?;
+    taking_over::refused_beside_another(ctx, &candidate)?;
     let given = given(asked)?;
     let proved = proved(ctx, &candidate.own, &given).await?;
     let adapter = candidate.asked(ctx).await?;
@@ -219,7 +225,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     {
         return Err(Box::new(refusing::our_own(given.address.as_str())));
     }
-    let over = starting_over::used(ctx).await?;
+    let over = starting_over::used(ctx, refusing::requests_in_use).await?;
     let guessing = adapter
         .guessing(&proved.stated.version)
         .await
@@ -254,10 +260,10 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     if let Some(over) = over {
         Box::pin(starting_over::backed_up(ctx, over)).await?;
     }
-    record::keep(
-        targets::beside_env(ctx, CONNECTED).as_deref(),
-        &Some(record.clone()),
-    )?;
+    if let Err(why) = taking_over::taken_over(ctx, &candidate, &record) {
+        let _ = returning::handed_back(ctx);
+        return Err(why);
+    }
     match stood(ctx, &candidate, &record).await {
         Ok(code) => Ok(ConnectionReport {
             guessing: Some(guessing),
@@ -265,8 +271,11 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
             ..standing(&Connected { code, ..record })
         }),
         Err(why) => {
-            let _ = left(ctx, &candidate).await;
-            Err(why)
+            let left = Box::pin(returning::left(ctx, &candidate)).await;
+            Err(match left {
+                Ok(()) => why,
+                Err(_) => Box::new(why.or_try(refusing::wired_again())),
+            })
         }
     }
 }
@@ -368,11 +377,14 @@ async fn begun(
             port: ports.upstream,
             tls_port,
         },
+        letting_in: Vec::new(),
         keys: Vec::new(),
         minting: Vec::new(),
         people: Vec::new(),
         inviting: Vec::new(),
         leaving: None,
+        own_going: false,
+        returning: false,
         code: None,
         starting_over: None,
     })
@@ -385,11 +397,6 @@ async fn stood(
     candidate: &Candidate,
     record: &Connected,
 ) -> Result<Option<Code>, Box<Problem>> {
-    let connected = Candidate::here(ctx)?;
-    connected
-        .server
-        .withhold_upstream(ctx)
-        .map_err(|why| connected.unwritten(&why))?;
     let adapter = reached(ctx, candidate, record).await?;
     coded(ctx, candidate, &adapter).await
 }
@@ -409,11 +416,7 @@ async fn coded(
             code: asked.code,
             ends: now.later(asked.lasts_s.into()),
         });
-    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
-        if let Some(connected) = kept {
-            connected.code.clone_from(&code);
-        }
-    })?;
+    changed(ctx, &mut |connected| connected.code.clone_from(&code))?;
     Ok(code)
 }
 
@@ -485,19 +488,13 @@ async fn started(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
     }
 }
 
-/// Forget the connection nobody let in, and start the server lemonfiber runs again.
-async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
-    record::keep(
-        targets::beside_env(ctx, CONNECTED).as_deref(),
-        &None::<Connected>,
-    )?;
-    let ours = Candidate::here(ctx)?;
-    if let Some(password) = ours.server.recorded_password(ctx) {
-        ours.server
-            .hand_upstream(ctx, &password)
-            .map_err(|why| ours.unwritten(&why))?;
-    }
-    started(ctx, candidate).await
+/// Change the record of the connection as `change` does, where there is one.
+fn changed(ctx: &Ctx, change: &mut dyn FnMut(&mut Connected)) -> Result<(), Box<Problem>> {
+    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
+        if let Some(connected) = kept {
+            change(connected);
+        }
+    })
 }
 
 /// What is said of a release that does `guessing` with somebody who keeps trying passwords.

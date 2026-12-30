@@ -169,6 +169,9 @@ pub struct Ctx {
     pub act: Arc<crate::listener::Act>,
     /// The name an accepting reply gave the work this run does, where one did.
     pub job: Option<String>,
+    /// The household member who asked for this run, by the id the media server files them
+    /// under, where it was asked on a session they signed in to themselves.
+    pub speaking: Option<String>,
     /// The images the act this run carries out waits for no more, shared by every clone.
     pub given_up: Arc<super::engine::registry::GivenUp>,
 }
@@ -255,6 +258,7 @@ impl Ctx {
             listening: Arc::new(crate::listener::Nowhere),
             act: Arc::default(),
             job: None,
+            speaking: None,
             given_up: Arc::default(),
         }
     }
@@ -473,6 +477,14 @@ impl Ctx {
     #[must_use]
     pub fn with_steps(mut self, steps: Arc<dyn Stepwise>) -> Self {
         self.steps = steps;
+        self
+    }
+
+    /// The same context, asked for by the household member `member` on their own session, or by
+    /// nobody who signed in as one.
+    #[must_use]
+    pub fn spoken_by(mut self, member: Option<String>) -> Self {
+        self.speaking = member;
         self
     }
 

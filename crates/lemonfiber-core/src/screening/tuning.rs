@@ -47,7 +47,7 @@ pub(crate) const UNENDED: u64 = crate::instant::MINUTE;
 
 use super::door::{self, Door};
 use super::tuned::{self, Open};
-use super::{failed, member, refused, server, unanswered};
+use super::{failed, member, refused, server, themself, unanswered};
 
 /// The live TV channels `named` may watch, each with the programme on it now.
 ///
@@ -77,7 +77,10 @@ pub(super) async fn channels(ctx: &Ctx, named: &str) -> Result<ChannelsReport, B
 /// them, or the server does not answer.
 pub(super) async fn tuned(ctx: &Ctx, named: &str, live: Live) -> Result<TunedReport, Box<Problem>> {
     let server = server(ctx).await?;
-    let member = member(server.identity.as_ref(), named).await?;
+    let member = match &live {
+        Live::Open(_) | Live::OpenInBrowser { .. } => themself(ctx, &server, named).await?,
+        Live::Renew(_) | Live::Stop(_) => member(server.identity.as_ref(), named).await?,
+    };
     match live {
         Live::Open(channel) => opened(ctx, &server, &member, &channel).await,
         Live::OpenInBrowser { channel, device } => {

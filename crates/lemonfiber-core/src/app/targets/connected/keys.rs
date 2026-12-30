@@ -10,7 +10,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::client::Call;
 use serde::{Deserialize, Serialize};
 
-use super::{posted, Ledger, MISREAD};
+use super::{begin, posted, settle, Ledger, MISREAD};
 use crate::ports::digest::sha256;
 use crate::ports::service::Dated;
 
@@ -30,7 +30,7 @@ pub(crate) struct Made {
     pub(crate) sha256: String,
 }
 
-impl Ledger {
+impl Ledger<'_> {
     /// What an act on a key posts, asked by the name lemonfiber files it under.
     pub(super) fn asking_of_a_key(&self, call: Call<'_>) -> Result<Option<String>, String> {
         if call.operation == "revoke" {
@@ -45,11 +45,7 @@ impl Ledger {
         }
         let app = self.marked(call.asked)?;
         if call.operation == "mint" {
-            self.change(&|connected| {
-                if !connected.minting.contains(&app) {
-                    connected.minting.push(app.clone());
-                }
-            })?;
+            self.change(&|connected| begin(&mut connected.minting, &app))?;
         }
         serde_json::to_string(&serve::mint::Asked { app })
             .map(Some)
@@ -67,7 +63,7 @@ impl Ledger {
                 let app = self.marked(call.asked)?;
                 let key: String = posted(answer)?;
                 self.change(&|connected| {
-                    connected.minting.retain(|one| *one != app);
+                    settle(&mut connected.minting, &app);
                     connected.keys.push(Made {
                         app: app.clone(),
                         sha256: sha256(&key),
@@ -101,6 +97,12 @@ impl Ledger {
             }
             _ => Ok(None),
         }
+    }
+
+    /// Forget that a key was begun, its ask never having reached the server.
+    pub(super) fn unminted(&self, call: Call<'_>) -> Result<(), String> {
+        let app = self.marked(call.asked)?;
+        self.change(&|connected| settle(&mut connected.minting, &app))
     }
 
     /// The name lemonfiber files the key `asked` names under there.

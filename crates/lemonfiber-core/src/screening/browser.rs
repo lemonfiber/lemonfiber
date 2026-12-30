@@ -21,8 +21,8 @@ use crate::ports::service::{Locations, Member};
 
 use super::door::{self, PLAY_BYTES};
 use super::{
-    a_device, an_item, failed, grants, member, not_an_item, refused, server, signed_in,
-    signed_in_as,
+    a_device, an_item, failed, grants, not_an_item, refused, server, signed_in, signed_in_as,
+    themself,
 };
 
 /// Where `id` plays from in `named`'s browser, on a pass made from what `from` names.
@@ -48,7 +48,7 @@ pub(super) async fn played(
         }
     }
     let server = server(ctx).await?;
-    let member = member(server.identity.as_ref(), named).await?;
+    let member = themself(ctx, &server, named).await?;
     let unlocated = |why| PlayReport {
         id: id.to_owned(),
         member: member.name.clone(),

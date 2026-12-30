@@ -262,3 +262,21 @@ fn a_refusal_with_no_remedy_is_said_without_one() {
         Some("The app cannot be handed this invitation, because nothing answers.")
     );
 }
+
+/// Somebody who was on the connected server before lemonfiber is handed no link at all.
+#[tokio::test]
+async fn somebody_who_was_there_before_is_handed_no_link() {
+    let (ctx, kept) = served_machine("joining-before", Some((0..16).collect()));
+    let record = r#"{"service":"jellyfin","mark":"a1b2c3",
+        "server":{"id":"4815162342","name":"Living room","version":"12.4"},
+        "address":"http://192.168.1.20:8096",
+        "line":{"address":"http://192.168.1.20:8096","port":8096,"tls_port":8920}}"#;
+    let _ = std::fs::write(kept.join(crate::config::paths::CONNECTED), record);
+
+    let said = joining(&ctx, &ana(), InvitationStanding::Joined).await;
+
+    assert_eq!(said.join, None);
+    assert!(said
+        .unjoinable
+        .is_some_and(|why| why.contains("password they")));
+}

@@ -64,12 +64,14 @@ fn a_password_is_asked_for_only_where_somebody_signs_in() {
         asked(Some(MediaServerCommand::Disconnect {
             remove: vec!["ana".to_owned()],
             forget: true,
+            agree_start_over: true,
             offer: Some("00".to_owned())
         })),
         owning(Owning::Disconnect(Leaving {
             remove: vec!["ana".to_owned()],
             forget: true,
-            agreement: Some("00".to_owned())
+            agreement: Some("00".to_owned()),
+            agree_start_over: true,
         }))
     );
 }

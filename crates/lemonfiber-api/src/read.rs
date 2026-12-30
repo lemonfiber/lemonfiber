@@ -39,7 +39,7 @@ use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_error::{Code, Problem};
 
-use crate::admission::{Caller, RETRY_AFTER};
+use crate::admission::{speaking, Caller, RETRY_AFTER};
 use crate::entitled::{may, Door};
 use crate::guard::Arrived;
 use crate::read::table::{named, wanted, Wanted, METRICS_DASHBOARD, OFFERED, TITLE};
@@ -182,9 +182,12 @@ async fn granted(serving: &Serving, caller: &Caller, command: Command) -> Respon
             }
             None => carried_out(&serving.ctx, command).await,
         },
-        command => rendered(&serving.ctx, command, Audience::of(caller))
-            .await
-            .response(),
+        command => {
+            let ctx = speaking(&serving.ctx, caller);
+            rendered(&ctx, command, Audience::of(caller))
+                .await
+                .response()
+        }
     }
 }
 

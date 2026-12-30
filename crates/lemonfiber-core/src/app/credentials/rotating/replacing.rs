@@ -58,7 +58,12 @@ pub(crate) async fn replace_admin_password(
 
 /// The media server as its administrator's password is changed on it, over
 /// `identity.source`.
+///
+/// Nothing is minted where it cannot be read whose server answers: the password of an account
+/// at somebody's own server would then be written down as the stack's.
 async fn asked(ctx: &Ctx, server: &MediaServer) -> Result<Arc<dyn source::Fills>, Replacing> {
+    crate::app::targets::connected::recorded(ctx)
+        .map_err(|unread| Replacing::Unproven(unread.summary))?;
     Box::pin(server.identifying(ctx))
         .await
         .ok_or_else(|| Replacing::Unproven(UNASKED_OVER_ITS_CONTRACTS.to_owned()))

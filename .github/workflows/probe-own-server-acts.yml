@@ -64,46 +64,132 @@ jobs:
           git clone --quiet --depth 1 --branch main https://github.com/lemonfiber/spec.git "$RUNNER_TEMP/spec"
           git -C "$RUNNER_TEMP/spec" rev-parse HEAD
           python3 scripts/settings_match_the_contract.py --spec "$RUNNER_TEMP/spec"
-      - name: Two tests fail without what they hold
-        if: "!cancelled()"
+  cures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      CARGO_INCREMENTAL: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Every test fails without the cure it holds
         run: |
-          cat > "$RUNNER_TEMP/without.py" <<'P'
-          import sys
-          path, old, new = sys.argv[1:]
-          text = open(path).read()
-          assert text.count(old) == 1, (path, old, text.count(old))
-          open(path, "w").write(text.replace(old, new))
-          P
-          core=crates/lemonfiber-core/src
-          fails() {
-            local name=$1 said ended=0
-            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1) || ended=$?
-            printf '%s\n' "$said" | tail -40
-            [ "$ended" -ne 0 ]
-            case "$said" in *"$name ... FAILED"*) ;; *) echo "::error::$name did not fail"; return 1 ;; esac
-            case "$said" in *"could not compile"*) echo "::error::it did not compile"; return 1 ;; esac
-          }
-          for name in no_credential_of_lemonfibers_own_server_reaches_the_other_one a_seed_before_it_was_let_in_signs_in_nowhere; do
-            said=$(cargo test --locked -p lemonfiber-core --lib -- "$name" 2>&1) || true
-            printf '%s\n' "$said" | tail -40
-            case "$said" in *"$name ... ok"*) echo "HELD $name" ;; *) echo "::error::$name is not green to begin with"; exit 1 ;; esac
-          done
-          cp $core/connecting/run.rs "$RUNNER_TEMP/run.rs"
-          python3 "$RUNNER_TEMP/without.py" $core/connecting/run.rs '.withhold_upstream(ctx)' '.withhold_nothing(ctx)'
-          cat >> $core/connecting/run.rs <<'R'
+          cat > "$RUNNER_TEMP/cures.py" <<'P'
+          """Takes each cure out by itself, and wants every test that holds it to fail on an assertion."""
+          import re, subprocess, sys
 
-          impl MediaServer {
-              fn withhold_nothing(&self, _ctx: &Ctx) -> Result<(), String> {
-                  Ok(())
-              }
-          }
-          R
-          fails no_credential_of_lemonfibers_own_server_reaches_the_other_one
-          echo "FAILS WITHOUT ITS CURE: the credential is withheld"
-          cp "$RUNNER_TEMP/run.rs" $core/connecting/run.rs
-          cp $core/app/targets/media.rs "$RUNNER_TEMP/media.rs"
-          python3 "$RUNNER_TEMP/without.py" $core/app/targets/media.rs 'Some(operated) => operated.account.as_deref(),' 'Some(operated) => operated.account.as_deref().or(Some(crate::config::MEDIA_SERVER_ADMIN_USER)),'
-          fails a_seed_before_it_was_let_in_signs_in_nowhere
-          echo "FAILS WITHOUT ITS CURE: nothing signs in before it is let in"
-          cp "$RUNNER_TEMP/media.rs" $core/app/targets/media.rs
-          git diff --exit-code -- $core
+          S = "crates/lemonfiber-core/src/"
+          RUN = S + "connecting/run/"
+          OPENED = S + "app/targets/connected"
+          CASES = [
+              ("H1 the password goes back only once our own server answers", [(RUN + "returning.rs",
+                  "    answers_again(ctx, candidate, &theirs).await?;\n", "    let _ = (answers_again, &theirs);\n")],
+               ["no_password_is_handed_over_while_the_other_server_answers"]),
+              ("H1 the old order: forgotten and handed over before the start", [(RUN + "returning.rs",
+                  "    started(ctx, candidate).await?;\n",
+                  "    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| *kept = None)?;\n    handed_back(ctx)?;\n    started(ctx, candidate).await?;\n")],
+               ["no_credential_of_lemonfibers_own_server_reaches_the_other_one",
+                "a_way_back_that_did_not_start_hands_no_password_over_until_it_is_finished"]),
+              ("H1 the password is withheld as another server is connected", [(RUN + "taking_over.rs",
+                  "        .withhold_upstream(ctx, &record.server.id)\n", "        .apart_nowhere()\n"),
+                  (S + "app/targets/media.rs", "    pub(crate) fn withhold_upstream(",
+                   "    pub(crate) fn apart_nowhere(&self) -> Result<(), String> { Ok(()) }\n    pub(crate) fn withhold_upstream("),
+                  (S + "app/engine.rs", "        super::targets::connected::kept_apart(ctx)?;\n", "")],
+               ["no_credential_of_lemonfibers_own_server_reaches_the_other_one"]),
+              ("H2 a session on an account that was there before is that person's", [(OPENED + ".rs",
+                  "    if ours || ctx.speaking", "    if ours || !ours || ctx.speaking")],
+               ["an_account_that_was_there_before_is_used_by_that_person_alone",
+                "the_operator_uses_no_account_that_was_there_before"]),
+              ("M1 the name is written down before it is asked for", [(RUN + "letting_in.rs",
+                  "begin(&mut connected.letting_in, &account.name)", "{ let _ = connected; begin(&mut Vec::new(), &account.name) }")],
+               ["an_account_asked_for_and_never_heard_of_is_named_on_giving_up"]),
+              ("M2 a key never read back stays named", [(OPENED + "/keys.rs",
+                  "                    settle(&mut connected.minting, &app);\n", "                    connected.minting.retain(|one| *one != app);\n")],
+               ["a_key_never_read_back_stays_named_once_another_is_made"]),
+              ("M3 a stale act hands nothing over", [(S + "app/targets/media.rs",
+                  "        connected::unmoved(ctx, self.id(), server)?;\n", "        let _ = connected::unmoved(ctx, self.id(), server);\n")],
+               ["an_act_begun_for_one_server_hands_and_asks_nothing_of_the_other"]),
+              ("M3 a stale adapter asks nothing", [(OPENED + "/holding.rs",
+                  "        if now.whose() != self.since {", "        if self.since == Whose::Ours {\n            return Ok(None);\n        }\n        if now.whose() != self.since {")],
+               ["an_act_begun_for_one_server_hands_and_asks_nothing_of_the_other"]),
+              ("M3 nothing starts beside our own password", [(S + "app/engine.rs",
+                  "        super::targets::connected::kept_apart(ctx)?;\n", "")],
+               ["nothing_starts_in_front_of_the_other_server_with_a_password_of_this_one"]),
+              ("M4 no rotation without a readable record", [(S + "app/credentials/rotating/replacing.rs",
+                  "        .map_err(|unread| Replacing::Unproven(unread.summary))?;\n", "        .map(drop).unwrap_or_default();\n")],
+               ["a_rotation_is_refused_where_the_connection_cannot_be_read"]),
+              ("M4 nothing but reading without a readable record", [(OPENED + "/holding.rs",
+                  "Err(UNREAD) if READING.contains(&act)", "Err(UNREAD) if READING.contains(&act) || COMING_AND_GOING.contains(&act)")],
+               ["a_record_that_cannot_be_read_holds_every_media_server_and_nothing_else"]),
+              ("M5 a backup just before it is emptied", [(RUN + "starting_over.rs",
+                  "        if !aside.holds() {\n            match captured", "        if !aside.holds() && over.emptied {\n            match captured")],
+               ["nothing_is_emptied_without_a_backup_of_what_it_held_last", "once_let_in_it_stands_as_at_its_first_start_and_only_once"]),
+              ("M6 an uninstall names what stays there", [(S + "uninstall/run.rs",
+                  "                tier.touches_configuration()\n                    .then(||", "                (!tier.touches_configuration() && tier.touches_configuration())\n                    .then(||")],
+               ["what_stays_at_a_connected_server_is_named_where_its_list_goes"]),
+              ("DECISION the request service starts over as the server is left", [(RUN + "starting_over.rs",
+                  "    let over = used(ctx, refusing::requests_would_stay).await?;\n", "    let over = used(ctx, refusing::requests_would_stay).await?.filter(|_| false);\n")],
+               ["leaving_names_what_starts_over_and_asks_apart_for_it", "once_the_server_is_left_the_request_service_starts_over"]),
+              ("DECISION a proven backup before the server is left", [(RUN + "leaving.rs",
+                  "        Box::pin(starting_over::backed_up(ctx, over)).await?;\n", "        let _ = over;\n")],
+               ["a_server_is_not_left_where_the_backup_fails"]),
+              ("L1 to L5", [
+                  (OPENED + "/holding.rs", "=> ledger.unminted(call)", "=> ledger.unminted(call).and(ledger.asking_of_a_key(call).map(drop))"),
+                  (RUN + "leaving.rs", "        if asked_before {", "        if asked_before && account.id.is_empty() {"),
+                  (S + "app/invite/joining.rs", "    if there_before(ctx, &member.id) {", "    if there_before(ctx, &member.id) && member.id.is_empty() {"),
+                  (OPENED + "/holding.rs", "        if leaves_another {", "        if leaves_another && call.asked.is_empty() {"),
+                  (RUN + "starting_over.rs", "ctx.archives.as_ref().filter(|_| !ctx.dry_run)", "ctx.archives.as_ref().filter(|_| false)")],
+               ["a_key_the_server_was_never_asked_for_is_not_named", "a_leave_cut_off_after_its_own_account_went_is_finished_by_the_next_run",
+                "somebody_who_was_there_before_is_handed_no_link", "only_lemonfibers_own_account_there_is_asked_to_leave",
+                "a_backup_unpacked_by_a_run_that_was_cut_off_is_taken_away"]),
+          ]
+
+
+          def ran(names):
+              command = ["cargo", "test", "--locked", "-p", "lemonfiber-core", "--lib", "--"] + names
+              done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              return done.stdout
+
+
+          def stood(said, name):
+              found = re.findall(r"^test \S*\b" + name + r"\b.*?\.\.\. (\w+)", said, re.M)
+              return found[0] if len(found) == 1 else f"found {len(found)}"
+
+
+          wrong = []
+          every = sorted({name for _, _, names in CASES for name in names})
+          said = ran(every)
+          for name in every:
+              if stood(said, name) != "ok":
+                  wrong.append(f"{name} is not green with its cure: {stood(said, name)}")
+          if wrong:
+              print(said[-20000:])
+          for title, changes, names in CASES:
+              before = {}
+              for path, old, new in changes:
+                  text = open(path).read()
+                  before.setdefault(path, text)
+                  if text.count(old) != 1:
+                      wrong.append(f"{title}: {path} holds the cure {text.count(old)} times")
+                  open(path, "w").write(text.replace(old, new))
+              said = ran(names)
+              for name in names:
+                  how = stood(said, name)
+                  print(f"{'RED WITHOUT' if how == 'FAILED' else 'NOT RED'} | {title} | {name} | {how}", flush=True)
+                  if how != "FAILED":
+                      wrong.append(f"{title}: {name} {how}")
+              if any(stood(said, name).startswith("found") for name in names):
+                  print(said[-5000:])
+              else:
+                  print("\n".join(line for line in said.splitlines() if "panicked at" in line))
+              for path, text in before.items():
+                  open(path, "w").write(text)
+          for one in wrong:
+              print(f"::error::{one}")
+          sys.exit(bool(wrong))
+          P
+          python3 "$RUNNER_TEMP/cures.py"
+          git diff --exit-code --stat

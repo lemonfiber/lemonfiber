@@ -336,6 +336,11 @@ async fn rotated_answering(
         let _ = std::fs::create_dir_all(&upstream);
     }
 
+    if name.contains("unread-connection") {
+        let at = crate::app::targets::beside_env(&ctx, config::paths::CONNECTED);
+        let _ = at.map(|at| std::fs::write(at, "not a record"));
+    }
+
     let rotated = match server.as_ref() {
         Some(server) => super::replace_admin_password(&ctx, server, rehearsing).await,
         None => Err(super::Replacing::Refused),
@@ -394,6 +399,17 @@ async fn a_contracted_servers_administrator_password_rotates_over_its_contract()
             &serde_json::json!({ "replacement": over.recorded })
         ))]
     );
+}
+
+/// Where it cannot be read whose server answers, nothing is asked of it and no replacement is
+/// written down, also not as pending.
+#[tokio::test]
+async fn a_rotation_is_refused_where_the_connection_cannot_be_read() {
+    let over = rotated_over_its_contract("rotate-unread-connection", false, true).await;
+
+    assert!(matches!(over.rotated, Err(super::Replacing::Unproven(_))));
+    assert!(over.recorded.is_empty() && over.pending.is_empty());
+    assert!(over.handed.is_empty() && over.sent.is_empty());
 }
 
 /// A rehearsed rotation over the contract mints nothing, asks the adapter nothing and

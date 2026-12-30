@@ -420,9 +420,9 @@ pub const TAKES_POLICY: &[&str] = &["household-allow"];
 /// certificate of it they agreed to.
 pub const TAKES_ADDRESS: &[&str] = &["media-server-connect", "media-server-address"];
 
-/// The action whose command carries whether the operator agreed that the request service
+/// The actions whose command carries whether the operator agreed that the request service
 /// starts over.
-pub const TAKES_START_OVER: &[&str] = &["media-server-connect"];
+pub const TAKES_START_OVER: &[&str] = &["media-server-connect", "media-server-disconnect"];
 
 /// The action whose command carries the path a media server the operator runs knows the
 /// stack's media folder under.

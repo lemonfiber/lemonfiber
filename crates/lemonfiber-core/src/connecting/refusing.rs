@@ -8,6 +8,10 @@ use super::stating::{cut, Stated, Unstated};
 use crate::error::codes::connect;
 use crate::error::{Problem, Remedy};
 
+mod returning;
+
+pub(crate) use returning::{not_answering_to_leave, not_back, requests_would_stay, wired_again};
+
 /// The most characters shown of what a server or a transport said for itself.
 const LONGEST_SAID: usize = 200;
 
@@ -297,24 +301,6 @@ pub(crate) fn not_the_connected(name: &str, address: &str) -> Problem {
         format!("Only the server that is connected can be given another address. {UNCHANGED}"),
         Remedy::new("Give an address that opens the connected server, or disconnect it first")
             .with_detail("lemonfiber media-server disconnect"),
-    )
-}
-
-/// The refusal to leave the server called `name` while it does not answer, `made` being what
-/// lemonfiber made there.
-pub(crate) fn not_answering_to_leave(name: &str, made: &[String]) -> Problem {
-    Problem::new(
-        connect::NOT_ANSWERING_TO_LEAVE,
-        format!("{name} does not answer, so nothing can be taken out of it now"),
-        format!(
-            "lemonfiber made these there: {}. {UNCHANGED}",
-            made.join(", ")
-        ),
-        Remedy::new("Do this again once the server answers"),
-    )
-    .or_try(
-        Remedy::new("Or forget the connection, and remove those there yourself")
-            .with_detail("lemonfiber media-server disconnect --forget"),
     )
 }
 

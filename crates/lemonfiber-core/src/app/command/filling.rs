@@ -46,6 +46,9 @@ pub struct Leaving {
     /// The offer being answered, as the reading that named it did; without one, what would
     /// be taken out is said and nothing is changed.
     pub agreement: Option<String>,
+    /// Whether the operator agreed that the request service starts over, which is asked apart
+    /// from the offer where one does.
+    pub agree_start_over: bool,
 }
 
 /// The server to connect.

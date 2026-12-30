@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::super::tests::{asked, at, kept, machine, told, who, ID};
-use super::resumed;
+use super::super::tests::{asked, at, kept, machine, ours, told, who, ID};
+use super::{left_behind, resumed};
 use crate::app::targets::connected::{recorded, Account, Connected};
 use crate::app::{Ctx, Leaving, Owning};
 use crate::config::paths::CONNECTED;
@@ -12,6 +12,7 @@ use crate::model::{ConnectionReport, ConnectionStanding};
 use crate::ports::digest::sha256;
 use crate::test_support::adapted::{answered, taken, unavailable};
 use crate::test_support::media;
+use crate::test_support::requests::intake;
 
 const OUR_KEY: &str = "0123456789abcdef0123456789abcdef";
 
@@ -41,6 +42,7 @@ fn serving(who: Answer, refusing: &[&'static str]) -> Arc<Fake> {
                 media::member("8", "bo", false),
             ]),
         ),
+        (intake("initialized"), answered(&false)),
         act(media::serve("revoke")),
         act(media::identity("withdraw")),
         act(at("leave")),
@@ -87,21 +89,41 @@ fn leaving(remove: &[&str], forget: bool, agreement: Option<&str>) -> Owning {
         remove: remove.iter().map(|&name| name.to_owned()).collect(),
         forget,
         agreement: agreement.map(str::to_owned),
+        agree_start_over: false,
     })
 }
 
-/// The offer to leave, and leaving under it.
-async fn agreed(ctx: &Ctx, remove: &[&str], forget: bool) -> Option<ConnectionReport> {
+/// The offer to leave the server that answers as `there`, and leaving under it, the one
+/// lemonfiber runs answering over `http` after that.
+async fn agreed_of(
+    (ctx, http): (&Ctx, &Fake),
+    there: Answer,
+    remove: &[&str],
+    forget: bool,
+) -> Option<ConnectionReport> {
     let offered = told(ctx, &leaving(remove, forget, None)).await.ok()?;
     assert_eq!(offered.standing, ConnectionStanding::Leaving);
     let name = offered.agreement?;
+    http.from_now(at("who"), vec![there, ours()]);
     told(ctx, &leaving(remove, forget, Some(&name))).await.ok()
 }
 
-/// What `http` was asked to revoke, remove and leave, in turn.
+/// [`agreed_of`], the connected server answering.
+async fn agreed(
+    (ctx, http): (&Ctx, &Fake),
+    remove: &[&str],
+    forget: bool,
+) -> Option<ConnectionReport> {
+    agreed_of((ctx, http), who(ID, true), remove, forget).await
+}
+
+/// What `http` was asked to revoke, remove and leave, in turn, up to the last of the leaving.
 fn acted(http: &Fake) -> Vec<String> {
-    http.requests()
-        .into_iter()
+    let sent = http.requests();
+    let last = sent.iter().rposition(|one| one.url.ends_with(at("leave")));
+    let whole = sent.len();
+    sent.into_iter()
+        .take(last.map_or(whole, |last| last + 1))
         .filter_map(|one| {
             let act = one.url.rsplit('/').next()?.to_owned();
             ["revoke", "withdraw", "leave"]
@@ -153,7 +175,7 @@ async fn only_what_lemonfiber_made_is_taken_out_and_its_own_account_goes_last() 
     let http = serving(who(ID, true), &[]);
     let ctx = connected("taken", &http);
 
-    let report = agreed(&ctx, &["bo"], false).await;
+    let report = agreed((&ctx, &http), &["bo"], false).await;
 
     assert_eq!(
         report.map(|one| (one.standing, one.leaving.map(|one| one.left.len()))),
@@ -175,7 +197,7 @@ async fn what_could_not_be_taken_out_is_named_and_the_next_run_finishes_it() {
     let http = serving(who(ID, true), &[media::serve("revoke")]);
     let ctx = connected("cut-off", &http);
 
-    let report = agreed(&ctx, &["bo"], false).await;
+    let report = agreed((&ctx, &http), &["bo"], false).await;
 
     let left = report.and_then(|one| one.leaving).map(|one| {
         one.left
@@ -189,6 +211,7 @@ async fn what_could_not_be_taken_out_is_named_and_the_next_run_finishes_it() {
     assert_eq!(begun, Some(vec!["8".to_owned()]));
 
     let again = serving(who(ID, true), &[]);
+    again.from_now(at("who"), vec![who(ID, true), ours()]);
     let ctx = ctx.with_http(Arc::clone(&again) as Arc<dyn crate::ports::http::Http>);
     assert_eq!(resumed(&ctx).await.map_err(|why| why.code), Ok(()));
 
@@ -205,7 +228,7 @@ async fn nothing_is_resumed_that_nobody_agreed_to_and_nothing_at_another_server(
 
     let refusing = serving(who(ID, true), &[media::serve("revoke")]);
     let ctx = connected("elsewhere", &refusing);
-    assert!(agreed(&ctx, &[], false).await.is_some());
+    assert!(agreed((&ctx, &refusing), &[], false).await.is_some());
     let another = serving(who("another", true), &[]);
     let ctx = ctx.with_http(Arc::clone(&another) as Arc<dyn crate::ports::http::Http>);
     assert_eq!(
@@ -221,7 +244,7 @@ async fn a_server_that_does_not_answer_is_left_only_where_it_is_to_be_forgotten(
         ("silent", Answer::unreached("refused")),
         ("another", who("another", true)),
     ] {
-        let http = serving(answer, &[]);
+        let http = serving(answer.clone(), &[]);
         let ctx = connected(tag, &http);
         assert_eq!(
             told(&ctx, &leaving(&[], false, None)).await.err(),
@@ -229,14 +252,15 @@ async fn a_server_that_does_not_answer_is_left_only_where_it_is_to_be_forgotten(
             "{tag}"
         );
 
-        let report = agreed(&ctx, &["bo"], true).await;
+        let report = agreed_of((&ctx, &http), answer, &["bo"], true).await;
 
         let left: Vec<String> = report
             .and_then(|one| one.leaving)
             .map(|one| one.left.into_iter().map(|one| one.what).collect())
             .unwrap_or_default();
         assert_eq!(left, ["lemonfiber-a1b2c3", "gate-a1b2c3"], "{tag}");
-        assert!(acted(&http).is_empty(), "{tag}: nothing is sent to it");
+        assert!(asked(&http, "leave").is_empty(), "{tag}");
+        assert!(!http.asked_for(media::identity("withdraw")), "{tag}");
         assert!(!kept(&ctx), "{tag}");
     }
 }
@@ -255,7 +279,7 @@ async fn somebody_already_removed_there_is_no_obstacle() {
     });
     assert!(changed.is_ok());
 
-    let report = agreed(&ctx, &["carol"], false).await;
+    let report = agreed((&ctx, &http), &["carol"], false).await;
 
     assert_eq!(
         report.map(|one| one.standing),
@@ -276,7 +300,7 @@ async fn what_was_begun_and_never_read_back_is_named_from_the_offer_on() {
     let ctx = connected("begun", &http);
     let changed = crate::app::record::changed::<Option<Connected>>(&ctx, CONNECTED, &mut |kept| {
         if let Some(connected) = kept {
-            connected.minting = vec!["lost-a1b2c3".to_owned()];
+            connected.minting = ["lost-a1b2c3"; 2].map(str::to_owned).to_vec();
             connected.inviting = vec!["dee".to_owned()];
         }
     });
@@ -289,9 +313,9 @@ async fn what_was_begun_and_never_read_back_is_named_from_the_offer_on() {
     };
 
     let offered = told(&ctx, &leaving(&[], false, None)).await.ok();
-    assert_eq!(named(offered), ["lost-a1b2c3", "dee"]);
-    let report = agreed(&ctx, &[], false).await;
-    assert_eq!(named(report), ["lost-a1b2c3", "dee"]);
+    assert_eq!(named(offered), ["dee", "lost-a1b2c3"]);
+    let report = agreed((&ctx, &http), &[], false).await;
+    assert_eq!(named(report), ["dee", "lost-a1b2c3"]);
     assert!(!kept(&ctx));
 }
 
@@ -299,13 +323,71 @@ async fn what_was_begun_and_never_read_back_is_named_from_the_offer_on() {
 async fn a_leave_that_cannot_be_finished_ends_where_it_is_to_be_forgotten() {
     let http = serving(who(ID, true), &[media::serve("revoke"), at("leave")]);
     let ctx = connected("stuck", &http);
-    assert!(agreed(&ctx, &[], false).await.is_some());
+    assert!(agreed((&ctx, &http), &[], false).await.is_some());
     assert!(kept(&ctx));
 
-    let report = agreed(&ctx, &[], true).await;
+    http.from_now(at("who"), vec![who(ID, true)]);
+    let report = agreed((&ctx, &http), &[], true).await;
 
     let left = report.and_then(|one| one.leaving).map(|one| one.left.len());
     assert_eq!(left, Some(1));
     assert!(asked(&http, "leave").is_empty(), "its account goes last");
     assert!(!kept(&ctx));
+}
+
+/// Cut off once its own account was asked to go, lemonfiber can sign in there no more, and the
+/// next run ends the connection all the same.
+#[tokio::test(start_paused = true)]
+async fn a_leave_cut_off_after_its_own_account_went_is_finished_by_the_next_run() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = connected("own-gone", &http);
+    http.from_now(at("leave"), vec![Answer::went_quiet("no answer")]);
+    assert!(agreed((&ctx, &http), &[], false).await.is_some());
+    assert!(kept(&ctx));
+
+    let after = serving(who(ID, true), &[]);
+    after.from_now(at("leave"), vec![Answer::reply(401, "")]);
+    after.from_now(at("who"), vec![who(ID, true), ours()]);
+    let ctx = ctx.with_http(Arc::clone(&after) as Arc<dyn crate::ports::http::Http>);
+
+    assert_eq!(resumed(&ctx).await.map_err(|why| why.code), Ok(()));
+    assert!(!kept(&ctx));
+}
+
+/// Refused outright the first time, its own account is there still, and stays named.
+#[tokio::test(start_paused = true)]
+async fn an_account_that_could_not_sign_in_to_go_is_not_taken_for_gone() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = connected("own-refused", &http);
+    http.from_now(at("leave"), vec![Answer::reply(401, "")]);
+    assert!(agreed((&ctx, &http), &[], false).await.is_some());
+
+    http.from_now(at("who"), vec![who(ID, true)]);
+    let refused = resumed(&ctx).await.err();
+
+    let named = refused.map(|why| (why.code, why.meaning.contains("lemonfiber-a1b2c3")));
+    assert_eq!(named, Some((codes::NOT_ANSWERING_TO_LEAVE, true)));
+    assert!(kept(&ctx));
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_stays_there_after_an_uninstall_is_named() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = connected("behind", &http);
+    let named = left_behind(&ctx).map(|one| one.what).unwrap_or_default();
+    for one in [
+        "Living room",
+        "lemonfiber-a1b2c3",
+        "gate-a1b2c3",
+        "ana",
+        "bo",
+    ] {
+        assert!(named.contains(one), "{one}: {named}");
+    }
+
+    let at = crate::app::targets::beside_env(&ctx, CONNECTED).unwrap_or_default();
+    assert!(std::fs::write(&at, "not a record").is_ok());
+    assert!(left_behind(&ctx).is_some_and(|one| one.what.contains("can't be read")));
+    assert!(std::fs::write(&at, "null").is_ok());
+    assert_eq!(left_behind(&ctx), None);
 }

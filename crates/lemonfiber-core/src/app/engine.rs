@@ -110,18 +110,21 @@ pub(crate) async fn verified(ctx: &Ctx) -> Result<(), Box<Problem>> {
 }
 
 /// What every action does just before it runs: a start or a restart refused where a
-/// directory the project mounts is reached through a link, then what the action brings
+/// directory the project mounts is reached through a link, and the adapter of a connected
+/// media server kept apart from every other server's credential, then what the action brings
 /// back or takes away let go of.
 ///
 /// # Errors
 ///
-/// The refusal of a start or a restart over a directory reached through a link.
+/// The refusal of a start or a restart over a directory reached through a link, or in front of
+/// an adapter that could not be kept apart from another server's credential.
 pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result<(), Box<Problem>> {
     if matches!(
         action,
         Action::Up | Action::Start(_) | Action::Restart(_) | Action::Once(_)
     ) {
         super::project::unlinked(ctx, addressed)?;
+        super::targets::connected::kept_apart(ctx)?;
     }
     halted::before(ctx, action, addressed);
     Ok(())
