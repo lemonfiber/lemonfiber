@@ -76,9 +76,7 @@ pub(crate) fn sliced(text: &str, names: &[&str]) -> String {
         .into_iter()
         .filter(|(name, _)| name.as_str().is_some_and(|name| names.contains(&name)))
         .collect();
-    let mut sliced = serde_norway::Mapping::new();
-    sliced.insert("services".into(), services.into());
-    yaml(&sliced)
+    yaml(&BTreeMap::from([("services", services)]))
 }
 
 /// The document `text` without the environment of each of `names`.

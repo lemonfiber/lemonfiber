@@ -1,4 +1,4 @@
-use super::{dropped, taken, wanting};
+use super::{dropped, taken, unkeyed, wanting};
 use crate::app::Ctx;
 use crate::automations::metrics_query;
 use crate::config::paths::{METRICS_RENDERER, NOTIFY_EVENTS};
@@ -171,5 +171,27 @@ fn a_service_put_back_whose_keys_cannot_be_read_is_said_so_with_why() {
             && one.because.contains(NOTIFY_EVENTS)
             && !one.because.contains("seed")),
         "{noted:?}"
+    );
+}
+
+/// Where the record of what is installed cannot be read, each service that is without a key is
+/// named all the same, with why what makes it one is not known.
+#[test]
+fn a_service_without_its_key_is_named_where_the_record_cannot_be_read() {
+    let ctx = machine("keys-record-unread");
+    let curator = a_curator(&["library.curate@1"]);
+    assert!(dropped(&ctx, &curator, None).is_ok());
+    let record = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(record, "{").is_ok());
+    let Some(why) = crate::app::plugins::read(&ctx).err() else {
+        unreachable!("the record reads");
+    };
+
+    let said = unkeyed(&ctx, &curator, why).detail.unwrap_or_default();
+
+    assert!(
+        said.contains(&format!("{CURATOR}: it holds no key"))
+            && said.contains("what it needs for one could not be read"),
+        "{said}"
     );
 }

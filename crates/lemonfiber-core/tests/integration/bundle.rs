@@ -98,6 +98,10 @@ async fn a_bundle_holds_what_could_be_read_and_says_where_it_came_from() {
     let contents = collect(&context, LEMONFIBER, &Wanted::default())
         .await
         .unwrap_or_default();
+    assert_eq!(
+        contents.terms.unreplaced,
+        lemonfiber_core::bundle::UNREPLACED
+    );
 
     let names: Vec<&str> = contents
         .pieces

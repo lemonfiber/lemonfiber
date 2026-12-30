@@ -11,10 +11,8 @@ use crate::doctor::reaching::{Read, Reads};
 /// call for: the project on disk hands it another opening, or its container was created from
 /// another entry than the project on disk holds.
 async fn older(ctx: &Ctx, one: &Reaching, project: &str) -> bool {
-    let Some(service) = one.grant.reaching() else {
-        return false;
-    };
-    let Some(fence) = crate::project::document::fence_of(project, service) else {
+    let fence_of = |service| crate::project::document::fence_of(project, service);
+    let Some(fence) = one.grant.reaching().and_then(fence_of) else {
         return false;
     };
     let handed = crate::project::document::environment(project, &fence, crate::fence::CORE);

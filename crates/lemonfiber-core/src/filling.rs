@@ -24,8 +24,10 @@
 /// guards the household's streams, opens the request service, hands an invitation's
 /// refusal to the service that declines it, carries a member's ask for music or books to
 /// the curator that files it, holds the outside watcher to the monitors the stack owes it,
-/// and hands every indexer source to the indexer search.
-pub const ASKED_BY_THE_CORE: [&str; 10] = [
+/// hands every indexer source to the indexer search, hands the metrics renderer the
+/// dashboards the stack generates, and reads what the cross-seeder and the announce listener
+/// did and proves each.
+pub const ASKED_BY_THE_CORE: [&str; 13] = [
     lemonfiber_contract::capabilities::quality::sync::CAPABILITY,
     lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY,
     lemonfiber_contract::capabilities::archive::extract::CAPABILITY,
@@ -36,6 +38,9 @@ pub const ASKED_BY_THE_CORE: [&str; 10] = [
     lemonfiber_contract::capabilities::books::curate::CAPABILITY,
     lemonfiber_contract::capabilities::status::watch::CAPABILITY,
     lemonfiber_contract::capabilities::indexer::source::CAPABILITY,
+    lemonfiber_contract::capabilities::metrics::render::CAPABILITY,
+    lemonfiber_contract::capabilities::torrent::crossseed::CAPABILITY,
+    lemonfiber_contract::capabilities::release::announce::CAPABILITY,
 ];
 
 /// Those of them the core asks of every filler at once rather than of one: it hands each

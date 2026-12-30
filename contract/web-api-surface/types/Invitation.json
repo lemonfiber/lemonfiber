@@ -18,9 +18,21 @@
       ],
       "required": false
     },
+    "code": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "decline": {
       "type": [
         "null|string"
+      ],
+      "required": false
+    },
+    "encrypted": {
+      "type": [
+        "boolean|null"
       ],
       "required": false
     },
@@ -33,6 +45,18 @@
     "join": {
       "type": [
         "null|string"
+      ],
+      "required": false
+    },
+    "link": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "link_until": {
+      "type": [
+        "anyOf(null,ref:Instant)"
       ],
       "required": false
     },
@@ -54,6 +78,12 @@
       ],
       "required": true
     },
+    "signed_out": {
+      "type": [
+        "array[ref:ResetSignedOut]"
+      ],
+      "required": true
+    },
     "standing": {
       "type": [
         "ref:InvitationStanding"
@@ -71,6 +101,12 @@
         "null|string"
       ],
       "required": false
+    },
+    "with_code": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
     },
     "withdrawn": {
       "type": [

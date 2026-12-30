@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{Recording, Reporting};
 
-use super::{agreed, ctx, fill};
+use super::{agreed, ctx, fill, FILLS_KEY};
 use crate::journal::{Action, Kind};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
@@ -228,4 +228,118 @@ async fn a_part_no_engine_could_be_run_for_is_named_with_why() {
         .unran
         .iter()
         .any(|one| one.service == "prowlarr" && one.because == "docker was not found")));
+}
+
+/// A choice of what fills `capability` that stops the renderer the core minted a key for.
+fn stopping_the_renderer(capability: &str, stops: &[&str]) -> crate::wiring::Substitution {
+    crate::wiring::Substitution {
+        capability: capability.to_owned(),
+        was: Some("grafana-adapter".to_owned()),
+        now: "perses-adapter".to_owned(),
+        asked_by: vec![crate::PRODUCT.to_owned()],
+        leaves_unfilled: Vec::new(),
+        stops: stops.iter().map(|one| (*one).to_owned()).collect(),
+        starts: Vec::new(),
+        leaves_behind: Vec::new(),
+        setting: format!("{capability}=perses-adapter"),
+        why: None,
+    }
+}
+
+#[test]
+fn the_key_of_the_renderer_a_choice_stops_is_taken_back_and_no_other() {
+    let (ctx, at) = ctx("renderer-key");
+    let record = at
+        .join("config")
+        .join(crate::config::paths::METRICS_RENDERER);
+    let kept = || {
+        std::fs::read(&record)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+            .and_then(|kept| kept.get("key")?.as_str().map(str::to_owned))
+    };
+    crate::test_support::letting::renderer_keyed(&record, "grafana-adapter");
+    assert_eq!(kept(), Some("digest".to_owned()));
+
+    let elsewhere = stopping_the_renderer("status.watch", &["grafana-adapter"]);
+    assert!(super::super::key_taken_back(&ctx, &elsewhere).is_ok());
+    assert_eq!(kept(), Some("digest".to_owned()));
+    let another = stopping_the_renderer("metrics.render", &["perses-adapter"]);
+    assert!(super::super::key_taken_back(&ctx, &another).is_ok());
+    assert_eq!(kept(), Some("digest".to_owned()));
+    let its = stopping_the_renderer("metrics.render", &["grafana", "grafana-adapter"]);
+    assert!(super::super::key_taken_back(&ctx, &its).is_ok());
+    assert_eq!(kept(), None);
+    assert!(std::fs::write(&record, "{").is_ok());
+    assert!(super::super::key_taken_back(&ctx, &its).is_err());
+}
+
+/// Record two renderers as what is installed on `ctx`'s machine.
+fn two_renderers(ctx: &crate::app::Ctx) {
+    use crate::test_support::{a_placed, an_installed};
+    let mut register = crate::plugin::Register::empty();
+    let _ = register.record(crate::test_support::letting::a_renderer());
+    let _ = register.record(an_installed(
+        "lines",
+        vec![a_placed("lines-adapter", &["metrics.render"], None)],
+    ));
+    let Some(kept) = crate::app::plugins::kept_at(ctx) else {
+        unreachable!("this machine keeps what is installed");
+    };
+    let written = std::fs::write(kept, register.to_json().unwrap_or_default());
+    assert!(written.is_ok(), "{written:?}");
+}
+
+#[test]
+fn a_refused_act_gives_the_key_back_to_the_renderer_that_stays_and_otherwise_says_how() {
+    use crate::test_support::letting::RENDERER_ADAPTER;
+    let (ctx, at) = ctx("renderer-refused");
+    two_renderers(&ctx);
+    let config = at.join("config");
+    let record = config.join(crate::config::paths::METRICS_RENDERER);
+    let taken = || {
+        crate::test_support::letting::renderer_keyed(&record, RENDERER_ADAPTER);
+        let taken = crate::automations::renderer_key_taken_back(&ctx, &[RENDERER_ADAPTER]);
+        let Ok(taken) = taken else {
+            unreachable!("the key is taken back");
+        };
+        taken
+    };
+    let ended = |taken: crate::automations::Taken| {
+        let refused = Box::new(super::super::nowhere_to_record());
+        let said = taken.refusing(&ctx, refused);
+        let keyed = std::fs::read_to_string(&record).is_ok_and(|kept| kept.contains("digest"));
+        let seeding = said
+            .remedies
+            .iter()
+            .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber seed"));
+        (keyed, seeding)
+    };
+
+    assert_eq!(ended(taken()), (true, false), "its renderer stays");
+    let chosen = "metrics.render=lines-adapter";
+    let written = crate::config::store::set(&config.join(".env"), FILLS_KEY, chosen);
+    assert!(written.is_ok(), "{written:?}");
+    assert_eq!(ended(taken()), (false, true), "chosen over");
+    let installed = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(installed, "{").is_ok());
+    assert_eq!(ended(taken()), (false, true), "what is installed unread");
+}
+
+#[tokio::test]
+async fn a_choice_of_renderer_says_its_charts_stay_blank_until_a_seed_and_no_other_choice_does() {
+    let (ctx, _) = ctx("renderer-unkeyed");
+    two_renderers(&ctx);
+    let noted = |reading: Option<crate::model::SubstitutionReport>| reading.map(|one| one.noted);
+
+    let rendering = fill("metrics.render", "lines-adapter");
+    let said = noted(super::substituting(&ctx, &rendering).await.ok());
+    assert!(
+        matches!(said.as_deref(), Some([one]) if one.starts_with("lines-adapter")
+            && one.contains("lemonfiber seed")),
+        "{said:?}"
+    );
+    let searching = fill("indexer.search", "nzbhydra2");
+    let silent = noted(super::substituting(&ctx, &searching).await.ok());
+    assert_eq!(silent, Some(Vec::new()));
 }

@@ -119,6 +119,27 @@ pub(in crate::app::plugins) fn only_held_in_data(
         .map(|(name, _)| name.clone())
 }
 
+/// Whether putting back one change on the record gives `name` the value `returning` was kept
+/// with: not where it was replaced again since, nor where that change left the record.
+pub(in crate::app::plugins) fn one_change_away(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    name: &str,
+) -> bool {
+    let kept = returning.aside.credentials.get(name);
+    let now = crate::settings::Stores::of(ctx).secrets.fingerprint(name);
+    let replaced = |change: &crate::journal::Change| {
+        matches!(
+            &change.kind,
+            crate::journal::Kind::Secret { name: one, previous, current, .. }
+                if one == name && previous.as_ref() == kept && *current == now
+        )
+    };
+    crate::app::targets::layout(ctx)
+        .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
+        .is_some_and(|journal| journal.changes().iter().any(replaced))
+}
+
 /// Whether the service `secret` is of reads it from its environment or from a starting file
 /// as `was` shipped it at `shipped`.
 pub(super) fn reads(was: &Installed, secret: &Secret, shipped: &Path) -> bool {

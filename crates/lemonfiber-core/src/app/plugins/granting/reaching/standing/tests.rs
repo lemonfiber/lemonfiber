@@ -151,3 +151,16 @@ async fn nothing_that_does_not_run_is_created_again() {
         None
     );
 }
+
+#[tokio::test]
+async fn a_service_the_project_puts_behind_no_fence_has_none_that_is_older() {
+    let ctx = machine("unfenced", &a_renderer_let_through(), Some(PORT));
+    assert!(crate::app::project::kept(&ctx, "services: {}\n").is_ok());
+
+    let (each, _) = read(&ctx).await;
+
+    assert!(
+        each.len() == 2 && each.iter().all(|(_, _, older)| !*older),
+        "{each:?}"
+    );
+}

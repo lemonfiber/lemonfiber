@@ -256,6 +256,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
+        noted: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
@@ -282,6 +283,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         applied: true,
         agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
         guards: Vec::new(),
+        signing_in: None,
         unsettled: what_did_not_follow(),
     }
 }

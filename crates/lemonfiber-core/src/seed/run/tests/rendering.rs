@@ -15,16 +15,22 @@ const RENDERER: &str = "grafana";
 /// The address of the web interface the renderer is handed, where one is written.
 const SERVED: &str = "https://lemonfiber.example:8471";
 
-/// What holding the renderer comes to where it answers its provisioning with `handed`: keyed
+/// What holding the renderer comes to where it answers its provisioning with `handed`, as
+/// [`answering`] holds it.
+async fn held(tag: &str, handed: Handed, standing: (bool, Option<&str>, bool)) -> Option<State> {
+    answering(tag, answered(&handed), standing).await
+}
+
+/// What holding the renderer comes to where it answers its provisioning with `provisioned`: keyed
 /// where `keyed`, told the web interface's address where it is `served`, and rehearsing
 /// where `rehearsing`.
-async fn held(
+async fn answering(
     tag: &str,
-    handed: Handed,
+    provisioned: Answer,
     (keyed, served, rehearsing): (bool, Option<&str>, bool),
 ) -> Option<State> {
     let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("rendering-{tag}"));
-    let http = Fake::by_path(vec![(PROVISION, answered(&handed))]);
+    let http = Fake::by_path(vec![(PROVISION, provisioned)]);
     let mut ctx = contracted_ctx(&project, RENDERER, keyed, http);
     ctx.dry_run = rehearsing;
     ctx.settings.stack_dir = Some(project.join("data").join("stack"));
@@ -100,4 +106,16 @@ async fn a_renderer_that_cannot_be_asked_is_held_to_nothing() {
         held("unkeyed", Handed::Changed, (false, Some(SERVED), false)).await,
         None
     );
+}
+
+#[tokio::test]
+async fn a_renderer_that_refuses_its_provisioning_says_it_failed() {
+    let refused = answering(
+        "refused",
+        Answer::reply(500, ""),
+        (true, Some(SERVED), false),
+    )
+    .await;
+
+    assert!(matches!(refused, Some(State::Failed { .. })), "{refused:?}");
 }

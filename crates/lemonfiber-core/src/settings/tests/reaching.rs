@@ -204,7 +204,7 @@ async fn a_change_with_nowhere_to_record_it_is_refused() {
     machine.ctx.settings.env_file = None;
     machine.ctx.settings.stack_dir = None;
 
-    let refused = agreed(&machine.ctx, "domain", Some("home.example")).await;
+    let refused = agreed(&machine.ctx, "domain", Some("home.lan")).await;
 
     assert_eq!(code(&refused), Some("CONFIG-3"));
     assert!(crate::filed_stack(&machine.ctx).is_ok());

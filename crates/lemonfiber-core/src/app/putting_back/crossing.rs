@@ -1,5 +1,7 @@
 //! What a reversal gave and ended of what crosses to a plugin, said as every grant is.
 
+use std::collections::BTreeSet;
+
 use super::{Noted, Reversal};
 use crate::plugin::Grant;
 
@@ -9,11 +11,10 @@ const KEYLESS: &str = "it may reach lemonfiber again, and the keys it used stopp
 
 /// For each plugin of `given` let reach the core again, what connects it.
 fn keyless<'a>(given: impl Iterator<Item = (&'a str, &'a Grant)>) -> Vec<Noted> {
-    let mut plugins: Vec<&str> = given
+    let plugins: BTreeSet<&str> = given
         .filter(|(_, grant)| grant.reaching().is_some())
         .map(|(plugin, _)| plugin)
         .collect();
-    plugins.dedup();
     plugins
         .into_iter()
         .map(|plugin| Noted {

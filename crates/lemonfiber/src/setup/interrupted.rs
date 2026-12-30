@@ -17,10 +17,10 @@ use lemonfiber_core::wizard::Choice;
 use lemonfiber_core::PRODUCT;
 
 use super::boot::start;
-use super::Surface;
+use super::{aside, Surface};
 use crate::context::settings_at;
 use crate::exit::{complain, USAGE};
-use crate::say::{complain, say};
+use crate::say::{complain, for_a_parser, say};
 
 /// Offer the operator a way out of a setup whose apply stopped part-way, having
 /// written `written`.
@@ -35,13 +35,17 @@ pub(super) async fn recover_setup(
     surface: &dyn Surface,
     written: Vec<String>,
 ) -> ExitCode {
-    say!("A previous setup was interrupted part-way through applying.");
+    let parsed = for_a_parser();
+    aside(
+        "A previous setup was interrupted part-way through applying.",
+        parsed,
+    );
     if written.is_empty() {
-        say!("It had not written anything yet.");
+        aside("It had not written anything yet.", parsed);
     } else {
-        say!("It had written:");
+        aside("It had written:", parsed);
         for change in &written {
-            say!("  · {change}");
+            aside(&format!("  · {change}"), parsed);
         }
     }
 
@@ -71,7 +75,7 @@ pub(super) async fn recover_setup(
     // they are refreshed before the stack is brought up against them.
     ctx.settings = settings_at(Some(&ctx), Some(paths));
     say!("\nSetup is done — bringing your stack up.");
-    Box::pin(start(&ctx, surface)).await
+    Box::pin(start(&ctx, surface, parsed)).await
 }
 
 /// What each way out is about to do, said before it happens.

@@ -77,6 +77,70 @@ fn a_start_with_an_offer_names_what_it_starts_again() {
     assert!(said.contains("also starts guard, client again"), "{said}");
 }
 
+/// What a first setup says of a start over `install` that nobody agreed to.
+fn first_over(install: InstallOffered, offer: Option<&str>) -> String {
+    let plan = crate::render::fixtures::a_plan("tv", Vec::new());
+    super::unstarted(&unstarted(
+        "up",
+        plan,
+        Offline {
+            installs: vec![install],
+            offer: offer.map(str::to_owned),
+            coming: Vec::new(),
+            restarts: Vec::new(),
+        },
+    ))
+    .map(|lines| lines.text())
+    .unwrap_or_default()
+}
+
+/// A first setup names the whole command that installs and starts, each approval as a shell
+/// takes it, on a line of its own.
+#[test]
+fn a_first_setup_names_the_whole_command_that_goes_on() {
+    let said = first_over(
+        InstallOffered {
+            taking: Vec::new(),
+            reaching: Vec::new(),
+            approvals: vec!["render@jellyfin".to_owned(), "two words@door".to_owned()],
+            plugin: "jellyfin".to_owned(),
+            offer: Some("a-part".to_owned()),
+            why: None,
+        },
+        Some("the-offer"),
+    );
+    assert!(
+        said.lines().any(|line| line
+            == "  lemonfiber up tv --offer the-offer --approve render@jellyfin \
+                --approve \"two words@door\""),
+        "{said}"
+    );
+    assert!(said.ends_with("  lemonfiber seed"), "{said}");
+}
+
+/// A first setup whose install could not be read says why, and names the start to run once
+/// that is put right, with no offer.
+#[test]
+fn a_first_setup_whose_install_could_not_be_read_names_the_start_alone() {
+    let said = first_over(
+        InstallOffered {
+            taking: Vec::new(),
+            reaching: Vec::new(),
+            approvals: Vec::new(),
+            plugin: "jellyfin".to_owned(),
+            offer: None,
+            why: Some("its tree could not be written".to_owned()),
+        },
+        None,
+    );
+    assert!(said.contains("its tree could not be written"), "{said}");
+    assert!(
+        said.lines().any(|line| line == "  lemonfiber up tv"),
+        "{said}"
+    );
+    assert!(!said.contains("--offer"), "{said}");
+}
+
 /// Nothing on offer says nothing.
 #[test]
 fn nothing_on_offer_says_nothing() {

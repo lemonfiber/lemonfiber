@@ -212,3 +212,12 @@ fn a_run_with_nowhere_to_keep_keys_has_none_to_name_or_forget() {
     assert_eq!(super::keyed(&ctx).ok(), Some(Vec::new()));
     assert!(super::forgotten(&ctx, &["sonarr-adapter"]).is_ok());
 }
+
+/// A machine that keeps nothing holds no key to forget.
+#[test]
+fn a_machine_that_keeps_nothing_forgets_no_key() {
+    let ctx = crate::test_support::a_context().build();
+
+    assert_eq!(super::at(&ctx), None);
+    assert!(super::forgotten(&ctx, &["sonarr-adapter"]).is_ok());
+}

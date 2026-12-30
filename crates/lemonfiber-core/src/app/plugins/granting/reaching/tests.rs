@@ -1,4 +1,6 @@
-use super::{every, keys_ended, let_in, never_by_a_start, reached, unasked_by_its_manifest};
+use super::{
+    created_again, every, keys_ended, let_in, never_by_a_start, reached, unasked_by_its_manifest,
+};
 use crate::app::plugins::granting::lapses::lapsing_across;
 use crate::app::plugins::granting::{asked, decided, lapsing, renamed, unkept};
 use crate::app::plugins::offering::{answered, INSTALLING};
@@ -365,4 +367,43 @@ async fn what_an_act_let_through_is_connected_and_a_fence_kept_closed_says_why()
     );
     assert_eq!(let_in(&ctx, &a_renderer(), &[]).await, None);
     assert_eq!(let_in(&ctx, &would, &["library".to_owned()]).await, None);
+}
+
+/// Where what runs cannot be read, no fence is created again and why is said.
+#[tokio::test]
+async fn a_fence_is_not_created_again_where_what_runs_cannot_be_read() {
+    let engine = lemonfiber_fixtures::support::Reporting::absent();
+    let ctx = crate::test_support::a_context()
+        .engine(std::sync::Arc::new(engine))
+        .build();
+
+    assert!(created_again(&ctx, &[RENDERER.to_owned()]).await.is_some());
+}
+
+/// A service that stopped is left as it is, and nothing is asked of the engine for it.
+#[tokio::test]
+async fn a_service_that_stopped_is_not_created_again() {
+    use crate::ports::docker::{Health, Lifecycle};
+    let engine = lemonfiber_fixtures::support::Reporting::holding(
+        &[RENDERER],
+        Lifecycle::Exited,
+        Health::None,
+    );
+    let ctx = crate::test_support::a_context()
+        .engine(std::sync::Arc::new(engine))
+        .build();
+
+    assert_eq!(created_again(&ctx, &[RENDERER.to_owned()]).await, None);
+}
+
+#[test]
+fn a_key_that_cannot_be_taken_away_with_its_grant_is_a_refusal() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("reaching-key-kept");
+    let env = dir.join(".env");
+    let mut ctx = crate::test_support::a_context().holding(dir).build();
+    ctx.settings.env_file = Some(env);
+    let keys = crate::app::targets::beside_env(&ctx, crate::config::paths::NOTIFY_EVENTS);
+    assert!(std::fs::write(keys.unwrap_or_default(), "{").is_ok());
+
+    assert!(keys_ended(&ctx, &[letting(RENDERER, Some(1))], &[]).is_err());
 }

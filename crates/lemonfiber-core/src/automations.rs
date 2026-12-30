@@ -34,7 +34,8 @@ use kept::{Came, Proved};
 pub use metrics::querying as metrics_query;
 pub(crate) use metrics::renderer::{
     emptied as renderer_emptied, forgotten as renderer_forgotten, keyed as renderer_keyed,
-    keyed_at as renderer_keyed_at,
+    keyed_at as renderer_keyed_at, taken_back as renderer_key_taken_back,
+    unkeyed as renderer_unkeyed, Taken,
 };
 pub(crate) use metrics::rendering_seeded;
 pub use metrics::MetricsAction;

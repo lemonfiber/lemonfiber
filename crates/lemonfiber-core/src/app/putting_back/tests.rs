@@ -141,3 +141,140 @@ fn a_plugin_still_installed_without_its_keys_is_said_unless_its_containers_came_
     let gone = told(false, Ok(Reversal::default())).unwrap_or_default();
     assert_eq!(gone.noted, Vec::new());
 }
+
+/// An install whose plugin cannot be read is not undone: which keys it holds is not known.
+#[test]
+fn an_install_whose_plugin_cannot_be_read_is_not_undone() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("undone-unread");
+    let env = scratch.join(".env");
+    let mut ctx = crate::test_support::a_context().holding(scratch).build();
+    ctx.settings.env_file = Some(env);
+    let record = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(record, "{").is_ok());
+    let made = Change {
+        at: Instant::from_seconds(1),
+        operation: "plugin charts".to_owned(),
+        target: "config/charts".to_owned(),
+        kind: Kind::Made {
+            path: "config/charts".to_owned(),
+        },
+    };
+
+    let standing = super::leaving::Containers::Standing;
+    assert!(super::leaving::keyless(&ctx, &[&made], ("1", standing)).is_err());
+}
+
+/// The key the core keeps for the metrics renderer, where it keeps one.
+fn renderer_key(at: &std::path::Path) -> Option<String> {
+    std::fs::read(at)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|kept| kept.get("key")?.as_str().map(str::to_owned))
+}
+
+#[test]
+fn a_reversal_takes_back_the_key_of_a_renderer_it_stops_and_no_other() {
+    use crate::test_support::letting::{RENDERER, RENDERER_ADAPTER};
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("undone-renderer");
+    let env = dir.join(".env");
+    let record = env.with_file_name(crate::config::paths::METRICS_RENDERER);
+    let mut ctx = crate::test_support::a_context().holding(dir).build();
+    ctx.settings.env_file = Some(env);
+    let run = |service: &str, running: bool| Undo {
+        target: service.to_owned(),
+        action: Action::Run {
+            service: service.to_owned(),
+            running,
+        },
+    };
+
+    crate::test_support::letting::renderer_keyed(&record, RENDERER_ADAPTER);
+    let others = [restored(), run(RENDERER_ADAPTER, true), run("gatus", false)];
+    assert!(super::running::keyless(&ctx, &others).is_ok());
+    assert_eq!(renderer_key(&record), Some("digest".to_owned()));
+    let stopping = [run(RENDERER, false), run(RENDERER_ADAPTER, false)];
+    assert!(super::running::keyless(&ctx, &stopping).is_ok());
+    assert_eq!(renderer_key(&record), None);
+    assert!(std::fs::write(&record, "{").is_ok());
+    assert!(super::running::keyless(&ctx, &stopping).is_err());
+}
+
+#[test]
+fn a_reversal_says_what_the_renderer_it_puts_back_is_without_until_a_seed() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("undone-unseeded");
+    let env = dir.join(".env");
+    let record = env.with_file_name(crate::config::paths::METRICS_RENDERER);
+    let mut ctx = crate::test_support::a_context().holding(dir).build();
+    ctx.settings.env_file = Some(env);
+    let back = |target: &str, value: Option<&str>| Undo {
+        target: target.to_owned(),
+        action: Action::Restore {
+            key: crate::wiring::FILLS_KEY.to_owned(),
+            value: value.map(str::to_owned),
+            wrote: "metrics.render=lines-adapter".to_owned(),
+        },
+    };
+    let held = Some("indexer.search=prowlarr,metrics.render=grafana-adapter");
+
+    let said = super::running::unkeyed(&ctx, &[restored(), back("metrics.render", held)]);
+    assert!(
+        matches!(said.as_slice(), [one] if one.target == "grafana-adapter"
+            && one.because.contains("lemonfiber seed")),
+        "{said:?}"
+    );
+    for silent in [back("indexer.search", held), back("metrics.render", None)] {
+        assert_eq!(super::running::unkeyed(&ctx, &[silent]), Vec::new());
+    }
+    crate::test_support::letting::renderer_keyed(&record, "grafana-adapter");
+    assert_eq!(renderer_key(&record), Some("digest".to_owned()));
+    let holding = super::running::unkeyed(&ctx, &[back("metrics.render", held)]);
+    assert_eq!(holding, Vec::new());
+}
+
+/// Undoing a stop starts the service again only over a data location that is there: one that
+/// is not refuses the undo before it changes anything.
+#[tokio::test(start_paused = true)]
+async fn an_undo_that_starts_a_service_waits_for_the_data_location() {
+    use crate::ports::filesystem::Presence;
+    use std::sync::Arc;
+
+    for (found, there) in [(Presence::Gone, false), (Presence::On(9), true)] {
+        let runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+            crate::test_support::spoke(""),
+        )));
+        let held = lemonfiber_fixtures::scratch::Scratch::named(&format!("undo-over-{there}"));
+        let paths = crate::config::paths::Paths::rooted(&held.join("config"), &held.join("data"));
+        let ctx = crate::test_support::a_context()
+            .runner(runner.clone())
+            .settings(crate::config::Settings {
+                env_file: Some(paths.env_file()),
+                stack_dir: Some(paths.stack()),
+                data_root: Some("/data".into()),
+                ..crate::config::Settings::default()
+            })
+            .build()
+            .with_volume(Arc::new(lemonfiber_fixtures::mounted::Drive::settling(
+                vec![found],
+            )));
+        let at = Instant::from_seconds(60);
+        let stopped = Change {
+            at,
+            operation: "watch".to_owned(),
+            target: "jellyfin".to_owned(),
+            kind: Kind::Ran {
+                service: "jellyfin".to_owned(),
+                running: false,
+            },
+        };
+        assert!(crate::app::recover::journalled(&paths.journal(), &[stopped]).is_ok());
+
+        let undone = super::undo(&ctx, Some(at)).await;
+
+        let refused = undone.err().map(|problem| problem.code);
+        let absent = Some(crate::error::codes::life::NO_DATA_LOCATION);
+        assert_eq!(refused == absent, !there, "{refused:?}");
+        assert_eq!(runner.ran("jellyfin"), there);
+        let held = crate::app::recover::journal_at(&paths.journal());
+        assert!(held.is_ok_and(|held| held.changes().len() == 1 + usize::from(there)));
+    }
+}

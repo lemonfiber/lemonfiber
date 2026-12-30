@@ -24,11 +24,23 @@
       ],
       "required": false
     },
+    "noted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"
       ],
       "required": true
+    },
+    "signing_in": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     },
     "substitution": {
       "type": [

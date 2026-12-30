@@ -359,6 +359,12 @@ impl super::installed::Installed {
     }
 }
 
+/// Whether `approval` lets one of `reaching` reach the core.
+#[must_use]
+pub(crate) fn lets_through(reaching: &[Reaching], approval: &str) -> bool {
+    reaching.iter().any(|asked| asked.approval == approval)
+}
+
 /// Every credential that would cross to the plugin `installed` records, in the order the
 /// record keeps them; what lets its services reach the core is none of them.
 #[must_use]

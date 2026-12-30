@@ -7,6 +7,7 @@ mod configured;
 mod dispatched;
 mod healing;
 mod installed;
+mod invited;
 mod keys;
 mod notifying;
 mod offered;
@@ -20,7 +21,7 @@ use lemonfiber_core::model::{
     FormsReport, HistoryReport, HostingReport, HouseholdReport, ImportReport, LifecycleReport,
     MigrationReport, MusicReport, ProvenanceReport, QualityReport, RemovedService, ReplaceReport,
     ResetReport, RunHealth, RunReport, ScheduledService, ServiceProvenance, StatusReport,
-    StuckReport, SupervisionReport, TraceReport, UpgradeReport, VersionReport,
+    StuckReport, TraceReport, UpgradeReport, VersionReport,
 };
 use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
@@ -32,11 +33,12 @@ use built::{
 };
 use configured::the_configuration;
 use installed::what_is_installed;
+use invited::an_invitation;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
 use undone::an_undo;
-use watched::{a_subtitle_finder, a_watcher};
+use watched::{a_guard_that_stopped, a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
@@ -140,13 +142,7 @@ fn running() -> Vec<Outcome> {
             held: Some("a run of it is still going".to_owned()),
         }),
         Outcome::Wizard(a_setup_part_way()),
-        Outcome::Watch(SupervisionReport {
-            rehearsed: false,
-            forms: vec!["media".to_owned()],
-            reason: "the data location went away".to_owned(),
-            stopped: true,
-            would: None,
-        }),
+        Outcome::Watch(a_guard_that_stopped()),
         Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {
             line: Some(a_shared_line()),
             unread: Some("the download client would not answer".to_owned()),
@@ -738,40 +734,6 @@ fn a_boot() -> lemonfiber_core::model::BootReport {
         declined: None,
         failing_since: Some(1_762_500_300),
         failed_boots: Some(1),
-    }
-}
-
-/// An invitation with every way in it carries.
-fn an_invitation() -> lemonfiber_core::model::Invitation {
-    lemonfiber_core::model::Invitation {
-        name: "ana".to_owned(),
-        address: "http://a-machine.local:8096".to_owned(),
-        decline: Some(
-            "http://a-machine.local:5056/decline/9f2c4e8a1b7d3f60a5e2c9b4d7f1a3e8".to_owned(),
-        ),
-        join: Some(
-            "lemonfiber://join?address=https%3A%2F%2Fa-machine.local%3A8443&fingerprint=\
-                     3b7c0e1d9a4f2b6c8e5d1a7f3c9b2e4d6a8f0c1e3b5d7f9a2c4e6b8d0f1a3c5e&stack=\
-                     000102030405060708090a0b0c0d0e0f&expires=1791417600&name=ana&claim=\
-                     4c8e2a6f1b9d3e7a5c0f8b2d6e4a1c9f"
-                .to_owned(),
-        ),
-        unjoinable: None,
-        caution: None,
-        hours: 48,
-        withdrawn: Vec::new(),
-        suspended: Vec::new(),
-        rehearsed: false,
-        standing: lemonfiber_core::model::InvitationStanding::Made,
-        linked: lemonfiber_core::model::Linked::Made,
-        applied: Some(lemonfiber_core::model::Applied {
-            limit: Some("nothing above about 12".to_owned()),
-            libraries: vec!["Films".to_owned()],
-            unrated: lemonfiber_core::ports::service::Unrated::HeldBack,
-            requesting: lemonfiber_core::model::Linked::Made,
-            asking: Some(lemonfiber_core::asking::Policy::EverythingWaits),
-            filtering: "These limits are a content filter, not a lock".to_owned(),
-        }),
     }
 }
 

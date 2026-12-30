@@ -284,7 +284,7 @@ async fn carried_out(
     run: &[&Change],
     (at, leaving, containers): (&str, Option<&str>, Containers),
 ) -> Result<Reversal, Box<Problem>> {
-    let noted = judged(ctx, changes, run, at)?;
+    let mut noted = judged(ctx, changes, run, at)?;
 
     // Newest first, which is the order a reversal has to take and the order the
     // repair's own reversal already takes. A run that made a directory and then made
@@ -297,6 +297,7 @@ async fn carried_out(
         .filter(|change| !change.wrote_nothing())
         .map(|change| change.undo())
         .collect();
+    noted.extend(running::unkeyed(ctx, &undos));
 
     // A rehearsal stops here, and here is where a real run stops being reversible: the
     // judgement above is the whole of what can be known without touching anything, and
@@ -305,7 +306,6 @@ async fn carried_out(
     // whether putting it back needs something to be answering.
     let read = leaving::read(ctx, run, (leaving, containers)).await;
     if ctx.dry_run {
-        let mut noted = noted;
         noted.extend(read.as_ref().err().map(|unread| Noted {
             target: at.to_owned(),
             because: format!("a real run would put nothing back, since {}", unread.why),
@@ -328,14 +328,22 @@ async fn carried_out(
             ..would_reverse(undos)
         });
     }
+    if running::starts(&undos) {
+        let starting = crate::stack::compose::Action::Start(Vec::new());
+        super::engine::grounded::grounded(ctx, &starting).await?;
+    }
     let reading = read.map_err(|why| Box::new(unread(at, why)))?;
     let keyless = leaving::keyless(ctx, run, (at, containers))?;
     let unkeyed = (keyless.as_ref(), reading.going.is_some());
     let stopping = &reading.stopping;
-    if let Err(refused) = Box::pin(halted(ctx, changes, run, (at, stopping))).await {
-        let refused = Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
-        return leaving::unkeyed(ctx, unkeyed, refused);
-    }
+    let halting = Box::pin(halted(ctx, changes, run, (at, stopping))).await;
+    let taken = match halting.and_then(|()| running::keyless(ctx, &undos)) {
+        Ok(taken) => taken,
+        Err(refused) => {
+            let refused = Box::pin(brought_back(ctx, Err(refused), stopping, noted)).await;
+            return leaving::unkeyed(ctx, unkeyed, refused);
+        }
+    };
 
     let off = leaving::off(ctx, &reading, (at, stack, containers)).await;
     let returned = crate::settings::before::returned(ctx, &undos);
@@ -348,7 +356,8 @@ async fn carried_out(
         .collect();
     let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
-    let reversal = leaving::settled(ctx, &reading, off, &returned, reversal);
+    let reversal = leaving::settled(ctx, &reading, off, &returned, reversal)
+        .map_err(|refused| taken.refusing(ctx, refused));
     leaving::unkeyed(ctx, unkeyed, reversal)
 }
 

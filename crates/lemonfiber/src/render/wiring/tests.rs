@@ -291,6 +291,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
+        noted: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
@@ -307,6 +308,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         applied,
         agreement: OFFER.to_owned(),
         guards: Vec::new(),
+        signing_in: None,
         unsettled: Vec::new(),
     }
 }
@@ -340,6 +342,17 @@ fn a_reading_says_it_changed_nothing_and_how_to_answer_it() {
     );
 }
 
+/// Where the household signs in differently after it, the operator reads that beside it.
+#[test]
+fn a_substitution_says_where_the_household_signs_in_after_it() {
+    let signing_in = "The household signs in there with an account of its own.";
+    let said = substituted(&SubstitutionReport {
+        signing_in: Some(signing_in.to_owned()),
+        ..substituting(false, Vec::new())
+    });
+    assert!(said.text().contains(signing_in), "{}", said.text());
+}
+
 /// A rehearsal says it was one, and still gives the name to answer with.
 #[test]
 fn a_rehearsal_says_it_wrote_nothing() {
@@ -362,7 +375,10 @@ fn a_reason_is_said_and_handed_back_quoted() {
     let said = substituted(&report).text();
     assert!(said.contains(r#"because  it's "faster""#), "{said}");
     assert!(
-        said.contains(r#"--reason "it's \"faster\" at \$5 \\ \`month\`" --offer"#),
+        said.contains(&format!(
+            "--reason {} --offer",
+            super::quoted(r#"it's "faster" at $5 \ `month`"#)
+        )),
         "{said}"
     );
 }
@@ -501,4 +517,15 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
         "{said}"
     );
     assert!(!said.contains("was "), "{said}");
+}
+
+/// What the service chosen is without until something else is run is said with the choice.
+#[test]
+fn a_choice_says_what_the_service_chosen_waits_on() {
+    let report = SubstitutionReport {
+        noted: vec!["its charts stay blank until then".to_owned()],
+        ..substituting(true, Vec::new())
+    };
+    let said = substituted(&report).text();
+    assert!(said.contains("its charts stay blank until then."), "{said}");
 }

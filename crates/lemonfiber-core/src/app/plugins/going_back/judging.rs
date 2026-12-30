@@ -1,11 +1,12 @@
 //! Whether an update of a plugin can be undone, asked before anything stops.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use lemonfiber_manifest::Manifest;
 
 use super::super::aside::{self, Aside, Returning};
-use super::refused::{cannot, from_source, withdrawn_since};
+use super::refused::{cannot, from_source, replaced_since, withdrawn_since};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{elsewhere, held_elsewhere};
 use crate::app::Ctx;
@@ -13,6 +14,7 @@ use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Grant, Installed, Register, Update};
+use crate::wiring::{asks_for, Wired};
 
 /// Everything undoing an update is made with.
 pub(super) struct Judged {
@@ -36,6 +38,8 @@ pub(super) struct Judged {
     pub(super) account: Update,
     /// What is said of who is signed in where, once its data is back.
     pub(super) said: Vec<Noted>,
+    /// What is said of each capability nothing fills once the earlier version is on.
+    pub(super) leaves: Vec<Noted>,
 }
 
 /// Judge undoing the update `change` says.
@@ -64,14 +68,8 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         )
     })?;
     if let Some(name) = aside::only_held_in_data(ctx, &returning) {
-        return Err(cannot(
-            &change.target,
-            &format!(
-                "{name} was replaced after the update, and only the data that would go back \
-                 holds the older one, so nothing could sign in with the one held now"
-            ),
-            "Undo that replacement first, then undo the update",
-        ));
+        let returnable = aside::one_change_away(ctx, &returning, &name);
+        return Err(replaced_since(&change.target, &name, returnable));
     }
     let mut without = held.clone();
     without.forget(&now.plugin);
@@ -90,6 +88,11 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     account.install.waiting =
         super::super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     let said = signed_in(ctx, &returning);
+    let leaves = leaving(
+        (&now, &would),
+        (without.installed(), &stack_manifest),
+        &crate::app::targets::chosen_fillers(ctx),
+    );
     Ok(Judged {
         held,
         now,
@@ -101,7 +104,65 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         stack_manifest,
         account,
         said,
+        leaves,
     })
+}
+
+/// What is said of each capability `now` fills that nothing would once `would` is on instead,
+/// beside what else is installed and the stack's own services, with everything that asks for
+/// it as `chosen` settles them.
+fn leaving(
+    (now, would): (&Installed, &Installed),
+    (beside, stack): (&[Installed], &Manifest),
+    chosen: &crate::wiring::Chosen,
+) -> Vec<Noted> {
+    let mut standing = beside.to_vec();
+    standing.push(now.clone());
+    let wired = crate::wiring::settle(stack, &standing, chosen);
+    super::super::removing::unfilled(now, beside, &stack.services)
+        .into_iter()
+        .map(|one| one.capability)
+        .filter(|capability| !would.provides.contains(capability))
+        .map(|capability| {
+            let askers = askers(&capability, &wired, (now, would));
+            let without = if askers.is_empty() {
+                "whatever asks for it goes without until something fills it again".to_owned()
+            } else {
+                let askers: Vec<&str> = askers.into_iter().collect();
+                format!(
+                    "until something fills it again, these go without it: {}",
+                    askers.join(", ")
+                )
+            };
+            Noted {
+                because: format!(
+                    "nothing fills {capability} once {} is on {}, so {without}",
+                    would.plugin, would.version
+                ),
+                target: capability,
+            }
+        })
+        .collect()
+}
+
+/// Each service that asks for `capability` once `would` is on in place of `now`: whatever else
+/// asks for it in `wired`, and each of `would`'s own that does.
+fn askers<'a>(
+    capability: &str,
+    wired: &'a [Wired],
+    (now, would): (&Installed, &'a Installed),
+) -> BTreeSet<&'a str> {
+    let own = would.services.iter().filter(|placed| {
+        let asks = placed.asking();
+        asks.iter().any(|ask| ask.capability == capability)
+    });
+    wired
+        .iter()
+        .filter(|one| asks_for(one, capability))
+        .map(|one| one.by.as_str())
+        .filter(|by| now.services.iter().all(|placed| placed.service != *by))
+        .chain(own.map(|placed| placed.service.as_str()))
+        .collect()
 }
 
 /// What is said of each sign-in outside the stack that goes back with the data `returning`

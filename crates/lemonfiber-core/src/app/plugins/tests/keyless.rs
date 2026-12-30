@@ -3,6 +3,7 @@
 //! another plugin goes on opening its own door.
 
 use lemonfiber_fixtures::handing::Handing;
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::support::Reporting;
@@ -295,6 +296,13 @@ async fn an_update_that_cannot_be_put_back_whole_says_which_service_is_without_i
     assert!(noted.iter().any(|one| one.target == TELLING), "{noted:?}");
 
     let said = beneath(aside::mended(&ctx).await.err());
+    assert!(names_the_key_gone(&said), "{said}");
+
+    let heard = Arc::new(Heard::default());
+    let mut ctx = ctx.with_archives(archiving(&Arc::new(FakeArchive::carrying())));
+    ctx.narrator = heard.clone();
+    assert!(aside::mended(&ctx).await.is_ok());
+    let said = heard.said().join("; ");
     assert!(names_the_key_gone(&said), "{said}");
 }
 

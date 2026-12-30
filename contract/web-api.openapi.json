@@ -1033,7 +1033,7 @@
           "remedies": {
             "description": "What to do about it, most likely first.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Remedy"
             },
             "type": "array"
           },
@@ -1173,7 +1173,7 @@
           "remedies": {
             "description": "What to do about it, most likely first. An alert that says what happened\nand not what to do is a notification, which is a different and worse thing.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Remedy"
             },
             "type": "array"
           },
@@ -2887,7 +2887,7 @@
           },
           {
             "const": "unconfigured",
-            "description": "The stack has it, and a setting this machine has switched off has to be turned\nback on first.",
+            "description": "The stack has it, and this machine is not set up for it: a setting is switched off,\nor something it needs is missing.",
             "type": "string"
           },
           {
@@ -3542,6 +3542,26 @@
               "door"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "ChosenAt": {
+        "description": "Where somebody chose their password.",
+        "oneOf": [
+          {
+            "const": "page",
+            "description": "On the page their personal link opened.",
+            "type": "string"
+          },
+          {
+            "const": "app",
+            "description": "In the app.",
+            "type": "string"
+          },
+          {
+            "const": "media-server",
+            "description": "At the media server.",
+            "type": "string"
           }
         ]
       },
@@ -9193,9 +9213,42 @@
             ],
             "description": "What they may ask for, and what their period has left of it.\n\nAbsent where the request service holds no account for them, and where it could\nnot be asked — an unread answer is not an unlimited member, and reporting one as\nthe other would tell an operator their quota was never applied."
           },
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasswordChosen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When and where they chose their password, where that is recorded."
+          },
           "claimed": {
             "description": "Whether somebody has set a password on the account. False is an invitation\nnobody has taken up, or an account lemonfiber did not offer, told apart by\n`standing`.",
             "type": "boolean"
+          },
+          "code_used": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When somebody signed in with their one-time code, where one was used."
+          },
+          "invited_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were invited or reset, while that stands open."
           },
           "last_seen": {
             "anyOf": [
@@ -9207,6 +9260,28 @@
               }
             ],
             "description": "When the media server last saw them. Absent where nobody has ever signed in."
+          },
+          "link_until": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when their link is good, or was."
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberLocked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lock on their account, where it is locked or was left off."
           },
           "name": {
             "description": "The member, by the name their account is held under.",
@@ -9229,6 +9304,24 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "way_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How they get in. Absent in a member's own reading."
+          },
+          "way_said": {
+            "description": "The same in words every surface can show.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9355,6 +9448,17 @@
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "signs_in_itself": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignsInItself"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where people make their account, while the media server chosen signs them in itself\nand nobody can be invited: on the operator's reading of the whole household alone."
           }
         },
         "required": [
@@ -9751,13 +9855,28 @@
               "null"
             ]
           },
-          "decline": {
-            "description": "Where they can decline it instead, where the stack runs the decline service.\n\nA page on the household's own network that refuses this invitation and nothing\nelse, and switches the account made for it off. Its token is in this address\nalone: offering the same person again mints a new one, and the old address stops\ndeclining anything. Absent on a rehearsal, for somebody already in the household,\nand where the stack runs no decline service.",
+          "code": {
+            "description": "The one-time code, answered only to the act that asked for one.",
             "type": [
               "string",
               "null"
             ],
             "x-lemonfiber-secret": true
+          },
+          "decline": {
+            "description": "Where they can decline it instead, where the stack runs the decline service.\n\nA page on the household's own network that refuses this invitation and nothing\nelse, and switches the account made for it off. Its token is in this address\nalone: offering the same person again mints a new one, and the old address stops\ndeclining anything. Absent on a rehearsal, for somebody already in the household,\nand where the stack runs no decline service.\nThe page behind `link` declines it too, and takes the place of this.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-lemonfiber-secret": true
+          },
+          "encrypted": {
+            "description": "Whether what is typed on the link's page is encrypted on its way. Absent where there\nis no link.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "hours": {
             "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
@@ -9772,6 +9891,25 @@
             ],
             "x-lemonfiber-secret": true
           },
+          "link": {
+            "description": "The personal link: a page where they choose their password or decline. Whoever holds\nit can. Absent on a rehearsal, and for somebody already in the household.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-lemonfiber-secret": true
+          },
+          "link_until": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the link stops being good. Absent where there is none."
+          },
           "linked": {
             "$ref": "#/components/schemas/Linked",
             "description": "Whether the request service knows about the household yet.\n\nSeparate from `standing`, which is about the media-server account alone. The\ntwo can disagree — an account made while the request service was unreachable\nis `Made` and `NotYet` — and that disagreement is the state this reports."
@@ -9783,6 +9921,13 @@
           "rehearsed": {
             "description": "Whether the account was made, or only described.\n\nA rehearsal can say the whole answer without writing any of it — the name is\nthe one asked for, the address is the stack's, and what has run out has just\nbeen read — so the only thing separating it from the real run is this.",
             "type": "boolean"
+          },
+          "signed_out": {
+            "description": "After a reset, where the person was signed out and where not. Empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/ResetSignedOut"
+            },
+            "type": "array"
           },
           "standing": {
             "$ref": "#/components/schemas/InvitationStanding",
@@ -9802,6 +9947,10 @@
               "null"
             ]
           },
+          "with_code": {
+            "description": "Whether a one-time code was asked for.",
+            "type": "boolean"
+          },
           "withdrawn": {
             "description": "Invitations nobody claimed in time, removed on the way past.\n\nReported rather than done quietly: an operator who invited somebody last\nweek and hears nothing would otherwise have no way to learn the account is\ngone. On a rehearsal these are the ones that *would* be removed.",
             "items": {
@@ -9818,7 +9967,9 @@
           "suspended",
           "rehearsed",
           "standing",
-          "linked"
+          "linked",
+          "with_code",
+          "signed_out"
         ],
         "type": "object"
       },
@@ -11204,6 +11355,26 @@
           }
         ]
       },
+      "LockedHow": {
+        "description": "How the lock on somebody's account stands.",
+        "oneOf": [
+          {
+            "const": "held",
+            "description": "No password opens the account until the lock is over.",
+            "type": "string"
+          },
+          {
+            "const": "left-off",
+            "description": "Somebody switched the account off while it was locked, so it stays off.",
+            "type": "string"
+          },
+          {
+            "const": "not-told",
+            "description": "The account stays off, because who switched it off could not be told.",
+            "type": "string"
+          }
+        ]
+      },
       "LogLevel": {
         "description": "How bad a line says it is.\n\nOrdered, so a filter can ask for \"warnings and worse\" without a table of which\nlevel outranks which. Deliberately coarse: these six are what services agree\non, and a seventh that only one of them writes would be a level nobody could filter\nby across the stack.",
         "oneOf": [
@@ -11290,11 +11461,16 @@
           "rehearsed": {
             "description": "Whether it only said where it would have written.",
             "type": "boolean"
+          },
+          "unreplaced": {
+            "description": "What can still be in it, as every surface says it.",
+            "type": "string"
           }
         },
         "required": [
           "path",
-          "rehearsed"
+          "rehearsed",
+          "unreplaced"
         ],
         "type": "object"
       },
@@ -11667,6 +11843,34 @@
           "standing",
           "films",
           "television"
+        ],
+        "type": "object"
+      },
+      "MemberLocked": {
+        "description": "A lock the media server put on somebody's account for wrong passwords.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was locked."
+          },
+          "said": {
+            "description": "The same in words every surface can show.",
+            "type": "string"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/LockedHow",
+            "description": "How the lock stands."
+          },
+          "until": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "Until when no password opens it."
+          }
+        },
+        "required": [
+          "at",
+          "until",
+          "standing",
+          "said"
         ],
         "type": "object"
       },
@@ -14690,6 +14894,24 @@
         },
         "required": [
           "to"
+        ],
+        "type": "object"
+      },
+      "PasswordChosen": {
+        "description": "When and where somebody chose their password.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/ChosenAt",
+            "description": "Where."
+          }
+        },
+        "required": [
+          "at",
+          "by"
         ],
         "type": "object"
       },
@@ -20313,6 +20535,29 @@
         ],
         "type": "object"
       },
+      "ResetSignedOut": {
+        "description": "What a reset came to at one place somebody was signed in.",
+        "properties": {
+          "how": {
+            "$ref": "#/components/schemas/SignedOutHow",
+            "description": "Whether they are signed out there."
+          },
+          "place": {
+            "$ref": "#/components/schemas/SignedOutOf",
+            "description": "Where."
+          },
+          "said": {
+            "description": "The same in words every surface can show.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place",
+          "how",
+          "said"
+        ],
+        "type": "object"
+      },
       "Resolved": {
         "description": "What a limit comes to once it is weighed against a measured line.",
         "oneOf": [
@@ -24284,6 +24529,46 @@
         ],
         "type": "object"
       },
+      "SignedOutHow": {
+        "description": "Whether a reset signed somebody out of one place.",
+        "oneOf": [
+          {
+            "const": "signed-out",
+            "description": "Every device is signed out there.",
+            "type": "string"
+          },
+          {
+            "const": "still-signed-in",
+            "description": "A device that was signed in there still is.",
+            "type": "string"
+          },
+          {
+            "const": "not-known",
+            "description": "It could not be told.",
+            "type": "string"
+          }
+        ]
+      },
+      "SignedOutOf": {
+        "description": "A place a reset signs somebody out of.",
+        "oneOf": [
+          {
+            "const": "media-server",
+            "description": "The media server.",
+            "type": "string"
+          },
+          {
+            "const": "lemonfiber",
+            "description": "lemonfiber itself.",
+            "type": "string"
+          },
+          {
+            "const": "request-service",
+            "description": "The service the household asks for titles at.",
+            "type": "string"
+          }
+        ]
+      },
       "Signer": {
         "anyOf": [
           {
@@ -24324,6 +24609,26 @@
           }
         ],
         "description": "Who a plugin's images are named as signed by: a key or a keyless identity."
+      },
+      "SignsInItself": {
+        "description": "Where people make their account, while nobody can be invited: the media server the\nhousehold watches from holds none of the accounts lemonfiber makes.",
+        "properties": {
+          "address": {
+            "description": "The address a person opens, or nothing where this machine has none they could arrive\nat.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said": {
+            "description": "Which media server it is, that people sign in there with an account made in it, and\nwhat becomes of the accounts there already are.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "said"
+        ],
+        "type": "object"
       },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
@@ -24771,7 +25076,7 @@
             "type": "array"
           },
           "switched_off": {
-            "description": "Each setting a command is refused without that is off on this machine.",
+            "description": "Each setting that is off on this machine and without which a command is refused or\na household member's browser is not woken.",
             "items": {
               "type": "string"
             },
@@ -24780,6 +25085,13 @@
           "told": {
             "description": "Whether a way to be told is configured.",
             "type": "boolean"
+          },
+          "unready": {
+            "description": "Each action this machine is not set up for, and why: read where the standing is\nasked for with it, and empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/Unready"
+            },
+            "type": "array"
           },
           "waiting": {
             "description": "Whether a phone's push endpoint is waiting to be woken.",
@@ -26008,9 +26320,23 @@
             },
             "type": "array"
           },
+          "noted": {
+            "description": "What the service chosen is without until something else is run, and what to run.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "signing_in": {
+            "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "substitution": {
             "$ref": "#/components/schemas/Substitution",
@@ -26418,6 +26744,13 @@
             },
             "type": "array"
           },
+          "outside": {
+            "description": "Each service outside the forms that still mounts the lost data location, left running.",
+            "items": {
+              "$ref": "#/components/schemas/Unguarded"
+            },
+            "type": "array"
+          },
           "reason": {
             "description": "Why the watch ended: the data root vanished, or a different volume took\nits place — or, on a run that only said what a watch would do, that nothing\nwas watched at all.",
             "type": "string"
@@ -26426,9 +26759,23 @@
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
           },
+          "services": {
+            "description": "Each service that ran and that the watch stopped.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stopped": {
             "description": "Whether stopping the services succeeded.",
             "type": "boolean"
+          },
+          "unstopped": {
+            "description": "Each service the watch could not stop, with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "would": {
             "anyOf": [
@@ -26446,6 +26793,9 @@
           "forms",
           "reason",
           "stopped",
+          "services",
+          "unstopped",
+          "outside",
           "rehearsed"
         ],
         "type": "object"
@@ -26902,6 +27252,10 @@
             },
             "type": "array"
           },
+          "unreplaced": {
+            "description": "What can still be in the bundle, as every surface says it before one is made and once\nit is.",
+            "type": "string"
+          },
           "window": {
             "description": "How much of the logs was taken, said as it would be said aloud.",
             "type": "string"
@@ -26910,7 +27264,8 @@
         "required": [
           "window",
           "filenames",
-          "revealed"
+          "revealed",
+          "unreplaced"
         ],
         "type": "object"
       },
@@ -28091,6 +28446,27 @@
         ],
         "type": "object"
       },
+      "Unguarded": {
+        "description": "A service a watch does not guard that still mounts the data location that was lost, so\nwhat it writes there lands where the drive was.",
+        "properties": {
+          "command": {
+            "description": "The command that stops it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "command"
+        ],
+        "type": "object"
+      },
       "Uninstall": {
         "description": "A removal, before or after it happened.",
         "properties": {
@@ -28592,6 +28968,39 @@
           "why"
         ],
         "type": "object"
+      },
+      "Unready": {
+        "description": "An action this machine is not set up for.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Unserved",
+            "description": "Which it is."
+          },
+          "said": {
+            "description": "Why, as the operator is told it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "said"
+        ],
+        "type": "object"
+      },
+      "Unserved": {
+        "description": "An action a surface offers only where the machine is set up for it.",
+        "oneOf": [
+          {
+            "const": "play",
+            "description": "Playing a title in a browser.",
+            "type": "string"
+          },
+          {
+            "const": "invite",
+            "description": "Inviting somebody.",
+            "type": "string"
+          }
+        ]
       },
       "Unsettled": {
         "description": "A step that follows an act and did not come through, while the act itself held.",
@@ -30377,6 +30786,36 @@
           "read_at"
         ],
         "type": "object"
+      },
+      "WayIn": {
+        "description": "How somebody gets in to their account.",
+        "oneOf": [
+          {
+            "const": "invited",
+            "description": "Nobody got in yet.",
+            "type": "string"
+          },
+          {
+            "const": "password",
+            "description": "With a password of their own.",
+            "type": "string"
+          },
+          {
+            "const": "code",
+            "description": "With a one-time code, no password being chosen.",
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "With the name alone: the account opens without a password.",
+            "type": "string"
+          },
+          {
+            "const": "not-known",
+            "description": "It could not be told.",
+            "type": "string"
+          }
+        ]
       },
       "Wedge": {
         "description": "Why a download is unhealthy.",

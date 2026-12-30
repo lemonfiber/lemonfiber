@@ -11,6 +11,7 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             rehearsed: false,
             ended: Vec::new(),
             unvetted: None,
+            noted: Vec::new(),
             unran,
             substitution: lemonfiber_core::wiring::Substitution {
                 capability: "indexer.search".to_owned(),
@@ -27,6 +28,7 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
             applied,
             guards: Vec::new(),
+            signing_in: None,
             unsettled: Vec::new(),
         })
     };

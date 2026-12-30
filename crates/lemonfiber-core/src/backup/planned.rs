@@ -86,7 +86,7 @@ pub(super) mod area {
 /// stack beside them. A single service takes only its own configuration directory. Neither
 /// takes the media library, downloads or images — those live outside this layout
 /// entirely, so excluding them is structural rather than a filter that could be
-/// forgotten — and neither takes what [`REBUILT`] names inside it.
+/// forgotten — and neither takes what [`REBUILT`](super::REBUILT) names inside it.
 ///
 /// The set is marked sensitive when it carries credentials: lemonfiber's `.env`
 /// holds the VPN key and provider passwords, and each service's configuration

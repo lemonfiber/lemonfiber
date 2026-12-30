@@ -56,7 +56,7 @@ fn the_highest_minor_of_a_major_is_its_newest_operation_or_case() {
     let media = super::capabilities::all()
         .into_iter()
         .find(|capability| capability.name == "media.serve");
-    assert_eq!(media.map(|capability| capability.highest_minor()), Some(10));
+    assert_eq!(media.map(|capability| capability.highest_minor()), Some(11));
 }
 
 #[test]
@@ -68,6 +68,10 @@ fn the_highest_minor_of_a_major_counts_the_fields_its_operations_gained() {
             .map(|capability| capability.highest_minor())
     };
     assert_eq!(highest("books.curate"), Some(2));
+    assert_eq!(highest("identity.source"), Some(3));
+    assert_eq!(highest("invite.decline"), Some(1));
+    assert_eq!(highest("request.intake"), Some(4));
+    assert_eq!(highest("stream.guard"), Some(1));
     assert_eq!(highest("music.curate"), Some(2));
     assert_eq!(highest("subtitles.fetch"), Some(3));
     assert_eq!(highest("library.curate"), Some(11));
@@ -99,6 +103,25 @@ fn a_field_carries_the_minor_it_was_added_at_on_its_own_schema() {
     };
     assert_eq!(since("approximate"), Some(2));
     assert_eq!(since("name"), None);
+}
+
+/// The door's envelope holds the media server's declaration, so both contracts carry the field.
+#[test]
+fn a_field_two_contracts_carry_is_marked_with_the_minor_of_the_one_that_publishes_it() {
+    let marks = |capability: &str, operation: &str| {
+        super::capabilities::all()
+            .into_iter()
+            .filter(|one| one.name == capability)
+            .flat_map(|one| one.operations)
+            .filter(|one| one.name == operation)
+            .filter_map(|one| {
+                let at = "/$defs/Token/properties/fields/x-lemonfiber-since";
+                one.answered.as_value().pointer(at).cloned()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marks("media.serve", "declared"), [serde_json::json!(11)]);
+    assert_eq!(marks("stream.guard", "guarding"), [serde_json::json!(1)]);
 }
 
 #[test]

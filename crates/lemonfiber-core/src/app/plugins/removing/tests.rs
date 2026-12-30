@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{staying, unfilled};
+use super::{staying, still_recorded, unfilled};
 use crate::app::putting_back::{Left, Reversal, STILL_HOLDING};
 use crate::plugin::Installed;
 
@@ -251,5 +251,28 @@ fn another_parts_files_are_named_in_a_services_own_directory_and_a_level_down() 
             .all(|one| one.because.contains("files of kavita are in it")),
         "{:?}",
         back.noted
+    );
+}
+
+/// A removal whose record could not be written names what still stands beside it.
+#[test]
+fn a_removal_that_could_not_be_recorded_names_what_still_stands() {
+    use crate::error::Diagnose as _;
+
+    let back = Reversal {
+        left: vec![Left {
+            target: "komga".to_owned(),
+            because: "its container still runs".to_owned(),
+        }],
+        ..Reversal::default()
+    };
+    let why = crate::config::store::Failure::Nowhere.problem();
+
+    let said = still_recorded("komga", why, &back);
+
+    assert!(
+        said.meaning
+            .contains("Still standing: komga — its container still runs."),
+        "{said:?}"
     );
 }

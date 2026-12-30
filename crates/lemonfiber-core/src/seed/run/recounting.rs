@@ -89,6 +89,18 @@ pub(super) async fn seed_events(
     wirings
 }
 
+/// [`seed_events`], each service `among` names told where it reaches the core as `reaching`
+/// has it.
+pub(super) async fn seed_events_here(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    reaching: &[Reaching],
+    among: &(dyn Fn(&Filler) -> bool + Sync),
+) -> Vec<Wiring> {
+    let told = |service: &str| told_at(ctx, reaching, service);
+    seed_events(ctx, fillers, &told, among).await
+}
+
 /// Where the service `service` tells the core what happened: at the one address its fence is
 /// opened to where `reaching` has it behind one.
 ///

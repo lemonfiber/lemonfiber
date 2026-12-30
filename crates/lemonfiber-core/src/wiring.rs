@@ -31,6 +31,7 @@ use crate::error::codes::wire::{
 use crate::error::Code;
 use crate::instant::Instant;
 
+mod apart;
 mod carrying;
 mod chosen;
 mod curating;
@@ -42,6 +43,7 @@ mod replacing;
 pub(crate) mod run;
 mod settling;
 
+pub(crate) use apart::{apart, Apart};
 pub use carrying::LeftBehind;
 pub use chosen::{Chosen, REASON_MOST};
 pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
@@ -488,7 +490,7 @@ pub fn recorded_why(
 }
 
 /// Whether this link is an ask for that capability.
-fn asks_for(wired: &Wired, capability: &str) -> bool {
+pub(crate) fn asks_for(wired: &Wired, capability: &str) -> bool {
     matches!(&wired.reaches, Reaches::Asked { capability: asked, .. } if asked == capability)
 }
 
