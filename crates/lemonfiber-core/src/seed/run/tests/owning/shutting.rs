@@ -317,7 +317,7 @@ impl Machine {
     }
 
     /// Declare that the part is reached as `reached`.
-    fn reached_as(&self, reached: crate::plugin::Reached) {
+    fn reached_as(&self, reached: &crate::plugin::Reached) {
         let mut register = crate::plugin::Register::empty();
         for one in crate::app::plugins::read_or_empty(&self.ctx).installed() {
             let mut one = one.clone();
@@ -603,7 +603,7 @@ async fn a_part_whose_loss_cannot_be_written_down_is_said_to_be_open() {
 async fn a_part_the_household_does_not_reach_is_named_where_nobody_owns_it() {
     let machine = Machine::asking("unreached").await;
     make(&machine.answering.owned, false);
-    machine.reached_as(crate::plugin::Reached::Loopback {
+    machine.reached_as(&crate::plugin::Reached::Loopback {
         port: PORT,
         group: None,
     });
@@ -703,7 +703,7 @@ async fn a_part_whose_project_cannot_be_written_is_not_said_to_be_closed() {
 #[tokio::test(start_paused = true)]
 async fn a_part_reached_by_its_name_alone_is_closed_by_its_name() {
     let machine = Machine::asking("by-name").await;
-    machine.reached_as(crate::plugin::Reached::Proxied {
+    machine.reached_as(&crate::plugin::Reached::Proxied {
         port: PORT,
         hostname: "asks".to_owned(),
         group: None,
