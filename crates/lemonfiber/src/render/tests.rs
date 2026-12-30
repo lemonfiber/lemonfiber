@@ -413,6 +413,23 @@ fn a_member_removed() -> Outcome {
     })
 }
 
+/// A stack with nothing running and nothing wrong.
+fn a_status() -> StatusReport {
+    StatusReport {
+        forms: Vec::new(),
+        active_forms: Vec::new(),
+        filtered: Vec::new(),
+        condition: Condition::Inactive,
+        undeclared: Vec::new(),
+        services: Vec::new(),
+        scheduled: Vec::new(),
+        disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+        waiting: Vec::new(),
+        marked: Vec::new(),
+        nonconforming: Vec::new(),
+    }
+}
+
 /// An invitation with nothing applied and no link of any kind.
 fn an_invitation() -> Outcome {
     Outcome::Invitation(lemonfiber_core::model::Invitation {
@@ -436,18 +453,7 @@ fn an_invitation() -> Outcome {
 /// The second half of the list above.
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
-        Outcome::Status(StatusReport {
-            forms: Vec::new(),
-            active_forms: Vec::new(),
-            filtered: Vec::new(),
-            condition: Condition::Inactive,
-            undeclared: Vec::new(),
-            services: Vec::new(),
-            scheduled: Vec::new(),
-            disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
-            waiting: Vec::new(),
-            marked: Vec::new(),
-        }),
+        Outcome::Status(a_status()),
         Outcome::Doctor(DoctorReport {
             rehearsed: false,
             overall: Overall::Healthy,

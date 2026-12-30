@@ -215,6 +215,10 @@ pub struct StatusReport {
     /// Beside the services, as what waits is, because a service stopped again may have no
     /// container to be listed by.
     pub marked: Vec<crate::plugin::Mark>,
+    /// Each capability a plugin is asked nothing of, since it answered outside that contract,
+    /// until a proof it passes clears it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nonconforming: Vec<crate::plugin::Nonconforming>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

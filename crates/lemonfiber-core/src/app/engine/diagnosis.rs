@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 mod deferring;
+mod owning;
 
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
@@ -106,6 +107,9 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(unfenced),
         Box::new(left_behind),
         Box::new(left_over),
+        Box::new(crate::doctor::outside_contract::OutsideContractCheck::new(
+            ctx.clone(),
+        )),
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),
@@ -396,6 +400,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(storage),
         Box::new(vpn),
         Box::new(credentials),
+        Box::new(deferring::administrator(ctx, manifest)),
         Box::new(indexer),
         Box::new(providers),
         Box::new(guides),
@@ -421,45 +426,15 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
-    checks.extend(run_as(ctx));
+    checks.extend(owning::run_as(ctx));
     checks.extend(waiting_on_the_operator(ctx, manifest));
-    checks.extend(own_files(ctx));
+    checks.extend(owning::own_files(ctx));
     checks.extend(reached_through_the_proxy(ctx, stack));
     checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
         crate::settings::answering::unread(ctx, manifest, &stack.installed),
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
-}
-
-/// Whether the files lemonfiber keeps credentials in, in the layout this machine resolved,
-/// are readable only by their owner, and what the operator's overlay is merged over.
-fn own_files(ctx: &Ctx) -> [Box<dyn Check>; 2] {
-    let guarded = crate::app::targets::layout(ctx)
-        .as_ref()
-        .map(crate::doctor::permissions::guarded)
-        .unwrap_or_default();
-    let permissions =
-        crate::doctor::permissions::PermissionsCheck::new(ctx.seams.filesystem.clone(), guarded);
-    let overlay = crate::doctor::overlay::OverlayCheck::new(
-        ctx.seams.filesystem.clone(),
-        ctx.settings.env_file.clone(),
-    );
-    [
-        Box::new(permissions),
-        Box::new(overlay.beside(crate::app::project::directory(ctx))),
-    ]
-}
-
-/// Who the engine runs as, and who the services run as.
-fn run_as(ctx: &Ctx) -> [Box<dyn Check>; 2] {
-    [
-        Box::new(crate::doctor::rootless::RootlessCheck::new(
-            ctx.seams.engine.clone(),
-            &ctx.settings.docker,
-        )),
-        Box::new(crate::doctor::root_user::RootUserCheck::of(ctx)),
-    ]
 }
 
 /// What waits on the operator: each secret a service is held back for, and each credential

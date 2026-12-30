@@ -46,14 +46,20 @@ pub(super) async fn refusal(ctx: &Ctx, held: &EnvFile, key: &str, value: &str) -
 }
 
 /// Whether anything reads `key`: lemonfiber itself, the stack's own declaration of what
-/// it reads, or the file or the secret store already, where seeding or a plugin put it.
+/// it reads, or the file or the secret store already, where seeding or a plugin put it, a
+/// credential also where only its replacement is held.
 ///
 /// The stack's declaration is read only where none of the others answers.
 async fn known(ctx: &Ctx, held: &EnvFile, key: &str) -> bool {
     SETTINGS.contains(&key)
         || held.get(key).is_some()
-        || crate::settings::legacy::held_as(key)
-            .is_some_and(|name| crate::app::targets::stored_secret(ctx, &name).is_some())
+        || [
+            key.to_owned(),
+            crate::app::credentials::pending::pending(key),
+        ]
+        .iter()
+        .filter_map(|key| crate::settings::legacy::held_as(key))
+        .any(|name| crate::app::targets::stored_secret(ctx, &name).is_some())
         || declared(ctx.stack).await.iter().any(|one| one == key)
 }
 
