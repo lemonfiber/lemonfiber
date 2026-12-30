@@ -216,6 +216,7 @@ async fn a_start_that_cannot_read_what_is_held_back_takes_what_it_started_as_unc
     );
     assert!(first.unclaimed.iter().all(|one| one
         .why
+        .why()
         .starts_with("whether it is held back could not be read: ")));
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
     assert!(refused(&first).is_err());
@@ -372,9 +373,12 @@ async fn a_start_over_a_stack_that_cannot_be_read_takes_what_it_started_as_uncla
     let first = started(&ctx, &Containers::default(), &["trackarr".to_owned()]).await;
 
     assert!(
-        first.unclaimed.iter().all(|one| one
-            .why
-            .starts_with("whether it is held back could not be read: the stack could not be read")),
+        first
+            .unclaimed
+            .iter()
+            .all(|one| one.why.why().starts_with(
+                "whether it is held back could not be read: the stack could not be read"
+            )),
         "{first:?}"
     );
     assert_eq!(first.unclaimed.len(), 1);

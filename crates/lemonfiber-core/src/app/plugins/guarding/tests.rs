@@ -317,7 +317,7 @@ async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
             (
                 GATE,
                 false,
-                Some("its install was taken back over request-gate-speaks")
+                Some("its install was taken back over request-gate-speaks".to_owned())
             ),
         ]
     );
@@ -350,7 +350,7 @@ async fn a_move_whose_adapter_names_another_minor_than_its_manifest_is_taken_bac
             (
                 GATE,
                 false,
-                Some("its install was taken back over request-gate-speaks")
+                Some("its install was taken back over request-gate-speaks".to_owned())
             ),
         ]
     );

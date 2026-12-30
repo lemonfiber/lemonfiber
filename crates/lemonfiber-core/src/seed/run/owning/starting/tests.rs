@@ -58,7 +58,10 @@ fn a_part_nobody_trusted_holds_is_said_with_why() {
     ];
     for (state, why) in cases {
         assert_eq!(
-            asked(state.clone()).unheld().as_deref(),
+            asked(state.clone())
+                .unheld()
+                .map(|why| why.why())
+                .as_deref(),
             Some(why),
             "{state:?}"
         );
@@ -80,7 +83,7 @@ fn a_part_lemonfiber_holds_by_its_record_that_could_not_be_checked_is_said_unche
 
     assert_eq!(unconfirmed.unheld(), None);
     assert_eq!(
-        unconfirmed.unchecked().as_deref(),
+        unconfirmed.unchecked().map(|why| why.why()).as_deref(),
         Some("its adapter did not answer")
     );
     let held = Asked {

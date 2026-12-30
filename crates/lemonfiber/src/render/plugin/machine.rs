@@ -17,6 +17,8 @@ use lemonfiber_core::plugin::{
     Changing, Evidence, Installed, Installs, Overriding, Proving, Puts, Verdict, Verification,
 };
 
+use lemonfiber_words::text::plain;
+
 use super::super::Lines;
 
 mod answering;
