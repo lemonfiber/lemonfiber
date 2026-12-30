@@ -144,3 +144,28 @@ async fn an_answer_to_a_reading_with_less_going_along_names_signing_in() {
         vec!["where the household would watch and sign in"]
     );
 }
+
+/// The sentence on where a household watches and signs in belongs to a choice of either.
+#[tokio::test]
+async fn only_a_choice_of_where_to_watch_or_sign_in_says_a_household_is_between_two() {
+    let (ctx, _) = beside("signing-between");
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let installed = crate::app::plugins::read(&ctx).ok();
+    let chosen = crate::wiring::Chosen::read(Some("identity.source=jellyfin,media.serve=server"));
+
+    let said = |capability: &str| {
+        let (manifest, installed) = (manifest.as_ref()?, installed.as_ref()?);
+        crate::wiring::run::signing_in(&ctx, manifest, installed, (capability, &chosen))
+    };
+
+    for capability in ["media.serve", "identity.source"] {
+        assert!(
+            said(capability).is_some_and(|said| {
+                said.starts_with("With this choice the household watches from ")
+                    && said.contains("signs the household in through ")
+            }),
+            "{capability}"
+        );
+    }
+    assert_eq!(said("indexer.search"), None);
+}
