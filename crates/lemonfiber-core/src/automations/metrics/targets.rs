@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use lemonfiber_manifest::container::Metrics;
 
 use crate::app::Ctx;
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::topology::Topology;
 
 /// One service scraped.
