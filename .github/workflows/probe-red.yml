@@ -1,0 +1,34 @@
+name: probe-red
+on:
+  push:
+    branches: [probe/undo-red-3]
+permissions:
+  contents: read
+concurrency:
+  group: probe-undo-red-3
+  cancel-in-progress: true
+jobs:
+  red:
+    name: seen red without the cures
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-nextest
+      - name: With the cures
+        run: cargo nextest run -p lemonfiber-core --no-fail-fast -E 'test(/updating|staying|closed|judging/)'
+      - name: Without them
+        run: |
+          git apply .github/cures-out.patch
+          cargo nextest run -p lemonfiber-core --no-fail-fast -E 'test(/updating|staying|closed|judging/)' > red.txt 2>&1 || true
+          sed 's/\x1b\[[0-9;]*m//g' red.txt | grep -E "^ +(FAIL|TIMEOUT)|^error|Summary" | sort -u
+          for name in a_removal_over_a_stuck_undo_keeps_what_was_stored_since a_role_taken_from_somebody_since_does_not_come_back an_answer_kept_against_the_version_undone_keeps_the_one_coming_back_from_nothing a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_it_was an_undo_gives_nobody_an_administrators_role_back everything_an_undo_stops_is_said_before_it_does what_the_stacks_own_service_stored_since_is_kept_by_the_undo what_was_stored_since_an_act_was_cut_off_is_kept; do
+            sed 's/\x1b\[[0-9;]*m//g' red.txt | grep -E "^ +(FAIL|TIMEOUT)" | grep -q "$name" || { echo "not red: $name"; bad=1; }
+          done
+          test -z "${bad:-}"
