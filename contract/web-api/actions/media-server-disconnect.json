@@ -15,9 +15,12 @@
     {
       "name": "forget",
       "type": {
-        "default": false,
+        "default": null,
         "description": "Whether the connection to a media server the operator runs ends though that server does\nnot answer or something lemonfiber made is there still.",
-        "type": "boolean"
+        "type": [
+          "boolean",
+          "null"
+        ]
       }
     },
     {

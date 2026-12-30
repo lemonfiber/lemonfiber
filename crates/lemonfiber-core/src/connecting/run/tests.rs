@@ -296,6 +296,10 @@ async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
         crate::seed::OPERATION,
     )
     .is_ok());
+    let of_ours = json!({ "username": "admin", "password": ours });
+    let candidate = super::Candidate::here(&ctx).ok();
+    assert!(candidate.is_some_and(|one| one.server.hand_upstream(&ctx, &ours).is_ok()));
+    assert_eq!(handed(&ctx), of_ours, "the adapter holds it before");
     let looked = ctx.clone();
     let seen = Arc::clone(&held);
     let looking = Recording::answering(Ok(crate::ports::process::Output {
@@ -316,10 +320,7 @@ async fn no_credential_of_lemonfibers_own_server_reaches_the_other_one() {
 
     let seen = held.lock().map(|seen| seen.clone()).unwrap_or_default();
     assert_eq!(seen.first(), Some(&json!({ "server": ID })));
-    assert_eq!(
-        seen.last(),
-        Some(&json!({ "username": "admin", "password": ours }))
-    );
+    assert_eq!(seen.last(), Some(&of_ours));
 }
 
 /// Nothing signs in there while lemonfiber has no account there, whatever password it holds.

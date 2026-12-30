@@ -766,6 +766,14 @@
           "type": "object",
           "additionalProperties": {"type": "string"}
         },
+        "own": {
+          "description": "That the operator may run it instead of lemonfiber: the oldest release and\nevery major it is connected at, and where such a server says who it is.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceOwn"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
         "pictures": {
           "description": "Where inside its container the pictures its page shows are served from.",
           "type": ["string", "null"],
@@ -1233,6 +1241,33 @@
         }
       },
       "additionalProperties": false
+    },
+    "ServiceOwn": {
+      "description": "What a service declares where the operator may run it instead of lemonfiber.",
+      "type": "object",
+      "properties": {
+        "from": {"description": "The oldest release it is connected at, as numbers separated by `.`.", "type": "string"},
+        "majors": {
+          "description": "Every major its recordings prove, the first number of a release.",
+          "type": "array",
+          "items": {"type": "integer", "format": "uint32", "minimum": 0}
+        },
+        "told_at": {"description": "Where it says who it is to somebody who has not signed in.", "$ref": "#/$defs/ServiceOwnToldAt"}
+      },
+      "additionalProperties": false,
+      "required": ["from", "majors", "told_at"]
+    },
+    "ServiceOwnToldAt": {
+      "description": "Where a server says who it is: a path answered with JSON, and where in that JSON each\npart is, as a JSON pointer.",
+      "type": "object",
+      "properties": {
+        "id": {"description": "Where the id it tells itself apart by is.", "type": "string"},
+        "name": {"description": "Where the name its owner gave it is.", "type": "string"},
+        "path": {"description": "The path, from `/`.", "type": "string"},
+        "version": {"description": "Where the release it runs is.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["path", "id", "version", "name"]
     },
     "ServicePosture": {
       "description": "How tightly the container is held.",

@@ -5,6 +5,7 @@
     "code": null,
     "code_ends": null,
     "guessing": null,
+    "guessing_said": null,
     "leaving": null,
     "makes": [],
     "rehearsed": false,

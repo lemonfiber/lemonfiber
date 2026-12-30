@@ -4456,6 +4456,13 @@
             ],
             "description": "What the release it runs is known to do with somebody who keeps guessing passwords,\nwhere the server was just proved."
           },
+          "guessing_said": {
+            "description": "The same in words, for whoever is to agree.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "leaving": {
             "anyOf": [
               {
@@ -39297,9 +39304,12 @@
               "schema": {
                 "properties": {
                   "forget": {
-                    "default": false,
+                    "default": null,
                     "description": "Whether the connection to a media server the operator runs ends though that server does\nnot answer or something lemonfiber made is there still.",
-                    "type": "boolean"
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   },
                   "names": {
                     "default": [],

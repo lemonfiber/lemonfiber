@@ -27,13 +27,11 @@ const HEADING: &str = "What this stack wires to what:";
 /// What the unfilled asks are, said before them.
 const NOTHING_FILLS: &str = "Asked for, and nothing fills it:";
 
-/// What fills what, what a change of it came to, or how a media server of the operator's own
-/// stands.
+/// What fills what, or what a change of it came to.
 pub(crate) fn shown(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Wiring(report) => wired(report),
         Outcome::Substitution(report) => substituted(report),
-        Outcome::Connection(report) => super::connection::connection(report),
         _ => Lines::default(),
     }
 }

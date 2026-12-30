@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "guessing_said": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "leaving": {
       "type": [
         "anyOf(null,ref:ConnectionLeaving)"

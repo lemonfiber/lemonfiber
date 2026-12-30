@@ -39,6 +39,13 @@
         }
       ]
     },
+    "guessing_said": {
+      "description": "The same in words, for whoever is to agree.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "leaving": {
       "description": "What leaving it takes out; none where it is not being left.",
       "anyOf": [
