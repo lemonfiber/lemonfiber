@@ -254,8 +254,28 @@ async fn a_refuted_row_fails_and_carries_the_remedy_the_plugin_declared() {
         Some(vec![Remedy::new(
             "Open Komga and create the administrator account"
         )
-        .with_detail("http://komga.local:25600")])
+        .with_a_plugins_detail("http://komga.local:25600")])
     );
+}
+
+/// What a plugin wrote beside a remedy is text to read and never a command to copy, a whole
+/// command of lemonfiber's own too, and it stays so in what is kept of the finding.
+#[tokio::test]
+async fn what_a_plugin_wrote_is_never_a_command_to_copy() {
+    let declaring = DECLARING.replace("http://komga.local:25600", "lemonfiber forget --confirm");
+    let finding = only(&declaring, refuting()).await;
+
+    let said = failed(&finding).map(|problem| problem.remedies.clone());
+    let kept = failed(&finding).map(|problem| crate::condition::Fault::of(problem).remedies);
+
+    for remedies in [said, kept] {
+        assert!(
+            remedies.as_ref().is_some_and(|all| all.iter().any(|one| {
+                one.by_hand && one.detail.as_deref() == Some("lemonfiber forget --confirm")
+            })),
+            "{remedies:?}"
+        );
+    }
 }
 
 /// A check declared to fail on a recording is held to its expectation as written when

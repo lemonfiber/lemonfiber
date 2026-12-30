@@ -8,6 +8,7 @@
     "remedies": [
       {
         "action": "Ask again as the sentence says",
+        "by_hand": false,
         "detail": null
       }
     ],

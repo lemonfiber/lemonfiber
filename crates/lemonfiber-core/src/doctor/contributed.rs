@@ -140,7 +140,7 @@ fn remedies(installed: &Installed, check: &str) -> Vec<Guided> {
             entry.action.as_ref().map(|action| Guided {
                 means: entry.why.clone().unwrap_or_default(),
                 remedy: match &entry.detail {
-                    Some(detail) => Remedy::new(action).with_detail(detail),
+                    Some(detail) => Remedy::new(action).with_a_plugins_detail(detail),
                     None => Remedy::new(action),
                 },
             })

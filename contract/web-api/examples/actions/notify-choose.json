@@ -14,6 +14,7 @@
       "remedies": [
         {
           "action": "Choose from the ones offered",
+          "by_hand": false,
           "detail": null
         }
       ],

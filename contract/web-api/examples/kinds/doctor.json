@@ -19,6 +19,7 @@
           "remedies": [
             {
               "action": "Start Docker Desktop, or the docker service on Linux",
+              "by_hand": false,
               "detail": null
             }
           ],
@@ -51,6 +52,7 @@
           "reason": "the Compose plugin reported a version that could not be read",
           "remedy": {
             "action": "Run it again once Docker is responding",
+            "by_hand": false,
             "detail": null
           }
         }
@@ -199,6 +201,7 @@
           "reason": "the quality guide source could not be confirmed reachable, so whether the profiles can stay current is unknown: connection refused",
           "remedy": {
             "action": "Check this machine can reach the internet and that the upstream is up, then check again; the profiles in place remain in force meanwhile",
+            "by_hand": false,
             "detail": null
           }
         }
@@ -241,6 +244,7 @@
           "reason": "the media server could not be reached",
           "remedy": {
             "action": "Check the media server is up and has finished starting",
+            "by_hand": false,
             "detail": "lemonfiber status"
           }
         }
@@ -286,6 +290,7 @@
           "remedies": [
             {
               "action": "Read what this machine keeps running, which says why",
+              "by_hand": false,
               "detail": "lemonfiber hosting"
             }
           ],
@@ -318,6 +323,7 @@
           "reason": "the request gate cannot be asked over its contract, so what it refused cannot be read",
           "remedy": {
             "action": "Check the request gate is running",
+            "by_hand": false,
             "detail": "lemonfiber status"
           }
         }
@@ -348,6 +354,7 @@
           "reason": "there is no media server to ask, or it cannot be asked over its contracts, so when the decline service's key was last used cannot be read",
           "remedy": {
             "action": "Check the media server is running",
+            "by_hand": false,
             "detail": "lemonfiber status"
           }
         }
@@ -366,6 +373,7 @@
           "reason": "Jellyfin could not be reached",
           "remedy": {
             "action": "Check the media server is up and has finished starting",
+            "by_hand": false,
             "detail": "lemonfiber status"
           }
         }
@@ -411,6 +419,7 @@
           "remedies": [
             {
               "action": "Rehearse the update, which shows each of them, then confirm it",
+              "by_hand": false,
               "detail": "lemonfiber update stack"
             }
           ],
@@ -460,6 +469,7 @@
           "remedies": [
             {
               "action": "Give each setting a service waits for",
+              "by_hand": false,
               "detail": "lemonfiber settings set <setting>=<value>"
             }
           ],

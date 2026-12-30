@@ -112,17 +112,24 @@ impl State {
 
 /// One thing the operator can do about a problem.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(extend("required" = ["action", "by_hand"]))]
 pub struct Remedy {
     /// The action, phrased as something to do rather than something to know.
     pub action: String,
     /// Where to look, when that helps: a command, a path or a log. Never one to copy where
     /// `by_hand` is true.
     pub detail: Option<String>,
-    /// Whether `detail` is text to read rather than a command to run: it leaves a word out for
-    /// whoever reads it to type by hand, and shows that word on a line of its own. A client
-    /// offers no way to copy it. Absent where it is not so.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// Whether `detail` is text to read rather than a command to run: a plugin wrote it, or it
+    /// leaves a word out for whoever reads it to type by hand, and shows that word on a line of
+    /// its own. A client offers no way to copy it. Always said, and read as true where a record
+    /// does not say it.
+    #[serde(default = "unsaid")]
     pub by_hand: bool,
+}
+
+/// What a remedy is taken for whose record does not say whether its detail is one to copy.
+const fn unsaid() -> bool {
+    true
 }
 
 impl Remedy {
@@ -150,6 +157,15 @@ impl Remedy {
         self.by_hand = lemonfiber_platform::shell::is_by_hand(&detail);
         self.detail = Some(crate::withheld::withheld_text(&detail));
         self
+    }
+
+    /// Point the remedy at what a plugin wrote, which is text to read whatever it looks like.
+    #[must_use]
+    pub fn with_a_plugins_detail(self, detail: &str) -> Self {
+        Self {
+            by_hand: true,
+            ..self.with_detail(detail)
+        }
     }
 }
 

@@ -258,7 +258,8 @@ async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
 #[tokio::test]
 async fn a_stack_that_came_back_names_what_did_not_follow_its_start() {
     let step = "\"unsettled\":[{\"step\":\"The proxy's routes\",\"why\":\"it did not answer\",\
-                \"remedy\":{\"action\":\"Try it again\",\"detail\":\"lemonfiber seed\"}}],\"said\"";
+                \"remedy\":{\"action\":\"Try it again\",\"detail\":\"lemonfiber seed\",\
+                \"by_hand\":false}}],\"said\"";
     for outcome in ["passed", "failed"] {
         let kept = came_to(outcome, "").replace("\"said\"", step);
         let boot = ("boot", Fake::installed("boot", Standing::Stopped));

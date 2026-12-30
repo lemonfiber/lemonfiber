@@ -236,8 +236,8 @@ fn what_lemonfiber_can_mend_is_what_the_problem_already_said() {
     assert!(!State::Suppressed.mendable());
 }
 
-/// A detail that leaves a word out for whoever reads it to type says so, and any other says
-/// nothing, so a client offers no such detail to be copied.
+/// A detail that leaves a word out for whoever reads it to type says so, any other says it does
+/// not, and a record that says neither is read as one not to copy.
 #[test]
 fn a_detail_with_a_word_to_type_by_hand_is_no_line_to_copy() {
     let remedied =
@@ -245,9 +245,12 @@ fn a_detail_with_a_word_to_type_by_hand_is_no_line_to_copy() {
 
     let whole = remedied(&["lemonfiber", "logs", "tv"]);
     assert!(!whole.by_hand);
-    assert!(serde_json::to_string(&whole).is_ok_and(|said| !said.contains("by_hand")));
+    assert!(serde_json::to_string(&whole).is_ok_and(|said| said.contains(r#""by_hand":false"#)));
 
     let left = remedied(&["lemonfiber", "trace", "a\u{3}b"]);
     assert!(left.by_hand);
     assert!(serde_json::to_string(&left).is_ok_and(|said| said.contains(r#""by_hand":true"#)));
+
+    let older = r#"{"action":"Run it","detail":"lemonfiber forget --confirm"}"#;
+    assert!(serde_json::from_str::<Remedy>(older).is_ok_and(|read| read.by_hand));
 }

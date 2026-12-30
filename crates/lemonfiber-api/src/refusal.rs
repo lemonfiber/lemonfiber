@@ -121,7 +121,7 @@ pub enum Refusal {
 /// exactly when rendering has just failed, and rendering it again could fail the same
 /// way. A test renders it and compares, so the text cannot drift from what
 /// [`Refusal::answer`] would have written.
-pub(crate) const UNRENDERED: &str = r#"{"api_version":1,"kind":"error","data":{"code":"SERVE-6","severity":"error","state":"actionable","summary":"This answer could not be rendered.","meaning":"The request was understood and carried out, and what it came to could not be written down as an answer. Nothing about the request was wrong.","remedies":[{"action":"Ask again, and send a diagnostic bundle if it keeps happening","detail":"lemonfiber support"}],"detail":null,"cause":null}}"#;
+pub(crate) const UNRENDERED: &str = r#"{"api_version":1,"kind":"error","data":{"code":"SERVE-6","severity":"error","state":"actionable","summary":"This answer could not be rendered.","meaning":"The request was understood and carried out, and what it came to could not be written down as an answer. Nothing about the request was wrong.","remedies":[{"action":"Ask again, and send a diagnostic bundle if it keeps happening","detail":"lemonfiber support","by_hand":false}],"detail":null,"cause":null}}"#;
 
 impl Refusal {
     /// Every refusal, in the order the codes are declared.

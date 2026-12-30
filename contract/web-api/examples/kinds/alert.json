@@ -14,6 +14,7 @@
     "remedies": [
       {
         "action": "If nobody meant to mint it, revoke it",
+        "by_hand": false,
         "detail": "lemonfiber key revoke home"
       }
     ],

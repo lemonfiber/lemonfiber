@@ -10,6 +10,7 @@
       "remedies": [
         {
           "action": "Put the link directory on the filesystem the data is on. The message names both paths.",
+          "by_hand": false,
           "detail": null
         }
       ],

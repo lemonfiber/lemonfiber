@@ -13,6 +13,7 @@
       "remedies": [
         {
           "action": "Confirm the id the wake carried, from the phone it woke",
+          "by_hand": false,
           "detail": null
         }
       ],
