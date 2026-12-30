@@ -52,7 +52,7 @@ pub(crate) use opening::{
     unopened_here, unopened_now, unpublished,
 };
 pub(crate) use recording::{
-    carried_back, claimed_under, forgotten, may_be_held, ours, to_ask, unvouched,
+    carried_back, claimed_under, forgotten, may_be_held, ours, to_ask, unread_record, unvouched,
 };
 use recording::{claimed_now, record_elsewhere, record_not_ours, record_ours};
 #[cfg(test)]

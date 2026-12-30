@@ -55,6 +55,7 @@ pub(crate) async fn halting(
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
     let mut opened = crate::app::plugins::cut_off::said(ctx).await;
+    opened.extend(crate::seed::run::left::brought_up(ctx, before).await);
     opened.extend(Box::pin(owning::shut(ctx, &|part| before.installed(part))).await);
     let unopened = owning::unopened_now(ctx);
     let mut addressed = addressed.to_vec();
@@ -389,10 +390,20 @@ async fn proved(ctx: &Ctx, first: &mut FirstStart, left: &[String]) {
 /// Each part `unclaimed` names stopped again with what started with it, and recorded in
 /// `first` as unclaimed, or, with each service declared `with` it, as still running and
 /// why where the engine did not stop it:
-/// every service the stop reached. Where the project cannot be written to stop them, as
+/// every service the stop reached. Where the record of who holds each part could not be read,
+/// each says so and names it. Where the project cannot be written to stop them, as
 /// where what is installed cannot be read, each is stopped by its container alone.
-async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>) -> Vec<String> {
+async fn stop_again(
+    ctx: &Ctx,
+    first: &mut FirstStart,
+    mut unclaimed: Vec<Unclaimed>,
+) -> Vec<String> {
     let mut reached = Vec::new();
+    if let Some(unread) = owning::unread_record(ctx) {
+        for one in &mut unclaimed {
+            one.why = format!("{}; {unread}", one.why);
+        }
+    }
     if !unclaimed.is_empty() && !ctx.dry_run {
         let parts: Vec<String> = unclaimed.iter().map(|one| one.service.clone()).collect();
         match stopped(ctx, &parts).await {
@@ -524,9 +535,9 @@ pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> (Strin
         .collect::<Vec<_>>()
         .concat();
     let next = if owning::to_ask(ctx, part) {
-        "; it was held before, so the next start of a form that holds it asks again"
+        "; it was held before, so the next start of a form that holds it asks again".to_owned()
     } else {
-        ""
+        owning::unread_record(ctx).map_or_else(String::new, |unread| format!("; {unread}"))
     };
     (
         format!("{why}, so lemonfiber stops it again{failed}{next}"),

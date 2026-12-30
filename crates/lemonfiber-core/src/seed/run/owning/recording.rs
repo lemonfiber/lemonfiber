@@ -3,6 +3,7 @@
 //! speaks for another.
 
 use crate::baseline::Baseline;
+use crate::config::paths::BASELINE;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::Instant;
 use crate::plugin::Installed;
@@ -85,6 +86,17 @@ pub(crate) fn record_ours(
 /// Record at `at` that the part `id` lemonfiber claimed is not lemonfiber's.
 pub(crate) fn record_not_ours(baseline: &mut Baseline, id: &str, at: Instant) {
     baseline.record(id, FIELD, NOT_OURS, at);
+}
+
+/// That the record of who holds each part is there and could not be read, naming it; nothing
+/// where it was read or is not there.
+pub(crate) fn unread_record(ctx: &Ctx) -> Option<String> {
+    let (_, lost) = super::super::load_baseline(ctx).starting();
+    let at = crate::app::targets::beside_env(ctx, BASELINE).filter(|_| lost)?;
+    Some(format!(
+        "lemonfiber's record of who holds its parts, {}, could not be read",
+        at.display()
+    ))
 }
 
 /// Whether each part may be held: recorded so, by lemonfiber under whichever install or by

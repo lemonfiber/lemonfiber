@@ -143,7 +143,7 @@ pub(super) async fn seed_request_identity(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
     fillers: &crate::wiring::Fillers,
-    expected: &crate::baseline::Baseline,
+    expected: &mut crate::baseline::Baseline,
     server: Option<&MediaServer>,
     admin: Option<Admin>,
 ) -> (Vec<crate::seed::Wiring>, crate::baseline::Baseline) {
@@ -234,7 +234,7 @@ pub(super) async fn seed_request_identity(
     // either at one the household left still opens it.
     let settled = both_reach(&wiring, linked.as_ref(), gate);
     let left = if settled {
-        super::left::seed_keys_left(ctx, fillers, server, owner.as_ref(), moved).await
+        super::left::seed_keys_left(ctx, fillers, server, owner.as_ref(), (moved, expected)).await
     } else {
         Vec::new()
     };

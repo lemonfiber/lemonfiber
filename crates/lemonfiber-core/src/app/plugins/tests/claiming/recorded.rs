@@ -607,7 +607,13 @@ async fn a_part_that_runs_on_a_record_nobody_can_read_stays_closed_and_is_stoppe
         let first = crate::app::engine::first::started(&ctx, &before, &["komga".to_owned()]).await;
 
         assert!(runner.ran("stop"), "{name}: {first:?}");
-        assert!(!first.unclaimed.is_empty(), "{name}: {first:?}");
+        let record = baseline_of(&ctx).display().to_string();
+        assert!(
+            first.unclaimed.first().is_some_and(
+                |one| one.why.contains(&record) && one.why.contains("could not be read")
+            ),
+            "{name}: {first:?}"
+        );
         assert!(
             first
                 .opened

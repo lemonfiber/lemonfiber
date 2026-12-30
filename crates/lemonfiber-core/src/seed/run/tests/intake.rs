@@ -122,7 +122,7 @@ async fn identity_over(
         ctx,
         &[media_server_svc()],
         fillers,
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
         server.as_ref(),
         admin,
     )

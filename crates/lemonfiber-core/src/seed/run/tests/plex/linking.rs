@@ -102,7 +102,7 @@ async fn a_claimed_plex_links_the_request_service_through_the_gate_with_no_admin
         &ctx,
         &services,
         &fillers,
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
         server.as_ref(),
         admin,
     )
@@ -187,7 +187,7 @@ async fn identity_over(ctx: &Ctx, at: &std::path::Path) -> Vec<(String, State)> 
         ctx,
         &services,
         &fillers,
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
         server.as_ref(),
         admin,
     )
