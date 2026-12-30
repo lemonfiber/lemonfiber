@@ -12,6 +12,7 @@ use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
 use crate::app::{Command, Ctx};
 use crate::backup::SCHEMA;
 use crate::config::paths::Paths;
+#[cfg(unix)]
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NOT_RESTORED};
