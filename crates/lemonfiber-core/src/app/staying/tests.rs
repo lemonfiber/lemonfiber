@@ -347,11 +347,6 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     let mut open = bob.clone();
     open.claimed = false;
     assert_eq!(staying.out(&open), Some(Out::Open));
-    let named = staying.without_ended_role(&open);
-    let said = super::came_open(&named, "jellyfin", "it came").because;
-    assert!(!said.contains("administrator again"), "{said}");
-    assert!(staying.without_ended_role(&own).access.administrator);
-
     assert_eq!(
         told(&staying, &[own, bob.clone()]),
         [("bob".to_owned(), Out::Demoted)]
@@ -359,9 +354,4 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     let alone = [bob.clone()];
     let among = staying.among(&alone);
     assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
-    let said = super::role_ended(&bob, "jellyfin").because;
-    assert!(
-        said.contains("lemonfiber reissue Bob") && said.contains("can give the role again"),
-        "{said}"
-    );
 }

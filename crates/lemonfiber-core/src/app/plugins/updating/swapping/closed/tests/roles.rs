@@ -13,9 +13,13 @@ use crate::app::staying::Staying;
 use crate::test_support::media;
 
 /// What an undo came to for Bea, who administered the media server when its data was copied and
-/// is a member since, `after` being who it says is in it once that role was taken, with what it
-/// was asked.
-async fn demoted(name: &str, after: Answer) -> (Result<(), String>, Vec<String>, Arc<Fake>) {
+/// is a member since, `after` being who it says is in it once she was switched off and `on` what
+/// it answers to switching her on, with what it was asked.
+async fn demoted(
+    name: &str,
+    after: Answer,
+    on: Answer,
+) -> (Result<(), String>, Vec<String>, Arc<Fake>) {
     let (ctx, _) = house(name, true);
     let mut own = media::member("own", "admin", true);
     own.access.administrator = true;
@@ -25,6 +29,7 @@ async fn demoted(name: &str, after: Answer) -> (Result<(), String>, Vec<String>,
     let mut routes = media::household(&[own.clone(), bea.clone()], &member, &[]);
     let older = media::answered(&[own.clone(), bea]);
     routes.insert(0, (media::identity("household"), vec![older, after]));
+    routes.insert(0, (media::identity("claimable"), vec![on]));
     let http = Fake::by_path_in_turn(routes);
     let ctx = ctx.with_http(http.clone());
     let staying = Staying {
@@ -38,48 +43,99 @@ async fn demoted(name: &str, after: Answer) -> (Result<(), String>, Vec<String>,
     (came, said, http)
 }
 
-/// Somebody who has stopped administering the media server since is switched off, which is
-/// how that role is taken, and is named with the way back in.
+/// Somebody who has stopped administering the media server since comes back as a member who signs
+/// in as before, and is named.
 #[tokio::test(start_paused = true)]
 async fn an_undo_gives_nobody_an_administrators_role_back() {
     let mut off = media::member("b8e4", "Bea", true);
     off.access.disabled = true;
-    let (came, said, http) = demoted("closed-role", media::answered(&[off])).await;
+    let (came, said, http) = demoted("closed-role", media::answered(&[off]), media::taken()).await;
 
     assert_eq!(came, Ok(()));
     assert!(
         said.iter()
-            .any(|one| one.contains("a role taken from them since")),
+            .any(|one| one.contains("a role taken from them since")
+                && one.contains("how many wrong passwords")),
         "{said:?}"
     );
     let sent = http.requests();
     assert_eq!(media::asked_about(&sent, "suspend"), ["b8e4"]);
-    assert!(media::asked_about(&sent, "claimable").is_empty());
+    assert_eq!(media::asked_about(&sent, "claimable"), ["b8e4"]);
 }
 
-/// Where the role stays, or nobody can tell, the undo goes no further, and why is said.
+/// Where the role stays, nobody can tell, or she cannot be switched on again, the undo goes no
+/// further, and why is said.
 #[tokio::test(start_paused = true)]
 async fn a_role_that_cannot_be_taken_again_turns_the_undo_back() {
     let mut still = media::member("b8e4", "Bea", true);
     still.access.administrator = true;
-    for (name, after, words) in [
+    let member = media::member("b8e4", "Bea", true);
+    let (untaken, unlit) = (
+        "does not say that the role is gone",
+        "could not be switched on",
+    );
+    for (name, after, on, words, asked) in [
         (
             "closed-role-kept",
             media::answered(&[still]),
-            "Bea still administers it",
+            media::taken(),
+            untaken,
+            0,
         ),
         (
             "closed-role-untold",
             media::refusing(),
-            "could not be removed from it",
+            media::taken(),
+            untaken,
+            0,
+        ),
+        (
+            "closed-role-off",
+            media::answered(&[member]),
+            media::refusing(),
+            unlit,
+            1,
         ),
     ] {
-        let (came, _, _) = demoted(name, after).await;
+        let (came, _, http) = demoted(name, after, on).await;
         assert!(
             came.as_ref().is_err_and(|why| why.contains(words)),
             "{came:?}"
         );
+        let on = media::asked_about(&http.requests(), "claimable");
+        assert_eq!(on.len(), asked);
     }
+}
+
+/// An administrator switched off for another reason is not switched on again.
+#[tokio::test(start_paused = true)]
+async fn an_administrator_who_left_stays_off() {
+    let (ctx, _) = house("closed-role-gone", true);
+    let mut own = media::member("own", "admin", true);
+    own.access.administrator = true;
+    let mut bea = media::member("b8e4", "Bea", true);
+    bea.access.administrator = true;
+    let http = Fake::by_path_in_turn(media::household(&[own.clone(), bea.clone()], &bea, &[]));
+    let ctx = ctx.with_http(http.clone());
+    let staying = Staying {
+        now: Some(vec![own]),
+        removed: Vec::new(),
+    };
+
+    let came = keeping_out(&ctx, &staying).await;
+
+    let said = |words: &str| {
+        came.as_ref().is_some_and(|(came, out)| {
+            came.is_ok() && out.said.iter().any(|one| one.because.contains(words))
+        })
+    };
+    assert!(said("they were not in the household any more"), "{came:?}");
+    assert!(
+        said("does not say that switching it off took that role"),
+        "{came:?}"
+    );
+    assert!(!said("make them administrator again"), "{came:?}");
+    assert!(media::asked_about(&http.requests(), "claimable").is_empty());
 }
 
 /// The version kept, with the data of its media server.
@@ -115,7 +171,7 @@ async fn what_stops_and_whose_accounts_are_switched_off_is_said_beforehand() {
         );
         assert!(
             said.iter().any(|one| one.because.contains("switched off")
-                && one.because.contains("stopped administering it since")),
+                && one.because.contains("comes back without that role")),
             "{said:?}"
         );
     }

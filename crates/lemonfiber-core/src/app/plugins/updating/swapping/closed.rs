@@ -18,9 +18,10 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
+use crate::app::staying::roles::Roles;
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_refused, own_shut_out, role_ended, role_taken, switched_off, unlocked, Out, Staying,
+    own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -154,8 +155,9 @@ pub(in crate::app::plugins) async fn closing(
         target: was.plugin.clone(),
         because: format!(
             "accounts in {} are switched off, each named in the answer with what lets them in \
-             again: of whoever is not in the household now, and of whoever lost their password, \
-             chose their first one or stopped administering it since",
+             again: of whoever is not in the household now, and of whoever lost their password or \
+             chose their first one since. Whoever has stopped administering it since comes back \
+             without that role",
             was.plugin
         ),
     };
@@ -346,8 +348,7 @@ async fn removed(
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Lasting(why));
     }
-    let mut demoted = Vec::new();
-    for (member, out) in among.out {
+    for (member, out) in &among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
             Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset | Out::Demoted => {
@@ -355,43 +356,25 @@ async fn removed(
             }
         };
         kept_out.map_err(|why| format!("{}: {why}", member.name))?;
-        if staying.ended_role(member) {
-            said.push(role_ended(member, &would.plugin));
-            demoted.push(member.clone());
-        }
-        let member = &staying.without_ended_role(member);
+    }
+    let (server, plugin) = (server.as_ref(), would.plugin.as_str());
+    let roles = Roles::read(server, &among.out).await;
+    for (one, out) in among.out {
+        let member = &roles.named(staying, one);
         match out {
-            Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
-            Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
-            Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
-            Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
-            Out::Off => said.extend(role_taken(member, &would.plugin)),
-            Out::Demoted | Out::Removed => {}
+            Out::Gone => said.push(switched_off(member, plugin, UNDONE)),
+            Out::Open => said.push(came_open(member, plugin, UNDONE)),
+            Out::Reset => said.push(came_back_reset(member, plugin, UNDONE)),
+            Out::Shut => said.push(came_shut(member, plugin, UNDONE)),
+            Out::Off => said.extend(role_taken(member, plugin)),
+            Out::Demoted => said.push(roles.let_in(server, one, plugin).await?),
+            Out::Removed => {}
+        }
+        if !matches!(out, Out::Demoted | Out::Removed) {
+            said.extend(roles.said(staying, one, plugin));
         }
     }
-    demoted_held(server.as_ref(), &demoted).await?;
     Ok(said)
-}
-
-/// Hold each of `demoted`, which was switched off to take its role, to administering `server` no
-/// more.
-///
-/// # Errors
-///
-/// Naming who administers it still, or why nobody can tell.
-async fn demoted_held(server: &dyn source::Fills, demoted: &[Member]) -> Result<(), String> {
-    if demoted.is_empty() {
-        return Ok(());
-    }
-    let all = server.household().await.map_err(|why| why.to_string())?;
-    let is_member = |one: &&Member| {
-        let mut now = all.iter();
-        now.any(|now| now.id == one.id && !now.access.administrator)
-    };
-    match demoted.iter().find(|one| !is_member(one)) {
-        Some(still) => Err(format!("{} still administers it", still.name)),
-        None => Ok(()),
-    }
 }
 
 /// What is said of `plugin`, set up anew since the older data was copied, `noted` being whether

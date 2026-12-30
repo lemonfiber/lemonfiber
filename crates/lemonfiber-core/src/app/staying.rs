@@ -14,6 +14,8 @@ use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
 
+pub(crate) mod roles;
+
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Staying {
@@ -122,14 +124,6 @@ impl Staying {
             && now.any(|one| one.id == member.id && !one.access.administrator)
     }
 
-    /// `member` of the older data as they are named: no administrator where that role was taken
-    /// from them since, so nobody is told to give it back.
-    pub(crate) fn without_ended_role(&self, member: &Member) -> Member {
-        let mut named = member.clone();
-        named.access.administrator &= !self.ended_role(member);
-        named
-    }
-
     /// Why `member` of the older data does not belong in the household as that data holds them,
     /// where they do not: never the account lemonfiber signs in with. Where only one of the two
     /// has a password on it, they do not either, nor where the older data alone holds them
@@ -156,23 +150,6 @@ impl Staying {
             None if !member.claimed => Some(Out::Open),
             None => None,
         }
-    }
-}
-
-/// What is said of `member`, who administers `plugin` in the older data alone and is switched off,
-/// which is the one way the adapter takes that role, with what lets them in and gives it again.
-pub(crate) fn role_ended(member: &Member, plugin: &str) -> Noted {
-    let name = &member.name;
-    Noted {
-        target: name.clone(),
-        because: format!(
-            "their account administered {plugin} in the data that came back, a role taken from \
-             them since, so it was taken again. {plugin} loses it only by switching the account \
-             off, so it is switched off too. Run lemonfiber reissue {name} to switch it on again \
-             as a member's with everything in it, and they choose a new password. Where they are \
-             to administer {plugin} all the same, {plugin} itself can give the role again after \
-             that"
-        ),
     }
 }
 
