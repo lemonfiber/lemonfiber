@@ -403,6 +403,7 @@ async fn worked(
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    report.watched = crate::seed::run::lost(installed.watched, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather

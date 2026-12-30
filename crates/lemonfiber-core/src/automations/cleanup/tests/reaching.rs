@@ -12,6 +12,7 @@ use super::super::answered as cleaned;
 use super::super::pressing::ready as told_ready;
 use crate::app::{CleanupAction, Ctx, Outcome};
 use crate::automations::fixtures::{answered, ready};
+use crate::automations::playback::SESSIONS;
 use crate::config::Settings;
 use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::error::Code;
@@ -86,7 +87,7 @@ fn declaring(ctx: &Ctx) {
         let mut one = one.clone();
         for placed in &mut one.services {
             let (capability, minor) = if placed.service == media::ADAPTER {
-                (serve::CAPABILITY, 10)
+                (serve::CAPABILITY, SESSIONS.since().unwrap_or_default())
             } else if [curators::FILM.adapter, curators::TELEVISION.adapter]
                 .contains(&placed.service.as_str())
             {

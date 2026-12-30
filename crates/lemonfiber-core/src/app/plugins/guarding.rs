@@ -100,6 +100,7 @@ pub(crate) async fn rehearsed(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
             taken: false,
             why: one.agreement.err(),
             unsettled: Vec::new(),
+            watched: one.watched,
         })
         .collect()
 }

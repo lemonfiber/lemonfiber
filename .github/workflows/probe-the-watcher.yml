@@ -128,3 +128,58 @@ jobs:
         if: failure()
         timeout-minutes: 8
         run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines || true
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: enable windows longpaths, and check files out as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy, on every target of every crate the binary is built from
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
+      - name: Tests, on the platform crate and the engine's transport
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
+      - name: The system disk and a resolved path are read
+        run: cargo test -p lemonfiber-adapters --lib --locked the_system_disk_and_a_resolved_path
+  uncured:
+    needs: generated
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Each cure taken out
+        run: |
+          python3 - <<'PY'
+          import os
+          root = "crates/lemonfiber-core/src/"
+          for path, cure, without in [
+              ('seed/run/following.rs', '(unsettled, watched.flatten())', '(unsettled, None)'),
+              ('seed/run/again.rs', '.chain(gone)', '.chain(gone.into_iter().take(0))'),
+              ('app/plugins/losing.rs', 'watched: crate::seed::run::losing(ctx, &register).await,', 'watched: crate::seed::run::losing(ctx, &register).await.filter(|_| false),'),
+          ]:
+              text = open(root + path).read()
+              assert text.count(cure) == 1, (path, cure, text.count(cure))
+              open(root + path, "w").write(text.replace(cure, without))
+          PY
+          git diff
+      - name: Its tests fall
+        run: |
+          set -uo pipefail
+          RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --no-fail-fast -- removing_a_plugin_names_its_monitor_before_and_after a_household_host_changed_names_each_monitor_that_goes_with_it what_a_later_pass_took_away_is_reported 2>&1 | tee told
+          for test in removing_a_plugin_names_its_monitor_before_and_after a_household_host_changed_names_each_monitor_that_goes_with_it what_a_later_pass_took_away_is_reported; do
+            grep -E "^test .*$test \.\.\. FAILED" told || { echo "$test did not fall"; exit 1; }
+          done

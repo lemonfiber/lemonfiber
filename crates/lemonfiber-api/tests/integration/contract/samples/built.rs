@@ -81,6 +81,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         ],
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        watched: None,
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"
@@ -273,6 +274,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         guards: Vec::new(),
         signing_in: None,
         unsettled: what_did_not_follow(),
+        watched: None,
     }
 }
 
@@ -353,6 +355,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        watched: None,
     }
 }
 

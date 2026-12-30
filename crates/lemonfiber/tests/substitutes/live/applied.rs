@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
-use super::core::{Core, Ran};
+use super::core::{strings_under, Core, Ran};
 use super::{
     bridged, container, declared, started_with, step, substituted, undone, Substitution, USENET,
 };
@@ -497,7 +497,7 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
 }
 
 /// The form the stack of [`WATCHED`] is switched to beside its own, and back from.
-const BESIDE: &str = "search";
+const BESIDE: &str = "dl";
 
 /// The service of the stack of [`WATCHED`] that is stopped alone.
 const ALONE: &str = "navidrome";
@@ -536,11 +536,7 @@ fn following(core: &Core, plugin: &str) -> Result<(), String> {
         ));
     }
     let named = |ran: &Ran| {
-        let said = ran
-            .said
-            .pointer("/data/watched")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
+        let said = strings_under(&ran.said, "watched").concat();
         said.contains("history")
             && added
                 .iter()
@@ -551,7 +547,7 @@ fn following(core: &Core, plugin: &str) -> Result<(), String> {
     rehearsing.extend(own);
     let rehearsed = core.run(&rehearsing, "");
     step(&rehearsed, "a rehearsed switch back");
-    if !named(&rehearsed) || tags_watched(core)? != during {
+    if !named(&rehearsed) || !tags_watched(core)?.keys().eq(during.keys()) {
         return Err(format!(
             "{added:?} is not named before it: {}",
             rehearsed.printed

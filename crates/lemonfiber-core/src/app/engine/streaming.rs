@@ -242,10 +242,10 @@ pub async fn start_progress(
         .carried_out(ctx)
         .await?
         .installing(&installed.services)
-        .leaving(crate::seed::run::left(
-            installed.unsettled,
-            report.guards.iter(),
-        ));
+        .leaving(crate::seed::run::Followed {
+            unsettled: crate::seed::run::left(installed.unsettled, report.guards.iter()),
+            watched: crate::seed::run::lost(installed.watched, report.guards.iter()),
+        });
     let progress = ctx
         .seams
         .runner
@@ -284,7 +284,9 @@ pub async fn started(
         ..
     } = readied(ctx, forms, &action, false).await?;
     report.status = status;
-    report.unsettled = crate::seed::run::left(before.unsettled().to_vec(), report.guards.iter());
+    let earlier = before.followed().clone();
+    report.unsettled = crate::seed::run::left(earlier.unsettled, report.guards.iter());
+    report.watched = crate::seed::run::lost(earlier.watched, report.guards.iter());
     // The waited-on path writes the same record at the same point. A start that went
     // one way and not the other would leave the next boot bringing back whatever the
     // last start through the *other* path named, which is worse than nothing.

@@ -321,7 +321,8 @@ pub(crate) async fn settled_into(
         .as_ref()
         .map(crate::seed::run::Secured::said);
     crate::autostart::run::stood(ctx, action);
-    report.watched = crate::seed::run::remonitored(ctx).await;
+    let monitored = crate::seed::run::remonitored(ctx).await;
+    report.watched = crate::seed::run::joined(report.watched.take(), monitored);
     let pass = super::super::forwarding::after_start(ctx, manifest).await;
     report.forwarding = pass
         .as_ref()

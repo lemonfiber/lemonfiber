@@ -12,12 +12,17 @@ async fn script<G: Guarding>(guard: &G) -> Vec<String> {
         format!("{:?}", guard.guard(&guarded()).await),
         format!("{:?}", guard.guarding().await),
         format!("{:?}", guard.certificate().await),
+        format!("{:?}", guard.tried().await),
     ]
 }
 
 #[tokio::test]
 async fn a_guard_answers_and_is_told_through_its_contract_as_it_is_in_process() {
-    crosses_alike!(script, guard::Adapter, ["guard", "guarding", "certificate"]);
+    crosses_alike!(
+        script,
+        guard::Adapter,
+        ["guard", "guarding", "certificate", "tried"]
+    );
 }
 
 #[test]

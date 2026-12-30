@@ -181,6 +181,7 @@ fn what_this_stack_wires_to_what_and_one_change_to_it_render_apart() {
             guards: Vec::new(),
             signing_in: None,
             unsettled: Vec::new(),
+            watched: None,
         }),
         false,
     )

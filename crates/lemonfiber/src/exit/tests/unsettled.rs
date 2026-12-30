@@ -23,6 +23,7 @@ fn every_act_a_step_did_not_follow_is_a_failure_and_the_same_act_without_one_is_
         |unsettled| {
             Outcome::Plugins(Installs {
                 unsettled,
+                watched: None,
                 ..Installs::default()
             })
         },
@@ -35,6 +36,7 @@ fn every_act_a_step_did_not_follow_is_a_failure_and_the_same_act_without_one_is_
             Outcome::Reset(ResetReport {
                 confirmed: true,
                 unsettled,
+                watched: None,
                 ..ResetReport::default()
             })
         },
@@ -49,6 +51,7 @@ fn every_act_a_step_did_not_follow_is_a_failure_and_the_same_act_without_one_is_
                 unvetted: None,
                 guards: Vec::new(),
                 unsettled,
+                watched: None,
             })
         },
     ];

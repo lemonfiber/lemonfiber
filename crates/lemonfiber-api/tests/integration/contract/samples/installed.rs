@@ -153,6 +153,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
         unvetted: None,
         guards: Vec::new(),
         unsettled: super::built::what_did_not_follow(),
+        watched: None,
         unproxied: false,
     }
 }

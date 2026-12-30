@@ -309,6 +309,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         guards: Vec::new(),
         signing_in: None,
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 

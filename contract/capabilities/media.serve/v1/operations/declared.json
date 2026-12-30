@@ -470,12 +470,28 @@
                   "additionalProperties": false,
                   "description": "A member's token, as the upstream reads it.",
                   "properties": {
+                    "fields": {
+                      "description": "The request headers the upstream reads a token from as one field of a list; a request\nnaming that field more than once is refused.",
+                      "items": {
+                        "$ref": "#/$defs/TokenField"
+                      },
+                      "type": "array",
+                      "x-lemonfiber-since": 10
+                    },
                     "headers": {
                       "description": "The request headers the upstream also reads a token from; a request carrying a\ntoken in more than one place the declaration names, or one in another shape, is\nrefused.",
                       "items": {
                         "type": "string"
                       },
                       "type": "array"
+                    },
+                    "known_at": {
+                      "description": "The path the upstream answers `200` to a request carrying a token it accepts and `401`\nto one carrying none or another; a guard asks it about a request opening a websocket.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 10
                     },
                     "parameters": {
                       "description": "The query parameters the upstream also reads a token from, carried into the\nquestion as it came; a request carrying more than one of them, one under another\nspelling, or one in another shape is refused.",
@@ -497,6 +513,33 @@
                     "presented",
                     "shape",
                     "parameters"
+                  ],
+                  "type": "object"
+                },
+                "TokenField": {
+                  "additionalProperties": false,
+                  "description": "A header the upstream reads a token from as one field of a list.",
+                  "properties": {
+                    "field": {
+                      "description": "The field that holds the token, quoted or not and percent-encoded or not.",
+                      "type": "string"
+                    },
+                    "header": {
+                      "description": "The header.",
+                      "type": "string"
+                    },
+                    "schemes": {
+                      "description": "The schemes the list is read under, in any case.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "schemes",
+                    "field"
                   ],
                   "type": "object"
                 }

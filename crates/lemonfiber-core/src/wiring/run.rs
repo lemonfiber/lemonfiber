@@ -139,6 +139,7 @@ async fn substituting(
         unvetted: unvetted.clone(),
         unran,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
+        watched: crate::seed::run::lost(None, guards.iter()),
         guards,
         ended: ending.clone(),
         signing_in: signing_in.clone(),
