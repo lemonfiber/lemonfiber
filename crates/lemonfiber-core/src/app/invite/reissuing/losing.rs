@@ -78,12 +78,6 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
     if !ends(filler) {
         return cannot(served);
     }
-    let Some(requests) = crate::app::targets::requests_as_owner(ctx, filler).await else {
-        return came_to(
-            SignedOutHow::StillSignedIn,
-            format!("{name} could not be asked, so a lost device stays signed in there. Do this again once it answers."),
-        );
-    };
     let service = [served.id.clone()];
     let running = match crate::settings::running(ctx, &service).await {
         Ok(running) => running,
@@ -93,6 +87,12 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
                 format!("Nothing was done at {name}, so a lost device stays signed in there: {why}. Do this again."),
             )
         }
+    };
+    let Some(requests) = crate::app::targets::requests_as_owner(ctx, filler).await else {
+        return came_to(
+            SignedOutHow::StillSignedIn,
+            format!("{name} could not be asked, so a lost device stays signed in there. Do this again once it answers."),
+        );
     };
     let stopped = if running.is_empty() {
         Ok(())

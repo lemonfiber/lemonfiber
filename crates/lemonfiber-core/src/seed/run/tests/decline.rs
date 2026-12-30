@@ -2,6 +2,9 @@
 //! through `invite.decline`.
 
 use super::*;
+
+mod leaving;
+
 use crate::test_support::guards::Decline;
 use crate::test_support::media;
 

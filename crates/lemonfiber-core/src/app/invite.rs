@@ -254,15 +254,17 @@ fn speaks_passwords(
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Result<(), Box<crate::error::Problem>> {
     let fillers = super::targets::fillers_here(ctx, manifest);
-    let speaks = super::targets::declared(&fillers, source::CAPABILITY, source::MAJOR);
-    if speaks.is_some_and(|minor| minor < PASSWORDS_FROM) {
-        let name = fillers.filling(source::CAPABILITY).map_or_else(
-            || "the media server".to_owned(),
-            |(filler, _)| filler.name.clone(),
-        );
-        return Err(Box::new(declining::before_links(&name)));
-    }
-    Ok(())
+    let older = fillers
+        .filling(source::CAPABILITY)
+        .map(|(filler, _)| filler)
+        .filter(|filler| {
+            filler
+                .declares(source::CAPABILITY, source::MAJOR)
+                .is_some_and(|minor| minor < PASSWORDS_FROM)
+        });
+    older.map_or(Ok(()), |filler| {
+        Err(Box::new(declining::before_links(&filler.name)))
+    })
 }
 
 /// What has run out, leaving out the account this offer is for.

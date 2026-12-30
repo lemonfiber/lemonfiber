@@ -92,3 +92,31 @@ async fn a_member_with_a_password_of_their_own_is_let_in() {
 
     assert!(answered.is_ok(), "{answered:?}");
 }
+
+/// A sign-in at the media server needs a name of its own, so a machine that draws none lets
+/// nobody in.
+#[tokio::test]
+async fn nobody_is_let_in_where_no_name_can_be_drawn_for_the_sign_in() {
+    let household = Recognising::knowing("a7f3");
+    let standing = Standing {
+        household,
+        stands: Stands::In,
+    };
+    let ctx = a_context()
+        .build()
+        .with_random(Arc::new(Chance::exactly(None)))
+        .with_household(Arc::new(standing))
+        .with_asking(Typing::answering_each(vec![a_password()]));
+    let offered = Offered {
+        name: Some("ana".to_owned()),
+        claim: None,
+        peer: None,
+    };
+
+    let answered = signed_in(&ctx, &offered).await;
+
+    assert_eq!(
+        answered.err().map(|refused| refused.code),
+        Some(NOT_THE_PASSWORD)
+    );
+}
