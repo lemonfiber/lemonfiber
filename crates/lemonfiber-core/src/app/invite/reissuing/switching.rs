@@ -247,11 +247,13 @@ async fn keys_of(ctx: &Ctx, whose: &Whose<'_>) -> &'static str {
 /// Sign everybody out of the request service, where there is one, and what that came to, said
 /// after what was said of the `keys`.
 async fn everybody_out(ctx: &Ctx, manifest: &Manifest, keys: &str) -> String {
-    let requests = of_the_request_service(ctx, manifest, true).await;
-    requests.map_or_else(
-        || keys.to_owned(),
-        |requests| format!("{keys} {}", requests.said),
-    )
+    let mut said = vec![keys.to_owned()];
+    said.extend(
+        of_the_request_service(ctx, manifest, true)
+            .await
+            .map(|one| one.said),
+    );
+    said.join(" ")
 }
 
 /// End the sessions of every device the media server names for account `id`; whether it named

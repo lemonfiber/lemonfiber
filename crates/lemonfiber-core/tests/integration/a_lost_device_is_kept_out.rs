@@ -141,6 +141,27 @@ async fn an_account_that_stays_on_has_its_devices_signed_out() {
     assert!(home.offered() && home.ended());
 }
 
+/// A media server that neither switches the account off nor names its devices is said to keep the
+/// lost one signed in.
+#[tokio::test]
+async fn devices_the_media_server_does_not_name_are_said_to_be_signed_in() {
+    let refusing = |operation| (media::identity(operation), vec![media::refusing()]);
+    let home = Home::new(
+        "lost-unnamed-devices",
+        Lifecycle::Running,
+        vec![
+            (media::declining("page"), vec![Answer::Silent]),
+            refusing("suspend"),
+            refusing("sessions"),
+        ],
+    );
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("may still be signed in there"), "{said}");
+    assert!(home.signed_out().is_empty());
+}
+
 /// The first device that will not be signed out keeps none of the others in, and is not called
 /// signed out.
 #[tokio::test]

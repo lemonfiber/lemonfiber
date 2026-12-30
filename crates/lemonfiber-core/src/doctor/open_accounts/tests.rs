@@ -155,7 +155,11 @@ async fn an_invited_account_of_which_it_is_not_known_is_not_sent_to_a_try() {
 /// and nothing of it is written down.
 #[tokio::test]
 async fn an_account_by_the_name_of_one_cut_off_is_named_with_what_settles_it() {
-    let ctx = machine("cut-off", Some(&[account("1", None)]));
+    let never_in = Member {
+        last_seen: None,
+        ..account("1", None)
+    };
+    let ctx = machine("cut-off", Some(&[never_in]));
     let mut offers = Offers::default();
     offers
         .making
