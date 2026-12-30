@@ -228,6 +228,9 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
         },
         "restart",
     )?;
+    crate::app::project::created_anew(ctx, &[id.to_owned()])
+        .await
+        .map_err(|refused| refused.summary)?;
     let command = build(
         &Plan::one(id, &profile),
         &ctx.settings,

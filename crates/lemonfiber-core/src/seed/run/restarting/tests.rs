@@ -384,3 +384,38 @@ async fn an_upstream_whose_data_location_is_not_there_is_not_to_be_written_to() 
     assert!(!written.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(upstream("asking").away(&ctx).await, None);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_stopped_upstream_whose_network_went_is_created_again_before_it_restarts() {
+    let runner = ran();
+    let mut ctx = machine("restarting-severed", runner.clone());
+    let networks = lemonfiber_fixtures::networked::Networked::none();
+    networks.standing(
+        "id-jellyfin",
+        crate::ports::docker::Endpoint {
+            network: "lemonfiber_own__jellyfin".to_owned(),
+            id: "an-earlier-one".to_owned(),
+            address: None,
+            aliases: Vec::new(),
+        },
+    );
+    ctx.seams.networks = networks;
+    ctx.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
+        &["jellyfin"],
+        crate::ports::docker::Lifecycle::Exited,
+        crate::ports::docker::Health::None,
+    ));
+
+    let came_to = super::restart(&ctx, "jellyfin").await;
+
+    assert_eq!(came_to, Ok(()));
+    let ran = runner.seen();
+    let at = |verb: &str| {
+        ran.iter()
+            .position(|argv| argv.iter().any(|word| word == verb))
+    };
+    assert!(
+        at("rm").is_some() && at("rm") < at("create") && at("create") < at("restart"),
+        "{ran:?}"
+    );
+}

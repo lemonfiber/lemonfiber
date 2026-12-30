@@ -4773,6 +4773,24 @@
           }
         ]
       },
+      "CreatedAgain": {
+        "description": "One service whose container is created again before a start.",
+        "properties": {
+          "running": {
+            "description": "Whether it still runs: inside the network of one that stopped, so without a network\nsince then. What it was doing is interrupted.",
+            "type": "boolean"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "running"
+        ],
+        "type": "object"
+      },
       "CredentialGiven": {
         "description": "What granting one credential waiting for a grant came to, or would come to.",
         "properties": {
@@ -10447,6 +10465,13 @@
             ],
             "description": "What those services amount to, as one word."
           },
+          "created_again": {
+            "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. With each, every service inside its network, of\nwhich one may still run. Empty for an action that starts nothing.",
+            "items": {
+              "$ref": "#/components/schemas/CreatedAgain"
+            },
+            "type": "array"
+          },
           "fencing": {
             "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
             "type": [
@@ -10506,6 +10531,13 @@
               "$ref": "#/components/schemas/MoveOffered"
             },
             "type": "array"
+          },
+          "narrowed": {
+            "description": "What a start that names fewer forms than the one before it stops lemonfiber looking\nafter, in words, with the start that keeps it. Absent where it leaves nothing out, and\nfor every other action.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "networks_created": {
             "description": "Every network of the project the engine held none of, by the engine's name: created\nbefore a start, or named and left uncreated by a rehearsal. Empty for every other\naction.",
@@ -24773,7 +24805,7 @@
             "type": "array"
           },
           "unsettled": {
-            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "description": "Each step after the act that did not come through, with why and what to do about it, a\ncontainer the stack no longer holds among them that the backup stopped and that does not\nrun again. The act held and is not undone for it. Absent where every such step came\nthrough, where the act owed none, and on a rehearsal.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },
@@ -25314,6 +25346,13 @@
       "Stored": {
         "description": "Everything lemonfiber keeps on this machine, and what became of it.",
         "properties": {
+          "agreement": {
+            "description": "What this listing names itself, where a removal was asked for and the container engine did\nnot say whether a service still runs: given back as `unseen`, exactly this goes all the\nsame.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "backup": {
             "description": "That a removal makes no backup, and how to keep what it takes.",
             "type": "string"
@@ -25703,8 +25742,22 @@
             },
             "type": "array"
           },
+          "starts_called": {
+            "description": "What people call the parts the change starts again, each once whatever it is made of.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stops": {
             "description": "Each part the change takes out of its form, stopped with its configuration and\ndata kept where they are.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stops_called": {
+            "description": "What people call the parts the change stops, each once whatever it is made of.",
             "items": {
               "type": "string"
             },
@@ -25733,6 +25786,8 @@
           "leaves_behind",
           "stops",
           "starts",
+          "stops_called",
+          "starts_called",
           "setting"
         ],
         "type": "object"
@@ -25747,6 +25802,13 @@
           "applied": {
             "description": "Whether it was written, or only worked out.\n\nA run that only says what it would do writes nothing and reports the same\nanswer, so the two are told apart here rather than by the caller remembering\nwhich flags it passed.",
             "type": "boolean"
+          },
+          "created_again": {
+            "description": "Each stopped part the change starts whose container is created again first, because a\nnetwork of the project it was on is gone or was made anew, or on a reading would be:\nwhat it keeps in its volumes stays.",
+            "items": {
+              "$ref": "#/components/schemas/CreatedAgain"
+            },
+            "type": "array"
           },
           "ended": {
             "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",
@@ -38562,6 +38624,14 @@
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",
                     "type": "boolean"
+                  },
+                  "unseen": {
+                    "default": null,
+                    "description": "The listing of everything lemonfiber keeps, as it named itself, that is agreed to be\nremoved though Docker does not say whether a service still runs. An answer of its own that\nno other stands for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"

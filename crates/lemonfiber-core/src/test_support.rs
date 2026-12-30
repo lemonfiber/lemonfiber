@@ -28,7 +28,7 @@ pub(crate) use unwritable::Unwritable;
 mod recording;
 pub(crate) use recording::{
     a_plugin_act, aged, drive_gone, env_at, env_without_password, filed, given_secret, held_secret,
-    left_for_the_drive, recorded_as, settings_recorded, woke,
+    left_for_the_drive, recorded_as, settings_recorded, started_whole, woke,
 };
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]
@@ -437,6 +437,15 @@ pub(crate) fn a_contracted_media_server(native: Option<&str>) -> crate::plugin::
     installed
 }
 
+/// [`a_contracted_media_server`], serving `media`.
+pub(crate) fn a_media_server_of(media: &[&str]) -> crate::plugin::Installed {
+    let mut installed = a_contracted_media_server(None);
+    for placed in &mut installed.services {
+        placed.media_types = media.iter().map(|one| (*one).to_owned()).collect();
+    }
+    installed
+}
+
 /// A plugin whose service `service` provides `capability` and speaks its first major on
 /// [`CONTRACTED_PORT`].
 pub(crate) fn contracted(
@@ -528,15 +537,4 @@ pub(crate) fn a_project(text: &str) -> crate::project::Project {
         owing: Vec::new(),
         waiting: Vec::new(),
     }
-}
-
-/// `forms` last started on the machine of `ctx` by somebody, each up whole, on a machine
-/// where every part the bundle installs has run.
-pub(crate) fn started_whole(ctx: &crate::app::Ctx, forms: &[&str]) {
-    every_part_has_run(ctx);
-    let named: Vec<String> = forms.iter().map(|form| (*form).to_owned()).collect();
-    let mut returning = crate::autostart::run::load(ctx);
-    returning.started(&named);
-    returning.stood();
-    crate::autostart::run::save(ctx, &returning);
 }

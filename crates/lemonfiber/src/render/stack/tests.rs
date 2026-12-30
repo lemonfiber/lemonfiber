@@ -703,6 +703,19 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
 mod watching;
 
 #[test]
+fn a_start_that_leaves_forms_out_says_what_lemonfiber_goes_by() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    report.narrowed = Some("lemonfiber now only looks after library".to_owned());
+
+    let text = lifecycle(&report).text();
+
+    assert!(
+        text.contains("lemonfiber now only looks after library"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
     assert!(!lifecycle(&report).text().contains("outside their fence"));
@@ -714,4 +727,39 @@ fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
         text.contains("running outside their fence, as they did before it: jellyfin, seerr."),
         "{text}"
     );
+}
+
+#[test]
+fn a_container_created_again_is_named_with_why_and_what_stays() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    let one = |service: &str, running| lemonfiber_core::model::CreatedAgain {
+        service: service.to_owned(),
+        running,
+    };
+    report.created_again = vec![one("gluetun", false)];
+    let stopped = lifecycle(&report).text();
+    assert!(!stopped.contains("still running"), "{stopped}");
+    report.created_again.push(one("qbittorrent", true));
+
+    let made = lifecycle(&report).text();
+    report.rehearsed = true;
+    let rehearsed = lifecycle(&report).text();
+
+    assert!(
+        made.contains(
+            "created again before starting, because a network it was on is gone or is made anew by this start: gluetun, qbittorrent"
+        ),
+        "{made}"
+    );
+    assert!(!made.contains("would be created"), "{made}");
+    assert!(made.contains("interrupted by this: qbittorrent."), "{made}");
+    assert!(
+        made.contains("it could not be asked what it is doing"),
+        "{made}"
+    );
+    assert!(
+        rehearsed.contains("would be created again before starting"),
+        "{rehearsed}"
+    );
+    assert!(rehearsed.contains("What is stored stays."), "{rehearsed}");
 }

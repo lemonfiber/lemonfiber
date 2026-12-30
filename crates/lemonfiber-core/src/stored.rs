@@ -131,6 +131,11 @@ pub struct Stored {
     /// Each service still running, by its id, which a removal is refused for. Nothing where
     /// the container engine did not say.
     pub running: Option<Vec<String>>,
+    /// What this listing names itself, where a removal was asked for and the container engine did
+    /// not say whether a service still runs: given back as `unseen`, exactly this goes all the
+    /// same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agreement: Option<String>,
     /// The backups, where they are all that is left of what lemonfiber keeps here.
     pub only_backups: Option<Backups>,
     /// That a removal makes no backup, and how to keep what it takes.
@@ -156,6 +161,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         services: Vec::new(),
         jobs: None,
         running: None,
+        agreement: None,
         only_backups: None,
         backup: unkept(paths),
         beside: beside(),
