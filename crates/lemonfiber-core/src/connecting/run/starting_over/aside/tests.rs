@@ -50,7 +50,7 @@ fn what_is_taken_leaves_the_directory_itself_and_comes_back_whole() {
     written(&aside.at.join("settings.json"), "new");
     written(&aside.at.join("db/new"), "new");
 
-    assert!(aside.put_back().is_ok());
+    assert!(aside.put_back().is_ok() && aside.settled().is_ok());
 
     assert!(whole(&aside) && !stands(&aside.at.join("db/new")));
 }
@@ -87,6 +87,7 @@ fn putting_back_that_was_cut_off_loses_nothing() {
             }
 
             assert!(aside.put_back().is_ok(), "{name}");
+            assert!(aside.settled().is_ok(), "{name}");
             assert!(aside.forgotten(), "{name}");
 
             assert!(whole(&aside), "{name}, taken again: {again}");

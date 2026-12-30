@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Recording;
+use lemonfiber_fixtures::volumed::Volumed;
 
 use super::super::tests::{connecting, kept, machine, serving_beside, told, who, ID};
 use super::resumed;
@@ -25,6 +26,7 @@ struct Used {
     ctx: Ctx,
     runner: Arc<Recording>,
     vault: Arc<FakeArchive>,
+    volumes: Arc<Volumed>,
     at: PathBuf,
     aside: PathBuf,
     part: PathBuf,
@@ -36,7 +38,9 @@ impl Used {
         let http = serving_beside(who(ID, true), &[], set_up);
         let runner = crate::test_support::egress::ran();
         let vault = Arc::new(vault);
-        let ctx = keeping(machine(name, &http, &runner), &vault);
+        let mut ctx = keeping(machine(name, &http, &runner), &vault);
+        let volumes = Volumed::none();
+        ctx.seams.engine_volumes = Arc::clone(&volumes) as Arc<_>;
         let stack = crate::app::project::directory(&ctx).unwrap_or_default();
         let at = configuration(&stack, REQUESTS.plugin);
         let beside = |ending: &str| {
@@ -54,6 +58,7 @@ impl Used {
             ctx,
             runner,
             vault,
+            volumes,
             at,
             aside: beside(""),
             part: beside(".part"),
@@ -103,6 +108,12 @@ impl Used {
     async fn answered(&self, agree: bool) -> Result<ConnectionReport, Code> {
         let offer = self.offered().await.agreement;
         told(&self.ctx, &agreeing(offer.as_deref(), agree)).await
+    }
+
+    /// Whether the engine was made to read its directory anew, and nothing else, once.
+    fn reread(&self) -> bool {
+        matches!(self.volumes.read_again().as_slice(), [(at, image)]
+            if *at == self.at && image.contains('@'))
     }
 
     /// Say in the record that lemonfiber was let in.
@@ -252,6 +263,7 @@ async fn once_let_in_it_stands_as_at_its_first_start_and_only_once() {
 
     assert!(resumed(&used.ctx).await.is_ok());
     assert!(used.emptied() && !used.pending());
+    assert!(used.reread());
 
     written(&used.at.join("db/db.sqlite3"), "a new request");
     assert!(resumed(&used.ctx).await.is_ok());
@@ -318,6 +330,29 @@ async fn one_that_cannot_start_over_is_put_back_whole() {
     assert!(used.whole() && used.pending());
 }
 
+/// An engine that would not read the directory anew leaves the service stopped, with what it
+/// held still aside, and the next run ends it.
+#[tokio::test(start_paused = true)]
+async fn it_is_not_started_on_a_directory_the_engine_did_not_read_anew() {
+    let mut used = Used::new("over-unread", FakeArchive::roomy(), true);
+    assert!(used.answered(true).await.is_ok());
+    used.let_in();
+    let (volumes, starts) = (Arc::clone(&used.volumes), used.runner.seen().len());
+    used.ctx.seams.engine_volumes = Volumed::silent() as Arc<_>;
+
+    assert_eq!(
+        resumed(&used.ctx).await.err().map(|why| why.code),
+        Some(codes::NOT_STARTED_OVER)
+    );
+    let ran = used.runner.seen().split_off(starts);
+    assert!(!ran.iter().any(|line| line.iter().any(|word| word == "up")));
+    assert!(stands(&used.aside) && used.pending());
+
+    used.ctx.seams.engine_volumes = volumes as Arc<_>;
+    assert!(resumed(&used.ctx).await.is_ok());
+    assert!(used.emptied() && !used.pending() && used.reread());
+}
+
 /// Leaving the server before it let lemonfiber in keeps every request, also where a start over
 /// was cut off, and what was moved aside goes where it did start over.
 #[tokio::test(start_paused = true)]
@@ -360,5 +395,7 @@ async fn leaving_puts_back_what_was_not_started_over() {
         assert!(!kept(&used.ctx), "{name}");
         assert_eq!(used.whole(), !emptied, "{name}");
         assert_eq!(used.emptied(), emptied, "{name}");
+        let returned = name == "over-left-halved" || name == "over-left-moved";
+        assert_eq!(used.reread(), returned, "{name}");
     }
 }

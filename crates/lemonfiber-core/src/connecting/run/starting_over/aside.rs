@@ -69,17 +69,29 @@ impl Aside {
         std::fs::rename(&self.part, &self.whole).map_err(said)
     }
 
-    /// Put back everything that is aside, where anything is.
+    /// Put back a copy of everything that is aside, where anything is. What is aside stays
+    /// there until it is [`Aside::settled`].
     ///
     /// # Errors
     ///
-    /// Why it cannot be, in words; what is not back stays aside.
+    /// Why it cannot be, in words that name where it is.
     pub(super) fn put_back(&self) -> Result<(), String> {
-        let unreturned = |why| format!("what it held is still at {}: {}", self.kept(), said(why));
         if !self.holds() {
             return Ok(());
         }
-        self.returned().map_err(unreturned)?;
+        self.returned()
+            .map_err(|why| format!("what it held is still at {}: {}", self.kept(), said(why)))
+    }
+
+    /// Take away what is aside once it was put back.
+    ///
+    /// # Errors
+    ///
+    /// Why it still counts as aside, in words.
+    pub(super) fn settled(&self) -> Result<(), String> {
+        if stands(&self.part) {
+            std::fs::rename(&self.part, &self.done).map_err(said)?;
+        }
         let _ = self.swept();
         Ok(())
     }
@@ -94,8 +106,7 @@ impl Aside {
             std::fs::rename(&self.whole, &self.part)?;
         }
         std::fs::create_dir_all(&self.at)?;
-        brought_back(&self.part, &self.at)?;
-        std::fs::rename(&self.part, &self.done)
+        brought_back(&self.part, &self.at)
     }
 
     /// Where what it held is, for somebody to read.

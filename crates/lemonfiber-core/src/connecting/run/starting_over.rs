@@ -6,7 +6,7 @@
 //! aside and the files it first starts with are laid in its place; one cut off anywhere is
 //! found by what was moved aside, and finished by the next run.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::app::plugins::writing::{first_files, laid};
@@ -17,7 +17,7 @@ use crate::config::paths::CONNECTED;
 use crate::connecting::refusing;
 use crate::copying::Meter;
 use crate::error::{Diagnose, Problem};
-use crate::plugin::Installed;
+use crate::plugin::{configuration, Installed};
 
 mod aside;
 
@@ -167,12 +167,13 @@ async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>>
             laid(ctx, &installed, &stack, files)
         });
         if let Err(why) = emptied {
-            if let Err(unreturned) = aside.put_back() {
-                let why = format!("{why}, and {unreturned}");
-                return Err(Box::new(refusing::not_put_back(&over.name, &why)));
-            }
-            let _ = engine::ran(ctx, &stack, &over.service, true).await;
-            return Err(refused(why));
+            return Err(match put_back(ctx, &stack, &over, &aside).await {
+                Ok(()) => refused(why),
+                Err(unreturned) => {
+                    let why = format!("{why}, and {unreturned}");
+                    Box::new(refusing::not_put_back(&over.name, &why))
+                }
+            });
         }
         noted(
             ctx,
@@ -182,12 +183,45 @@ async fn started_over(ctx: &Ctx, over: StartingOver) -> Result<(), Box<Problem>>
             }),
         )?;
     }
+    read_anew(ctx, &stack, &over).await.map_err(refused)?;
     engine::ran(ctx, &stack, &over.service, true)
         .await
         .map_err(refused)?;
     if aside.forgotten() {
         noted(ctx, None)?;
     }
+    Ok(())
+}
+
+/// Have the engine read the directory of `over` anew, so the service is not started on what
+/// it held before.
+async fn read_anew(ctx: &Ctx, stack: &Path, over: &StartingOver) -> Result<(), String> {
+    let installed = installed(ctx, over).map_err(|why| why.summary)?;
+    let placed = installed
+        .services
+        .iter()
+        .find(|placed| placed.service == over.service)
+        .ok_or_else(|| "the plugin that brings it does not say its image".to_owned())?;
+    let image = format!("{}@{}", placed.image, placed.digest);
+    ctx.seams
+        .engine_volumes
+        .read_anew(&configuration(stack, &over.service), &image)
+        .await
+        .map_err(|failure| failure.to_string())
+}
+
+/// Put back what `over` held, and start it once the engine was made to read it. What was
+/// moved aside goes only then.
+async fn put_back(
+    ctx: &Ctx,
+    stack: &Path,
+    over: &StartingOver,
+    aside: &Aside,
+) -> Result<(), String> {
+    aside.put_back()?;
+    read_anew(ctx, stack, over).await?;
+    aside.settled()?;
+    let _ = engine::ran(ctx, stack, &over.service, true).await;
     Ok(())
 }
 
@@ -211,10 +245,7 @@ pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Pro
     }
     let claim = engine::claimed(ctx, DOING).await?;
     let _ = engine::ran(ctx, &stack, &over.service, false).await;
-    let returned = aside.put_back();
-    if returned.is_ok() {
-        let _ = engine::ran(ctx, &stack, &over.service, true).await;
-    }
+    let returned = put_back(ctx, &stack, over, &aside).await;
     engine::released(claim).await;
     returned.map_err(|why| Box::new(refusing::not_put_back(&over.name, &why)))
 }
