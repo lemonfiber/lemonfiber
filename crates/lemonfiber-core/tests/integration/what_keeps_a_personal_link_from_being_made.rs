@@ -202,6 +202,65 @@ async fn an_account_by_the_name_of_one_cut_off_is_named_and_never_acted_on() {
     assert_eq!((times(&home, "withdraw"), times(&home, "suspend")), (0, 0));
 }
 
+/// Every operation of the media server's contracts that changes something: each that answers
+/// nothing, and the one that makes an account.
+fn changing() -> Vec<String> {
+    let nothing = serde_json::json!("null");
+    lemonfiber_contract::capabilities::all()
+        .into_iter()
+        .filter(|held| ["identity.source", "media.serve"].contains(&held.name))
+        .flat_map(|held| held.operations)
+        .filter(|one| one.name == "invite" || one.answered.get("type") == Some(&nothing))
+        .map(|one| one.path())
+        .collect()
+}
+
+/// Reading the household once an invitation would have run out asks the media server to change
+/// nothing about an account somebody made by hand under the name left in the note, whether or not
+/// anybody was ever in it.
+#[tokio::test]
+async fn reading_the_household_changes_nothing_of_an_account_made_by_hand() {
+    let changing = changing();
+    for operation in [
+        "invite",
+        "withdraw",
+        "suspend",
+        "reset",
+        "claimable",
+        "allow",
+    ] {
+        let named = changing
+            .iter()
+            .any(|path| path.ends_with(&format!("/{operation}")));
+        assert!(named, "{operation}: {changing:?}");
+    }
+    for seen in [None, media::member("9", "ana", true).last_seen] {
+        let by_hand = [Member {
+            last_seen: seen,
+            ..media::member("9", "ana", true)
+        }];
+        let tag = format!("by-hand-read-{}", seen.is_some());
+        let home = Home::of(&tag, Lifecycle::Running, Vec::new(), &by_hand);
+        let making = serde_json::json!({ "ana": moment(-49 * HOUR) });
+        let held = serde_json::json!({ "format": 2, "offers": {}, "making": making });
+        home.offers(&held.to_string());
+
+        let listed = home.run(Command::Household { member: None }).await;
+
+        assert!(listed.is_ok(), "{listed:?}");
+        assert!(times(&home, "household") > 0);
+        let asked: Vec<String> = home
+            .http
+            .requests()
+            .into_iter()
+            .map(|request| request.url)
+            .filter(|url| changing.iter().any(|path| url.ends_with(path)))
+            .collect();
+        assert!(asked.is_empty(), "{asked:?}");
+        assert!(!home.offered());
+    }
+}
+
 /// Inviting somebody by that name gives the account no new password: it is refused, with the
 /// command that does, and that command puts the account on record as offered.
 #[tokio::test]
