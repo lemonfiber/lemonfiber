@@ -173,6 +173,13 @@ async fn a_journal_that_cannot_be_written_ends_no_stop() {
     assert_eq!(report, Some((true, vec!["jellyfin".to_owned()])));
 }
 
+/// Settings that answer nobody who reads them.
+#[cfg(unix)]
+fn never_answering(env: &Path) {
+    let made = std::process::Command::new("mkfifo").arg(env).status();
+    assert!(made.is_ok_and(|status| status.success()));
+}
+
 /// Settings on a drive that answers nothing hold up neither the guarding nor the stop, whether
 /// they went silent while the guard ran or before it had worked out what its forms come to.
 #[cfg(unix)]
@@ -181,10 +188,7 @@ async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() 
     for from_the_start in [false, true] {
         let mut ctx = watching(Ok(spoke("")), Some("/data"));
         ctx.seams.engine = Arc::new(super::nothing_running());
-        let (held, mut ctx) = rereading(ctx, "watch-never-answers", |env| {
-            let made = std::process::Command::new("mkfifo").arg(env).status();
-            assert!(made.is_ok_and(|status| status.success()));
-        });
+        let (held, mut ctx) = rereading(ctx, "watch-never-answers", never_answering);
         let env = kept(&held).env_file();
         ctx.settings.env_file = from_the_start.then(|| env.clone());
         let (ended, ending) = std::sync::mpsc::channel();
