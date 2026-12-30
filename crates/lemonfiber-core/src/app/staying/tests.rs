@@ -26,6 +26,7 @@ fn whoever_was_not_in_the_household_is_told_from_whoever_was() {
     let staying = Staying {
         now: Some(vec![somebody("in", false), somebody("off", true)]),
         removed: vec!["removed".to_owned(), "in".to_owned()],
+        changed: None,
     };
 
     for (member, out) in [
@@ -48,6 +49,7 @@ fn where_the_service_did_not_say_only_whoever_is_noted_is_told_apart() {
     let staying = Staying {
         now: None,
         removed: vec!["removed".to_owned()],
+        changed: None,
     };
 
     assert_eq!(staying.out(&somebody("removed", false)), Some(Out::Removed));
@@ -89,6 +91,7 @@ fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_n
         let staying = Staying {
             now,
             removed: vec!["removed".to_owned()],
+            changed: None,
         };
         assert_eq!(older.each_ref().map(|one| staying.out(one)), told);
     }
@@ -107,6 +110,7 @@ fn a_password_taken_off_since_does_not_come_back() {
         let staying = Staying {
             now,
             removed: Vec::new(),
+            changed: None,
         };
         staying.out(&somebody("ada", false))
     };
@@ -129,6 +133,7 @@ fn an_administrator_who_came_back_without_a_password_keeps_the_server_shut() {
         let staying = Staying {
             now,
             removed: Vec::new(),
+            changed: None,
         };
         let among = staying.among(older);
         assert!(among.out.is_empty(), "{among:?}");
@@ -181,6 +186,7 @@ fn a_server_set_up_anew_tells_nobody_apart() {
             named("new-ada", "Ada"),
         ]),
         removed: vec!["bea".to_owned()],
+        changed: None,
     };
 
     assert!(!staying.among(&older).is_told);
@@ -202,6 +208,7 @@ fn a_server_with_another_administrator_still_tells_who_left() {
             somebody("in", false),
         ]),
         removed: Vec::new(),
+        changed: None,
     };
 
     assert!(staying.among(&older).is_told);
@@ -222,6 +229,7 @@ fn the_last_who_administers_the_server_stays() {
         let staying = Staying {
             now: Some(owned(now)),
             removed: removed.iter().map(|id| (*id).to_owned()).collect(),
+            changed: None,
         };
         let older = owned(older);
         let stays = staying.among(&older).last.map(|one| one.id.clone());

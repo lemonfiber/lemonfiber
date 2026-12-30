@@ -14,6 +14,12 @@ use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
 
+mod older;
+mod own;
+
+pub(crate) use older::{opens_again, Changes};
+pub(crate) use own::own_secured;
+
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Staying {
@@ -21,6 +27,9 @@ pub(crate) struct Staying {
     pub(crate) now: Option<Vec<Member>>,
     /// Everybody noted as removed since that data was copied, by identity.
     pub(crate) removed: Vec<String>,
+    /// What it said of the passwords changed since that data was copied, where it was asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) changed: Option<Changes>,
 }
 
 /// What somebody of the older data was before it came back.
@@ -67,7 +76,11 @@ impl Staying {
             .await
             .map(|(_, all)| all)
             .filter(|all| all.iter().any(|one| one.access.administrator));
-        Self { now, removed }
+        Self {
+            now,
+            removed,
+            changed: None,
+        }
     }
 
     /// Everybody of `older`, every account the older data holds, who does not belong in the
@@ -80,7 +93,7 @@ impl Staying {
         };
         let telling = Self {
             now: self.now.clone().filter(known),
-            removed: self.removed.clone(),
+            ..self.clone()
         };
         let mut out: Vec<_> = older
             .iter()

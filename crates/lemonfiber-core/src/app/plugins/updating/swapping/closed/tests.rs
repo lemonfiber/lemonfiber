@@ -8,15 +8,17 @@ use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
 use crate::app::plugins::updating::restored;
-use crate::app::staying::Staying;
+use crate::app::staying::{Changes, Staying};
 use crate::app::targets::handed_again;
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
-use crate::ports::service::Member;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
+
+mod older;
+mod own;
 
 /// What stands between the household and the media server.
 const DOOR: &str = "door";
@@ -111,6 +113,7 @@ async fn removing_shut(ctx: &Ctx, gone: &[&str]) -> Option<(Result<(), String>, 
     let staying = Staying {
         now: None,
         removed: gone.iter().map(|id| (*id).to_owned()).collect(),
+        changed: None,
     };
     keeping_out(ctx, &staying)
         .await
@@ -312,6 +315,7 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         let staying = Staying {
             now: Some(now),
             removed: Vec::new(),
+            changed: None,
         };
         let (came, out) = keeping_out(&ctx, &staying).await.unwrap_or_else(|| {
             unreachable!("the media server is installed");
@@ -342,6 +346,7 @@ async fn whoever_the_older_data_holds_switched_off_is_kept_off_and_said() {
     let staying = Staying {
         now: Some(vec![ada, bea]),
         removed: Vec::new(),
+        changed: None,
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -398,6 +403,7 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
     let staying = Staying {
         now: Some(vec![carl, media::member("b8e4", "Bea", false)]),
         removed: Vec::new(),
+        changed: None,
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -424,39 +430,6 @@ fn recorded(ctx: &Ctx, password: &str) -> bool {
         .is_some_and(|server| server.record_password(ctx, password).is_ok())
 }
 
-/// Where the older data does not open to lemonfiber's own account with the password held for
-/// it, that is said, and only where the service says so of a password lemonfiber holds.
-#[tokio::test(start_paused = true)]
-async fn lemonfibers_own_account_that_does_not_open_lets_nobody_in() {
-    let wrong = || media::answered(&None::<Member>);
-    for (name, holds, answer, said) in [
-        ("closed-own", true, wrong(), true),
-        ("closed-own-unsaid", true, media::refusing(), false),
-        ("closed-own-none", false, wrong(), false),
-    ] {
-        let (ctx, _) = house(name, true);
-        assert!(!holds || recorded(&ctx, "held-now"));
-        let http = Fake::by_path_in_turn(vec![
-            (media::identity("household"), vec![media::refusing()]),
-            (media::identity("whoever"), vec![answer]),
-        ]);
-        let ctx = ctx.with_http(http.clone());
-
-        let came = keeping_out(&ctx, &Staying::default()).await;
-
-        let (came, out) = came.unwrap_or_else(|| unreachable!("the media server is installed"));
-        let why = came.err().unwrap_or_default();
-        assert_eq!(why.starts_with("the account admin, which"), said, "{why}");
-        assert_eq!(why.contains("did not answer"), !said, "{why}");
-        assert_eq!(out.is_lasting, said);
-        let given: Vec<String> = media::asked(&http.requests(), "whoever")
-            .iter()
-            .filter_map(|asked| asked.get("password")?.as_str().map(str::to_owned))
-            .collect();
-        assert_eq!(given, vec!["held-now"; usize::from(holds)]);
-    }
-}
-
 /// A media server set up anew since tells nobody apart: nobody is switched off, whoever is
 /// noted is removed, and where a removal could not be noted the undo goes no further.
 #[tokio::test(start_paused = true)]
@@ -465,6 +438,7 @@ async fn a_media_server_set_up_anew_switches_nobody_off() {
     let staying = Staying {
         now: Some(vec![media::member("new", "Ada", true)]),
         removed: vec!["b8e4".to_owned()],
+        changed: None,
     };
 
     let refused = keeping_out_noted(&ctx, (&staying, false)).await;
@@ -496,6 +470,7 @@ async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
     let staying = Staying {
         now: Some(vec![bea]),
         removed: Vec::new(),
+        changed: None,
     };
 
     let came = keeping_out(&ctx, &staying).await;
@@ -601,7 +576,11 @@ async fn an_undo_that_could_let_somebody_removed_in_is_refused() {
     assert!(std::fs::create_dir_all(&at).is_ok());
     assert!(std::fs::write(at.join("noted"), "").is_ok());
     let nobody = judged(&ctx, &[]).await.and_then(Result::ok).flatten();
-    assert_eq!(nobody, Some(Staying::default()));
+    let untold = Staying {
+        changed: Some(Changes::Untold),
+        ..Staying::default()
+    };
+    assert_eq!(nobody, Some(untold));
 
     overlaid(&mut ctx, "include: [other.yml]\n");
     for gone in [&[][..], &["b8e4"]] {
@@ -727,6 +706,7 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
     let staying = Staying {
         now: Some(vec![now]),
         removed: Vec::new(),
+        changed: None,
     };
 
     let came = keeping_out(&ctx, &staying).await;
