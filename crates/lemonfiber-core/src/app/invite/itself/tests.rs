@@ -73,7 +73,10 @@ async fn an_invitation_to_it_is_refused_before_anything_is_asked() {
         &ctx,
         "ana".to_owned(),
         crate::app::Allowance::default(),
-        true,
+        crate::app::invite::Asked {
+            confirm: true,
+            with_code: false,
+        },
     )
     .await;
     let Err(problem) = refused else {
