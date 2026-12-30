@@ -133,6 +133,11 @@ pub(crate) fn answered(ctx: &Ctx, closes_by: &str, renewed_as: &str) {
     });
 }
 
+/// Whether a live stream opened for `member` is not closed yet.
+pub(super) fn holds(ctx: &Ctx, member: &str) -> bool {
+    read(ctx).iter().any(|one| one.member == member)
+}
+
 /// Let the live streams of `member` lapse now, asking the media server nothing: the next sweep
 /// that can reach it closes each one.
 pub(super) fn let_go(ctx: &Ctx, member: &str) {

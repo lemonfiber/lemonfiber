@@ -9,8 +9,8 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
 use super::refusals::{
-    again, of_keys, share_stays, still_on, switched_off, Here, Unswitched, NOBODYS_KEYS,
-    SEVERAL_KEYS,
+    again, of_keys, share_stays, still_on, switched_off, Ended, Here, Unswitched, NOBODYS_KEYS,
+    SEVERAL_KEYS, WATCHING,
 };
 use super::{named, of_the_request_service};
 use crate::accesses::{on_record, OnRecord};
@@ -72,7 +72,7 @@ impl Shutting<'_> {
         let shut = match &whose {
             Whose::Nobodys => return why,
             Whose::Theirs { .. } if self.rehearsed => return would(self.name, why),
-            _ if self.rehearsed => return would_here(self.name, &whose, why),
+            _ if self.rehearsed => return would_here(ctx, self.name, &whose, why),
             Whose::Theirs {
                 server,
                 account,
@@ -86,9 +86,7 @@ impl Shutting<'_> {
                 }
                 shut
             }
-            Whose::Remembered(account) => Err(Unswitched::Remembered {
-                ended: ended_here(ctx, account),
-            }),
+            Whose::Remembered(account) => Err(Unswitched::Remembered(ended_here(ctx, account))),
             Whose::Several => Err(Unswitched::Several),
             Whose::Untold => Err(Unswitched::Untold),
         };
@@ -118,7 +116,7 @@ impl Shutting<'_> {
             _ => false,
         };
         if self.rehearsed && !theirs {
-            return would_here(self.name, &whose, why);
+            return would_here(ctx, self.name, &whose, why);
         }
         if self.rehearsed {
             return why.or_try(
@@ -138,9 +136,7 @@ impl Shutting<'_> {
                 account.taken_out,
             ),
             Whose::Remembered(account) => (
-                Here::Remembered {
-                    ended: ended_here(ctx, account),
-                },
+                Here::Remembered(ended_here(ctx, account)),
                 TakenOut::NotKnown,
             ),
             Whose::Several => (Here::Several, TakenOut::NotKnown),
@@ -220,15 +216,20 @@ async fn switched(
 /// sessions were ended, in this process and in any other on this machine.
 async fn out_of_lemonfiber(ctx: &Ctx, manifest: &Manifest, account: &Member) -> bool {
     crate::screening::leaving(ctx, manifest, &account.id).await;
-    ended_here(ctx, account)
+    ended_here(ctx, account).sessions
 }
 
-/// End what lemonfiber itself holds open for `account`, asking the media server nothing. Whether
-/// the sessions were ended, in this process and in any other on this machine.
-fn ended_here(ctx: &Ctx, account: &Member) -> bool {
+/// End what lemonfiber itself holds open for `account`, asking the media server nothing, and what
+/// that came to, in this process and in any other on this machine.
+fn ended_here(ctx: &Ctx, account: &Member) -> Ended {
+    let watching = crate::screening::watching(ctx, &account.id);
     crate::screening::ending(ctx, &account.id);
     let now = ctx.stamp();
-    crate::accesses::noted(ctx, account, &mut |access| access.ended = Some(now)).is_ok()
+    let noted = crate::accesses::noted(ctx, account, &mut |access| access.ended = Some(now));
+    Ended {
+        sessions: noted.is_ok(),
+        watching,
+    }
 }
 
 /// Revoke every key made for whoever `whose` names, and what is said of that, or that none was.
@@ -283,7 +284,13 @@ fn would(name: &str, why: Problem) -> Problem {
 
 /// The same where the media server does not say who is in the household: agreeing ends no more
 /// than what lemonfiber's own record holds for `whose` alone, and what the request service holds.
-fn would_here(name: &str, whose: &Whose<'_>, why: Problem) -> Problem {
+fn would_here(ctx: &Ctx, name: &str, whose: &Whose<'_>, why: Problem) -> Problem {
+    let watching = match whose {
+        Whose::Remembered(account) if crate::screening::watching(ctx, &account.id) => {
+            format!(". {WATCHING}")
+        }
+        _ => String::new(),
+    };
     let here = match whose {
         Whose::Remembered(_) => {
             "it ends every session, live stream, grant and key that lemonfiber's own record holds \
@@ -302,7 +309,7 @@ fn would_here(name: &str, whose: &Whose<'_>, why: Problem) -> Problem {
         Remedy::new(format!(
             "For the lost device, run this now. The media server does not say who is in the \
              household, so {here}. It asks the request service to sign everybody out, so where it \
-             does the whole household signs in there again. It does nothing at the media server",
+             does the whole household signs in there again. It does nothing at the media server{watching}",
         ))
         .with_detail(again(name)),
     )

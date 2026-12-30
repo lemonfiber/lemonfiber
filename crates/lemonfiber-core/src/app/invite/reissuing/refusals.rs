@@ -104,15 +104,33 @@ pub(super) const NOBODYS_KEYS: &str = "No key was revoked, because nobody can be
 const SEVERAL: &str = "Lemonfiber's own record holds more than one person under that name, so \
                        nobody was signed out of lemonfiber.";
 
+/// Said where a live stream of a lost device's person is open and the media server is silent.
+pub(super) const WATCHING: &str = "Whoever is watching live television with it may go on until \
+                                   the media server answers again";
+
+/// What ending what lemonfiber itself holds open for one person came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Ended {
+    /// Whether every session of theirs was ended.
+    pub(super) sessions: bool,
+    /// Whether a live stream of theirs was open, which only the media server closes.
+    pub(super) watching: bool,
+}
+
 /// What became at lemonfiber of what its own record holds under the name of a lost device's
 /// person, where the media server did not say who is in the household.
-const fn by_record(ended: bool) -> &'static str {
-    if ended {
+fn by_record(ended: Ended) -> String {
+    let said = if ended.sessions {
         "Whoever lemonfiber's own record holds under that name is signed out of lemonfiber. \
          Somebody renamed since may have to sign in again."
     } else {
         "Whoever lemonfiber's own record holds under that name could not be signed out of \
          lemonfiber."
+    };
+    if ended.watching {
+        format!("{said} {WATCHING}.")
+    } else {
+        said.to_owned()
     }
 }
 
@@ -127,10 +145,7 @@ pub(super) enum Here {
     Untold,
     /// The media server did not say who is in the household: what lemonfiber's own record holds
     /// under their name was ended, or could not be.
-    Remembered {
-        /// Whether it was ended.
-        ended: bool,
-    },
+    Remembered(Ended),
     /// The media server did not say, and more than one person is on record under their name.
     Several,
 }
@@ -156,7 +171,7 @@ impl Here {
                 "Which account is {name}'s could not be told, so {name} is not signed out of \
                  lemonfiber. Do this again once the media server answers."
             ),
-            Self::Remembered { ended } => format!(
+            Self::Remembered(ended) => format!(
                 "The media server did not say who is in the household. {} Do this again once it \
                  answers.",
                 by_record(ended)
@@ -243,10 +258,7 @@ pub(super) enum Unswitched {
     Untold,
     /// The media server did not say who is in the household, so it was asked nothing: what
     /// lemonfiber's own record holds under that name was ended, or could not be.
-    Remembered {
-        /// Whether it was ended.
-        ended: bool,
-    },
+    Remembered(Ended),
     /// The media server did not say, and more than one person is on record under that name.
     Several,
 }
@@ -286,7 +298,7 @@ pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, S
             "It administers the media server, and switching it off would take that right away."
         }
         Unswitched::Tried { .. } => "The media server did not say that it switched it off.",
-        Unswitched::Untold | Unswitched::Remembered { .. } | Unswitched::Several => {
+        Unswitched::Untold | Unswitched::Remembered(_) | Unswitched::Several => {
             "The media server did not say who is in the household, so which account is theirs \
              could not be told, and none was switched off."
         }
@@ -297,7 +309,7 @@ pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, S
              not used lately may not be among them, and whoever knows the password can sign in \
              again."
         }
-        Unswitched::Remembered { .. } | Unswitched::Several => {
+        Unswitched::Remembered(_) | Unswitched::Several => {
             "Nothing was done at the media server, so the lost device may still be signed in there."
         }
         _ => {
@@ -309,13 +321,13 @@ pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, S
         Unswitched::RunsIt { .. } | Unswitched::Tried { .. } => {
             (None, format!("{name}'s account is still switched on"))
         }
-        Unswitched::Remembered { ended } => (Some(by_record(ended)), not_shut_out(name)),
-        Unswitched::Several => (Some(SEVERAL), not_shut_out(name)),
+        Unswitched::Remembered(ended) => (Some(by_record(ended)), not_shut_out(name)),
+        Unswitched::Several => (Some(SEVERAL.to_owned()), not_shut_out(name)),
         Unswitched::Untold => (None, not_shut_out(name)),
     };
     let meaning = [
         Some(because.to_owned()),
-        here.map(str::to_owned),
+        here,
         Some(devices.to_owned()),
         Some(requests),
         Some(format!(

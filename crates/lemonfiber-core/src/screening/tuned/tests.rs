@@ -2,7 +2,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::media::STUCK;
 use lemonfiber_fixtures::upstream::Upstream;
 
-use super::{closed, kept, lapsed, let_go, read, renewed, theirs, Browsed, Open};
+use super::{closed, holds, kept, lapsed, let_go, read, renewed, theirs, Browsed, Open};
 use crate::app::Ctx;
 use crate::test_support::a_context;
 
@@ -139,6 +139,8 @@ fn a_member_let_go_has_every_live_stream_of_theirs_lapse_and_nobody_elses() {
     kept(&ctx, open("b8e4", "ls3", now + 600));
 
     let_go(&ctx, "a7f3");
+
+    assert!(holds(&ctx, "a7f3") && !holds(&ctx, "c9d5"));
 
     let lapsing: Vec<u64> = read(&ctx).into_iter().map(|one| one.lapses).collect();
     assert_eq!(lapsing, [now, 100, now + 600]);

@@ -142,6 +142,10 @@ async fn lost_as(tag: &str, making: Making, code: &str, one: &ByRecord) {
     }
     home.recorded(one.record);
     home.granting();
+    let watching = one.case != "unrevoked";
+    if watching {
+        home.tuned();
+    }
     if !one.revoking {
         home.keys_unreadable();
     }
@@ -159,6 +163,8 @@ async fn lost_as(tag: &str, making: Making, code: &str, one: &ByRecord) {
         assert!(action.contains(promised), "{tag}: {promised}: {action}");
     }
     assert_eq!(command, "lemonfiber reissue ana --lost --confirm", "{tag}");
+    let goes_on = "live television with it may go on until the media server answers";
+    assert_eq!(action.contains(goes_on), one.ends && watching, "{action}");
     assert!(home.grants("9") && !home.ended(), "{tag}");
 
     let refused = home.reset(true, true).await.err();
@@ -169,6 +175,7 @@ async fn lost_as(tag: &str, making: Making, code: &str, one: &ByRecord) {
     for told in one.told {
         assert!(said.contains(told), "{tag}: {told}: {said}");
     }
+    assert_eq!(said.contains(goes_on), one.ends && watching, "{said}");
     assert!(home.changed().is_empty(), "{tag}: {:?}", home.changed());
     assert!(home.ended(), "{tag}");
     assert_eq!(home.grants("9"), !one.ends, "{tag}");
@@ -275,6 +282,22 @@ impl Home {
         asked
             .filter(|url| changing.iter().any(|path| url.ends_with(path)))
             .collect()
+    }
+
+    /// Have a live stream open for ana.
+    pub fn tuned(&self) {
+        let open = serde_json::json!([{
+            "member": "9",
+            "channel": "news",
+            "closes_by": "ls1",
+            "direct": null,
+            "transcoded": null,
+            "streams": [],
+            "issued": 4_102_444_800_u64,
+            "lapses": 4_102_444_800_u64,
+        }]);
+        let written = std::fs::write(self.env.with_file_name("tuned.json"), open.to_string());
+        assert!(written.is_ok(), "{written:?}");
     }
 
     /// Have ana and bo each hold a grant.
