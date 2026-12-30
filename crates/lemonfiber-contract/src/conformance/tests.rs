@@ -680,3 +680,38 @@ fn a_value_is_posted_as_text_only_where_its_schema_took_text_by_the_minor() {
     );
     assert_eq!(posted_at(&asks, &schema, &schema, 3), asks);
 }
+
+/// A step posts what its operation's own case does: no field its adapter's minor lacks.
+#[test]
+fn a_step_posts_no_field_added_after_the_declared_minor() {
+    let mut curate = crate::capabilities::library::capability();
+    let registering = "register_download_client";
+    let asks = curate
+        .operations
+        .iter()
+        .find(|one| one.name == registering)
+        .map(|one| one.asks.clone())
+        .unwrap_or_default();
+    for (case, operation) in [("registers", registering), ("asks", "wanting")] {
+        curate.steps.push(crate::Step {
+            case,
+            operation,
+            asks: asks.clone(),
+            since: 0,
+            shows: None,
+        });
+    }
+    let posted = |minor| {
+        declared_at(&curate, minor)
+            .steps
+            .into_iter()
+            .find(|step| step.case == "registers")
+            .map(|step| step.asks)
+    };
+
+    assert!(
+        posted(9).is_some_and(|asks| asks.pointer("/client/completed").is_none()
+            && asks.pointer("/client/category").is_some())
+    );
+    assert_eq!(posted(10), Some(asks));
+}

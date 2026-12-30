@@ -1,6 +1,5 @@
 //! Each case of each contract a plugin's adapters speak, as its recording answers it.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -13,6 +12,13 @@ use lemonfiber_ports::http::{Http, Request, Response, Unreachable, JSON};
 use lemonfiber_ports::service::Failure;
 
 use crate::recording::{self, Recording};
+
+mod stating;
+mod stepping;
+
+pub use stating::Stated;
+use stating::{offered_and_refused, REFUSED};
+use stepping::{unshown_by_steps, Shown};
 
 /// Where a plugin's conformance recordings sit, beneath its source.
 pub const RECORDINGS: &str = "conformance";
@@ -44,16 +50,11 @@ const OFFERED: &str = "did not answer unsupported, and the manifest says that a 
 /// that holds it.
 const UNKNOWN: &str = "answered that it does not know an operation of the minor it declares";
 
-/// Why an answer to an operation the manifest does not say is offered is refused.
-const UNOFFERED: &str = "answered an operation the manifest does not say it offers";
+/// Why a step answered with a refusal is refused, where its operation is offered.
+const NOT_DONE: &str = "refused what the case has it do, which only an answer shows";
 
-/// Why a refusal of an operation the manifest says is offered is refused, where no recording
-/// of it is anything else.
-const REFUSED: &str = "answered that it does not offer an operation the manifest says it offers, \
-     and no recording of it answers otherwise";
-
-/// Why an answer to an operation the manifest says no recording shows is refused.
-const SHOWN: &str = "answered an operation the manifest says no recording shows answered";
+/// The statuses an operation that was done is answered with.
+const SUCCEEDED: std::ops::Range<u16> = 200..300;
 
 /// What a recording's name ends with.
 const RECORDED_AS: &str = ".json";
@@ -136,50 +137,6 @@ pub struct Speaker {
     pub accounts_elsewhere: bool,
 }
 
-/// What an adapter's manifest says of whether it offers one operation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Stated {
-    /// Nothing: the manifest says nothing of what the adapter offers.
-    Nothing,
-    /// That it does not offer it, which leaving it out says.
-    Unoffered,
-    /// That it offers it.
-    Offered,
-    /// That it offers it and no recording shows it answered.
-    Unshown {
-        /// Why none does.
-        why: String,
-    },
-}
-
-impl Stated {
-    /// What `offers` says of `operation` of `contract`.
-    fn of(offers: &Offers, contract: &str, operation: &str) -> Self {
-        if offers.is_empty() {
-            return Self::Nothing;
-        }
-        let Some(offered) = offers
-            .get(contract)
-            .filter(|offered| offered.operations.contains(operation))
-        else {
-            return Self::Unoffered;
-        };
-        offered
-            .unshown
-            .get(operation)
-            .map_or(Self::Offered, |why| Self::Unshown { why: why.clone() })
-    }
-
-    /// Why an answer that is not a refusal to offer the operation is outside it, where it is.
-    const fn against_an_answer(&self) -> Option<&'static str> {
-        match self {
-            Self::Nothing | Self::Offered => None,
-            Self::Unoffered => Some(UNOFFERED),
-            Self::Unshown { .. } => Some(SHOWN),
-        }
-    }
-}
-
 /// One recording a plugin owes: a case of a contract one of its adapters speaks.
 #[derive(Debug, Clone)]
 pub struct Owed<'c> {
@@ -255,6 +212,7 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
         });
     }
     let refused = offered_and_refused(&owed, &read);
+    let shown: Vec<Shown> = read.iter().map(|one| one.shown.clone()).collect();
     let mut judged: Vec<Judged> = owed
         .iter()
         .zip(read)
@@ -274,6 +232,11 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
             },
         })
         .collect();
+    for (at, fault) in unshown_by_steps(&owed, &shown) {
+        if let Some(one) = judged.get_mut(at) {
+            one.verdict = faulted(one.verdict.clone(), &fault);
+        }
+    }
     judged.extend(unowed(root, &owed));
     judged
 }
@@ -285,6 +248,8 @@ struct Read {
     /// Whether it answers its operation, or refuses to offer it; none where it was not read as
     /// an answer to it.
     answers: Option<bool>,
+    /// What a step's recording shows, where it is one.
+    shown: Shown,
 }
 
 impl Read {
@@ -293,34 +258,9 @@ impl Read {
         Self {
             verdict,
             answers: None,
+            shown: Shown::Nothing,
         }
     }
-}
-
-/// Of each case in `owed`, whether its recording in `read` refuses an operation its manifest
-/// says is offered, and no case of that operation answers it.
-fn offered_and_refused(owed: &[Owed<'_>], read: &[Read]) -> Vec<bool> {
-    let asked = |one: &Owed<'_>| {
-        (
-            one.service.clone(),
-            one.contract.clone(),
-            one.case.operation.name,
-        )
-    };
-    let answered: BTreeSet<_> = owed
-        .iter()
-        .zip(read)
-        .filter(|(_, read)| read.answers == Some(true))
-        .map(|(one, _)| asked(one))
-        .collect();
-    owed.iter()
-        .zip(read)
-        .map(|(one, read)| {
-            one.stated == Stated::Offered
-                && read.answers == Some(false)
-                && !answered.contains(&asked(one))
-        })
-        .collect()
 }
 
 /// `verdict` with `fault` beside whatever failed it already.
@@ -475,7 +415,7 @@ async fn read_of(one: &Owed<'_>, response: &recording::Answer) -> Read {
     let case = &one.case;
     match case.expect {
         Expect::Status(statuses) if statuses.contains(&response.status) && case.keyed => {
-            answering(one, Vec::new(), true)
+            answering(one, response, Vec::new(), true)
         }
         Expect::Status(statuses) if statuses.contains(&response.status) => {
             Read::unasked(Verdict::Passed)
@@ -511,19 +451,27 @@ async fn read_of(one: &Owed<'_>, response: &recording::Answer) -> Read {
             );
             let is_declared = case.operation.since <= one.declared;
             faults.extend((is_declared && !is_known).then_some(UNKNOWN.to_owned()));
-            answering(one, faults, is_offered)
+            answering(one, response, faults, is_offered)
         }
     }
 }
 
 /// What the case `one` owes comes to where its recording `answers` its operation, or refuses
 /// to offer it, and reading it found `faults`.
-fn answering(one: &Owed<'_>, mut faults: Vec<String>, answers: bool) -> Read {
+fn answering(
+    one: &Owed<'_>,
+    response: &recording::Answer,
+    mut faults: Vec<String>,
+    answers: bool,
+) -> Read {
     let against = one.stated.against_an_answer().filter(|_| answers);
     faults.extend(against.map(str::to_owned));
+    let is_done = SUCCEEDED.contains(&response.status);
+    faults.extend((one.case.step && answers && !is_done).then_some(NOT_DONE.to_owned()));
     Read {
         verdict: verdict(faults),
         answers: Some(answers),
+        shown: Shown::of(one, response, answers && is_done),
     }
 }
 

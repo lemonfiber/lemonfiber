@@ -134,6 +134,33 @@ pub struct MediaCase {
     pub since: u32,
 }
 
+/// One case of an operation beyond its own, asked in its place after every other case of its
+/// contract, and answered: a refusal proves it only where the operation is not offered.
+#[derive(Debug, Clone)]
+pub struct Step {
+    /// The case's name.
+    pub case: &'static str,
+    /// The operation it asks.
+    pub operation: &'static str,
+    /// What it posts, its placeholders still to be filled.
+    pub asks: serde_json::Value,
+    /// The minor of its major it was added at.
+    pub since: u32,
+    /// What its answer holds, where it is held to more than its operation's answer is.
+    pub shows: Option<Shows>,
+}
+
+/// What the answer to a [`Step`] holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shows {
+    /// Where in the answer, as a JSON pointer.
+    pub pointer: &'static str,
+    /// What is there.
+    pub value: serde_json::Value,
+    /// The earlier step that brings it about: where that one is not offered, nothing is.
+    pub once: &'static str,
+}
+
 /// One operation of one capability's contract: what it is called, and the shapes of what
 /// is asked and what is answered.
 #[derive(Debug, Clone)]
@@ -300,6 +327,8 @@ pub struct Capability {
     pub major: u32,
     /// Every operation, in the order they are declared.
     pub operations: Vec<Operation>,
+    /// Each case asked in its place after every other, in the order they are asked.
+    pub steps: Vec<Step>,
     /// Each kind of thing a filler of it holds that lemonfiber does not seed.
     pub holds: &'static [Held],
 }
@@ -317,6 +346,7 @@ impl Capability {
                     .chain(dated::minors(operation.asked.as_value()))
                     .chain(dated::minors(operation.answered.as_value()))
             })
+            .chain(self.steps.iter().map(|step| step.since))
             .max()
             .unwrap_or(0)
     }

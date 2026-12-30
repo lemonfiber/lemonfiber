@@ -115,3 +115,61 @@ fn a_request_for_a_book_waits_for_the_curator_to_fetch_its_record() {
     assert_eq!(declared, [("request", books::REQUEST_DEADLINE)]);
     assert_eq!(books::REQUEST_DEADLINE, std::time::Duration::from_secs(60));
 }
+
+/// Both curators are shown wanting the first candidate their lookup finds and forgetting it
+/// again, after every other case and in that order.
+#[test]
+fn a_curator_is_shown_wanting_and_forgetting_what_its_lookup_found() {
+    for capability in [
+        crate::capabilities::music::capability(),
+        crate::capabilities::books::capability(),
+    ] {
+        let cases = crate::conformance::cases(&capability);
+        let steps: Vec<_> = cases.iter().rev().take(4).rev().collect();
+        let reference = format!(
+            "{{{}@1/lookup-answers#/found/0/reference}}",
+            capability.name
+        );
+        assert_eq!(
+            steps
+                .iter()
+                .map(|case| (
+                    case.case.as_str(),
+                    case.operation.name,
+                    case.since,
+                    case.step
+                ))
+                .collect::<Vec<_>>(),
+            [
+                ("request-wants", "request", 3, true),
+                ("candidate-wanted", "candidate", 3, true),
+                ("remove-forgets", "remove", 3, true),
+                ("candidate-forgotten", "candidate", 3, true),
+            ]
+        );
+        for (case, at) in
+            steps
+                .iter()
+                .zip(["/ask/reference", "/reference", "/reference", "/reference"])
+        {
+            assert_eq!(
+                case.asks.pointer(at).and_then(serde_json::Value::as_str),
+                Some(reference.as_str()),
+                "{}",
+                case.case
+            );
+        }
+        assert_eq!(
+            steps
+                .iter()
+                .filter_map(|case| case.shows)
+                .map(|shows| (shows.pointer, shows.value.as_str(), shows.once))
+                .collect::<Vec<_>>(),
+            [
+                ("/state", Some("asked"), "request-wants"),
+                ("/state", Some("may-ask"), "remove-forgets"),
+            ]
+        );
+        assert!(cases.iter().rev().skip(4).all(|case| !case.step));
+    }
+}

@@ -9,7 +9,7 @@ use crate::dated::{added_after, may_be_left_out};
 use crate::schema::{
     referred, ALL_OF, ANY_OF, INTEGER, ITEMS, ONE_OF, PROPERTIES, REFERENCE, TEXT, TYPE,
 };
-use crate::{Capability, Operation};
+use crate::{Capability, Operation, Shows};
 
 /// The statuses an adapter refuses a call without its key with.
 pub const UNKEYED: &[u16] = &[401];
@@ -196,6 +196,10 @@ pub struct Case<'c> {
     pub media_type: Option<&'static str>,
     /// The minor of its major it was added at.
     pub since: u32,
+    /// Whether it is a step, which nothing but an answer proves where its operation is offered.
+    pub step: bool,
+    /// What its answer holds, where it is held to more than its operation's answer is.
+    pub shows: Option<&'c Shows>,
 }
 
 /// Every case of `capability`, in the order they are published.
@@ -210,10 +214,13 @@ pub fn cases(capability: &Capability) -> Vec<Case<'_>> {
         asks: Value::Object(serde_json::Map::new()),
         media_type: None,
         since: operation.since,
+        step: false,
+        shows: None,
     });
     unkeyed
         .into_iter()
         .chain(capability.operations.iter().flat_map(keyed))
+        .chain(steps(capability))
         .collect()
 }
 
@@ -250,6 +257,13 @@ pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
         operation.asks = posted_at(&operation.asks, &root, &root, minor);
         for filed in &mut operation.filed {
             filed.asks = posted_at(&filed.asks, &root, &root, minor);
+        }
+        for step in declared
+            .steps
+            .iter_mut()
+            .filter(|step| step.operation == operation.name)
+        {
+            step.asks = posted_at(&step.asks, &root, &root, minor);
         }
     }
     declared
@@ -340,6 +354,28 @@ pub(crate) fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) 
         .unwrap_or(schema)
 }
 
+/// The case of each step of `capability`.
+fn steps(capability: &Capability) -> impl Iterator<Item = Case<'_>> {
+    capability.steps.iter().filter_map(|step| {
+        let operation = capability
+            .operations
+            .iter()
+            .find(|operation| operation.name == step.operation)?;
+        Some(Case {
+            case: step.case.to_owned(),
+            operation,
+            keyed: true,
+            expect: Expect::Conforms,
+            live: false,
+            asks: step.asks.clone(),
+            media_type: None,
+            since: operation.since.max(step.since),
+            step: true,
+            shows: step.shows.as_ref(),
+        })
+    })
+}
+
 /// The cases asking `operation` under the key: one, or one per media type it is bound to.
 fn keyed(operation: &Operation) -> Vec<Case<'_>> {
     let asked = |case: String, asks: &Value, media_type, since: u32| Case {
@@ -351,6 +387,8 @@ fn keyed(operation: &Operation) -> Vec<Case<'_>> {
         asks: asks.clone(),
         media_type,
         since: operation.since.max(since),
+        step: false,
+        shows: None,
     };
     if operation.refused.is_some() {
         return vec![asked(refuses(operation.name), &operation.asks, None, 0)];

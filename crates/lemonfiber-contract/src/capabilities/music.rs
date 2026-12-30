@@ -9,12 +9,16 @@
 //! says it is approximate where its adapter derived it from what a lookup found of another
 //! unit, such as an artist from the albums found, rather than the curator holding it as
 //! itself.
+//!
+//! From minor `3` it is shown wanting the first candidate its lookup finds and forgetting it
+//! again.
 
 use lemonfiber_ports::service::{
     AskedWith, Candidate, Candidates, MusicAsk, MusicCurating, MusicUnit,
 };
 
-use super::{FOLDER, NAMED, PROFILE};
+use super::{wanted_and_forgotten, wire, FOLDER, NAMED, PROFILE};
+use crate::conformance::Placeholder;
 
 crate::contract! {
     /// `music.curate`: what a member asks a curator of music for.
@@ -55,4 +59,37 @@ crate::contract! {
             };
         }
     }
+}
+
+/// `music.curate`, with the steps showing an album wanted and forgotten again: from minor `3` a
+/// curator is asked for the first one its lookup finds, says that it is asked for, is asked to
+/// remove it, and says that it may be asked for. What is shown gone is the curator's want of
+/// it: a fresh curator holds no file of it.
+#[must_use]
+pub fn capability() -> crate::Capability {
+    let reference = Placeholder::answer(
+        curate::CAPABILITY,
+        curate::MAJOR,
+        "lookup",
+        "/found/0/reference",
+    )
+    .written();
+    let mut asked = curate::capability();
+    asked.steps = wanted_and_forgotten(
+        wire(&curate::request::Asked {
+            ask: MusicAsk {
+                unit: MusicUnit::Album,
+                reference: reference.clone(),
+                root_folder: FOLDER.to_owned(),
+                quality_profile: i64::from(PROFILE),
+                metadata_profile: i64::from(PROFILE),
+                search: false,
+            },
+        }),
+        &wire(&curate::remove::Asked {
+            unit: MusicUnit::Album,
+            reference,
+        }),
+    );
+    asked
 }

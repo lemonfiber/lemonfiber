@@ -82,7 +82,7 @@ fn every_operation_has_a_case_and_every_adapter_refuses_a_call_without_its_key()
             .iter()
             .map(|operation| operation.filed.len() + usize::from(operation.asks_its_own_case()))
             .sum();
-        assert_eq!(cases.len(), asked + 1);
+        assert_eq!(cases.len(), asked + capability.steps.len() + 1);
         assert!(cases
             .iter()
             .filter(|case| case.get("media_type").is_some())
@@ -288,8 +288,8 @@ fn only_an_operation_saying_when_it_is_in_force_publishes_a_reset() {
     );
 }
 
-/// Each conformance case of `capability` publishes the minor its operation, or the media
-/// type it files, was added at.
+/// Each conformance case of `capability` publishes the latest minor of those its operation,
+/// the media type it files and the step it is were added at.
 fn every_case_publishes_its_minor(capability: &crate::Capability) {
     let listed = conformance(capability);
     let cases = listed
@@ -301,6 +301,7 @@ fn every_case_publishes_its_minor(capability: &crate::Capability) {
     for case in cases {
         let operation = case.get("operation").and_then(serde_json::Value::as_str);
         let media_type = case.get("media_type").and_then(serde_json::Value::as_str);
+        let named = case.get("case").and_then(serde_json::Value::as_str);
         let since = capability
             .operations
             .iter()
@@ -311,7 +312,12 @@ fn every_case_publishes_its_minor(capability: &crate::Capability) {
                     .iter()
                     .find(|filed| Some(filed.media_type) == media_type)
                     .map_or(0, |filed| filed.since);
-                u64::from(one.since.max(filed))
+                let step = capability
+                    .steps
+                    .iter()
+                    .find(|step| Some(step.case) == named)
+                    .map_or(0, |step| step.since);
+                u64::from(one.since.max(filed).max(step))
             });
         assert_eq!(case.get("since").and_then(serde_json::Value::as_u64), since);
     }

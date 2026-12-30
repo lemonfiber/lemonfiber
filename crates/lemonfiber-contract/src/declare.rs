@@ -221,6 +221,7 @@ macro_rules! contract {
                     name: CAPABILITY,
                     major: MAJOR,
                     holds: HOLDS,
+                    steps: Vec::new(),
                     operations: vec![
                         $($(
                             $crate::Operation::new::<$op::Asked, $ret>(
