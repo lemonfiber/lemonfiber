@@ -339,7 +339,7 @@ async fn an_unanswered_choice_is_its_reading_and_writes_nothing() {
     assert_eq!(report.as_ref().map(|report| report.applied), Some(false));
     assert_eq!(
         report.map(|report| report.agreement.split('-').count()),
-        Some(5),
+        Some(super::OFFERED.len()),
         "named part by part"
     );
     assert_eq!(recorded(&at), None);

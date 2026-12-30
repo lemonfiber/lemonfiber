@@ -197,6 +197,7 @@ fn only_a_contested_guard_goes_on_until_one_is_chosen() {
         let contests = manifest.map(|manifest| {
             contested_by(&manifest, (here, here), &second, &Chosen::default())
                 .into_iter()
+                .filter(|one| one.by == "asker")
                 .map(|one| (one.capability, one.now.map(|now| now.service), one.goes_on))
                 .collect::<Vec<_>>()
         });
