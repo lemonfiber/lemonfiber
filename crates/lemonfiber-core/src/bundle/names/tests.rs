@@ -336,7 +336,7 @@ fn a_backslash_of_a_path_is_no_escape() {
         &[(Kind::Member, "Nanna"), (Kind::Member, "Ursula")],
         &[(
             r"C:\Users\nanna and C:\Users\ursula",
-            r"C:\Users\<member-2> and C:\Users\<member-1>",
+            r"C:\Users\<member-1> and C:\Users\<member-2>",
         )],
     );
 }
@@ -392,4 +392,277 @@ fn a_home_is_whoever_the_directory_after_it_is_called_for() {
     ] {
         assert_eq!(super::housed(place).as_deref(), whose, "{place}");
     }
+}
+
+/// Each of `names` is found where a text holds it exactly as it is known: alone, between
+/// quotes, and in a sentence.
+fn found_as_known(kind: Kind, names: &[&str]) {
+    for name in names {
+        let stood = format!("<{}-1>", kind.word());
+        for (before, after) in [("", ""), ("\"", "\""), ("signed in: ", " from here")] {
+            assert_eq!(
+                said(&[(kind, name)], &format!("{before}{name}{after}")),
+                format!("{before}{stood}{after}"),
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_member_known_by_an_address_or_a_login_is_found_as_it_is_known() {
+    found_as_known(
+        Kind::Member,
+        &[
+            "anna@example.com",
+            "anna+tv@example.com",
+            r"ANNA\bert",
+            r"HUIS\nick",
+            "anna#1",
+            "tom#1",
+            "will@home.com",
+            "~al~",
+        ],
+    );
+    read_as(
+        &[
+            (Kind::Member, "anna@example.com"),
+            (Kind::Member, r"ANNA\bert"),
+            (Kind::Member, "Anna"),
+        ],
+        &[
+            ("user=ANNA%40Example.com ok", "user=<member-1> ok"),
+            (r#"{"by":"ANNA\\bert"}"#, r#"{"by":"<member-1>"}"#),
+            (r"ANNA\bert and anna", "<member-1> and <member-2>"),
+        ],
+    );
+}
+
+#[test]
+fn a_name_whose_letters_are_joined_by_what_is_not_seen_is_found_as_it_is_known() {
+    found_as_known(
+        Kind::Member,
+        &[
+            "विष्णु",
+            "राजेन्द्र",
+            "কৃষ্ণা",
+            "கார்த்திக்",
+            "علی\u{200c}رضا",
+            "ක්\u{200d}රිෂ්ණ",
+            "An\u{ad}na",
+            "مُحَمَّد",
+        ],
+    );
+    read_as(
+        &[(Kind::Member, "علی\u{200c}رضا"), (Kind::Member, "مُحَمَّد")],
+        &[
+            ("علی رضا", "<member-1>"),
+            ("علیرضا", "<member-1>"),
+            ("محمد", "<member-1>"),
+        ],
+    );
+}
+
+#[test]
+fn a_name_holding_a_picture_or_a_sign_is_found_as_it_is_known() {
+    found_as_known(
+        Kind::Device,
+        &[
+            "Anna ❤ Bert",
+            "Anna ❤️❤️❤️ Bert",
+            "Tom 🦄",
+            "👩‍👧 Anna",
+            "🦄",
+            "👩‍👧",
+        ],
+    );
+    found_as_known(
+        Kind::Title,
+        &["A$AP Rocky", "Ke$ha", "WALL·E", "M*A*S*H", "N.W.A."],
+    );
+    read_as(
+        &[(Kind::Device, "Anna ❤ Bert"), (Kind::Device, "🦄")],
+        &[
+            ("anna bert", "<device-1>"),
+            (r"on \ud83e\udd84 now", "on <device-1> now"),
+            ("on %F0%9F%A6%84 now", "on <device-1> now"),
+            ("on 🐴 now", "on 🐴 now"),
+        ],
+    );
+}
+
+#[test]
+fn a_title_joined_by_a_dash_or_a_long_row_of_signs_is_found_as_it_is_known() {
+    found_as_known(
+        Kind::Title,
+        &[
+            "Mission: Impossible – Fallout",
+            "Harry Potter — Part 1",
+            "Once Upon a Time... in Hollywood",
+            "Tick, Tick... Boom!",
+            "Kill Bill >>>> Volume",
+        ],
+    );
+    read_as(
+        &[
+            (Kind::Title, "Mission: Impossible - Fallout"),
+            (Kind::Title, "Once Upon a Time... in Hollywood"),
+        ],
+        &[
+            ("Mission Impossible – Fallout", "<title-1>"),
+            ("once.upon.a.time.in.hollywood", "<title-1>"),
+        ],
+    );
+    untouched(
+        &[(Kind::Title, "The >>>> Matrix")],
+        &["The >>\n>> Matrix", "The >> Matrix", "The │ Matrix"],
+    );
+}
+
+#[test]
+fn a_value_of_common_signs_alone_is_replaced_only_where_the_text_shows_it_is_a_name() {
+    let house = [
+        (Kind::Title, "!!!"),
+        (Kind::Device, "…"),
+        (Kind::Member, "\u{200d}"),
+    ];
+    read_as(
+        &house,
+        &[("album: !!! and '…'", "album: <title-1> and '<device-1>'")],
+    );
+    untouched(&house, &["failed!!! waiting…", "!!", "a\u{200d}b"]);
+}
+
+#[test]
+fn a_title_of_ordinary_words_is_found_as_it_is_written() {
+    read_as(
+        &[
+            (Kind::Title, "(500) Days of Summer"),
+            (Kind::Title, "Good Night, and Good Luck."),
+            (Kind::Title, "Face/Off"),
+            (Kind::Title, "9-1-1"),
+        ],
+        &[
+            ("played (500) Days of Summer now", "played <title-1> now"),
+            ("played 500 Days of Summer now", "played <title-1> now"),
+            ("Good Night, and Good Luck.", "<title-1>"),
+            ("Good Night, and Good Luck was held", "<title-1> was held"),
+            ("Face/Off is there", "<title-1> is there"),
+            ("GOOD night and good luck", "GOOD night and good luck"),
+            ("saw 9-1-1 today", "saw <title-1> today"),
+        ],
+    );
+    untouched(
+        &[(Kind::Title, "Face/Off"), (Kind::Title, "9-1-1")],
+        &["face off", "version 9.1.1"],
+    );
+}
+
+#[test]
+fn an_address_and_a_title_of_the_same_words_are_both_found() {
+    read_as(
+        &[
+            (Kind::Address, "the-office"),
+            (Kind::Title, "The Office"),
+            (Kind::Title, "Mad Men"),
+        ],
+        &[(
+            "http://the-office/x plays The Office, Mad Men, on the-office",
+            "http://<address-1>/x plays <title-1>, <title-2>, on <address-1>",
+        )],
+    );
+}
+
+#[test]
+fn a_letter_built_up_of_others_is_the_letter_it_builds() {
+    read_as(
+        &[
+            (Kind::Member, "Nguyễn"),
+            (Kind::Title, "がっこうぐらし"),
+            (Kind::Title, "기생충"),
+            (Kind::Member, "Đặng"),
+        ],
+        &[
+            ("nguyen", "<member-1>"),
+            ("Nguye\u{302}\u{303}n", "<member-1>"),
+            ("か\u{3099}っこうく\u{3099}らし", "<title-1>"),
+            (
+                "\u{1100}\u{1175}\u{1109}\u{1162}\u{11bc}\u{110e}\u{116e}\u{11bc}",
+                "<title-1>",
+            ),
+            ("dang", "<member-1>"),
+        ],
+    );
+}
+
+#[test]
+fn a_character_a_page_names_is_that_character() {
+    read_as(
+        &[
+            (Kind::Device, "Anna's iPhone"),
+            (Kind::Member, "Amélie"),
+            (Kind::Member, "Bjørn"),
+            (Kind::Member, "Weiß"),
+        ],
+        &[
+            ("Anna&#39;s iPhone", "<device-1>"),
+            (
+                "Anna&#x27;s iPhone, Anna&amp;#39;s iPhone",
+                "<device-1>, <device-1>",
+            ),
+            ("Am&eacute;lie", "<member-1>"),
+            ("Bj&oslash;rn", "<member-1>"),
+            ("Wei&szlig;", "<member-1>"),
+            ("&lt;Amélie&gt;", "&lt;<member-1>&gt;"),
+            ("Bjørn&amp;Amélie", "<member-1>&amp;<member-2>"),
+        ],
+    );
+    untouched(
+        &[(Kind::Member, "Amélie")],
+        &[
+            "&",
+            "&;",
+            "&#;",
+            "&#x110000;",
+            "&zz;",
+            "&amp",
+            "&eacutes;",
+            "&eacuteeeeeeeee;",
+        ],
+    );
+}
+
+#[test]
+fn what_tells_a_terminal_which_letters_to_write_with_is_no_part_of_a_name() {
+    read_as(
+        &HOUSE,
+        &[
+            ("\u{1b}(BAnna", "\u{1b}(B<member-1>"),
+            ("\u{1b}(0Anna", "\u{1b}(0<member-1>"),
+            ("\u{1b}7Anna\u{1b}8", "\u{1b}7<member-1>\u{1b}8"),
+            (
+                "\u{1b}[m\u{1b}(BAnna\u{1b}(",
+                "\u{1b}[m\u{1b}(B<member-1>\u{1b}(",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn an_address_before_a_path_on_it_is_shown_to_be_one() {
+    read_as(
+        &[(Kind::Address, "nas")],
+        &[(
+            "mounts nas:/volume1/media",
+            "mounts <address-1>:/volume1/media",
+        )],
+    );
+}
+
+#[test]
+fn a_name_that_stands_inside_a_longer_one_read_another_way_leaves_nothing_of_it() {
+    read_as(
+        &[(Kind::Member, "Huis"), (Kind::Member, r"HUIS\bert")],
+        &[(r"HUIS\bert and huis", "<member-1> and <member-2>")],
+    );
 }

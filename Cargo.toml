@@ -92,6 +92,9 @@ serde = { version = "1", features = ["derive"] }
 # fail to encode. Already in the tree via reqwest's url dependency.
 form_urlencoded = "1"
 percent-encoding = "2"
+# How a letter is taken apart into itself and its marks and put together again, so a name is
+# found however its accents are written. Already in the tree via url, so this adds no crate.
+icu_normalizer = { version = "2.2", default-features = false, features = ["compiled_data"] }
 # Reading the host a request names the way the transport will, so the name checked is
 # the name connected as, and building a recipe call's address from its destination's
 # scheme, host and port with the path set on it, so no path can be read as a host.

@@ -2,7 +2,8 @@
 
 use std::ops::Range;
 
-use super::words::{joins, said, Word};
+use super::escapes::{bare, said};
+use super::words::{joins, Word};
 use super::Kind;
 
 /// What opens around a name, and what closes it.
@@ -62,8 +63,9 @@ const LABELS: [&str; 33] = [
 /// The first year a title is marked with, and the year after the last.
 const YEARS: Range<u16> = 1900..2100;
 
-/// Whether what stands at `standing` in `text`, which reads as `written` and could be
-/// ordinary words, is shown to be a name of `kind`, where `next` is the word after it.
+/// Whether what stands at `standing` in `text`, which reads as `written` without its marks
+/// and could be ordinary words, is shown to be a name of `kind`, where `next` is the word
+/// after it.
 pub(super) fn as_a_name(
     kind: Kind,
     written: &str,
@@ -73,7 +75,7 @@ pub(super) fn as_a_name(
 ) -> bool {
     let (before, after) = around(text, standing);
     let (before, after) = (before.as_str(), after.as_str());
-    let held = said(text.get(standing.clone()).unwrap_or_default());
+    let held = bare(text.get(standing.clone()).unwrap_or_default());
     enclosed(before, after)
         || labelled(before, &held)
         || written_as_one(written, &held)
@@ -124,11 +126,13 @@ fn labelled(before: &str, held: &str) -> bool {
 fn written_as_one(written: &str, held: &str) -> bool {
     let several = held.contains(|one: char| !one.is_alphanumeric());
     let capitals = written
-        .split(' ')
+        .split(|one: char| !one.is_alphanumeric())
         .filter(|word| word.starts_with(char::is_uppercase))
         .count();
     let unspaced = held.contains(char::is_alphabetic) && !held.contains([' ', '-', '/']);
-    several && (unspaced || (capitals > 1 && held == written))
+    let letters =
+        |text: &str| -> String { text.chars().filter(|one| one.is_alphanumeric()).collect() };
+    several && (unspaced || (capitals > 1 && letters(held) == letters(written)))
 }
 
 /// Whether the word after a title is its year, and not a date, or says which episode it is.
@@ -160,11 +164,11 @@ fn at_home(before: &str) -> bool {
     above.len() < before.len() && above.rsplit(slashes).next().is_some_and(super::homes)
 }
 
-/// Whether an address stands in a link, after a login or before a port.
+/// Whether an address stands in a link, after a login, before a port or before a path on it.
 fn linked(before: &str, after: &str) -> bool {
     before.ends_with("//")
         || before.ends_with('@')
         || after
             .strip_prefix(':')
-            .is_some_and(|port| port.starts_with(|one: char| one.is_ascii_digit()))
+            .is_some_and(|on| on.starts_with(|one: char| one.is_ascii_digit() || one == '/'))
 }

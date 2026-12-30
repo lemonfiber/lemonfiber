@@ -24,6 +24,8 @@ use crate::ports::service::{Medium, MusicUnit};
 use crate::stored::every;
 use crate::test_support::{a_context, media, moved_household, nowhere, Reporting};
 
+mod addresses;
+
 /// A record of the layout a household's names are read from, what writes one holding names,
 /// and each name it then holds with what it is replaced by.
 struct Source {
@@ -74,7 +76,11 @@ const SOURCES: [Source; 11] = [
     Source {
         accessor: "notify_backends",
         written: delivered,
-        holds: &[("huisalarm", "endpoint"), ("Gezinsnieuws", "endpoint")],
+        holds: &[
+            ("huisalarm", "endpoint"),
+            ("Gezinsnieuws", "endpoint"),
+            ("alerts.example", "address"),
+        ],
         at: Paths::notify_backends,
     },
     Source {
@@ -86,6 +92,11 @@ const SOURCES: [Source; 11] = [
             ("zolderlaptop", "device"),
             ("halfaantal", "device"),
             ("weerstation", "device"),
+            ("dakkamera", "device"),
+            ("schuurklok", "device"),
+            ("keldertelefoon", "device"),
+            ("tuinhorloge", "device"),
+            ("Zerkalo.1975.480p-GRP", "title"),
         ],
         at: Paths::journal,
     },
@@ -343,6 +354,14 @@ fn journalled(paths: &Paths) {
         json!({"action": "device-key-registered", "name": "zolderlaptop", "backing": "tee"}),
         json!({"action": "push-endpoint-registered", "name": "halfaantal"}),
         json!({"action": "key-minted", "name": "weerstation", "scope": "read"}),
+        json!({"action": "key-collected", "name": "dakkamera", "scope": "read"}),
+        json!({"action": "key-revoked", "name": "schuurklok", "scope": "read"}),
+        json!({"action": "device-key-revoked", "name": "keldertelefoon"}),
+        json!({"action": "push-endpoint-removed", "name": "tuinhorloge"}),
+        json!({
+            "action": "unqueued", "kind": "movies", "title": "5",
+            "release": "Zerkalo.1975.480p-GRP",
+        }),
         json!({"action": "made", "path": "/data/y"}),
     ];
     let lines = kinds.map(|kind| {
@@ -714,61 +733,4 @@ async fn a_media_server_nothing_can_be_done_about_is_said_to_leave_its_members_i
     let said = unmoved(false).await;
     assert!(said.lines().any(|line| line == super::UNASKABLE), "{said}");
     assert!(!said.contains("lemonfiber update stack"), "{said}");
-}
-
-#[tokio::test]
-async fn where_the_household_reaches_this_machine_is_replaced_and_its_own_loopback_is_not() {
-    let (ctx, _) = asking("addresses", answering());
-    let mut ctx = ctx.with_site(Renamed::called(Some("kelder-nas.local")));
-    ctx.settings.household_host = Some("192.168.7.20".to_owned());
-    ctx.settings.household_domain = Some("kuil.example".to_owned());
-    ctx.settings.events_address = Some("https://meldingen.example:8443".to_owned());
-    let _ = ctx
-        .settings
-        .env_file
-        .as_deref()
-        .map(|env| std::fs::write(env, "LAN_BIND=10.1.2.3\n"));
-
-    let known = known(&ctx).await;
-
-    for address in [
-        "192.168.7.20",
-        "kuil.example",
-        "meldingen.example",
-        "kelder-nas.local",
-        "kelder-nas",
-        "10.1.2.3",
-    ] {
-        assert_eq!(said(&known, address), "<address-1>", "{address}");
-    }
-}
-
-#[tokio::test]
-async fn an_address_every_machine_has_is_no_name_of_this_one() {
-    let (ctx, _) = asking("loopback", answering());
-    let mut ctx = ctx.with_site(Renamed::called(Some("localhost")));
-    ctx.settings.household_host = Some("127.0.0.1".to_owned());
-    let _ = ctx
-        .settings
-        .env_file
-        .as_deref()
-        .map(|env| std::fs::write(env, "LAN_BIND=0.0.0.0\n"));
-
-    let known = known(&ctx).await;
-
-    let line = "bound to 0.0.0.0, reached at http://127.0.0.1:80 and http://localhost:80";
-    assert_eq!(said(&known, line), line);
-}
-
-#[tokio::test]
-async fn settings_that_cannot_be_read_leave_the_addresses_in_them_unread() {
-    let (mut ctx, _) = asking("unset", answering());
-    let _ = ctx.settings.env_file.as_deref().map(|env| {
-        let _ = std::fs::remove_file(env);
-        std::fs::create_dir_all(env)
-    });
-    assert!(unread(&known(&ctx).await).join("\n").contains("addresses"));
-
-    ctx.settings.env_file = None;
-    assert!(!unread(&known(&ctx).await).join("\n").contains("addresses"));
 }

@@ -2,20 +2,28 @@
 //!
 //! Each becomes a stand-in of its kind and a number, `<member-1>` or `<title-4>`, the same
 //! one wherever the value stands in one bundle. A value is found by its words, whatever
-//! their case and whatever joins them, the longest first.
+//! their case and whatever joins them, the longest first, and by what stands between its
+//! words where that is what stands between them as it is known.
 //!
 //! A name can also be an ordinary word. One made only of [`ORDINARY`] words or digits, or
-//! of too few letters, is replaced only where the text shows it is a name: see [`shown`].
+//! of too few letters, is replaced only where the text shows it is a name: see [`shown`],
+//! and where it holds a sign that no ordinary word does, wherever it stands as it is known.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::net::IpAddr;
+use std::ops::Range;
 use std::sync::{Mutex, PoisonError};
 
+mod escapes;
+mod letters;
 mod shown;
 mod words;
 
 use super::Filenames;
-use words::{joins, unspaced, words, Reading, Word};
+use escapes::{bare, next, Reading, ESCAPE};
+use letters::{marking, unspaced, within};
+use words::{between_as, joins, words, Word};
 
 /// The words logs and sentences are written with, one a line.
 const ORDINARY: &str = include_str!("names/ordinary.txt");
@@ -26,8 +34,16 @@ const LETTERS: usize = 4;
 /// How many letters a character counts for in a script written without spaces.
 const UNSPACED_LETTERS: usize = 2;
 
+/// The signs a text is written with, outside ASCII. A value of these alone is replaced only
+/// where the text shows it is a name.
+const PUNCTUATION: [(char, char); 3] = [
+    ('\u{a0}', '\u{bf}'),
+    ('\u{2000}', '\u{206f}'),
+    ('\u{3000}', '\u{303f}'),
+];
+
 /// What a known value is, in the order that settles one that is several.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Kind {
     /// Somebody of the household.
     Member,
@@ -72,20 +88,159 @@ struct Known {
     kind: Kind,
     /// What it is numbered by: its words, the same however it was written.
     key: String,
-    /// Its words.
+    /// Its words, none where it is made of signs alone.
     words: Vec<String>,
-    /// How it is written.
+    /// What stands between each two of its words.
+    between: Vec<String>,
+    /// How it is written from its first word to its last, without the marks on its letters.
     written: String,
+    /// What is written before its first word and after its last.
+    around: (String, String),
     /// Whether it could be read as ordinary words, so that it is replaced only where the
     /// text shows it is a name.
     plain: bool,
+    /// Whether it holds a sign, which tells it from ordinary words where it stands as it is
+    /// known.
+    signed: bool,
+}
+
+impl Known {
+    /// The value of `kind` spelled `form` and numbered by `key`, where a word of `ordinary`
+    /// is none of a name.
+    fn spelled(kind: Kind, form: &str, key: String, ordinary: &BTreeSet<&str>) -> Self {
+        let found = words(form, Reading::Literal);
+        let core = match (found.first(), found.last()) {
+            (Some(first), Some(last)) => first.from..last.to,
+            _ => 0..form.len(),
+        };
+        let part = |range: Range<usize>| form.get(range).unwrap_or_default();
+        let between = found
+            .iter()
+            .zip(found.iter().skip(1))
+            .map(|(before, after)| part(before.to..after.from).to_owned())
+            .collect();
+        let written = bare(part(core.clone()));
+        let around = (
+            part(0..core.start).to_owned(),
+            part(core.end..form.len()).to_owned(),
+        );
+        let words: Vec<String> = found.into_iter().map(|word| word.text).collect();
+        let plain = if words.is_empty() {
+            written
+                .chars()
+                .all(|one| one.is_ascii() || within(&PUNCTUATION, one))
+        } else {
+            !(kind == Kind::Address && located(form)) && plain(&words, ordinary)
+        };
+        Self {
+            kind,
+            key,
+            words,
+            between,
+            written,
+            around,
+            plain,
+            signed: form
+                .chars()
+                .any(|one| !(one.is_alphanumeric() || one == ' ' || marking(one))),
+        }
+    }
+
+    /// Where it stands in `text`, where `rest` of its words begin with it.
+    fn standing(&self, text: &str, rest: &[Word]) -> Option<Standing<'_>> {
+        let here = rest.get(..self.words.len())?;
+        if !here.iter().map(|word| &word.text).eq(&self.words) {
+            return None;
+        }
+        let core = here.first()?.from..here.last()?.to;
+        let joined = here
+            .iter()
+            .zip(here.iter().skip(1))
+            .map(|(before, after)| text.get(before.to..after.from).unwrap_or_default())
+            .zip(&self.between)
+            .all(|(between, written)| joins(between) || between_as(between, written));
+        let held = bare(text.get(core.clone())?);
+        let alike = held.to_lowercase() == self.written.to_lowercase();
+        let whole = self.whole(text, &core);
+        let named = !self.plain
+            || (self.signed && alike && whole.is_some())
+            || shown::as_a_name(
+                self.kind,
+                &self.written,
+                text,
+                &core,
+                rest.get(self.words.len()),
+            );
+        (joined && named && (alike || self.kind != Kind::Address)).then(|| Standing {
+            one: self,
+            whole: whole.unwrap_or_else(|| core.clone()),
+            core,
+        })
+    }
+
+    /// `core` with what is written around it, where `text` holds that too.
+    fn whole(&self, text: &str, core: &Range<usize>) -> Option<Range<usize>> {
+        let (before, after) = &self.around;
+        let held = text.get(..core.start)?.ends_with(before.as_str())
+            && text.get(core.end..)?.starts_with(after.as_str());
+        held.then(|| core.start - before.len()..core.end + after.len())
+    }
+
+    /// Everywhere it stands in `text`, where it is made of signs alone.
+    fn drawn<'a>(&'a self, text: &str) -> Vec<Standing<'a>> {
+        let mut found = Vec::new();
+        let mut from = 0;
+        while let Some((_, length)) = next(text, from, Reading::Quoted) {
+            let core = drawn_to(text, from, &self.written)
+                .map(|to| from..to)
+                .filter(|core| {
+                    !self.plain || shown::as_a_name(self.kind, &self.written, text, core, None)
+                });
+            from = core.as_ref().map_or(from + length, |core| core.end);
+            found.extend(core.map(|core| Standing {
+                one: self,
+                whole: core.clone(),
+                core,
+            }));
+        }
+        found
+    }
+}
+
+/// Where the signs `written` end in `text`, where it holds them from `from` on.
+fn drawn_to(text: &str, from: usize, written: &str) -> Option<usize> {
+    let mut signs = written.chars().peekable();
+    let mut at = from;
+    while let Some(sign) = signs.peek() {
+        let (one, length) = next(text, at, Reading::Quoted)?;
+        at += length;
+        if one == ESCAPE || marking(one) {
+            continue;
+        }
+        if one != *sign {
+            return None;
+        }
+        signs.next();
+    }
+    Some(at)
+}
+
+/// A known value where a text holds it.
+#[derive(Debug)]
+struct Standing<'a> {
+    /// The value.
+    one: &'a Known,
+    /// From its first word to its last.
+    core: Range<usize>,
+    /// The same, with what is written around it where the text holds that.
+    whole: Range<usize>,
 }
 
 /// The numbers given out so far.
 #[derive(Debug, Default)]
 struct Numbers {
-    /// The number of each value met, by its words.
-    given: HashMap<String, usize>,
+    /// The number of each value met, by what it is and its words.
+    given: HashMap<(Kind, String), usize>,
     /// How many of each kind were met.
     met: BTreeMap<Kind, usize>,
 }
@@ -95,8 +250,8 @@ struct Numbers {
 struct Beginning {
     /// Those of more words, by their second, the longest first.
     longer: HashMap<String, Vec<Known>>,
-    /// The one that is that word alone.
-    alone: Option<Known>,
+    /// Those that are that word alone.
+    alone: Vec<Known>,
 }
 
 /// The values lemonfiber knows, and the numbers they were given in one bundle.
@@ -104,6 +259,8 @@ struct Beginning {
 pub(crate) struct Names {
     /// The values that begin with each word.
     known: HashMap<String, Beginning>,
+    /// The values made of signs alone.
+    drawn: Vec<Known>,
     numbers: Mutex<Numbers>,
 }
 
@@ -119,37 +276,34 @@ impl Names {
             .lines()
             .chain(ours.iter().map(|word| word.text.as_str()))
             .collect();
-        let mut spelled: BTreeMap<String, Known> = BTreeMap::new();
-        let mut sorted: Vec<&(Kind, String)> = values.iter().collect();
-        sorted.sort();
-        for (kind, written) in sorted {
+        let mut spelled: BTreeMap<(Vec<String>, Kind, String), Known> = BTreeMap::new();
+        for (kind, written) in values {
             let written = written.trim();
-            let key = spelling(&without_apostrophes(written));
-            for form in [spelling(written), key.clone()] {
-                if form.is_empty() {
-                    continue;
+            let key = numbered_by(&without_apostrophes(written));
+            for form in [
+                written.to_owned(),
+                without_apostrophes(written),
+                written.replace(UNJOINED, " "),
+            ] {
+                let known = Known::spelled(*kind, &form, key.clone(), &ordinary);
+                if !(known.words.is_empty() && known.written.is_empty()) {
+                    spelled.insert((known.words.clone(), *kind, form), known);
                 }
-                spelled.entry(form.join(" ")).or_insert_with(|| Known {
-                    kind: *kind,
-                    key: key.join(" "),
-                    plain: !(*kind == Kind::Address && located(written)) && plain(&form, &ordinary),
-                    words: form,
-                    written: written.to_owned(),
-                });
             }
         }
         let mut longest: Vec<Known> = spelled.into_values().collect();
-        longest.sort_by_key(|one| std::cmp::Reverse(one.words.len()));
+        longest.sort_by_key(|one| Reverse(one.words.len()));
         let mut names = Self::default();
         for one in longest {
             let mut words = one.words.iter().cloned();
-            let beginning = names
-                .known
-                .entry(words.next().unwrap_or_default())
-                .or_default();
+            let Some(first) = words.next() else {
+                names.drawn.push(one);
+                continue;
+            };
+            let beginning = names.known.entry(first).or_default();
             match words.next() {
                 Some(second) => beginning.longer.entry(second).or_default().push(one),
-                None => beginning.alone = Some(one),
+                None => beginning.alone.push(one),
             }
         }
         names
@@ -159,38 +313,52 @@ impl Names {
     /// `filenames` are shown, since a filename holds its title. A text that can be read more
     /// than one way loses what any of them holds.
     pub(crate) fn replaced(&self, text: &str, filenames: Filenames) -> String {
-        if self.known.is_empty() {
-            return text.to_owned();
-        }
-        Reading::of(text).fold(text.to_owned(), |text, reading| {
-            self.replaced_reading(&text, filenames, reading)
-        })
-    }
-
-    /// `text`, read as `reading` says, with each value it holds replaced by its stand-in.
-    fn replaced_reading(&self, text: &str, filenames: Filenames, reading: Reading) -> String {
-        let words = words(text, reading);
         let mut said = String::with_capacity(text.len());
-        let (mut from, mut at) = (0, 0);
-        while let Some(rest) = words.get(at..).filter(|rest| !rest.is_empty()) {
-            let Some((one, standing)) = self.longest(text, rest) else {
-                at += 1;
-                continue;
-            };
-            at += one.words.len();
+        let mut from = 0;
+        for Standing { one, whole, .. } in self.standing(text).into_values() {
             if one.kind == Kind::Title && filenames == Filenames::Shown {
                 continue;
             }
-            said.push_str(text.get(from..standing.start).unwrap_or_default());
+            said.push_str(text.get(from..whole.start).unwrap_or_default());
             said.push_str(&self.stand_in(one));
-            from = standing.end;
+            from = whole.end.max(from);
         }
         said.push_str(text.get(from..).unwrap_or_default());
         said
     }
 
+    /// Each value `text` holds, by where its first word stands: the one of most words where
+    /// two stand in one place, and of those the one of the first reading.
+    fn standing(&self, text: &str) -> BTreeMap<usize, Standing<'_>> {
+        let read = Reading::of(text).flat_map(|reading| self.read(text, reading));
+        let drawn = self.drawn.iter().flat_map(|one| one.drawn(text));
+        let mut every: Vec<Standing<'_>> = read.chain(drawn).collect();
+        every.sort_by_key(|found| Reverse(found.one.words.len()));
+        let mut standing: BTreeMap<usize, Standing<'_>> = BTreeMap::new();
+        for found in every {
+            let before = standing.range(..found.core.end).next_back();
+            if before.is_none_or(|(_, before)| before.core.end <= found.core.start) {
+                standing.insert(found.core.start, found);
+            }
+        }
+        standing
+    }
+
+    /// Each value `text` holds, read as `reading` says.
+    fn read(&self, text: &str, reading: Reading) -> Vec<Standing<'_>> {
+        let words = words(text, reading);
+        let mut found = Vec::new();
+        let mut at = 0;
+        while let Some(rest) = words.get(at..).filter(|rest| !rest.is_empty()) {
+            let longest = self.longest(text, rest);
+            at += longest.as_ref().map_or(1, |found| found.one.words.len());
+            found.extend(longest);
+        }
+        found
+    }
+
     /// The longest value `rest` of the words of `text` begins with, and where it stands.
-    fn longest(&self, text: &str, rest: &[Word]) -> Option<(&Known, std::ops::Range<usize>)> {
+    fn longest(&self, text: &str, rest: &[Word]) -> Option<Standing<'_>> {
         let mut words = rest.iter().map(|word| word.text.as_str());
         let beginning = self.known.get(words.next()?)?;
         let longer = words.next().and_then(|second| beginning.longer.get(second));
@@ -198,14 +366,14 @@ impl Names {
             .into_iter()
             .flatten()
             .chain(&beginning.alone)
-            .find_map(|one| Some((one, stands(one, text, rest)?)))
+            .find_map(|one| one.standing(text, rest))
     }
 
     /// What `one` is shown as instead of itself.
     fn stand_in(&self, one: &Known) -> String {
         let mut numbers = self.numbers.lock().unwrap_or_else(PoisonError::into_inner);
         let Numbers { given, met } = &mut *numbers;
-        let number = given.entry(one.key.clone()).or_insert_with(|| {
+        let number = given.entry((one.kind, one.key.clone())).or_insert_with(|| {
             let met = met.entry(one.kind).or_default();
             *met += 1;
             *met
@@ -214,31 +382,22 @@ impl Names {
     }
 }
 
-/// Where `one` stands in `text`, where `rest` of its words begin with it.
-fn stands(one: &Known, text: &str, rest: &[Word]) -> Option<std::ops::Range<usize>> {
-    let here = rest.get(..one.words.len())?;
-    if !here.iter().map(|word| &word.text).eq(&one.words) {
-        return None;
-    }
-    let standing = here.first()?.from..here.last()?.to;
-    let held = text.get(standing.clone())?;
-    let next = rest.get(one.words.len());
-    let joined = here
-        .iter()
-        .zip(here.iter().skip(1))
-        .all(|(before, after)| joins(text.get(before.to..after.from).unwrap_or_default()));
-    let exact = one.kind != Kind::Address || words::said(held).eq_ignore_ascii_case(&one.written);
-    let named = !one.plain || shown::as_a_name(one.kind, &one.written, text, &standing, next);
-    (joined && exact && named).then_some(standing)
-}
-
-/// The words of `written`.
-fn spelling(written: &str) -> Vec<String> {
-    words(written, Reading::Literal)
+/// What `written` is numbered by: its words, or its signs where it has none.
+fn numbered_by(written: &str) -> String {
+    let words: Vec<String> = words(written, Reading::Literal)
         .into_iter()
         .map(|word| word.text)
-        .collect()
+        .collect();
+    if words.is_empty() {
+        bare(written)
+    } else {
+        words.join(" ")
+    }
 }
+
+/// What keeps two letters of one word from being joined, as Persian writes it. A text without
+/// it has a space there.
+const UNJOINED: char = '\u{200c}';
 
 /// `written` as a release name writes it, which leaves an apostrophe out.
 fn without_apostrophes(written: &str) -> String {

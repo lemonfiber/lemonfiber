@@ -14,7 +14,9 @@ use lemonfiber_manifest::Manifest;
 use crate::app::Ctx;
 use crate::bundle::names::{Kind, Names};
 use crate::config::paths::Paths;
+use crate::config::NAS_HOST_KEY;
 use crate::journal::Kind as Changed;
+use crate::ports::docker::Target;
 use crate::{collected, device_keys, household, keys, notify, push};
 
 /// How long the media server is given to say who its members are.
@@ -97,7 +99,8 @@ pub(crate) async fn known(ctx: &Ctx) -> Known {
         }
     }
     known.take(&[Kind::Address], addresses(ctx));
-    known.take(&[Kind::Address], bound(ctx));
+    known.take(&[Kind::Address], filed(ctx));
+    known.values.extend(engine(&ctx.settings.docker));
     for titles in [
         crate::automations::playback::titles(ctx),
         crate::automations::planned_titles(ctx),
@@ -141,13 +144,21 @@ const RECORDS: [Record; 7] = [
 /// they are.
 fn recorded(known: &mut Known, paths: Option<&Paths>) {
     let Some(paths) = paths else {
-        let every = [Kind::Member, Kind::Device, Kind::Endpoint, Kind::Title];
+        let every = [
+            Kind::Member,
+            Kind::Device,
+            Kind::Endpoint,
+            Kind::Address,
+            Kind::Title,
+        ];
         known.take(&every, Err(NOWHERE.to_owned()));
         return;
     };
     for (kinds, read) in RECORDS {
         known.take(kinds, read(paths));
     }
+    let alerted = alerted_at(paths, &known.ours);
+    known.take(&[Kind::Address], alerted);
 }
 
 /// The words that are lemonfiber's own and its services', which name nobody.
@@ -220,31 +231,67 @@ fn called(name: String) -> Vec<(Kind, String)> {
     each(Kind::Address, names.filter(|one| elsewhere(one)))
 }
 
-/// Where the household reaches this machine, its address and domain, and where the services
-/// tell it what happened.
+/// Where the household reaches this machine, its address and domain, where the services tell
+/// it what happened, and the machine its data is kept on.
 fn addresses(ctx: &Ctx) -> Held {
     crate::settings::Stores::read(ctx).map_err(|why| why.to_string())?;
     let (host, domain) = crate::settings::household_place(ctx);
     let events = ctx.settings.events_address.as_deref().and_then(host_of);
-    let found = [host, domain, events].into_iter().flatten();
+    let kept = ctx
+        .settings
+        .nfs
+        .as_ref()
+        .map(|export| export.server.clone());
+    let found = [host, domain, events, kept].into_iter().flatten();
     Ok(each(Kind::Address, found.filter(|one| elsewhere(one))))
 }
 
 /// The host `address` names, where it is an address.
 fn host_of(address: &str) -> Option<String> {
     let address = url::Url::parse(address).ok()?;
-    address.host_str().map(str::to_owned)
+    let host = address.host_str()?;
+    Some(host.trim_matches(['[', ']']).to_owned())
 }
 
-/// The interface the household's services are published on.
-fn bound(ctx: &Ctx) -> Held {
+/// The host of `endpoint`, which may be written with no scheme, as an engine's is.
+fn endpoint_host(endpoint: &str) -> Option<String> {
+    let after = endpoint
+        .split_once("://")
+        .map_or(endpoint, |(_, after)| after);
+    let authority = after.split(['/', '?', '#']).next()?;
+    let on = authority.rsplit('@').next()?;
+    let host = match on.strip_prefix('[') {
+        Some(bracketed) => bracketed.split(']').next()?,
+        None => on.split(':').next()?,
+    };
+    (!host.is_empty()).then(|| host.to_owned())
+}
+
+/// The machine whose engine is used and the context that names it, where it is not this one.
+fn engine(target: &Target) -> Vec<(Kind, String)> {
+    if !target.is_remote() {
+        return Vec::new();
+    }
+    let host = target.endpoint().and_then(endpoint_host);
+    let context = target.context().map(str::to_owned);
+    let names = [host, context].into_iter().flatten();
+    each(Kind::Address, names.filter(|one| elsewhere(one)))
+}
+
+/// The interface the household's services are published on and the machine its data is kept
+/// on, as the settings file names them.
+fn filed(ctx: &Ctx) -> Held {
     let Some(file) = ctx.settings.env_file.as_deref() else {
         return Ok(Vec::new());
     };
     let recorded = crate::config::store::read(file).map_err(|why| why.to_string())?;
-    let bound = recorded.get(crate::config::LAN_BIND_KEY);
-    let bound = bound.map(str::to_owned).filter(|one| elsewhere(one));
-    Ok(each(Kind::Address, bound))
+    let written = [
+        recorded.get(crate::config::LAN_BIND_KEY).map(str::to_owned),
+        recorded.get(NAS_HOST_KEY).map(str::to_owned),
+        recorded.get(crate::config::DATA_ROOT_KEY).and_then(host_of),
+    ];
+    let hosts = written.into_iter().flatten();
+    Ok(each(Kind::Address, hosts.filter(|one| elsewhere(one))))
 }
 
 /// Whoever's home directory lemonfiber or its files are in, as the path names them.
@@ -257,10 +304,12 @@ fn at_home(ctx: &Ctx, paths: Option<&Paths>) -> Vec<(Kind, String)> {
         paths.map(Paths::config_dir),
         paths.map(Paths::data_dir),
     ];
+    let places = places.into_iter().flatten();
+    let socket = settings.docker.endpoint().map(str::to_owned);
     let names = places
-        .into_iter()
-        .flatten()
-        .filter_map(|place| crate::bundle::names::housed(&place.display().to_string()));
+        .map(|place| place.display().to_string())
+        .chain(socket)
+        .filter_map(|place| crate::bundle::names::housed(&place));
     each(Kind::Member, names)
 }
 
@@ -346,6 +395,19 @@ fn delivered_to(paths: &Paths) -> Held {
     Ok(each(Kind::Endpoint, names))
 }
 
+/// The host of each back-end alerts are delivered to, but for a service of the stack's own,
+/// whose name is in `ours`.
+fn alerted_at(paths: &Paths, ours: &[String]) -> Held {
+    let kept = notify::backends::kept(&paths.notify_backends()).map_err(|why| why.to_string())?;
+    let hosts = kept.backends.iter().filter_map(|one| host_of(&one.url));
+    let named = |host: &String| {
+        ours.iter()
+            .any(|service| service.eq_ignore_ascii_case(host))
+    };
+    let hosts = hosts.filter(|host| elsewhere(host) && !named(host));
+    Ok(each(Kind::Address, hosts))
+}
+
 /// Who and what the journal of changes names.
 fn changed(paths: &Paths) -> Held {
     let journal =
@@ -355,10 +417,15 @@ fn changed(paths: &Paths) -> Held {
         .iter()
         .filter_map(|change| match &change.kind {
             Changed::Cleaned { name, .. } => Some((Kind::Title, name.clone())),
+            Changed::Unqueued { release, .. } => Some((Kind::Title, release.clone())),
             Changed::DeviceApproved { member } => Some((Kind::Member, member.clone())),
             Changed::DeviceKeyRegistered { name, .. }
+            | Changed::DeviceKeyRevoked { name }
             | Changed::PushEndpointRegistered { name }
-            | Changed::KeyMinted { name, .. } => Some((Kind::Device, name.clone())),
+            | Changed::PushEndpointRemoved { name }
+            | Changed::KeyMinted { name, .. }
+            | Changed::KeyCollected { name, .. }
+            | Changed::KeyRevoked { name, .. } => Some((Kind::Device, name.clone())),
             _ => None,
         });
     Ok(named.collect())
