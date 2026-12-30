@@ -92,8 +92,8 @@ pub(super) fn undone(undo: &Undo) -> String {
         Action::Regrant { plugin, grant, .. } => {
             format!(
                 "ended {plugin}'s grant of {credential}; {plugin} may still hold it, and {} \
-                 {credential} takes the copy back",
-                lemonfiber_core::plugin::ROTATING,
+                 takes the copy back",
+                lemonfiber_core::plugin::rotate_command(&grant.credential),
                 credential = grant.credential,
             )
         }

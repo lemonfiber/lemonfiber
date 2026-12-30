@@ -126,8 +126,8 @@ fn rejected(target: &Target) -> Problem {
         CREDENTIAL_REJECTED,
         format!("{} refused its own credential", target.name),
         "The key lemonfiber minted for the service no longer matches the one the running service expects, usually because the key was replaced after the service last started.",
-        Remedy::new("Restart the service so it reads its key again, then check again")
-            .with_detail("lemonfiber restart"),
+        Remedy::new("Restart the service so it reads its key again, naming a form that holds it, then check again")
+            .with_detail(format!("lemonfiber restart <form> {}", crate::shell::word(&target.id))),
     )
 }
 

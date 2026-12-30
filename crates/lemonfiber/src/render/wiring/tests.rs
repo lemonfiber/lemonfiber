@@ -373,13 +373,14 @@ fn a_reason_is_said_and_handed_back_quoted() {
     report.substitution.why = Some(r#"it's "faster" at $5 \ `month`"#.to_owned());
     let said = substituted(&report).text();
     assert!(said.contains(r#"because  it's "faster""#), "{said}");
-    assert!(
-        said.contains(&format!(
-            "--reason {} --offer",
-            lemonfiber_platform::shell::here(&[r#"it's "faster" at $5 \ `month`"#])
-        )),
-        "{said}"
-    );
+    let whole = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let answer = lemonfiber_platform::shell::here(&[
+        "--reason",
+        r#"it's "faster" at $5 \ `month`"#,
+        "--offer",
+        OFFER,
+    ]);
+    assert!(whole(&said).contains(&whole(&answer)), "{said}");
 }
 
 /// A choice made says nothing about answering an offer.

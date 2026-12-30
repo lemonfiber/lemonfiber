@@ -404,7 +404,7 @@ impl Writing {
                              nothing. This reads back what you declared",
                 )
                 .with_detail(format!(
-                    "lemonfiber config show {}",
+                    "lemonfiber config get {}",
                     crate::config::UNMANAGED_KEY
                 )),
             ),

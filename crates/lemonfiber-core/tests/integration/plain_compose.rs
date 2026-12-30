@@ -204,10 +204,14 @@ async fn an_overlay_overrides_the_project_under_plain_compose_as_it_does_under_l
 #[tokio::test(start_paused = true)]
 async fn the_project_a_reset_writes_resolves_under_plain_compose() {
     let (ctx, project) = machine("plain-reset", None);
+    let read = dispatch(Command::Reset { agreement: None }, &ctx).await;
+    let Ok(Outcome::Reset(read)) = read else {
+        unreachable!("a reset is read: {read:?}");
+    };
 
     let outcome = dispatch(
         Command::Reset {
-            agreement: Some("00000000-00000000-00000000".to_owned()),
+            agreement: Some(read.offer),
         },
         &ctx,
     )

@@ -168,7 +168,7 @@ fn refusal(host: &str, path: &Path) -> Problem {
         Remedy::new(format!(
             "Make the location on {host}, or point lemonfiber at one that is there"
         ))
-        .with_detail("lemonfiber config set DATA_ROOT <path on that machine>"),
+        .with_detail("lemonfiber config set DATA_ROOT <path>"),
     )
     .in_state(State::Guided)
 }

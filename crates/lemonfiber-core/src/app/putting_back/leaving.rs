@@ -111,7 +111,7 @@ pub(super) fn noted(going: &Installed) -> Noted {
             "its containers come off the machine, since the secret made for them goes back; {} \
              plugin remove {} takes the rest of it away",
             crate::PRODUCT,
-            going.plugin
+            crate::shell::word(&going.plugin)
         ),
     }
 }

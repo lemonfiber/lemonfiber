@@ -14,7 +14,7 @@
 use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
 use lemonfiber_core::model::{Handoff, HandoffRemedy, HandoffState};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::offered;
+use lemonfiber_platform::shell::{offered, Offered};
 
 use super::super::{qr, Lines};
 
@@ -43,13 +43,21 @@ pub(crate) fn handoff(report: &Handoff) -> Lines {
     lines
 }
 
+/// The command `offered`, between backticks where it is one line.
+fn ticked(offered: Offered) -> String {
+    match offered.line {
+        Some(line) => format!("`{line}`"),
+        None => offered.said(),
+    }
+}
+
 /// The command that takes the next step, said as this surface takes it.
 fn remedied(remedy: HandoffRemedy, report: &Handoff) -> String {
     let name = report.name.as_str();
-    let again = || offered(&[PRODUCT, "household", "handoff", name]).ticked();
+    let again = || ticked(offered(&[PRODUCT, "household", "handoff", name]));
     match (remedy, report.state) {
         (HandoffRemedy::Invite, _) => {
-            let invite = offered(&[PRODUCT, "invite", name]).ticked();
+            let invite = ticked(offered(&[PRODUCT, "invite", name]));
             format!("To invite them: {invite}")
         }
         (HandoffRemedy::AskAgain, HandoffState::Failed) => {

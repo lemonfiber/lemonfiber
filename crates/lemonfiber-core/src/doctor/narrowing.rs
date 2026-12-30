@@ -22,7 +22,7 @@ use super::{Category, Check, Finding};
 
 /// What the bundled ids that begin with no family begin with: a command this machine keeps
 /// running, and the start at boot.
-const APART: [&str; 2] = [super::waking::HOSTED, "boot"];
+const APART: [&str; 2] = [super::waking::ASKED_OF_HOSTED, "boot"];
 
 /// What a run was narrowed to.
 #[derive(Debug, Clone, PartialEq, Eq)]

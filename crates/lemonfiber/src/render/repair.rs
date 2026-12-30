@@ -169,8 +169,8 @@ fn restoring(action: &Action) -> String {
         Action::Regrant { plugin, grant, .. } => {
             format!(
                 "{plugin}'s grant of {credential} ended, as it was; {plugin} may still hold it, \
-                 and {} {credential} takes the copy back",
-                lemonfiber_core::plugin::ROTATING,
+                 and {} takes the copy back",
+                lemonfiber_core::plugin::rotate_command(&grant.credential),
                 credential = grant.credential,
             )
         }

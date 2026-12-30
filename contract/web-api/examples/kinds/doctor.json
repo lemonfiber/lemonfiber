@@ -469,7 +469,7 @@
           "remedies": [
             {
               "action": "Give each setting a service waits for",
-              "by_hand": false,
+              "by_hand": true,
               "detail": "lemonfiber settings set <setting>=<value>"
             }
           ],

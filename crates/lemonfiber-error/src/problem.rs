@@ -120,9 +120,9 @@ pub struct Remedy {
     /// `by_hand` is true.
     pub detail: Option<String>,
     /// Whether `detail` is text to read rather than a command to run: a plugin wrote it, or it
-    /// leaves a word out for whoever reads it to type by hand, and shows that word on a line of
-    /// its own. A client offers no way to copy it. Always said, and read as true where a record
-    /// does not say it.
+    /// leaves a word for whoever reads it to type by hand, shown on a line of its own or named
+    /// between `<` and `>`. A client offers no way to copy it. Always said, and read as true
+    /// where a record does not say it.
     #[serde(default = "unsaid")]
     pub by_hand: bool,
 }
@@ -154,7 +154,7 @@ impl Remedy {
     /// rule that holds until somebody is in a hurry.
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         let detail = detail.into();
-        self.by_hand = lemonfiber_platform::shell::is_by_hand(&detail);
+        self.by_hand = lemonfiber_platform::shell::is_unfinished(&detail);
         self.detail = Some(crate::withheld::withheld_text(&detail));
         self
     }

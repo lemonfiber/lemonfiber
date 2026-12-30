@@ -8,7 +8,7 @@
       "type": "string"
     },
     "by_hand": {
-      "description": "Whether `detail` is text to read rather than a command to run: a plugin wrote it, or it\nleaves a word out for whoever reads it to type by hand, and shows that word on a line of\nits own. A client offers no way to copy it. Always said, and read as true where a record\ndoes not say it.",
+      "description": "Whether `detail` is text to read rather than a command to run: a plugin wrote it, or it\nleaves a word for whoever reads it to type by hand, shown on a line of its own or named\nbetween `<` and `>`. A client offers no way to copy it. Always said, and read as true\nwhere a record does not say it.",
       "type": "boolean",
       "default": true
     },

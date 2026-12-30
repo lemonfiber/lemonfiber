@@ -187,9 +187,8 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
         for grant in &would.declined {
             lines.put(format!("      {}", crossing(grant)));
             lines.put(format!(
-                "        {} {plugin} {}",
-                lemonfiber_core::plugin::GRANTING,
-                plain(&grant.credential)
+                "        {}",
+                lemonfiber_core::plugin::grant_command(plugin, &grant.credential)
             ));
         }
     }
@@ -217,7 +216,7 @@ pub(super) fn offered(would: &Installed) -> Lines {
 
 /// The command that gives `offered`.
 pub(super) fn given(offered: &Offered<'_>) -> String {
-    format!("{GIVING} {}", plain(&offered.name))
+    format!("{GIVING} {}", word(&offered.name))
 }
 
 /// One credential that crosses or would: whose it is, and the capability it is for, the

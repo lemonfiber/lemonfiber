@@ -17,7 +17,7 @@ use crate::model::{BootOutcome, BootReport, HostedWakes, Hosting, WakesState};
 use crate::ports::docker::Lifecycle;
 
 /// What the id of each job's finding begins with, before the job's own name.
-pub(super) const HOSTED: &str = "hosting";
+pub(super) const ASKED_OF_HOSTED: &str = "hosting";
 
 /// The heading an operator reads a job's finding under.
 const TITLE: &str = "What this machine keeps running does its work";
@@ -50,7 +50,7 @@ impl Check for WakingCheck {
     }
 
     fn reports(&self) -> Option<Reported> {
-        Some(bundled(HOSTED))
+        Some(bundled(ASKED_OF_HOSTED))
     }
 }
 
@@ -142,7 +142,7 @@ async fn finding(ctx: &Ctx, what: Hostable, hosting: Hosting) -> Option<Finding>
     };
     Some(Finding::in_category(
         Category::Services,
-        &format!("{HOSTED}.{}", what.name()),
+        &format!("{ASKED_OF_HOSTED}.{}", what.name()),
         TITLE,
         verdict,
     ))

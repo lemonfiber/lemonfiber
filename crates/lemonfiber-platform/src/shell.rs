@@ -57,15 +57,6 @@ impl Offered {
     pub fn said(self) -> String {
         self.said
     }
-
-    /// [`Self::said`], a line between backticks.
-    #[must_use]
-    pub fn ticked(self) -> String {
-        match self.line {
-            Some(line) => format!("`{line}`"),
-            None => self.said,
-        }
-    }
 }
 
 /// Each of `commands`, as [`Offered::said`] has it, within a sentence that goes on after them:
@@ -84,6 +75,14 @@ pub fn in_order(commands: &[String]) -> String {
 #[must_use]
 pub fn is_by_hand(text: &str) -> bool {
     text.contains(BY_HAND)
+}
+
+/// Whether `text` is by hand as [`is_by_hand`] says, or names between `<` and `>` a value for
+/// whoever reads it to fill in, which a shell would read a file's name in.
+#[must_use]
+pub fn is_unfinished(text: &str) -> bool {
+    let named = |word: &str| word.starts_with('<') || word.contains("=<");
+    is_by_hand(text) || text.split_whitespace().any(named)
 }
 
 /// What the command prompt reads inside single quotes, which mean nothing to it.

@@ -144,6 +144,10 @@ fn named_in<'a>(line: &Command, said: &'a str, detail: bool) -> Vec<(&'a str, bo
             let before = said.get(..at)?;
             let after = said.get(at + NAMED.len()..)?;
             let after = after.split(NAMED).next().unwrap_or(after);
+            let last = before.split_whitespace().next_back();
+            if before.ends_with(' ') && last.is_some_and(|word| word.starts_with("--")) {
+                return None;
+            }
             if before.ends_with('`') {
                 return Some((after.split('`').next().unwrap_or(after), true));
             }
@@ -321,6 +325,7 @@ fn a_command_that_is_none_is_found_and_prose_naming_the_product_is_not() {
         ("`{PRODUCT} settings set lan-host=<address>`", false),
         ("`lemonfiber up --service {service}`", false),
         ("lemonfiber seed, and look again", true),
+        ("docker compose --project-name lemonfiber --file one", false),
     ] {
         assert_eq!(
             judged(&line, said, detail).1,
@@ -376,7 +381,7 @@ fn a_detail_that_begins_as_a_command_is_nothing_else() {
 #[test]
 fn a_command_that_goes_on_as_a_sentence_is_told_from_one_that_ends() {
     let said = r#".with_detail("lemonfiber seed writes what is missing").with_detail(format!(
-        "lemonfiber config show {}", key))"#;
+        "lemonfiber logs {}", key))"#;
 
     let found = details(said);
 
@@ -384,7 +389,7 @@ fn a_command_that_goes_on_as_a_sentence_is_told_from_one_that_ends() {
         found,
         [
             "lemonfiber seed writes what is missing",
-            "lemonfiber config show x"
+            "lemonfiber logs x"
         ]
     );
     let whole: Vec<bool> = found.iter().map(|said| is_whole(said)).collect();

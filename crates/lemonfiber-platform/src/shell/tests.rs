@@ -1,6 +1,6 @@
 use super::{
-    at, here, in_order, is_by_hand, offer, posix, powershell, reading, settle, word, words, Shell,
-    ANY, LEFT_OUT, POSIX, WINDOWS,
+    at, here, in_order, is_by_hand, is_unfinished, offer, posix, powershell, reading, settle, word,
+    words, Shell, ANY, LEFT_OUT, POSIX, WINDOWS,
 };
 use crate::host::HostOs;
 
@@ -153,7 +153,7 @@ fn a_word_with_no_safe_form_is_shown_beside_the_command() {
     let twice = offer(&["a\nb", "c\u{3}d"], ANY);
     assert_eq!(twice.by_hand, ["a\nb", "c\u{3}d"]);
     assert_eq!(
-        twice.ticked().lines().skip(1).collect::<Vec<_>>(),
+        twice.said().lines().skip(1).collect::<Vec<_>>(),
         [
             r"    a\nb",
             "then by hand, as one word, the text on the next line, which is no part of a command",
@@ -171,12 +171,24 @@ fn a_safe_command_is_a_line() {
         Some(r#"lemonfiber trace "two words""#)
     );
     assert!(offered.by_hand.is_empty());
-    assert_eq!(
-        offered.clone().ticked(),
-        r#"`lemonfiber trace "two words"`"#
-    );
+    assert_eq!(offered.clone().said(), r#"lemonfiber trace "two words""#);
     assert!(!is_by_hand(&offered.said()));
     assert!(is_by_hand(LEFT_OUT));
+}
+
+/// A command with a value to fill in is not one to copy as it is, and one without is.
+#[test]
+fn a_command_with_a_value_to_fill_in_is_unfinished() {
+    for said in [
+        "lemonfiber logs <service>",
+        "lemonfiber settings set tz=<value>",
+        LEFT_OUT,
+    ] {
+        assert!(is_unfinished(said), "{said}");
+    }
+    for said in ["lemonfiber logs sonarr", "lemonfiber settings set tz=UTC"] {
+        assert!(!is_unfinished(said), "{said}");
+    }
 }
 
 /// Commands to type in order stand in one sentence, and on lines of their own where one
