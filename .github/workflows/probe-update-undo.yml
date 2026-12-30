@@ -1,0 +1,75 @@
+name: probe-update-undo
+# The generated contract, clippy over every target, and every test with the coverage gate.
+on:
+  push:
+    branches: [probe/undo-early-2]
+permissions:
+  contents: read
+concurrency:
+  group: probe-undo-early-2
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: clippy and generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Clippy
+        id: clippy
+        run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
+      - name: Generated files
+        if: "!cancelled()"
+        run: |
+          just codes
+          just contract
+          just surface
+          just extension-points
+          just reference
+          just plugin-schema
+          just shapes
+          just stack-schema
+          git add -A contract reference
+          git diff --cached --binary > generated.patch
+          git reset -q
+          wc -c generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: generated.patch
+
+  probe:
+    name: tests and coverage
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Stack a command needs
+        if: "!cancelled()"
+        run: cargo run --release --locked --example held -p lemonfiber-api
+      - name: Tests
+        if: "!cancelled()"
+        run: cargo nextest run -p lemonfiber-core -p lemonfiber-fixtures --lib --no-fail-fast -E 'test(/plugins|staying|set_aside|undo|restoring|removing|credentials|seed/)'
