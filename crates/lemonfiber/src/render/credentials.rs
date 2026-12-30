@@ -102,8 +102,10 @@ fn granting(grant: &Granted) -> String {
     match grant.state {
         GrantState::Granted => format!("{what}, approved {}", approved(grant.at)),
         GrantState::Waiting => format!(
-            "{what}; {}",
-            lemonfiber_core::plugin::grant_command(&grant.plugin, &grant.credential)
+            "{what}; {} {} {}",
+            lemonfiber_core::plugin::GRANTING,
+            word(&grant.plugin),
+            word(&grant.credential)
         ),
     }
 }

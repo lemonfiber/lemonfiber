@@ -2,6 +2,7 @@
 
 use lemonfiber_core::app::putting_back::Reversal;
 use lemonfiber_core::journal::{Action, Undo};
+use lemonfiber_platform::shell::word;
 
 use super::super::super::Lines;
 
@@ -91,9 +92,10 @@ pub(super) fn undone(undo: &Undo) -> String {
         } => format!("granted {} to {plugin} again", grant.credential),
         Action::Regrant { plugin, grant, .. } => {
             format!(
-                "ended {plugin}'s grant of {credential}; {plugin} may still hold it, and {} \
+                "ended {plugin}'s grant of {credential}; {plugin} may still hold it, and {} {} \
                  takes the copy back",
-                lemonfiber_core::plugin::rotate_command(&grant.credential),
+                lemonfiber_core::plugin::ROTATING,
+                word(&grant.credential),
                 credential = grant.credential,
             )
         }

@@ -187,8 +187,10 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
         for grant in &would.declined {
             lines.put(format!("      {}", crossing(grant)));
             lines.put(format!(
-                "        {}",
-                lemonfiber_core::plugin::grant_command(plugin, &grant.credential)
+                "        {} {} {}",
+                lemonfiber_core::plugin::GRANTING,
+                word(plugin),
+                word(&grant.credential)
             ));
         }
     }

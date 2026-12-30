@@ -6,6 +6,7 @@
 use lemonfiber_core::journal::Action;
 use lemonfiber_core::repair::run::{Report, Reversal};
 use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS};
+use lemonfiber_platform::shell::word;
 
 use super::Lines;
 
@@ -169,8 +170,9 @@ fn restoring(action: &Action) -> String {
         Action::Regrant { plugin, grant, .. } => {
             format!(
                 "{plugin}'s grant of {credential} ended, as it was; {plugin} may still hold it, \
-                 and {} takes the copy back",
-                lemonfiber_core::plugin::rotate_command(&grant.credential),
+                 and {} {} takes the copy back",
+                lemonfiber_core::plugin::ROTATING,
+                word(&grant.credential),
                 credential = grant.credential,
             )
         }
