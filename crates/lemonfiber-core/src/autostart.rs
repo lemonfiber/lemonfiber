@@ -288,13 +288,13 @@ impl Returning {
     /// Which forms a boot would start, or why it would start none.
     ///
     /// The pinned forms stand ahead of the last-run ones, which is the whole of what
-    /// pinning means. A machine that never started any starts none: a boot brings back
-    /// what ran, and nothing is started there for the first time without anybody asking.
+    /// pinning means. A machine that never started any and pins none starts none: a boot brings
+    /// back what ran, and nothing is started there for the first time without anybody asking.
     ///
     /// # Errors
     ///
     /// Returns [`Held`] where autostart was not asked for, where the stack was stopped on
-    /// purpose, or where nothing was ever started.
+    /// purpose, or where nothing was ever started and no form is pinned.
     pub fn at_boot(&self) -> Result<&[String], Held> {
         if !self.wanted.on_boot() {
             return Err(Held::NotAsked);
@@ -302,7 +302,7 @@ impl Returning {
         if self.halted {
             return Err(Held::StoppedOnPurpose);
         }
-        if self.last_run.is_none() {
+        if self.pinned.is_empty() && self.last_run.is_none() {
             return Err(Held::NeverStarted);
         }
         Ok(self.forms())
