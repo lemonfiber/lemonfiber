@@ -1,0 +1,188 @@
+name: probe-services-disk
+# The generated contract, clippy over every target, and every test with the coverage gate.
+on:
+  push:
+    branches: [probe/services-disk]
+permissions:
+  contents: read
+concurrency:
+  group: probe-services-disk
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: clippy on Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Long paths, and files as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --keep-going --locked -- -D warnings
+
+  check:
+    name: clippy and generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+      - name: Generated files
+        if: "!cancelled()"
+        run: |
+          just codes
+          just contract
+          just surface
+          just extension-points
+          just reference
+          just plugin-schema
+          just shapes
+          just stack-schema
+          git add -A contract reference
+          git diff --cached --binary > generated.patch
+          git reset -q
+          git apply --stat generated.patch || true
+          test ! -s generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: generated.patch
+
+  probe:
+    name: tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Stack a command needs
+        if: "!cancelled()"
+        run: cargo run --release --locked --example held -p lemonfiber-api
+      - name: Room
+        if: "!cancelled()"
+        run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        if: "!cancelled()"
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: "!cancelled()"
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
+            exit 1
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "failure()"
+        with:
+          name: coverage-report
+          path: report.json
+          if-no-files-found: ignore
+
+  red:
+    name: red without each change (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-nextest
+        with:
+          tool: cargo-nextest
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Each change taken away by itself
+        run: |
+          # Each change taken away by itself: the tests named for it fail, and pass with it.
+          set -uo pipefail
+          core=crates/lemonfiber-core/src; bad=0; at=0
+          judged() { # name, file, sed expression, package, test
+            local name=$1 file=$2 how=$3 package=$4 test=$5
+            at=$((at + 1)); [ $((at % 3)) = "${{ matrix.part }}" ] || return 0
+            cargo nextest run --locked -p "$package" -E "test(/$test\$/)" --no-tests=fail >green.log 2>&1 || { echo "NOT GREEN WITH IT: $name"; tail -40 green.log; bad=1; return; }
+            sed -i -E "$how" "$file"
+            if git diff --quiet; then echo "NOTHING TAKEN AWAY: $name"; bad=1; return; fi
+            if ! cargo nextest run --locked -p "$package" -E "test(/$test\$/)" --no-run >built.log 2>&1; then echo "DOES NOT BUILD: $name"; tail -40 built.log; bad=1
+            elif cargo nextest run --locked -p "$package" -E "test(/$test\$/)" >red.log 2>&1; then echo "STILL GREEN WITHOUT IT: $name"; bad=1
+            else echo "RED WITHOUT IT: $name ($test)"; grep -E '^ +FAIL|panicked at' red.log | sort -u | head -4; fi
+            git checkout -q -- "$file"
+          }
+          judged "a start whose service did not stay up fails" crates/lemonfiber/src/exit/reports.rs 's/report\.down\.is_empty\(\)/true/' lemonfiber a_start_whose_service_did_not_stay_up_does_not_succeed
+          judged "an engine that does not answer" $core/app/engine/falling.rs 's/read\.unwrap_or\(services\)/read.unwrap_or_default()/' lemonfiber-core an_engine_that_does_not_answer_leaves_the_watch_standing
+          judged "only what the start started" $core/app/engine/falling.rs '/\.filter\(\|service\| started\(&service\.id\)\)/d' lemonfiber-core a_service_the_start_did_not_start_is_not_named
+          judged "undecided is said so" $core/app/engine/falling.rs 's/Some\(Fell::Undecided\)/Some(Fell::KeepsRestarting)/' lemonfiber-core a_start_names_what_did_not_stay_up
+          judged "a line is cut" $core/app/engine/settling.rs 's/crate::text::fitted\(&shown, LONGEST\)/shown/' lemonfiber-core a_long_line_is_cut
+          judged "a key is not handed the lines" $core/app/outcome/unquoted.rs 's/down\.said\.clear\(\);/let _ = \&down.said;/' lemonfiber-core a_start_reaches_a_key_and_a_member_without_what_a_service_that_fell_wrote
+          judged "a job is worded for who started it" crates/lemonfiber-api/src/jobs.rs 's/audience\.outcome\(outcome\)\.outcome/outcome/' lemonfiber-api a_key_that_started_the_stack_is_told_what_fell_and_not_what_it_wrote
+          judged "a boot quotes nothing to a key" $core/app/outcome/unquoted.rs 's/after\(\&mut verification\.unsettled, \&mut \[\]\);/let _ = \&verification;/' lemonfiber-core a_boot_reaches_a_key_and_a_member_without_the_lines_it_quotes
+          judged "a boot with a service down" $core/app/boot.rs 's/if !report\.down\.is_empty\(\)/if false/' lemonfiber-core a_boot_after_which_a_service_did_not_stay_up_is_read_as_failed_naming_it
+          judged "a refusal is worded for who started the job" crates/lemonfiber-api/src/jobs.rs 's/audience\.problem\(&problem\)/problem/' lemonfiber-api a_key_that_started_the_stack_is_told_what_fell_and_not_what_it_wrote
+          judged "a refusal without the lines" crates/lemonfiber-api/src/spoken.rs 's/problem\.for_a_key\(\)/problem.clone()/' lemonfiber-api what_a_service_that_never_settled_wrote_reaches_the_operator_alone
+          judged "a start quotes nothing to a key" $core/app/outcome/unquoted.rs 's/report\.first = withheld::unquoted\(report\.first\);//' lemonfiber-core a_start_reaches_a_key_and_a_member_without_the_lines_it_quotes
+          judged "an update quotes nothing to a key" $core/app/outcome/unquoted.rs 's/cut\(why\);/let _ = \&why;/' lemonfiber-core an_update_reaches_a_key_and_a_member_without_the_lines_it_quotes
+          judged "a refusal's quote is cut for a key" crates/lemonfiber-error/src/problem.rs 's/unquoted\(detail\)\.to_owned\(\)/detail.to_owned()/' lemonfiber-api a_refusal_that_quotes_a_service_is_cut_for_a_key
+          judged "a finding without what its service said" $core/scheduled.rs 's/finding\.said = None;//' lemonfiber-core a_doctor_finding_reaches_a_key_without_what_its_service_said
+          judged "the logs hold no kept secret" $core/app/engine/streaming/hiding.rs 's/line\.line = self\.shown\(&line\.line\);/let _ = \&mut line;/' lemonfiber-core a_value_the_store_holds_is_withheld_from_every_line_read
+          judged "a secret stored mid-follow" $core/app/engine/streaming/hiding.rs 's/self\.held\.is_some\(\) \&\& self\.read == Some\(now\)/self.held.is_some()/' lemonfiber-core a_secret_stored_mid_follow_is_withheld_from_the_lines_after_it
+          judged "withheld lines are said to be" $core/app/engine/streaming/hiding.rs 's/\(first \|\| could\)/false/' lemonfiber-core a_log_read_without_the_secrets_to_hide_says_that_its_lines_are_withheld
+          judged "the shared stream quotes no service" crates/lemonfiber-api/src/events/saying.rs '/let said = lemonfiber_error::unquoted\(said\);/d' lemonfiber-api a_line_a_service_wrote_is_not_said_to_every_listener
+          judged "a store read before the lines" $core/app/engine/streaming/hiding.rs 's/_ = again\.tick\(\) => None/() = std::future::pending::<()>() => None/' lemonfiber-core a_store_lost_while_nothing_is_written_is_said_before_the_next_line
+          judged "a store read when a follow opens" $core/app/engine/streaming.rs 's/let unread = hiding\.renewed\(ctx\);/let unread = None;/' lemonfiber-core a_value_replaced_before_the_first_line_of_a_follow_is_withheld_from_it
+          judged "a stopped walkthrough quotes no stored value" $core/walkthrough/run/watch.rs 's/crate::app::engine::lately\(ctx, curators\)\.await/{ let mut all = Vec::new(); if let Ok(mut lines) = ctx.seams.engine.logs(\&ctx.settings.project, curators, crate::ports::docker::LogQuery::last_words()).await { while let Some(line) = lines.recv().await { all.push(line); } } all }/' lemonfiber-core what_a_service_was_saying_is_quoted_with_no_stored_value_in_it
+          judged "a run keeps no stored value" $core/app/scheduled.rs 's/\&withheld::text\(held\.as_deref\(\), \&wrote\)/\&held.map_or(wrote.clone(), |_| wrote.clone())/' lemonfiber-core what_is_kept_of_a_run_holds_no_stored_value
+          judged "a bundle only where the logs are read" crates/lemonfiber-api/src/serve.rs 's/\(!caller\.reads_the_logs\(\)\)/(!caller.reads_the_logs() \&\& caller.member().is_none())/' lemonfiber-api a_bundle_is_given_only_where_the_logs_are_read
+          judged "a wait for the protocol dropped alone" $core/app/engine/inflight.rs 's/Clients::Moving\(protocols\) => protocols\.contains\(&client\.protocol\)/Clients::Moving(protocols) => !protocols.is_empty()/' lemonfiber-core waiting_to_drop_a_protocol_waits_for_no_client_of_the_other
+          judged "a client that refused did answer" $core/app/engine/inflight/unread.rs 's/\| Failure::Disallowed \{ \.\. \} => Self::Refused/| Failure::Disallowed { .. } => Self::Silent/' lemonfiber-core a_client_refusing_for_the_whole_bound_is_not_said_to_be_silent
+          judged "an uninstall names a silent client" $core/uninstall/run/gathering.rs 's/coming_unread: coming\.unread/coming_unread: Vec::new()/' lemonfiber-core a_client_that_does_not_answer_is_named_and_ends_a_wait_with_nothing_removed
+          judged "a removal says a silent client" crates/lemonfiber/src/render/uninstall.rs '/downloads::silent\(&manifest\.coming_unread\)/d' lemonfiber a_removal_names_a_client_that_did_not_say
+          judged "an update asks about a silent client" crates/lemonfiber/src/updating.rs 's/ \&\& report\.in_flight_unread\.is_empty\(\)//' lemonfiber a_client_that_did_not_say_is_interrupted_only_by_a_yes_of_its_own
+          judged "an update offers the wait for a silent client" crates/lemonfiber/src/acting/errand.rs 's/ \|\| !report\.in_flight_unread\.is_empty\(\)//' lemonfiber an_update_whose_client_did_not_say_offers_the_wait
+          judged "an update's wait ends" $core/update/run/staging.rs 's/drained\(ctx, engine::Clients::EVERY, &ways\)\.await\?/drained(ctx, engine::Clients::EVERY, \&ways).await.unwrap_or(())/' lemonfiber-core an_update_whose_wait_ends_on_a_silent_client_stops_nothing
+          judged "a setting's wait ends" $core/app/configuring.rs 's/drained\(ctx, clients, &super::engine::GO_AHEAD\)\.await\?/drained(ctx, clients, \&super::engine::GO_AHEAD).await.unwrap_or(())/' lemonfiber-core a_change_whose_wait_ends_on_a_silent_client_writes_nothing
+          judged "a restart names what it interrupts" crates/lemonfiber/src/engine.rs 's/Command::Restart\(restart\) => coming_down\(ctx, &restart\.forms, &restart\.services\)\.await/Command::Restart(_) => InFlightReport::default()/' lemonfiber a_restart_names_each_download_it_interrupts
+          judged "a switch names what it leaves behind" crates/lemonfiber/src/engine.rs 's/filter\(\|_\| report\.rehearsed\)/filter(|_| false)/' lemonfiber a_switch_names_each_download_in_what_it_leaves_behind
+          judged "a choice names what it stops" crates/lemonfiber/src/engine.rs 's/if !report\.applied/if report.applied/' lemonfiber a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come_up
+          judged "a client that stops with a service" $core/app/engine/inflight.rs 's/super::accompanied::besides\(services, false, &installed\(ctx\), &\|_\| false\)/services.to_vec()/' lemonfiber-core a_client_that_stops_with_a_named_service_is_asked_with_it
+          exit $bad
