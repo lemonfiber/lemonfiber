@@ -301,6 +301,7 @@ async fn an_update_that_cannot_be_put_back_whole_says_which_service_is_without_i
     let heard = Arc::new(Heard::default());
     let mut ctx = ctx.with_archives(archiving(&Arc::new(FakeArchive::carrying())));
     ctx.narrator = heard.clone();
+    ctx.seams.trees = Handing::willing();
     assert!(aside::mended(&ctx).await.is_ok());
     let said = heard.said().join("; ");
     assert!(names_the_key_gone(&said), "{said}");

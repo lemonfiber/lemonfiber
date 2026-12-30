@@ -109,12 +109,16 @@ fn every_mark_is_listed_those_left_running_first() {
         mark("window", running(), &["answers"]),
         mark("adapter", Stands::Stopped, &["answers"]),
     ]);
+    let of = |plugin: &str, one: Mark| Mark {
+        plugin: Some(plugin.to_owned()),
+        ..one
+    };
     assert_eq!(
         marks(&[first, second]),
         vec![
-            mark("window", running(), &["answers"]),
-            mark("adapter", Stands::Stopped, &["answers"]),
-            mark("tunnel", Stands::Stopped, &["speaks"]),
+            of("indexer", mark("window", running(), &["answers"])),
+            of("indexer", mark("adapter", Stands::Stopped, &["answers"])),
+            of("guard", mark("tunnel", Stands::Stopped, &["speaks"])),
         ]
     );
 }
