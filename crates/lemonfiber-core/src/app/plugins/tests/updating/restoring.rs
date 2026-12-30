@@ -151,13 +151,19 @@ async fn a_restore_that_does_not_land_leaves_what_was_kept_where_it_is() {
 
 /// Where what was kept cannot be moved away, the restore says so rather than leaving the next
 /// command to put it over the restored data unsaid.
+#[cfg(unix)]
 #[tokio::test(start_paused = true)]
 async fn what_a_whole_restore_cannot_move_away_is_said() {
+    use std::os::unix::fs::PermissionsExt as _;
+
     let (ctx, archive) = stopped(stuck("restored-unmoved").await, |_| ());
-    let taken = root(&ctx).join(format!("komga.left-{}", ctx.stamp().seconds()));
-    assert!(std::fs::create_dir_all(taken.join("in-the-way")).is_ok());
+    let mode =
+        |mode| std::fs::set_permissions(root(&ctx), std::fs::Permissions::from_mode(mode)).is_ok();
+    assert!(mode(0o500));
 
     let refused = restored(&ctx, archive).await.err();
+
+    assert!(mode(0o700));
 
     assert!(
         refused
