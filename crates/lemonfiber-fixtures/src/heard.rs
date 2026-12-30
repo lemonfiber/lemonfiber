@@ -9,7 +9,7 @@ use lemonfiber_ports::narration::{Arrival, Narrator};
 /// What a narrator watching something answers as each line is said.
 type Watched = Box<dyn Fn() -> bool + Send + Sync>;
 
-/// What is done as each line of a log is handed on.
+/// What is done as a log is opened, or as each line of one is handed on.
 type Heeded = Box<dyn Fn() + Send + Sync>;
 
 /// Everything a run said, and every line of a pull it handed on, each in its order.
@@ -31,6 +31,8 @@ pub struct Heard {
     seen: Mutex<Vec<bool>>,
     /// What it does as each line of a log is handed on, where it does anything.
     heeding: Option<Heeded>,
+    /// What it does as a log it reads is opened, where it does anything.
+    opening: Option<Heeded>,
 }
 
 impl Heard {
@@ -50,6 +52,16 @@ impl Heard {
     pub fn heeding(heeded: impl Fn() + Send + Sync + 'static) -> Self {
         Self {
             heeding: Some(Box::new(heeded)),
+            ..Self::default()
+        }
+    }
+
+    /// A narrator doing `heeded` as a log it reads is opened, so a test can change something
+    /// before the first line.
+    #[must_use]
+    pub fn opening(heeded: impl Fn() + Send + Sync + 'static) -> Self {
+        Self {
+            opening: Some(Box::new(heeded)),
             ..Self::default()
         }
     }
@@ -124,6 +136,10 @@ impl Narrator for Heard {
         crate::noted(&self.pulled, line.to_owned());
     }
 
+    async fn logs_opened(&self) {
+        opened(self);
+    }
+
     async fn logged(&self, line: &LogLine) {
         logged(self, line);
     }
@@ -146,6 +162,13 @@ fn say(fake: &Heard, said: &str) {
         crate::noted(&fake.seen, watched());
     }
     crate::noted(&fake.said, said.to_owned());
+}
+
+/// How `Heard` answers `logs_opened`.
+fn opened(fake: &Heard) {
+    if let Some(heeded) = &fake.opening {
+        heeded();
+    }
 }
 
 /// How `Heard` answers `logged`.
