@@ -33,7 +33,7 @@ fn machine(project: &std::path::Path) -> (Ctx, Arc<Fake>, Register) {
     }])
     .to_string();
     let http = holding(&held);
-    let mut ctx = installed(project, http.clone());
+    let mut ctx = installed(project, http.clone()).with_patience(std::time::Duration::ZERO);
     let beside = Reporting::holding(&[SHELF], Lifecycle::Running, Health::Healthy);
     ctx.seams.engine =
         Arc::new(crate::test_support::contracted_engine(&[WATCHER]).alongside(beside));
@@ -73,7 +73,7 @@ async fn a_plugin_that_goes_takes_its_monitor_and_one_that_stays_keeps_it() {
     assert!(retired(&http).is_empty());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn removing_a_plugin_names_its_monitor_before_and_after() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-removing");
     let (ctx, http, _) = machine(&project);
@@ -105,7 +105,7 @@ async fn removing_a_plugin_names_its_monitor_before_and_after() {
     assert_eq!(retired(&http), [way_in()]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_household_host_changed_names_each_monitor_that_goes_with_it() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-host");
     let (ctx, http, mut register) = machine(&project);
