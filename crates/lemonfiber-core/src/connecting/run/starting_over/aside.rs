@@ -54,19 +54,19 @@ impl Aside {
         }
         if stands(&self.whole) {
             return if stands(&self.at) {
-                cleared(&self.at).map_err(said)
+                cleared(&self.at).map_err(|why| said(&why))
             } else {
                 Ok(())
             };
         }
-        self.swept().map_err(said)?;
+        self.swept().map_err(|why| said(&why))?;
         confined
             .made(&self.part, &self.stack, Readable::Private)
             .map_err(|fault| fault.message)?;
         if stands(&self.at) {
-            emptied_into(&self.at, &self.part).map_err(said)?;
+            emptied_into(&self.at, &self.part).map_err(|why| said(&why))?;
         }
-        std::fs::rename(&self.part, &self.whole).map_err(said)
+        std::fs::rename(&self.part, &self.whole).map_err(|why| said(&why))
     }
 
     /// Put back a copy of everything that is aside, where anything is. What is aside stays
@@ -80,7 +80,7 @@ impl Aside {
             return Ok(());
         }
         self.returned()
-            .map_err(|why| format!("what it held is still at {}: {}", self.kept(), said(why)))
+            .map_err(|why| format!("what it held is still at {}: {}", self.kept(), said(&why)))
     }
 
     /// Take away what is aside once it was put back.
@@ -90,7 +90,7 @@ impl Aside {
     /// Why it still counts as aside, in words.
     pub(super) fn settled(&self) -> Result<(), String> {
         if stands(&self.part) {
-            std::fs::rename(&self.part, &self.done).map_err(said)?;
+            std::fs::rename(&self.part, &self.done).map_err(|why| said(&why))?;
         }
         let _ = self.swept();
         Ok(())
@@ -132,7 +132,7 @@ impl Aside {
 }
 
 /// `why` in the platform's words.
-fn said(why: std::io::Error) -> String {
+fn said(why: &std::io::Error) -> String {
     why.to_string()
 }
 

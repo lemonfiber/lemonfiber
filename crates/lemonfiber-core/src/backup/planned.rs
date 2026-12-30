@@ -51,7 +51,7 @@ pub struct Plan {
 ///
 /// Constants rather than inline strings so the writer and the reader cannot drift
 /// onto different names for the same area.
-pub(super) mod area {
+pub(crate) mod area {
     /// lemonfiber's own configuration — `.env`, the change journal, setup progress.
     pub const CONFIG: &str = "config";
     /// The per-service configuration directories the containers mount.

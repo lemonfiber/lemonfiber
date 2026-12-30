@@ -359,8 +359,7 @@ pub mod run;
 
 pub use compatibility::{relocation, Compatibility, Relocation};
 pub use grounds::Grounds;
-use planned::area;
-pub(crate) use planned::part;
+pub(crate) use planned::{area, part};
 pub use planned::{destinations, plan, restored_areas, Part, Plan, Ran};
 pub use retention::Retention;
 
