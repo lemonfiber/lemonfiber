@@ -152,7 +152,7 @@ async fn captured(
         .extract(&report.path, &targets, Arc::new(Untold) as Arc<dyn Meter>)
         .await;
     let _ = crate::within::removed(&into);
-    read.map(|_| report.path)
+    read.map(|()| report.path)
         .map_err(|fault| refused(format!("its backup cannot be read: {}", fault.message)))
 }
 
@@ -342,7 +342,7 @@ pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Pro
 /// Write down how far the request service is with starting over.
 fn noted(ctx: &Ctx, over: Option<&StartingOver>) -> Result<(), Box<Problem>> {
     super::changed(ctx, &mut |connected| {
-        connected.starting_over = over.cloned()
+        connected.starting_over = over.cloned();
     })
 }
 

@@ -42,7 +42,7 @@ pub(super) async fn let_in(
             password: password.clone(),
         };
         changed(ctx, &mut |connected| {
-            begin(&mut connected.letting_in, &account.name)
+            begin(&mut connected.letting_in, &account.name);
         })?;
         let let_in = adapter
             .let_in(&by, &account)
@@ -50,7 +50,7 @@ pub(super) async fn let_in(
             .map_err(|failure| candidate.silent(&failure))?;
         if !matches!(let_in, LetIn::Made { .. }) {
             changed(ctx, &mut |connected| {
-                settle(&mut connected.letting_in, &account.name)
+                settle(&mut connected.letting_in, &account.name);
             })?;
         }
         came = (let_in, account.name);

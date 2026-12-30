@@ -26,7 +26,6 @@ jobs:
         run: |
           cargo fmt --all --check || wrong=1
           cargo check --workspace --all-targets --locked --keep-going || exit 1
-          cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
           exit "${wrong:-0}"
   judged:
     needs: builds
@@ -76,6 +75,19 @@ jobs:
           git clone --quiet --depth 1 --branch main https://github.com/lemonfiber/spec.git "$RUNNER_TEMP/spec"
           git -C "$RUNNER_TEMP/spec" rev-parse HEAD
           python3 scripts/settings_match_the_contract.py --spec "$RUNNER_TEMP/spec"
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
   cures:
     needs: builds
     runs-on: ubuntu-latest
