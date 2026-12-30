@@ -213,9 +213,9 @@ codes! {
         severity: Error,
         status: 400,
         since: "0.20.0",
-        meaning: "The address opens the media server lemonfiber already runs, not one of your \
-            own. Nothing was changed.",
-        remedy: "Give the address of your own media server.",
+        meaning: "The address opens the media server lemonfiber already runs, or your own \
+            through lemonfiber itself. Nothing was changed.",
+        remedy: "Give the address your own media server itself answers at.",
         household: fault,
     }
     /// Said where the request service is set up with another media server, or does not say.

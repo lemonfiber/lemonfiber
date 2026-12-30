@@ -66,6 +66,13 @@ impl Address {
         format!("{}{path}", self.written)
     }
 
+    /// The port it is reached at.
+    pub(crate) fn port(&self) -> Option<u16> {
+        Url::parse(&self.written)
+            .ok()
+            .and_then(|url| url.port_or_known_default())
+    }
+
     /// Whether what crosses to it is encrypted.
     pub(crate) const fn encrypted(&self) -> bool {
         self.encrypted

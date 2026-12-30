@@ -98,6 +98,23 @@ async fn another_server_at_the_new_address_is_refused_and_nothing_is_changed() {
     assert_eq!(address(&ctx), Some(both(LAN)));
 }
 
+/// Its id is the right one there, since lemonfiber passes on what the server answers.
+#[tokio::test(start_paused = true)]
+async fn an_address_where_a_service_of_the_stack_answers_is_refused_and_nothing_is_changed() {
+    let (mut ctx, _) = connected("moving-here").await;
+    let engine = |port: u16| {
+        let running = crate::test_support::media::running();
+        Arc::new(running.publishing(&[(crate::test_support::media::ADAPTER, "0.0.0.0", port)]))
+    };
+
+    ctx.seams.engine = engine(8097);
+    assert_eq!(told(&ctx, &moving(None)).await.err(), Some(codes::OUR_OWN));
+    assert_eq!(address(&ctx), Some(both(LAN)));
+
+    ctx.seams.engine = engine(8098);
+    assert!(told(&ctx, &moving(None)).await.is_ok());
+}
+
 #[tokio::test(start_paused = true)]
 async fn an_address_the_stack_cannot_reach_it_at_is_put_back() {
     let (ctx, _) = connected("moving-back").await;

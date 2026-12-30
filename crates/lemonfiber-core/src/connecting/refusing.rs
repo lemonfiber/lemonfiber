@@ -168,6 +168,17 @@ pub(crate) fn our_own(address: &str) -> Problem {
     )
 }
 
+/// The refusal of `address` where lemonfiber itself is what answers there, in front of the
+/// server that is connected.
+pub(crate) fn through_here(address: &str) -> Problem {
+    Problem::new(
+        connect::OUR_OWN,
+        format!("{address} opens your server through lemonfiber itself"),
+        format!("The way to your server would lead back to where it starts. {UNCHANGED}"),
+        Remedy::new("Give the address your own media server itself answers at"),
+    )
+}
+
 /// The refusal while the request service, called `name`, is set up with another media server.
 pub(crate) fn requests_in_use(name: &str) -> Problem {
     Problem::new(
