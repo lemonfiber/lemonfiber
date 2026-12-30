@@ -356,6 +356,9 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     for answered in &report.nonconforming {
         lines.put(plain(&answered.said()));
     }
+    if let Some(why) = &report.undecided {
+        lines.put(format!("needs a choice: {}", plain(why)));
+    }
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));
     lines

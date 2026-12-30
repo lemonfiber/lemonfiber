@@ -425,6 +425,7 @@ fn a_status() -> StatusReport {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        undecided: None,
     }
 }
 

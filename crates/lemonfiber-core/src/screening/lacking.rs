@@ -13,7 +13,7 @@ use crate::ports::docker::Lifecycle;
 use super::door::Unrouted;
 
 /// What a browser lacks to play anything from this stack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Lacking {
     /// An address of the front door with a certificate it trusts.
     Route(Unrouted),
@@ -26,7 +26,7 @@ pub(crate) enum Lacking {
 impl Lacking {
     /// What is lacking, as the operator is told it.
     #[must_use]
-    pub(crate) const fn said(self) -> &'static str {
+    pub(crate) fn said(&self) -> &str {
         match self {
             Self::Route(unrouted) => unrouted.said(),
             Self::Pass => {
@@ -41,7 +41,7 @@ impl Lacking {
 
     /// The code it is raised under.
     #[must_use]
-    pub(crate) const fn code(self) -> Code {
+    pub(crate) const fn code(&self) -> Code {
         match self {
             Self::Route(_) => NO_BROWSER_ROUTE,
             Self::Pass | Self::Answer => PASSLESS,
@@ -50,7 +50,7 @@ impl Lacking {
 
     /// The way out of it.
     #[must_use]
-    pub(crate) fn remedy(self) -> Remedy {
+    pub(crate) fn remedy(&self) -> Remedy {
         match self {
             Self::Route(Unrouted::Unread) => {
                 Remedy::new("Read what is wrong with the stack or the record of its plugins")
@@ -61,6 +61,10 @@ impl Lacking {
             }
             Self::Route(Unrouted::Guard) => {
                 installing("Install the door plugin", guard::CAPABILITY)
+            }
+            Self::Route(Unrouted::Contested(_)) => {
+                Remedy::new("Choose which one guards the media server's streams")
+                    .with_detail("lemonfiber wiring fill")
             }
             Self::Route(Unrouted::Domain) => Remedy::new(
                 "Record a domain whose addresses point at this machine",

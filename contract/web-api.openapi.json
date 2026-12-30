@@ -25051,6 +25051,13 @@
             },
             "type": "array"
           },
+          "undecided": {
+            "description": "Why no guard of the media server's streams is told of a change, where several could\nbe and none is chosen, naming each and how to choose; absent otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "undeclared": {
             "description": "The containers running under this project that the stack never declared.\n\nKept apart from the services rather than mixed in with them, because what is\nknown about each is different: a service has a profile, a criticality and a\ndescription, and one of these has a name and a state and nothing else. Shown\nall the same — something running under this project's name that lemonfiber did\nnot put there is the operator's business whether or not lemonfiber understands\nit.",
             "items": {

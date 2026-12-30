@@ -133,6 +133,7 @@ families! {
     form => "FORM": "choosing what to run",
     gate => "GATE": "the request gate",
     gone => "GONE": "taking lemonfiber off this machine",
+    guard => "GUARD": "the guard in front of the media server",
     handoff => "HANDOFF": "pointing somebody's device at the stack",
     host => "HOST": "keeping a command running without a terminal",
     invite => "INVITE": "offering somebody an account",

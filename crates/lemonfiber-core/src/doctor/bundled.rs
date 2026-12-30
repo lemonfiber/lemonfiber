@@ -58,6 +58,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.decline-key",
     "services.egress",
     "services.fence",
+    "services.guarded-keys",
     "services.household-asking",
     "services.left-behind",
     "services.left-over",

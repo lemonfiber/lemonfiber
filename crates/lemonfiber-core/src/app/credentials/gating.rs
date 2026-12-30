@@ -6,9 +6,10 @@
 //! core's own copy, the one filed under the gate's name in the media server that hashes to
 //! it.
 //!
-//! **A replacement keeps a working key at every moment.** A new key is minted, handed to
-//! the gate with every route it admits, proven by the SHA-256 the gate answers and against
-//! the media server, and only then is the old one revoked. Where any step fails the new key
+//! **A replacement keeps a working key at every moment.** A new key is minted, named to the
+//! stream guard as one it refuses, handed to the gate with every route it admits, proven by
+//! the SHA-256 the gate answers and against the media server, and only then is the old one
+//! revoked. Where any step fails the new key
 //! is revoked and the old routes handed back. A revocation of the old key that the media
 //! server refuses leaves it filed under the gate's name and held by nothing, which the next
 //! seed revokes.
@@ -18,18 +19,18 @@ use std::sync::Arc;
 use lemonfiber_manifest::Service;
 
 use super::declining::{NO_ADMINISTRATOR, UNTAKEN};
-use super::rotating::{said, unproven, would_rotate};
+use super::rotating::{finished, said, unproven, would_rotate};
 use crate::app::gating;
 use crate::app::targets::MediaServer;
 use crate::app::Ctx;
-use crate::app_keys::GATE_APP;
-use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State};
+use crate::app_keys::{withdrawn, GATE_APP};
+use crate::credential::{Held, Origin, Rotation, State};
 use crate::ports::digest::sha256;
 use crate::ports::service::{Admitted, AppKeys, Gated, Gating, Target};
 use crate::wiring::Fillers;
 
 /// What the key is recorded as.
-pub(super) const SETTING: &str = "request-gate/upstreams.json#jellyfin";
+pub(crate) const SETTING: &str = "request-gate/upstreams.json#jellyfin";
 
 /// What the inventory calls it.
 const NAME: &str = "Jellyfin request-gate key";
@@ -65,13 +66,10 @@ const ROTATING: &str = "a real run would mint a new key on the media server, han
 const LANDED: &str = "The media server took the new key, and the request gate holds it";
 
 /// Why a new key was revoked before it was ever used.
-const UNWRITTEN: &str =
-    "the new key could not be handed to the request gate, so it was revoked and the \
-     old routes handed back";
+const UNWRITTEN: &str = "the new key could not be handed to the request gate";
 
 /// Why a new key was revoked once the gate did not answer holding it.
-const UNHELD: &str = "the request gate did not answer holding the new key, so it was revoked \
-                      and the old routes handed back";
+const UNHELD: &str = "the request gate did not answer holding the new key";
 
 /// Why neither key was revoked where the gate did not answer presenting the old one again.
 const EITHER: &str = "the new key could not be proven, and the request gate did not answer \
@@ -150,31 +148,25 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         Ok(minted) => minted,
         Err(failure) => return unproven(held, &said(&failure)),
     };
+    if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, &minted).await {
+        let said = withdrawn(client.as_ref(), &minted, &why).await;
+        return unproven(held, &said);
+    }
     let after = presenting(&before, &minted);
     let handed = minted.split_whitespace().count() == 1 && gate.admit(&after).await.is_ok();
     if !handed {
-        let why = put_back(&gate, client.as_ref(), &before, (&old, &minted), UNWRITTEN).await;
-        return unproven(held, why);
+        let why = put_back(&gate, client.as_ref(), &before, &old, (&minted, UNWRITTEN)).await;
+        return unproven(held, &why);
     }
     if !holds(gate.as_ref(), &minted).await {
-        let why = put_back(&gate, client.as_ref(), &before, (&old, &minted), UNHELD).await;
-        return unproven(held, why);
+        let why = put_back(&gate, client.as_ref(), &before, &old, (&minted, UNHELD)).await;
+        return unproven(held, &why);
     }
     if client.answers_to(&minted).await.is_err() {
-        let why = put_back(&gate, client.as_ref(), &before, (&old, &minted), UNTAKEN).await;
-        return unproven(held, why);
+        let why = put_back(&gate, client.as_ref(), &before, &old, (&minted, UNTAKEN)).await;
+        return unproven(held, &why);
     }
-    for other in &filed {
-        let _ = client.revoke(other).await;
-    }
-    Rotation::landed(
-        &held.name,
-        LANDED,
-        vec![Propagation {
-            consumer: CONSUMER.to_owned(),
-            reach: Reach::Updated,
-        }],
-    )
+    finished(client.as_ref(), &filed, (held, LANDED), CONSUMER).await
 }
 
 /// The gate, where it can be asked over its contract and may be handed a key `server`
@@ -260,15 +252,15 @@ async fn put_back(
     gate: &Arc<dyn Gating>,
     client: &dyn AppKeys,
     before: &[Gated],
-    (old, minted): (&str, &str),
-    why: &'static str,
-) -> &'static str {
+    old: &str,
+    (minted, why): (&str, &str),
+) -> String {
     let _ = gate.admit(before).await;
     if !holds(gate.as_ref(), old).await {
-        return EITHER;
+        return EITHER.to_owned();
     }
-    let _ = client.revoke(minted).await;
-    why
+    let said = withdrawn(client, minted, why).await;
+    format!("{said}. The old one was handed back")
 }
 
 #[cfg(test)]

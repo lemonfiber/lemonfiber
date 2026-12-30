@@ -11,6 +11,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::stream::guard;
 
 use super::Ctx;
+use crate::app::keeping_out;
 use crate::app::targets::{spoken, Spoken};
 use crate::pass::{File, PATH, PORT, SERVICE};
 use crate::ports::filesystem::Readable;
@@ -32,7 +33,7 @@ pub(super) const LIVE: &str = "The pass service's live-stream paths";
 /// Apply the stream guard the envelope it enforces where it speaks the contract, and write
 /// the pass service the media server's live-stream paths where it runs, each said as a
 /// connection of its own: one passing nothing where the media server is `kept_off` the
-/// household.
+/// household. Where several guard and none is chosen, that none was handed it.
 pub(super) async fn seed_envelope(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -40,7 +41,11 @@ pub(super) async fn seed_envelope(
     kept_off: &BTreeSet<String>,
 ) -> Vec<Wiring> {
     let Some((guarding, _)) = fillers.filling(guard::CAPABILITY) else {
-        return Vec::new();
+        let undecided = keeping_out::undecided(fillers);
+        return undecided
+            .map(|detail| settled(ENVELOPE, State::Failed { detail }))
+            .into_iter()
+            .collect();
     };
     Box::pin(envelope_through(ctx, fillers, guarding, project, kept_off)).await
 }
@@ -80,6 +85,7 @@ async fn envelope_through(
     }
     if let Some(guard) = guard {
         let envelope = enveloped(fillers, served, declared);
+        let envelope = keeping_out::fitted(ctx, fillers, guarding, &guard, envelope).await;
         wirings.push(settled(ENVELOPE, applied(ctx, &guard, envelope).await));
     }
     wirings
@@ -188,7 +194,8 @@ pub(super) fn enveloped(fillers: &Fillers, served: &Filler, declared: Declared) 
     }
 }
 
-/// Hand the guard `envelope` where it does not already enforce it.
+/// Hand the guard `envelope` where it does not already enforce it, and say where it then
+/// refuses fewer of the keys named there than it was handed.
 async fn applied(ctx: &Ctx, guarding: &dyn Guarding, envelope: Guarded) -> State {
     let held = match guarding.guarding().await {
         Ok(held) => held,
@@ -203,8 +210,13 @@ async fn applied(ctx: &Ctx, guarding: &dyn Guarding, envelope: Guarded) -> State
             ours: Some(said(&envelope)),
         };
     }
-    match crate::screening::guarded::guard(guarding, envelope).await {
-        Ok(()) => State::Wired,
+    match crate::screening::guarded::guard(guarding, envelope.clone()).await {
+        Ok(()) if envelope.kept_out.is_empty() => State::Wired,
+        Ok(()) => match guarding.guarding().await {
+            Ok(held) => keeping_out::unrefused(&envelope, held.as_ref())
+                .map_or(State::Wired, |detail| State::Failed { detail }),
+            Err(failure) => crate::seed::unreached(&failure),
+        },
         Err(unguarded) => State::Failed {
             detail: unguarded.to_string(),
         },

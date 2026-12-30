@@ -1,16 +1,20 @@
-//! A guard that keeps every envelope it is handed.
+//! A guard that keeps every envelope it is handed, and answers as it is set.
 
 use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented, Tried};
 
-/// A guard keeping every envelope it is handed, enforcing nothing it is asked about, and
-/// refusing each envelope where built refusing.
+/// A guard keeping every envelope it is handed, enforcing nothing it is asked about unless
+/// set to, and refusing each envelope where built refusing.
 #[derive(Default)]
 pub struct Kept {
     handed: Mutex<Vec<Guarded>>,
     refusing: bool,
+    enforced: Option<Guarded>,
+    tries: Vec<Tried>,
+    untold: bool,
+    unlisted: bool,
 }
 
 impl Kept {
@@ -21,6 +25,47 @@ impl Kept {
             refusing: true,
             ..Self::default()
         }
+    }
+
+    /// The same, enforcing `held` until it takes another envelope.
+    #[must_use]
+    pub fn enforcing(self, held: Guarded) -> Self {
+        Self {
+            enforced: Some(held),
+            ..self
+        }
+    }
+
+    /// The same, answering `tries` for who tried a key it keeps out.
+    #[must_use]
+    pub fn tried(self, tries: Vec<Tried>) -> Self {
+        Self { tries, ..self }
+    }
+
+    /// The same, not answering what it enforces.
+    #[must_use]
+    pub fn untold(self) -> Self {
+        Self {
+            untold: true,
+            ..self
+        }
+    }
+
+    /// The same, not answering who tried a key it keeps out.
+    #[must_use]
+    pub fn unlisted(self) -> Self {
+        Self {
+            unlisted: true,
+            ..self
+        }
+    }
+
+    /// What it enforces: the last envelope it took, or the one it was set to.
+    #[must_use]
+    pub fn enforced(&self) -> Option<Guarded> {
+        let taken = (!self.refusing).then(|| self.handed().pop()).flatten();
+        self.enforced.as_ref()?;
+        taken.or_else(|| self.enforced.clone())
     }
 
     /// Every envelope handed to it so far, in order.
@@ -40,7 +85,7 @@ impl Guarding for Kept {
     }
 
     async fn guarding(&self) -> Result<Option<Guarded>, Failure> {
-        Ok(None)
+        answered(self.untold, self.enforced())
     }
 
     async fn certificate(&self) -> Result<Presented, Failure> {
@@ -50,8 +95,18 @@ impl Guarding for Kept {
     }
 
     async fn tried(&self) -> Result<Vec<Tried>, Failure> {
-        Ok(Vec::new())
+        answered(self.unlisted, self.tries.clone())
     }
+}
+
+/// `answer`, or that the guard is unreachable where it is `silent`.
+fn answered<T>(silent: bool, answer: T) -> Result<T, Failure> {
+    if silent {
+        return Err(Failure::Unavailable {
+            service: "guard".to_owned(),
+        });
+    }
+    Ok(answer)
 }
 
 /// How `Kept` answers `guard`.
