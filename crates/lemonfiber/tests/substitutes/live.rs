@@ -18,6 +18,7 @@ pub mod core;
 mod door;
 mod fixture;
 pub mod guarding;
+mod handed;
 mod http;
 mod hydra;
 mod importing;
@@ -80,6 +81,9 @@ pub const TORRENT: Downloads = Downloads {
     definition: ("Torznab", "Generic Torznab", "generic-torznab"),
     carried: Carried::Torrent,
 };
+
+/// The name the indexer site is added to the indexer under.
+const ADDED_AS: &str = "lemonfiber arm";
 
 /// What a download client is read back as once paused, and once resumed.
 const PAUSED: (&str, &str) = ("stopped", "fetching");
@@ -450,7 +454,7 @@ fn site_added(
         }
     }
     if let Some(fields) = definition.as_object_mut() {
-        fields.insert("name".to_owned(), "lemonfiber arm".into());
+        fields.insert("name".to_owned(), ADDED_AS.into());
         fields.insert("enable".to_owned(), true.into());
         fields.insert("appProfileId".to_owned(), 1.into());
         fields.insert("tags".to_owned(), tags.into());
@@ -633,6 +637,8 @@ pub fn run(
 /// says, from the indexer site to a grab; each download client among `substitutions` is
 /// paused and resumed once the grab is made, and an arm whose substitute imports carries the
 /// grab on to the import.
+/// A torrent client standing in is handed to the cross-seed tool installed beside it, with the
+/// site, both read back from the tool.
 ///
 /// # Panics
 ///
@@ -644,6 +650,11 @@ fn carried(
     downloads: &Downloads,
     substitutions: &[Substitution],
 ) {
+    let crossing =
+        downloads.protocol == TORRENT.protocol && substitutions.iter().any(Substitution::downloads);
+    if crossing {
+        metered::beside(core, handed::CROSS_SEED);
+    }
     let searching = if substitutions.iter().any(|one| one.plugin == hydra::PLUGIN) {
         hydra::PLUGIN
     } else {
@@ -679,7 +690,11 @@ fn carried(
         site_added(&key, port, &at, (downloads, &[])).map(|_| ())
     };
     assert!(added.is_ok(), "{added:?}");
-    step(&core.run(&["seed"], ""), "seed after the indexer");
+    let seeded = core.run(&["seed"], "");
+    step(&seeded, "seed after the indexer");
+    if crossing {
+        handed::cross_seeding(core, &seeded, ADDED_AS);
+    }
     if let Some(news) = &news {
         importing::pointed_at(core, news);
     }

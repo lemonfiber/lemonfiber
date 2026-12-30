@@ -17,9 +17,6 @@ use super::{
 /// own ports only under such a domain.
 const DOMAIN: &str = "arm.home.arpa";
 
-/// The states a connection the core holds is read back in once it holds it.
-const HELD: [&str; 2] = ["wired", "already-wired"];
-
 /// What a part standing in is proved through.
 #[derive(Debug, Clone, Copy)]
 pub struct Part {
@@ -34,6 +31,10 @@ pub struct Part {
     /// Each service held to answering the series it declares, among every other that declares
     /// any: before it stands in, and once it does.
     metered: [&'static [&'static str]; 2],
+    /// How the seed's report ends the name of each connection it hands a part beside it.
+    handed: &'static [&'static str],
+    /// Each service the announce watcher beside it delivers to.
+    delivers_to: &'static [&'static str],
 }
 
 impl Part {
@@ -91,6 +92,8 @@ pub const FRONTED: Part = Part {
     },
     beside: &[],
     metered: [&["caddy"], &["traefik"]],
+    handed: &[],
+    delivers_to: &[],
 };
 
 /// The dashboard, proved through the page it serves holding the media server's entry, and,
@@ -106,6 +109,11 @@ pub const SHOWN: Part = Part {
     },
     beside: &["autobrr"],
     metered: [&["autobrr", "unpackerr"], &[]],
+    handed: &[
+        " delivering to every destination",
+        " watching every curator",
+    ],
+    delivers_to: &["sabnzbd", "sonarr", "radarr", "lidarr"],
 };
 
 /// The quality sync, proved through every curator's profiles held to the preset.
@@ -115,6 +123,8 @@ pub const SYNCED: Part = Part {
     serves: Serves::Held,
     beside: &[],
     metered: [&[], &[]],
+    handed: &[],
+    delivers_to: &[],
 };
 
 /// The subtitle finder, proved through every curator the seed tells it to watch held.
@@ -124,6 +134,8 @@ pub const SUBTITLED: Part = Part {
     serves: Serves::Held,
     beside: &[],
     metered: [&[], &[]],
+    handed: &[],
+    delivers_to: &[],
 };
 
 /// The outside watcher, proved through what the core reads it seeing once it holds the
@@ -134,6 +146,8 @@ pub const WATCHED: Part = Part {
     serves: Serves::Watched,
     beside: &["uptime-kuma"],
     metered: [&[], &["gatus"]],
+    handed: &[],
+    delivers_to: &[],
 };
 
 /// Run `substitution` live as `part` says, through a stack this build sets up beneath
@@ -195,7 +209,10 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         );
     }
     assert_eq!(active(&core), forms, "the forms up are others since");
-    held(&core, part.connection);
+    held(&core, part.connection, part.handed);
+    if !part.delivers_to.is_empty() {
+        super::handed::delivering(&core, part.delivers_to);
+    }
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
     let metered = super::metered::held(&core, after, &substitution.passed_over());
@@ -233,39 +250,26 @@ fn answering(serves: Serves, plugin: &str, household: &str) -> Option<(String, S
         .map(|setting| (setting.to_owned(), format!("{household}:{port}")))
 }
 
-/// Every connection `connection` names in the report of a seed run again, held to there
-/// being one and each being held.
+/// Every connection `connection` names in the report of a seed run again, and every one whose
+/// name ends in one of `handed`, held to there being one and each being held.
 ///
 /// # Panics
 ///
 /// Where the seed fails, names no such connection, or one is in any other state.
-fn held(core: &Core, connection: Connection) {
+fn held(core: &Core, connection: Connection, handed: &[&str]) {
     let seeded = core.run(&["seed"], "");
     step(&seeded, "seed again");
-    let states: Vec<(String, String)> = seeded
-        .said
-        .pointer("/data/wirings")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|wiring| {
-            let named = wiring.get("connection")?.as_str()?;
-            let state = wiring.pointer("/state/state")?.as_str()?;
-            let ours = match connection {
-                Connection::Named(name) => named == name,
-                Connection::EachEnding(ending) => named.ends_with(ending),
-            };
-            ours.then(|| (named.to_owned(), state.to_owned()))
-        })
-        .collect();
-    assert!(
-        !states.is_empty()
-            && states
-                .iter()
-                .all(|(_, state)| HELD.contains(&state.as_str())),
-        "{connection:?} came to {states:?}:\n{}",
-        seeded.printed
+    super::handed::held(
+        &seeded,
+        &format!("{connection:?}"),
+        |named| match connection {
+            Connection::Named(name) => named == name,
+            Connection::EachEnding(ending) => named.ends_with(ending),
+        },
     );
+    for ending in handed {
+        super::handed::held(&seeded, ending, |named| named.ends_with(ending));
+    }
 }
 
 /// Whether the engine runs the container of `service`.
