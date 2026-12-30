@@ -366,6 +366,26 @@ impl Behind {
         assert!(session.is_some(), "{member} cannot sign in");
     }
 
+    /// Hold `member` to not signing in there with `word`.
+    ///
+    /// # Panics
+    ///
+    /// Where that server is signed in to another way, or answers anything but a refusal.
+    pub fn refuses(&self, member: &str, word: &str) {
+        let native = self.server.get("native").and_then(toml::Value::as_str);
+        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
+        let Some((_, header, scheme)) = api else {
+            unreachable!("{:?} is signed in to by a name", id(&self.server));
+        };
+        let signed = self.asked(
+            ("POST", "/Users/AuthenticateByName"),
+            &format!("{header}: {scheme} {PLAYER}, Token=\"\"\r\n"),
+            &serde_json::json!({ "Username": member, "Pw": word }).to_string(),
+        );
+        let status = signed.map(|answered| answered.status);
+        assert!(matches!(status, Ok(401 | 403)), "{member}: {status:?}");
+    }
+
     /// The password `member`, whom `link` invites, chooses on its page, the server held to
     /// refusing them without one before that and after. Nothing where they are not
     /// [`Self::presented`].

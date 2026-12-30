@@ -7,11 +7,18 @@ use std::process::Command;
 use serde_json::Value;
 
 use super::super::core::{Core, Ran};
-use super::super::step;
-use super::{documents, left_out, running, UP};
+use super::super::door::Behind;
+use super::super::{step, MEMBER};
+use super::{containers, documents, left_out, listed, running, settled, DOOR, FORMS, UP};
 
 /// Whose the file is that no user of this stack may read.
 const FOREIGN: &str = "911:1911";
+
+/// The media server the household's accounts are on.
+const SERVER: &str = "jellyfin";
+
+/// The password the member chooses, on a server made for this run.
+const CHOSEN: &str = "chosen-by-the-arm";
 
 /// Run `args` as root, since a service's files are its own, and answer what it printed.
 fn as_root(args: &[&str]) -> Option<String> {
@@ -98,4 +105,75 @@ pub(super) fn held(core: &Core, root: &Path) {
     step(&up, "the stack after it");
     let runs = running("this build after a restore", left_out(&up));
     println!("After it {} containers run and are healthy.", runs.len());
+    asked_first(core);
+}
+
+/// Whether `ran` names the member at `within` as switched off since the plugin cannot try them, with
+/// the way back in, and says why the media server stays stopped.
+fn names_the_member(ran: &Ran, within: &str) -> bool {
+    let out = format!("{within}/kept_out");
+    let shut = format!("{within}/household_shut/why");
+    let is_shut = documents(ran).any(|said| {
+        let why = said.pointer(&shut).and_then(Value::as_str);
+        why.is_some_and(|why| why.contains("cannot tell whether an account has a password"))
+    });
+    let text = |one: &Value, name: &str| one.get(name)?.as_str().map(str::to_owned);
+    let is_named = listed(ran, &out).any(|one| {
+        text(one, "name").as_deref() == Some(MEMBER)
+            && text(one, "why").is_some()
+            && text(one, "again") == Some(format!("lemonfiber reissue {MEMBER}"))
+    });
+    is_shut && is_named
+}
+
+/// Hold the media server, and the guard that leads the household to it, to not running.
+fn stays_shut(when: &str) {
+    let held = containers();
+    assert!(held.is_ok(), "{held:?}");
+    let held = held.unwrap_or_default();
+    for service in [SERVER, DOOR] {
+        assert!(
+            !held.get(service).is_some_and(settled),
+            "{service} runs {when}"
+        );
+    }
+}
+
+/// Restore the stack with a member in it whose account the installed copy of the media server's
+/// plugin cannot try: they are named as switched off, nothing leads to the media server before the
+/// operator says yes to that list, and after it they are off until they are given a new way in.
+fn asked_first(core: &Core) {
+    step(&core.run(&["invite", MEMBER], ""), "an invitation");
+    let Some(behind) = Behind::of(core, &FORMS, &[]) else {
+        unreachable!("nothing guards the household's streams");
+    };
+    behind.answers();
+    behind.chooses(core, MEMBER, CHOSEN);
+    behind.lets_in(core, MEMBER, CHOSEN);
+    step(&core.run(&["down", "--yes"], ""), "down");
+    let whole = core.run(&["backup"], "");
+    step(&whole, "a backup with a member in it");
+
+    let restored = core.run(&["restore", &filed(&whole)], "");
+    println!("{}", restored.printed);
+    assert!(!restored.succeeded, "it waits for a yes");
+    assert!(names_the_member(&restored, "/data/done"));
+    stays_shut("after the restore");
+    let up = core.approved_installs(&UP);
+    println!("{}", up.printed);
+    assert!(names_the_member(&up, "/data/after_restore/household"));
+    stays_shut("after a start with no yes");
+
+    let agreed = core.agreed(&["household", "agree"]);
+    println!("{}", agreed.printed);
+    step(&agreed, "the yes to who comes back");
+    stays_shut("after the yes alone");
+    let up = core.approved_installs(&UP);
+    step(&up, "the stack after the yes");
+    let _ = running("this build after the yes", left_out(&up));
+    behind.answers();
+    behind.refuses(MEMBER, CHOSEN);
+    behind.refuses(MEMBER, "");
+    let reissued = core.run(&["reissue", MEMBER], "");
+    step(&reissued, "a new way in");
 }
