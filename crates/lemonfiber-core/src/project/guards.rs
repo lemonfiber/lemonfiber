@@ -36,10 +36,7 @@ impl Guard {
         let (guard, inside) = (&self.service, self.inside.join(", "));
         let after = format!("Each service inside it waits until it is, and starts after: {inside}");
         if self.last_rules.is_none() {
-            return Some(format!(
-                "{guard} does not say where it reads its last rules, so its network is not \
-                 closed before {guard} has closed it itself. {after}"
-            ));
+            return Some(format!("{} {after}", unruled(guard)));
         }
         let open: Vec<&str> = Family::ALL
             .into_iter()
@@ -55,6 +52,19 @@ impl Guard {
             )
         })
     }
+}
+
+/// What is said of the VPN guard `guard` where its manifest does not say where it reads its last
+/// rules: that lemonfiber cannot close its network before the guard does, and what that leaves
+/// open.
+#[must_use]
+pub fn unruled(guard: &str) -> String {
+    format!(
+        "{guard} does not say where it reads its last rules, so lemonfiber cannot close its \
+         network from its first moment. Each time {guard} starts, and until it has closed that \
+         network itself, a container you put in there yourself can reach the internet past the \
+         VPN."
+    )
 }
 
 /// Each of `units` that ends by refusing the engine's own resolver, as its last rules do.

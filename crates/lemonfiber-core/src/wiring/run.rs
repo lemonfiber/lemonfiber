@@ -20,6 +20,7 @@ use crate::error::codes::wire::{
 };
 use crate::error::Diagnose;
 use crate::model::{SubstitutionReport, WiringReport};
+use lemonfiber_manifest::container::EGRESS_GUARD;
 
 /// Read what reaches what, or change one of those links.
 ///
@@ -129,6 +130,12 @@ async fn substituting(
         (installed.installed(), installed.installed()),
         (&held, &held.recorded(&substitution.setting)),
     );
+    let guarded_alone = if filling.capability == EGRESS_GUARD {
+        let after = held.recorded(&substitution.setting);
+        crate::app::project::guards_unruled(ctx, &manifest, installed.installed(), &after)
+    } else {
+        Vec::new()
+    };
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
@@ -136,6 +143,7 @@ async fn substituting(
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
         unran,
+        guarded_alone: guarded_alone.clone(),
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         guards,
         ended: ending.clone(),

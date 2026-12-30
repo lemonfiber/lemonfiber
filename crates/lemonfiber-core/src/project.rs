@@ -43,7 +43,7 @@ use crate::wiring::Chosen;
 use document::{Document, Services};
 use entry::{configuration, entry, literal, Unit, Values};
 pub use guarded::{guarded, Guarded};
-pub use guards::Guard;
+pub use guards::{unruled, Guard};
 use housed::Housed;
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;

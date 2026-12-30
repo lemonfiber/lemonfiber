@@ -8,14 +8,14 @@
 //! anything. A program nothing holds back joins the guard's network at once and keeps asking
 //! for a name and an address outside.
 
-use std::net::IpAddr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use lemonfiber_core::fence::WAITING;
 
 use super::core::{Core, Ran};
-use super::guarding::{docker, Heard, TOOLS};
+use super::guarding::{docker, Heard, ROUTED, TOOLS};
+use super::leaving::Leaving;
 use super::{container, step, waited};
 
 /// How long the guard's own program is held up.
@@ -27,12 +27,22 @@ const LOOKED: Duration = Duration::from_secs(5);
 /// How long the client may take to start its own program once the guard closed its network.
 const STARTS_WITHIN: Duration = Duration::from_secs(3 * 60);
 
+/// The doctor's check of whether a guard's network is closed from its first moment.
+const CLOSED: &str = "services.guard-closed";
+
 /// The container asking from inside the guard's network.
 const ASKING: &str = "lemonfiber-arm-asking";
 
-/// What asks: a name of the engine's own resolver and a connection to `$AT` on `$PORT`, again
-/// and again.
+/// What asks, again and again: a name of the engine's own resolver, a connection to this
+/// machine at `$AT` on `$PORT`, and beside those, saying each time that it tries, an address
+/// far off at `$FAR` in each way a program has.
 const ASKS: &str = r#"while :; do
+echo "tried $(date +%s)"
+nc -z -w 1 "$FAR" 443
+echo lost | nc -u -w 1 "$FAR" 53
+ping -c 1 -W 1 "$FAR" >/dev/null 2>&1
+done &
+while :; do
 nc -z -w 1 "$AT" "$PORT" && echo "connected $(date +%s)"
 nslookup -timeout=1 example.com 127.0.0.11 >/dev/null 2>&1 && echo "answered $(date +%s)"
 done"#;
@@ -90,7 +100,25 @@ pub(super) fn names_last_rules(tree: &Path, guard: &str) -> Result<bool, String>
     }))
 }
 
-/// Whether the start `up` said `guard`'s network is not closed before the guard closes it.
+/// `status` and the doctor held to saying that `guard`'s network is not closed from its first
+/// moment while that is so, and to saying nothing of it where it is `closed`.
+fn kept_saying(core: &Core, guard: &str, closed: bool) {
+    let status = core.run(&["status"], "");
+    assert_eq!(said_alone(&status, guard), !closed, "{}", status.printed);
+    let doctor = core.run(&["doctor"], "");
+    let found = doctor
+        .said
+        .pointer("/data/findings")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|one| one.get("check").and_then(serde_json::Value::as_str) == Some(CLOSED))
+        .and_then(|one| one.pointer("/verdict/outcome")?.as_str());
+    let expected = if closed { "pass" } else { "warn" };
+    assert_eq!(found, Some(expected), "{}", doctor.printed);
+}
+
+/// Whether `up`, a start or a status, said `guard`'s network is not closed before the guard closes it.
 fn said_alone(up: &Ran, guard: &str) -> bool {
     let documents = match &up.said {
         serde_json::Value::Array(documents) => documents.as_slice(),
@@ -104,10 +132,10 @@ fn said_alone(up: &Ran, guard: &str) -> bool {
         .any(|said| said.contains(guard))
 }
 
-/// `guard`, slowed and started again by the engine, and `client` held to waiting for it: where
-/// `closed`, the guard's network lets nothing out but through the tunnel, from `tunnelled`,
-/// from its first moment, and otherwise lemonfiber says that it does not close it. `heard`
-/// listens at `outward`.
+/// `guard`, slowed and started again by the engine, and `client` held to waiting for it, while
+/// another container in that network tries to get out throughout: where `closed`, no packet of
+/// that network leaves this machine, and otherwise some do and lemonfiber keeps saying that it
+/// does not close it. `heard` listens at `outward`, this machine's own address.
 ///
 /// # Panics
 ///
@@ -116,7 +144,6 @@ pub(super) fn held(
     core: &Core,
     (guard, client): (&str, &str),
     (heard, outward): (&Heard, &str),
-    tunnelled: Option<IpAddr>,
     closed: bool,
 ) {
     super::lying::told();
@@ -134,6 +161,11 @@ pub(super) fn held(
         up.printed
     );
 
+    let leaving = Leaving::counting(guard, ROUTED);
+    assert!(leaving.is_ok(), "{:?}", leaving.as_ref().err());
+    let Ok(leaving) = leaving else {
+        return;
+    };
     let again = docker(&["restart", "-t", "2", &container(guard)]);
     let began = Instant::now();
     assert!(again.is_ok(), "{again:?}");
@@ -148,6 +180,8 @@ pub(super) fn held(
         &format!("AT={outward}"),
         "-e",
         &format!("PORT={}", heard.port()),
+        "-e",
+        &format!("FAR={ROUTED}"),
         TOOLS,
         "sh",
         "-c",
@@ -167,6 +201,11 @@ pub(super) fn held(
         std::thread::sleep(Duration::from_millis(100));
     }
     assert!(looked > 0, "{client} was never seen waiting");
+    let tried = docker(&["logs", ASKING]);
+    assert!(
+        matches!(&tried, Ok(said) if said.contains("tried")),
+        "nothing tried to get out while {guard} was held up: {tried:?}"
+    );
 
     let started = waited(STARTS_WITHIN, || {
         let programs = running(client);
@@ -180,11 +219,13 @@ pub(super) fn held(
         matches!(&said, Ok(said) if !closed || !said.contains("answered")),
         "a name was looked up outside {guard}'s tunnel: {said:?}"
     );
-    let from = heard.sources();
+    let left = leaving.counted();
     assert!(
-        !closed || from.iter().all(|one| Some(*one) == tunnelled),
-        "{outward} was reached from {from:?}, not through the tunnel alone"
+        matches!(left, Ok(packets) if (packets == 0) == closed),
+        "{left:?} packets left this machine from {guard}'s network, which is closed: {closed}"
     );
+    println!("packets that left this machine from {guard}'s network: {left:?}, closed: {closed}");
+    kept_saying(core, guard, closed);
 
     let gone = std::fs::remove_file(&overlay);
     assert!(gone.is_ok(), "{gone:?}");

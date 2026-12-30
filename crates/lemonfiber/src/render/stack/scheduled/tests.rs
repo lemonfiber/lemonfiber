@@ -26,6 +26,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
             skipped,
         };
     let report = StatusReport {
+        guarded_alone: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),

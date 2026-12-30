@@ -63,6 +63,11 @@ pub struct SubstitutionReport {
     /// brought up that did not become healthy or answer, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unran: Vec<Unran>,
+    /// Each VPN guard the change leaves services inside whose network lemonfiber cannot close
+    /// from its first moment, since it does not say where it reads its last rules, in words
+    /// naming it and what that leaves open. Empty for a change of any other capability.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guarded_alone: Vec<String>,
     /// Each step after the act that did not come through, with why and what to do about it. The
     /// act held and is not undone for it. Absent where every such step came through, where the
     /// act owed none, and on a rehearsal.

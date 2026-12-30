@@ -492,6 +492,7 @@ fn every_service_state_reads_as_a_word_and_a_failure_carries_its_code() {
 #[test]
 fn a_status_report_leads_with_the_condition() {
     let report = StatusReport {
+        guarded_alone: Vec::new(),
         forms: vec!["media".to_owned()],
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -566,6 +567,7 @@ fn a_description_cannot_take_over_the_screen_or_forge_a_row() {
 #[test]
 fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
     let report = StatusReport {
+        guarded_alone: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -603,6 +605,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
 #[test]
 fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
     let report = StatusReport {
+        guarded_alone: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -633,6 +636,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
 #[test]
 fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
     let report = StatusReport {
+        guarded_alone: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),

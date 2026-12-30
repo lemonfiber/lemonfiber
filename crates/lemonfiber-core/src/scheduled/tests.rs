@@ -251,6 +251,7 @@ fn a_key_reads_a_run_and_a_status_without_the_lines_and_anything_else_as_it_was(
         held: None,
     };
     let status = crate::model::StatusReport {
+        guarded_alone: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),

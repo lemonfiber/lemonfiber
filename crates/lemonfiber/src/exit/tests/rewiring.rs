@@ -8,6 +8,7 @@ use super::*;
 fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come_up() {
     let made = |applied, unran: Vec<lemonfiber_core::model::Unran>| {
         Outcome::Substitution(lemonfiber_core::model::SubstitutionReport {
+            guarded_alone: Vec::new(),
             rehearsed: false,
             ended: Vec::new(),
             unvetted: None,

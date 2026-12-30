@@ -247,8 +247,16 @@ fn a_service_taking_the_egress_guard_shape_is_stated_with_what_it_is_given() {
             devices: vec!["/dev/net/tun".to_owned()],
             grouped: false,
             approval: "egress-guard@komga".to_owned(),
+            unclosed: Some(crate::project::unruled("komga")),
         }])
     );
+    let closed = shaped.map(|mut installed| {
+        for placed in &mut installed.services {
+            placed.fields.last_rules = Some("/etc/last-rules".to_owned());
+        }
+        taking(&installed)
+    });
+    assert!(closed.is_some_and(|taken| taken.iter().all(|one| one.unclosed.is_none())));
     assert_eq!(
         whole().map(|read| taking(&Installed::of(&read))),
         Some(Vec::new())

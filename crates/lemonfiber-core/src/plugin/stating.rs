@@ -214,6 +214,10 @@ pub struct Taking {
     pub grouped: bool,
     /// What approving it is written as, apart from the offer.
     pub approval: String,
+    /// That its network cannot be closed from its first moment and what that leaves open, where
+    /// it is a VPN guard that does not say where it reads its last rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unclosed: Option<String>,
 }
 
 /// Every service of the plugin taking a privileged shape, in the order the record
@@ -239,6 +243,8 @@ pub fn taking(installed: &Installed) -> Vec<Taking> {
                     .collect(),
                 grouped: shape.grouped(),
                 approval: shape.approval(&placed.service),
+                unclosed: (shape == Shape::EgressGuard && placed.fields.last_rules.is_none())
+                    .then(|| crate::project::unruled(&placed.service)),
             })
         })
         .collect()

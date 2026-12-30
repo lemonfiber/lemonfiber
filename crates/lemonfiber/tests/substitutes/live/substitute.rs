@@ -14,6 +14,10 @@ use super::core::{strings_under, Core, Ran, WITHHELD};
 /// What every download capability is named under.
 const DOWNLOADS: &str = "download.";
 
+/// The capability a VPN guard fills, and the shape its service takes.
+const GUARDING: &str = "network.egress-guard";
+const EGRESS: &str = "egress-guard";
+
 /// Why the arm chooses the substitute, as the choice records it.
 const BECAUSE: &str = "the substitutes arm proves it stands in";
 
@@ -129,6 +133,7 @@ impl Substitution {
             .then_some((&self.stands_in_for, &self.stands_in_for));
         for (plugin, source) in before.into_iter().chain([(&self.plugin, &from)]) {
             if !installed.contains(plugin) {
+                self.warned(core, &["plugin", "install", source], "unclosed")?;
                 held(
                     &core.approved_installs(&["plugin", "install", source]),
                     &format!("installing {plugin}"),
@@ -147,6 +152,32 @@ impl Substitution {
             self.given(core)?;
         }
         Ok(())
+    }
+
+    /// Where it is a VPN guard, the reading `args` makes held to saying under `key`, before
+    /// anything is agreed to, that its network is not closed from its first moment, exactly
+    /// where its manifest does not say where it reads its last rules.
+    ///
+    /// # Errors
+    ///
+    /// Where the reading does not read, or says it where it should not or not where it should.
+    fn warned(&self, core: &Core, args: &[&str], key: &str) -> Result<(), String> {
+        let guards: Vec<toml::Value> = self
+            .services()
+            .into_iter()
+            .filter(|one| one.get("shape").and_then(toml::Value::as_str) == Some(EGRESS))
+            .collect();
+        if self.capability != GUARDING || guards.is_empty() {
+            return Ok(());
+        }
+        let closed = guards.iter().all(|one| one.get("last_rules").is_some());
+        let read = core.run(args, "");
+        held(&read, "the reading before the yes")?;
+        if (sentences(&read.said, key) == 0) == closed {
+            Ok(())
+        } else {
+            Err(format!("closed: {closed}, and it said:\n{}", read.printed))
+        }
     }
 
     /// Give it its settings and enter each of [`Self::secrets`], each step held to
@@ -227,10 +258,31 @@ impl Substitution {
     fn chosen_for(&self, core: &Core, capability: &str) -> Result<(), String> {
         let service = super::provider(&self.services(), capability)
             .ok_or_else(|| format!("no service of {} provides {capability}", self.plugin))?;
+        self.warned(
+            core,
+            &["wiring", "fill", capability, &service],
+            "guarded_alone",
+        )?;
         held(
             &core.agreed(&["wiring", "fill", capability, &service, "--reason", BECAUSE]),
             "the choice",
         )
+    }
+}
+
+/// Every sentence `said` holds under `key`, alone or in a list.
+fn sentences(said: &serde_json::Value, key: &str) -> usize {
+    match said {
+        serde_json::Value::Object(fields) => fields
+            .iter()
+            .map(|(name, value)| match value {
+                serde_json::Value::String(_) if name == key => 1,
+                serde_json::Value::Array(all) if name == key => all.len(),
+                _ => sentences(value, key),
+            })
+            .sum(),
+        serde_json::Value::Array(all) => all.iter().map(|one| sentences(one, key)).sum(),
+        _ => 0,
     }
 }
 

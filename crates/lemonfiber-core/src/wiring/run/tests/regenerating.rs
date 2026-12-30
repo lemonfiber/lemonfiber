@@ -219,12 +219,19 @@ async fn a_choice_of_a_guard_asks_the_engine_what_the_client_it_takes_in_needs()
         lemonfiber_fixtures::support::Reporting::absent(),
     )
     .with_images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()));
-    let project = recorded_as_installed(&ctx, egress::guard());
+    let mut guard = egress::guard();
+    for placed in &mut guard.services {
+        placed.shape = Some(crate::plugin::Shape::EgressGuard);
+    }
+    let project = recorded_as_installed(&ctx, guard);
     assert!(crate::app::project::starts_answered(&ctx).is_empty());
 
-    let chosen = agreed(&ctx, fill("network.egress-guard", egress::GUARD))
-        .await
-        .ok();
+    let filling = || fill("network.egress-guard", egress::GUARD);
+    let open = [crate::project::unruled(egress::GUARD)];
+    let read = super::super::substituting(&ctx, &filling()).await.ok();
+    assert!(read.is_some_and(|report| !report.applied && report.guarded_alone == open));
+
+    let chosen = agreed(&ctx, filling()).await.ok();
 
     assert_eq!(chosen.map(|report| report.applied), Some(true));
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {

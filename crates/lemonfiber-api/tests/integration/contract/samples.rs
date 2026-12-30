@@ -76,6 +76,7 @@ fn running() -> Vec<Outcome> {
         Outcome::from(started::a_start()),
         Outcome::Config(the_configuration()),
         Outcome::Status(StatusReport {
+            guarded_alone: vec![lemonfiber_core::project::unruled("wireguard")],
             forms: Vec::new(),
             active_forms: Vec::new(),
             filtered: Vec::new(),

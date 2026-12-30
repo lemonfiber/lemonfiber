@@ -288,6 +288,7 @@ fn a_stack_that_declares_no_wiring_says_so_rather_than_showing_an_empty_list() {
 /// One substitution, and what it left behind.
 fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
     SubstitutionReport {
+        guarded_alone: Vec::new(),
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
@@ -344,6 +345,7 @@ fn a_reading_says_it_changed_nothing_and_how_to_answer_it() {
 #[test]
 fn a_rehearsal_says_it_wrote_nothing() {
     let report = SubstitutionReport {
+        guarded_alone: Vec::new(),
         rehearsed: true,
         ended: Vec::new(),
         ..substituting(false, Vec::new())
@@ -401,6 +403,7 @@ fn what_a_substitution_would_leave_unfilled_is_said_in_the_conditional() {
 #[test]
 fn a_choice_under_an_overlay_names_it_as_unvetted() {
     let report = SubstitutionReport {
+        guarded_alone: Vec::new(),
         unvetted: Some(lemonfiber_core::model::Unvetted {
             overlay: "/srv/lemonfiber/overlay.yml".to_owned(),
             services: vec!["jellyfin".to_owned()],

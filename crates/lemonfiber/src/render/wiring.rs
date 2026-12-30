@@ -211,6 +211,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
     lines.extend(parts(report));
+    lines.extend(super::waiting::alone(&report.guarded_alone));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));
     lines.extend(super::left_over::unsettled(&report.unsettled));

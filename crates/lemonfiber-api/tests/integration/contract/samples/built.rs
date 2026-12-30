@@ -242,6 +242,7 @@ pub(super) fn what_is_wired() -> WiringReport {
 /// replaces, and something it leaves with nothing filling it.
 pub(super) fn a_substitution() -> SubstitutionReport {
     SubstitutionReport {
+        guarded_alone: vec![lemonfiber_core::project::unruled("wireguard")],
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,

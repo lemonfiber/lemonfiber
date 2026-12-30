@@ -1,7 +1,7 @@
-use super::{lifecycle, show};
+use super::{lifecycle, show, status};
 use crate::render::fixtures::*;
 use lemonfiber_core::docker::{Service, State};
-use lemonfiber_core::model::LifecycleReport;
+use lemonfiber_core::model::{LifecycleReport, StatusReport};
 
 #[test]
 fn a_service_that_waits_says_what_it_waits_for() {
@@ -26,4 +26,23 @@ fn a_guard_held_by_the_waiting_program_alone_is_said_after_a_start() {
         ..a_lifecycle("up", a_plan("dl", Vec::new()))
     };
     assert!(lifecycle(&report).text().contains(said));
+}
+
+#[test]
+fn status_keeps_saying_a_guard_held_by_the_waiting_program_alone() {
+    let said = lemonfiber_core::project::unruled("wireguard");
+    let report = StatusReport {
+        forms: Vec::new(),
+        active_forms: Vec::new(),
+        filtered: Vec::new(),
+        waiting: Vec::new(),
+        marked: Vec::new(),
+        condition: lemonfiber_core::docker::Condition::Active,
+        services: Vec::new(),
+        undeclared: Vec::new(),
+        scheduled: Vec::new(),
+        guarded_alone: vec![said.clone()],
+        disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+    };
+    assert!(status(&report).text().contains(&said));
 }

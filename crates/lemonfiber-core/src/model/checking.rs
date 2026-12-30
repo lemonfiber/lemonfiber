@@ -206,6 +206,10 @@ pub struct StatusReport {
     /// Apart from the services, which are kept running: one of these has a container
     /// only while a run of it is going, and its health is the exit of its last run.
     pub scheduled: Vec<crate::model::ScheduledService>,
+    /// Each running VPN guard whose network is closed only once it has closed it itself, in
+    /// words naming it, why, and each service held back inside until then.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guarded_alone: Vec<String>,
     /// How long each way of acting on these services takes them away for.
     ///
     /// Here so that a surface can say it before it asks the operator to confirm,

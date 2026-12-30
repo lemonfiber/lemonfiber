@@ -220,6 +220,7 @@ fn gluetun() -> Taking {
         devices: vec!["/dev/net/tun".to_owned()],
         grouped: false,
         approval: "egress-guard@gluetun".to_owned(),
+        unclosed: None,
     }
 }
 
@@ -232,6 +233,7 @@ fn a_render_shape_is_said_as_the_device_and_the_group_owning_it_with_no_capabili
         devices: vec!["/dev/dri".to_owned()],
         grouped: true,
         approval: "render@jellyfin".to_owned(),
+        unclosed: None,
     };
     let said = taking(&[jellyfin], true).text();
     assert!(
@@ -412,4 +414,19 @@ fn a_claim_recipe_is_said_to_run_once_the_part_is_claimed() {
         "{said}"
     );
     assert!(!said.contains("asked for by name"), "{said}");
+}
+
+#[test]
+fn a_guard_whose_network_is_not_closed_from_its_first_moment_is_said_beside_its_approval() {
+    let unclosed = lemonfiber_core::plugin::Taking {
+        unclosed: Some(lemonfiber_core::project::unruled("gluetun")),
+        ..gluetun()
+    };
+    let said = taking(&[unclosed], false).text();
+    assert!(
+        said.contains("--approve egress-guard@gluetun")
+            && said.contains("can reach the internet past the VPN"),
+        "{said}"
+    );
+    assert!(!taking(&[gluetun()], false).text().contains("past the VPN"));
 }

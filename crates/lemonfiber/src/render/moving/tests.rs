@@ -202,6 +202,7 @@ fn render_for_jellyfin() -> lemonfiber_core::plugin::Taking {
         devices: vec!["/dev/dri".to_owned()],
         grouped: true,
         approval: "render@jellyfin".to_owned(),
+        unclosed: None,
     }
 }
 

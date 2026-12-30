@@ -134,7 +134,7 @@ const ARRIVES_WITHIN: Duration = Duration::from_secs(60);
 
 /// An address out on the internet, which nothing here reaches, whose route is this
 /// machine's default one.
-const ROUTED: &str = "192.0.2.1";
+pub(super) const ROUTED: &str = "192.0.2.1";
 
 /// How long a look from inside the guard's network namespace waits for a connection, in
 /// seconds.
@@ -468,7 +468,6 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         &core,
         (&guard, &client),
         (&heard, &outward),
-        tunnelled,
         closed == Ok(true),
     );
     assert!(

@@ -266,9 +266,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     for unrendered in &report.unrendered {
         lines.put(unrendered.clone());
     }
-    for alone in &report.guarded_alone {
-        lines.put(alone.clone());
-    }
+    lines.extend(super::waiting::alone(&report.guarded_alone));
     if !report.outside_fence.is_empty() {
         lines.put(format!(
             "running outside their fence, as they did before it: {}. `lemonfiber up` puts each \
@@ -349,6 +347,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(show(&report.services));
     lines.extend(filtered(&report.filtered));
     lines.extend(super::waiting::waiting(&report.waiting));
+    lines.extend(super::waiting::alone(&report.guarded_alone));
     lines.extend(super::marked::marked(&report.marked));
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));

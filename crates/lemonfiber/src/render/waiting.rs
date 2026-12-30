@@ -43,5 +43,14 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
     lines
 }
 
+/// Each VPN guard whose network lemonfiber does not close from its first moment, as it is said.
+pub(super) fn alone(said: &[String]) -> Lines {
+    let mut lines = Lines::default();
+    for one in said {
+        lines.put(plain(one));
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests;

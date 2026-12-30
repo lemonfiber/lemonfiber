@@ -7,7 +7,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::Manifest;
 
-use super::{alone, answered, here, laid, readied, stood};
+use super::{alone, answered, here, laid, readied, running_alone, stood};
 use crate::app::Ctx;
 use crate::error::codes::stack::GUARD_UNCLOSED;
 use crate::fence::lasting::{source, Lifts, LIFTS_HELD};
@@ -267,4 +267,16 @@ async fn a_guard_the_waiting_program_holds_alone_is_said() {
         matches!(said.as_slice(), [one] if one.contains("closed over IPv6 from")),
         "{said:?}"
     );
+}
+
+#[tokio::test]
+async fn a_guard_that_does_not_run_is_not_said_to_be_open() {
+    let program = Proving::unreachable();
+    let (ctx, manifest, _) = machine("lasting-running-alone", &program, up());
+    let containers = ctx.seams.engine.list(&ctx.settings.project).await;
+    let containers = containers.unwrap_or_default();
+    assert!(!containers.is_empty());
+
+    assert_eq!(running_alone(&ctx, &manifest, &containers).await.len(), 1);
+    assert!(running_alone(&ctx, &manifest, &[]).await.is_empty());
 }

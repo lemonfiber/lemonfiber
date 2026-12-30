@@ -23,10 +23,13 @@ use crate::error::{Diagnose, Problem};
 use crate::fence::asking::{ran, unanswered, MEMORY};
 use crate::fence::lasting::{source, Family, Lifts, DIRECTORY, LIFTS_HELD};
 use crate::fence::RESOLVER;
+use crate::plugin::Installed;
 use crate::ports::program::{Ended, Joined, Run};
 use crate::project::entry::{granted, DROPPED, PROCESSES, SECURITY};
 use crate::project::Guard;
+use crate::settings::Resolved;
 use crate::stack::Failure;
+use crate::wiring::Chosen;
 
 /// What runs the script the engine is tried with, in the guard's own image.
 const SHELL: &str = "/bin/sh";
@@ -257,7 +260,42 @@ fn unclosed(guard: &Guard, why: &str) -> Problem {
 /// alone, in words naming it and why; a guard on a network whose addresses the engine did not
 /// say is read as having an IPv6 one.
 pub(crate) async fn alone(ctx: &Ctx, manifest: &Manifest) -> Vec<String> {
-    let guards = here(ctx, manifest);
+    said_alone(ctx, here(ctx, manifest)).await
+}
+
+/// [`alone`], of each guard running among `containers`.
+pub(crate) async fn running_alone(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    containers: &[Container],
+) -> Vec<String> {
+    let up = |guard: &Guard| {
+        containers
+            .iter()
+            .any(|one| one.service == guard.service && running(one))
+    };
+    said_alone(ctx, here(ctx, manifest).into_iter().filter(up).collect()).await
+}
+
+/// Each VPN guard services run inside once `chosen` settles who fills what, whose manifest does
+/// not say where it reads its last rules, in words naming it and what that leaves open.
+pub(crate) fn unruled(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+    chosen: &Chosen,
+) -> Vec<String> {
+    let resolved = Resolved::of(ctx, Some(manifest), installed);
+    super::generated(manifest, installed, chosen, &resolved)
+        .guards
+        .iter()
+        .filter(|guard| guard.last_rules.is_none() && !guard.inside.is_empty())
+        .map(|guard| crate::project::unruled(&guard.service))
+        .collect()
+}
+
+/// What is said of each of `guards` by [`alone`].
+async fn said_alone(ctx: &Ctx, guards: Vec<Guard>) -> Vec<String> {
     if guards.iter().all(|guard| guard.inside.is_empty()) {
         return Vec::new();
     }

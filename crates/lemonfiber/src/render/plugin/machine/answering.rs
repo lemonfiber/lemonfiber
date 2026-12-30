@@ -121,6 +121,9 @@ pub(crate) fn taking(taken: &[Taking], acted: bool) -> Lines {
             one.shape.name(),
             given.join(" and "),
         ));
+        if let Some(unclosed) = &one.unclosed {
+            lines.put(format!("      {}", plain(unclosed)));
+        }
     }
     lines
 }

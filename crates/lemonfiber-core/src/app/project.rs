@@ -66,7 +66,8 @@ pub(crate) use host::{
     asked as host_asked, guards_asked, guards_unasked, listening as listener_readied, Asked,
 };
 pub(crate) use lasting::{
-    alone as guards_alone, answered as lifts_answered, here as guards_here, stood as guards_stood,
+    alone as guards_alone, answered as lifts_answered, here as guards_here,
+    running_alone as running_guards_alone, stood as guards_stood, unruled as guards_unruled,
 };
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};

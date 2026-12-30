@@ -77,6 +77,9 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         &scheduled,
     );
 
+    let guarded_alone =
+        crate::app::project::running_guards_alone(ctx, &manifest, &containers).await;
+
     Ok(StatusReport {
         forms: forms.to_vec(),
         active_forms,
@@ -90,6 +93,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
             .collect(),
         services,
         scheduled,
+        guarded_alone,
         disturbs: crate::model::Disturbances::all(ctx.patience),
     })
 }
