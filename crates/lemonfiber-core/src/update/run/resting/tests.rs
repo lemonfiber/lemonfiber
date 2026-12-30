@@ -199,24 +199,41 @@ async fn a_refused_backup_names_what_does_not_run_again() {
     assert!(!heard.said().is_empty(), "the refused start is said");
 }
 
-/// A refused backup is the answer, so what it left down apart from the stack is said.
+/// A refused backup is the answer: the stack is started again, and what stayed down apart from
+/// it is said.
 #[tokio::test]
-async fn a_refused_backup_says_the_container_the_engine_would_not_start_again() {
+async fn a_refused_backup_starts_the_stack_again_and_says_what_the_engine_would_not_start() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))).but("start", refused("no")));
     let heard = Arc::new(Heard::default());
-    let ctx = machine(&runner).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
+    let mut ctx = machine(&runner)
+        .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>)
+        .with_patience(std::time::Duration::ZERO);
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("resting-refused-backup");
+    let (config, data) = (dir.join("config"), dir.join("data").join("media"));
+    for one in [&config, &data] {
+        assert!(std::fs::create_dir_all(one).is_ok());
+    }
+    let env = config.join(".env");
+    assert!(std::fs::write(&env, format!("DATA_ROOT={}\n", data.display())).is_ok());
+    ctx.settings.env_file = Some(env);
+    ctx.settings.stack_dir = Some(dir.join("data").join("stack"));
+    ctx.settings.data_root = Some(data);
     let Ok(manifest) = crate::test_support::stack().manifest() else {
         unreachable!("the carried stack has a manifest");
     };
 
-    let problem = not_captured(&ctx, &manifest, &["orphan"]).await;
+    let problem = not_captured(&ctx, &manifest, &["caddy", "orphan"]).await;
 
-    assert!(problem.is_some(), "the backup is refused");
+    assert_eq!(
+        problem.map(|one| one.code),
+        Some(crate::error::codes::update::BACKUP_NOT_MADE)
+    );
+    assert!(runner.ran("up"), "{:?}", runner.seen());
+    let said = heard.said();
     assert!(
-        heard.said().iter().any(|said| said
-            .starts_with("starting orphan again, which the stack no longer holds: ")
-            && said.contains("would not start it again")),
-        "{:?}",
-        heard.said()
+        matches!(said.as_slice(), [one]
+            if one.starts_with("starting orphan again, which the stack no longer holds: ")
+                && one.contains("would not start it again")),
+        "{said:?}"
     );
 }
