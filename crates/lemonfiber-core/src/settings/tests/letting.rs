@@ -480,3 +480,87 @@ async fn the_renderers_key_is_listed_as_reading_the_numbers() {
     };
     assert_eq!(keys, [drawing]);
 }
+
+/// `machine` with a stack only one act holds at a time.
+fn one_at_a_time(mut machine: Machine) -> Machine {
+    machine.ctx = machine.ctx.with_filesystem(Arc::new(
+        lemonfiber_fixtures::remembering::Remembering::default(),
+    ));
+    machine
+}
+
+/// What `act` comes to while another plugin is being installed, which read the record before
+/// `act` and writes it with that plugin beside what it read.
+async fn while_installing<T>(machine: &Machine, act: impl std::future::Future<Output = T>) -> T {
+    let claim = crate::app::engine::claimed(&machine.ctx, "plugin install").await;
+    let mut read = crate::app::plugins::read_or_empty(&machine.ctx);
+    let installing = async {
+        let other = crate::test_support::an_installed("other", Vec::new());
+        assert!(read.record(other).is_ok());
+        let kept = crate::app::plugins::kept_at(&machine.ctx);
+        assert!(crate::app::record::keep(kept.as_deref(), &read).is_ok());
+        if let Ok(claim) = claim {
+            crate::app::engine::released(claim).await;
+        }
+    };
+    let (came, ()) = tokio::join!(act, installing);
+    came
+}
+
+/// Whether the plugin installed meanwhile is on the record of `machine`.
+fn is_beside(machine: &Machine) -> bool {
+    crate::app::plugins::read_or_empty(&machine.ctx)
+        .holds("other")
+        .is_some()
+}
+
+/// An approval withdrawn while another plugin is installed stays withdrawn, by a revoke and by
+/// the undo of the grant, and the plugin installed meanwhile is on the record.
+#[tokio::test(start_paused = true)]
+async fn an_approval_withdrawn_while_a_plugin_is_installed_stays_withdrawn() {
+    let machine = one_at_a_time(holding("letting-raced", &a_renderer_let_through()));
+    let read = revoking(&machine, RENDERER, None).await;
+    let offer = read
+        .and_then(|read| read.revoked)
+        .map(|read| read.agreement);
+    assert!(offer.is_some());
+
+    let ended = while_installing(&machine, revoking(&machine, RENDERER, offer)).await;
+
+    assert!(ended
+        .and_then(|ended| ended.revoked)
+        .is_some_and(|revoked| revoked.ended));
+    assert!(let_through(&machine).is_empty() && is_beside(&machine));
+
+    let mut machine = one_at_a_time(holding("letting-raced-undo", &a_renderer()));
+    let given = granting(&machine).await;
+    assert!(given);
+    assert_eq!(let_through(&machine), BOTH);
+    let (_, at) = journalled(&machine);
+    machine.ctx.seams.clock = Stopped::into_today(60);
+
+    let undone = crate::app::putting_back::undo(&machine.ctx, at);
+    let undone = while_installing(&machine, undone).await;
+
+    assert!(undone.is_ok(), "{undone:?}");
+    assert!(let_through(&machine).is_empty() && is_beside(&machine));
+}
+
+/// Whether the credentials command lets the renderer reach the core, its offer read first.
+async fn granting(machine: &Machine) -> bool {
+    let asked = |agreement| crate::app::Asking::Grant {
+        plugin: RENDERER.to_owned(),
+        credential: "core".to_owned(),
+        agreement,
+    };
+    let read = crate::app::credentials::credentials(&machine.ctx, asked(None)).await;
+    let offer = read
+        .ok()
+        .and_then(|read| read.granted)
+        .map(|read| read.agreement);
+    let given = crate::app::credentials::credentials(&machine.ctx, asked(offer)).await;
+    given
+        .ok()
+        .and_then(|given| given.granted)
+        .is_some_and(|given| given.given)
+}

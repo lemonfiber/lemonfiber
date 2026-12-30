@@ -147,7 +147,14 @@ pub async fn undo(ctx: &Ctx, run: Option<Instant>) -> Result<Reversal, Box<Probl
         None => super::repair::reversing(ctx).await,
         Some(at) => match updated(ctx, at)? {
             Some(change) => super::plugins::going_back::undone(ctx, &change).await,
-            None => named(ctx, at, Containers::Standing).await,
+            None => {
+                let act = Box::pin(named(ctx, at, Containers::Standing));
+                if is_granting(ctx, at)? {
+                    super::plugins::while_held(ctx, OPERATION, act).await
+                } else {
+                    act.await
+                }
+            }
         },
     }
 }
@@ -161,6 +168,19 @@ fn updated(ctx: &Ctx, at: Instant) -> Result<Option<Change>, Box<Problem>> {
     let (paths, _) = laid_out(ctx)?;
     let journal = super::recover::journal_at(&paths.journal())?;
     Ok(super::plugins::going_back::updated(journal.changes(), at).cloned())
+}
+
+/// Whether the run stamped `at` gave a plugin a grant or ended one, which undoing it writes into
+/// the record of what is installed.
+///
+/// # Errors
+///
+/// As [`updated`].
+fn is_granting(ctx: &Ctx, at: Instant) -> Result<bool, Box<Problem>> {
+    let (paths, _) = laid_out(ctx)?;
+    let journal = super::recover::journal_at(&paths.journal())?;
+    let mut run = journal.changes().iter().filter(|change| change.at == at);
+    Ok(run.any(|change| matches!(change.kind, crate::journal::Kind::Granted { .. })))
 }
 
 /// Put back the run stamped `at`, whose plugin's containers were taken off already.

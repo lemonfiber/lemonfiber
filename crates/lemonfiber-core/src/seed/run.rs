@@ -69,7 +69,6 @@ mod handing;
 mod plex_linking;
 // The request gate's tokens, one per route, held raw by the request service alone.
 pub(crate) mod tokens;
-use crate::app::plugins::granting::reaching;
 use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
@@ -93,7 +92,6 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use fenced::told_the_core;
-use fenced::unopened;
 pub(crate) use filing::completed;
 pub(crate) use following::{aloud, left, moved_aloud, reinstalled, rerouted, reshown, rewatched};
 pub(crate) use fronting::{proxying, republished_since, served};
@@ -297,11 +295,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     );
     wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
-    let reaching = reaching::every_here(ctx)?;
-    let older = reaching::standing::brought_up_to_date(ctx, &reaching).await;
-    wirings.extend(older.map(unopened));
-    wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, false).await);
-    wirings.extend(recounting::seed_events_here(ctx, &fillers, &reaching, &|_| true).await);
+    wirings.extend(Box::pin(fenced::seeded(ctx, &fillers)).await?);
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the

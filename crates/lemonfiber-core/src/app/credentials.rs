@@ -31,6 +31,8 @@ mod tokening;
 /// settling of one records it.
 pub(crate) const OPERATION: &str = "credentials";
 
+use futures_util::future::BoxFuture;
+
 use super::targets::project_directory;
 use super::{Ctx, Problem};
 use crate::app::command::Asking;
@@ -79,9 +81,9 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
             credential,
             agreement,
         } => {
-            let (revoked, after) =
-                super::plugins::granting::revoke(ctx, &plugin, &credential, agreement.as_deref())
-                    .await?;
+            let agreement = agreement.as_deref();
+            let act = super::plugins::granting::revoke(ctx, &plugin, &credential, agreement);
+            let (revoked, after) = holding(ctx, (REVOKING, agreement), Box::pin(act)).await?;
             let held = reading::taken(ctx, &manifest.services, &fillers, after.installed()).await;
             return Ok(
                 granted(ctx, &manifest, after.installed(), Inventory::of(held)).revoking(revoked),
@@ -92,9 +94,9 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
             credential,
             agreement,
         } => {
-            let (given, after) =
-                super::plugins::granting::grant(ctx, &plugin, &credential, agreement.as_deref())
-                    .await?;
+            let agreement = agreement.as_deref();
+            let act = super::plugins::granting::grant(ctx, &plugin, &credential, agreement);
+            let (given, after) = holding(ctx, (GRANTING, agreement), Box::pin(act)).await?;
             let held = reading::taken(ctx, &manifest.services, &fillers, after.installed()).await;
             return Ok(
                 granted(ctx, &manifest, after.installed(), Inventory::of(held)).giving(given),
@@ -118,6 +120,29 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
         }
     };
     Ok(granted(ctx, &manifest, installed, inventory))
+}
+
+/// What ending a grant is called where it holds the stack.
+const REVOKING: &str = "credentials revoke";
+
+/// What giving one is called there.
+const GRANTING: &str = "credentials grant";
+
+/// What `act` comes to, holding the stack as `doing` where it answers an offer; a reading holds
+/// nothing.
+///
+/// # Errors
+///
+/// As [`super::plugins::while_held`].
+async fn holding<T>(
+    ctx: &Ctx,
+    (doing, agreement): (&str, Option<&str>),
+    act: BoxFuture<'_, Result<T, Box<Problem>>>,
+) -> Result<T, Box<Problem>> {
+    if agreement.is_none() {
+        return act.await;
+    }
+    super::plugins::while_held(ctx, doing, act).await
 }
 
 /// `inventory` listing every grant the plugins of `installed` hold and every credential

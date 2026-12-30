@@ -1,5 +1,5 @@
 use super::super::refused::withdrawn_since;
-use super::{again, leaving, moved, sentence};
+use super::{again, is_withdrawn, leaving, moved, sentence};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Asking, Grant, Installed};
@@ -152,4 +152,48 @@ fn a_capability_nothing_fills_any_more_is_said_with_what_asks_for_it() {
         about("shelf.only").contains("whatever asks for it goes without"),
         "{said:?}"
     );
+}
+
+/// An approval for the core withdrawn after the update is not given back by its undo, whichever
+/// of the plugin's services it was withdrawn of; one given again since is, and what the update
+/// itself moved says nothing.
+#[test]
+fn an_approval_for_the_core_withdrawn_since_stays_withdrawn() {
+    let update = updated();
+    let core = |at: u64, service: &str, given: bool| Change {
+        at: Instant::from_seconds(at),
+        kind: Kind::Granted {
+            plugin: "komga".to_owned(),
+            grant: Grant::of_the_core(service, "metrics.render"),
+            given,
+        },
+        ..update.clone()
+    };
+    let credential = Change {
+        at: Instant::from_seconds(4),
+        kind: Kind::Granted {
+            plugin: "komga".to_owned(),
+            grant: grant("other"),
+            given: false,
+        },
+        ..update.clone()
+    };
+    let elsewhere = Change {
+        operation: crate::plugin::owner("another"),
+        ..core(5, "newer", false)
+    };
+    let of_the_update = [
+        core(1, "older", false),
+        core(1, "newer", true),
+        update.clone(),
+    ];
+    let since = |later: &[Change]| {
+        let all = [&of_the_update[..], later].concat();
+        is_withdrawn(&all, &update)
+    };
+
+    assert!(!since(&[]));
+    assert!(!since(&[credential.clone(), elsewhere]));
+    assert!(since(&[core(2, "newer", false), credential]));
+    assert!(!since(&[core(2, "newer", false), core(3, "newer", true)]));
 }

@@ -8,6 +8,8 @@ use std::path::Path;
 
 use futures_util::future::BoxFuture;
 
+use futures_util::future::BoxFuture;
+
 use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
 use crate::app::engine::{self, Claim};
 use crate::app::scheduled::{rested, Rested};
@@ -52,6 +54,27 @@ pub(super) async fn carried(
         under(ctx, &claim, read(ctx)?, (path, from), errand, consent).await
     })
     .await;
+    engine::released(claim).await;
+    done
+}
+
+/// What `act` comes to, holding the stack as `doing` from before it reads the record of what is
+/// installed until it has written it, so no other act writes back what this one ends.
+///
+/// # Errors
+///
+/// Where another act holds the stack longer than this one waits, or an update that was cut off
+/// cannot be settled, and every refusal of `act`.
+pub(crate) async fn while_held<T>(
+    ctx: &Ctx,
+    doing: &str,
+    act: BoxFuture<'_, Result<T, Box<Problem>>>,
+) -> Result<T, Box<Problem>> {
+    let claim = engine::claimed(ctx, doing).await?;
+    let done = match Box::pin(aside::mended_under(ctx, &claim)).await {
+        Ok(()) => act.await,
+        Err(why) => Err(why),
+    };
     engine::released(claim).await;
     done
 }

@@ -61,3 +61,52 @@ async fn a_record_that_cannot_be_read_is_a_connection_that_failed() {
         "{told:?}"
     );
 }
+
+/// `ctx` with a stack only one act holds at a time, and what is there to connect.
+fn held_by_one(ctx: Ctx) -> (Ctx, crate::wiring::Fillers) {
+    let files = lemonfiber_fixtures::remembering::Remembering::default();
+    let ctx = ctx.with_filesystem(std::sync::Arc::new(files));
+    let Some((_, _, fillers)) = crate::seed::run::managed(&ctx) else {
+        unreachable!("the stack and the record read");
+    };
+    (ctx, fillers)
+}
+
+/// A seed reads what may reach the core once no other act holds the stack, so an approval that
+/// ends meanwhile gets no key.
+#[tokio::test(start_paused = true)]
+async fn what_may_reach_the_core_is_read_once_the_stack_is_held() {
+    let (ctx, fillers) = held_by_one(machine("raced"));
+    let claim = crate::app::engine::claimed(&ctx, "credentials revoke").await;
+
+    let (seeded, ()) = tokio::join!(super::super::fenced::seeded(&ctx, &fillers), async {
+        let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+        assert!(std::fs::write(kept, "{").is_ok());
+        if let Ok(claim) = claim {
+            crate::app::engine::released(claim).await;
+        }
+    });
+
+    assert!(seeded.is_err(), "{seeded:?}");
+}
+
+/// A stack another act keeps holding leaves the connections to the core failed and named, and
+/// the renderer as it was.
+#[tokio::test(start_paused = true)]
+async fn a_stack_that_stays_held_leaves_the_core_unconnected_and_says_so() {
+    let (ctx, fillers) = held_by_one(machine("held"));
+    let claim = crate::app::engine::claimed(&ctx, "up").await;
+
+    let seeded = super::super::fenced::seeded(&ctx, &fillers).await;
+    let again = crate::seed::run::rerender(&ctx).await;
+
+    assert!(
+        seeded
+            .as_ref()
+            .is_ok_and(|told| matches!(told.as_slice(), [one]
+            if matches!(one.state, State::Failed { .. }))),
+        "{seeded:?}"
+    );
+    assert!(matches!(again, Some(State::Failed { .. })), "{again:?}");
+    drop(claim);
+}

@@ -262,7 +262,8 @@ fn shipped(
 
 /// The grants the version coming back holds, `now` being the one that goes and `without` the
 /// record without either: of what it asks, each `now` holds that the update did not give,
-/// and each the update ended that nothing ended since.
+/// and each the update ended, but one letting a service reach the core where the operator has
+/// withdrawn the plugin's approval for that since.
 fn granted(
     ctx: &Ctx,
     update: &Change,
@@ -273,7 +274,10 @@ fn granted(
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .unwrap_or_default();
     let given = moved(journal.changes(), update, true);
-    let ended = moved(journal.changes(), update, false);
+    let mut ended = moved(journal.changes(), update, false);
+    if is_withdrawn(journal.changes(), update) {
+        ended.retain(|grant| grant.reaching().is_none());
+    }
     let trusted = crate::plugin::first_party::TRUSTED;
     let asked = super::super::granting::asked(ctx, stack, without.installed(), would, trusted);
     again(&asked, &now.granted, (&given, &ended))
@@ -289,6 +293,19 @@ fn moved(changes: &[Change], update: &Change, give: bool) -> Vec<Grant> {
             _ => None,
         })
         .collect()
+}
+
+/// Whether the last word on the core that `changes` hold of `update`'s plugin after `update` ended
+/// its approval: one approval covers every service of the plugin.
+fn is_withdrawn(changes: &[Change], update: &Change) -> bool {
+    let after = changes.iter().rev().take_while(|change| *change != update);
+    after
+        .filter(|change| change.operation == update.operation)
+        .find_map(|change| match &change.kind {
+            Kind::Granted { grant, given, .. } => grant.reaching().map(|_| !given),
+            _ => None,
+        })
+        .unwrap_or(false)
 }
 
 /// Of `asked`, what the version coming back is granted: each `held` that the update did not

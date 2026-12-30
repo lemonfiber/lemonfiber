@@ -1,13 +1,14 @@
 //! The metrics renderer, held to the dashboards the stack generates and the datasource it
 //! reads the core's store through, and started again where it takes them up only then.
 
+use futures_util::future::OptionFuture;
 use lemonfiber_contract::capabilities::metrics::render;
 use lemonfiber_ports::service::Handed;
 
 use super::restarting::Restarting;
 use crate::app::plugins::granting::reaching::{every_here, reached, Reaching};
 use crate::app::targets::{spoken, Spoken};
-use crate::app::Ctx;
+use crate::app::{engine, Ctx};
 use crate::listener::Drawing;
 use crate::ports::service::Applied;
 use crate::seed::{State, Wiring};
@@ -56,14 +57,29 @@ pub(super) async fn seed_renderer(
     Some(Wiring::settled(CONNECTION.to_owned(), state))
 }
 
+/// What provisioning the renderer again is called where it holds the stack.
+const RENDERING: &str = "metrics";
+
 /// Provision the renderer again from the dashboards the stack generates, as regenerating
 /// does, and say how that came out: nothing where the stack or the record of what is
-/// installed cannot be read, or nothing fills `metrics.render`.
+/// installed cannot be read, or nothing fills `metrics.render`. The stack is held while a key is
+/// made, as [`super::fenced::seeded`] holds it.
 pub(crate) async fn rerender(ctx: &Ctx) -> Option<State> {
     let (_, _, fillers) = super::managed(ctx)?;
     let _served = Box::pin(super::listening::served(ctx, Drawing::First)).await;
-    let reaching = every_here(ctx).ok()?;
-    seed_renderer(ctx, &fillers, &reaching, true)
-        .await
-        .map(|wiring| wiring.state)
+    let claim = match engine::claimed(ctx, RENDERING).await {
+        Ok(claim) => claim,
+        Err(held) => {
+            return Some(State::Failed {
+                detail: held.summary,
+            })
+        }
+    };
+    let fillers = &fillers;
+    let seeded = every_here(ctx).ok().map(|reaching| {
+        Box::pin(async move { seed_renderer(ctx, fillers, &reaching, true).await })
+    });
+    let wiring = OptionFuture::from(seeded).await.flatten();
+    engine::released(claim).await;
+    wiring.map(|wiring| wiring.state)
 }
