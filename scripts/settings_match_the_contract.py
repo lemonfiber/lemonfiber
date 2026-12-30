@@ -12,6 +12,9 @@ reported rather than passed over:
 commas, or says `a form of its own`. The last column holds the default in backticks, or
 says `nothing`.
 
+A setting only the page lists is named and passes, since a page is merged before the core
+that declares what it lists. With `--release` it fails, so no version is tagged with one.
+
 The spec is a different repository, so the page arrives as an argument:
 
   python3 scripts/settings_match_the_contract.py --spec ../spec
@@ -92,14 +95,10 @@ def declared(text: str) -> dict[str, Setting]:
 
 
 def differing(core: dict[str, Setting], page: dict[str, Setting]) -> list[str]:
-    """Each setting only one of the two has, and what differs of each that both have."""
+    """Each setting the page does not list, and what differs of each that both have."""
     problems = [
         f"the core declares {name} and {PAGE} does not list it"
         for name in sorted(core.keys() - page.keys())
-    ]
-    problems += [
-        f"{PAGE} lists {name} and the core does not declare it"
-        for name in sorted(page.keys() - core.keys())
     ]
     for name in sorted(core.keys() & page.keys()):
         for what, ours, theirs in (
@@ -117,6 +116,14 @@ def differing(core: dict[str, Setting], page: dict[str, Setting]) -> list[str]:
     return problems
 
 
+def undeclared(core: dict[str, Setting], page: dict[str, Setting]) -> list[str]:
+    """Each setting the page lists and the core does not declare."""
+    return [
+        f"{PAGE} lists {name} and the core does not declare it"
+        for name in sorted(page.keys() - core.keys())
+    ]
+
+
 def said(takes: frozenset[str]) -> str:
     """What a setting takes, in words."""
     return ", ".join(sorted(takes)) or OWN_FORM
@@ -128,6 +135,11 @@ def main() -> int:
         "--spec", type=pathlib.Path, default=pathlib.Path(".spec-canonical")
     )
     parser.add_argument("--repo", type=pathlib.Path, default=pathlib.Path("."))
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="fail for a setting only the page lists, as a release does",
+    )
     args = parser.parse_args()
 
     core = declared((args.repo / DECLARED).read_text(encoding="utf-8"))
@@ -136,11 +148,17 @@ def main() -> int:
         problems.append(f"{DECLARED} lists no setting")
     if page or not problems:
         problems += differing(core, page)
+    ahead = undeclared(core, page)
+    if args.release:
+        problems += ahead
+    else:
+        for one in ahead:
+            print(f"::warning::{one}")
     for problem in problems:
         print(f"::error::{problem}", file=sys.stderr)
     if problems:
         return 1
-    print(f"the page lists the {len(core)} settings of the core as they are declared")
+    print(f"the page lists all {len(core)} settings of the core as they are declared")
     return 0
 
 

@@ -27,6 +27,9 @@ cannot name what is running. 0.15.0 and 0.16.0 both went out that way.
 And what earlier releases pinned: a binary whose list lacks one trusts nothing a machine
 installed from it, so no credential reaches those plugins until the stack is updated.
 
+And the core's own settings: the contract page lists exactly those this core declares, so no
+version is described by a setting it does not have.
+
 **The spec is read at `main`, deliberately unpinned.** A pinned copy would be a
 gate held to the goal set as it was, which is the failure mode of every
 stand-in: right about a moment that has passed. What a release is held to is
@@ -98,6 +101,10 @@ CLAIMS = ("cargo", "run", "--locked", "--quiet", "--example", "bundled_claims",
 #: What holds the list of what earlier releases pinned to their tags. A binary without the
 #: release before it treats a plugin installed from that release as a stranger's.
 EARLIER = ("scripts/what_earlier_releases_pinned.py",)
+
+#: What compares the core's own settings with the contract page's list of them. A pull request
+#: passes with a setting only the page lists; a release does not.
+SETTINGS = ("scripts/settings_match_the_contract.py", "--release")
 
 #: The line the judge begins a claim nothing could show with.
 UNPROVEN = "unproven:"
@@ -320,6 +327,12 @@ def earlier(version: str) -> Step:
     return Step("what earlier releases pinned is what their tags give", ok, said)
 
 
+def settings(spec: Path) -> Step:
+    """Whether the core and the contract page list the same settings of the core's own."""
+    ok, said = ran(sys.executable, *SETTINGS, "--spec", str(spec), cwd=ROOT)
+    return Step("the contract page lists the core's own settings and no other", ok, said)
+
+
 def unproven_warned(said: str) -> str:
     """The judge's words, with every unproven claim carried as a warning.
 
@@ -394,6 +407,10 @@ def check(version: str, spec: Path, work: Path) -> list[Step]:
         return steps
 
     steps.append(earlier(version))
+    if not steps[-1].ok:
+        return steps
+
+    steps.append(settings(spec))
     if not steps[-1].ok:
         return steps
 
