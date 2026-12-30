@@ -84,10 +84,7 @@ pub(super) fn every(ctx: &Ctx) -> Result<Targets, Box<Problem>> {
 
 /// The targets of `watched`, each where the stack's topology publishes it.
 fn placed(ctx: &Ctx, watched: &crate::seed::run::Watched) -> Result<Targets, Box<Problem>> {
-    let manifest = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let manifest = crate::seed::run::declared(ctx)?;
     let topology = crate::app::project::topology(ctx, &manifest)?;
     let declared = watched
         .services
