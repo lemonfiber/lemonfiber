@@ -66,6 +66,7 @@ mod update;
 mod upkeep;
 mod viewer;
 mod vpn;
+mod vpn_killswitch;
 mod vpn_port_forward;
 mod waiting;
 mod what_a_change_costs_before_it_is_made;

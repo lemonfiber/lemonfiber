@@ -42,6 +42,9 @@ fn a_dropped_device_carries_no_route_until_it_is_back_up() {
         listed.contains("default via 172.18.0.1 dev eth0"),
         "{listed}"
     );
+
+    assert_eq!(ip(&["ip", "link", "set", "eth0", "down"]).status, Some(0));
+    assert!(fake.misplaced.load(std::sync::atomic::Ordering::Relaxed));
 }
 
 /// A route that goes with its device is back only once it is put back, and not while the

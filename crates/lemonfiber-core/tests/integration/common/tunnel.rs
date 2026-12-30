@@ -49,6 +49,16 @@ pub struct Asking {
     asked: Asked,
 }
 
+/// A tunnel and a client that both answer from the same address — the healthy
+/// pair most of these tests start from.
+#[must_use]
+pub fn contained() -> Vec<Behavior> {
+    vec![
+        Behavior::up("gluetun", Some("185.65.1.1")),
+        Behavior::up("qbittorrent", Some("185.65.1.1")),
+    ]
+}
+
 /// A check over this engine, to vary by name from there.
 pub fn asking(engine: Fake) -> Asking {
     asking_engine(Arc::new(engine))
