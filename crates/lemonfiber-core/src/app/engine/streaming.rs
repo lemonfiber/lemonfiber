@@ -19,7 +19,7 @@ use crate::app::ReadingLogs;
 use crate::error::{Diagnose, Problem};
 use crate::model::LifecycleReport;
 use crate::ports::docker::{LogLine, LogQuery};
-use crate::ports::process::{Failure, Output, Progress};
+use crate::ports::process::{Emitted, Failure, Output, Progress};
 use crate::stack::closure::resolve;
 use crate::stack::compose::Action;
 
@@ -148,10 +148,7 @@ async fn one_timeline(mut opened: Receiver<LogLine>) -> Receiver<LogLine> {
 ///
 /// Returns the [`Problem`] a surface should render when the stack cannot be
 /// resolved or Compose cannot be spawned.
-pub async fn pull_progress(
-    ctx: &Ctx,
-    forms: &[String],
-) -> Result<Receiver<Progress>, Box<Problem>> {
+pub async fn pull_progress(ctx: &Ctx, forms: &[String]) -> Result<Emitted, Box<Problem>> {
     let command = Box::pin(compose(
         ctx,
         forms,
@@ -194,7 +191,7 @@ pub async fn start_progress(
     forms: &[String],
     services: &[String],
     agreed: Option<&super::InstallsAgreed>,
-) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
+) -> Result<(Emitted, Containers), Box<Problem>> {
     let action = aimed(services);
     let mut installed = super::installing::Brought::default();
     if matches!(action, Action::Up) && !ctx.dry_run {

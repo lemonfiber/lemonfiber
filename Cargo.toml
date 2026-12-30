@@ -105,7 +105,11 @@ url = "2"
 # service, not their sum. Only the combinator is taken (no executor); already in
 # the tree via reqwest, so this adds no crate to the graph.
 futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
-sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+sysinfo = { version = "0.40", default-features = false, features = ["disk", "system"] }
+# Holding a program and everything it starts in one job on Windows, which ends as one and also
+# where this process ends without a word. Its 11.1 asks for a second copy of the `windows`
+# family, so it stays on 11.0.0 until sysinfo takes that family too.
+process-wrap = { version = "=11.0.0", default-features = false, features = ["tokio1", "job-object", "kill-on-drop"] }
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt", "sync", "time"] }
 tokio-stream = "0.1"
