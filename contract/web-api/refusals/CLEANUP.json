@@ -2,7 +2,7 @@
   "CLEANUP-1": {
     "name": "NO_WATCH_DATA",
     "status": 409,
-    "description": "Raised where a cleanup plan was asked while the record of playback cannot be read, its proof is not working, or members' history is off."
+    "description": "Raised where a cleanup plan was asked while the record of playback cannot be read, its proof is not working, members' history is off, or a play that names no title was heard within the idle days."
   },
   "CLEANUP-2": {
     "name": "PLAN_CHANGED",

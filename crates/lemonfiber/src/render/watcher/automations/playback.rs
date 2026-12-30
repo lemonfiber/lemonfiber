@@ -38,6 +38,11 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
     if report.stale {
         lines.put("The media server does not answer, so these figures are the last known.");
     }
+    if let Some(why) = &report.history_unread {
+        lines.put(format!(
+            "Members' viewing history counts as off, since whether it is on cannot be read: {why}"
+        ));
+    }
     let backfill = &report.backfill;
     lines.put(match backfill.reporting {
         PlaybackReporting::Kept if backfill.done => {
@@ -72,7 +77,13 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
 
 /// What deleting the viewing history kept per member came to, in words.
 fn forgotten(forgetting: &HistoryForgetting) -> String {
-    match forgetting.state {
+    let cleanup = forgetting.cleanup_from.map_or_else(String::new, |from| {
+        format!(
+            " Once they are gone, library cleanup draws no plan before {}.",
+            from.said()
+        )
+    });
+    let said = match forgetting.state {
         Forgetting::Unconfirmed => format!(
             "Plays kept under a member: {}. Nothing was deleted. Deleting them cannot be undone, and each day's totals stay: `lemonfiber playback-stats forget --confirm`.",
             forgetting.plays
@@ -81,7 +92,8 @@ fn forgotten(forgetting: &HistoryForgetting) -> String {
             "Deleted for good, plays kept under a member: {}. Each day's totals stay.",
             forgetting.plays
         ),
-    }
+    };
+    format!("{said}{cleanup}")
 }
 
 /// Where the statistics stand, in words.

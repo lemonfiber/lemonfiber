@@ -32,8 +32,7 @@ const UNNOTED: &str = "carries no note of its author's saying why it is the evid
 /// Why a recording that answers no case establishes nothing.
 const UNOWED: &str = "answers no case an adapter of the plugin is asked";
 
-/// The recordings of the operations their contracts hold no more. One a pinned plugin still
-/// carries is passed over; every other recording that answers no case is refused.
+/// Recordings of operations their contracts hold no more, passed over where a plugin has one.
 pub const LEFT: [&str; 4] = [
     "identity.source@1/claim-answers.json",
     "identity.source@1/unclaim-answers.json",

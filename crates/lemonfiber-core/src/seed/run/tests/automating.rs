@@ -536,7 +536,7 @@ async fn an_indexer_left_out_is_not_handed_over_and_a_name_none_carries_is_said(
     let again = super::super::automating::hand_indexers(&ctx, &fillers).await;
     let unsettled = super::super::following::unfed(again);
     assert!(
-        matches!(unsettled.as_slice(), [one] if one.why.starts_with("no indexer is named Nobody")),
+        matches!(unsettled.as_slice(), [one] if one.why.why().starts_with("no indexer is named Nobody")),
         "{unsettled:?}"
     );
     leaving_out(&ctx, "Another, A SOURCE");
@@ -572,7 +572,7 @@ fn a_hand_over_that_did_not_come_through_is_left_unsettled() {
     let unsettled = super::super::following::unfed(vec![fed(State::Wired), fed(failed)]);
 
     assert!(
-        matches!(unsettled.as_slice(), [one] if one.why == "the tool is down"),
+        matches!(unsettled.as_slice(), [one] if one.why.why() == "the tool is down"),
         "{unsettled:?}"
     );
 }
@@ -732,4 +732,35 @@ async fn a_curator_holding_no_minted_key_holds_a_watcher_reaching_only_curators_
         "{wirings:?}"
     );
     assert!(sent::<serde_json::Value>(&http, USE_DESTINATIONS).is_empty());
+}
+
+/// What is left out and cannot be read is not nothing: the tool goes on with what it was
+/// handed, and that is said.
+#[tokio::test]
+async fn a_list_of_indexers_kept_out_that_cannot_be_read_hands_nothing_over_and_says_so() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-left-out-unread");
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (
+            crate::test_support::indexer::searching("feeds"),
+            answered(&[&feed_of("A Source")]),
+        ),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+    let ctx = fed_ctx(&project, http.clone(), true);
+    let fillers = beside(&project, (SEEDING, cross_seed(None)), feeding());
+    let settings = project.join(crate::config::paths::SETTINGS);
+    leaving_out(&ctx, "A Source,");
+    for damaged in [false, true] {
+        if damaged {
+            assert!(std::fs::write(&settings, "{").is_ok());
+        }
+        let wirings = super::super::automating::seed_automations(&ctx, &fillers).await;
+        assert!(
+            matches!(searching(&wirings), Some(State::Failed { detail })
+                if detail.contains("no indexer is handed over")),
+            "{wirings:?}"
+        );
+    }
+    assert!(sent::<serde_json::Value>(&http, USE_INDEXERS).is_empty());
 }

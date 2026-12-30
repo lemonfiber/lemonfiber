@@ -184,7 +184,7 @@ async fn report(ctx: &Ctx, runs: bool) -> Result<PlaybackStatsReport, Box<Proble
     let recorder = record::recorder(ctx)?;
     let asked = record::asked(ctx);
     let mut days = Vec::new();
-    for on in record::days(ctx) {
+    for on in record::days(ctx)? {
         let totals = record::day(ctx, on)?.totals;
         days.push(PlaybackDay {
             day: on.to_string(),
@@ -209,6 +209,7 @@ async fn report(ctx: &Ctx, runs: bool) -> Result<PlaybackStatsReport, Box<Proble
         keep_days: crate::settings::playback_keep_days(ctx),
         days,
         stale: runs && recorder.unanswered,
+        history_unread: crate::settings::members_history(ctx).err(),
         forgetting: None,
         rehearsed: ctx.dry_run,
     })
@@ -232,60 +233,78 @@ fn state(runs: bool, recorder: &record::Recorder, proof: ProofState) -> Playback
     }
 }
 
-/// Where the history kept begins: the start of the oldest play held, or the instant the
-/// recorder began listening where it is older; nothing where nothing is held or heard.
+/// Where the history kept begins: the start of the oldest play kept under a member, or of the
+/// oldest day held where one on it is kept under nobody, or the instant the recorder began
+/// listening where it is older; nothing where nothing is held or heard.
 ///
 /// # Errors
 ///
 /// Where the record cannot be read.
 fn horizon(ctx: &Ctx) -> Result<Option<Instant>, Box<Problem>> {
     let listening = record::recorder(ctx)?.listening_since;
-    let oldest = match record::days(ctx).first() {
-        Some(on) => record::day(ctx, *on)?
-            .plays
-            .values()
-            .map(|play| play.started)
-            .min(),
+    let oldest = match record::days(ctx)?.first() {
+        Some(on) => {
+            let day = record::day(ctx, *on)?;
+            let started = day.plays.values().map(|play| play.started);
+            started.chain(day.unnamed).min()
+        }
         None => None,
     };
     Ok([listening, oldest].into_iter().flatten().min())
 }
 
-/// One play kept, as library cleanup reads it.
+/// One play kept under a member, as library cleanup reads it.
 pub(crate) struct PlayKept {
     /// When it was last heard.
     pub(crate) heard: Instant,
-    /// The account it played under; none while members' history is off.
-    pub(crate) account: Option<String>,
-    /// What it played; none while members' history is off.
-    pub(crate) item: Option<crate::ports::service::PlayedItem>,
+    /// The account it played under.
+    pub(crate) account: String,
+    /// What it played.
+    pub(crate) item: crate::ports::service::PlayedItem,
     /// Whether it was finished.
     pub(crate) finished: bool,
 }
 
-/// Every play kept, oldest day first, after the record itself was read.
+/// Every play kept, as library cleanup reads it.
+#[derive(Default)]
+pub(crate) struct Plays {
+    /// Each kept under a member, oldest day first.
+    pub(crate) named: Vec<PlayKept>,
+    /// The start of the last day on which one was heard that names no title.
+    pub(crate) unnamed: Option<Instant>,
+    /// When the history kept per member was last deleted.
+    pub(crate) deleted: Option<Instant>,
+}
+
+/// When the history kept per member was last deleted, where it was and that can be read.
+pub(crate) fn deleted(ctx: &Ctx) -> Option<Instant> {
+    record::recorder(ctx).ok()?.deleted
+}
+
+/// Every play kept, after the record itself was read.
 ///
 /// # Errors
 ///
 /// Where the record or a day of it cannot be read.
-pub(crate) fn plays(ctx: &Ctx) -> Result<Vec<PlayKept>, Box<Problem>> {
-    record::recorder(ctx)?;
-    let mut plays = Vec::new();
-    for on in record::days(ctx) {
-        plays.extend(
-            record::day(ctx, on)?
-                .plays
-                .into_values()
-                .map(|play| PlayKept {
-                    heard: play.heard,
-                    finished: matches!(
-                        watched::completion(play.furthest, play.runtime),
-                        crate::model::Completion::Finished
-                    ),
-                    account: play.account,
-                    item: play.item,
-                }),
-        );
+pub(crate) fn plays(ctx: &Ctx) -> Result<Plays, Box<Problem>> {
+    let recorder = record::recorder(ctx)?;
+    let mut plays = Plays {
+        named: Vec::new(),
+        unnamed: recorder.unread,
+        deleted: recorder.deleted,
+    };
+    for on in record::days(ctx)? {
+        let day = record::day(ctx, on)?;
+        plays.unnamed = plays.unnamed.max(day.unnamed);
+        plays
+            .named
+            .extend(day.plays.into_values().map(|play| PlayKept {
+                heard: play.heard,
+                finished: watched::completion(play.furthest, play.runtime)
+                    == crate::model::Completion::Finished,
+                account: play.account,
+                item: play.item,
+            }));
     }
     Ok(plays)
 }

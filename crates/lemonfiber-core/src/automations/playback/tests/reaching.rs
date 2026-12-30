@@ -21,6 +21,8 @@ use crate::model::{
 };
 use crate::test_support::media;
 
+mod naming;
+
 /// A machine whose media server moved into its plugin, its adapter speaking playback
 /// reporting and answering as `http` does.
 fn reporting(name: &str, http: Arc<Fake>) -> (Scratch, Ctx) {
@@ -214,7 +216,7 @@ async fn a_wake_takes_a_page_of_the_backfill_while_it_has_time_left_and_rests_ou
         .map(|second| crate::ports::service::Played {
             account: ACCOUNT.to_owned(),
             item: super::item(),
-            started: at(0).earlier(1_000 - second),
+            started: lemonfiber_fixtures::ports::moment(0).earlier(1_000 - second),
             position: Some(60),
             runtime: Some(888),
             device: "Phone".to_owned(),
@@ -234,7 +236,7 @@ async fn a_wake_takes_a_page_of_the_backfill_while_it_has_time_left_and_rests_ou
     record::keep_recorder(
         &ctx,
         &record::Recorder {
-            listening_since: Some(at(0)),
+            listening_since: Some(lemonfiber_fixtures::ports::moment(0)),
             ..record::Recorder::default()
         },
     )
@@ -270,10 +272,10 @@ async fn the_proof_reads_the_server_and_is_unknown_where_the_record_cannot_be_re
 fn a_play_recorded_on_no_day_or_on_a_day_that_cannot_be_read_is_not_read_back() {
     let (_project, ctx) = machine("playback-held");
     let sessions = vec![session(300, false)];
-    let recorder = |filed| record::Recorder {
+    let recorder = |counted| record::Recorder {
         recorded: Some(Recorded {
-            filed,
-            ..record::recorded_of(&session(300, false), "ps1".to_owned(), at(0))
+            counted,
+            ..super::last("a row")
         }),
         ..record::Recorder::default()
     };
@@ -319,10 +321,8 @@ fn mine(ctx: &Ctx) -> Option<(HistoryState, usize)> {
 fn played_yesterday(name: &str) -> (Scratch, Ctx) {
     let (project, ctx) = machine(name);
     let began = lemonfiber_fixtures::ports::moment(0).earlier(DAY);
-    let mut played = session(444, false);
-    played.session = "yesterday".to_owned();
     let mut day = record::Day::default();
-    super::folded(&mut day, &played, began, true);
+    super::folded(&mut day, None, &session(444, false), began, true);
     let on = began.day().unwrap_or_else(|| unreachable!());
     assert!(record::keep_day(&ctx, on, &day).is_ok());
     (project, ctx)
@@ -347,6 +347,7 @@ async fn deleting_the_history_says_how_many_plays_would_go_until_it_is_agreed_to
     let unconfirmed = Some(HistoryForgetting {
         state: Forgetting::Unconfirmed,
         plays: 1,
+        cleanup_from: None,
     });
     let asking = PlaybackStatsAction::Forget { confirm: false };
     let agreeing = PlaybackStatsAction::Forget { confirm: true };
@@ -371,12 +372,13 @@ async fn deleting_the_history_takes_every_members_play_and_keeps_the_totals() {
         Some(HistoryForgetting {
             state: Forgetting::Done,
             plays: 1,
+            cleanup_from: None,
         })
     );
     assert_eq!(deleted.days.first().map(|day| day.plays), Some(1));
     assert_eq!(mine(&ctx), Some((HistoryState::Kept, 0)));
     let last = record::recorder(&ctx).unwrap_or_default().recorded;
-    assert!(last.is_some_and(|last| last.account.is_none() && last.item.is_none()));
+    assert!(last.is_some_and(|last| last.named.is_none()));
     let again = asked(&ctx, PlaybackStatsAction::Forget { confirm: true }).await;
     assert_eq!(
         again.and_then(|one| one.forgetting).map(|one| one.plays),
@@ -385,15 +387,91 @@ async fn deleting_the_history_takes_every_members_play_and_keeps_the_totals() {
 }
 
 #[tokio::test]
-async fn a_history_that_cannot_be_read_is_not_said_to_be_deleted() {
+async fn a_day_that_cannot_be_read_keeps_no_other_from_being_deleted_and_is_named() {
     let (_project, ctx) = super::recorded("playback-forget-unreadable");
     let days = record::at(&ctx)
         .unwrap_or_else(|| unreachable!())
         .join("days");
     let _ = std::fs::write(days.join("2026-01-01.json"), "not a day");
 
+    let asking = PlaybackStatsAction::Forget { confirm: false };
     let deleting = PlaybackStatsAction::Forget { confirm: true };
-    assert!(counted(&ctx, deleting).await.is_err());
+    assert_eq!(
+        super::super::forgetting::forgotten(&ctx, false)
+            .map(|one| one.plays)
+            .ok(),
+        Some(1)
+    );
+    assert!(
+        counted(&ctx, asking).await.is_err(),
+        "the totals cannot be read"
+    );
+    let refused = counted(&ctx, deleting).await.err();
+    assert!(
+        refused.as_ref().is_some_and(|problem| problem.code
+            == crate::error::codes::automation::HISTORY_LEFT
+            && problem.summary.contains("2026-01-01")
+            && problem.meaning.contains("1 plays")),
+        "{refused:?}"
+    );
+    let on = at(0).day().unwrap_or_else(|| ctx.today());
+    let day = record::day(&ctx, on).unwrap_or_default();
+    assert!(day.plays.is_empty() && day.totals.plays == 1);
+}
+
+#[test]
+fn days_that_cannot_be_listed_are_not_said_to_be_none() {
+    let (_project, ctx) = machine("playback-unlisted");
+    assert_eq!(record::days(&ctx).ok(), Some(Vec::new()));
+    let kept = record::at(&ctx).unwrap_or_else(|| unreachable!());
+    let _ = std::fs::create_dir_all(&kept);
+    let _ = std::fs::write(kept.join("days"), "in the way");
+    assert!(record::days(&ctx).is_err());
+    assert!(super::super::forgetting::forgotten(&ctx, true).is_err());
+}
+
+/// Everything kept in the playback directory of `ctx`, as text.
+fn everything(ctx: &Ctx) -> String {
+    let kept = record::at(ctx).unwrap_or_else(|| unreachable!());
+    let files = |dir: std::path::PathBuf| std::fs::read_dir(dir).into_iter().flatten().flatten();
+    files(kept.join("days"))
+        .chain(files(kept))
+        .filter_map(|entry| {
+            let text = std::fs::read_to_string(entry.path()).ok()?;
+            Some(format!("{} {text}\n", entry.path().display()))
+        })
+        .collect::<Vec<_>>()
+        .concat()
+}
+
+#[tokio::test]
+async fn a_page_cut_within_one_second_leaves_that_second_to_the_next_page() {
+    let first = lemonfiber_fixtures::ports::moment(0).earlier(DAY);
+    let mut plays: Vec<_> = (0..PAGE - 1).map(|_| played(first)).collect();
+    plays.push(played(first.later(9)));
+    let (_project, ctx) = reporting(
+        "playback-page-cut",
+        reporting_plays(&serde_json::to_value(&plays).unwrap_or_default()),
+    );
+    listening(&ctx, false);
+    let server = served(&ctx).await;
+    assert_eq!(paged(&ctx, server.as_ref()).await.ok(), Some(true));
+    assert_eq!(
+        record::recorder(&ctx).unwrap_or_default().reached,
+        Some(first)
+    );
+    let on = first.day().unwrap_or_else(|| ctx.today());
+    let day = record::day(&ctx, on).unwrap_or_default();
+    assert_eq!(day.totals.plays, u64::from(PAGE) - 1);
+    assert_eq!(day.reported, Some(first));
+
+    let rest = ctx.with_http(reporting_plays(
+        &serde_json::to_value(vec![played(first.later(9))]).unwrap_or_default(),
+    ));
+    let server = served(&rest).await;
+    assert_eq!(paged(&rest, server.as_ref()).await.ok(), Some(false));
+    let day = record::day(&rest, on).unwrap_or_default();
+    assert_eq!((day.totals.plays, day.reported), (u64::from(PAGE), None));
 }
 
 #[test]
@@ -481,11 +559,7 @@ async fn a_server_keeping_no_playback_reporting_ends_the_backfill() {
 #[tokio::test]
 async fn a_full_page_started_at_one_instant_moves_past_it_and_a_play_on_no_day_is_skipped() {
     let since = lemonfiber_fixtures::ports::moment(0).earlier(DAY);
-    let mut plays: Vec<_> = (0..PAGE).map(|_| played(since)).collect();
-    plays.insert(
-        0,
-        played(crate::instant::Instant::from_seconds(u64::MAX - 1)),
-    );
+    let plays: Vec<_> = (0..PAGE).map(|_| played(since)).collect();
     let (_project, ctx) = reporting(
         "playback-one-instant",
         reporting_plays(&serde_json::to_value(&plays).unwrap_or_default()),
@@ -494,7 +568,6 @@ async fn a_full_page_started_at_one_instant_moves_past_it_and_a_play_on_no_day_i
         &ctx,
         &record::Recorder {
             listening_since: Some(crate::instant::Instant::from_seconds(u64::MAX)),
-            reached: Some(since),
             ..record::Recorder::default()
         },
     );
@@ -504,7 +577,17 @@ async fn a_full_page_started_at_one_instant_moves_past_it_and_a_play_on_no_day_i
     assert_eq!(paged(&ctx, server.as_ref()).await.ok(), Some(true));
     assert_eq!(
         record::recorder(&ctx).unwrap_or_default().reached,
-        Some(since.later(1))
+        Some(since)
+    );
+    let undated = played(crate::instant::Instant::from_seconds(u64::MAX - 1));
+    let ctx = ctx.with_http(reporting_plays(
+        &serde_json::to_value(vec![undated]).unwrap_or_default(),
+    ));
+    let server = served(&ctx).await;
+    assert_eq!(paged(&ctx, server.as_ref()).await.ok(), Some(false));
+    assert_eq!(
+        record::days(&ctx).unwrap_or_default(),
+        since.day().into_iter().collect::<Vec<_>>()
     );
 }
 
@@ -524,13 +607,14 @@ async fn a_backfill_with_members_history_off_files_its_plays_under_nobody() {
     let server = served(&ctx).await;
 
     assert_eq!(paged(&ctx, server.as_ref()).await.ok(), Some(false));
-    let plays: Vec<_> = record::days(&ctx)
+    let days: Vec<_> = record::days(&ctx)
+        .unwrap_or_default()
         .into_iter()
         .filter_map(|on| record::day(&ctx, on).ok())
-        .flat_map(|day| day.plays.into_values())
         .collect();
-    assert_eq!(plays.len(), 1);
-    assert!(plays.iter().all(|play| play.account.is_none()));
+    assert!(matches!(days.as_slice(), [day] if day.plays.is_empty() && day.totals.plays == 1));
+    let kept = everything(&ctx);
+    assert!(!kept.contains("sintel"), "{kept}");
 }
 
 #[tokio::test]
@@ -545,25 +629,42 @@ async fn a_wake_forgets_every_day_older_than_the_days_kept_and_continues_yesterd
         .day()
         .unwrap_or_else(|| unreachable!());
     assert!(record::keep_day(&ctx, long_ago, &record::Day::default()).is_ok());
-    let playing = session(0, false).session;
+    let late = lemonfiber_fixtures::ports::moment(0).earlier(DAY);
     let mut continuing = record::Day::default();
-    continuing
-        .plays
-        .insert(playing.clone(), record::Play::default());
+    let sessions = crate::ports::service::Reporting::sessions(&Upstream::default())
+        .await
+        .unwrap_or_default();
+    let mut running = std::collections::BTreeMap::new();
+    for session in &sessions {
+        let one = super::folded(&mut continuing, None, session, late, true);
+        running.insert(session.session.clone(), one);
+    }
+    assert!(!running.is_empty());
     assert!(record::keep_day(&ctx, yesterday, &continuing).is_ok());
+    let kept = record::keep_recorder(
+        &ctx,
+        &record::Recorder {
+            running,
+            ..record::Recorder::default()
+        },
+    );
+    assert!(kept.is_ok());
 
     woke(&ctx, &Upstream::default())
         .await
         .unwrap_or_else(|_| unreachable!());
 
-    let days = record::days(&ctx);
+    let days = record::days(&ctx).unwrap_or_default();
     assert!(!days.contains(&long_ago), "{days:?}");
     assert!(days.contains(&yesterday), "{days:?}");
     assert_eq!(
         record::day(&ctx, yesterday)
-            .ok()
-            .and_then(|day| day.plays.get(&playing).map(|play| play.heard)),
-        Some(ctx.stamp())
+            .unwrap_or_default()
+            .plays
+            .values()
+            .map(|play| play.heard)
+            .collect::<Vec<_>>(),
+        vec![ctx.stamp(); sessions.len()]
     );
 }
 
@@ -612,15 +713,17 @@ async fn a_wake_with_members_history_off_names_nobody_new_and_deletes_nobody_kep
         .await
         .unwrap_or_else(|_| unreachable!());
 
-    let (kept, unnamed): (Vec<_>, Vec<_>) = record::days(&ctx)
+    let days: Vec<_> = record::days(&ctx)
+        .unwrap_or_default()
         .into_iter()
         .filter_map(|on| record::day(&ctx, on).ok())
-        .flat_map(|day| day.plays.into_values())
-        .partition(super::Play::is_members);
-    assert_eq!(kept.len(), 1);
-    assert!(!unnamed.is_empty());
+        .collect();
+    let kept: usize = days.iter().map(|day| day.plays.len()).sum();
+    let counted: u64 = days.iter().map(|day| day.totals.plays).sum();
+    assert_eq!(kept, 1);
+    assert!(counted > 1);
     let last = record::recorder(&ctx).unwrap_or_default().recorded;
-    assert!(last.is_some_and(|last| last.account.is_none() && last.item.is_none()));
+    assert!(last.is_some_and(|last| last.named.is_none()));
 }
 
 /// A media server that does not answer is the statistics' own news; a record that cannot be

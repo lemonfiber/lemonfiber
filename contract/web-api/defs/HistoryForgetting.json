@@ -3,6 +3,17 @@
   "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
   "type": "object",
   "properties": {
+    "cleanup_from": {
+      "description": "From when library cleanup can draw a plan again once they are gone; absent where it can\nat once.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "plays": {
       "description": "How many plays kept per member went, or would go.",
       "type": "integer",
