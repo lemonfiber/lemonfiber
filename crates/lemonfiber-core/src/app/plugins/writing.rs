@@ -310,8 +310,8 @@ pub(crate) fn regenerated(
 /// engine answers the project they come to: what a service they place inside another's network
 /// and that network's guard need is asked first where it is not kept, and each network the
 /// project now declares is made where the engine has answered for its others, so what is
-/// journalled and written is what the start that follows writes. `overwrites` as they are
-/// where the engine is asked for nothing.
+/// journalled and written is what the start that follows writes. Nothing where `overwrites`
+/// holds nothing.
 ///
 /// # Errors
 ///
@@ -331,30 +331,23 @@ pub(crate) async fn answered(
     let setting = |name: &str| resolved.setting(name);
     let installed = register.installed();
     let guarded = crate::project::guarded(manifest, installed, chosen, pass, &setting);
-    let asked = super::super::project::guards_asked(ctx, &guarded)
-        .await
-        .is_some();
+    let _ = super::super::project::guards_asked(ctx, &guarded).await;
     let topology = crate::project::topology(manifest, installed, chosen, pass, &setting);
-    let made = networked(ctx, &topology).await;
-    if !asked && !made {
-        return Ok(overwrites);
-    }
+    networked(ctx, &topology).await;
     regenerated(ctx, manifest, register, chosen, &resolved.answered(ctx))
 }
 
-/// Whether a network of `topology` was made, where the engine has answered for the project's
-/// networks and not for one of them.
-async fn networked(ctx: &Ctx, topology: &crate::topology::Topology) -> bool {
+/// Make each network of `topology` where the engine has answered for the project's networks and
+/// not for one of them.
+async fn networked(ctx: &Ctx, topology: &crate::topology::Topology) {
     let answered = super::super::project::networks_answered(ctx);
     let known = topology
         .networks
         .keys()
         .all(|network| answered.contains_key(network));
-    !answered.is_empty()
-        && !known
-        && super::super::project::networks_ensured(ctx, topology)
-            .await
-            .is_ok()
+    if !answered.is_empty() && !known {
+        let _ = super::super::project::networks_ensured(ctx, topology).await;
+    }
 }
 
 /// Refuse where any file to be written over no longer holds what was read from it.

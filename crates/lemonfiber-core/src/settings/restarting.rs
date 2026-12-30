@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::app::Ctx;
+use crate::error::codes::stack::SERVICE_UNFENCED;
 use crate::model::{FirstStart, Unran};
 use crate::ports::docker::{Failure, Lifecycle};
 use crate::stack::compose::Action;
@@ -292,8 +293,8 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
     let invocation = crate::app::engine::invocation_proving(ctx, &action)
         .await
         .map_err(|problem| match unasked {
-            Some(why) => format!("{}: {why}", problem.summary),
-            None => problem.summary,
+            Some(why) if problem.code == SERVICE_UNFENCED => format!("{}: {why}", problem.summary),
+            _ => problem.summary,
         })?;
     crate::app::engine::before(ctx, &action, &invocation.addressed)
         .map_err(|refused| refused.summary)?;

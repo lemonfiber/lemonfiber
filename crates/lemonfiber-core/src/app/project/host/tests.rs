@@ -7,7 +7,7 @@ use lemonfiber_fixtures::support::Reporting;
 use super::{guards_asked, guards_unasked};
 use crate::app::Ctx;
 use crate::project::Guarded;
-use crate::test_support::egress::sheltering;
+use crate::test_support::egress::{guard, sheltering, GUARD as GUARDING};
 
 /// A guard's image nothing was asked about.
 const GUARD: &str =
@@ -65,19 +65,40 @@ async fn a_path_or_a_guard_not_asked_about_is_asked() {
     assert_eq!(guards_asked(&ctx, &further).await, None);
 }
 
+/// What a restart of the client is refused with on `ctx`'s machine.
+async fn restarting(ctx: &Ctx) -> String {
+    crate::settings::restarting::restarted(ctx, &["client".to_owned()])
+        .await
+        .unwrap_or_default()
+}
+
 #[tokio::test]
 async fn a_restart_says_why_a_service_inside_a_guard_could_not_be_held_back() {
     let (ctx, _) = machine("guards-unasked");
     let ctx = ctx.with_images(Pulled::unreachable("the engine is away"));
-
     let why = guards_unasked(&ctx).await.unwrap_or_default();
-    let said = crate::settings::restarting::restarted(&ctx, &["client".to_owned()])
-        .await
-        .unwrap_or_default();
-
     assert!(why.contains("the engine is away"), "{why}");
+
+    let waiting = restarting(&ctx).await;
     assert!(
-        said.contains("client runs only in a closed network") && said.contains(&why),
-        "{said}"
+        waiting.contains("until the operator gives what it needs") && !waiting.contains(&why),
+        "{waiting}"
+    );
+
+    let mut register = crate::app::plugins::read_or_empty(&ctx);
+    assert!(register.record(guard()).is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let chosen = format!(
+        "{}={GUARDING}",
+        lemonfiber_contract::capabilities::network::egress::CAPABILITY
+    );
+    assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &chosen).is_ok());
+
+    let unasked = restarting(&ctx).await;
+    assert!(
+        unasked.contains("client runs only in a closed network") && unasked.contains(&why),
+        "{unasked}"
     );
 }

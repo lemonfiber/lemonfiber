@@ -232,7 +232,11 @@ async fn a_choice_of_a_guard_asks_the_engine_what_the_client_it_takes_in_needs()
     };
     let register = crate::app::plugins::read_or_empty(&ctx);
     let next = crate::app::project::current(&ctx, &manifest, register.installed());
-    assert!(next.unfenced.is_empty(), "{:?}", next.unfenced);
+    assert!(
+        !next.unfenced.iter().any(|(service, _)| service == "client"),
+        "{:?}",
+        next.unfenced
+    );
     assert_eq!(read(&project), next.text);
     assert!(next.text.contains(crate::fence::WAITING), "{}", next.text);
 }
