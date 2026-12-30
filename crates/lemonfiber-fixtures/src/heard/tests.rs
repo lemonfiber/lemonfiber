@@ -1,3 +1,6 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
 use lemonfiber_ports::docker::{LogLine, Stream};
 use lemonfiber_ports::narration::Narrator;
 
@@ -40,4 +43,28 @@ async fn every_log_line_is_kept_apart_from_what_was_said() {
 
     assert_eq!(heard.log_lines(), vec!["started".to_owned()]);
     assert_eq!(heard.said(), vec!["waiting".to_owned()]);
+}
+
+/// What is done as a log is opened is done then, once, and not as its lines are handed on.
+#[tokio::test]
+async fn what_is_done_as_a_log_is_opened_is_done_before_its_lines() {
+    let opened = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&opened);
+    let heard = Heard::opening(move || {
+        counted.fetch_add(1, Ordering::Relaxed);
+    });
+
+    heard.logs_opened().await;
+    let before = opened.load(Ordering::Relaxed);
+    heard
+        .logged(&LogLine {
+            service: "jellyfin".to_owned(),
+            stream: Stream::Stdout,
+            stamped: None,
+            line: "started".to_owned(),
+        })
+        .await;
+    Heard::default().logs_opened().await;
+
+    assert_eq!((before, opened.load(Ordering::Relaxed)), (1, 1));
 }

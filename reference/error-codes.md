@@ -365,7 +365,7 @@ that it is a fault of the stack.
 | `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-21` | `UNCLAIMABLE` | error | 1 | 500 | 0.20.0 | Raised when the file that says a run is working on the stack can be neither made nor taken away. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-22` | `RUN_STILL_GOING` | warning | 1 | 409 | 0.20.0 | Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `LIFE-23` | `CLIENT_SILENT` | warning | 1 | 409 | 0.20.0 | Raised when an act told to wait for the downloads ended its wait on a client that did not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-23` | `CLIENT_SILENT` | warning | 1 | 409 | 0.20.0 | Raised when an act told to wait for the downloads ended its wait on a client that did not say what it is downloading. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 

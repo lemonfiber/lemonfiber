@@ -62,7 +62,7 @@
   "LIFE-23": {
     "name": "CLIENT_SILENT",
     "status": 409,
-    "description": "Raised when an act told to wait for the downloads ended its wait on a client that did not answer."
+    "description": "Raised when an act told to wait for the downloads ended its wait on a client that did not say what it is downloading."
   },
   "LIFE-3": {
     "name": "ALREADY_WORKING",

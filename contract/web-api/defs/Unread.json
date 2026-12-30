@@ -3,6 +3,10 @@
   "description": "A download client a stop would stop that did not say what it is downloading.",
   "type": "object",
   "properties": {
+    "because": {
+      "description": "Why it did not say.",
+      "$ref": "UnreadBecause.json"
+    },
     "protocol": {
       "description": "The kind of client it is.",
       "$ref": "DashboardProtocol.json"
@@ -14,6 +18,7 @@
   },
   "required": [
     "service",
-    "protocol"
+    "protocol",
+    "because"
   ]
 }

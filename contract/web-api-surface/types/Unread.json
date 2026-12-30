@@ -1,5 +1,11 @@
 {
   "fields": {
+    "because": {
+      "type": [
+        "ref:UnreadBecause"
+      ],
+      "required": true
+    },
     "protocol": {
       "type": [
         "ref:DashboardProtocol"
