@@ -192,7 +192,7 @@ fn last_administering<'a>(
     out.iter()
         .filter(|(one, _)| administers(one))
         .min_by_key(|(one, why)| {
-            let order = match why {
+            let rank = match why {
                 Out::Demoted => 0,
                 Out::Off | Out::Shut => 1,
                 Out::Gone => 2,
@@ -200,7 +200,7 @@ fn last_administering<'a>(
                 Out::Open => 4,
                 Out::Removed => 5,
             };
-            (!rules_now(one), order)
+            (!rules_now(one), rank)
         })
         .map(|(one, _)| *one)
 }
