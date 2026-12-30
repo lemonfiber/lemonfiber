@@ -318,3 +318,11 @@ async fn a_program_run_apart_that_goes_on_is_answered_as_having_succeeded() {
     let ran = Local.run_apart(&asked).await;
     assert_eq!(ran.map(|output| output.status).ok(), Some(Some(0)));
 }
+
+#[tokio::test]
+async fn a_program_run_apart_that_is_not_there_is_said_to_be_missing() {
+    let ran = Local
+        .run_apart(&argv(&["lemonfiber-no-such-program"]))
+        .await;
+    assert!(matches!(ran, Err(Failure::NotFound { .. })), "{ran:?}");
+}

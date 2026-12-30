@@ -138,25 +138,35 @@ fn carrying(leader: &Leader) -> usize {
         .count()
 }
 
-/// Two programs started from a shell, whose numbers it writes as the platform counts them.
-const STARTS_TWO: &str = "sleep 300 & one=$!; sleep 300 & other=$!; sleep 1; \
-     for each in $one $other; do \
-     { read number < /proc/$each/winpid; } 2>/dev/null || number=$each; \
-     printf '%s ' $number; done; echo; wait";
+/// A script that starts programs that go on for minutes, `many` of them, writes their numbers as
+/// the platform counts them and then does what `then` says.
+fn starting(many: usize, then: &str) -> String {
+    let starts = "sleep 300 >/dev/null 2>&1 & all=\"$all $!\"; ".repeat(many);
+    format!(
+        "{starts}sleep 1; for each in $all; do \
+         {{ read number < /proc/$each/winpid; }} 2>/dev/null || number=$each; \
+         printf '%s ' $number; done; echo; {then}"
+    )
+}
 
-#[tokio::test]
-async fn a_program_stopped_takes_what_it_started_with_it() {
-    let started = running(STARTS_TWO).await;
-    assert!(started.is_some());
-    let Some(mut started) = started else { return };
-    let numbers = said(&mut started).await;
-    let leader = started.leader.clone();
-    let both: Vec<Survivor> = numbers
+/// The processes whose numbers `written` holds, as they run now.
+fn numbered(written: &str) -> Vec<Survivor> {
+    written
         .split_whitespace()
         .filter_map(|number| process(number.parse().ok()?, ""))
         .map(|listed| survivor(&listed))
-        .collect();
-    assert_eq!(both.len(), 2, "{numbers}: {both:?}");
+        .collect()
+}
+
+#[tokio::test]
+async fn a_program_stopped_takes_what_it_started_with_it() {
+    let started = running(&starting(2, "wait")).await;
+    assert!(started.is_some());
+    let Some(mut started) = started else { return };
+    let written = said(&mut started).await;
+    let leader = started.leader.clone();
+    let both = numbered(&written);
+    assert_eq!(both.len(), 2, "{written}: {both:?}");
     assert_eq!(Local.standing(&both).await, both);
 
     started.stop();
@@ -170,23 +180,20 @@ async fn a_program_stopped_takes_what_it_started_with_it() {
 
 #[tokio::test]
 async fn what_a_program_that_ended_by_itself_left_running_goes_on() {
-    let started = running("sleep 300 >/dev/null 2>&1 & echo ready").await;
+    let started = running(&starting(1, "exit 0")).await;
     assert!(started.is_some());
     let Some(mut started) = started else { return };
-    assert_eq!(said(&mut started).await, "ready");
-    let leader = started.leader.clone();
+    let written = said(&mut started).await;
+    let left = numbered(&written);
+    assert_eq!(left.len(), 1, "{written}: {left:?}");
 
     assert!(started.wait().await.is_some_and(|status| status.success()));
     drop(started);
 
-    let listing = processes(&leader.mark).unwrap_or_default();
-    let left: Vec<&Listed> = listing
-        .iter()
-        .filter(|one| one.name.contains("sleep") && one.started + SLACK >= leader.started)
-        .collect();
-    assert!(!left.is_empty());
-    for one in left.iter().filter(|one| one.marked == Marked::Carries) {
-        told(one.pid, Told::End, &|| same(one, &leader.mark));
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(Local.standing(&left).await, left);
+    for one in &left {
+        told(one.pid, Told::End, &|| !standing(&left).is_empty());
     }
 }
 
