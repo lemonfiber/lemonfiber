@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
+use tokio::time::Instant;
 
 use crate::app::credentials::reinstating::{reinstated, Reinstated};
 use crate::app::staying::{given_where_none, held_or_made, withheld, Unsecured};
@@ -51,8 +52,8 @@ pub(super) enum Unrighted {
 
 /// What the media server a restore brought back is found to be.
 enum Found {
-    /// Its first setup was never finished.
-    Unset(Arc<dyn source::Fills>),
+    /// Its first setup was never finished, and is now.
+    SetUp,
     /// It is set up, and putting the password in force on it over the one before came to this.
     Told(Arc<dyn source::Fills>, Reinstated),
 }
@@ -71,10 +72,7 @@ pub(super) async fn righted(ctx: &Ctx, manifest: &Manifest) -> Result<Option<Str
     let mut is_asked_again = false;
     loop {
         let client = match answering(ctx, &server).await.map_err(Unrighted::Shut)? {
-            Found::Unset(client) => {
-                let done = set_up(ctx, &server, client.as_ref()).await;
-                return done.map(|()| None).map_err(Unrighted::Shut);
-            }
+            Found::SetUp => return Ok(None),
             Found::Told(_, Reinstated::Set { still_open }) => return Ok(still_open),
             Found::Told(client, _) => client,
         };
@@ -94,49 +92,53 @@ pub(super) async fn righted(ctx: &Ctx, manifest: &Manifest) -> Result<Option<Str
     }
 }
 
-/// Finish the first setup of `server`, which data from before it was finished leaves to whoever
-/// reaches the server first.
+/// `server` over its contract, once it says which password it takes, or once its first setup, which
+/// data from before it was finished leaves to whoever reaches the server first, is finished.
+///
+/// A server that still starts may say that its first setup is not finished where it is, so one that
+/// does not take it is asked again.
 ///
 /// # Errors
 ///
-/// Why it could not be, in the operator's words.
-async fn set_up(ctx: &Ctx, server: &MediaServer, client: &dyn source::Fills) -> Result<(), String> {
-    let password = held_or_made(ctx, server)?;
-    let made = client.create_admin(MEDIA_SERVER_ADMIN_USER, &password);
-    made.await.map_err(|failure| {
-        format!(
-            "{} came back from before its first setup was finished, and that could not be \
-             finished now: {}",
-            server.name(),
-            withheld(&failure, &password)
-        )
-    })?;
-    server.hand_upstream(ctx, &password)
-}
-
-/// `server` over its contract, once it says whether it is set up and which password it takes.
-///
-/// # Errors
-///
-/// That it did not answer within the time a start waits, or what stopped it after it had.
+/// That it did not answer within the time a start waits, why its setup could not be finished in
+/// that time, or what stopped it after it had answered, in the operator's words.
 async fn answering(ctx: &Ctx, server: &MediaServer) -> Result<Found, String> {
-    let mut waited = Duration::ZERO;
+    let asked = Instant::now();
+    let mut why = SILENT.to_owned();
     loop {
         if let Some(client) = Box::pin(server.identifying(ctx)).await {
             if matches!(client.startup_completed().await, Ok(false)) {
-                return Ok(Found::Unset(client));
-            }
-            let found = reinstated(ctx, server, client.as_ref()).await?;
-            if found != Reinstated::Unsaid {
-                return Ok(Found::Told(client, found));
+                let password = held_or_made(ctx, server)?;
+                let made = client.create_admin(MEDIA_SERVER_ADMIN_USER, &password);
+                match made.await {
+                    Ok(()) => {
+                        server.hand_upstream(ctx, &password)?;
+                        return Ok(Found::SetUp);
+                    }
+                    Err(failure) => {
+                        why = unfinished(server.name(), &withheld(&failure, &password));
+                    }
+                }
+            } else {
+                let found = reinstated(ctx, server, client.as_ref()).await?;
+                if found != Reinstated::Unsaid {
+                    return Ok(Found::Told(client, found));
+                }
             }
         }
-        if waited >= ctx.patience {
-            return Err(SILENT.to_owned());
+        if asked.elapsed() >= ctx.patience {
+            return Err(why);
         }
         tokio::time::sleep(POLL).await;
-        waited += POLL;
     }
+}
+
+/// What is said of the media server `name`, whose first setup could not be finished for `why`.
+fn unfinished(name: &str, why: &str) -> String {
+    format!(
+        "{name} came back from before its first setup was finished, and that could not be finished \
+         now: {why}"
+    )
 }
 
 /// What is said of the media server `name`, which takes no password known here.

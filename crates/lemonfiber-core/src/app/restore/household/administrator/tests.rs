@@ -201,6 +201,36 @@ async fn a_server_that_was_never_set_up_is_set_up_with_the_password_in_force() {
     }
 }
 
+/// A media server says while it starts that its first setup is not finished, whatever it holds, so
+/// one that does not take the setup is asked again, and its password is put back once it is up.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_still_starts_is_not_taken_for_one_that_was_never_set_up() {
+    let (ctx, _) = machine("admin-starting", &[], media::taken());
+    let http = Fake::by_path_in_turn(vec![
+        (
+            media::identity("startup_completed"),
+            vec![media::answered(&false), media::answered(&true)],
+        ),
+        (media::identity("create_admin"), vec![media::unavailable()]),
+        (
+            media::identity("whoever"),
+            [true, false, true].into_iter().map(signs_in).collect(),
+        ),
+        (media::identity("standing"), vec![media::answered(&false)]),
+        (
+            media::identity("sessions"),
+            vec![media::answered(&Vec::<Signed>::new())],
+        ),
+    ]);
+    let patient = std::time::Duration::from_secs(5);
+    let ctx = ctx.with_http(http.clone()).with_patience(patient);
+
+    assert_eq!(putting_back(&ctx).await, Ok(None));
+
+    assert_eq!(set_to(&http, "create_admin", "password").len(), 1);
+    assert_eq!(handed(&ctx).as_deref(), Some(PASSWORDS[1]));
+}
+
 /// One no to a password is not the last word, since an account closed over wrong ones says no to
 /// the right one too. Where none known here opens it, that is said with what goes on.
 #[tokio::test(start_paused = true)]

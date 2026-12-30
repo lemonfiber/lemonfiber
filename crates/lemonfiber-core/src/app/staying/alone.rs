@@ -513,15 +513,14 @@ async fn answering(
     ctx: &Ctx,
     manifest: &Manifest,
 ) -> Option<(Arc<dyn source::Fills>, Vec<Member>)> {
-    let mut waited = Duration::ZERO;
+    let asked = tokio::time::Instant::now();
     loop {
         if let Some(answered) = household(ctx, manifest).await {
             return Some(answered);
         }
-        if waited >= ctx.patience {
+        if asked.elapsed() >= ctx.patience {
             return None;
         }
         tokio::time::sleep(POLL).await;
-        waited += POLL;
     }
 }
