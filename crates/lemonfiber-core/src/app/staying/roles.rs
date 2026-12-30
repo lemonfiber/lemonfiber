@@ -1,11 +1,22 @@
 //! The role of administrator in older data that comes back: taken again from whoever does not
 //! have it now. What came of it is read back from the service, never taken from an answer.
 
+use std::collections::BTreeMap;
+
 use lemonfiber_contract::capabilities::identity::source;
 
 use super::{Out, Staying};
 use crate::app::putting_back::Noted;
 use crate::ports::service::{Allowed, Member};
+
+/// Why somebody who had to be kept out may be in it still.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Standing {
+    /// Nobody can tell, or the service says they are on.
+    Unread(String),
+    /// An administrator the service would not switch off, by name, with why.
+    Refused(String, String),
+}
 
 /// Everybody in the service once whoever does not belong in it is switched off, as it says then.
 pub(crate) struct Roles {
@@ -14,8 +25,9 @@ pub(crate) struct Roles {
 }
 
 impl Roles {
-    /// Who `server` says is in it now that each of `out` was kept out, each it was asked to switch
-    /// off being off.
+    /// Who `server` says is in it now that each of `out` was to be kept out, `refused` being each
+    /// administrator it would not switch off, by identity, with why: each is off, or lost the role
+    /// alone where that is all they were to lose.
     ///
     /// # Errors
     ///
@@ -23,27 +35,36 @@ impl Roles {
     pub(crate) async fn read(
         server: &dyn source::Fills,
         out: &[(&Member, Out)],
-    ) -> Result<Self, String> {
-        let shut: Vec<&Member> = out
-            .iter()
-            .filter(|(_, why)| *why != Out::Removed)
-            .map(|(member, _)| *member)
-            .collect();
-        if shut.is_empty() {
+        refused: &BTreeMap<String, String>,
+    ) -> Result<Self, Standing> {
+        let shut = || out.iter().filter(|(_, why)| *why != Out::Removed);
+        if shut().next().is_none() {
             return Ok(Self { after: Vec::new() });
         }
-        let after = server
-            .household()
-            .await
-            .map_err(|why| format!("whether they are switched off could not be read: {why}"))?;
-        let is_off = |member: &&&Member| {
-            let mut now = after.iter();
-            now.any(|one| one.id == member.id && one.access.disabled)
+        let after = server.household().await.map_err(|why| {
+            Standing::Unread(format!(
+                "whether they are switched off could not be read: {why}"
+            ))
+        })?;
+        let is_settled = |(member, why): &&(&Member, Out)| {
+            let mut now = after.iter().filter(|one| one.id == member.id);
+            now.any(|one| {
+                one.access.disabled || (*why == Out::Demoted && !one.access.administrator)
+            })
         };
-        match shut.iter().find(|member| !is_off(member)) {
-            Some(on) => Err(format!("{} is not switched off", on.name)),
-            None => Ok(Self { after }),
-        }
+        let Some((on, _)) = shut().find(|one| !is_settled(one)) else {
+            return Ok(Self { after });
+        };
+        Err(match refused.get(&on.id) {
+            Some(why) => Standing::Refused(on.name.clone(), why.clone()),
+            None => Standing::Unread(format!("{} is not switched off", on.name)),
+        })
+    }
+
+    /// Whether `member` is switched on.
+    fn is_on(&self, member: &Member) -> bool {
+        let mut after = self.after.iter();
+        after.any(|one| one.id == member.id && !one.access.disabled)
     }
 
     /// Whether `member`, who administered the service in the older data, does no more.
@@ -98,12 +119,17 @@ impl Roles {
         plugin: &str,
     ) -> Noted {
         let name = &member.name;
-        let became = if self.is_lost(member) {
+        let again = format!(
+            "it was taken again: they sign in as a member, with the password that data holds. \
+             {plugin} itself can give the role again"
+        );
+        let became = if self.is_on(member) {
+            again
+        } else if self.is_lost(member) {
             match server.claimable(&member.id, &Allowed::default()).await {
                 Ok(()) => format!(
-                    "it was taken again: they sign in as a member, with the password that data \
-                     holds. {plugin} itself can give the role again. Where you had set how many \
-                     wrong passwords lock their account there, set that again too"
+                    "{again}. Where you had set how many wrong passwords lock their account there, \
+                     set that again too"
                 ),
                 Err(why) => format!(
                     "it was taken again by switching the account off, and it could not be switched \
@@ -128,6 +154,18 @@ impl Roles {
             ),
         }
     }
+}
+
+/// Why the older data of `plugin` cannot be let in: `name` administers it there, and its adapter,
+/// which comes back with that data, does not switch such an account off for `why`.
+pub(crate) fn unshut(name: &str, plugin: &str, why: &str) -> String {
+    format!(
+        "{name} administers {plugin} in the older data and must not come back that way, and \
+         {plugin}'s adapter of that version does not take that from an account ({why}). That \
+         adapter comes back with the older data, so undoing this update again ends the same way. \
+         Updating {plugin} first does not change that: any update of {plugin} replaces the \
+         version kept, and this undo is gone with it"
+    )
 }
 
 #[cfg(test)]

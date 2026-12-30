@@ -355,3 +355,31 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     let among = staying.among(&alone);
     assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
 }
+
+/// Taking the role from somebody in the data of now never keeps them from being switched off in
+/// the older data, which holds it still.
+#[test]
+fn taking_a_role_now_keeps_nobody_from_being_switched_off() {
+    let bob = administrator("bob", "Bob");
+    let mut unlocked = bob.clone();
+    unlocked.claimed = false;
+    let mut shut = bob.clone();
+    shut.access.disabled = true;
+    for (now, before, after) in [
+        (bob.clone(), None, Out::Demoted),
+        (unlocked, Some(Out::Reset), Out::Reset),
+        (shut, Some(Out::Off), Out::Off),
+    ] {
+        let out = |now: Member| {
+            let staying = Staying {
+                now: Some(vec![administrator("own", "admin"), now]),
+                removed: Vec::new(),
+            };
+            staying.out(&bob)
+        };
+        let mut member = now.clone();
+        member.access.administrator = false;
+        assert_eq!(out(now), before);
+        assert_eq!(out(member), Some(after));
+    }
+}

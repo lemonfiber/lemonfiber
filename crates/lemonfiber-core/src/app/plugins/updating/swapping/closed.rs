@@ -5,7 +5,7 @@
 //! machine's own interface, on no network another service is on, and without what the
 //! operator's overlays say of either.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
-use crate::app::staying::roles::Roles;
+use crate::app::staying::roles::{unshut, Roles, Standing};
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
     own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
@@ -348,6 +348,7 @@ async fn removed(
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Lasting(why));
     }
+    let mut refused = BTreeMap::new();
     for (member, out) in &among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
@@ -355,10 +356,19 @@ async fn removed(
                 server.suspend(&member.id).await
             }
         };
-        kept_out.map_err(|why| format!("{}: {why}", member.name))?;
+        match kept_out {
+            Err(why) if member.access.administrator && *out != Out::Removed => {
+                refused.insert(member.id.clone(), why.to_string());
+            }
+            kept_out => kept_out.map_err(|why| format!("{}: {why}", member.name))?,
+        }
     }
     let (server, plugin) = (server.as_ref(), would.plugin.as_str());
-    let roles = Roles::read(server, &among.out).await?;
+    let roles = Roles::read(server, &among.out, &refused).await;
+    let roles = roles.map_err(|standing| match standing {
+        Standing::Unread(why) => Unkept::Somebody(why),
+        Standing::Refused(name, why) => Unkept::Lasting(unshut(&name, plugin, &why)),
+    })?;
     for (one, out) in among.out {
         let member = &roles.named(staying, one);
         match out {
