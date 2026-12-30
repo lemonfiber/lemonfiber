@@ -20,7 +20,8 @@ use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_refused, own_secured, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
+    opens_again, own_refused, own_secured, own_shut_out, role_taken, switched_off, unlocked,
+    Changes, Out, Staying,
 };
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -91,7 +92,10 @@ pub(in crate::app::plugins) async fn staying(
     if !holds_accounts(&aside.was) || aside.state.is_empty() {
         return Ok(None);
     }
-    let staying = Staying::asked(ctx, manifest, aside.withdrawn.clone()).await;
+    let staying = Staying {
+        changed: Some(Changes::asked(ctx, manifest, aside.stamp).await),
+        ..Staying::asked(ctx, manifest, aside.withdrawn.clone()).await
+    };
     if staying.now.is_none() && !aside::is_noted(returning.at) {
         return Err(cannot(
             plugin,
@@ -297,6 +301,9 @@ async fn removed(
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Lasting(why));
     }
+    let is_kept = |one: &&Member| !among.out.iter().any(|(gone, _)| gone.id == one.id);
+    let kept: Vec<&Member> = all.iter().filter(is_kept).collect();
+    said.extend(older(staying, among.is_told, &kept, &would.plugin));
     for (member, out) in among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
@@ -315,6 +322,26 @@ async fn removed(
         }
     }
     Ok(said)
+}
+
+/// What is said of whose older password works again among `kept`, the accounts of `plugin` that
+/// come back switched on. Where `is_told` says nobody could be told apart though it answered, it
+/// was set up anew since, and its record is of other accounts.
+fn older(staying: &Staying, is_told: bool, kept: &[&Member], plugin: &str) -> Vec<Noted> {
+    let Some(changed) = &staying.changed else {
+        return Vec::new();
+    };
+    let is_anew = staying.now.is_some() && !is_told;
+    let changed = if is_anew { &Changes::Untold } else { changed };
+    let older = changed.among(kept.iter().copied(), plugin);
+    let again = older.whose.iter();
+    again
+        .map(|one| opens_again(one, plugin, UNDONE))
+        .chain(older.untold.map(|because| Noted {
+            target: plugin.to_owned(),
+            because,
+        }))
+        .collect()
 }
 
 /// What is said of `plugin`, set up anew since the older data was copied, `noted` being whether

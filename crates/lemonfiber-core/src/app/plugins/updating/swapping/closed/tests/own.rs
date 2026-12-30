@@ -83,6 +83,7 @@ async fn lemonfibers_own_account_without_a_password_is_given_the_one_held_and_th
     let staying = Staying {
         now: None,
         removed: vec!["b8e4".to_owned()],
+        changed: None,
     };
 
     let came = keeping_out(&ctx, &staying).await;
