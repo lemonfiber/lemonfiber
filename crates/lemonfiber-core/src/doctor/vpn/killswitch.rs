@@ -207,7 +207,7 @@ struct Carrying {
 /// does traffic that still leaves as it did through the tunnel. Traffic the world sees from
 /// another address did not go through it, whatever its device did. A client that could not be
 /// asked is not accused of leaking.
-pub(super) fn proven(left: &Left, (seen, before): (&Reach, &Reach), gone: bool) -> Held {
+fn proven(left: &Left, (seen, before): (&Reach, &Reach), gone: bool) -> Held {
     let address = match seen {
         Reach::Address(address) => Some(address.clone()),
         Reach::Blocked | Reach::Unreadable | Reach::Down | Reach::Unknown => None,
