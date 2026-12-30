@@ -479,6 +479,17 @@ async fn the_name_of_an_older_or_another_listing_is_refused_and_removes_nothing(
         let refused = dispatch(asked(Some(name)), &at(&own)).await.err();
         assert_eq!(refused.map(|why| why.code), Some(ANOTHER_READING));
     }
+    let agreed = Command::Forget {
+        confirm: true,
+        unseen: None,
+    };
+    let refused = dispatch(agreed, &at(&own)).await.err();
+    assert!(
+        refused.as_ref().is_some_and(|why| {
+            why.code == USE_UNKNOWN && why.meaning.contains("among them: radarr, sonarr")
+        }),
+        "{refused:?}"
+    );
     assert!(eraser.asked().is_empty());
     assert!(files.join("sonarr").exists() && files.join("radarr").exists());
 }
