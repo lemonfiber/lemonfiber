@@ -85,6 +85,7 @@ if case == "update":
     must("the version from before is back", version() == "10.11.11", str(version()))
     used("10.11.11 after the cut")
     standing(TWELVE, "10.11.11 after the cut")
+    keeper(TWELVE, "10.11.11 after the cut")
     finish()
 
 code, said, printed = run(TWELVE, *update)
@@ -103,4 +104,5 @@ if version() != "10.11.11":
 must("the version from before is back", version() == "10.11.11", str(version()))
 used("10.11.11 after the undo that was cut off")
 standing(TWELVE, "10.11.11 after the undo that was cut off")
+keeper(TWELVE, "10.11.11 after the undo that was cut off")
 finish()

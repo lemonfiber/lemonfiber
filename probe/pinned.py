@@ -8,6 +8,11 @@ at = root / "plugins/jellyfin/plugin.toml"
 said = at.read_text()
 moved = said.replace("sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db", "sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771").replace('"10.11.11"', '"12.4"').replace('version     = "0.19.2"', 'version     = "0.20.0"', 1)
 assert moved != said, "the bundle's Jellyfin is not the one expected"
+WAS = 'image       = "ghcr.io/lemonfiber/jellyfin-adapter"\ndigest      = "sha256:643b7ae9501c13e6051b035e6757f7642f2d9159a124917e226adb5f0412daf1"\ntag         = "0.19.2"\n'
+NOW = 'image       = "ghcr.io/lemonfiber-plugins/jellyfin"\ndigest      = "sha256:8b3435d20e3d4ed2b9081e93b087f1bb7a5e075f98f58c23f31bea3e94b22e44"\ntag         = "main-9b877c1c2248"\n'
+assert moved.count(WAS) == 1, "the bundle's adapter is not the one expected"
+moved = moved.replace(WAS, NOW)
+print("the adapter's image differs between the two copies")
 at.write_text(moved)
 held = at.parent
 recorded = pathlib.Path("plugin")
@@ -32,4 +37,4 @@ code = proving.read_text()
 asked = "let upstream = installed.upstream_of(placed);"
 assert code.count(asked) == 1
 proving.write_text(code.replace(asked, "let upstream = installed.upstream_of(placed).filter(|_| false);"))
-print("the bundle's Jellyfin is 12.4; the published adapter names 10.11.11, and this build does not compare that")
+print("the bundle's Jellyfin is 12.4; the published adapters name 10.11.11, and this build does not compare that")
