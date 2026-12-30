@@ -312,6 +312,7 @@ that it is a fault of the stack.
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-3` | `JOB_STAYS` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a job would not come off this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-4` | `USE_UNKNOWN` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while nothing said whether a service runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 

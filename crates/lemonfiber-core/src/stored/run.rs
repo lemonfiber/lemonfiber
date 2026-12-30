@@ -22,7 +22,7 @@ use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
 use crate::uninstall::Backups;
 
 use crate::app::hosting::jobs;
-use crate::app::{engine, Ctx};
+use crate::app::{engine, Ctx, Outcome};
 use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN, USE_UNKNOWN};
 
 /// The refusals of a removal that a client branches on.
@@ -149,6 +149,20 @@ pub(crate) async fn running(ctx: &Ctx) -> Option<Vec<String>> {
         .collect();
     running.sort();
     Some(running)
+}
+
+/// What [`forget`] answers with, asked as a command asks it.
+///
+/// # Errors
+///
+/// As [`forget`] refuses.
+pub(crate) async fn forgotten(
+    ctx: &Ctx,
+    confirm: bool,
+    unseen: Option<String>,
+) -> Result<Outcome, Box<Problem>> {
+    let done = forget(ctx, confirm, unseen.as_deref()).await;
+    done.map(Outcome::Stored)
 }
 
 /// Remove everything lemonfiber keeps on this machine, or say what that would be.
