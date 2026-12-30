@@ -662,6 +662,7 @@ fn what_a_stopped_operation_left_running_is_named_and_a_stack_with_nothing_left_
         pid: 41,
         started: 1_786_147_200,
         name: "docker-compose".to_owned(),
+        booted: 0,
     }];
     let said = super::left_running(&left).text();
     assert!(said.contains("was stopped"), "{said}");

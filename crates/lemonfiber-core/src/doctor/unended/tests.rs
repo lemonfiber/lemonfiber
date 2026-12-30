@@ -26,11 +26,12 @@ async fn what_was_left_running_is_a_warning_that_names_it() {
         pid: 41,
         started: 7,
         name: "docker-compose".to_owned(),
+        booted: 3,
     };
     let files = Remembering::default();
     files.put(
         &Path::new("/config").join(LOCKFILE),
-        "12\n34\nup\nleft 41 7 docker-compose",
+        "12\n34\nup\nleft 41 7 3 docker-compose",
     );
     let mut ctx = a_context()
         .runner(Arc::new(Leaving::these(&[left])))

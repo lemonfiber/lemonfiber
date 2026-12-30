@@ -1960,6 +1960,7 @@ dependencies = [
  "libc",
  "process-wrap",
  "rustix",
+ "signal-hook",
  "tokio",
  "winapi-util",
  "windows-sys 0.61.2",

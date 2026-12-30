@@ -21,6 +21,7 @@ use lemonfiber_ports::filesystem::{
 pub struct Remembering {
     held: Mutex<HashMap<PathBuf, String>>,
     fixed: AtomicBool,
+    full: AtomicBool,
     leaving: Mutex<Option<PathBuf>>,
     written: Mutex<Option<SystemTime>>,
 }
@@ -45,6 +46,11 @@ impl Remembering {
     /// Remove nothing from now on, as where a directory may be read and not written.
     pub fn fix(&self) {
         self.fixed.store(true, Ordering::Relaxed);
+    }
+
+    /// Keep nothing written from now on, as where the disk is full.
+    pub fn fill(&self) {
+        self.full.store(true, Ordering::Relaxed);
     }
 
     /// Have the file at `path` read once more and then gone, as where another run takes it
@@ -94,7 +100,7 @@ impl FileSystem for Remembering {
     }
 
     async fn write(&self, path: &Path, contents: &str) {
-        self.put(path, contents);
+        write(self, path, contents);
     }
 
     async fn ownership(&self, _path: &Path) -> Option<Ownership> {
@@ -114,6 +120,13 @@ fn read(fake: &Remembering, path: &Path) -> Option<String> {
         remove(fake, path);
     }
     held
+}
+
+/// How `Remembering` answers `write`.
+fn write(fake: &Remembering, path: &Path, contents: &str) {
+    if !fake.full.load(Ordering::Relaxed) {
+        fake.put(path, contents);
+    }
 }
 
 /// How `Remembering` answers `remove`.
