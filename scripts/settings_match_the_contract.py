@@ -12,9 +12,13 @@ reported rather than passed over:
 commas, or says `a form of its own`. The last column holds the default in backticks, or
 says `nothing`.
 
+A setting only the page lists is named and passes, since a page is merged before the core
+that declares what it lists. With `--release` it fails, so no version is tagged with one.
+
 The spec is a different repository, so the page arrives as an argument:
 
   python3 scripts/settings_match_the_contract.py --spec ../spec
+  python3 scripts/settings_match_the_contract.py --self-test
 """
 
 from __future__ import annotations
@@ -92,14 +96,10 @@ def declared(text: str) -> dict[str, Setting]:
 
 
 def differing(core: dict[str, Setting], page: dict[str, Setting]) -> list[str]:
-    """Each setting only one of the two has, and what differs of each that both have."""
+    """Each setting the page does not list, and what differs of each that both have."""
     problems = [
         f"the core declares {name} and {PAGE} does not list it"
         for name in sorted(core.keys() - page.keys())
-    ]
-    problems += [
-        f"{PAGE} lists {name} and the core does not declare it"
-        for name in sorted(page.keys() - core.keys())
     ]
     for name in sorted(core.keys() & page.keys()):
         for what, ours, theirs in (
@@ -117,9 +117,98 @@ def differing(core: dict[str, Setting], page: dict[str, Setting]) -> list[str]:
     return problems
 
 
+def undeclared(core: dict[str, Setting], page: dict[str, Setting]) -> list[str]:
+    """Each setting the page lists and the core does not declare."""
+    return [
+        f"{PAGE} lists {name} and the core does not declare it"
+        for name in sorted(page.keys() - core.keys())
+    ]
+
+
 def said(takes: frozenset[str]) -> str:
     """What a setting takes, in words."""
     return ", ".join(sorted(takes)) or OWN_FORM
+
+
+def judged(core_text: str, page_text: str, release: bool) -> tuple[list[str], list[str]]:
+    """Each problem, and each setting only the page lists, which a release fails for too."""
+    core = declared(core_text)
+    page, problems = listed(page_text)
+    if not core:
+        problems.append(f"{DECLARED} lists no setting")
+    if page or not problems:
+        problems += differing(core, page)
+    ahead = undeclared(core, page)
+    if release:
+        problems += ahead
+    return problems, ahead
+
+
+def self_test() -> int:
+    """Judge a page that agrees, and one broken in each way a page can be."""
+    core = json.dumps(
+        [
+            {"name": "ONE", "takes": ["1 to 9"], "unset": "3"},
+            {"name": "TWO", "takes": ["on", "off"], "unset": "off"},
+            {"name": "THREE", "takes": [], "unset": None},
+        ]
+    )
+    head = f"| {' | '.join(COLUMNS)} |\n|---|---|---|---|\n"
+    one = "| `ONE` | What it is | 1 to 9 | `3` |\n"
+    two = "| `TWO` | What it is | `on`, `off` | `off` |\n"
+    three = f"| `THREE` | What it is | {OWN_FORM} | {NOTHING} |\n"
+    four = "| `FOUR` | What it is | `on` | `on` |\n"
+    page = f"Words\n\n{head}{one}{two}{three}\nMore words\n"
+    broken = {
+        "no page text": ("", "no table"),
+        "no table": ("Words\n", "no table"),
+        "a table with other columns": (
+            page.replace(" | Takes | ", " | Holds | "),
+            "no table",
+        ),
+        "an empty table": (f"{head}\nMore words\n", "ONE"),
+        "a setting the page does not list": (page.replace(two, ""), "TWO"),
+        "a setting listed twice": (page.replace(one, one + one), "twice"),
+        "a word outside backticks": (page.replace("`on`,", "on,"), "cannot be read"),
+        "numbers written otherwise": (page.replace("1 to 9", "1-9"), "cannot be read"),
+        "a default outside backticks": (
+            page.replace("| `3` |", "| 3 |"),
+            "cannot be read",
+        ),
+        "a name outside backticks": (page.replace("`ONE`", "ONE"), "cannot be read"),
+        "a row of too few cells": (
+            page.replace(" | 1 to 9 | ", " | "),
+            "cannot be read",
+        ),
+        "other numbers": (page.replace("1 to 9", "1 to 8"), "ONE takes"),
+        "another word": (page.replace("`on`, ", "`auto`, "), "TWO takes"),
+        "another default": (page.replace("| `3` |", "| `4` |"), "ONE holds"),
+        "a default where there is none": (
+            page.replace(f"| {NOTHING} |", "| `x` |"),
+            "THREE holds",
+        ),
+    }
+    wrong = []
+    for release in (False, True):
+        if judged(core, page, release) != ([], []):
+            wrong.append("a page that agrees was refused")
+        for what, (text, named) in broken.items():
+            problems, _ = judged(core, text, release)
+            if not any(named in problem for problem in problems):
+                wrong.append(f"{what} was not refused by its name: {problems}")
+        problems, ahead = judged(core, page.replace(one, one + four), release)
+        if not any("FOUR" in name for name in ahead):
+            wrong.append("a setting only the page lists was not named")
+        if bool(problems) != release:
+            wrong.append(f"a setting only the page lists, at a release {release}: {problems}")
+    if not judged("[]", page, False)[0]:
+        wrong.append("a core declaring no setting was not refused")
+    for one_wrong in wrong:
+        print(f"::error::self-test: {one_wrong}", file=sys.stderr)
+    if wrong:
+        return 1
+    print(f"self-test: {len(broken)} broken pages are refused, each by what is wrong with it")
+    return 0
 
 
 def main() -> int:
@@ -128,19 +217,34 @@ def main() -> int:
         "--spec", type=pathlib.Path, default=pathlib.Path(".spec-canonical")
     )
     parser.add_argument("--repo", type=pathlib.Path, default=pathlib.Path("."))
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="fail for a setting only the page lists, as a release does",
+    )
+    parser.add_argument(
+        "--self-test", action="store_true", help="prove this refuses what it should"
+    )
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
 
-    core = declared((args.repo / DECLARED).read_text(encoding="utf-8"))
-    page, problems = listed((args.spec / PAGE).read_text(encoding="utf-8"))
-    if not core:
-        problems.append(f"{DECLARED} lists no setting")
-    if page or not problems:
-        problems += differing(core, page)
+    try:
+        core_text = (args.repo / DECLARED).read_text(encoding="utf-8")
+        page_text = (args.spec / PAGE).read_text(encoding="utf-8")
+    except OSError as unread:
+        print(f"::error::{unread.filename} cannot be read: {unread.strerror}", file=sys.stderr)
+        return 1
+    problems, ahead = judged(core_text, page_text, args.release)
     for problem in problems:
         print(f"::error::{problem}", file=sys.stderr)
     if problems:
         return 1
-    print(f"the page lists the {len(core)} settings of the core as they are declared")
+    print("the page lists every setting of the core as it is declared")
+    if ahead:
+        print(f"{len(ahead)} on the page and not in this core, which no release may have:")
+        for one in ahead:
+            print(f"::warning::{one}")
     return 0
 
 

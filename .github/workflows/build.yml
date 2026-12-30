@@ -149,6 +149,8 @@ jobs:
       # is found at the worst moment available, and this one refuses the tag.
       - name: Nothing passes the release gate quietly
         run: python3 scripts/the_gate_a_tag_must_pass.py --self-test
+      - name: What the list of the core's own settings is refused for
+        run: python3 scripts/settings_match_the_contract.py --self-test
       # The release writes each NAS template's image in by digest, and a template
       # that has lost its place for it would be published naming none.
       - name: Every NAS template has a place for the image

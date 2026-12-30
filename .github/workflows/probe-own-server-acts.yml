@@ -52,6 +52,14 @@ jobs:
           git status --short
           git diff --cached | gzip -9 | base64 -w 180 | sed "s/^/GENERATED /"
           git diff --cached --exit-code --stat -- reference contract
+      - name: The core's own settings are the contract page's
+        if: "!cancelled()"
+        run: |
+          python3 scripts/settings_match_the_contract.py --self-test
+          python3 scripts/every_proof_runs.py
+          git clone --quiet --depth 1 --branch main https://github.com/lemonfiber/spec.git "$RUNNER_TEMP/spec"
+          git -C "$RUNNER_TEMP/spec" rev-parse HEAD
+          python3 scripts/settings_match_the_contract.py --spec "$RUNNER_TEMP/spec"
       - name: Two tests fail without what they hold
         if: "!cancelled()"
         run: |
