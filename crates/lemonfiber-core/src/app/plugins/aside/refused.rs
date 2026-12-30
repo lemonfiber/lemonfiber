@@ -52,8 +52,13 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
         Remedy::new("Fix what stands in the way, then ask again"),
     )
     .or_try(
-        Remedy::new("Or take the plugin off the machine")
-            .with_detail(format!("lemonfiber plugin remove {plugin}")),
+        Remedy::new(format!(
+            "Or take the plugin off the machine. {} with its data is then moved out of the way, \
+             not deleted, and what is in {plugin}'s directory now stays there: it may be older, \
+             and installing {plugin} again starts on it",
+            was.version
+        ))
+        .with_detail(format!("lemonfiber plugin remove {plugin}")),
     )
     .or_try(whole())
     .with_detail(why.to_owned())

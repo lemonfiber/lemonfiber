@@ -6,7 +6,7 @@
 use lemonfiber_core::journal::Action;
 use lemonfiber_core::model::UndoneUpdate;
 use lemonfiber_core::repair::run::{Report, Reversal};
-use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS};
+use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS, IRREVERSIBLE};
 
 use super::Lines;
 
@@ -44,6 +44,12 @@ pub(crate) fn mended(report: &Report) -> Lines {
         lines.put("These could be put right:");
         for repair in &report.offered {
             lines.put(format!("  {}", repair.does));
+            for effect in &repair.effects {
+                lines.put(format!("    {effect}"));
+            }
+            if !repair.reversible {
+                lines.put(format!("    {IRREVERSIBLE}"));
+            }
         }
         lines.spaced(format!(
             "Nothing has been changed. Run `{ASK_FOR_REPAIRS}` to be asked about each."

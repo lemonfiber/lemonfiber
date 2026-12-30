@@ -308,7 +308,7 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
     assert!(std::fs::write(&shipped, "not a directory").is_ok());
 
     let stamp = crate::instant::Instant::from_seconds(1);
-    let made = aside::kept(&ctx, (&was, &was), &stack, stamp).await;
+    let made = aside::kept(&ctx, (&was, &was), (&stack, &[]), stamp).await;
     assert!(made.is_err());
     assert_eq!(kept(&ctx), Vec::<String>::new());
 

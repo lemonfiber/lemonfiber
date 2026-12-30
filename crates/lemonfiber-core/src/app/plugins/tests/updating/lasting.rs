@@ -112,9 +112,12 @@ async fn an_undo_names_what_nothing_fills_once_the_earlier_version_is_on() {
     let undone = undo(&ctx, last(&ctx)).await;
     assert_eq!(undone.ok().map(named), Some(true));
     let said = heard.said();
-    let stopping = said.iter().find(|line| line.contains("stops"));
+    let stopping = said
+        .iter()
+        .find(|line| line.starts_with("putting komga back"));
     assert!(
-        stopping.is_some_and(|line| line.contains("nothing fills shelf.only")),
+        stopping.is_some_and(|line| line.contains("nothing fills shelf.only")
+            && line.contains("komga: stopped until 1.2.0 is on")),
         "{said:?}"
     );
 }

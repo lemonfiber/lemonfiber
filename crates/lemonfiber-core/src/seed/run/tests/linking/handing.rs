@@ -418,6 +418,7 @@ async fn a_media_server_that_cannot_mint_finishes_no_setup() {
         &ctx,
         media::PLUGIN,
         lemonfiber_contract::capabilities::media::serve::CAPABILITY,
+        None,
     )
     .nonconforming("mint", "answered outside its contract in a test");
 

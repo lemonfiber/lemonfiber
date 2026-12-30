@@ -1,5 +1,5 @@
 use super::super::refused::withdrawn_since;
-use super::{again, is_withdrawn, leaving, moved, sentence};
+use super::{again, is_withdrawn, leaving, moved, sentence, stopping};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Asking, Grant, Installed};
@@ -196,4 +196,33 @@ fn an_approval_for_the_core_withdrawn_since_stays_withdrawn() {
     assert!(!since(&[credential.clone(), elsewhere]));
     assert!(since(&[core(2, "newer", false), credential]));
     assert!(!since(&[core(2, "newer", false), core(3, "newer", true)]));
+}
+
+/// What runs inside the network of the plugin's services, or starts again with them for any other
+/// reason, is named as stopping beside them.
+#[test]
+fn what_starts_again_with_the_plugin_is_named_as_stopping() {
+    let now = an_installed("komga", vec![a_placed("komga", &[], None)]);
+    let aside = super::Aside {
+        stamp: Instant::from_seconds(1),
+        was: now.clone(),
+        to: now.clone(),
+        claimed: Vec::new(),
+        credentials: std::collections::BTreeMap::new(),
+        state: std::collections::BTreeMap::new(),
+        withdrawn: Vec::new(),
+        shut: Vec::new(),
+    };
+    let returning = super::Returning {
+        aside: &aside,
+        at: std::path::Path::new("nowhere"),
+    };
+
+    let said = stopping((&now, &returning), &["inside".to_owned()]);
+
+    let targets: Vec<&str> = said.iter().map(|one| one.target.as_str()).collect();
+    assert_eq!(targets, ["komga", "inside"]);
+    assert!(said
+        .last()
+        .is_some_and(|one| one.because.contains("stopped and started again")));
 }

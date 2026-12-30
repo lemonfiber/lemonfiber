@@ -165,6 +165,7 @@ that it is a fault of the stack.
 | `CRED-5` | `ASTRAY` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a key or account under one of the stack's services' names that lemonfiber did not make or no longer knows. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.2 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-8` | `ADMINISTRATOR_REFUSED` | error | 1 | 500 | 0.20.0 | Raised where the media server takes none of the passwords lemonfiber holds for its administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 
@@ -496,6 +497,7 @@ that it is a fault of the stack.
 | `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-58` | `CORE_UNAPPROVED` | error | 1 | 403 | 0.20.0 | Raised when an install or an update brings a service that has to reach lemonfiber from behind its fence and does not approve it, or a plugin asks for that approval itself. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-59` | `CORE_HELD_OFF` | warning | 1 | 409 | 0.20.0 | Raised where a service that reaches lemonfiber from behind its fence is not let to, or its fence is not opened to where lemonfiber answers. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-60` | `OUTSIDE_ITS_CONTRACT` | error | 1 | 500 | 0.20.0 | Raised where a plugin is asked nothing of a capability, since it answered outside that contract. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 
@@ -639,7 +641,7 @@ that it is a fault of the stack.
 | `RESTORE-11` | `MOVED_ON` | warning | 1 | 400 | 0.9.0 | Raised when consent was given for a listing that no longer stands. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-12` | `NOT_OURS` | error | 1 | 500 | 0.14.0 | Raised when the archive holds trees lemonfiber does not manage. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-13` | `CLAIM_UNFORGOTTEN` | error | 1 | 500 | 0.20.0 | Raised when a restore could not forget who holds the parts whose state it puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept is still where a restore of everything moved it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept, or what was stored since, is still where it was moved out of the way. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 

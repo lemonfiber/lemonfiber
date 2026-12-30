@@ -14,7 +14,7 @@ use super::keeping::{
     archived, cut_off, database, held, kept, machine, root, updated, EARLIER, NEWER,
 };
 use crate::app::fixtures::FakeArchive;
-use crate::app::plugins::aside::{self, Aside};
+use crate::app::plugins::aside::{self, Aside, Since};
 use crate::app::{dispatch, engine, Command, Ctx};
 use crate::archive::Fault;
 use crate::ports::docker::{Health, Lifecycle};
@@ -93,7 +93,10 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
 }
 
 /// Whether the newer image was named and what the plugin held, at each start.
-type Starts = Arc<std::sync::Mutex<Vec<(bool, Option<String>)>>>;
+type Started = Vec<(bool, Option<String>)>;
+
+/// Each start so far.
+type Starts = Arc<std::sync::Mutex<Started>>;
 
 /// What the plugin holds each time a container of it starts from here on, and on which image.
 fn starting(ctx: &mut Ctx) -> Starts {
@@ -147,6 +150,52 @@ async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
 
     assert_eq!(seen.lock().map(|seen| seen.len()).ok(), Some(0));
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
+}
+
+/// The stack's own service beside the plugin's.
+const STACKS: &str = "navidrome";
+
+/// What `name`'s newer version is taken off to, its service having moved in place of
+/// `replaced`: what was left undone, whether the version put back runs, and each start.
+async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Started)> {
+    let mut ctx = archived(stuck(name).await, |_| ());
+    std::fs::write(database(&ctx), NEWER).ok()?;
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["komga", STACKS, "audiobookshelf"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    let about = std::fs::read_to_string(root(&ctx).join("komga.coming/about.json")).ok()?;
+    let mut aside: Aside = serde_json::from_str(&about).ok()?;
+    for placed in &mut aside.to.services {
+        replaced.clone_into(&mut placed.service);
+        placed.replaces = Some(replaced.to_owned());
+    }
+    let seen = starting(&mut ctx);
+    let names = crate::app::plugins::read_or_empty(&ctx);
+    let (back, restored) =
+        aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
+    let left = back.left.into_iter().map(|one| one.because).collect();
+    let seen = seen.lock().ok()?.clone();
+    Some((left, restored.running, seen))
+}
+
+/// A version taken off in the place of the stack's own service starts nothing before the data is
+/// back: the version put back starts its own service, and the stack's comes on after that where
+/// that version has none of its name.
+#[tokio::test]
+async fn a_service_replaced_by_a_version_taken_off_starts_after_the_data_is_back() {
+    for (name, replaced, starts) in [("kept-replacing", "komga", 1), ("kept-replaced", STACKS, 2)] {
+        assert_eq!(
+            taken_off(name, replaced).await,
+            Some((
+                Vec::new(),
+                true,
+                vec![(false, Some(EARLIER.to_owned())); starts]
+            )),
+            "{name}"
+        );
+    }
 }
 
 /// A machine that restarted in the middle of an update has it put back by the start of its
@@ -230,8 +279,10 @@ async fn an_update_whose_proofs_held_is_finished_where_it_was_cut_off_once_recor
 }
 
 #[tokio::test]
-async fn what_an_update_left_of_a_plugin_no_longer_installed_goes() {
-    let ctx = machine("kept-gone").await;
+async fn what_an_update_left_of_a_plugin_no_longer_installed_is_moved_out_of_the_way() {
+    let mut ctx = machine("kept-gone").await;
+    let heard = Arc::new(Heard::default());
+    ctx.narrator = heard.clone();
     assert!(updated(&ctx, "kept-gone").await.is_some());
     cut_off(&ctx);
     let record = record_of(&ctx);
@@ -240,7 +291,15 @@ async fn what_an_update_left_of_a_plugin_no_longer_installed_goes() {
     assert!(crate::app::record::keep(Some(&record), &register).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
 
-    assert_eq!(kept(&ctx), Vec::<String>::new());
+    let left = kept(&ctx);
+    assert!(
+        left.len() == 1 && left.iter().all(|one| one.starts_with("komga.left-")),
+        "{left:?}"
+    );
+    assert!(heard
+        .said()
+        .iter()
+        .any(|line| line.contains("was moved to")));
 }
 
 /// Where the record of what is installed is gone or empty, what the update kept stays, the
@@ -471,7 +530,8 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     let staging = record.with_file_name(staging);
     assert!(std::fs::create_dir_all(&staging).is_ok());
 
-    let (back, restored) = aside::put_back(&ctx, &aside, &names, &stack_of(&ctx)).await;
+    let (back, restored) =
+        aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
 
     assert!(!restored.placed);
     assert!(back
@@ -483,7 +543,7 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 
     assert!(std::fs::remove_dir(&staging).is_ok());
-    let (_, restored) = aside::put_back(&ctx, &aside, &names, &stack_of(&ctx)).await;
+    let (_, restored) = aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
     assert!(restored.placed);
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));

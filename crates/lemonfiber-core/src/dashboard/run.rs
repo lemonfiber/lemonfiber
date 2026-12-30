@@ -143,23 +143,25 @@ pub async fn waves(
     let mut tunnel = pin!(maybe_done(when(
         due.is(Paced::Vpn),
         PANEL_WITHIN,
-        vpn(ctx, manifest, project)
+        Box::pin(vpn(ctx, manifest, project))
     )));
     let mut household = pin!(maybe_done(when(
         due.is(Paced::Household),
         HOUSEHOLD_WITHIN,
-        waiting_on(ctx)
+        Box::pin(waiting_on(ctx))
     )));
     let mut named = pin!(maybe_done(when(
         due.is(Paced::Door),
         PANEL_WITHIN,
         ctx.site.name()
     )));
-    let mut moving = pin!(maybe_done(always(transfers(ctx, manifest, project, last))));
+    let mut moving = pin!(maybe_done(always(Box::pin(transfers(
+        ctx, manifest, project, last
+    )))));
     let mut queued = pin!(maybe_done(when(
         due.is(Paced::Queues),
         PANEL_WITHIN,
-        queues(ctx, manifest, project)
+        Box::pin(queues(ctx, manifest, project))
     )));
     let mut asked = pin!(maybe_done(always(
         crate::bandwidth::run::pausing::standing(ctx)

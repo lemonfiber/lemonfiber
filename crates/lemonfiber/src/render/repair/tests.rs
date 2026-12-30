@@ -7,6 +7,8 @@ use super::{mended, reversed, Reversal};
 use lemonfiber_core::journal::{Action, Undo};
 use lemonfiber_core::repair::run::Left;
 
+mod left;
+
 fn repair() -> Repair {
     Repair {
         check: "vpn.port-forward-client".to_owned(),
@@ -60,6 +62,25 @@ fn a_run_that_only_looked_says_so() {
     assert!(text.contains("could be put right"), "{text}");
     assert!(text.contains("Nothing has been changed"), "{text}");
     assert!(text.contains("--fix"), "{text}");
+}
+
+/// What a repair costs is read where it is only rehearsed too, and not only at the question.
+#[test]
+fn a_run_that_only_looked_says_what_each_repair_costs() {
+    let mut looked = report(false, Vec::new());
+    looked.offered = vec![
+        Repair {
+            effects: vec!["The client restarts".to_owned()],
+            reversible: false,
+            ..repair()
+        },
+        repair(),
+    ];
+    let text = mended(&looked).text();
+    let first = "  Move the download client onto the forwarded port\n    The client restarts\n    \
+                 This one cannot be undone.\n  Move the download client";
+    assert!(text.contains(first), "{text}");
+    assert_eq!(text.matches("cannot be undone").count(), 1, "{text}");
 }
 
 /// The difference between a repair that worked and one that merely ran is the whole
@@ -645,91 +666,6 @@ fn a_device_key_put_back_is_said_by_its_name() {
     );
     assert!(
         said.contains("the authenticator metadata numbered 3 left as it stands"),
-        "{said}"
-    );
-}
-
-#[test]
-fn the_overlay_is_said_to_be_left_as_it_is() {
-    let undos = vec![Undo {
-        target: "/cfg/overlay.yml".to_owned(),
-        action: Action::Leave {
-            path: "/cfg/overlay.yml".to_owned(),
-        },
-    }];
-    let said = reversed(&putting_back(undos, Vec::new())).text();
-    assert!(
-        said.contains("the overlay /cfg/overlay.yml left as it is"),
-        "{said}"
-    );
-}
-
-#[test]
-fn a_replaced_certificate_is_said_to_be_left_as_it_is() {
-    let undos = vec![Undo {
-        target: "jellyfin".to_owned(),
-        action: Action::Unreplaced {
-            service: "jellyfin".to_owned(),
-        },
-    }];
-    let said = reversed(&putting_back(undos, Vec::new())).text();
-    assert!(
-        said.contains("the internal certificate of jellyfin left as it is"),
-        "{said}"
-    );
-}
-
-#[test]
-fn a_replaced_pinned_certificate_is_said_to_be_left_as_it_is() {
-    let undos = vec![Undo {
-        target: "companion".to_owned(),
-        action: Action::Unrepinned,
-    }];
-    let said = reversed(&putting_back(undos, Vec::new())).text();
-    assert!(
-        said.contains("the certificate paired phones pin left as it is"),
-        "{said}"
-    );
-}
-
-#[test]
-fn a_guard_moved_in_place_is_said_to_be_left_on_its_plugin() {
-    let undos = vec![Undo {
-        target: "decline".to_owned(),
-        action: Action::Unmoved {
-            service: "decline".to_owned(),
-        },
-    }];
-    let said = reversed(&putting_back(undos, Vec::new())).text();
-    assert!(said.contains("decline left on its plugin"), "{said}");
-}
-
-#[test]
-fn a_quality_sync_is_said_to_be_left_as_it_left_the_curator() {
-    let undos = vec![Undo {
-        target: "Sonarr".to_owned(),
-        action: Action::Unsynced {
-            curator: "Sonarr".to_owned(),
-        },
-    }];
-    let said = reversed(&putting_back(undos, Vec::new())).text();
-    assert!(
-        said.contains("Sonarr left as the quality sync left it"),
-        "{said}"
-    );
-}
-
-#[test]
-fn a_route_out_is_said_to_be_left_as_the_apply_handed_it() {
-    let undos = vec![Undo {
-        target: "seerr".to_owned(),
-        action: Action::Unrouted {
-            service: "seerr".to_owned(),
-        },
-    }];
-    let said = reversed(&putting_back(undos, Vec::new())).text();
-    assert!(
-        said.contains("seerr's way out of the machine left as the apply handed it"),
         "{said}"
     );
 }

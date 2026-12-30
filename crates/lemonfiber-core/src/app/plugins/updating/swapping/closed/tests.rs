@@ -1,15 +1,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use lemonfiber_contract::adapter::UPSTREAM_FILE;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
-use crate::app::plugins::updating::restored;
 use crate::app::staying::Staying;
-use crate::app::targets::handed_again;
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
@@ -17,6 +14,10 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
 use crate::ports::service::Member;
 use crate::test_support::{a_context, a_placed, an_installed, env_at, media};
+
+mod answering;
+mod handing;
+mod roles;
 
 /// What stands between the household and the media server.
 const DOOR: &str = "door";
@@ -84,6 +85,22 @@ fn asked(runner: &Recording, words: &[&str]) -> Option<usize> {
             .iter()
             .all(|word| argv.iter().any(|said| said.ends_with(word)))
     })
+}
+
+/// A household of `older` in the older data, each answer in turn once somebody was switched off
+/// being `after`, with `invited` in it.
+fn answering_after(older: &[Member], after: &[Member], invited: &Member) -> Arc<Fake> {
+    let mut routes = media::household(older, invited, &[]);
+    let turns = vec![media::answered(&older), media::answered(&after)];
+    routes.insert(0, (media::identity("household"), turns));
+    Fake::by_path_in_turn(routes)
+}
+
+/// `member`, switched off.
+fn off(member: &Member) -> Member {
+    let mut off = member.clone();
+    off.access.disabled = true;
+    off
 }
 
 /// What removing `gone` again came to where nothing it leaves stopped is asked after.
@@ -251,7 +268,7 @@ async fn an_account_that_came_back_without_a_password_is_switched_off_and_said()
     let (ctx, _) = house("closed-open", true);
     let ada = media::member("a7f3", "Ada", true);
     let bea = media::member("b8e4", "Bea", false);
-    let http = Fake::by_path_in_turn(media::household(&[ada, bea.clone()], &bea, &[]));
+    let http = answering_after(&[ada, bea.clone()], &[off(&bea)], &bea);
     let ctx = ctx.with_http(http.clone());
 
     let came = keeping_out(&ctx, &Staying::default()).await;
@@ -300,15 +317,17 @@ async fn somebody_who_cannot_be_removed_again_is_said_with_why() {
 /// off is again, and whoever was in it stays.
 #[tokio::test(start_paused = true)]
 async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
-    let (ctx, http) = house("closed-left", true);
-    let bea = media::member("b8e4", "Bea", true);
-    let mut off = media::member("a7f3", "Ada", true);
-    off.access.disabled = true;
-
-    for (now, suspended, said) in [
-        (vec![bea.clone(), off], vec!["a7f3"], Vec::new()),
-        (vec![bea], vec!["a7f3", "a7f3"], vec!["Ada"]),
+    let (ada, bea) = (
+        media::member("a7f3", "Ada", true),
+        media::member("b8e4", "Bea", true),
+    );
+    for (name, now, said) in [
+        ("closed-left-off", vec![bea.clone(), off(&ada)], Vec::new()),
+        ("closed-left", vec![bea.clone()], vec!["Ada"]),
     ] {
+        let (ctx, _) = house(name, true);
+        let http = answering_after(&[ada.clone(), bea.clone()], &[off(&ada)], &bea);
+        let ctx = ctx.with_http(http.clone());
         let staying = Staying {
             now: Some(now),
             removed: Vec::new(),
@@ -323,7 +342,7 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
             .said
             .iter()
             .all(|one| one.because.contains("lemonfiber reissue Ada")));
-        assert_eq!(media::asked_about(&http.requests(), "suspend"), suspended);
+        assert_eq!(media::asked_about(&http.requests(), "suspend"), ["a7f3"]);
         assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
     }
 }
@@ -393,7 +412,7 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
     carl.access.administrator = true;
     let bea = media::member("b8e4", "Bea", true);
     let older = [carl.clone(), bea.clone()];
-    let http = Fake::by_path_in_turn(media::household(&older, &bea, &[]));
+    let http = answering_after(&older, &[off(&bea)], &bea);
     let ctx = ctx.with_http(http.clone());
     let staying = Staying {
         now: Some(vec![carl, media::member("b8e4", "Bea", false)]),
@@ -737,49 +756,4 @@ async fn the_last_administrator_back_without_a_password_lets_nobody_in() {
         "{why}"
     );
     assert!(media::asked_about(&http.requests(), "suspend").is_empty());
-}
-
-/// The adapter of the media server is given the administrator's credential again wherever a
-/// version is put on or back on, since no copy of its directory holds one: the one held now,
-/// where it was replaced since. Where the store, the stack or the file is in the way, that is
-/// said.
-#[tokio::test(start_paused = true)]
-async fn a_version_put_on_is_given_the_administrators_credential_again() {
-    let (mut ctx, _) = house("closed-handed", true);
-    ctx.settings.data_root = Some("/srv/media".into());
-    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-    let at = crate::plugin::configuration(&stack, media::ADAPTER).join(UPSTREAM_FILE);
-    let was = installed(&ctx).unwrap_or_else(|| unreachable!("the media server is installed"));
-    let manifest = ctx.stack.manifest();
-    let manifest = manifest.unwrap_or_else(|why| unreachable!("{why}"));
-    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("held-then"));
-    assert!(recorded(&ctx, "held-then"));
-    assert!(std::fs::remove_file(&at).is_ok());
-
-    assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
-    assert!(handed());
-
-    assert!(recorded(&ctx, "another-one"));
-    assert!(std::fs::remove_file(&at).is_ok());
-    let stamp = Instant::from_seconds(1);
-    let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
-    assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains("another-one")));
-    assert!(!handed());
-
-    let mut unread = ctx.clone();
-    unread.stack = crate::test_support::nowhere();
-    assert!(!restored(&unread, (&was, &[]), &stack, stamp).await.placed);
-
-    assert!(std::fs::remove_file(&at).is_ok());
-    assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
-    let unwritten = super::super::handed(&ctx, (&manifest, &was, &stack));
-    assert!(unwritten.is_err());
-    assert!(std::fs::remove_dir_all(&at).is_ok());
-
-    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
-    assert!(std::fs::remove_file(&secrets).is_ok());
-    assert!(std::fs::create_dir(&secrets).is_ok());
-    assert!(handed_again(&ctx, &manifest, &was).is_err());
-    assert!(!restored(&ctx, (&was, &[]), &stack, stamp).await.placed);
-    assert!(!at.exists());
 }

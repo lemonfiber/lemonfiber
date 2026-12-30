@@ -328,3 +328,74 @@ fn accounts_held_outside_the_stack_are_not_in_the_data() {
     let said = super::elsewhere("plex", "plex.tv").because;
     assert!(said.contains("revoked at plex.tv"), "{said}");
 }
+
+/// One who administers the service in the older data alone does not come back with that role:
+/// they are told apart, named without being told to give it back, and stay only as the last.
+#[test]
+fn a_role_taken_from_somebody_since_does_not_come_back() {
+    let bob = administrator("bob", "Bob");
+    let mut member = bob.clone();
+    member.access.administrator = false;
+    let own = administrator("own", "admin");
+    let staying = Staying {
+        now: Some(vec![own.clone(), member.clone()]),
+        removed: Vec::new(),
+    };
+
+    assert_eq!(staying.out(&bob), Some(Out::Demoted));
+    assert_eq!(staying.out(&member), None);
+    let mut open = bob.clone();
+    open.claimed = false;
+    assert_eq!(staying.out(&open), Some(Out::Open));
+    assert_eq!(
+        told(&staying, &[own, bob.clone()]),
+        [("bob".to_owned(), Out::Demoted)]
+    );
+    let alone = [bob.clone()];
+    let among = staying.among(&alone);
+    assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
+
+    let ada = administrator("ada", "Ada");
+    let mut reset = ada.clone();
+    reset.claimed = false;
+    let staying = Staying {
+        now: Some(vec![reset, member]),
+        removed: Vec::new(),
+    };
+    let both = [bob, ada];
+    let among = staying.among(&both);
+    assert_eq!(
+        among.last.map(|one| one.id.as_str()),
+        Some("ada"),
+        "who administers it now stays before who has stopped"
+    );
+    assert_eq!(told(&staying, &both), [("bob".to_owned(), Out::Demoted)]);
+}
+
+/// Taking the role from somebody in the data of now never keeps them from being switched off in
+/// the older data, which holds it still.
+#[test]
+fn taking_a_role_now_keeps_nobody_from_being_switched_off() {
+    let bob = administrator("bob", "Bob");
+    let mut unlocked = bob.clone();
+    unlocked.claimed = false;
+    let mut shut = bob.clone();
+    shut.access.disabled = true;
+    for (now, before, after) in [
+        (bob.clone(), None, Out::Demoted),
+        (unlocked, Some(Out::Reset), Out::Reset),
+        (shut, Some(Out::Off), Out::Off),
+    ] {
+        let out = |now: Member| {
+            let staying = Staying {
+                now: Some(vec![administrator("own", "admin"), now]),
+                removed: Vec::new(),
+            };
+            staying.out(&bob)
+        };
+        let mut member = now.clone();
+        member.access.administrator = false;
+        assert_eq!(out(now), before);
+        assert_eq!(out(member), Some(after));
+    }
+}

@@ -1,5 +1,5 @@
-//! Whether what an update that was cut off kept is still here after a restore of everything
-//! moved it out of the way, and where.
+//! Whether what an update that was cut off kept or stored is still here after it was moved out
+//! of the way, and where.
 
 use async_trait::async_trait;
 
@@ -13,9 +13,9 @@ use crate::error::{Problem, Remedy};
 const CHECK: &str = "storage.set-aside";
 
 /// The heading an operator reads this under.
-const TITLE: &str = "What a restore moved out of the way";
+const TITLE: &str = "What was moved out of the way";
 
-/// Looks for each directory a restore of everything moved out of the way.
+/// Looks for each directory moved out of the way of every later act.
 pub(crate) struct SetAsideCheck {
     /// The machine looked at.
     ctx: Ctx,
@@ -37,7 +37,7 @@ impl SetAsideCheck {
                 return Verdict::Unverified {
                     reason: format!(
                         "the directory of earlier plugin versions could not be read ({why}), so \
-                         whether a restore left anything in it is not known"
+                         whether anything was left in it is not known"
                     ),
                     remedy: Remedy::new("Let lemonfiber read it, then check again"),
                 }
@@ -47,8 +47,8 @@ impl SetAsideCheck {
         let mut problem = Problem::declared(
             SET_ASIDE_KEPT,
             format!(
-                "Moved out of the way by a restore, with its data and passwords: an earlier \
-                 version of {}",
+                "Moved out of the way, with its data and passwords, since an update was cut off: \
+                 {}",
                 named.join(", ")
             ),
         );

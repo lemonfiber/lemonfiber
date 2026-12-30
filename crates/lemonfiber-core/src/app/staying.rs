@@ -14,6 +14,8 @@ use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
 
+pub(crate) mod roles;
+
 /// Who was in the household before older data of it comes back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Staying {
@@ -40,6 +42,8 @@ pub(crate) enum Out {
     Open,
     /// In it, and with a password in the older data that was taken off since.
     Reset,
+    /// In it, and administering the service in the older data alone.
+    Demoted,
 }
 
 /// Everybody of the older data who does not belong in the household.
@@ -86,7 +90,8 @@ impl Staying {
             .iter()
             .filter_map(|member| Some((member, telling.out(member)?)))
             .collect();
-        let last = last_administering(older, &out);
+        let rules_now = |one: &Member| telling.found(one).is_some_and(administers);
+        let last = last_administering(older, &out, rules_now);
         out.retain(|(one, _)| last.is_none_or(|last| last.id != one.id));
         let only = {
             let mut left = older
@@ -112,10 +117,24 @@ impl Staying {
         }
     }
 
+    /// `member` as the service said they are now, where it named them.
+    fn found(&self, member: &Member) -> Option<&Member> {
+        let now = self.now.as_ref()?;
+        now.iter().find(|one| one.id == member.id)
+    }
+
+    /// Whether `member` of the older data administers the service there and is in the household
+    /// without that role now.
+    pub(crate) fn ended_role(&self, member: &Member) -> bool {
+        let mut now = self.now.iter().flatten();
+        member.access.administrator
+            && now.any(|one| one.id == member.id && !one.access.administrator)
+    }
+
     /// Why `member` of the older data does not belong in the household as that data holds them,
     /// where they do not: never the account lemonfiber signs in with. Where only one of the two
     /// has a password on it, they do not either, nor where the older data alone holds them
-    /// switched off, which may be how it was locked.
+    /// switched off, which may be how it was locked, nor where it alone has them administer it.
     fn out(&self, member: &Member) -> Option<Out> {
         if is_own(member) {
             return None;
@@ -130,6 +149,7 @@ impl Staying {
             Some(Some((false, _))) if is_off => Some(Out::Shut),
             Some(Some((_, true))) if !member.claimed => Some(Out::Open),
             Some(Some((_, false))) if member.claimed => Some(Out::Reset),
+            Some(Some(_)) if self.ended_role(member) => Some(Out::Demoted),
             Some(Some(_)) => None,
             _ if self.removed.contains(&member.id) => Some(Out::Removed),
             Some(None) => Some(Out::Gone),
@@ -155,20 +175,32 @@ fn is_among(out: &[(&Member, Out)], member: &Member) -> bool {
     out.iter().any(|(gone, _)| gone.id == member.id)
 }
 
-/// Whoever of `out` has to stay for one of `older` to be left who administers the service:
+/// Whoever of `out` has to stay for one of `older` to be left who administers the service, first
+/// one who administers it now as `rules_now` says:
 /// nobody where another does, and somebody lemonfiber removed only where nobody else is.
-fn last_administering<'a>(older: &[Member], out: &[(&'a Member, Out)]) -> Option<&'a Member> {
+fn last_administering<'a>(
+    older: &[Member],
+    out: &[(&'a Member, Out)],
+    rules_now: impl Fn(&Member) -> bool,
+) -> Option<&'a Member> {
     if older
         .iter()
         .any(|one| administers(one) && !is_among(out, one))
     {
         return None;
     }
-    [Out::Off, Out::Gone, Out::Reset, Out::Open, Out::Removed]
-        .into_iter()
-        .find_map(|why| {
-            out.iter()
-                .find(|(one, said)| *said == why && administers(one))
+    out.iter()
+        .filter(|(one, _)| administers(one))
+        .min_by_key(|(one, why)| {
+            let rank = match why {
+                Out::Demoted => 0,
+                Out::Off | Out::Shut => 1,
+                Out::Gone => 2,
+                Out::Reset => 3,
+                Out::Open => 4,
+                Out::Removed => 5,
+            };
+            (!rules_now(one), rank)
         })
         .map(|(one, _)| *one)
 }

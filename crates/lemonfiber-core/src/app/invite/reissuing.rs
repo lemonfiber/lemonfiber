@@ -154,13 +154,16 @@ fn runs_the_server(name: &str) -> crate::error::Problem {
     crate::error::Problem::new(
         crate::error::codes::reissue::RUNS_THE_SERVER,
         format!("{name} administers the media server, so its password is not one to reset"),
-        "This is the account lemonfiber signs in as, and taking its password away would \
-         leave nothing to sign in with",
-        crate::error::Remedy::new(
-            "Reset a household member instead; to change the administrator's own \
-             password, do it in the media server's settings",
-        ),
+        "Nothing was reset. A way in given now would let them administer the server again, and \
+         where it is the account lemonfiber signs in as, it would leave nothing to sign in with",
+        crate::error::Remedy::new(format!(
+            "Where {name} is not to administer it, take that role away on the media server's own \
+             page first, then run lemonfiber reissue {name} again"
+        )),
     )
+    .or_try(crate::error::Remedy::new(
+        "To change an administrator's own password, do it in the media server's settings",
+    ))
 }
 /// Said where the media server refused to make the account claimable again.
 fn would_not_reissue(name: &str) -> crate::error::Problem {

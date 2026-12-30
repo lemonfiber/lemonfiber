@@ -748,6 +748,8 @@ async fn a_stack_naming_no_gate_revokes_its_key_beside_a_plugins() {
     assert!(unlisted.asked_for(media::serve("filed_as")));
 }
 
+mod following;
+
 mod refusing;
 
 mod running;

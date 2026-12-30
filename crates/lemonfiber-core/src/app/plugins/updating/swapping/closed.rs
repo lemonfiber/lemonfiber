@@ -5,7 +5,7 @@
 //! machine's own interface, on no network another service is on, and without what the
 //! operator's overlays say of either.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,10 +14,12 @@ use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::
 use lemonfiber_manifest::Manifest;
 
 use super::super::super::aside::{self, Aside, Returning};
+use super::super::super::conformance::{lifted, Lifted};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
+use crate::app::staying::roles::{unshut, Roles, Standing};
 use crate::app::staying::{
     came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
     own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
@@ -57,6 +59,8 @@ pub(in crate::app::plugins) struct KeptOut {
     pub(super) untold: Option<Unsettled>,
     /// Whether the older data itself is what stood in the way, so trying again ends the same.
     pub(in crate::app::plugins) is_lasting: bool,
+    /// What was held against the version undone, lifted since the one coming back answers.
+    pub(super) lifted: Option<Lifted>,
 }
 
 /// Why the older data may not be let in.
@@ -80,7 +84,8 @@ impl From<String> for Unkept {
 /// # Errors
 ///
 /// Where whoever was removed since cannot be told, or the version coming back cannot first be
-/// started where nobody else reaches it, with nothing changed.
+/// started where nobody else reaches it, or accounts would come back in a service the stack
+/// runs itself, with nothing changed.
 pub(in crate::app::plugins) async fn staying(
     ctx: &Ctx,
     returning: &Returning<'_>,
@@ -88,6 +93,14 @@ pub(in crate::app::plugins) async fn staying(
 ) -> Result<Option<Staying>, Box<Problem>> {
     let aside = returning.aside;
     let plugin = aside.was.plugin.as_str();
+    if aside::holds_the_stacks(aside) && holds_accounts(&aside.to) {
+        return Err(cannot(
+            plugin,
+            "It would put older data of a service the stack runs itself back, which holds the \
+             household's accounts, so whoever left the household since could come in again",
+            "Leave it as it is, or restore a whole backup",
+        ));
+    }
     if !holds_accounts(&aside.was) || aside.state.is_empty() {
         return Ok(None);
     }
@@ -117,6 +130,43 @@ pub(in crate::app::plugins) async fn staying(
     Ok(Some(staying))
 }
 
+/// What undoing the update `returning` was kept for stops of what leads the household to the
+/// service that holds its accounts, and whose accounts it switches off: nothing where no
+/// accounts come back with it.
+pub(in crate::app::plugins) async fn closing(
+    ctx: &Ctx,
+    returning: &Returning<'_>,
+    (manifest, installed): (&Manifest, &[Installed]),
+) -> Vec<Noted> {
+    let was = &returning.aside.was;
+    if !holds_accounts(was) || returning.aside.state.is_empty() {
+        return Vec::new();
+    }
+    let leading = leading(manifest, installed);
+    let running = crate::settings::running(ctx, &leading).await;
+    let shut = running.unwrap_or(leading);
+    let doors = (!shut.is_empty()).then(|| Noted {
+        target: shut.join(", "),
+        because: format!(
+            "{}: stopped until nobody who must stay out is left in the data of {} that comes \
+             back, and nobody reaches anything through it until then",
+            shut.join(", "),
+            was.plugin
+        ),
+    });
+    let accounts = Noted {
+        target: was.plugin.clone(),
+        because: format!(
+            "accounts in {} are switched off, each named in the answer with what lets them in \
+             again: of whoever is not in the household now, and of whoever lost their password or \
+             chose their first one since. Whoever has stopped administering it since comes back \
+             without that role, or switched off where it cannot be taken alone",
+            was.plugin
+        ),
+    };
+    doors.into_iter().chain([accounts]).collect()
+}
+
 /// Keep out again everybody of the older data who is not in the household as `staying`
 /// says, `noted` being whether every removal since that data was copied could be noted and
 /// `would` holding its accounts: started where this machine alone reaches it, with
@@ -138,7 +188,8 @@ pub(super) async fn withdrawn(
             target: would.plugin.clone(),
             because: "it did not say who was in the household before the update was undone, so \
                       only whoever lemonfiber removed since, and whoever had no password when \
-                      its data was copied, is kept out of it"
+                      its data was copied, is kept out of it, and nobody who has stopped \
+                      administering it since could be told, so they do so again"
                 .to_owned(),
         });
     }
@@ -156,6 +207,8 @@ pub(super) async fn withdrawn(
         aside::shutting(ctx, coming, &out.shut).map_err(|why| why.meaning)?;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Stop).await?;
     }
+    let setting = crate::app::targets::hosted(ctx, manifest).map(|server| server.setting);
+    out.lifted = Some(lifted(ctx, &would.plugin, setting));
     let at = laid(stack, files.len());
     let removed = removed(
         ctx,
@@ -300,21 +353,40 @@ async fn removed(
         let why = unlocked(&among.unlocked, &would.plugin);
         return Err(Unkept::Lasting(why));
     }
-    for (member, out) in among.out {
+    let mut refused = BTreeMap::new();
+    for (member, out) in &among.out {
         let kept_out = match out {
             Out::Removed => server.withdraw(&member.id).await,
-            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset => {
+            Out::Gone | Out::Off | Out::Shut | Out::Open | Out::Reset | Out::Demoted => {
                 server.suspend(&member.id).await
             }
         };
-        kept_out.map_err(|why| format!("{}: {why}", member.name))?;
+        match kept_out {
+            Err(why) if member.access.administrator && *out != Out::Removed => {
+                refused.insert(member.id.clone(), why.to_string());
+            }
+            kept_out => kept_out.map_err(|why| format!("{}: {why}", member.name))?,
+        }
+    }
+    let (server, plugin) = (server.as_ref(), would.plugin.as_str());
+    let roles = Roles::read(server, &among.out, &refused).await;
+    let roles = roles.map_err(|standing| match standing {
+        Standing::Unread(why) => Unkept::Somebody(why),
+        Standing::Refused(name, why) => Unkept::Lasting(unshut(&name, plugin, &why)),
+    })?;
+    for (one, out) in among.out {
+        let member = &roles.named(staying, one);
         match out {
-            Out::Gone => said.push(switched_off(member, &would.plugin, UNDONE)),
-            Out::Open => said.push(came_open(member, &would.plugin, UNDONE)),
-            Out::Reset => said.push(came_back_reset(member, &would.plugin, UNDONE)),
-            Out::Shut => said.push(came_shut(member, &would.plugin, UNDONE)),
-            Out::Off => said.extend(role_taken(member, &would.plugin)),
+            Out::Gone => said.push(switched_off(member, plugin, UNDONE)),
+            Out::Open => said.push(came_open(member, plugin, UNDONE)),
+            Out::Reset => said.push(came_back_reset(member, plugin, UNDONE)),
+            Out::Shut => said.push(came_shut(member, plugin, UNDONE)),
+            Out::Off => said.extend(role_taken(member, plugin)),
+            Out::Demoted => said.push(roles.let_in(server, one, plugin).await),
             Out::Removed => {}
+        }
+        if !matches!(out, Out::Demoted | Out::Removed) {
+            said.extend(roles.said(staying, one, plugin));
         }
     }
     Ok(said)
@@ -337,7 +409,8 @@ fn set_up_anew(plugin: &str, noted: bool) -> Result<Noted, String> {
         target: plugin.to_owned(),
         because: "it had been set up anew since the update and held none of the accounts that \
                   came back, so only whoever lemonfiber removed since, and whoever had no \
-                  password when its data was copied, is kept out of it"
+                  password when its data was copied, is kept out of it, and nobody who has \
+                  stopped administering it since could be told, so they do so again"
             .to_owned(),
     })
 }

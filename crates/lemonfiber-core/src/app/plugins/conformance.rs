@@ -35,11 +35,19 @@ pub(crate) fn held(ctx: &Ctx) -> Result<Vec<Nonconforming>, Box<Problem>> {
 /// Whether `plugin` may fill `capability`: nothing is kept against it for that
 /// capability, and the record says so.
 pub(crate) fn fills(ctx: &Ctx, plugin: &str, capability: &str) -> bool {
-    held(ctx).is_ok_and(|held| {
-        !held
+    against(ctx, plugin, capability).is_none()
+}
+
+/// What keeps `plugin` from filling `capability`, in words: the answer kept against it, or
+/// that the record cannot be read. Nothing where nothing does.
+pub(crate) fn against(ctx: &Ctx, plugin: &str, capability: &str) -> Option<String> {
+    match held(ctx) {
+        Ok(kept) => kept
             .iter()
-            .any(|one| one.plugin == plugin && one.capability == capability)
-    })
+            .find(|one| one.plugin == plugin && one.capability == capability)
+            .map(Nonconforming::said),
+        Err(unread) => Some(format!("{}. {}", unread.summary, unread.meaning)),
+    }
 }
 
 /// Take every answer kept against `plugin` off the record.
@@ -56,9 +64,56 @@ pub(crate) fn cleared(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
     super::super::record::keep(kept_at(ctx).as_deref(), &held)
 }
 
-/// Who is told when `plugin`'s adapter answers `capability` outside its contract.
-pub(crate) fn witness(ctx: &Ctx, plugin: &str, capability: &str) -> Arc<dyn Witness> {
+/// What was held against one version of a plugin, lifted while another version of it answers
+/// in its place.
+#[derive(Debug)]
+pub(crate) struct Lifted {
+    plugin: String,
+    kept: Vec<Nonconforming>,
+    /// What the credential its adapter signs in with is recorded for, where its upstream had
+    /// not refused that one.
+    credential: Option<String>,
+}
+
+/// Lift every answer kept against `plugin`, so that the version coming on is asked, for an
+/// adapter that signs in with the credential recorded for `credential`. A record that cannot
+/// be read stays as it is.
+pub(crate) fn lifted(ctx: &Ctx, plugin: &str, credential: Option<String>) -> Lifted {
+    let mut kept = held(ctx).unwrap_or_default();
+    kept.retain(|one| one.plugin == plugin);
+    let _ = cleared(ctx, plugin);
+    Lifted {
+        plugin: plugin.to_owned(),
+        kept,
+        credential: credential.filter(|one| !super::super::targets::last_refused(ctx, one)),
+    }
+}
+
+/// Hold what was `lifted` against its plugin again, the version it was held against being on
+/// again, and nothing the version between them gave cause for. Best effort: what cannot be
+/// written is asked of it once more.
+pub(crate) fn laid_again(ctx: &Ctx, lifted: Lifted) {
+    if let Some(credential) = &lifted.credential {
+        super::super::targets::taken_now(ctx, credential);
+    }
+    if let Ok(mut held) = held(ctx) {
+        held.retain(|one| one.plugin != lifted.plugin);
+        held.extend(lifted.kept);
+        let _ = super::super::record::keep(kept_at(ctx).as_deref(), &held);
+    }
+}
+
+/// Who is told when `plugin`'s adapter answers `capability` outside its contract, and, for one
+/// that signs in with the credential recorded for `credential`, where its upstream refuses
+/// that one.
+pub(crate) fn witness(
+    ctx: &Ctx,
+    plugin: &str,
+    capability: &str,
+    credential: Option<&str>,
+) -> Arc<dyn Witness> {
     Arc::new(Keeping {
+        credential: credential.map(str::to_owned),
         ctx: ctx.clone(),
         plugin: plugin.to_owned(),
         capability: capability.to_owned(),
@@ -71,9 +126,25 @@ struct Keeping {
     ctx: Ctx,
     plugin: String,
     capability: String,
+    /// What the credential the adapter signs in with is recorded for, where one is.
+    credential: Option<String>,
 }
 
+/// The operation whose refusal is about the key it was asked about, not about the credential
+/// it was asked with.
+const PROVING_A_KEY: &str = "answers_to";
+
 impl Witness for Keeping {
+    fn credential_refused(&self, operation: &str) {
+        if let Some(credential) = self
+            .credential
+            .as_deref()
+            .filter(|_| operation != PROVING_A_KEY)
+        {
+            super::super::targets::refused_now(&self.ctx, credential);
+        }
+    }
+
     fn nonconforming(&self, operation: &str, why: &str) {
         let answered = Nonconforming {
             plugin: self.plugin.clone(),
