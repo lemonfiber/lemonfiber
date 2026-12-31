@@ -1,0 +1,44 @@
+name: probe-outside-removed
+on:
+  push:
+    branches: [probe/outside-removed]
+permissions:
+  contents: read
+concurrency:
+  group: probe-outside-removed
+  cancel-in-progress: true
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - run: cargo fmt --all --check
+      - name: The plugin crate, as the branch has it
+        if: "!cancelled()"
+        run: |
+          cargo clippy --locked -p lemonfiber-plugin --all-targets -- -D warnings
+          cargo nextest run --locked --no-fail-fast -p lemonfiber-plugin
+      - name: The rest, with the key still read, since two copies the bundle pins name it
+        if: "!cancelled()"
+        run: |
+          python3 - <<'PY'
+          p = "crates/lemonfiber-plugin/src/schema.rs"
+          s = open(p).read()
+          a = "    pub fronts: Option<String>,\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + "    #[serde(default, skip_serializing_if = \"std::collections::BTreeMap::is_empty\")]\n    pub outside: std::collections::BTreeMap<String, String>,\n")
+          open(p, "w").write(s)
+          PY
+          cargo clippy --locked --workspace --all-targets --keep-going -- -D warnings
+          cargo nextest run --locked --no-fail-fast --workspace --exclude lemonfiber-plugin
