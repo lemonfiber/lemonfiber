@@ -20,7 +20,7 @@ pub(super) struct Played {
     /// When it was last heard.
     pub(super) heard: Instant,
     /// The account it played under.
-    pub(super) account: Option<String>,
+    pub(super) account: String,
     /// Whether it was finished.
     pub(super) finished: bool,
 }
@@ -193,7 +193,7 @@ fn unfinished(
 ) -> bool {
     let theirs: Vec<&&Played> = plays
         .iter()
-        .filter(|play| asked.member.is_some() && play.account == asked.member)
+        .filter(|play| asked.member.as_ref() == Some(&play.account))
         .collect();
     let finished = asked.member.is_some()
         && items.iter().all(|item| {

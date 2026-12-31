@@ -160,7 +160,7 @@ pub(super) fn reported(
 ) {
     let before = day.reported;
     for played in plays.iter().filter(|one| Some(one.started) > before) {
-        let seconds = played.position.unwrap_or_default();
+        let seconds = played.seconds.or(played.position).unwrap_or_default();
         if named(played) {
             day.keep(Play {
                 started: played.started,

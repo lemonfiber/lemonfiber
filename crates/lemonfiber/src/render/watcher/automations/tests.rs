@@ -486,7 +486,7 @@ fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::mod
     use lemonfiber_core::instant::Instant;
     use lemonfiber_core::model::{
         Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupEvidence, CleanupFile,
-        CleanupPlan, CleanupReport, CleanupRule, CleanupTitle,
+        CleanupHeldBack, CleanupPlan, CleanupReport, CleanupRule, CleanupTitle,
     };
     use lemonfiber_core::ports::media::Kind;
     use lemonfiber_core::ports::service::EpisodeNumbers;
@@ -553,6 +553,14 @@ fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::mod
                     )],
                 },
             ],
+            held_back: vec![CleanupHeldBack {
+                titles: ["One", "Two", "Three", "Four", "Five", "Six", "Seven"]
+                    .map(str::to_owned)
+                    .into(),
+                why: "nobody listened".to_owned(),
+                from: Instant::from_seconds(0),
+            }],
+            limit: Some("it leaves no trace".to_owned()),
         }),
         nothing_matches: false,
         applied: Some(CleanupApplied {
@@ -588,6 +596,10 @@ fn cleanup_says_its_plan_each_candidate_with_its_evidence_and_what_the_last_appl
         ),
         "  Night Shift (sonarr):".to_owned(),
         "    S01E01, S01E02 /data/media/Night Shift - S01E01-E02.mkv (2.0 KiB)".to_owned(),
+        "Mind: it leaves no trace.".to_owned(),
+        "Left out of it are 7 titles, because nobody listened: One, Two, Three, Four, Five and \
+         2 more, which `lemonfiber cleanup show --json` names."
+            .to_owned(),
         format!("The last apply, of plan def456, {when}:"),
         "  removed /data/media/Elephants Dream.mkv of Elephants Dream".to_owned(),
         "  kept /data/media/Big Buck Bunny.mkv of Big Buck Bunny: radarr refused".to_owned(),

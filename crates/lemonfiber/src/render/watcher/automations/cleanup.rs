@@ -1,7 +1,8 @@
 //! Library cleanup, as `lemonfiber cleanup` says it.
 
 use lemonfiber_core::model::{
-    Cleaned, CleanupCandidate, CleanupPlan, CleanupReport, CleanupRule, CleanupState,
+    Cleaned, CleanupCandidate, CleanupHeldBack, CleanupPlan, CleanupReport, CleanupRule,
+    CleanupState,
 };
 use lemonfiber_words::bytes::humanize;
 
@@ -10,6 +11,9 @@ use crate::render::Lines;
 
 /// What cleanup's proof is called where its lines say it.
 const PROOF: &str = "Its proof";
+
+/// How many of the titles a plan leaves out for one reason are named.
+const NAMED: usize = 5;
 
 /// Library cleanup: where it stands, its proof, the plan drawn last with each candidate and
 /// what the last apply came to.
@@ -77,6 +81,32 @@ fn planned(lines: &mut Lines, plan: &CleanupPlan) {
             lines.put(format!("    {}", candidate_line(candidate)));
         }
     }
+    if let Some(limit) = &plan.limit {
+        lines.put(format!("Mind: {limit}."));
+    }
+    for held_back in &plan.held_back {
+        lines.put(left_out(held_back));
+    }
+}
+
+/// The titles `held_back` leaves out: how many, why, and the first [`NAMED`] of them.
+fn left_out(held_back: &CleanupHeldBack) -> String {
+    let named: Vec<&str> = held_back
+        .titles
+        .iter()
+        .take(NAMED)
+        .map(String::as_str)
+        .collect();
+    let more = match held_back.titles.len().saturating_sub(NAMED) {
+        0 => String::new(),
+        more => format!(" and {more} more, which `lemonfiber cleanup show --json` names"),
+    };
+    format!(
+        "Left out of it are {} titles, because {}: {}{more}.",
+        held_back.titles.len(),
+        held_back.why,
+        named.join(", ")
+    )
 }
 
 /// One candidate: what it holds, its file and size, the rule and the evidence.

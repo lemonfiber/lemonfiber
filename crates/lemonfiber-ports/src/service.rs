@@ -149,7 +149,7 @@ pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
 pub use recorded::{Invited, PasswordChanged, PasswordsChanged};
 pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
 pub use rendering::{Dashboard, Datasource, Panel, Provisioning, Rendering};
-pub use reporting::{Played, PlayedItem, Reporting, Streaming};
+pub use reporting::{LastPlay, Played, PlayedItem, Reporting, Streaming, TitleAsked, TitlePlays};
 pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,
     Requesting, Requests, Telling,

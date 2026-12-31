@@ -89,6 +89,12 @@ async fn reached(ctx: &Ctx) -> (bool, Option<Arc<dyn serve::Fills>>) {
     (true, OptionFuture::from(serving).await.flatten())
 }
 
+/// The media server asked over `media.serve`, where this stack runs playback statistics and it
+/// can be asked.
+pub(super) async fn server(ctx: &Ctx) -> Option<Arc<dyn serve::Fills>> {
+    reached(ctx).await.1
+}
+
 /// Answer a playback-stats command.
 ///
 /// # Errors
@@ -286,6 +292,8 @@ pub(crate) struct Plays {
     pub(crate) named: Vec<PlayKept>,
     /// The start of the last day on which one may be missing or names no title.
     pub(crate) unsure: Option<Instant>,
+    /// The last stretch nobody listened in, from and until, where that is what is unsure.
+    pub(crate) unheard: Option<(Instant, Instant)>,
     /// Whether the recorder hears everything that is played.
     pub(crate) listening: Listening,
     /// How many times the history kept per member was deleted.
@@ -333,6 +341,7 @@ pub(crate) fn plays(ctx: &Ctx) -> Result<Plays, Box<Problem>> {
     let mut plays = Plays {
         named: Vec::new(),
         unsure: recorder.unsure_until(&days),
+        unheard: recorder.last_unheard(),
         listening: recorder.listening(ctx.stamp()),
         deletions: recorder.deletions,
     };
@@ -350,6 +359,9 @@ pub(crate) fn plays(ctx: &Ctx) -> Result<Plays, Box<Problem>> {
                 reference: play.reference,
             }));
     }
+    plays.unheard = plays
+        .unheard
+        .filter(|(_, until)| plays.unsure == Some(record::day_of(*until)));
     Ok(plays)
 }
 

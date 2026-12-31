@@ -38,8 +38,6 @@ fn session(position: u64, paused: bool) -> Streaming {
         position: Some(position),
         runtime: Some(888),
         paused,
-        device: "Phone".to_owned(),
-        client: "Jellyfin Android".to_owned(),
     }
 }
 
@@ -228,13 +226,14 @@ fn a_report(second: u64) -> Played {
         started: at(second),
         position: Some(444),
         runtime: Some(888),
-        device: "Phone".to_owned(),
+        seconds: None,
     }
 }
 
 #[test]
 fn a_reported_play_is_counted_once_and_no_row_says_what_it_was_of() {
-    let plays = [a_report(0), a_report(0), a_report(5)];
+    let mut plays = [a_report(0), a_report(0), a_report(5)];
+    plays[2].seconds = Some(90);
     let plays: Vec<&Played> = plays.iter().collect();
     for named in [true, false] {
         let mut day = Day::default();
@@ -245,7 +244,7 @@ fn a_reported_play_is_counted_once_and_no_row_says_what_it_was_of() {
             .plays
             .values()
             .all(|play| play.reference == Some(45_745)));
-        assert_eq!((day.totals.plays, day.totals.seconds), (3, 3 * 444));
+        assert_eq!((day.totals.plays, day.totals.seconds), (3, 2 * 444 + 90));
         assert_eq!(day.plays.len(), if named { 3 } else { 0 });
         assert!(day.plays.keys().all(|row| !row.contains("sintel")));
         assert_eq!(day.unnamed.is_some(), !named);

@@ -3,15 +3,15 @@
 use async_trait::async_trait;
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::instant::Instant;
-use lemonfiber_ports::media::TitleKind;
+use lemonfiber_ports::media::{Kind, TitleKind};
 use lemonfiber_ports::service::{
     Addressee, Airing, Allowing, Answers, AppKeys, Applied, Astray, BytePath, Channel, Dated,
     Declared, Declaring, Encrypting, EpisodeDetail, Failure, FiledAt, Fronted, Furnished,
     Furnishing, Heard, Hearing, Held, Holds, HowFar, Image, Item, ItemDetail, ItemProgress,
-    Library, Listing, LivePath, Locations, Medium, Naming, OutsideAccount, OutsideServer, Picture,
-    Playback, Played, PlayedItem, Ports, Presentation, Programme, Question, Recounting, Reporting,
-    Screening, SeasonDetail, SeriesHeld, Statuses, Streaming, Token, TokenField, Tuned, Tuning,
-    Upkeep,
+    LastPlay, Library, Listing, LivePath, Locations, Medium, Naming, OutsideAccount, OutsideServer,
+    Picture, Playback, Played, PlayedItem, Ports, Presentation, Programme, Question, Recounting,
+    Reporting, Screening, SeasonDetail, SeriesHeld, Statuses, Streaming, TitleAsked, TitlePlays,
+    Token, TokenField, Tuned, Tuning, Upkeep,
 };
 
 use super::Upstream;
@@ -339,8 +339,6 @@ impl Reporting for Upstream {
             position: Some(300),
             runtime: Some(888),
             paused: false,
-            device: "Phone".to_owned(),
-            client: "Jellyfin Android".to_owned(),
         }])
     }
 
@@ -354,11 +352,31 @@ impl Reporting for Upstream {
                     started,
                     position: Some(888),
                     runtime: Some(888),
-                    device: "Phone".to_owned(),
+                    seconds: Some(880),
                 })
                 .into_iter()
                 .collect(),
         ))
+    }
+
+    async fn last_played(&self, titles: &[TitleAsked]) -> Result<Vec<Option<TitlePlays>>, Failure> {
+        let held = |one: &TitleAsked| one.kind == Kind::Movies && one.reference == 45_745;
+        Ok(titles
+            .iter()
+            .map(|one| {
+                held(one).then(|| TitlePlays {
+                    accounts: vec!["a7f3".to_owned()],
+                    whole: true,
+                    episodes: Vec::new(),
+                    plays: vec![LastPlay {
+                        account: "a7f3".to_owned(),
+                        episode: None,
+                        at: Instant::from_seconds(1_794_594_600),
+                        by_name: false,
+                    }],
+                })
+            })
+            .collect())
     }
 }
 
