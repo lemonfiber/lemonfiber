@@ -2,7 +2,7 @@
 //! copies up.
 
 use lemonfiber_core::bytes::humanize;
-use lemonfiber_core::model::{Carried, CarriedOver, Spared};
+use lemonfiber_core::model::{Carried, CarriedOver, LeftOut, Spared};
 
 use super::Lines;
 
@@ -68,9 +68,7 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
         ));
         lines.put(format!("  {}.", one.remedy));
     }
-    for one in &over.waiting {
-        lines.put(format!("{}, so it is not started.", one.said()));
-    }
+    lines.extend(left_out(&over.left_out));
     for one in &over.lost {
         lines.put(format!(
             "{}: the Docker volume {} it kept files in is gone, so nothing could be copied to {}.",
@@ -107,6 +105,19 @@ fn copying(volume: &str, to: &str) -> String {
          /to/",
         lemonfiber_platform::shell::typed(to, lemonfiber_core::platform::HOST_OS)
     )
+}
+
+/// Each service a start left out, or as it was, with what it waits for.
+pub(super) fn left_out(left: &[LeftOut]) -> Lines {
+    let mut lines = Lines::default();
+    if left.is_empty() {
+        return lines;
+    }
+    lines.spaced("Left out, or left as they were, so that no file is lost:");
+    for one in left {
+        lines.put(format!("  {}", one.said()));
+    }
+    lines
 }
 
 /// Each directory people put things in that stays.

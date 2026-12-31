@@ -190,6 +190,12 @@ pub struct StatusReport {
     /// Beside the services, as what was filtered is: one that is not there is listed
     /// here and nowhere else, because it is waiting rather than failing to start.
     pub waiting: Vec<crate::model::Waiting>,
+    /// Each service a start did not start, or left as it was without its change, since the
+    /// files of one could not be carried over, for as long as that holds.
+    ///
+    /// Beside the services, as what waits is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<crate::model::LeftOut>,
     /// Each mark a proof owed a service that did not hold left on it, those left running
     /// first: whether the service was stopped again or left running and why, with each
     /// such proof and what it came to.

@@ -24,7 +24,7 @@ use super::{
 use crate::app::fixtures::{paths, FakeArchive};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Space};
-use crate::model::{Carried, CarriedOver, Uncarried};
+use crate::model::{Carried, CarriedOver, LeftOut, Uncarried};
 
 /// The project whose two services each mount a directory of their own.
 const PROJECT: &str = "\
@@ -778,18 +778,36 @@ async fn what_runs_in_the_network_of_a_service_left_out_is_left_out_with_it() {
     assert_eq!(left_out.count(), 3, "{started:?}");
     assert!(started.contains(&"tv".to_owned()), "{started:?}");
     let over = machine.ctx.carrying.taken();
-    let waiting: Vec<String> = over.waiting.iter().map(|one| one.said()).collect();
-    assert_eq!(
-        waiting,
-        [
-            "reader waits for books, which it runs through",
-            "deeper waits for reader, which it runs through"
-        ]
+    let said: Vec<String> = over.left_out.iter().map(LeftOut::said).collect();
+    assert!(
+        matches!(said.as_slice(), [first, second, third]
+            if first.starts_with("books is not started: it waits for its files, ")
+                && second == "reader is not started: it waits for books, which it runs through"
+                && third == "deeper is not started: it waits for reader, which it runs through"),
+        "one cause, said once: {said:?}"
     );
-    let refused: Vec<&str> = over
-        .uncarried
+}
+
+#[tokio::test]
+async fn a_refused_service_runs_on_with_the_one_it_runs_inside_and_both_are_on_record() {
+    let mut machine = running("runs-on");
+    let project = PROJECT.replace(
+        "    image: books:2\n",
+        "    image: books:2\n    network_mode: \"service:tv\"\n",
+    );
+    let at = machine.project.join(crate::project::FILE);
+    assert!(std::fs::write(at, project).is_ok());
+    machine.ctx.seams.trees = Handing::unpacking_nothing();
+
+    let started = crate::app::project::renewed(&machine.ctx, &[], &[], |gone| gone).await;
+
+    assert!(started.is_ok(), "{started:?}");
+    let standing = crate::app::project::left_out::standing(&machine.ctx, &[]).await;
+    let standing = standing.unwrap_or_default();
+    let named: Vec<(&str, bool)> = standing
         .iter()
-        .map(|one| one.service.as_str())
+        .map(|one| (one.service.as_str(), one.runs_on))
         .collect();
-    assert_eq!(refused, ["books"], "one cause, said once");
+    assert_eq!(named, [("books", true), ("tv", true)], "{standing:?}");
+    assert!(machine.standing.of("books").is_some() && machine.standing.of("tv").is_some());
 }

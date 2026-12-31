@@ -364,6 +364,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(show(&report.services));
     lines.extend(filtered(&report.filtered));
     lines.extend(super::waiting::waiting(&report.waiting));
+    lines.extend(super::carrying::left_out(&report.left_out));
     lines.extend(super::marked::marked(&report.marked));
     for answered in &report.nonconforming {
         lines.put(plain(&answered.said()));

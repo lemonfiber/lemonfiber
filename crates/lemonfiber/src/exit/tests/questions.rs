@@ -496,6 +496,7 @@ fn asking_where_something_is_is_never_a_failure_whatever_the_answer() {
             changelog: lemonfiber_core::changelog::Notes::unread(),
         }),
         Outcome::Status(StatusReport {
+            left_out: Vec::new(),
             forms: Vec::new(),
             active_forms: Vec::new(),
             filtered: Vec::new(),
