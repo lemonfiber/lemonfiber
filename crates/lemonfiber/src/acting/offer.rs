@@ -445,8 +445,8 @@ pub(super) fn choosing(
         Over::Taken(taken) => {
             if let Some(taken) = or_refused(stage, taken) {
                 *stage = super::service::or_the_question(offer, taken, services);
-                return super::interrupting::wanted(stage);
             }
+            return super::interrupting::wanted(stage);
         }
     }
     Wanted::Nothing
