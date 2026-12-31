@@ -220,6 +220,8 @@ impl Errand {
             (Going::Answered, Outcome::StopSeeding(offer)) => Some(offer.agreement.clone()),
             (Going::Answered, Outcome::Space(reckoned)) => Some(reckoned.agreement.clone()),
             (Going::Answered, Outcome::Reset(report)) => Some(report.offer.clone()),
+            (Going::Answered, Outcome::Removal(report)) => Some(report.offer.clone()),
+            (Going::Answered, Outcome::Invitation(reading)) => reading.offer.clone(),
             _ => None,
         }
     }

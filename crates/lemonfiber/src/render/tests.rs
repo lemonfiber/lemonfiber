@@ -400,7 +400,12 @@ fn a_stack() -> Outcome {
 
 /// What removing somebody would cost, unconfirmed.
 fn a_member_removed() -> Outcome {
-    Outcome::Removal(lemonfiber_core::model::HouseholdRemoval {
+    Outcome::Removal(removed())
+}
+
+/// The same, as the core reports it.
+pub(crate) fn removed() -> lemonfiber_core::model::HouseholdRemoval {
+    lemonfiber_core::model::HouseholdRemoval {
         rehearsed: false,
         name: "ana".to_owned(),
         confirmed: false,
@@ -413,7 +418,7 @@ fn a_member_removed() -> Outcome {
         own_account: None,
         taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
         findings: Vec::new(),
-    })
+    }
 }
 
 /// A stack with nothing running and nothing wrong.
@@ -436,7 +441,12 @@ fn a_status() -> StatusReport {
 
 /// An invitation with nothing applied and no link of any kind.
 fn an_invitation() -> Outcome {
-    Outcome::Invitation(lemonfiber_core::model::Invitation {
+    Outcome::Invitation(invited())
+}
+
+/// The same, as the core reports it.
+pub(crate) fn invited() -> lemonfiber_core::model::Invitation {
+    lemonfiber_core::model::Invitation {
         name: "ana".to_owned(),
         address: "http://a-machine.local:8096".to_owned(),
         join: None,
@@ -451,7 +461,7 @@ fn an_invitation() -> Outcome {
         linked: lemonfiber_core::model::Linked::Made,
         entry: lemonfiber_core::model::InvitationEntry::default(),
         applied: None,
-    })
+    }
 }
 
 /// The second half of the list above.

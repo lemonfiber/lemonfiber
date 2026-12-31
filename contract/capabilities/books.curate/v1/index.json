@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "books.curate/v1/openapi.json",
-      "sha256": "5f4d805920850dcf7bb2644ff3e00de8dbc3d80793e68c1b8bb86a0093d02c48"
+      "sha256": "6d2ad07d97c07377301074aabd9c924855baab88555254d785a62f905ad42423"
     },
     {
       "path": "books.curate/v1/operations/lookup.json",

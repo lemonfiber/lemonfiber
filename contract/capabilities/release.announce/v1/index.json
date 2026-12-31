@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "release.announce/v1/openapi.json",
-      "sha256": "171a38a06eff8aaca3013779be60bc0cb59f297a06d61bcdb4f7adf44090a96e"
+      "sha256": "0dd2a7528bd2212822108989d20dc1c1dc559b05c949d45f446662ed151f2ddc"
     },
     {
       "path": "release.announce/v1/operations/channels.json",

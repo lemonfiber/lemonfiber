@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "invite.decline/v1/openapi.json",
-      "sha256": "bbd1762244c4f941e68b5570baa7c2eef9746f7fad4002bd0eb87769c7cd2384"
+      "sha256": "5248a3616616359703a4ce6ea031a34a433692192d26405787f33e8ca289bd60"
     },
     {
       "path": "invite.decline/v1/operations/hold.json",
@@ -27,7 +27,7 @@
     },
     {
       "path": "invite.decline/v1/operations/claim.json",
-      "sha256": "1bb43aa5189868ec2dc50f2762ead9572af2fa6ce52020b0e1b705ab7f368f74"
+      "sha256": "8d44bb37de92e37dc83444187d02f08e2331a3dd75131a3be7bf504b10bb8515"
     },
     {
       "path": "invite.decline/v1/operations/claims.json",

@@ -74,6 +74,16 @@
     "status": 403,
     "description": "Raised when somebody signs in to an account whose reset was not finished."
   },
+  "ADMIT-25": {
+    "name": "CLAIM_UNCERTAIN",
+    "status": 503,
+    "description": "Raised when nobody can be certain that the password chosen at a claim was set."
+  },
+  "ADMIT-26": {
+    "name": "EARLIER_COUNTS",
+    "status": 401,
+    "description": "Raised when a claim offers another password than the one chosen before it."
+  },
   "ADMIT-4": {
     "name": "NOT_ADMITTED",
     "status": 403,

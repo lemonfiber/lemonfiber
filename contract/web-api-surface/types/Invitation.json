@@ -66,6 +66,12 @@
       ],
       "required": true
     },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "own_account": {
       "type": [
         "null|string"

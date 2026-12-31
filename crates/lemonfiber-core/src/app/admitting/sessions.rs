@@ -42,7 +42,7 @@ pub struct Admitted {
     pub name: Option<String>,
     /// Whether a device signed in to the account with the password it had before may still be,
     /// said to whoever just chose a password with an invitation.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub not_alone: bool,
     /// The wake secret drawn beside the session, which a browser holds as a cookie and
     /// no envelope carries.

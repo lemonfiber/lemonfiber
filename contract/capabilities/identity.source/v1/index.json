@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "identity.source/v1/openapi.json",
-      "sha256": "96142c6d116aee1f9de92bf1094cdb750e4580512ad801dfe823f189a2d3ff0b"
+      "sha256": "14ada4e2fa2da0e0458e885841e93d0279fc27b1db184f62506ece74e72732a4"
     },
     {
       "path": "identity.source/v1/operations/startup_completed.json",
@@ -78,6 +78,10 @@
       "sha256": "0d31d9eb2c0f5b84b99cd9a178dc57aad51bf7ddbf3c96201ab781f0528b66dc"
     },
     {
+      "path": "identity.source/v1/operations/never_lock.json",
+      "sha256": "6b915148604a30cd5ec53c6883b1e1308830e31786fde4c27cff7e79223f756b"
+    },
+    {
       "path": "identity.source/v1/operations/suspend.json",
       "sha256": "dfdf408d7d1f63db0b48fb5e401eba876aca3d47f8dbb2834bf61e7aa2acf234"
     },
@@ -107,7 +111,7 @@
     },
     {
       "path": "identity.source/v1/conformance.json",
-      "sha256": "b7f2ae4acd662fb5e2734262b98cbfeadeaf7b26915f64835e249dd664ca6b0a"
+      "sha256": "44bec057f7a87d659434e12965b1cb618bedfd658aba81de402f8ff4f0141bf1"
     }
   ],
   "major": 1

@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "not_alone": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "token": {
       "type": [
         "string"

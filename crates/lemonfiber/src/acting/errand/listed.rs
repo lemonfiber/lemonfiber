@@ -58,9 +58,9 @@ static AFTER: &[Errand] = &[
         asks: "Have a new password chosen by",
         needs: Needs::Named("Whose account, as they appear in the household"),
         accepts: None,
-        // Once rather than agreed: only a reset for a lost device is agreed to, and this
-        // screen asks for none.
-        going: Going::Once,
+        // Answered: the reading says where they are signed out, and its own name is the
+        // only yes a reset takes.
+        going: Going::Answered,
     },
     Errand {
         name: "somebody taken out of the household",
@@ -69,10 +69,10 @@ static AFTER: &[Errand] = &[
         asks: "Remove from the household",
         needs: Needs::Named("Who to remove, as they appear in the household"),
         accepts: None,
-        // Agreed rather than once: the run before it says what goes — their watch
-        // history, which cannot be kept, and every request they made, which stops
-        // existing — so what is agreed to is what was read.
-        going: Going::Agreed,
+        // Answered: the run before it says what goes — their watch history, which cannot
+        // be kept, and every request they made, which stops existing — and its own name
+        // is the only yes a removal takes.
+        going: Going::Answered,
     },
     Errand {
         name: "newer versions of the services",

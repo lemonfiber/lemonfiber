@@ -1,9 +1,7 @@
 use super::{all, every, Accepts, Errand, Given, Going, Needs, Outcome, Stage, KEY, LINES};
 use crate::acting::offer::OFFERED as KEYED;
 use lemonfiber::reaching::{ACTS, ALSO};
-use lemonfiber_api::actions::{
-    KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT, TAKES_LOST,
-};
+use lemonfiber_api::actions::{KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT};
 use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{Command, Gathering, LettingGo, Restoring, Waiting};
 use lemonfiber_core::bundle::Filenames;
@@ -187,8 +185,7 @@ fn every_action_this_screen_offers_is_published_for_the_parity_table() {
 /// is undone by resuming, and its offer is there for a caller that asked somebody
 /// first; one pressed on this screen is the operator asking now.
 ///
-/// Nor is one that only a reset for a lost device takes: this screen asks for none. Nor is
-/// an undo, whose yes is to the files a run a member's ask made deletes: this screen names no
+/// Nor is an undo, whose yes is to the files a run a member's ask made deletes: this screen names no
 /// run and puts back the last repair, which asks no curator for a title.
 #[test]
 fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
@@ -198,9 +195,8 @@ fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
         })
     };
     for errand in every() {
-        let lost_alone = TAKES_LOST.contains(&errand.action);
         let repair_alone = matches!(errand.sent(&typed("")), Ok(Command::Undo { run: None, .. }));
-        let takes = (TAKES_AGREEMENT.contains(&errand.action) && !lost_alone)
+        let takes = TAKES_AGREEMENT.contains(&errand.action)
             || (TAKES_CONSENT.contains(&errand.action)
                 && !optional(errand.action)
                 && !repair_alone);
@@ -482,6 +478,44 @@ fn the_yes_to_reclaiming_room_is_the_name_the_account_gave_itself() {
             only: Vec::new(),
         }))),
         "the account that was read is what the yes names"
+    );
+}
+
+/// What `errand` sends for ana once `reading` was read and agreed to.
+fn agreed_to(action: &str, reading: &Outcome) -> Option<Result<Command, String>> {
+    let errand = sending(action)?;
+    let stage = super::weighed(errand, Given::named("ana".to_owned()), reading, Vec::new());
+    if let Stage::Agreeing { errand, given, .. } = &stage {
+        return Some(errand.sent(given));
+    }
+    None
+}
+
+/// A reset and a removal take no yes but the name their reading gave itself. Sent without it,
+/// either would only be read once more, and the person would keep their password or their account.
+#[test]
+fn the_yes_to_a_reset_and_to_a_removal_is_the_name_the_reading_gave_itself() {
+    let offer = "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned();
+    let reset = Outcome::Invitation(lemonfiber_core::model::Invitation {
+        rehearsed: true,
+        offer: Some(offer.clone()),
+        ..crate::render::tests::invited()
+    });
+    let removal = Outcome::Removal(lemonfiber_core::model::HouseholdRemoval {
+        offer: offer.clone(),
+        ..crate::render::tests::removed()
+    });
+
+    assert!(matches!(
+        agreed_to("reissue", &reset),
+        Some(Ok(Command::Reissue(asked))) if asked.agreement.as_ref() == Some(&offer)
+    ));
+    assert_eq!(
+        agreed_to("remove", &removal),
+        Some(Ok(Command::Remove {
+            name: "ana".to_owned(),
+            agreement: Some(offer),
+        }))
     );
 }
 

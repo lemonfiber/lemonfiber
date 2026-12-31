@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "indexer.pull/v1/openapi.json",
-      "sha256": "f8456c309928ea0df2fe6d527555ac5cb155bcb02077492dd69298d792106c70"
+      "sha256": "13e1f6330fafbb63881abc0949e2b7f85242ab11f48b6c88090cedead0877ae7"
     },
     {
       "path": "indexer.pull/v1/operations/aggregators.json",

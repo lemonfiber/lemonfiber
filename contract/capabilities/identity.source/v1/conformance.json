@@ -21,6 +21,7 @@
     {"asked":{"allowed":{"age_limit":null,"libraries":[],"unrated":null},"id":"{identity.source@1/invite-answers#/id}"},"case":"claimable-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"claimable","since":0},
     {"asked":{"id":"{identity.source@1/invite-answers#/id}"},"case":"opens_without_password-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"opens_without_password","since":2},
     {"asked":{"id":"{identity.source@1/invite-answers#/id}","wrong":5},"case":"lock_after-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"lock_after","since":4},
+    {"asked":{"id":"{identity.source@1/invite-answers#/id}"},"case":"never_lock-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"never_lock","since":5},
     {"asked":{"id":"{identity.source@1/invite-answers#/id}"},"case":"suspend-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"suspend","since":0},
     {"asked":{"member":"{identity.source@1/household-answers#/0/id}"},"case":"sessions-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sessions","since":0},
     {"asked":{},"case":"signs_devices_in-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"signs_devices_in","since":0},

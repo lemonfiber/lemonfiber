@@ -80,6 +80,13 @@
       "description": "The name they sign in as.",
       "type": "string"
     },
+    "offer": {
+      "description": "The name of this reading, which the reset it describes takes as its yes over the web API.\nAbsent from every other answer.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "own_account": {
       "description": "The host outside the stack that holds the household's accounts, where one does: they\naccept with the account they have there and choose no password here, so there is no link\nand no code. Absent where the stack's own media server holds them.",
       "type": [

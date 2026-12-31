@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "library.curate/v1/openapi.json",
-      "sha256": "5f566abbf836c07ea40a1ad62a9f7b24bd67ef18cd7b11f3972d76500a312ca4"
+      "sha256": "b5e6b17676f0ac20771f7248c7db814cdd36598be48e8c87924c9a87706f1747"
     },
     {
       "path": "library.curate/v1/operations/identity.json",

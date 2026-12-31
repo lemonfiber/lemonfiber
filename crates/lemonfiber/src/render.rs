@@ -280,8 +280,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         | Outcome::Handoff(_) => invitation::offered(outcome),
         Outcome::Pairing(_) | Outcome::Certificate(_) => companion::paired(outcome),
         Outcome::Minted(_) | Outcome::KeyClaim(_) => keys::made(outcome),
-        Outcome::Keys(report) => keys::listing(report),
-        Outcome::DeviceKey(report) => keys::registered(report),
+        Outcome::Keys(_) | Outcome::DeviceKey(_) => keys::kept(outcome),
         Outcome::DeviceKeys(_) | Outcome::DeviceKeyMetadata(_) => keys::device_keyed(outcome),
         Outcome::PushEndpoint(report) => keys::pushed(report),
         Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => keys::waking(outcome),
@@ -433,4 +432,4 @@ pub(crate) fn logged(service: &str, line: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -1,0 +1,7 @@
+{
+  "REISSUE-13": {
+    "name": "REISSUE_MOVED",
+    "status": 400,
+    "description": "Said where a reset is agreed to by the name of a reading that has since moved."
+  }
+}

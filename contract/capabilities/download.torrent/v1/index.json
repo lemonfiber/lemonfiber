@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "download.torrent/v1/openapi.json",
-      "sha256": "b0cbb9ba21038e14bf3b2bb9417c76aeb51a1fa9f2af2c9dceecb93a52dc55a8"
+      "sha256": "12a42730b999b08a74f6e0987c4b5353043b3cd09bca2c49c155e051ea59574e"
     },
     {
       "path": "download.torrent/v1/operations/transfers.json",

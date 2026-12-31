@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What is done about a lost device.",
+  "oneOf": [
+    {
+      "description": "The person's account is switched off, so nobody gets in with it.",
+      "type": "string",
+      "const": "switch-off"
+    },
+    {
+      "description": "Only what lemonfiber itself holds open for the person is ended, and the request service\nis asked to sign everybody out. The media server is asked nothing.",
+      "type": "string",
+      "const": "end-here"
+    }
+  ]
+}

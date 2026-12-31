@@ -141,6 +141,22 @@ impl Recognising {
         }
     }
 
+    /// Fails where it has stopped answering, and where the account asked about is closed.
+    fn open(&self) -> Result<(), Failure> {
+        self.answering()?;
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(Failure::Closed {
+                service: SERVICE.to_owned(),
+                closed: Closed {
+                    by: ClosedBy::NotTold,
+                    until: None,
+                    opens: "Switch the account on".to_owned(),
+                },
+            });
+        }
+        Ok(())
+    }
+
     /// Fails where it has stopped answering.
     fn answering(&self) -> Result<(), Failure> {
         if self.unreachable.load(Ordering::SeqCst) {
@@ -163,17 +179,7 @@ fn unasked<T>() -> Result<T, Failure> {
 #[async_trait]
 impl Household for Recognising {
     async fn whoever(&self, _: &str, _: &str, device: &str) -> Result<Option<Signed>, Failure> {
-        self.answering()?;
-        if self.closed.load(Ordering::SeqCst) {
-            return Err(Failure::Closed {
-                service: SERVICE.to_owned(),
-                closed: Closed {
-                    by: ClosedBy::NotTold,
-                    until: None,
-                    opens: "Switch the account on".to_owned(),
-                },
-            });
-        }
+        self.open()?;
         Ok(self.known.clone().map(|id| Signed {
             id,
             token: device.to_owned(),

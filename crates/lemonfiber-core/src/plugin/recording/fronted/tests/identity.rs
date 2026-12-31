@@ -73,7 +73,7 @@ async fn an_adapter_speaking_identity_is_first_run_through_and_asked_with_what_i
     );
     let read = recorded(&at, &engine(), &http, Some(7)).await;
     assert_eq!(failed_at(&read), Vec::new());
-    assert_eq!(read.recordings.len(), 26);
+    assert_eq!(read.recordings.len(), 27);
     assert_eq!(posted(&http, "/create_admin").len(), 1);
     assert_eq!(posted(&http, "/startup_completed").len(), 2);
     assert_eq!(
@@ -188,7 +188,7 @@ async fn a_first_run_waits_while_the_upstream_is_still_starting() {
     let read = recorded(&at, &engine(), &http, Some(7)).await;
 
     assert_eq!(failed_at(&read), Vec::new());
-    assert_eq!(read.recordings.len(), 26);
+    assert_eq!(read.recordings.len(), 27);
     assert_eq!(posted(&http, "/create_admin").len(), 3);
     assert_eq!(
         json_at(

@@ -15,6 +15,62 @@
     "schemas": {
       "Refusal": {
         "$defs": {
+          "Closed": {
+            "additionalProperties": false,
+            "description": "An account that is closed.",
+            "properties": {
+              "by": {
+                "$ref": "#/$defs/ClosedBy",
+                "description": "Why it is closed, where the service tells the two apart."
+              },
+              "opens": {
+                "description": "What opens it, as an instruction to an operator: who does it, and where in that service.",
+                "type": "string"
+              },
+              "until": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Instant"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When it opens by itself, where the service gives an end; none where it does not."
+              }
+            },
+            "required": [
+              "by",
+              "opens"
+            ],
+            "type": "object"
+          },
+          "ClosedBy": {
+            "description": "Why an account is closed.",
+            "oneOf": [
+              {
+                "const": "locked",
+                "description": "The service locked it after wrong passwords.",
+                "type": "string"
+              },
+              {
+                "const": "switched-off",
+                "description": "Somebody switched it off.",
+                "type": "string"
+              },
+              {
+                "const": "not-told",
+                "description": "One of the two, and the service does not tell which.",
+                "type": "string"
+              }
+            ]
+          },
+          "Instant": {
+            "description": "A moment, as a whole number of seconds since the Unix epoch.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "Kind": {
             "description": "Why an adapter refused a call, as the contract declares it.",
             "oneOf": [
@@ -26,6 +82,11 @@
               {
                 "const": "unauthorised",
                 "description": "The upstream refused the credential the adapter holds for it.",
+                "type": "string"
+              },
+              {
+                "const": "closed",
+                "description": "The upstream answered that the account asked about, or the one the adapter signs in with,\nis locked or switched off. Answered by a filler of `identity.source` alone, and never\nwhere the upstream refused the password.",
                 "type": "string"
               },
               {
@@ -65,6 +126,17 @@
         "additionalProperties": false,
         "description": "A refusal, as a problem document.",
         "properties": {
+          "closed": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Closed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What closed the account and what opens it: given with `closed`, and with nothing else."
+          },
           "detail": {
             "description": "What the adapter said, for a person reading a log. Never decided on.",
             "type": "string"
