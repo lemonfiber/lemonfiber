@@ -45,6 +45,15 @@ pub(super) fn carries_reveal(command: &Command) -> bool {
     matches!(command, Command::Support(Gathering { wanted, .. }) if !wanted.reveal.is_empty())
 }
 
+/// Whether the command has the services whose logs it was told to add.
+pub(super) fn carries_logs_of(command: &Command) -> bool {
+    matches!(command, Command::Support(Gathering { wanted, .. }) if !wanted.logs_of.is_empty())
+}
+
+pub(super) fn give_logs_of(given: &mut Arguments) {
+    given.logs_of = vec!["jellyfin".to_owned()];
+}
+
 pub(super) fn give_write(given: &mut Arguments) {
     given.write = true;
 }

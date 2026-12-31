@@ -313,6 +313,30 @@ fn a_bundle_that_does_not_exist_yet_says_what_it_would_hold() {
 }
 
 #[test]
+fn a_bundle_says_which_logs_it_leaves_out_and_which_were_added_with_what_each_may_say() {
+    let log = |service: &str, may_say: &str| lemonfiber_core::bundle::people::Log {
+        service: service.to_owned(),
+        may_say: may_say.to_owned(),
+    };
+    let mut contents = holding(Vec::new(), Vec::new());
+    contents.terms.left_out = vec![log("jellyfin", "who watched what")];
+    contents.terms.added = vec![log("seerr", "who asked for what")];
+    let page = contents.manifest();
+    let said = bundle(&Bundle {
+        rehearsed: false,
+        contents,
+        bytes: 1,
+        path: None,
+        would_go: None,
+    })
+    .text();
+    for said in [said, page] {
+        assert!(said.contains("jellyfin: who watched what"), "{said}");
+        assert!(said.contains("seerr: who asked for what"), "{said}");
+    }
+}
+
+#[test]
 fn more_than_one_revealed_setting_reads_as_more_than_one() {
     let said = bundle(&Bundle {
         rehearsed: false,

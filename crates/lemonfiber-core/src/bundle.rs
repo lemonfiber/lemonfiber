@@ -32,6 +32,7 @@ use serde::Serialize;
 /// Sixteen is far past guessing, and the salt is the whole of what makes a stand-in
 mod allowed;
 mod filenames;
+pub mod people;
 mod plugins;
 mod prose;
 pub mod run;
@@ -94,6 +95,10 @@ pub struct Terms {
     pub filenames: Filenames,
     /// The settings the operator asked to have shown as they are.
     pub revealed: Vec<String>,
+    /// Each service whose log is not in the bundle because it may say who did what.
+    pub left_out: Vec<people::Log>,
+    /// Each service whose log its operator added all the same.
+    pub added: Vec<people::Log>,
     /// What can still be in the bundle, as every surface says it before one is made and once
     /// it is.
     pub unreplaced: String,
@@ -105,6 +110,8 @@ impl Default for Terms {
             window: String::new(),
             filenames: Filenames::default(),
             revealed: Vec::new(),
+            left_out: Vec::new(),
+            added: Vec::new(),
             unreplaced: UNREPLACED.to_owned(),
         }
     }
@@ -129,7 +136,18 @@ impl Terms {
             Filenames::Replaced => "replaced",
             Filenames::Shown => "shown, because this bundle's operator asked",
         };
-        let said = format!("\nLogs: {}.\nMedia filenames: {filenames}.\n", self.window);
+        let said = format!(
+            "\nLogs: {}. Lines about what is played are left out of each.\nMedia filenames: {filenames}.\n{}{}",
+            self.window,
+            said_of(
+                "Logs left out, because they may say who in the household did what",
+                &self.left_out
+            ),
+            said_of(
+                "LOGS ADDED BY THIS BUNDLE'S OPERATOR, WHICH MAY SAY WHO DID WHAT",
+                &self.added
+            ),
+        );
         if self.revealed.is_empty() {
             return said;
         }
@@ -142,6 +160,18 @@ impl Terms {
              This bundle holds a credential in the clear. Treat it as the credential it holds.\n"
         )
     }
+}
+
+/// Each of `logs` under `heading`, with what it may say; nothing where there is none.
+fn said_of(heading: &str, logs: &[people::Log]) -> String {
+    if logs.is_empty() {
+        return String::new();
+    }
+    logs.iter()
+        .fold(format!("\n{heading}:\n"), |mut page, log| {
+            let _ = writeln!(page, "  {}: {}", log.service, log.may_say);
+            page
+        })
 }
 
 /// One file inside a bundle: the name it will carry, and what it holds.

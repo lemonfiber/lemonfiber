@@ -21,7 +21,7 @@ use crate::bundle::Contents;
 use crate::error::{Code, Problem, Remedy, State};
 use crate::model::Octets;
 
-use super::bundle::{collect, measure, unconfirmed, without_marks, write, Wanted};
+use super::bundle::{collect, measure, unagreed, unconfirmed, without_marks, write, Wanted};
 use super::Ctx;
 use crate::error::codes::bundle::{BUNDLE_NOT_HELD, NOWHERE_HELD, NOWHERE_TO_KEEP};
 
@@ -86,8 +86,8 @@ pub struct Bundle {
 ///
 /// # Errors
 ///
-/// Returns a [`Problem`] where a setting was named to be shown as it is without
-/// that being confirmed, where the machine would provide no randomness to derive
+/// Returns a [`Problem`] where a setting was named to be shown as it is, or a log to be added
+/// that may say who did what, without that being confirmed, where the machine would provide no randomness to derive
 /// stand-ins from, where the assembled bundle still holds something reading as a
 /// credential, where this run has nowhere it keeps its own files, or where the
 /// archive could not be written.
@@ -99,6 +99,9 @@ pub async fn run(
 ) -> Result<Bundle, Box<Problem>> {
     if !wanted.reveal.is_empty() && !wanted.confirmed {
         return Err(Box::new(unconfirmed(&wanted.reveal)));
+    }
+    if !wanted.logs_of.is_empty() && !wanted.confirmed {
+        return Err(Box::new(unagreed(ctx, &wanted.logs_of).await));
     }
     let contents = collect(ctx, env!("CARGO_PKG_VERSION"), wanted)
         .await

@@ -122,7 +122,13 @@ pub struct Asked {
     /// command line somebody copied.
     #[arg(long, value_name = "SETTING")]
     pub reveal: Vec<String>,
-    /// Confirm showing the settings named by `--reveal`.
+    /// Add the log of one service that is left out because it may say who did what.
+    ///
+    /// Repeatable, one service each, and refused without `--confirm` on the same run: the
+    /// refusal says what that log may hold.
+    #[arg(long, value_name = "SERVICE")]
+    pub log_of: Vec<String>,
+    /// Confirm showing the settings named by `--reveal` and adding the logs named by `--log-of`.
     #[arg(long)]
     pub confirm: bool,
 }

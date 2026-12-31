@@ -24,6 +24,10 @@ use crate::error::codes::bundle::{
     BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_NO_ROOM, BUNDLE_UNCONFIRMED, BUNDLE_UNWRITTEN,
 };
 
+mod logs;
+
+pub(crate) use logs::unagreed;
+
 /// What a bundle says for a version it could not read, rather than leaving a blank a
 /// reader would take for a version of nothing.
 const UNKNOWN: &str = "unknown";
@@ -48,7 +52,9 @@ pub struct Wanted {
     pub filenames: Filenames,
     /// The settings to show as they are, named as the bundle names them.
     pub reveal: Vec<String>,
-    /// Whether showing those settings was agreed to on the same request.
+    /// Each service whose log goes in though it may say who in the household did what.
+    pub logs_of: Vec<String>,
+    /// Whether showing those settings and adding those logs was agreed to on the same request.
     ///
     /// Beside what it agrees to rather than apart from it: a flag that publishes a
     /// credential and the agreement to publish it are one decision, and two values
@@ -64,6 +70,7 @@ impl Default for Wanted {
             lines: LINES,
             filenames: Filenames::Replaced,
             reveal: Vec::new(),
+            logs_of: Vec::new(),
             confirmed: false,
         }
     }
@@ -81,7 +88,17 @@ impl Wanted {
             lines,
             filenames,
             reveal,
+            logs_of: Vec::new(),
             confirmed,
+        }
+    }
+
+    /// The same, with the log of each of `services` added though it may say who did what.
+    #[must_use]
+    pub fn adding(self, services: Vec<String>) -> Self {
+        Self {
+            logs_of: services,
+            ..self
         }
     }
 
@@ -115,13 +132,14 @@ impl Wanted {
 /// post in public.
 pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Contents> {
     let marks = &Marks::new(ctx.seams.random.as_ref())?;
-    let terms = wanted.terms();
+    let mut terms = wanted.terms();
     let mut pieces = Vec::new();
     let mut missing = Vec::new();
     // The first thing read and the first thing that can be missing: a machine whose stack
     // will not read is exactly the machine somebody needs a bundle from.
-    let stack = if let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) {
-        manifest.stack_version
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let stack = if let Some(manifest) = &manifest {
+        manifest.stack_version.clone()
     } else {
         missing.push("the stack description could not be read".to_owned());
         UNKNOWN.to_owned()
@@ -175,7 +193,16 @@ pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Con
         }),
     }
 
-    match logs(ctx, wanted.window()).await {
+    let taking = logs::taking(ctx, manifest.as_ref(), &wanted.logs_of).await;
+    for asked in &taking.absent {
+        missing.push(format!("no log of {asked} is left out, so none was added"));
+    }
+    (terms.left_out, terms.added) = (taking.left_out, taking.added);
+    let read = match taking.unread {
+        Some(problem) => Err(problem),
+        None => logs::read(ctx, &taking.services, wanted.window()).await,
+    };
+    match read {
         Err(problem) => missing.push(format!("the logs could not be read — {}", problem.summary)),
         Ok(body) => pieces.push(Piece {
             name: "logs.txt".to_owned(),
@@ -200,22 +227,6 @@ pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Con
         },
         terms,
     })
-}
-
-/// The logs, bounded and stated.
-///
-/// Bounded because a bundle is something somebody attaches to a post, and stated because
-/// an extract that does not say what it is an extract of reads as the whole story. Allowed
-/// to fail like every other source: a machine whose engine will not answer still has a
-/// diagnosis and a configuration worth reading, and it is the engine not answering that
-/// the bundle is most likely being asked for.
-async fn logs(ctx: &Ctx, lines: u32) -> Result<String, Box<Problem>> {
-    let mut arriving = crate::app::engine::logs(ctx, &[], &[], LogQuery::recent(lines)).await?;
-    let mut held = Vec::new();
-    while let Some(line) = arriving.recv().await {
-        held.push(crate::logs::attributed(&line.service, &line.line));
-    }
-    Ok(held.join("\n"))
 }
 
 /// The diagnosis as a person reads it: one line per finding, worst first, which is the

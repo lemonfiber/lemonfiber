@@ -229,6 +229,7 @@ fn a_bundle_asked_for_at_a_shell_goes_where_the_shell_is() {
         logs: 12,
         filenames: true,
         reveal: vec!["INDEXER_KEY".to_owned()],
+        log_of: vec!["jellyfin".to_owned()],
         confirm: true,
         out: None,
     };
@@ -236,7 +237,8 @@ fn a_bundle_asked_for_at_a_shell_goes_where_the_shell_is() {
         bundling(asked),
         Command::Support(Gathering {
             write: true,
-            wanted: Wanted::asked(12, Filenames::Shown, vec!["INDEXER_KEY".to_owned()], true),
+            wanted: Wanted::asked(12, Filenames::Shown, vec!["INDEXER_KEY".to_owned()], true)
+                .adding(vec!["jellyfin".to_owned()]),
             dest: Destination::Beside,
         })
     );
@@ -249,6 +251,7 @@ fn a_bundle_told_where_to_go_goes_there() {
         logs: 50,
         filenames: false,
         reveal: Vec::new(),
+        log_of: Vec::new(),
         confirm: false,
         out: Some(std::path::PathBuf::from("/tmp/bundle.tar.gz")),
     };

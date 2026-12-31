@@ -142,6 +142,9 @@ pub struct Arguments {
     pub filenames: Filenames,
     /// The settings to show as they are, named as the bundle names them.
     pub reveal: Vec<String>,
+    /// The services whose logs are added to a support bundle though they may say who in the
+    /// household did what, each by its id.
+    pub logs_of: Vec<String>,
     /// The group of checks, or the one check, a diagnosis is narrowed to.
     #[schemars(with = "Option<String>", extend("default" = null))]
     pub only: Option<Only>,
@@ -357,6 +360,7 @@ impl Arguments {
             severity: Some("error".to_owned()),
             text: Some("disk".to_owned()),
             reveal: Vec::new(),
+            logs_of: Vec::new(),
             only: Some(Only::One("vpn".to_owned())),
             check: Some("vpn.unprotected".to_owned()),
             disruptive: Disturbing::Included,

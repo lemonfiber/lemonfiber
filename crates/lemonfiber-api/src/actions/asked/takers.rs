@@ -103,7 +103,8 @@ pub const TAKES_FORMS: &[&str] = &[
 /// already taken.
 ///
 /// A bundle's agreement is the revealing and never the file. `confirm` answers
-/// `reveal`, which prints a setting as it is into a thing people post in public;
+/// `reveal`, which prints a setting as it is into a thing people post in public, and
+/// `logs_of`, which adds a log that may say who in the household did what;
 /// whether there is a file at all is `write`'s, and that fork is already the second
 /// deliberate run — a bare run collects, redacts, scans and says what a bundle would
 /// hold. So a bundle written without an agreement has revealed nothing, which is

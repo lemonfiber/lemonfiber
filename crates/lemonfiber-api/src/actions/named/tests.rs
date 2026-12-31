@@ -58,6 +58,7 @@ fn everything(confirm: bool) -> Arguments {
         logs: Some(12),
         filenames: true.into(),
         reveal: vec!["INDEXER_KEY".to_owned()],
+        logs_of: vec!["jellyfin".to_owned()],
         only: Some(crate::actions::Only::One("vpn.killswitch".to_owned())),
         check: Some("vpn.unprotected".to_owned()),
         disruptive: true.into(),

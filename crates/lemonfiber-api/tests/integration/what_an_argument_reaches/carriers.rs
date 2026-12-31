@@ -32,9 +32,9 @@ use removals::{carries_tier, carries_unseen, give_tier, give_unseen};
 
 mod filing;
 use filing::{
-    carries_filenames, carries_logs, carries_reveal, carries_severity, carries_tail, carries_text,
-    carries_write, give_filenames, give_logs, give_reveal, give_severity, give_tail, give_text,
-    give_write, selected,
+    carries_filenames, carries_logs, carries_logs_of, carries_reveal, carries_severity,
+    carries_tail, carries_text, carries_write, give_filenames, give_logs, give_logs_of,
+    give_reveal, give_severity, give_tail, give_text, give_write, selected,
 };
 
 mod holding;
@@ -625,7 +625,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 80] = [
+pub(super) const SWEEPS: [Sweep; 81] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -647,6 +647,7 @@ pub(super) const SWEEPS: [Sweep; 80] = [
     ("logs", give_logs, carries_logs),
     ("filenames", give_filenames, carries_filenames),
     ("reveal", give_reveal, carries_reveal),
+    ("logs_of", give_logs_of, carries_logs_of),
     ("tail", give_tail, carries_tail),
     ("severity", give_severity, carries_severity),
     ("text", give_text, carries_text),

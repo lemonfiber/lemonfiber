@@ -98,6 +98,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         text: takes(TAKES_SELECTING).then(|| "disk".to_owned()),
         filenames: takes(TAKES_BUNDLING).into(),
         reveal: listed(takes(TAKES_BUNDLING), "INDEXER_KEY"),
+        logs_of: listed(takes(TAKES_BUNDLING), "jellyfin"),
         only: takes(TAKES_NARROWING).then(|| Only::One(NARROWED.to_owned())),
         check: takes(TAKES_CHECK).then(|| WARNED.to_owned()),
         disruptive: takes(TAKES_DISRUPTION).into(),

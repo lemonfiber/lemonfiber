@@ -39,6 +39,8 @@ use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::Reporting;
 
+mod people;
+
 /// The version this build calls itself, as the command would pass it in.
 const LEMONFIBER: &str = "0.7.0-test";
 
@@ -151,6 +153,19 @@ fn beside(name: &str, register: &str) -> lemonfiber_fixtures::scratch::Scratch {
     dir.within(".env")
 }
 
+/// A register holding one plugin of `service`, filling `provides`.
+fn filling(service: &str, provides: &str) -> String {
+    serde_json::json!({ "installed": [{
+        "plugin": service, "version": "1.0.0", "provides": [provides],
+        "services": [{
+            "service": service, "image": "docker.io/example/image",
+            "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "tag": "1.0.0", "config_path": "/config", "takes_data": false,
+        }],
+    }] })
+    .to_string()
+}
+
 #[tokio::test]
 async fn a_bundle_names_each_installed_plugin_and_withholds_its_own_configuration() {
     let register = r#"{"installed": [{
@@ -230,7 +245,8 @@ async fn a_bundle_whose_plugin_record_will_not_read_says_so() {
 /// this is the piece the free-text rule exists for.
 #[tokio::test]
 async fn a_bundle_holds_the_recent_logs_with_the_keys_in_them_replaced() {
-    let context = ctx(Source::External(project()), true, None);
+    let env = beside("curating", &filling("sonarr", "library.curate@1"));
+    let context = ctx_at(Source::External(project()), true, None, env.to_path_buf());
     let wanted = Wanted {
         lines: 5,
         ..Wanted::default()

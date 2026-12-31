@@ -72,7 +72,8 @@ pub(crate) fn bundling(asked: Asked) -> Command {
             asked.filenames.into(),
             asked.reveal,
             asked.confirm,
-        ),
+        )
+        .adding(asked.log_of),
         dest: asked.out.map_or(Destination::Beside, Destination::At),
     })
 }

@@ -250,6 +250,11 @@ pub(crate) const TAKEN: &[Taken] = &[
         given: |arguments| !arguments.reveal.is_empty(),
     },
     Taken {
+        name: "logs_of",
+        takers: TAKES_BUNDLING,
+        given: |arguments| !arguments.logs_of.is_empty(),
+    },
+    Taken {
         name: "tail",
         takers: TAKES_SELECTING,
         given: |arguments| arguments.tail.is_some(),

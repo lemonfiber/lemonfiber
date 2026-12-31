@@ -46,12 +46,13 @@ fn bundled(given: Arguments) -> Command {
         logs,
         filenames,
         reveal,
+        logs_of,
         confirm,
         ..
     } = given;
     Command::Support(Gathering {
         write,
-        wanted: Wanted::asked(logs.unwrap_or(LINES), filenames, reveal, confirm),
+        wanted: Wanted::asked(logs.unwrap_or(LINES), filenames, reveal, confirm).adding(logs_of),
         dest: Destination::Kept,
     })
 }

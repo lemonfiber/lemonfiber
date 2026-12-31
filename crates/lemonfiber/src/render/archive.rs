@@ -228,6 +228,19 @@ fn described(report: &Bundle) -> Lines {
             contents.terms.revealed.join(", "),
         ));
     }
+    if !contents.terms.left_out.is_empty() {
+        lines.spaced("Logs left out, because they may say who in the household did what:");
+        for log in &contents.terms.left_out {
+            lines.put(format!("  {}: {}", log.service, log.may_say));
+        }
+        lines.put("Add one with --log-of and its name, and --confirm.");
+    }
+    if !contents.terms.added.is_empty() {
+        lines.spaced("Logs added because you asked, which its first page says too:");
+        for log in &contents.terms.added {
+            lines.put(format!("  {}: {}", log.service, log.may_say));
+        }
+    }
     // Where it would land, said with the sentence that says it has not been written.
     // A description of what would be in the file and not of where the file would be is
     // half an answer: an operator deciding at a shell wants to know what they would
