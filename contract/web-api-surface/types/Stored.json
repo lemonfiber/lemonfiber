@@ -1,5 +1,11 @@
 {
   "fields": {
+    "agreement": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "backup": {
       "type": [
         "string"

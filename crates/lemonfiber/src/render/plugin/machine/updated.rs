@@ -30,6 +30,7 @@ pub(super) fn updated(one: &Update) -> Lines {
         &one.install.contests,
         one.install.recorded,
     ));
+    lines.extend(super::wired::standing_by(&one.install.standing_by));
     lines.extend(super::asking(&one.install.asks, one.install.recorded));
     lines.extend(super::changes(&one.install.changes, acted));
     lines.extend(reshipped(&one.reshipped));

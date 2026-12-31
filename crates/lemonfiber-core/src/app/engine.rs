@@ -127,15 +127,6 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
     Ok(())
 }
 
-/// What of `project` a start leaves unrendered; nothing for any other action.
-fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
-    if starts(action) {
-        super::project::unrendered(project)
-    } else {
-        Vec::new()
-    }
-}
-
 /// Whether this action brings services up, whichever way it was addressed.
 ///
 /// Both are a start, and both have to be waited on: "started" that means "a process
@@ -165,6 +156,7 @@ fn named(action: &Action) -> Option<Vec<String>> {
         Action::Start(named)
         | Action::Stop(named)
         | Action::Remove(named)
+        | Action::Create(named)
         | Action::Restart(named)
         | Action::Pull(named)
             if !named.is_empty() =>
@@ -177,6 +169,7 @@ fn named(action: &Action) -> Option<Vec<String>> {
         | Action::Start(_)
         | Action::Stop(_)
         | Action::Remove(_)
+        | Action::Create(_)
         | Action::Restart(_)
         | Action::Pull(_)
         | Action::Config => None,
@@ -247,7 +240,8 @@ async fn readied(
     }
 
     let asking = (&manifest, &project.topology);
-    let (port_conflicts, sweep, copies) = binding(ctx, action, asking, &addressed).await;
+    let (port_conflicts, sweep, copies) =
+        before_start::binding(ctx, action, asking, &addressed).await;
 
     let (plan, installing, offer, restarts) = match action {
         Action::Up => Box::pin(installing::offering(ctx, plan)).await,
@@ -278,6 +272,13 @@ async fn readied(
         guards,
         installing,
         restarts,
+        created_again: before_start::created_again(
+            ctx,
+            action,
+            &addressed,
+            &networking.taken(&sweep),
+        )
+        .await,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         still_going: Vec::new(),
@@ -288,6 +289,7 @@ async fn readied(
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced,
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed,
         waiting,
@@ -308,31 +310,14 @@ async fn readied(
     })
 }
 
-/// What a start would run into and does before it runs: each host port it wants that something
-/// else holds, the networks it takes away, and the volumes it copies. Nothing for any other
-/// action, which binds nothing; a rehearsal is told as a real start is.
-async fn binding(
-    ctx: &Ctx,
-    action: &Action,
-    (manifest, topology): (&lemonfiber_manifest::Manifest, &crate::topology::Topology),
-    addressed: &[String],
-) -> (
-    Vec<crate::model::ConflictReport>,
-    super::project::Sweep,
-    super::project::Copies,
-) {
-    if !starts(action) {
-        return (
-            Vec::new(),
-            super::project::Sweep::default(),
-            super::project::Copies::default(),
-        );
+/// Each service `action` leaves out of `project` because its picture could not be drawn, where
+/// it starts anything.
+fn unrendered(action: &Action, project: &crate::project::Project) -> Vec<String> {
+    if starts(action) {
+        super::project::unrendered(project)
+    } else {
+        Vec::new()
     }
-    (
-        super::preflight::conflicting_ports(ctx, manifest, addressed).await,
-        super::project::swept(ctx, topology).await,
-        super::project::copies(ctx, manifest).await,
-    )
 }
 
 /// What a lifecycle command settled before anything runs.
@@ -409,6 +394,7 @@ async fn worked(
     let action = &action;
     offered::answered(action, (&mut report, &addressed), offer)?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    report.watched = crate::seed::run::lost(installed.watched, report.guards.iter());
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -416,6 +402,9 @@ async fn worked(
     if ctx.dry_run {
         if starts(action) {
             report.fencing = unheld::rehearsed(ctx, forms, action);
+        }
+        if action == &Action::Up {
+            report.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
         }
         if starts(action) || matches!(action, Action::Restart(_)) {
             report.first = first::rehearsed(ctx, &addressed).await;
@@ -449,6 +438,9 @@ async fn worked(
         Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
         _ => None,
     };
+    if restarting.is_some() {
+        super::project::created_anew(ctx, &addressed).await?;
+    }
     let command = &command;
     let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
@@ -478,6 +470,7 @@ async fn worked(
     // What the operator has just asked for, written down before anything is waited
     // on. A start whose services never settle has still started them, and a boot
     // that forgot which form that was would bring back the wrong one.
+    report.narrowed = super::autostart::narrowed(ctx, action, forms, &report);
     super::autostart::noted(ctx, action, forms, &report);
     super::scheduled::started(ctx, action, &report);
 
@@ -487,7 +480,7 @@ async fn worked(
     // that failed is not waited on, and still says where what it addressed stands.
     if starts(action) {
         if output.succeeded() {
-            settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
+            settled_into(ctx, &manifest, &mut report, (action, &addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;

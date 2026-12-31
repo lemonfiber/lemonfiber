@@ -96,7 +96,10 @@ async fn a_dispatched_disclosure_serialises_under_its_own_kind() {
 async fn an_unconfirmed_removal_answers_with_what_would_go() {
     let vault = Arc::new(crate::app::fixtures::FakeArchive::roomy());
     let json = dispatch(
-        Command::Forget { confirm: false },
+        Command::Forget {
+            confirm: false,
+            unseen: None,
+        },
         &keeping_archives(&vault),
     )
     .await

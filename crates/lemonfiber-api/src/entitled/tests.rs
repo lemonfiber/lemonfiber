@@ -268,7 +268,10 @@ fn an_act_key_calls_exactly_what_a_key_may_call() {
         Command::Reset {
             agreement: Some("00000000-00000000".to_owned()),
         },
-        Command::Forget { confirm: true },
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
         Command::Doctor(Diagnosing {
             narrowing: lemonfiber_core::doctor::Narrowing::Suite,
             disruptive: true,

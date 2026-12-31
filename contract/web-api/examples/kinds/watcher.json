@@ -9,9 +9,6 @@
         "service": "bindery"
       },
       {
-        "service": "gluetun"
-      },
-      {
         "service": "lidarr"
       },
       {
@@ -22,9 +19,6 @@
       },
       {
         "service": "radarr"
-      },
-      {
-        "service": "sabnzbd"
       },
       {
         "service": "sonarr"

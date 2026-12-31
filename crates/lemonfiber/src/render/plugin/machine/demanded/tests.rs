@@ -49,6 +49,7 @@ fn asked(ran: Option<Ran>) -> Installs {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }

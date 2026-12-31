@@ -6,8 +6,8 @@
       {
         "drifted": false,
         "empty": [
-          "up",
-          "scrape_duration_seconds"
+          "Answered the last scrape (1 is up, 0 is down)",
+          "Time the last scrape took, in seconds"
         ],
         "name": "stack",
         "title": "Stack"
@@ -15,9 +15,9 @@
       {
         "drifted": false,
         "empty": [
-          "caddy_http_requests_total",
-          "caddy_http_requests_in_flight",
-          "caddy_config_last_reload_successful"
+          "Http requests",
+          "Http requests in flight",
+          "Config last reload successful"
         ],
         "name": "caddy",
         "title": "caddy"
@@ -25,8 +25,8 @@
       {
         "drifted": false,
         "empty": [
-          "unpackerr_gauges",
-          "unpackerr_counters"
+          "Gauges",
+          "Counters"
         ],
         "name": "unpackerr",
         "title": "unpackerr"
@@ -36,7 +36,7 @@
     "keep_days": 30,
     "projected_bytes": 0,
     "proof": {
-      "against": "the metrics store and the dashboards generated from the stack",
+      "against": "the metrics store and the dashboards generated from the stack, without asking a renderer whether the numbers reach it",
       "state": "unproven",
       "why": "its proof has not run"
     },
@@ -100,11 +100,6 @@
       },
       {
         "dropped": 0,
-        "service": "gluetun",
-        "state": "unmonitored"
-      },
-      {
-        "dropped": 0,
         "service": "homepage",
         "state": "unmonitored"
       },
@@ -151,11 +146,6 @@
       {
         "dropped": 0,
         "service": "request-gate",
-        "state": "unmonitored"
-      },
-      {
-        "dropped": 0,
-        "service": "sabnzbd",
         "state": "unmonitored"
       },
       {

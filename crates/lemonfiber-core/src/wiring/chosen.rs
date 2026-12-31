@@ -78,6 +78,13 @@ impl Chosen {
         }
     }
 
+    /// The same choices, with nothing said about the one for `capability`.
+    #[must_use]
+    pub fn unsaid(mut self, capability: &str) -> Self {
+        self.reasons.remove(capability);
+        self
+    }
+
     /// The same choices, with the reasons a recorded setting holds for them.
     ///
     /// A reason for a capability nobody chose a filler for is dropped: it explains a

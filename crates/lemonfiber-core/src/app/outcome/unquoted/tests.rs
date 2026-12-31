@@ -25,6 +25,7 @@ fn left() -> (Vec<Unsettled>, Vec<Moved>) {
             taken: false,
             why: Some(why()),
             unsettled: Vec::new(),
+            watched: None,
         }],
     )
 }
