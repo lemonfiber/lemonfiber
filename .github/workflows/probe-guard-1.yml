@@ -1,0 +1,130 @@
+name: probe-guard
+on:
+  push:
+    branches: [probe/guard]
+concurrency:
+  group: probe-guard
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  clippy:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - if: runner.os == 'Windows'
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: runner.os == 'Linux'
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+      - if: runner.os == 'Windows'
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --keep-going --locked -- -D warnings
+  taken:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - name: The core
+        run: cargo test --locked --no-fail-fast -p lemonfiber-core --lib
+      - name: The program and its rules
+        if: "!cancelled()"
+        run: cargo test --locked --no-fail-fast -p lemonfiber
+      - name: The core as a whole
+        if: "!cancelled()"
+        run: cargo test --locked --no-fail-fast -p lemonfiber-core --test integration
+      - name: The API
+        if: "!cancelled()"
+        run: cargo test --locked --no-fail-fast -p lemonfiber-api
+      - name: Everything generated
+        if: "!cancelled()"
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"; failed=0
+          into() { file=$1; shift; cargo run --quiet --locked --example "$@" > "$RUNNER_TEMP/next" && cp "$RUNNER_TEMP/next" "$file" || { failed=1; echo "== $file FAILED"; }; }
+          plain() { cargo run --quiet --locked --example "$@" || { failed=1; echo "== $* FAILED"; }; }
+          into contract/plugin-manifest.schema.json plugin_schema -p lemonfiber-core
+          into contract/stack-manifest.schema.json stack_schema -p lemonfiber-core -- root
+          into contract/stack-service.schema.json stack_schema -p lemonfiber-core -- service
+          into contract/capability-vocabulary.json capabilities -p lemonfiber-core
+          into contract/extension-points.json extension_points -p lemonfiber-core
+          into contract/shapes.json shapes -p lemonfiber-core
+          plain contracts -p lemonfiber-contract
+          into contract/codes.json codes -p lemonfiber -- json
+          into reference/error-codes.md codes -p lemonfiber -- reference
+          plain reference -p lemonfiber
+          plain contract -p lemonfiber-api
+          plain surface -p lemonfiber-api
+          plain bundled_claims -p lemonfiber-core
+          LEMONFIBER_BLESS_GOLDEN=1 cargo test --quiet --locked -p lemonfiber-core --test integration golden || { failed=1; echo "== golden FAILED"; }
+          git add -A contract reference crates/lemonfiber-core/tests/golden
+          git diff --cached --binary > "$out/whole.patch"; git diff --cached --stat | tail -60
+          git diff --cached | cut -c1-400 | head -200
+          [ "$failed" = 0 ] && git diff --cached --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
+      - name: Take-away one
+        if: "!cancelled()"
+        run: |
+          set -euo pipefail
+          git checkout -q HEAD -- crates
+          f=crates/lemonfiber-core/src/project/inputs.rs
+          cp $f /tmp/was; sed -i 's/\.withholding(self\.guardless\.clone())/.withholding(Vec::new())/;s/self\.guardless\.iter()\.all(|one| one\.service != standing\.id)/self.guardless.len() < usize::MAX \&\& !standing.id.is_empty()/' $f; ! cmp -s $f /tmp/was
+          cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- project::tests::inside > red1.txt 2>&1 || true
+          grep -E 'FAILED|^error|test result' red1.txt | cut -c1-300 || tail -40 red1.txt
+          grep -q 'a_service_with_no_one_guard_is_on_no_network_and_is_held_back ... FAILED' red1.txt
+      - name: Take-away two
+        if: "!cancelled()"
+        run: |
+          set -euo pipefail
+          git checkout -q HEAD -- crates
+          f=crates/lemonfiber-core/src/project/inputs.rs
+          cp $f /tmp/was; sed -i 's/Reaches::Asked { capability, \.\. } if capability == request_gate::CAPABILITY/Reaches::Asked { capability, services, .. } if capability == request_gate::CAPABILITY \&\& !services.is_empty()/' $f; ! cmp -s $f /tmp/was
+          cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- project::inputs > red2.txt 2>&1 || true
+          grep -E 'FAILED|^error|test result' red2.txt | cut -c1-300 || tail -40 red2.txt
+          grep -q 'a_service_asking_for_the_request_gate_joins_no_network_with_a_curator_where_none_stands ... FAILED' red2.txt
+      - name: Take-away three
+        if: "!cancelled()"
+        run: |
+          set -euo pipefail
+          git checkout -q HEAD -- crates
+          f=crates/lemonfiber-core/src/app/plugins/unguarded.rs
+          cp $f /tmp/was; sed -i 's/^    restarting::paused(ctx, stopping)\.await$/    Ok(())/' $f; ! cmp -s $f /tmp/was
+          cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- guard_beside unguarded > red3.txt 2>&1 || true
+          grep -E 'FAILED|^error|test result' red3.txt | cut -c1-300 || tail -40 red3.txt
+          grep -q 'a_second_guard_stops_what_runs_behind_one_until_a_guard_is_chosen ... FAILED' red3.txt
+          grep -q 'a_client_is_stopped_while_two_guards_stand_and_none_is_chosen ... FAILED' red3.txt
+      - name: Take-away four
+        if: "!cancelled()"
+        run: |
+          set -euo pipefail
+          git checkout -q HEAD -- crates
+          f=crates/lemonfiber-core/src/app/plugins/unguarded.rs
+          cp $f /tmp/was; sed -i 's/^            substitution\.starts\.push(service);$/            drop(service);/' $f; ! cmp -s $f /tmp/was
+          cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- unguarded > red4.txt 2>&1 || true
+          grep -E 'FAILED|^error|test result' red4.txt | cut -c1-300 || tail -40 red4.txt
+          grep -q 'choosing_a_guard_starts_what_waited_for_it ... FAILED' red4.txt
