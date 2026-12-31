@@ -24,6 +24,9 @@ use crate::ports::filesystem::{FileSystem, Identity};
 /// recognises as lemonfiber's rather than a mystery file in their media.
 const PROBE: &str = ".lemonfiber-hardlink-probe";
 
+/// How long ago another run made a probe file before it is taken for one that was cut off.
+const ABANDONED: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
 /// What a location that cannot hardlink costs, in concrete terms — stated the
 /// same way wherever it is reported, at setup and in a later diagnosis, because
 /// "hardlinks unsupported" means nothing and this is what it means.
@@ -74,6 +77,9 @@ pub(crate) async fn test_link_into(
     dir: &Path,
     into: &Path,
 ) -> (Linked, Vec<PathBuf>) {
+    for beneath in [dir, into] {
+        swept(beneath);
+    }
     let (probe, linked) = names(dir, into);
 
     if let Err(fault) = filesystem.touch(&probe).await {
@@ -104,6 +110,24 @@ pub(crate) async fn test_link_into(
         }
     }
     (result, left)
+}
+
+/// Remove each file a probe that was cut off left in `dir`: one named as only a probe names
+/// its files, by another run than this one, more than [`ABANDONED`] ago.
+fn swept(dir: &Path) {
+    let ours = format!("{PROBE}-{}-", std::process::id());
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with(&format!("{PROBE}-")) || name.starts_with(&ours) {
+            continue;
+        }
+        let left = entry.metadata().ok().filter(std::fs::Metadata::is_file);
+        let age = left.and_then(|left| left.modified().ok()?.elapsed().ok());
+        if age.is_some_and(|age| age >= ABANDONED) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// The probe file's name under `dir` and the second name under `into` it is linked to, both

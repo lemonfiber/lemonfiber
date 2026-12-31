@@ -55,6 +55,7 @@ pub(crate) fn hidden(
     hide: bool,
 ) -> Result<ViewingHistoryReport, Box<Problem>> {
     if !ctx.dry_run {
+        let _held = record::held(ctx)?;
         let mut hidden = record::hidden(ctx)?;
         let changed = if hide {
             hidden.insert(member.to_owned())

@@ -136,6 +136,8 @@ fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
             cleaned: 2,
             cleanup_from: Some(Instant::from_seconds(1_778_112_000)),
         }),
+        deleted: Some(Instant::from_seconds(1_778_112_000)),
+        unfinished: true,
         rehearsed: false,
     }
 }
@@ -490,6 +492,7 @@ fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
             credential: CredentialTaken::Accepted,
         }],
         searched: Some(Searched::Started),
+        testing: true,
         rehearsed: false,
     }
 }

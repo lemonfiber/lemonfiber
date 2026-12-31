@@ -228,11 +228,26 @@ fn an_asker_who_finished_it_protects_nothing() {
 #[test]
 fn a_recent_play_the_media_server_no_longer_places_keeps_the_title_it_was_played_under() {
     let plays = [played(Kind::Movies, FILM, None, 200)];
-    let unplaced = [Unplaced {
-        name: "the matrix".to_owned(),
-        heard: days_ago(3),
-    }];
-    assert!(weigh(&plays, &unplaced, &[], &[film()]).is_empty());
+    let unplaced = |kind, name: &str, ago| {
+        [Unplaced {
+            kind,
+            name: name.to_owned(),
+            heard: days_ago(ago),
+        }]
+    };
+    for (name, stays) in [
+        ("the matrix", true),
+        ("The Matrix (1999)", true),
+        ("The  Matrix!", true),
+        ("The Matrix Reloaded", false),
+    ] {
+        let chosen = weigh(&plays, &unplaced(Kind::Movies, name, 3), &[], &[film()]);
+        assert_eq!(chosen.is_empty(), stays, "{name}");
+    }
+    let series = unplaced(Kind::Tv, "The Matrix", 3);
+    assert!(!weigh(&plays, &series, &[], &[film()]).is_empty());
+    let old = unplaced(Kind::Movies, "The Matrix", 190);
+    assert!(!weigh(&plays, &old, &[], &[film()]).is_empty());
 }
 
 #[test]

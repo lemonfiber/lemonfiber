@@ -140,12 +140,11 @@ pub(crate) async fn answered(ctx: &Ctx, action: CrossSeedAction) -> Result<Outco
         }),
         (CrossSeedAction::Show | CrossSeedAction::Prove, _) => None,
     };
-    if action == CrossSeedAction::Prove && !ctx.dry_run {
-        proving::prove(ctx, filler, tool.as_ref(), For::Operator).await;
-    }
-    Ok(Outcome::CrossSeed(
-        report(ctx, filler, tool.as_ref(), searched).await,
-    ))
+    let testing = action == CrossSeedAction::Prove
+        && !ctx.dry_run
+        && !proving::prove(ctx, filler, tool.as_ref(), For::Operator).await;
+    let report = report(ctx, filler, tool.as_ref(), searched).await;
+    Ok(Outcome::CrossSeed(CrossSeedReport { testing, ..report }))
 }
 
 /// Run the proof where this stack cross-seeds, only where the last one did not hold if
@@ -217,6 +216,7 @@ async fn report(
         client,
         indexers,
         searched,
+        testing: false,
         rehearsed: ctx.dry_run,
     }
 }

@@ -1,6 +1,5 @@
-//! What the recorder does at each wake: the sessions playing now folded into the record,
-//! a page of the server's playback reporting taken where the backfill has not reached the
-//! newest play, and whatever is older than the days kept let go.
+//! What the recorder does at each wake: a deletion cut off finished, the sessions playing now
+//! folded into the record, and whatever is older than the days kept let go.
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,21 +8,15 @@ use std::time::Duration;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_manifest::Date;
 
+use super::placing::{placed, Placed};
 use super::record::{self, Day, Play, Recorded, Recorder, Running, Said};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::{Instant, DAY};
-use crate::model::PlaybackReporting;
-use crate::ports::service::{Played, Streaming};
+use crate::ports::service::Streaming;
 
 /// How long the recorder sleeps between wakes.
 pub(crate) const WAKE: Duration = Duration::from_secs(30);
-
-/// How long it pauses between two pages of a backfill.
-pub(super) const PAGE_PAUSE: Duration = Duration::from_secs(5);
-
-/// How many plays one page of a backfill asks for.
-pub(super) const PAGE: u32 = 200;
 
 /// How many seconds a play may go unheard and still be the same one once it is heard again.
 const GOES_ON: u64 = 300;
@@ -49,25 +42,57 @@ const LONGEST_GAP: u64 = 60;
 pub(super) async fn woke(ctx: &Ctx, server: &dyn serve::Fills) -> Result<(), Box<Problem>> {
     let now = ctx.stamp();
     let answered = server.sessions().await;
+    let playing = answered.iter().flatten().map(|one| &one.item).collect();
+    let placed = placed(server, playing).await;
     let _held = record::held(ctx)?;
+    super::forgetting::finished(ctx)?;
     let named = crate::settings::member_history(ctx);
-    let mut recorder = record::recorder(ctx)?;
-    recorder.listening_since.get_or_insert(now);
-    match answered {
-        Err(_) => recorder.unanswered = true,
-        Ok(sessions) => {
-            recorder.unanswered = false;
-            heard(ctx, &mut recorder, &sessions, now, named)?;
-            if !sessions.is_empty() {
-                super::proving::kept(ctx, super::proving::held(ctx, &recorder, &sessions))?;
-            }
+    let mut recorder = begun(ctx, now, answered.is_ok())?;
+    if let Ok(sessions) = answered {
+        let wake = Wake {
+            now,
+            named,
+            placed: &placed,
+        };
+        heard(ctx, &mut recorder, &sessions, &wake)?;
+        if !sessions.is_empty() || super::proving::aged(ctx, now) {
+            super::proving::kept(ctx, super::proving::held(ctx, &recorder, &sessions))?;
         }
     }
     if !named {
         recorder.unname();
     }
-    record::keep_recorder(ctx, &recorder)?;
-    forget_older(ctx)
+    forget_older(ctx, &mut recorder)?;
+    record::keep_recorder(ctx, &recorder)
+}
+
+/// The recorder at a wake at `now`, whether the media server `answered` it, each day whose
+/// file is gone since the last noted as not known.
+fn begun(ctx: &Ctx, now: Instant, answered: bool) -> Result<Recorder, Box<Problem>> {
+    let mut recorder = record::recorder(ctx)?;
+    let keep = u64::from(crate::settings::playback_keep_days(ctx)) * DAY;
+    recorder.woken(now, answered, keep);
+    let there = record::days(ctx)?;
+    if let Some(heard) = recorder.gone(&there) {
+        recorder.doubted(heard);
+    }
+    for on in there {
+        if recorder.last_heard_on(on).is_none() {
+            let heard = record::day(ctx, on).map_or(Some(now), |day| day.last_heard());
+            recorder.heard_on(on, heard);
+        }
+    }
+    Ok(recorder)
+}
+
+/// One wake, as the sessions heard at it are folded into the record.
+struct Wake<'a> {
+    /// When it is.
+    now: Instant,
+    /// Whether members' history is on.
+    named: bool,
+    /// What each title playing is, as the media server places it.
+    placed: &'a Placed,
 }
 
 /// A wake at which the media server could not be asked at all.
@@ -77,20 +102,24 @@ pub(super) async fn woke(ctx: &Ctx, server: &dyn serve::Fills) -> Result<(), Box
 /// Where the record cannot be read or written.
 pub(super) fn unheard(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let _held = record::held(ctx)?;
-    let mut recorder = record::recorder(ctx)?;
-    recorder.listening_since.get_or_insert(ctx.stamp());
-    recorder.unanswered = true;
-    record::keep_recorder(ctx, &recorder)
+    super::forgetting::finished(ctx)?;
+    record::keep_recorder(ctx, &begun(ctx, ctx.stamp(), false)?)
 }
 
 /// Each day read so far, by its date.
 type Days = BTreeMap<Date, Day>;
 
-/// The day `on`, read once.
-fn read<'d>(ctx: &Ctx, days: &'d mut Days, on: Date) -> Result<&'d mut Day, Box<Problem>> {
+/// The day `on`, read once: one that cannot be read is put aside, what was played on it noted
+/// as not known, and a new one begun.
+fn read<'d>(
+    ctx: &Ctx,
+    days: &'d mut Days,
+    recorder: &mut Recorder,
+    on: Date,
+) -> Result<&'d mut Day, Box<Problem>> {
     Ok(match days.entry(on) {
         Entry::Occupied(read) => read.into_mut(),
-        Entry::Vacant(unread) => unread.insert(record::day(ctx, on)?),
+        Entry::Vacant(unread) => unread.insert(record::day_or_aside(ctx, recorder, on)?),
     })
 }
 
@@ -100,11 +129,11 @@ fn heard(
     ctx: &Ctx,
     recorder: &mut Recorder,
     sessions: &[Streaming],
-    now: Instant,
-    named: bool,
+    wake: &Wake<'_>,
 ) -> Result<(), Box<Problem>> {
+    let now = wake.now;
     recorder.running.retain(|id, running| {
-        let deleted = named && running.row.is_none() && now.since(running.heard) <= GOES_ON;
+        let deleted = wake.named && running.row.is_none() && now.since(running.heard) <= GOES_ON;
         deleted || sessions.iter().any(|session| session.session == *id)
     });
     if sessions.is_empty() {
@@ -115,54 +144,72 @@ fn heard(
     let mut days = Days::new();
     let mut into = BTreeSet::new();
     for session in sessions {
-        let running = going_on(ctx, &mut days, recorder, (session, now), named)?;
+        let running = going_on(ctx, &mut days, recorder, (session, sessions), wake)?;
         let on = running.as_ref().and_then(|one| one.counted.day());
         let on = on.unwrap_or(today);
         into.insert(on);
-        let day = read(ctx, &mut days, on)?;
+        let kept = running.as_ref().is_some_and(|one| one.row.is_some());
+        let named = wake.named && (kept || recorder.names(&session.account, now));
+        let day = read(ctx, &mut days, recorder, on)?;
         let running = folded(day, running, session, now, named);
+        if let Some(play) = running.row.as_ref().and_then(|row| day.plays.get_mut(row)) {
+            let reference = wake.placed.get(&session.item.id).copied();
+            play.reference = play.reference.or(reference);
+        }
         recorder.recorded = Some(recorded_of(session, &running));
         recorder.running.insert(session.session.clone(), running);
     }
     days.retain(|on, _| into.contains(on));
     for (on, day) in &days {
         record::keep_day(ctx, *on, day)?;
+        recorder.heard_on(*on, day.last_heard());
     }
     Ok(())
 }
 
-/// The play `session`, heard at `now`, goes on with, or none where it is a new one: the one
-/// its session was last heard playing, or one of the same member and title that no session
+/// The play `session` of `sessions`, heard at `wake`, goes on with, or none where it is a new
+/// one: the one its session was last heard playing; where no session plays it any more, one
+/// kept under nobody that runs as long; or one of the same member and title that no session
 /// plays and that was heard until a moment ago.
 fn going_on(
     ctx: &Ctx,
     days: &mut Days,
-    recorder: &Recorder,
-    (session, now): (&Streaming, Instant),
-    named: bool,
+    recorder: &mut Recorder,
+    (session, sessions): (&Streaming, &[Streaming]),
+    wake: &Wake<'_>,
 ) -> Result<Option<Running>, Box<Problem>> {
     let today = ctx.today();
-    if let Some(running) = recorder.running.get(&session.session) {
+    let now = wake.now;
+    if let Some(running) = recorder.running.get(&session.session).cloned() {
         let Some(row) = &running.row else {
-            return Ok(Some(running.clone()));
+            return Ok(running.may_be(session).then(|| running.clone()));
         };
         let on = running.counted.day().unwrap_or(today);
-        let kept = read(ctx, days, on)?.plays.get(row);
+        let kept = read(ctx, days, recorder, on)?.plays.get(row);
         if kept.is_none_or(|play| plays(play, session)) {
-            return Ok(Some(running.clone()));
+            return Ok(Some(running));
         }
     }
-    if !named {
+    if !wake.named {
         return Ok(None);
+    }
+    let playing = |id: &str| sessions.iter().any(|one| one.session == id);
+    let unnamed = recorder.running.iter().find(|(id, one)| {
+        one.row.is_none() && !playing(id) && one.runtime.is_some() && one.may_be(session)
+    });
+    if let Some((_, running)) = unnamed {
+        return Ok(Some(running.clone()));
     }
     for started in [now, now.earlier(DAY)] {
         let counted = record::day_of(started);
         let on = counted.day().unwrap_or(today);
+        let running: Vec<Running> = recorder.running.values().cloned().collect();
         let taken = |row: &String| {
-            let mut running = recorder.running.values();
+            let mut running = running.iter();
             running.any(|one| one.counted == counted && one.row.as_ref() == Some(row))
         };
-        let left = read(ctx, days, on)?.plays.iter().find(|(row, play)| {
+        let day = read(ctx, days, recorder, on)?;
+        let left = day.plays.iter().find(|(row, play)| {
             plays(play, session) && now.since(play.heard) <= GOES_ON && !taken(row)
         });
         if let Some((row, play)) = left {
@@ -170,6 +217,7 @@ fn going_on(
                 counted,
                 heard: play.heard,
                 paused_since: None,
+                runtime: play.runtime,
                 row: Some(row.clone()),
             }));
         }
@@ -215,12 +263,14 @@ pub(super) fn folded(
         counted: record::day_of(now),
         heard: now,
         paused_since: None,
+        runtime: None,
         row: named.then(|| {
             day.keep(Play {
                 started: now,
                 heard: now,
                 account: session.account.clone(),
                 item: session.item.clone(),
+                reference: None,
                 furthest: None,
                 runtime: None,
                 seconds: 0,
@@ -229,6 +279,7 @@ pub(super) fn folded(
     });
     let counted = counted(&running, session.paused, now);
     running.heard = now;
+    running.runtime = session.runtime.or(running.runtime);
     running.paused_since = session.paused.then(|| running.paused_since.unwrap_or(now));
     running.row = running
         .row
@@ -257,136 +308,17 @@ fn counted(play: &Running, paused: bool, now: Instant) -> u64 {
     gap.min(PAUSE_COUNTED.saturating_sub(paused_before))
 }
 
-/// One page of the backfill, where it has not reached the newest play before the recorder
-/// listened, answering whether another page is wanted.
-///
-/// # Errors
-///
-/// Where the record cannot be read or written.
-pub(super) async fn paged(ctx: &Ctx, server: &dyn serve::Fills) -> Result<bool, Box<Problem>> {
-    let recorder = record::recorder(ctx)?;
-    let asked = record::asked(ctx);
-    let Some(listening) = recorder.listening_since else {
-        return Ok(false);
-    };
-    if recorder.done && !asked {
-        return Ok(false);
-    }
-    let kept_from = ctx
-        .stamp()
-        .earlier(u64::from(crate::settings::playback_keep_days(ctx)) * DAY);
-    let since = recorder
-        .reached
-        .map_or(Instant::EPOCH, |reached| reached.later(1))
-        .max(kept_from);
-    let Ok(answered) = server.played(since, PAGE).await else {
-        return Ok(false);
-    };
-    let _held = record::held(ctx)?;
-    if asked {
-        record::keep_asked(ctx, false)?;
-    }
-    let mut recorder = record::recorder(ctx)?;
-    let Some(plays) = answered else {
-        recorder.reporting = PlaybackReporting::NotKept;
-        recorder.done = true;
-        record::keep_recorder(ctx, &recorder)?;
-        return Ok(false);
-    };
-    recorder.reporting = PlaybackReporting::Kept;
-    let full = plays.len() >= PAGE as usize;
-    let before = whole(&plays, full);
-    let taken: Vec<&Played> = before
-        .iter()
-        .copied()
-        .filter(|play| since <= play.started && play.started < listening)
-        .collect();
-    backfilled(ctx, &taken, crate::settings::member_history(ctx))?;
-    recorder.done = !full || taken.len() < before.len();
-    recorder.reached = taken.last().map(|play| play.started).or(recorder.reached);
-    record::keep_recorder(ctx, &recorder)?;
-    if recorder.done {
-        unmarked(ctx)?;
-    }
-    Ok(!recorder.done)
-}
-
-/// Each of `plays`, a page oldest first, that the next page answers none beside: where the
-/// page is `full`, without those that started at its last second, unless every one did.
-fn whole(plays: &[Played], full: bool) -> Vec<&Played> {
-    let last = plays.last().map(|play| play.started);
-    let earlier: Vec<&Played> = plays
-        .iter()
-        .filter(|play| Some(play.started) != last)
-        .collect();
-    if full && !earlier.is_empty() {
-        earlier
-    } else {
-        plays.iter().collect()
-    }
-}
-
-/// Count each play the server reported into the day it started on, once.
-fn backfilled(ctx: &Ctx, plays: &[&Played], named: bool) -> Result<(), Box<Problem>> {
-    let mut by_day: BTreeMap<Date, Vec<&Played>> = BTreeMap::new();
-    for played in plays {
-        if let Some(on) = played.started.day() {
-            by_day.entry(on).or_default().push(played);
-        }
-    }
-    for (on, plays) in by_day {
-        let mut day = record::day(ctx, on)?;
-        reported(&mut day, &plays, named);
-        record::keep_day(ctx, on, &day)?;
-    }
-    Ok(())
-}
-
-/// Count each of `plays`, which the server reported and which started on `day`, into it, but
-/// those counted already by a page whose end was not kept; under its member where members'
-/// history is `named`.
-pub(super) fn reported(day: &mut Day, plays: &[&Played], named: bool) {
-    let before = day.reported;
-    for played in plays.iter().filter(|one| Some(one.started) > before) {
-        let seconds = played.position.unwrap_or_default();
-        if named {
-            day.keep(Play {
-                started: played.started,
-                heard: played.started,
-                account: played.account.clone(),
-                item: played.item.clone(),
-                furthest: played.position,
-                runtime: played.runtime,
-                seconds,
-            });
-        } else {
-            day.heard_unnamed(played.started);
-        }
-        day.totals.plays += 1;
-        day.totals.seconds += seconds;
-        day.reported = day.reported.max(Some(played.started));
-    }
-}
-
-/// Let go of how far each day's plays were counted, once the backfill is done.
-fn unmarked(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    for on in record::days(ctx)? {
-        let mut day = record::day(ctx, on)?;
-        if day.reported.take().is_some() {
-            record::keep_day(ctx, on, &day)?;
-        }
-    }
-    Ok(())
-}
-
-/// Forget every day older than the days kept.
-fn forget_older(ctx: &Ctx) -> Result<(), Box<Problem>> {
+/// Forget every day older than the days kept, and what a write cut off left beside the days;
+/// no day while the clock jumped ahead less than a day ago.
+fn forget_older(ctx: &Ctx, recorder: &mut Recorder) -> Result<(), Box<Problem>> {
     let today = ctx.today();
     let keep = i64::from(crate::settings::playback_keep_days(ctx));
-    for on in record::days(ctx)? {
-        if on.days_until(today) >= keep {
-            record::forget_day(ctx, on);
-        }
+    let jumped = recorder.jumped.is_some();
+    let old = |on: Date| !jumped && on.days_until(today) >= keep;
+    record::tidied(ctx, &old);
+    for on in record::days(ctx)?.into_iter().filter(|on| old(*on)) {
+        record::forget_day(ctx, on);
     }
+    recorder.gone(&record::days(ctx)?);
     Ok(())
 }

@@ -14,8 +14,32 @@ fn playing_now(sessions: &[crate::ports::service::Streaming]) -> Arc<Fake> {
     ])
 }
 
+/// The same as [`heard_at`], the media server answering `title` when asked what an item is.
+pub(super) async fn heard_with(
+    ctx: &mut Ctx,
+    seconds: u64,
+    sessions: &[crate::ports::service::Streaming],
+    title: Answer,
+) {
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(seconds);
+    let asked = ctx.clone().with_http(Fake::by_path(vec![
+        ready(),
+        (
+            media::serve("sessions"),
+            answered(&serde_json::to_value(sessions).unwrap_or_default()),
+        ),
+        (media::serve("title"), title),
+    ]));
+    let server = served(&asked).await;
+    assert!(woke(&asked, server.as_ref()).await.is_ok());
+}
+
 /// Wake once with `sessions` playing, `seconds` after the fixture clock's moment.
-async fn heard_at(ctx: &mut Ctx, seconds: u64, sessions: &[crate::ports::service::Streaming]) {
+pub(super) async fn heard_at(
+    ctx: &mut Ctx,
+    seconds: u64,
+    sessions: &[crate::ports::service::Streaming],
+) {
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(seconds);
     let asked = ctx.clone().with_http(playing_now(sessions));
     let server = served(&asked).await;
@@ -118,7 +142,7 @@ async fn while_history_is_off_a_play_going_on_is_kept_as_counting_it_needs_until
 }
 
 /// A machine whose media server reports playback, answering as each wake says.
-fn machine_reporting(name: &str) -> (Scratch, Ctx) {
+pub(super) fn machine_reporting(name: &str) -> (Scratch, Ctx) {
     reporting(name, playing_now(&[]))
 }
 

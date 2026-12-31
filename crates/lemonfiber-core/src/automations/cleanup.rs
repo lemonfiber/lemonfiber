@@ -122,8 +122,9 @@ pub(crate) async fn answered(ctx: &Ctx, action: CleanupAction) -> Result<Outcome
 /// be read or written.
 async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Box<Problem>> {
     let drawn = drawn(ctx, fillers).await;
+    let _held = super::playback::holding(ctx)?;
     let mut kept = store::kept(ctx)?;
-    match drawn {
+    match drawn.and_then(|drawn| drawn.standing(ctx)) {
         Ok(plan) => {
             kept.drew(plan.clone());
             store::keep(ctx, &kept)?;
@@ -137,13 +138,33 @@ async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Bo
     }
 }
 
-/// A plan drawn now from what the household watched and asked, or nothing where nothing
-/// matches.
-async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, gathering::Gap> {
-    let read = gathering::read(ctx, fillers).await?;
-    if super::playback::deleted(ctx) != read.deleted {
-        return Err(gathering::Gap::short(DELETED_MEANWHILE.to_owned()));
+/// What a plan was drawn as, and how many times the history it was drawn from had been
+/// deleted.
+struct Drawn {
+    /// The plan, or nothing where nothing matches.
+    plan: Option<CleanupPlan>,
+    /// How many times the history had been deleted.
+    deletions: u64,
+}
+
+impl Drawn {
+    /// The plan, where the history it was drawn from was not deleted since.
+    ///
+    /// # Errors
+    ///
+    /// Where it was.
+    fn standing(self, ctx: &Ctx) -> Result<Option<CleanupPlan>, gathering::Gap> {
+        if super::playback::deletions(ctx) == Some(self.deletions) {
+            Ok(self.plan)
+        } else {
+            Err(gathering::Gap::short(DELETED_MEANWHILE.to_owned()))
+        }
     }
+}
+
+/// A plan drawn now from what the household watched and asked.
+async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Drawn, gathering::Gap> {
+    let read = gathering::read(ctx, fillers).await?;
     let titles = choosing::chosen(
         &choosing::Weighed {
             now: ctx.stamp(),
@@ -154,7 +175,10 @@ async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, gath
         },
         &read.held,
     );
-    Ok((!titles.is_empty()).then(|| plan_of(ctx, titles)))
+    Ok(Drawn {
+        plan: (!titles.is_empty()).then(|| plan_of(ctx, titles)),
+        deletions: read.deletions,
+    })
 }
 
 /// The plan of `titles`, drawn now.

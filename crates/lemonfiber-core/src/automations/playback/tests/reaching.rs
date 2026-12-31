@@ -7,8 +7,10 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::Upstream;
 
+use super::super::backfill::{paged, PAGE, PAGE_PAUSE};
+use super::super::listening::Unheard;
 use super::super::record::{self, Recorded, RECORDER};
-use super::super::recording::{paged, woke, PAGE, PAGE_PAUSE, WAKE};
+use super::super::recording::{woke, WAKE};
 use super::super::{answered as counted, proving, rested, woken, SESSIONS};
 use super::{at, machine, session, ACCOUNT};
 use crate::app::{Ctx, Outcome, PlaybackStatsAction};
@@ -21,7 +23,10 @@ use crate::model::{
 };
 use crate::test_support::media;
 
+mod doubting;
+mod forgetting;
 mod naming;
+mod placing;
 
 /// A machine whose media server moved into its plugin, its adapter speaking playback
 /// reporting and answering as `http` does.
@@ -236,7 +241,8 @@ async fn a_wake_takes_a_page_of_the_backfill_while_it_has_time_left_and_rests_ou
     record::keep_recorder(
         &ctx,
         &record::Recorder {
-            listening_since: Some(lemonfiber_fixtures::ports::moment(0)),
+            unheard: unheard_until(lemonfiber_fixtures::ports::moment(0)),
+            answered: Some(lemonfiber_fixtures::ports::moment(0)),
             ..record::Recorder::default()
         },
     )
@@ -514,12 +520,21 @@ fn reporting_plays(plays: &serde_json::Value) -> Arc<Fake> {
     ])
 }
 
-/// The recorder listening since the fixture clock's moment, `done` or not.
+/// Everything before `until`, when the media server was first heard, still to be filled in.
+fn unheard_until(until: crate::instant::Instant) -> std::collections::VecDeque<Unheard> {
+    let from = crate::instant::Instant::EPOCH;
+    [Unheard { from, until }].into()
+}
+
+/// The recorder listening since the fixture clock's moment, its backfill `done` or not.
 fn listening(ctx: &Ctx, done: bool) {
+    let since = lemonfiber_fixtures::ports::moment(0);
     let kept = record::keep_recorder(
         ctx,
         &record::Recorder {
-            listening_since: Some(lemonfiber_fixtures::ports::moment(0)),
+            listening_since: Some(since),
+            answered: Some(since),
+            unheard: unheard_until(since),
             done,
             ..record::Recorder::default()
         },
@@ -569,7 +584,7 @@ async fn a_full_page_started_at_one_instant_moves_past_it_and_a_play_on_no_day_i
     let kept = record::keep_recorder(
         &ctx,
         &record::Recorder {
-            listening_since: Some(crate::instant::Instant::from_seconds(u64::MAX)),
+            unheard: unheard_until(crate::instant::Instant::from_seconds(u64::MAX)),
             ..record::Recorder::default()
         },
     );

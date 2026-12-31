@@ -2,6 +2,7 @@
 //! file journalled before its curator is asked to delete it, and each answered removed, kept
 //! or already gone.
 
+use super::super::playback;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::journal::{Change, Kind};
@@ -42,11 +43,13 @@ pub(super) async fn applied(
         return Err(super::no_such_plan(id));
     }
     let drawn = super::drawn(ctx, fillers).await;
+    let deletions = drawn.as_ref().map_or(0, |drawn| drawn.deletions);
+    let held = playback::holding(ctx)?;
     let mut kept = super::store::kept(ctx)?;
     if !kept.may_apply(id) {
         return Err(super::no_such_plan(id));
     }
-    let now = match drawn {
+    let now = match drawn.and_then(|drawn| drawn.standing(ctx)) {
         Ok(now) => now,
         Err(gap) => {
             kept.refused = Some(gap.why.clone());
@@ -70,7 +73,12 @@ pub(super) async fn applied(
     kept.spend(id);
     kept.applying = true;
     super::store::keep(ctx, &kept)?;
-    let files = removed(ctx, fillers, &plan).await;
+    drop(held);
+    let mut files = removed(ctx, fillers, &plan, deletions).await;
+    let _held = playback::holding(ctx)?;
+    if playback::deletions(ctx) != Some(deletions) {
+        files.clear();
+    }
     let mut kept = super::store::kept(ctx)?;
     kept.applying = false;
     kept.nothing_matches = false;
@@ -83,11 +91,17 @@ pub(super) async fn applied(
     Ok(None)
 }
 
-/// Each file of `plan` asked of its curator, title by title, and what that came to.
-async fn removed(ctx: &Ctx, fillers: &Fillers, plan: &CleanupPlan) -> Vec<CleanedFile> {
+/// Each file of `plan`, drawn while the history had been deleted `deletions` times, asked of
+/// its curator, title by title, and what that came to.
+async fn removed(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    plan: &CleanupPlan,
+    deletions: u64,
+) -> Vec<CleanedFile> {
     let mut files = Vec::new();
     for title in &plan.titles {
-        files.extend(removed_of(ctx, fillers, plan, title).await);
+        files.extend(removed_of(ctx, fillers, (plan, deletions), title).await);
     }
     files
 }
@@ -96,13 +110,13 @@ async fn removed(ctx: &Ctx, fillers: &Fillers, plan: &CleanupPlan) -> Vec<Cleane
 async fn removed_of(
     ctx: &Ctx,
     fillers: &Fillers,
-    plan: &CleanupPlan,
+    drawn: (&CleanupPlan, u64),
     title: &CleanupTitle,
 ) -> Vec<CleanedFile> {
     let Some(curator) = super::curator(ctx, fillers, &title.curator).await else {
         return kept_all(title, UNASKED);
     };
-    if journalled(ctx, plan, title).is_err() {
+    if journalled(ctx, drawn, title).is_err() {
         return kept_all(title, UNJOURNALLED);
     }
     let ids: Vec<CuratorId> = title
@@ -121,13 +135,14 @@ async fn removed_of(
 }
 
 /// Journal each candidate of `title`, applied from `plan`, before any is deleted: without its
-/// evidence where the history it was drawn from was deleted since.
-fn journalled(
+/// evidence where the history it was drawn from had been deleted fewer times than by now.
+pub(super) fn journalled(
     ctx: &Ctx,
-    plan: &CleanupPlan,
+    (plan, deletions): (&CleanupPlan, u64),
     title: &CleanupTitle,
 ) -> Result<(), crate::config::store::Failure> {
-    let forgotten = super::super::playback::deleted(ctx).is_some_and(|at| at >= plan.drawn);
+    let _held = playback::holding(ctx);
+    let forgotten = playback::deletions(ctx) != Some(deletions);
     let changes: Vec<Change> = title
         .candidates
         .iter()

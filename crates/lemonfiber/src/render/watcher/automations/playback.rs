@@ -43,6 +43,15 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
             "Members' viewing history counts as off, since whether it is on cannot be read: {why}"
         ));
     }
+    if let Some(at) = report.deleted {
+        lines.put(format!(
+            "The viewing history was last deleted {}.",
+            at.said()
+        ));
+    }
+    if report.unfinished {
+        lines.put("That deletion was cut off: the recorder finishes it at its next wake, and `lemonfiber playback-stats forget --confirm` does it now.");
+    }
     let backfill = &report.backfill;
     lines.put(match backfill.reporting {
         PlaybackReporting::Kept if backfill.done => {
@@ -53,7 +62,7 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
             |reached| format!("The backfill has come to {}.", reached.said()),
         ),
         PlaybackReporting::NotKept => {
-            "The media server keeps no playback reporting, so nothing older than the recorder's first wake is held.".to_owned()
+            "The media server keeps no playback reporting, so what was played while the recorder did not listen is not held.".to_owned()
         }
         PlaybackReporting::Unasked => "The media server has not been asked for its playback reporting yet.".to_owned(),
     });
@@ -93,7 +102,10 @@ fn forgotten(forgetting: &HistoryForgetting) -> String {
             forgetting.plays
         ),
     };
-    format!("{said} {}{cleanup}", journalled(forgetting))
+    format!(
+        "{said} {} What the media server keeps of its own is not touched.{cleanup}",
+        journalled(forgetting)
+    )
 }
 
 /// What becomes of what the change journal says of titles cleanup deleted, in words.

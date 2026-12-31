@@ -141,7 +141,8 @@ pub struct CleanupApplied {
     pub plan: String,
     /// When it was applied.
     pub at: Instant,
-    /// Each file it asked a curator to remove, and what that came to.
+    /// Each file it asked a curator to remove, and what that came to; none where the viewing
+    /// history was deleted while it ran, the change journal naming each.
     pub files: Vec<CleanedFile>,
 }
 

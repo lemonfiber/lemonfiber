@@ -8,6 +8,7 @@ use std::path::Path;
 
 use crate::config::store;
 use crate::error::{Diagnose as _, Problem, Remedy};
+use crate::instant::Instant;
 use crate::journal::{kept, scrubbed, store_of, Change, Journal, Seal};
 
 /// The change journal saved at `path`, empty where none is there.
@@ -114,14 +115,34 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
 ///
 /// Where the journal there cannot be read or written.
 pub(crate) fn unwatched(path: &Path) -> Result<u64, store::Failure> {
+    without(path, &|_| true)
+}
+
+/// The same, out of each change made up to `until` alone.
+///
+/// # Errors
+///
+/// Where the journal there cannot be read or written.
+pub(crate) fn unwatched_until(path: &Path, until: Instant) -> Result<u64, store::Failure> {
+    without(path, &|change| change.at <= until)
+}
+
+/// Take what the household watched out of each change `goes` picks in the journal at `path`.
+fn without(path: &Path, goes: &dyn Fn(&Change) -> bool) -> Result<u64, store::Failure> {
     let held = journal_at(path)?;
-    let titles = watched(held.changes());
+    let titles = watched(held.changes().iter().filter(|change| goes(change)));
     if titles > 0 {
         let without: Vec<Change> = held
             .changes()
             .iter()
             .cloned()
-            .map(Change::unwatched)
+            .map(|change| {
+                if goes(&change) {
+                    change.unwatched()
+                } else {
+                    change
+                }
+            })
             .collect();
         written(path, &without)?;
     }
@@ -129,9 +150,9 @@ pub(crate) fn unwatched(path: &Path) -> Result<u64, store::Failure> {
 }
 
 /// How many titles `changes` say the household watched.
-pub(crate) fn watched(changes: &[Change]) -> u64 {
+pub(crate) fn watched<'a>(changes: impl IntoIterator<Item = &'a Change>) -> u64 {
     let titles: std::collections::BTreeSet<(&str, String)> = changes
-        .iter()
+        .into_iter()
         .filter_map(Change::watched)
         .map(|(curator, title)| (curator, title.to_string()))
         .collect();
