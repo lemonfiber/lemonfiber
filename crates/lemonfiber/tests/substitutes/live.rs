@@ -31,6 +31,7 @@ pub mod solving;
 pub mod sourcing;
 mod starting;
 mod substitute;
+mod unnamed;
 pub mod upgrading;
 
 pub use self::substitute::Substitution;

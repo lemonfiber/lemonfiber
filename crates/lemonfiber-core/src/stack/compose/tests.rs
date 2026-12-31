@@ -217,6 +217,7 @@ fn every_action_says_what_it_is_called() {
     assert_eq!(Action::Stop(Vec::new()).name(), "stop");
     assert_eq!(Action::Remove(Vec::new()).name(), "rm");
     assert_eq!(Action::Create(Vec::new()).name(), "create");
+    assert_eq!(Action::Renew(Vec::new()).name(), "up");
     assert_eq!(Action::Restart(Vec::new()).name(), "restart");
     assert_eq!(Action::Pull(Vec::new()).name(), "pull");
     assert_eq!(Action::Config.name(), "config");
@@ -344,4 +345,18 @@ fn a_start_creates_no_container_of_a_service_it_leaves_out_and_nothing_else_chan
     );
     let stop = words("docker compose stop -- books");
     assert_eq!(super::without(&stop, &left_out), stop);
+}
+
+#[test]
+fn a_container_created_again_keeps_its_volumes_and_is_not_started() {
+    let renewing = Action::Renew(vec!["books".to_owned()]);
+
+    assert_eq!(
+        renewing.argv(true).join(" "),
+        "up --no-start --no-deps --force-recreate -- books"
+    );
+    assert_eq!(
+        renewing.argv(false).join(" "),
+        "up --no-start --no-deps --force-recreate --pull never -- books"
+    );
 }

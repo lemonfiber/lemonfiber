@@ -213,7 +213,7 @@ pub(crate) async fn remove(
 /// machine: whether none of its containers is left.
 async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
     let directory = super::super::project::directory(ctx).unwrap_or_default();
-    let removed = super::proving::removed(ctx, going, &directory).await;
+    let removed = super::proving::removed(ctx, going, (&directory, &[])).await;
     super::super::project::picturing::cleared(ctx, going);
     let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(going))
         .into_iter()

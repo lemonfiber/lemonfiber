@@ -262,6 +262,7 @@ fn an_entry_with_a_reserved_name_is_refused() {
         ".replaced/db",
         ".restoring/x",
         ".kept-7/x",
+        ".Replaced/db",
     ];
     for name in files {
         let name = format!("services/sonarr/{name}");

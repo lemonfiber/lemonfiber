@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use lemonfiber_platform::fs::{numbered, owned, set_mode_at};
-use lemonfiber_ports::docker::{Failure, Giving, Owner, Taking, Trees, Unmoved, TREES};
+use lemonfiber_ports::docker::{Failure, Giving, Owner, Taking, Trees, Unmoved, Writing, TREES};
 use tar::EntryType;
 
 /// The owner, the group and the mode of a file, by number.
@@ -23,6 +23,8 @@ pub struct Handing {
     owners: Mutex<BTreeMap<u64, Owned>>,
     /// The services whose directories were reached, each with whether they were written.
     asked: Mutex<Vec<(String, bool)>>,
+    /// Each container that is not stopped.
+    writing: Mutex<Vec<Writing>>,
     /// How many more times it answers, where it stops at some point.
     left: Mutex<Option<usize>>,
     /// The user it makes the owner of all it unpacks, where it is not the one it is given.
@@ -72,6 +74,11 @@ impl Handing {
         if let Ok(mut left) = self.left.lock() {
             *left = Some(times);
         }
+    }
+
+    /// Have these containers, and no others, run from now on.
+    pub fn run(&self, writing: Vec<Writing>) {
+        *self.writing.lock().unwrap_or_else(PoisonError::into_inner) = writing;
     }
 
     /// Give the file or directory at `path` to `owned`.
@@ -271,6 +278,17 @@ impl Trees for Handing {
         giving: Giving,
     ) -> std::result::Result<(), Unmoved> {
         self.written_in(owner, trees, giving)
+    }
+
+    async fn writing(&self) -> std::result::Result<Vec<Writing>, Failure> {
+        let left = *self.left.lock().unwrap_or_else(PoisonError::into_inner);
+        if left == Some(0) {
+            return Err(Failure::Unreachable {
+                reason: "it stopped answering".to_owned(),
+            });
+        }
+        let writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(writing.clone())
     }
 
     async fn swept(&self, _project: &str) -> std::result::Result<(), Failure> {

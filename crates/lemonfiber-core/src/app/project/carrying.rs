@@ -6,7 +6,7 @@
 //! whose files cannot be carried over keeps its container and its volume, and what is asked of
 //! every other service goes on.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -108,8 +108,6 @@ impl Carrying {
 struct Load {
     /// The volume.
     volume: String,
-    /// The path inside the container it was mounted at.
-    at: String,
     /// The directory its files go to.
     to: PathBuf,
     /// What it holds.
@@ -211,6 +209,33 @@ pub(crate) async fn carried_over(
     over
 }
 
+/// Each of `services` whose container has a volume nobody named at a path `mounts` has no
+/// directory for, or of which the engine does not say: a container that takes its place has to
+/// be handed the volume, or it starts on an empty one.
+pub(crate) async fn keeping(
+    ctx: &Ctx,
+    services: &[String],
+    mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
+) -> Vec<String> {
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let mut keeping = Vec::new();
+    for one in listed.unwrap_or_default() {
+        if one.one_off || !services.contains(&one.service) {
+            continue;
+        }
+        let declared = mounts(&one.service);
+        let had = ctx.seams.engine_volumes.nameless(&one.id).await;
+        let is_kept = had.map_or(true, |had| {
+            had.iter()
+                .any(|volume| !declared.iter().any(|mount| mount.at == said(&volume.at)))
+        });
+        if is_kept {
+            keeping.push(one.service);
+        }
+    }
+    keeping
+}
+
 /// `service`, whose files were not carried over for `refusal`.
 fn not(service: &str, refusal: &Refusal) -> Uncarried {
     Uncarried {
@@ -239,16 +264,27 @@ impl One<'_> {
     /// Write down the volumes of the service, and carry over each `mounts` has a place for.
     async fn carried(&self, mounts: &[Mounting], over: &mut CarriedOver) -> Result<(), Refusal> {
         let mut record = Recorded::read(self.ctx).map_err(|why| Refusal::over(&why))?;
-        let had = self.had(&mut record, mounts).await?;
+        let has = self.has(&mut record).await?;
         let mut loads = Vec::new();
-        for one in &had {
-            let at = said(&one.at);
-            let Some(mount) = mounts.iter().find(|mount| mount.at == at) else {
-                continue;
-            };
-            if let Some(load) = self.load(one, mount, (mounts, &mut record), over).await? {
-                loads.push(load);
+        for mount in mounts {
+            let mut load = None;
+            for one in candidates(&has, &record, (self.service, mount)) {
+                let is_its = has.iter().any(|held| held.volume == one.volume);
+                let found = match load {
+                    None => self.load(&one, mount, (mounts, &mut record), over).await?,
+                    Some(_) => {
+                        self.left(&one, mount, over).await?;
+                        None
+                    }
+                };
+                if found.is_none() && !is_its {
+                    record
+                        .done(self.ctx, self.service, &one.volume)
+                        .map_err(|why| Refusal::over(&why))?;
+                }
+                load = load.or(found);
             }
+            loads.extend(load);
         }
         if loads.is_empty() {
             return Ok(());
@@ -257,9 +293,9 @@ impl One<'_> {
         let ran = self.stopped(&loads).await?;
         for load in loads {
             match self.moved(load).await {
-                Ok((carried, at)) => {
+                Ok(carried) => {
                     record
-                        .done(self.ctx, self.service, &at)
+                        .done(self.ctx, self.service, &carried.volume)
                         .map_err(|why| Refusal::over(&why))?;
                     over.carried.push(carried);
                 }
@@ -281,22 +317,40 @@ impl One<'_> {
         Ok(())
     }
 
-    /// Each volume nobody named the service has: those of its container, written down in
-    /// `record` first, or those on record for `mounts` where it has none.
-    async fn had(
+    /// Name `one` as outside `mount` where it holds files, another volume being carried there.
+    async fn left(
         &self,
-        record: &mut Recorded,
-        mounts: &[Mounting],
-    ) -> Result<Vec<Nameless>, Refusal> {
+        one: &Nameless,
+        mount: &Mounting,
+        over: &mut CarriedOver,
+    ) -> Result<(), Refusal> {
+        let kept = self.ctx.seams.engine_volumes.kept(&one.volume).await;
+        if !kept.map_err(|failure| Refusal::over(&failure.problem()))? {
+            return Ok(());
+        }
+        let holds = weighed(&self.volume(&one.volume), &self.owner())
+            .await
+            .map_err(|why| Refusal::new(why.to_string(), AGAIN))?;
+        if files(&holds.taken) > 0 {
+            over.outside.push(self.outside(one, mount));
+        }
+        Ok(())
+    }
+
+    /// `one`, whose files are not in `mount`.
+    fn outside(&self, one: &Nameless, mount: &Mounting) -> Outside {
+        Outside {
+            service: self.service.to_owned(),
+            volume: one.volume.clone(),
+            to: mount.from.display().to_string(),
+        }
+    }
+
+    /// Each volume nobody named the container of the service has, written down in `record`:
+    /// none where it has no container.
+    async fn has(&self, record: &mut Recorded) -> Result<Vec<Nameless>, Refusal> {
         let Some(container) = self.container else {
-            return Ok(mounts
-                .iter()
-                .filter_map(|mount| record.of(self.service, &mount.at))
-                .map(|one| Nameless {
-                    volume: one.volume.clone(),
-                    at: PathBuf::from(&one.at),
-                })
-                .collect());
+            return Ok(Vec::new());
         };
         let had = self
             .ctx
@@ -320,12 +374,6 @@ impl One<'_> {
         (mounts, record): (&[Mounting], &mut Recorded),
         over: &mut CarriedOver,
     ) -> Result<Option<Load>, Refusal> {
-        let at = said(&one.at);
-        let outside = || Outside {
-            service: self.service.to_owned(),
-            volume: one.volume.clone(),
-            to: mount.from.display().to_string(),
-        };
         let volumes = &self.ctx.seams.engine_volumes;
         if !volumes
             .kept(&one.volume)
@@ -333,9 +381,9 @@ impl One<'_> {
             .map_err(|failure| Refusal::over(&failure.problem()))?
         {
             record
-                .done(self.ctx, self.service, &at)
+                .done(self.ctx, self.service, &one.volume)
                 .map_err(|why| Refusal::over(&why))?;
-            over.lost.push(outside());
+            over.lost.push(self.outside(one, mount));
             return Ok(None);
         }
         let holds = weighed(&self.volume(&one.volume), &self.owner())
@@ -349,14 +397,14 @@ impl One<'_> {
             Standing::Full if self.is_ours(&one.volume, &mount.from) => {
                 if self.container.is_none() || self.is_same(&holds, &mount.from).await? {
                     record
-                        .done(self.ctx, self.service, &at)
+                        .done(self.ctx, self.service, &one.volume)
                         .map_err(|why| Refusal::over(&why))?;
                     return Ok(None);
                 }
                 true
             }
             Standing::Full => {
-                over.outside.push(outside());
+                over.outside.push(self.outside(one, mount));
                 return Ok(None);
             }
         };
@@ -377,7 +425,6 @@ impl One<'_> {
         }
         Ok(Some(Load {
             volume: one.volume.clone(),
-            at,
             to: mount.from.clone(),
             holds: Arc::new(holds),
             is_stale,
@@ -516,9 +563,8 @@ impl One<'_> {
         done.is_ok_and(|output| output.succeeded())
     }
 
-    /// Carry `load` over, now that nothing writes the volume: what was done, and the path
-    /// inside the container it was for.
-    async fn moved(&self, load: Load) -> Result<(Carried, String), Refusal> {
+    /// Carry `load` over, now that nothing writes the volume: what was done.
+    async fn moved(&self, load: Load) -> Result<Carried, Refusal> {
         let ctx = self.ctx;
         let within = super::directory(ctx).unwrap_or_default();
         let owner = self.owner();
@@ -550,7 +596,7 @@ impl One<'_> {
         carried(&volume, trees, &owner, &load.to, through)
             .await
             .map_err(|why| failed(why.to_string()))?;
-        let carried = Carried {
+        Ok(Carried {
             service: self.service.to_owned(),
             volume: load.volume,
             to: load.to.display().to_string(),
@@ -561,8 +607,7 @@ impl One<'_> {
                 .map(|link| link.display().to_string())
                 .collect(),
             aside: aside.map(|path| path.display().to_string()),
-        };
-        Ok((carried, load.at))
+        })
     }
 
     /// Put the earlier copy at `to` beside it, under a name nothing has.
@@ -596,6 +641,29 @@ impl One<'_> {
         crate::app::recover::journalled(&paths.journal(), &[change])
             .map_err(|failure| Refusal::over(&failure.problem()))
     }
+}
+
+/// Each volume `service` had at the path of `mount`: the one its container `has` first, then
+/// those on `record`, the last one first.
+fn candidates(
+    has: &[Nameless],
+    record: &Recorded,
+    (service, mount): (&str, &Mounting),
+) -> Vec<Nameless> {
+    let mut found: Vec<Nameless> = has
+        .iter()
+        .filter(|one| said(&one.at) == mount.at)
+        .cloned()
+        .collect();
+    for one in record.at(service, &mount.at) {
+        if !found.iter().any(|known| known.volume == one.volume) {
+            found.push(Nameless {
+                volume: one.volume.clone(),
+                at: PathBuf::from(&one.at),
+            });
+        }
+    }
+    found
 }
 
 /// What a directory a volume's files go to holds.
@@ -636,18 +704,19 @@ pub(crate) async fn into_their_trees(
     services: &[String],
     mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
 ) -> Result<CarriedOver, Uncarried> {
-    let had = had(ctx, services).await;
-    let places = |service: &str| {
-        let mut places = mounts(service);
-        let more: Vec<Mounting> = had
-            .iter()
-            .filter(|(whose, at)| whose == service && !places.iter().any(|one| one.at == *at))
-            .filter_map(|(_, at)| unmounted(ctx, service, at))
-            .collect();
-        places.extend(more);
-        places
-    };
-    let mut over = carried_over(ctx, (services, &[]), &places).await;
+    let mut places: BTreeMap<String, Vec<Mounting>> = BTreeMap::new();
+    for service in services {
+        let refused = |refusal: Refusal| not(service, &refusal);
+        let mut own = mounts(service);
+        for at in had(ctx, service).await.map_err(refused)? {
+            if !own.iter().any(|one| one.at == at) {
+                own.push(unmounted(ctx, service, &at).ok_or_else(|| refused(placeless(&at)))?);
+            }
+        }
+        places.insert(service.clone(), own);
+    }
+    let placed = |service: &str| places.get(service).cloned().unwrap_or_default();
+    let mut over = carried_over(ctx, (services, &[]), &placed).await;
     if !over.uncarried.is_empty() {
         return Err(over.uncarried.swap_remove(0));
     }
@@ -657,24 +726,33 @@ pub(crate) async fn into_their_trees(
     }
 }
 
-/// Each path inside a container of one of `services` a volume nobody named is mounted at, with
-/// the service.
-async fn had(ctx: &Ctx, services: &[String]) -> Vec<(String, String)> {
+/// Each path a volume nobody named is mounted at inside the container of `service`, or was
+/// where it has none.
+///
+/// # Errors
+///
+/// Where the engine does not say, or the record cannot be read.
+async fn had(ctx: &Ctx, service: &str) -> Result<Vec<String>, Refusal> {
     let listed = ctx.seams.engine.list(&ctx.settings.project).await;
-    let mut had = Vec::new();
-    for container in listed.unwrap_or_default() {
-        if container.one_off || !services.contains(&container.service) {
-            continue;
-        }
-        let volumes = ctx.seams.engine_volumes.nameless(&container.id).await;
-        had.extend(
-            volumes
-                .unwrap_or_default()
-                .iter()
-                .map(|one| (container.service.clone(), said(&one.at))),
-        );
-    }
-    had
+    let container = listed
+        .map_err(|failure| Refusal::over(&failure.problem()))?
+        .into_iter()
+        .find(|one| one.service == service && !one.one_off);
+    let Some(container) = container else {
+        let record = Recorded::read(ctx).map_err(|why| Refusal::over(&why))?;
+        return Ok(record.paths(service));
+    };
+    let volumes = ctx.seams.engine_volumes.nameless(&container.id).await;
+    let volumes = volumes.map_err(|failure| Refusal::over(&failure.problem()))?;
+    Ok(volumes.iter().map(|one| said(&one.at)).collect())
+}
+
+/// The refusal over a volume mounted at `at`, which no directory can be named after.
+fn placeless(at: &str) -> Refusal {
+    Refusal::new(
+        format!("no directory can be named after {at}, where its volume is mounted"),
+        "Copy what you want to keep out of that directory of its container by hand",
+    )
 }
 
 /// The refusal over `outside`, whose place holds other files.

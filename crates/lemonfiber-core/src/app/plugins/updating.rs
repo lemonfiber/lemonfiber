@@ -141,7 +141,8 @@ pub(crate) async fn update(
 
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
-    if !proving::removed(ctx, &was, stack).await {
+    let staying = super::bringing_along::staying(ctx, (&was, &would), stack).await;
+    if !proving::removed(ctx, &was, (stack, &staying)).await {
         return Err(Box::new(stuck(&was)));
     }
     // From here the containers are off, so nothing may leave by `?`: an error now would

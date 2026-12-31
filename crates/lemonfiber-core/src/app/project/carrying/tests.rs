@@ -17,11 +17,13 @@ use lemonfiber_ports::docker::{
 use lemonfiber_ports::process::{Failure as Unran, Output, Runner};
 use tokio::sync::mpsc::Receiver;
 
-use super::{carried_over, mounted, unmounted, Mounting, Recorded, LEFT_FREE};
+use super::{
+    carried_over, into_their_trees, keeping, mounted, unmounted, Mounting, Recorded, LEFT_FREE,
+};
 use crate::app::fixtures::{paths, FakeArchive};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Space};
-use crate::model::{Carried, CarriedOver};
+use crate::model::{Carried, CarriedOver, Uncarried};
 
 /// The project whose two services each mount a directory of their own.
 const PROJECT: &str = "\
@@ -247,7 +249,8 @@ impl Machine {
     /// Whether the volume the library was in is on record.
     fn on_record(&self) -> Option<String> {
         let record = Recorded::read(&self.ctx).ok()?;
-        record.of("books", "/library").map(|one| one.volume.clone())
+        let last = record.at("books", "/library").next()?;
+        Some(last.volume.clone())
     }
 
     /// What stands in the mount tree of `books`.
@@ -594,4 +597,111 @@ fn a_path_nothing_is_mounted_at_has_a_place_only_beneath_the_services_tree() {
     for at in ["library", "/", "/../out", "/a/../../b"] {
         assert_eq!(unmounted(&machine.ctx, "books", at), None, "{at}");
     }
+}
+
+/// The library, on the way out of a machine that mounts nothing in its place.
+async fn leaves(machine: &Machine) -> Result<CarriedOver, Uncarried> {
+    let bare = |_: &str| Vec::new();
+    into_their_trees(&machine.ctx, &["books".to_owned()], &bare).await
+}
+
+#[tokio::test]
+async fn a_service_that_leaves_after_its_container_went_has_its_files_read_off_the_record() {
+    let machine = running("left");
+    let bare = |_: &str| Vec::new();
+    let _ = carried_over(&machine.ctx, (&["books".to_owned()], &[]), &bare).await;
+    if let Ok(mut doing) = machine.standing.doing.lock() {
+        doing.remove("books");
+    }
+
+    let over = leaves(&machine).await.unwrap_or_default();
+
+    assert_eq!(over.carried.len(), 1, "{over:?}");
+    assert!(machine.library().join("Author/a.epub").exists());
+}
+
+#[tokio::test]
+async fn a_service_does_not_leave_where_the_engine_does_not_say_what_it_has() {
+    let mut machine = running("unsaid");
+    machine.ctx.seams.engine_volumes = Volumed::silent();
+
+    let refused = leaves(&machine).await.err();
+
+    assert_eq!(refused.map(|one| one.service).as_deref(), Some("books"));
+}
+
+#[tokio::test]
+async fn a_service_does_not_leave_where_no_directory_can_be_named_after_its_volume() {
+    let machine = running("placeless");
+    machine.volumes.had("books", &library(), "/");
+
+    let refused = leaves(&machine).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|one| one.why.contains("named after /")),
+        "{refused:?}"
+    );
+    assert!(machine.standing.heard().is_empty());
+}
+
+/// The volume a container created after the first one has.
+fn later() -> String {
+    Volumed::given(3)
+}
+
+/// A machine whose `books` went with the library on record and was created again on another
+/// volume, which holds `files`.
+async fn created_since(name: &str, files: &[(&str, &str)]) -> Machine {
+    let machine = running(name);
+    let bare = |_: &str| Vec::new();
+    let _ = carried_over(&machine.ctx, (&["books".to_owned()], &[]), &bare).await;
+    machine.volumes.replaced("books", "/library", &later());
+    for (file, text) in files {
+        machine.volumes.wrote(&later(), file, text);
+    }
+    machine
+}
+
+#[tokio::test]
+async fn a_library_a_container_lost_sight_of_is_carried_where_its_new_volume_is_empty() {
+    let machine = created_since("lost-sight", &[]).await;
+
+    let over = machine.carries(&["books"], &[]).await;
+
+    let from: Vec<&str> = over.carried.iter().map(|one| one.volume.as_str()).collect();
+    assert_eq!(from, [library().as_str()], "{over:?}");
+    assert!(over.outside.is_empty());
+}
+
+#[tokio::test]
+async fn of_two_volumes_with_files_the_one_in_use_is_carried_and_the_other_named_once() {
+    let machine = created_since("two", &[("new.epub", "a new book")]).await;
+
+    let over = machine.carries(&["books"], &[]).await;
+
+    let from: Vec<&str> = over.carried.iter().map(|one| one.volume.as_str()).collect();
+    assert_eq!(from, [later().as_str()], "{over:?}");
+    let left: Vec<&str> = over.outside.iter().map(|one| one.volume.as_str()).collect();
+    assert_eq!(left, [library().as_str()]);
+    assert!(machine.carries(&["books"], &[]).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_container_keeps_a_volume_no_directory_is_declared_for() {
+    let machine = running("keeping");
+    let services = ["books", "tv"].map(str::to_owned);
+    let bare = |_: &str| Vec::new();
+    let mounts = |service: &str| mounted(&machine.ctx, service);
+
+    assert_eq!(keeping(&machine.ctx, &services, &bare).await, ["books"]);
+    assert!(keeping(&machine.ctx, &services, &mounts).await.is_empty());
+
+    let mut untold = running("keeping-untold");
+    untold.ctx.seams.engine_volumes = Volumed::silent();
+    assert_eq!(
+        keeping(&untold.ctx, &services, &bare).await,
+        ["books", "tv"]
+    );
 }

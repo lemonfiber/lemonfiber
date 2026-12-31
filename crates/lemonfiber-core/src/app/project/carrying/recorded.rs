@@ -47,15 +47,23 @@ impl Recorded {
         Ok(Self(held))
     }
 
-    /// The volume `service` had at `at` last.
-    pub(super) fn of(&self, service: &str, at: &str) -> Option<&Had> {
+    /// Each volume `service` had at `at`, the last one first.
+    pub(super) fn at<'a>(&'a self, service: &'a str, at: &'a str) -> impl Iterator<Item = &'a Had> {
         self.0
             .iter()
-            .find(|one| one.service == service && one.at == at)
+            .rev()
+            .filter(move |one| one.service == service && one.at == at)
     }
 
-    /// Write down that the container of `service` has each of `volumes`, in place of what it
-    /// had at the same paths before.
+    /// Each path `service` had a volume at.
+    pub(super) fn paths(&self, service: &str) -> Vec<String> {
+        let had = self.0.iter().filter(|one| one.service == service);
+        let paths: std::collections::BTreeSet<String> = had.map(|one| one.at.clone()).collect();
+        paths.into_iter().collect()
+    }
+
+    /// Write down that the container of `service` has each of `volumes`, beside what it had
+    /// before.
     ///
     /// # Errors
     ///
@@ -73,32 +81,39 @@ impl Recorded {
             volume: one.volume.clone(),
             since,
         };
-        let now: Vec<Had> = volumes.iter().map(had).collect();
-        let known = |one: &Had| {
-            self.of(&one.service, &one.at)
-                .is_some_and(|held| held.volume == one.volume)
-        };
-        if now.iter().all(known) {
+        let now: Vec<Had> = volumes
+            .iter()
+            .map(had)
+            .filter(|one| {
+                !self
+                    .at(service, &one.at)
+                    .any(|held| held.volume == one.volume)
+            })
+            .collect();
+        if now.is_empty() {
             return Ok(());
         }
-        self.0.retain(|held| {
-            !now.iter()
-                .any(|one| one.service == held.service && one.at == held.at)
-        });
         self.0.extend(now);
         self.kept(ctx)
     }
 
-    /// Forget the volume `service` had at `at`.
+    /// Forget that `service` had `volume`.
     ///
     /// # Errors
     ///
     /// Where the record cannot be written.
-    pub(super) fn done(&mut self, ctx: &Ctx, service: &str, at: &str) -> Result<(), Box<Problem>> {
-        if self.of(service, at).is_none() {
+    pub(super) fn done(
+        &mut self,
+        ctx: &Ctx,
+        service: &str,
+        volume: &str,
+    ) -> Result<(), Box<Problem>> {
+        let before = self.0.len();
+        self.0
+            .retain(|one| one.service != service || one.volume != volume);
+        if self.0.len() == before {
             return Ok(());
         }
-        self.0.retain(|one| one.service != service || one.at != at);
         self.kept(ctx)
     }
 

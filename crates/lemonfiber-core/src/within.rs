@@ -71,6 +71,16 @@ pub(crate) fn read_unlinked(
     }
 }
 
+/// Where Docker Desktop puts this machine's own paths.
+const DESKTOP: &str = "/host_mnt";
+
+/// `path`, which an engine named, as this machine names it.
+#[must_use]
+pub(crate) fn as_here(path: &Path) -> PathBuf {
+    path.strip_prefix(DESKTOP)
+        .map_or_else(|_| path.to_path_buf(), |rest| Path::new("/").join(rest))
+}
+
 /// The directory a file sits in, which is what a file lemonfiber writes into a
 /// container's directory is held beneath.
 ///

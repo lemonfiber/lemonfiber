@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use bollard::models::MountType;
 
-use super::{bound, named, reaching, settled, Leaving, GONE, LABEL, NOTHING};
-use lemonfiber_ports::docker::Owner;
+use super::{bound, named, reaching, settled, writing, Leaving, GONE, LABEL, NOTHING};
+use lemonfiber_ports::docker::{Owner, Writing};
 
 fn owner() -> Owner {
     Owner {
@@ -86,4 +86,34 @@ fn writing_to_an_engine_that_takes_no_more_is_a_failure() {
     let refused = leaving.flush().err().map(|why| why.to_string());
 
     assert_eq!(refused.as_deref(), Some(GONE));
+}
+
+/// One entry of the engine's list, as it writes it.
+fn listed(text: &str) -> bollard::models::ContainerSummary {
+    serde_json::from_str(text).unwrap_or_default()
+}
+
+/// Whatever is not stopped counts, by what it may write: a mount called read-only is none of that.
+#[test]
+fn a_container_that_is_not_stopped_is_answered_with_what_it_may_write() {
+    let mounts = r#"[{"Source":"/srv/config","RW":true},{"Source":"/srv/media","RW":false}]"#;
+    let labels =
+        r#"{"com.docker.compose.project":"lemonfiber","com.docker.compose.service":"sonarr"}"#;
+    for state in ["running", "paused", "restarting", "removing"] {
+        let one = listed(&format!(
+            r#"{{"Names":["/sonarr-1"],"State":"{state}","Labels":{labels},"Mounts":{mounts}}}"#
+        ));
+        let expected = Writing {
+            name: "sonarr-1".to_owned(),
+            project: "lemonfiber".to_owned(),
+            service: "sonarr".to_owned(),
+            sources: vec![PathBuf::from("/srv/config")],
+        };
+        assert_eq!(writing(one), Some(expected.clone()), "{state}");
+        assert!(owner().runs(&expected) && !owner().runs(&Writing::default()));
+    }
+    for state in ["created", "exited", "dead"] {
+        let one = listed(&format!(r#"{{"State":"{state}","Mounts":{mounts}}}"#));
+        assert_eq!(writing(one), None, "{state}");
+    }
 }

@@ -21,6 +21,27 @@ pub struct Owner {
     pub service: String,
 }
 
+impl Owner {
+    /// Whether `one` is a container of it.
+    #[must_use]
+    pub fn runs(&self, one: &Writing) -> bool {
+        one.project == self.project && one.service == self.service
+    }
+}
+
+/// A container that is not stopped, and what of this machine it writes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Writing {
+    /// What the engine calls it.
+    pub name: String,
+    /// The Compose project it belongs to, empty where it is of none.
+    pub project: String,
+    /// The Compose service it implements, empty where it is of none.
+    pub service: String,
+    /// Each path of this machine it may write, as the engine names it.
+    pub sources: Vec<PathBuf>,
+}
+
 /// Why a service's directories were not read or written.
 #[derive(Debug, Error)]
 pub enum Unmoved {
@@ -61,6 +82,14 @@ pub trait Trees: Send + Sync {
     /// Returns [`Unmoved`] where the engine cannot be reached or refuses, where one of
     /// `trees` is not there, and where `giving` fails.
     async fn write(&self, owner: &Owner, trees: &[PathBuf], giving: Giving) -> Result<(), Unmoved>;
+
+    /// Every container on this engine that is not stopped, of whichever project or none, but the
+    /// one this process runs in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where the engine cannot be reached or refuses.
+    async fn writing(&self) -> Result<Vec<Writing>, Failure>;
 
     /// Remove every container an interrupted copy of `project` left.
     ///

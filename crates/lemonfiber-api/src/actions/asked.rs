@@ -25,7 +25,7 @@ pub use takers::{
     TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
     TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
     TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN,
-    TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
+    TAKES_VALUE, TAKES_VALUES, TAKES_VOLUMES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 pub use words::{Coded, Device, Disturbing, Running, Timing};
@@ -227,6 +227,10 @@ pub struct Arguments {
     /// removed though Docker does not say whether a service still runs. An answer of its own that
     /// no other stands for.
     pub unseen: Option<String>,
+    /// Whether a removal leaves what a service keeps in Docker volumes without a name there,
+    /// where only Docker lists them, instead of copying it to a directory of the service's own
+    /// first.
+    pub leave_volumes: bool,
     /// Which command this machine is being asked to keep running, or stop keeping.
     ///
     /// A word rather than a switch, for the reason `policy` is one: there is more than
@@ -376,6 +380,7 @@ impl Arguments {
             capability: Some("indexer.search".to_owned()),
             tier: Some("stop".to_owned()),
             unseen: Some("00000000".to_owned()),
+            leave_volumes: true,
             kept: Some("watch".to_owned()),
             down: Some("50%".to_owned()),
             up: Some("50%".to_owned()),

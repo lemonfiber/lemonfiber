@@ -27,7 +27,9 @@ use plugins::{
 };
 
 mod removals;
-use removals::{carries_tier, carries_unseen, give_tier, give_unseen};
+use removals::{
+    carries_leave_volumes, carries_tier, carries_unseen, give_leave_volumes, give_tier, give_unseen,
+};
 
 mod filing;
 use filing::{
@@ -677,6 +679,7 @@ pub(super) const SWEEPS: [Sweep; 80] = [
     ("inputs", give_inputs, carries_inputs),
     ("tier", give_tier, carries_tier),
     ("unseen", give_unseen, carries_unseen),
+    ("leave_volumes", give_leave_volumes, carries_leave_volumes),
     ("kept", give_kept, carries_kept),
     ("down", give_down, carries_down),
     ("up", give_up, carries_up),

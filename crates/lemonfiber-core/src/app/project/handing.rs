@@ -17,13 +17,10 @@ use crate::stack::compose::{build, Action};
 ///
 /// Where they could not be taken away, or not be started again.
 pub(super) async fn recreated(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
-    for action in [
-        Action::Remove(services.to_vec()),
-        Action::Start(services.to_vec()),
-    ] {
-        obeyed(ctx, services, &aimed(ctx, services, &action)).await?;
-    }
-    Ok(())
+    let removing = |gone: Vec<String>| aimed(ctx, &gone, &Action::Remove(gone.clone()));
+    super::converging::taken_away(ctx, services, removing).await?;
+    let starting = aimed(ctx, services, &Action::Start(services.to_vec()));
+    obeyed(ctx, services, &starting).await
 }
 
 /// The command `action` is, aimed at `services` of the project as written.

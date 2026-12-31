@@ -36,7 +36,7 @@ async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress
         super::super::proving::up(&ctx, &installed, &directory, &[]).await,
         None
     );
-    assert!(super::super::proving::removed(&ctx, &installed, &directory).await);
+    assert!(super::super::proving::removed(&ctx, &installed, (&directory, &[])).await);
 
     let named = |verb: &str| {
         runner.seen().iter().any(|argv| {
@@ -81,7 +81,7 @@ async fn an_installed_service_behind_a_fence_starts_and_leaves_with_it() {
             "{name}"
         );
         assert!(
-            super::super::proving::removed(&ctx, &installed, &directory).await,
+            super::super::proving::removed(&ctx, &installed, (&directory, &[])).await,
             "{name}"
         );
 
@@ -120,7 +120,7 @@ async fn a_service_whose_fence_the_project_on_disk_does_not_hold_leaves_without_
     let removed = |project: &str| {
         let _ = std::fs::write(directory.join(crate::project::FILE), project);
         let (ctx, installed, directory) = (&ctx, &installed, &directory);
-        async move { super::super::proving::removed(ctx, installed, directory).await }
+        async move { super::super::proving::removed(ctx, installed, (directory, &[])).await }
     };
 
     assert!(removed("services:\n  lookup: { profiles: [looking] }\n").await);

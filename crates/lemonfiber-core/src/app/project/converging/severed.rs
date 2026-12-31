@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use lemonfiber_ports::docker::{Container, Lifecycle, Network};
 
 use super::super::handing::{aimed, obeyed};
-use super::{fetched, placed_inside, read, with_insiders};
+use super::{fetched, movable, placed_inside, read, taken_away, with_insiders};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::CreatedAgain;
@@ -115,7 +115,7 @@ pub(super) async fn said(ctx: &Ctx, going: &[String]) {
 }
 
 /// Take away the container of each of `services` [`loose`] names that does not run, once the
-/// image each is created again on is here; each taken away.
+/// image each is created again on is here and its files came along; each taken away.
 ///
 /// # Errors
 ///
@@ -129,8 +129,11 @@ pub(crate) async fn let_go(ctx: &Ctx, services: &[String]) -> Result<Vec<String>
         .collect();
     if !loose.is_empty() {
         fetched(ctx, &loose, &[]).await?;
-        let removing = aimed(ctx, &loose, &Action::Remove(loose.clone()));
-        obeyed(ctx, &loose, &removing).await?;
+    }
+    let loose = movable(ctx, loose).await;
+    if !loose.is_empty() {
+        let removing = |gone: Vec<String>| aimed(ctx, &gone, &Action::Remove(gone.clone()));
+        taken_away(ctx, &loose, removing).await?;
     }
     Ok(loose)
 }

@@ -95,6 +95,16 @@ impl Volumed {
         });
     }
 
+    /// The container `id` has `volume`, which holds nothing, at `at` in place of another.
+    pub fn replaced(&self, id: &str, at: &str, volume: &str) {
+        self.with(|kept| {
+            let had = kept.had.entry(id.to_owned()).or_default();
+            had.retain(|one| one.at != std::path::Path::new(at));
+            kept.volumes.entry(volume.to_owned()).or_default();
+        });
+        self.had(id, volume, at);
+    }
+
     /// The volume `volume` holds the file `name` with `text` from now on.
     pub fn wrote(&self, volume: &str, name: &str, text: &str) {
         self.put(volume, name, Held::File(text.to_owned()));

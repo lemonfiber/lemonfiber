@@ -16,10 +16,12 @@ use crate::ports::docker::{Owner, Trees, Unmoved};
 pub mod entries;
 pub mod passage;
 pub mod returning;
+pub mod still;
 pub mod switching;
 
 use entries::{copied, Measured, Taken, Tree};
 use returning::Differs;
+use still::unwritten;
 use switching::{switch, Place, Switched, Unswitched};
 
 /// One of a service's own directories: where it lies, and what a copy calls it.
@@ -52,6 +54,17 @@ pub enum Refused {
     /// What the engine unpacked is not what the copy holds.
     #[error("{} came back as {}, and was {} in the copy", .0.name.display(), .0.found, .0.kept)]
     Differs(Differs),
+    /// A container that is not stopped may write a mount point.
+    #[error(
+        "{} is a mount point, and these containers still run and may write in it: {by}",
+        .at.display()
+    )]
+    Written {
+        /// The mount point.
+        at: PathBuf,
+        /// Each of the containers, by name.
+        by: String,
+    },
     /// Something could not be made, renamed or read at a path of this machine.
     #[error("{}: {why}", .at.display())]
     Here {
@@ -90,6 +103,16 @@ impl Service {
                 .cloned()
                 .collect(),
         }
+    }
+
+    /// Hold that nothing writes a mount point of it.
+    async fn unwritten(&self, engine: &dyn Trees) -> Result<(), Refused> {
+        let places: Vec<Place> = self
+            .directories
+            .iter()
+            .map(|directory| directory.place.clone())
+            .collect();
+        unwritten(engine, &places, |one| self.owner.runs(one)).await
     }
 
     /// Where each directory lies.
@@ -272,8 +295,9 @@ impl Staged {
 ///
 /// # Errors
 ///
-/// Where the archive is not one of lemonfiber's or cannot be read, where the engine does not
-/// unpack it, and where what it unpacked is not what the archive holds. Nothing of the service
+/// Where the archive is not one of lemonfiber's or cannot be read, where a container may write a
+/// mount point of the service, where the engine does not unpack it, and where what it unpacked
+/// is not what the archive holds. Nothing of the service
 /// is touched then, and what was staged is taken away again.
 pub async fn stage(
     engine: &dyn Trees,
@@ -296,6 +320,7 @@ pub async fn stage(
         discarded: Vec::new(),
         time,
     };
+    staged.service.unwritten(engine).await?;
     for directory in &staged.service.directories {
         let place = &directory.place;
         let left = Place::found(std::slice::from_ref(place), time)
@@ -354,8 +379,17 @@ async fn unpacked(
 ///
 /// # Errors
 ///
-/// Returns [`Unswitched`] where one directory cannot be switched, with the rest as they were.
-pub fn switched(staged: &[Staged]) -> Result<Switched, Unswitched> {
+/// Returns [`Unswitched`] where one directory cannot be switched, with the rest as they were, and
+/// where a container may write a mount point among them, with nothing moved.
+pub async fn switched(engine: &dyn Trees, staged: &[Staged]) -> Result<Switched, Unswitched> {
+    for one in staged {
+        let unwritten = one.service.unwritten(engine).await;
+        unwritten.map_err(|refused| Unswitched {
+            at: PathBuf::from(&one.service.owner.service),
+            why: std::io::Error::other(refused.to_string()),
+            astray: Vec::new(),
+        })?;
+    }
     switch(
         staged
             .iter()
@@ -367,7 +401,8 @@ pub fn switched(staged: &[Staged]) -> Result<Switched, Unswitched> {
 
 /// Delete each of `paths`, a directory of `owner`'s nothing needs any more, whoever owns what
 /// is in it: the engine hands its directories to the user who owns the one it lies in, and who
-/// may write a directory may empty it. The engine is asked for a directory alone and never for
+/// may write a directory may empty it. Nothing is handed over that lies in a mount point a
+/// container may write, and the engine is asked for a directory alone and never for
 /// what a link leads to. Each that still stands afterwards is answered.
 pub async fn deleted(engine: &dyn Trees, owner: &Owner, paths: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut standing = Vec::new();
@@ -375,7 +410,11 @@ pub async fn deleted(engine: &dyn Trees, owner: &Owner, paths: Vec<PathBuf>) -> 
         if std::fs::remove_dir_all(&path).is_ok() || std::fs::symlink_metadata(&path).is_err() {
             continue;
         }
-        if !is_itself(&path) {
+        let within = [Place::of(crate::within::directory_of(&path), None)];
+        let is_still = unwritten(engine, &within, |one| owner.runs(one))
+            .await
+            .is_ok();
+        if !(is_still && is_itself(&path)) {
             standing.push(path);
             continue;
         }

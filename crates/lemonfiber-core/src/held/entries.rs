@@ -57,7 +57,8 @@ impl Entry {
 pub struct Taken {
     /// Every file and directory, in the order the engine gave them.
     pub entries: Vec<Entry>,
-    /// Each link, socket and other entry that is neither, and so is in no copy.
+    /// Each link, socket and other entry that is neither, and each that has a name a switch
+    /// gives, and so is in no copy.
     pub apart: Vec<PathBuf>,
 }
 
@@ -89,8 +90,8 @@ impl Measured {
     }
 }
 
-/// Read what a copy takes of the engine's archive `from` of `trees`, copying nothing. What a
-/// switch left at the top of one of them is in no copy.
+/// Read what a copy takes of the engine's archive `from` of `trees`, copying nothing. What has a
+/// name a switch gives at the top of one of them is in no copy, and is named as that.
 ///
 /// # Errors
 ///
@@ -119,6 +120,9 @@ fn met(from: &mut dyn Read, trees: &[Tree], taking: impl Fn(&Met) -> bool) -> Re
             continue;
         };
         let is_taken = taking(&met);
+        if met.is_kept && !is_taken && met.is_top {
+            measured.taken.apart.push(met.name.clone());
+        }
         let size = match &met.kind {
             Kind::Directory => None,
             Kind::Apart => {
@@ -288,6 +292,8 @@ struct Met {
     is_kept: bool,
     /// Whether it lies at or beneath a name a switch gives.
     is_reserved: bool,
+    /// Whether it lies in its directory itself, and in none beneath that.
+    is_top: bool,
 }
 
 impl Met {
@@ -316,6 +322,7 @@ impl Met {
         };
         let is_kept = !tree.left_out.iter().any(|left| rest.starts_with(left));
         let is_reserved = is_reserved(&rest);
+        let is_top = rest.components().count() == 1;
         let name = if rest.as_os_str().is_empty() {
             tree.kept_as.clone()
         } else {
@@ -327,6 +334,7 @@ impl Met {
             kind,
             is_kept,
             is_reserved,
+            is_top,
         }))
     }
 

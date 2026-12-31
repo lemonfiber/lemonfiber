@@ -311,3 +311,23 @@ async fn every_container_an_interrupted_copy_left_is_swept_and_a_refusal_is_said
     assert!(refused.is_err());
     silent.stop().await;
 }
+
+#[tokio::test]
+async fn every_container_that_runs_is_answered_whatever_project_it_is_of() {
+    let running = r#"[{"Id":"c1","Names":["/files"],"State":"running","Mounts":[{"Source":"/srv"}]},
+        {"Id":"c2","Names":["/still"],"State":"exited"}]"#;
+    let engine = fake::engine(
+        "trees-writing",
+        vec![("containers/json", Reply::Body(200, running.to_owned()))],
+    );
+
+    let writing = Daemon::at(&engine.socket).writing().await;
+
+    let named = writing.map(|all| all.into_iter().map(|one| one.name).collect::<Vec<_>>());
+    assert_eq!(named.ok(), Some(vec!["files".to_owned()]));
+    engine.stop().await;
+
+    let silent = fake::engine("trees-unwritten", Vec::new());
+    assert!(Daemon::at(&silent.socket).writing().await.is_err());
+    silent.stop().await;
+}

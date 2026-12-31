@@ -22,7 +22,7 @@ pub(super) async fn uninstalled(
     stamp: Instant,
 ) -> Reversal {
     crate::seed::run::owning::forgotten(ctx, would);
-    reversing(ctx, would, stack, stamp).await
+    reversing(ctx, would, (stack, &[]), stamp).await
 }
 
 /// Take an update's new version `would` off as [`reversing`] does, putting back first what
@@ -36,7 +36,8 @@ pub(super) async fn unupdated(
     stamp: Instant,
 ) -> Reversal {
     crate::seed::run::owning::carried_back(ctx, (would, was), claimed);
-    reversing(ctx, would, stack, stamp).await
+    let staying = super::bringing_along::staying(ctx, (would, was), stack).await;
+    reversing(ctx, would, (stack, &staying), stamp).await
 }
 
 /// Put the install back, container first and then the files.
@@ -57,14 +58,15 @@ pub(super) async fn unupdated(
 ///
 /// What the reversal could not take away because something was put inside it, the run
 /// having made it for its own services, goes after the files with what it holds, before
-/// the stack's own services are brought back ([`emptied`]).
+/// the stack's own services are brought back ([`emptied`]). The container of each of `staying`
+/// is only stopped, for the version put on next to take its volumes over.
 pub(super) async fn reversing(
     ctx: &Ctx,
     would: &Installed,
-    stack: &Path,
+    (stack, staying): (&Path, &[String]),
     stamp: Instant,
 ) -> Reversal {
-    let off = super::proving::removed(ctx, would, stack).await;
+    let off = super::proving::removed(ctx, would, (stack, staying)).await;
     super::super::project::picturing::cleared(ctx, would);
     let mut back = super::super::putting_back::unwound(ctx, stamp)
         .await

@@ -194,3 +194,16 @@ async fn a_removal_whose_place_for_the_books_holds_others_is_refused() {
     let kept = std::fs::read_to_string(&theirs);
     assert_eq!(kept.ok().as_deref(), Some("theirs"));
 }
+
+#[tokio::test]
+async fn an_update_that_mounts_nothing_there_hands_the_volume_to_the_new_container() {
+    let (ctx, runner, volumes) = keeping("bringing-handed", Lifecycle::Exited, u64::MAX).await;
+    let removed = told(&runner, "rm");
+
+    let done = update(updating(&ctx, &source("bringing-handed-next", &next())).await);
+
+    assert_eq!(done.as_ref().map(|one| one.install.recorded), Some(true));
+    assert_eq!(told(&runner, "rm"), removed, "{:?}", runner.seen());
+    assert!(told(&runner, "stop") > 0 && told(&runner, "--force-recreate") == 1);
+    assert!(volumes.handed_over().is_empty(), "nothing was copied");
+}

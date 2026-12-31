@@ -44,8 +44,23 @@ async fn living(ctx: &Ctx, services: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// Each service of `going` that `coming`, the version that takes its place, has too, whose
+/// container has a volume nobody named that `coming` mounts nothing in the place of.
+pub(super) async fn staying(
+    ctx: &Ctx,
+    (going, coming): (&Installed, &Installed),
+    stack: &Path,
+) -> Vec<String> {
+    let mut both = services(going);
+    let comes = services(coming);
+    both.retain(|service| comes.contains(service));
+    let mounts = |service: &str| declared(coming, stack, service);
+    super::super::project::keeping(ctx, &both, &mounts).await
+}
+
 /// Carry over what the services of `was` kept in volumes nobody named, into what `would`, the
-/// version that takes its place, mounts there.
+/// version that takes its place, mounts there; for a service `would` has no more, into the
+/// service's own tree.
 ///
 /// # Errors
 ///
@@ -58,10 +73,21 @@ pub(super) async fn before_an_update(
 ) -> Result<CarriedOver, Box<Problem>> {
     let going = services(was);
     let running = living(ctx, &going).await;
+    let comes = services(would);
+    let (going, dropped): (Vec<String>, Vec<String>) = going
+        .into_iter()
+        .partition(|service| comes.contains(service));
+    let had = |service: &str| declared(was, stack, service);
     let mounts = |service: &str| declared(would, stack, service);
-    let over = carried_over(ctx, (&going, &[]), &mounts).await;
-    let Some(refused) = over.uncarried.first() else {
-        return Ok(over);
+    let refused = match into_their_trees(ctx, &dropped, &had).await {
+        Err(refused) => refused,
+        Ok(left) => {
+            let mut over = left.and(carried_over(ctx, (&going, &[]), &mounts).await);
+            if over.uncarried.is_empty() {
+                return Ok(over);
+            }
+            over.uncarried.swap_remove(0)
+        }
     };
     started_again(ctx, &running).await;
     Err(Box::new(kept(

@@ -46,6 +46,9 @@ pub enum Action {
     Remove(Vec<String>),
     /// Create the containers named services are missing, starting none.
     Create(Vec<String>),
+    /// Create the containers of named services again, starting none: Compose hands each volume
+    /// nobody named of the container that goes to the one that comes.
+    Renew(Vec<String>),
     /// Restart named services, leaving the rest alone.
     Restart(Vec<String>),
     /// Fetch newer images without applying them, for named services or, where none
@@ -63,7 +66,7 @@ impl Action {
     #[must_use]
     pub const fn name(&self) -> &'static str {
         match self {
-            Self::Up | Self::Start(_) => "up",
+            Self::Up | Self::Start(_) | Self::Renew(_) => "up",
             Self::Down => "down",
             Self::Stop(_) => "stop",
             Self::Remove(_) => "rm",
@@ -107,6 +110,16 @@ impl Action {
                 services,
             ),
             Self::Create(services) => fenced(creating(&["create"]), services),
+            Self::Renew(services) => {
+                let mut argv = ["up", "--no-start", "--no-deps", "--force-recreate"]
+                    .map(str::to_owned)
+                    .to_vec();
+                if !registry {
+                    argv.push("--pull".to_owned());
+                    argv.push("never".to_owned());
+                }
+                fenced(argv, services)
+            }
             Self::Restart(services) => fenced(vec!["restart".to_owned()], services),
             Self::Pull(services) => fenced(vec!["pull".to_owned()], services),
             Self::Once(service) => {
@@ -182,7 +195,10 @@ pub fn build(
     argv.push("--file".to_owned());
     argv.push(stack.join(crate::project::FILE).display().to_string());
 
-    if matches!(action, Action::Up | Action::Start(_) | Action::Create(_)) {
+    if matches!(
+        action,
+        Action::Up | Action::Start(_) | Action::Create(_) | Action::Renew(_)
+    ) {
         argv.push("--file".to_owned());
         argv.push(stack.join(crate::project::LABELS).display().to_string());
     }

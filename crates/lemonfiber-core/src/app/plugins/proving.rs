@@ -169,11 +169,31 @@ pub(crate) async fn up(
 /// Answers whether it could, rather than failing: this runs inside an install that is
 /// already being put back, and a reversal that stopped at its first difficulty would
 /// leave more behind than one that carried on and said what it could not do.
-pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> bool {
+///
+/// The container of each of `staying` is stopped and stays: what is started next creates it
+/// again, and is handed its volumes.
+pub(crate) async fn removed(
+    ctx: &Ctx,
+    installed: &Installed,
+    (stack, staying): (&Path, &[String]),
+) -> bool {
     let addressed = Addressed::of(ctx, installed);
-    let standing = addressed.standing(ctx, installed);
-    let command = invocation(ctx, &addressed, stack, &Action::Remove(standing));
-    matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
+    let (staying, going): (Vec<String>, Vec<String>) = addressed
+        .standing(ctx, installed)
+        .into_iter()
+        .partition(|service| staying.contains(service));
+    let mut done = true;
+    for action in [
+        (!staying.is_empty()).then_some(Action::Stop(staying)),
+        (!going.is_empty()).then_some(Action::Remove(going)),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let command = invocation(ctx, &addressed, stack, &action);
+        done &= matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded());
+    }
+    done
 }
 
 /// The Compose invocation for what `addressed` names.

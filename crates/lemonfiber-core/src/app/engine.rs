@@ -158,6 +158,7 @@ fn named(action: &Action) -> Option<Vec<String>> {
         | Action::Stop(named)
         | Action::Remove(named)
         | Action::Create(named)
+        | Action::Renew(named)
         | Action::Restart(named)
         | Action::Pull(named)
             if !named.is_empty() =>
@@ -171,6 +172,7 @@ fn named(action: &Action) -> Option<Vec<String>> {
         | Action::Stop(_)
         | Action::Remove(_)
         | Action::Create(_)
+        | Action::Renew(_)
         | Action::Restart(_)
         | Action::Pull(_)
         | Action::Config => None,

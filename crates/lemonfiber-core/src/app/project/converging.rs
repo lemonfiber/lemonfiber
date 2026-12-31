@@ -29,9 +29,10 @@ use std::path::Path;
 use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
 
 use super::super::Ctx;
-use super::handing::{obeyed, recreated};
+use super::handing::{aimed, obeyed, recreated};
 use crate::error::Problem;
 use crate::ports::digest::sha256;
+use crate::stack::compose::Action;
 
 mod again;
 mod fetching;
@@ -105,7 +106,11 @@ pub(crate) async fn renewed(
     if !going.is_empty() {
         fetched(ctx, &going, scope).await?;
     }
-    let staying = carried(ctx, &going, scope).await;
+    let starting: Vec<String> = reached(&read(ctx), scope)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let staying = carried(ctx, &going, &starting).await;
     let leaving = |services: Vec<String>| -> Vec<String> {
         services
             .into_iter()
@@ -121,7 +126,7 @@ pub(crate) async fn renewed(
     }
     severed::said(ctx, &gone).await;
     if !gone.is_empty() {
-        obeyed(ctx, &gone, &removing(gone.clone())).await?;
+        taken_away(ctx, &gone, removing).await?;
     }
     if unreached.is_empty() {
         return Ok(());
@@ -129,27 +134,82 @@ pub(crate) async fn renewed(
     recreated(ctx, &unreached).await
 }
 
-/// Carry over what the containers of `going`, and those that are gone of what a start of
-/// `scope` reaches, kept in volumes nobody named: each service whose files could not be, and
-/// each whose network one of them runs inside, whose containers stay as they are.
-async fn carried(ctx: &Ctx, going: &[String], scope: &[String]) -> BTreeSet<String> {
-    let wanted = read(ctx);
-    let starting: Vec<String> = reached(&wanted, scope)
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+/// Take away the containers of `services`, which are to be created again, by running the
+/// command `removing` builds: but where one has a volume nobody named that the project has no
+/// directory for, Compose creates it again itself, with each service whose network it runs
+/// inside, since only then the new container is handed the volume.
+///
+/// # Errors
+///
+/// Where Compose did not.
+pub(super) async fn taken_away(
+    ctx: &Ctx,
+    services: &[String],
+    removing: impl FnOnce(Vec<String>) -> Vec<String>,
+) -> Result<(), Box<Problem>> {
     let mounts = |service: &str| super::mounted(ctx, service);
-    let over = super::carried_over(ctx, (going, &starting), &mounts).await;
-    let mut staying: BTreeSet<String> = over
-        .uncarried
+    let keeping = super::keeping(ctx, services, &mounts).await;
+    let keeping = with_hosts(&read(ctx), keeping.into_iter().collect());
+    let (renewed, removed): (Vec<String>, Vec<String>) = services
         .iter()
-        .map(|one| one.service.clone())
-        .collect();
-    let mut hosts: Vec<String> = staying.iter().cloned().collect();
-    while let Some(service) = hosts.pop() {
-        let host = wanted.get(&service).and_then(|one| one.inside.clone());
-        hosts.extend(host.filter(|host| staying.insert(host.clone())));
+        .cloned()
+        .partition(|service| keeping.contains(service));
+    if !removed.is_empty() {
+        obeyed(ctx, &removed, &removing(removed.clone())).await?;
     }
+    if renewed.is_empty() {
+        return Ok(());
+    }
+    let renewing = aimed(ctx, &renewed, &Action::Renew(renewed.clone()));
+    obeyed(ctx, &renewed, &renewing).await
+}
+
+/// `services`, and each service whose network one of them runs inside.
+fn with_hosts(
+    wanted: &BTreeMap<String, Wanted>,
+    mut services: BTreeSet<String>,
+) -> BTreeSet<String> {
+    let mut inside: Vec<String> = services.iter().cloned().collect();
+    while let Some(service) = inside.pop() {
+        let host = wanted.get(&service).and_then(|one| one.inside.clone());
+        inside.extend(host.filter(|host| services.insert(host.clone())));
+    }
+    services
+}
+
+/// Each of `services`, whose containers are to be created again, but those whose containers
+/// stay since what they keep in volumes nobody named could not be carried over, each said.
+pub(super) async fn movable(ctx: &Ctx, services: Vec<String>) -> Vec<String> {
+    if services.is_empty() {
+        return services;
+    }
+    let staying = carried(ctx, &services, &[]).await;
+    let (left, movable): (Vec<String>, Vec<String>) = services
+        .into_iter()
+        .partition(|service| staying.contains(service));
+    for service in &left {
+        ctx.narrator.say(&left_as_it_is(service)).await;
+    }
+    movable
+}
+
+/// What is said of `service`, whose container is not created again.
+fn left_as_it_is(service: &str) -> String {
+    format!(
+        "{service} is not created again: files in a Docker volume without a name could not be \
+         copied out of it first. lemonfiber up says why"
+    )
+}
+
+/// Carry over what the containers of `going`, and those that are gone of `starting`, kept in
+/// volumes nobody named: each service whose files could not be, and each whose network one of
+/// them runs inside, whose containers stay as they are.
+async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<String> {
+    let wanted = read(ctx);
+    let mounts = |service: &str| super::mounted(ctx, service);
+    let over = super::carried_over(ctx, (going, starting), &mounts).await;
+    let refused = over.uncarried.iter().map(|one| one.service.clone());
+    let staying = with_hosts(&wanted, refused.collect());
     ctx.carrying.noted(over);
     staying
 }

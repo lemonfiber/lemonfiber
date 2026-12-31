@@ -19,7 +19,9 @@ use crate::held::passage::{passage, Entrance, UNREAD};
 use crate::held::returning::{compared, given, Differs};
 use crate::held::switching::Place;
 use crate::held::{deleted, everything, keep, measured, Directory, Refused, Service};
-use crate::ports::docker::{EngineVolumes, Failure, Giving, Owner, Taking, Trees, Unmoved};
+use crate::ports::docker::{
+    EngineVolumes, Failure, Giving, Owner, Taking, Trees, Unmoved, Writing,
+};
 
 /// What a copy on its way into a mount is called, after the mount.
 const ARRIVING: &str = ".arriving";
@@ -52,6 +54,10 @@ impl Trees for Volume<'_> {
         Err(Unmoved::Here {
             reason: format!("the volume {} is only read", self.name),
         })
+    }
+
+    async fn writing(&self) -> Result<Vec<Writing>, Failure> {
+        Ok(Vec::new())
     }
 
     async fn swept(&self, _: &str) -> Result<(), Failure> {

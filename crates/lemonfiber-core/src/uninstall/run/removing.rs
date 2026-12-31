@@ -170,9 +170,11 @@ async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
     services.sort();
     services.dedup();
     let mounts = |service: &str| crate::app::project::mounted(ctx, service);
-    crate::app::project::into_their_trees(ctx, &services, &mounts)
+    let over = crate::app::project::into_their_trees(ctx, &services, &mounts)
         .await
-        .map_err(|refused| Box::new(not_carried(&refused)))
+        .map_err(|refused| Box::new(not_carried(&refused)))?;
+    ctx.carrying.let_be();
+    Ok(over)
 }
 
 /// The refusal for a removal that would lose sight of the files of a service.
