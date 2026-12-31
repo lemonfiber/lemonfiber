@@ -68,25 +68,22 @@ crate::contract! {
 }
 
 /// `music.curate`, with the steps showing an album wanted and forgotten again: from minor `3` a
-/// curator is asked for the first one its lookup finds, says that it is asked for, is asked to
-/// remove it, and says that it may be asked for. What is shown gone is the curator's want of
-/// it: a fresh curator holds no file of it.
+/// curator is asked for the first one its lookup finds, in the first folder it says it files
+/// into, says that it is asked for, is asked to remove it, and says that it may be asked for.
+/// What is shown gone is the curator's want of it: a fresh curator holds no file of it.
 #[must_use]
 pub fn capability() -> crate::Capability {
-    let reference = Placeholder::answer(
-        curate::CAPABILITY,
-        curate::MAJOR,
-        "lookup",
-        "/found/0/reference",
-    )
-    .written();
+    let answered = |operation, pointer| {
+        Placeholder::answer(curate::CAPABILITY, curate::MAJOR, operation, pointer).written()
+    };
+    let reference = answered("lookup", "/found/0/reference");
     let mut asked = curate::capability();
     asked.steps = wanted_and_forgotten(
         wire(&curate::request::Asked {
             ask: MusicAsk {
                 unit: MusicUnit::Album,
                 reference: reference.clone(),
-                root_folder: FOLDER.to_owned(),
+                root_folder: answered("profiles", "/root_folders/0"),
                 quality_profile: i64::from(PROFILE),
                 metadata_profile: i64::from(PROFILE),
                 search: false,
