@@ -340,7 +340,7 @@ pub(crate) fn asked_of(serving: &Arc<Ctx>, rehearsing: bool) -> Arc<Ctx> {
 /// A wait and a walk say their lines through the context they run against, so the
 /// name goes in there rather than through every place that says something. A copy,
 /// as a rehearsal is, so nothing another request runs against learns of this job.
-fn said_by(serving: &Serving, ctx: &Ctx, job: &Job) -> Arc<Ctx> {
+pub(crate) fn said_by(serving: &Serving, ctx: &Ctx, job: &Job) -> Arc<Ctx> {
     let (steps, carrying) = Stepping::for_job(Arc::clone(&serving.live), job.as_str());
     tokio::spawn(carrying.carrying());
     Arc::new(

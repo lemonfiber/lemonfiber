@@ -10,7 +10,6 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::network::egress;
 use lemonfiber_manifest::container::within;
 use lemonfiber_manifest::Manifest;
 
@@ -21,6 +20,7 @@ use crate::error::codes::setting::HALF_A_LOGIN;
 use crate::error::{Code, Problem, Remedy, State};
 use crate::fence::trying::{arguments, handed, read, CameTo, OPENS_WITHIN};
 use crate::fence::{WAITING, WAITING_IN};
+use crate::model::Wanted;
 use crate::platform::Environment;
 use crate::plugin::{Holding, Installed, Variable};
 use crate::ports::program::{Bound, Ended, Joined, Run};
@@ -55,6 +55,8 @@ pub(super) struct Dialling {
     alone: Alone,
     /// Each secret it is handed.
     secrets: Vec<Variable>,
+    /// Each of them it does not start without.
+    needed: Vec<String>,
 }
 
 /// Every value given in one act, by the secret it is given for.
@@ -79,11 +81,7 @@ pub(super) fn login(
     (manifest, installed): (&Manifest, &[Installed]),
     resolved: &Resolved,
 ) -> Option<Proof> {
-    let project =
-        crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let fillers = crate::app::targets::host_fillers(ctx, manifest, project.as_deref());
-    let (filler, _) = fillers.filling(egress::CAPABILITY)?;
-    let guard = fillers.behind(filler).id.clone();
+    let guard = crate::app::setup::guards(ctx, manifest, installed)?;
     let (_, _, secrets) = super::files::every_file(Some(manifest), installed, resolved)
         .into_iter()
         .find(|(service, _, _)| *service == guard)?;
@@ -92,10 +90,23 @@ pub(super) fn login(
     }
     let alone =
         resolved.project(|reading| crate::project::alone(manifest, installed, &guard, reading))?;
+    let needed =
+        super::waiting::waiting(manifest, installed, &|name| resolved.setting(name), &|_| {
+            false
+        })
+        .into_iter()
+        .filter(|one| one.service == guard)
+        .flat_map(|one| one.wants)
+        .filter_map(|want| match want {
+            Wanted::Secret { secret } => Some(secret),
+            _ => None,
+        })
+        .collect();
     Some(Proof::Tunnel(Dialling {
         guard,
         alone,
         secrets,
+        needed,
     }))
 }
 
@@ -112,6 +123,12 @@ impl Proof {
     pub(super) fn parts(&self) -> Vec<&str> {
         let Self::Tunnel(dialling) = self;
         dialling.secrets.iter().filter_map(stored).collect()
+    }
+
+    /// Each part the guard does not start without.
+    pub(super) fn needed(&self) -> Vec<&str> {
+        let Self::Tunnel(dialling) = self;
+        dialling.needed.iter().map(String::as_str).collect()
     }
 
     /// What trying `secrets` together would do, for a reading, which tries nothing.
@@ -150,6 +167,9 @@ impl Dialling {
     async fn tried(&self, ctx: &Ctx, given: &Given<'_>) -> Result<String, Box<Problem>> {
         let settings = self.settings(ctx, given)?;
         let secret = &given.keys().copied().collect::<Vec<_>>().join(" and ");
+        if let Some(fetches) = fetching::said(ctx, &self.alone.image).await {
+            ctx.narrator.say(&fetches).await;
+        }
         ctx.narrator
             .say(&format!(
                 "Trying the VPN login you entered. This can take up to {}.",
@@ -206,7 +226,7 @@ impl Dialling {
     ///
     /// # Errors
     ///
-    /// The refusal naming each part of the login that is not held.
+    /// The refusal naming each part of the login the guard needs that is not held.
     fn settings(
         &self,
         ctx: &Ctx,
@@ -228,7 +248,8 @@ impl Dialling {
                         .map_or_else(|| held.to_owned(), |url| within::written(url, held));
                     settings.insert(one.name.clone(), text);
                 }
-                None => missing.push(name),
+                None if self.needed.iter().any(|one| one == name) => missing.push(name),
+                None => {}
             }
         }
         if missing.is_empty() {
@@ -379,6 +400,8 @@ pub(super) fn together(values: &[String], secrets: &[&str]) -> String {
     let words: Vec<String> = values.iter().cloned().chain(named).collect();
     format!("lemonfiber settings set {}", words.join(" "))
 }
+
+mod fetching;
 
 #[cfg(test)]
 pub(super) mod tests;

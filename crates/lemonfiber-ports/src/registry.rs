@@ -249,6 +249,15 @@ pub trait Registry: Send + Sync {
     /// Returns [`Unanswerable`] where the question could not be put or the answer
     /// could not be read.
     async fn attestations(&self, image: &Image) -> Result<Vec<String>, Unanswerable>;
+
+    /// How many bytes a machine like this one downloads for `image`: the layers of the
+    /// image for its architecture, as the registry keeps them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unanswerable`] where the question could not be put, the answer could not
+    /// be read, or the registry lists no image for this architecture.
+    async fn weighs(&self, image: &Image) -> Result<u64, Unanswerable>;
 }
 
 /// The label an image configuration names the commit it was built from in.

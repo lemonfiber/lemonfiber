@@ -28,6 +28,7 @@ mod view;
 pub(crate) mod waiting;
 
 pub(crate) use files::{text, written};
+pub(crate) use login::signing_in;
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
 pub(crate) use restarting::{
     paused, restarted_where_running, resumed, running, starting, unknowing, unread, unrisen, unseen,

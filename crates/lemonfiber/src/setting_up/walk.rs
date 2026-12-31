@@ -120,7 +120,7 @@ async fn walking(
                 prompt.prerequisites(&PrerequisiteMap::of(protocols));
                 answer(ctx, Answer::Protocols(protocols)).await?
             }
-            Step::Vpn if asked => answer(ctx, Answer::Vpn(vpn(prompt, &report))).await?,
+            Step::Vpn if asked => carried(ctx, prompt, &report).await?,
             Step::DataLocation if asked => location(ctx, prompt).await?,
             Step::Credentials if asked => credentials(ctx, prompt).await?,
             Step::IndexerProtocol if asked => match prompt.indexer_protocol() {
@@ -158,6 +158,21 @@ fn vpn(prompt: &dyn Prompt, report: &WizardReport) -> Vpn {
         }
         if prompt.unprotected() {
             return Vpn::Absent;
+        }
+    }
+}
+
+/// A VPN answer, kept once the login it gives opened a tunnel; asked again, whether a VPN
+/// carries the torrents at all with it, where that login was refused.
+async fn carried(
+    ctx: &Ctx,
+    prompt: &dyn Prompt,
+    report: &WizardReport,
+) -> Result<WizardReport, Ended> {
+    loop {
+        let given = Answer::Vpn(vpn(prompt, report));
+        if let Settled::Kept(report) = settled(ctx, prompt, given).await? {
+            return Ok(*report);
         }
     }
 }

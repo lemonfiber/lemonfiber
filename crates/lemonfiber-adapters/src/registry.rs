@@ -33,6 +33,7 @@ use lemonfiber_ports::registry::{
 mod building;
 mod referring;
 mod served;
+mod weighing;
 
 /// Where the signature's own bytes sit on a layer.
 const SIGNATURE: &str = "dev.cosignproject.cosign/signature";
@@ -133,6 +134,12 @@ impl Registry for Oci {
 
     async fn attestations(&self, image: &Image) -> Result<Vec<String>, Unanswerable> {
         referring::attestations(self.reaching.as_ref(), image).await
+    }
+
+    async fn weighs(&self, image: &Image) -> Result<u64, Unanswerable> {
+        weighing::weighed(self.reaching.as_ref(), image, std::env::consts::ARCH)
+            .await
+            .map_err(|why| Unanswerable::about(image, &why))
     }
 }
 

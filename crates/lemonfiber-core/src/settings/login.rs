@@ -11,9 +11,10 @@ use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store::Failure;
 use crate::config::VPN_PROVIDER_KEY;
 use crate::error::codes::setting::{A_SECRET, HALF_A_LOGIN, UNWRITABLE_VALUE};
-use crate::error::{Problem, Remedy};
+use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::platform::HOST_OS;
 use crate::plugin::{Holding, Installed};
+use crate::wizard::Guarded;
 
 use super::changing::Asked;
 use super::readers::{self, Readers};
@@ -44,10 +45,11 @@ pub(super) fn proving(
     let after = resolved.changed(changing).entering(&given);
     let login = trying::login(ctx, stack, &after);
     let parts = login.as_ref().map(Proof::parts).unwrap_or_default();
+    let needed = login.as_ref().map(Proof::needed).unwrap_or_default();
     let values = written(changing);
     if given.is_empty() {
-        return if held && !parts.is_empty() {
-            Err(Box::new(provider_alone(&values, &parts)))
+        return if held && !needed.is_empty() {
+            Err(Box::new(provider_alone(&values, &needed)))
         } else {
             Ok((after, None))
         };
@@ -56,7 +58,7 @@ pub(super) fn proving(
         return Err(Box::new(no_part(other, readers)));
     }
     let secrets = Stores::of(ctx).secrets;
-    let missing: Vec<&str> = parts
+    let missing: Vec<&str> = needed
         .iter()
         .copied()
         .filter(|part| !given.contains(part))
@@ -66,6 +68,50 @@ pub(super) fn proving(
         return Err(Box::new(half(&given, &missing, &values)));
     }
     Ok((after, login))
+}
+
+/// Try the login `taken` gives the egress guard with the settings it gives beside it, as setup
+/// is answered with them, and say what that was seen to do; nothing where it gives no secret
+/// or nothing tries one, and nothing tried on a rehearsal. Nothing of it is kept here.
+///
+/// # Errors
+///
+/// The refusal of a login that did not hold, that nothing answered or that could not be tried,
+/// and where the stack cannot be read.
+pub(crate) async fn signing_in(ctx: &Ctx, taken: &Guarded) -> Result<Option<String>, Box<Problem>> {
+    if ctx.dry_run || taken.secrets.is_empty() {
+        return Ok(None);
+    }
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(err.problem()))?;
+    let register = crate::app::plugins::read(ctx)?;
+    let changing: Changing<'_> = taken
+        .settings
+        .iter()
+        .map(|(name, value)| (name.as_str(), Some(value.as_str())))
+        .collect();
+    let entered: BTreeMap<&str, Entered> = taken
+        .secrets
+        .iter()
+        .map(|(name, value)| {
+            let value = crate::validate::pasted(value);
+            (name.as_str(), Entered::new(value))
+        })
+        .collect();
+    let given: Given<'_> = entered.iter().map(|(name, value)| (*name, value)).collect();
+    given
+        .iter()
+        .try_for_each(|(secret, value)| super::entering::writable(secret, value))?;
+    let names: Vec<&str> = given.keys().copied().collect();
+    let resolved = Resolved::of(ctx, Some(&manifest), register.installed())
+        .changed(&changing)
+        .entering(&names);
+    match trying::login(ctx, (&manifest, register.installed()), &resolved) {
+        Some(proof) => proof.tried(ctx, &given).await.map(Some),
+        None => Ok(None),
+    }
 }
 
 /// Whether `changing` moves the VPN provider from one the operator chose.

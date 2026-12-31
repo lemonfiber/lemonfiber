@@ -45,17 +45,26 @@ pub fn guard(ctx: &crate::app::Ctx) -> Option<Guard> {
     let manifest = ctx.stack.manifest().ok()?;
     let register = crate::app::plugins::read(ctx).unwrap_or_default();
     let installed = register.installed();
+    Guard::of(&manifest, installed, &guards(ctx, &manifest, installed)?)
+}
+
+/// The service filling `network.egress-guard` among `manifest`'s and `installed`'s, or the one
+/// its adapter fronts, whether or not it is held back until it is given a login.
+pub(crate) fn guards(
+    ctx: &crate::app::Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[crate::plugin::Installed],
+) -> Option<String> {
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let fillers = crate::wiring::Fillers::of(
-        &manifest,
+        manifest,
         installed,
         &crate::app::targets::chosen_fillers(ctx),
         project.as_deref(),
     );
     let (filler, _) = fillers.filling(lemonfiber_manifest::container::EGRESS_GUARD)?;
-    let guarding = fillers.fronted_by(filler).unwrap_or(filler);
-    Guard::of(&manifest, installed, &guarding.id)
+    Some(fillers.fronted_by(filler).unwrap_or(filler).id.clone())
 }
 
 /// Take back a VPN answer that no longer gives `guard` what it needs, so its step is

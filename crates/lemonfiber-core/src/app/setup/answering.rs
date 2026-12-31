@@ -91,9 +91,13 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
     match action {
         SetupAction::Where => {}
         SetupAction::Answer(answer) => {
-            if let Answer::Vpn(Vpn::Carrying(given)) = &answer {
-                super::checking(guard.as_ref(), given)?;
-            }
+            let signed_in = match &answer {
+                Answer::Vpn(Vpn::Carrying(given)) => {
+                    let taken = super::checking(guard.as_ref(), given)?;
+                    Box::pin(crate::settings::signing_in(ctx, &taken)).await?
+                }
+                _ => None,
+            };
             let (answer, proven) = super::proving::proven(
                 ctx.environment,
                 ctx.validator.as_ref(),
@@ -102,6 +106,9 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
             )
             .await?;
             proof = proven;
+            if let Some(observed) = signed_in {
+                proof.credential = Some(Validation::Valid { observed });
+            }
             wizard
                 .answer(answer)
                 .map_err(|rejected| Box::new(super::does_not_apply(rejected)))?;

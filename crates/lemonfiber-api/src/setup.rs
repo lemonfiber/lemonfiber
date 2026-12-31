@@ -33,11 +33,14 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::Json;
 use lemonfiber_core::app::{dispatch, Command, SetupAction};
-use lemonfiber_core::wizard::{Answer, Choice};
+use lemonfiber_core::model::kind::{Kind, JOB};
+use lemonfiber_core::wizard::{Answer, Choice, Vpn};
 use serde::Deserialize;
 
+use crate::actions::{said_by, unnameable};
 use crate::admission::Caller;
 use crate::entitled::{may, Door};
+use crate::jobs::{accepted, Job};
 use crate::read::{enveloped, refusing};
 use crate::refusal::Refusal;
 use crate::router::Serving;
@@ -49,16 +52,21 @@ pub const ANSWER: &str = "/api/setup/answer";
 /// Where the way out of an interrupted apply is chosen.
 pub const RECOVER: &str = "/api/setup/recover";
 
+/// The work an answer that outlives its request is started as.
+const SETUP: &str = "setup";
+
 /// The six requests setup is walked with.
 ///
-/// Each answers with where the walk left setup, as the command it reaches does.
+/// Each answers with where the walk left setup, as the command it reaches does; an answer
+/// giving a VPN login answers with the name of the work that tries it.
 #[must_use]
 pub fn routes() -> Serves<Serving> {
     let answering = |action| Command::Setup(action).answered_under();
     let walked = answering(SetupAction::Next);
+    let given: Vec<Kind> = walked.iter().copied().chain([JOB]).collect();
     Serves::new()
         .get("/api/setup", standing, answering(SetupAction::Where))
-        .post(ANSWER, answered, Taking::Body, walked)
+        .post(ANSWER, answered, Taking::Body, &given)
         .post("/api/setup/next", onward, Taking::Nothing, walked)
         .post("/api/setup/back", backward, Taking::Nothing, walked)
         .post("/api/setup/apply", applied, Taking::Nothing, walked)
@@ -79,7 +87,31 @@ async fn answered(
     let Ok(Json(answer)) = given else {
         return Refusal::NotAnAnswer.answered();
     };
+    if signs_in(&answer) {
+        return tried(&serving, &caller, answer).await;
+    }
     walked(&serving, &caller, SetupAction::Answer(answer)).await
+}
+
+/// Whether `answer` gives a VPN login, which is tried before it is kept: that downloads what it
+/// is tried in and waits for a tunnel to open, so it outlives the request.
+fn signs_in(answer: &Answer) -> bool {
+    matches!(answer, Answer::Vpn(Vpn::Carrying(given)) if !given.secrets.is_empty())
+}
+
+/// `answer` carried out as a job, answered with the name its outcome is asked for by.
+async fn tried(serving: &Serving, caller: &Caller, answer: Answer) -> Response {
+    let command = Command::Setup(SetupAction::Answer(answer));
+    let command = match may(caller, Door::Acting, command).granted() {
+        Ok(command) => command,
+        Err(refused) => return *refused,
+    };
+    let Some(job) = Job::mint(serving.own.random.as_ref()) else {
+        return unnameable();
+    };
+    let ctx = said_by(serving, &serving.ctx, &job);
+    serving.jobs.start(&job, SETUP, command, ctx, caller).await;
+    accepted(&job, SETUP)
 }
 
 /// On to the next step, for the steps that only inform.

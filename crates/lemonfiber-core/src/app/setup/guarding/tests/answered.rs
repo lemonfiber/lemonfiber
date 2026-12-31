@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+use lemonfiber_fixtures::proving::Proving as Engine;
+
 use super::{given, GUARD};
 use crate::app::setup::{setup, SetupAction};
 use crate::app::Ctx;
@@ -50,8 +52,22 @@ profiles    = ["torrent"]
 "#;
 
 /// A machine part-way through setup, torrents chosen, over [`ROOT`] with [`GUARD`]
-/// installed.
+/// installed, where every login tried opens a tunnel.
 fn machine(name: &str) -> (lemonfiber_fixtures::scratch::Scratch, Paths, Ctx) {
+    let (dir, paths, ctx, _) = trying(name, "taken 203.0.113.7\n");
+    (dir, paths, ctx)
+}
+
+/// [`machine`] with a try of a login answered `came_to`, and every run its engine was asked for.
+fn trying(
+    name: &str,
+    came_to: &str,
+) -> (
+    lemonfiber_fixtures::scratch::Scratch,
+    Paths,
+    Ctx,
+    Arc<Engine>,
+) {
     let dir = lemonfiber_fixtures::scratch::Scratch::unmade(name);
     let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
     let at = dir.join("stack-source");
@@ -67,7 +83,18 @@ fn machine(name: &str) -> (lemonfiber_fixtures::scratch::Scratch, Paths, Ctx) {
             ..Settings::default()
         })
         .build()
-        .with_validator(Arc::new(Proving));
+        .with_validator(Arc::new(Proving))
+        .with_images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()));
+    let engine = Engine::commanded(
+        vec![
+            ("program", Engine::exited(0, "held\n")),
+            ("try", Engine::exited(0, came_to)),
+        ],
+        Err(crate::ports::program::Unran::Unreachable {
+            reason: "no engine in a test".to_owned(),
+        }),
+    );
+    let ctx = ctx.with_program(engine.clone());
     let mut register = crate::plugin::Register::empty();
     if let Ok(manifest) = lemonfiber_plugin::Manifest::from_toml(GUARD) {
         let _ = register.record(crate::plugin::Installed::of(&manifest));
@@ -84,7 +111,7 @@ fn machine(name: &str) -> (lemonfiber_fixtures::scratch::Scratch, Paths, Ctx) {
         torrent: true,
     }));
     progressed(&paths, &wizard);
-    (dir, paths, ctx)
+    (dir, paths, ctx, engine)
 }
 
 /// `wizard`'s progress written where setup keeps it.
@@ -183,7 +210,13 @@ async fn an_answer_it_takes_is_applied_journalled_and_its_secrets_leave_no_copy_
     let reviewed = setup(&ctx, SetupAction::Where).await;
     let applied = setup(&ctx, SetupAction::Apply).await;
 
-    assert!(answered.is_ok(), "{answered:?}");
+    assert!(
+        answered.as_ref().is_ok_and(|report| matches!(
+            &report.proof,
+            Some(Validation::Valid { observed }) if observed.contains("203.0.113.7")
+        )),
+        "{answered:?}"
+    );
     assert!(
         reviewed.as_ref().is_ok_and(|report| report
             .plan
@@ -216,6 +249,43 @@ async fn an_answer_it_takes_is_applied_journalled_and_its_secrets_leave_no_copy_
     assert!(kinds.iter().any(
         |kind| matches!(kind, Kind::Setting { name, current, .. } if name == "guard:provider" && current.as_deref() == Some("ivpn"))
     ));
+}
+
+/// A login that opens no tunnel is refused where it is given, and nothing of it is left: not in
+/// the walk, which asks the step again, nor in a store.
+#[tokio::test]
+async fn a_login_that_opens_no_tunnel_is_refused_and_the_step_is_asked_again() {
+    let dialled = dialling();
+    let answer = || {
+        carrying(given(
+            &[("guard:vpn-type", "wireguard"), ("guard:provider", "ivpn")],
+            &[("guard:wireguard-key", &dialled)],
+        ))
+    };
+    for (came_to, code) in [
+        ("refused\n", crate::error::codes::cred::GIVEN_REJECTED),
+        (
+            "silent: nothing came\n",
+            crate::error::codes::cred::GIVEN_UNANSWERED,
+        ),
+    ] {
+        let (_dir, paths, ctx, _) = trying("guard-untunnelled", came_to);
+        let before = progress(&paths);
+
+        assert_eq!(refused(&ctx, answer()).await, Some(code), "{came_to}");
+
+        assert_eq!(progress(&paths), before);
+        assert!(!paths.env_file().with_file_name(SETTINGS).exists());
+        assert!(
+            !std::fs::read_to_string(paths.env_file().with_file_name(SECRETS))
+                .is_ok_and(|held| held.contains(&dialled))
+        );
+    }
+
+    let (_dir, _paths, ctx, engine) = trying("guard-rehearsed", "refused\n");
+    let rehearsed = setup(&ctx.rehearsing(), answer()).await;
+    assert!(rehearsed.is_ok_and(|report| report.proof.is_none()));
+    assert!(engine.asked().is_empty());
 }
 
 #[tokio::test]

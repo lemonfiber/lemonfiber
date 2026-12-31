@@ -24,6 +24,7 @@ pub struct Registered {
     signing: Result<Vec<Offered>, Unanswerable>,
     building: Result<Built, String>,
     bundling: Result<Vec<String>, String>,
+    weighing: Result<u64, String>,
     asked: Mutex<Vec<Tagged>>,
     inspected: Mutex<Vec<Image>>,
 }
@@ -104,6 +105,15 @@ impl Registered {
         Arc::new(Self::unbuilt(publishing, revising, signing))
     }
 
+    /// A registry that answers every image to weigh `weight`, and nothing else of any.
+    #[must_use]
+    pub fn weighing(weight: Result<u64, String>) -> Self {
+        Self {
+            weighing: weight,
+            ..Self::unbuilt(Ok(None), Ok(None), Ok(Vec::new()))
+        }
+    }
+
     fn unbuilt(
         publishing: Result<Option<String>, String>,
         revising: Result<Option<String>, String>,
@@ -115,6 +125,7 @@ impl Registered {
             signing,
             building: Ok(Built::default()),
             bundling: Ok(Vec::new()),
+            weighing: Err("it was not asked to weigh anything".to_owned()),
             asked: Mutex::new(Vec::new()),
             inspected: Mutex::new(Vec::new()),
         }
@@ -161,6 +172,12 @@ impl Registry for Registered {
 
     async fn attestations(&self, image: &Image) -> Result<Vec<String>, Unanswerable> {
         self.bundling
+            .clone()
+            .map_err(|reason| Unanswerable::about(image, &reason))
+    }
+
+    async fn weighs(&self, image: &Image) -> Result<u64, Unanswerable> {
+        self.weighing
             .clone()
             .map_err(|reason| Unanswerable::about(image, &reason))
     }
