@@ -1,0 +1,71 @@
+name: probe-the-pair
+on:
+  push:
+    branches: [probe/the-pair]
+concurrency:
+  group: probe-the-pair
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Check
+        if: ${{ !cancelled() }}
+        run: cargo check --workspace --all-targets --keep-going --locked
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+  generated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Everything generated, once for the whole
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"; failed=0
+          into() { file=$1; shift; cargo run --quiet --locked --example "$@" > "$RUNNER_TEMP/next" && cp "$RUNNER_TEMP/next" "$file" || { failed=1; echo "== $file FAILED"; }; }
+          plain() { cargo run --quiet --locked --example "$@" || { failed=1; echo "== $* FAILED"; }; }
+          into contract/plugin-manifest.schema.json plugin_schema -p lemonfiber-core
+          into contract/stack-manifest.schema.json stack_schema -p lemonfiber-core -- root
+          into contract/stack-service.schema.json stack_schema -p lemonfiber-core -- service
+          into contract/capability-vocabulary.json capabilities -p lemonfiber-core
+          into contract/extension-points.json extension_points -p lemonfiber-core
+          into contract/shapes.json shapes -p lemonfiber-core
+          plain contracts -p lemonfiber-contract
+          into contract/codes.json codes -p lemonfiber -- json
+          into reference/error-codes.md codes -p lemonfiber -- reference
+          plain reference -p lemonfiber
+          plain contract -p lemonfiber-api
+          plain surface -p lemonfiber-api
+          plain bundled_claims -p lemonfiber-core
+          LEMONFIBER_BLESS_GOLDEN=1 cargo test --quiet --locked -p lemonfiber-core --test integration golden || { failed=1; echo "== golden FAILED"; }
+          git add -A contract reference crates/lemonfiber-core/tests/golden
+          git diff --cached --binary > "$out/whole.patch"; git diff --cached --stat | tail -60
+          git diff --cached | cut -c1-400 | head -200
+          [ "$failed" = 0 ] && git diff --cached --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
