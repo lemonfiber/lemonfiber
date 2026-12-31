@@ -592,11 +592,12 @@ fn grabbed(core: &Core, site: &Site, asked: &Asked) {
     );
 }
 
-/// The newest change the run made, undone.
+/// The newest change the run made, undone, with a yes to the files its rehearsal says it
+/// deletes, where it says any.
 ///
 /// # Panics
 ///
-/// Where there is nothing to undo, or undoing it fails.
+/// Where there is nothing to undo, undoing it fails, or it deletes files with no yes to them.
 fn undone(core: &Core) {
     let history = core.run(&["history"], "");
     step(&history, "history");
@@ -605,9 +606,27 @@ fn undone(core: &Core) {
         .pointer("/data/changes/0/at")
         .and_then(serde_json::Value::as_u64);
     assert!(stamp.is_some(), "nothing to undo:\n{}", history.printed);
-    if let Some(stamp) = stamp {
-        step(&core.agreed(&["undo", &stamp.to_string()]), "undo");
+    let Some(stamp) = stamp.map(|stamp| stamp.to_string()) else {
+        return;
+    };
+    let rehearsed = core.run(&["undo", &stamp, "--dry-run"], "");
+    step(&rehearsed, "the undo rehearsed");
+    let deletes = rehearsed
+        .said
+        .pointer("/data/deletes")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|titles| !titles.is_empty());
+    let mut undoing = vec!["undo", stamp.as_str()];
+    if deletes {
+        let unanswered = core.run(&undoing, "");
+        assert!(
+            !unanswered.succeeded,
+            "files deleted with no yes to them:\n{}",
+            unanswered.printed
+        );
+        undoing.push("--yes");
     }
+    step(&core.run(&undoing, ""), "undo");
 }
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading as
