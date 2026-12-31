@@ -70,7 +70,7 @@ pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
     let flags =
         OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let open = || openat(&here, name, flags, permitted(mode));
-    sole((&here, name), Names::written(), open)
+    sole((&here, name), Names::written(), &open)
         .and_then(|file| file.ok_or(Errno::LOOP))
         .and_then(|file| inherited(&file, &here).map(|()| File::from(file)))
         .map_err(|error| match error {

@@ -118,7 +118,7 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
     };
 
     assert!(std::fs::hard_link(&outside, &at).is_ok());
-    let gone = sole((&here, name), Names::One, || {
+    let gone = sole((&here, name), Names::One, &|| {
         let file = open();
         let _ = std::fs::remove_file(&at);
         file
@@ -127,7 +127,7 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
 
     assert!(std::fs::write(&at, "first").is_ok());
     let first = Cell::new(true);
-    let found = sole((&here, name), Names::One, || {
+    let found = sole((&here, name), Names::One, &|| {
         let file = open();
         if first.take() {
             assert!(replaced("second").is_ok());
@@ -140,13 +140,13 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
     }
     assert_eq!(got, "second");
 
-    let never = sole((&here, name), Names::Theirs, || {
+    let never = sole((&here, name), Names::Theirs, &|| {
         let file = open();
         assert!(replaced("again").is_ok());
         file
     });
     assert!(matches!(never, Ok(None)), "{never:?}");
-    assert!(sole((&here, OsStr::new("name")), Names::Any, open).is_ok_and(|one| one.is_some()));
+    assert!(sole((&here, OsStr::new("name")), Names::Any, &open).is_ok_and(|one| one.is_some()));
 }
 
 /// Whether `at` is there to be copied, and as a directory.

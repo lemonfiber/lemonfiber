@@ -157,7 +157,10 @@ fn a_way_that_steps_back_up_is_followed_only_where_it_is_there() {
     let real = std::fs::canonicalize(dir.path()).unwrap_or_default();
     assert!(std::fs::create_dir(real.join("one")).is_ok());
 
+    assert!(symlink("two", real.join("near")).is_ok());
+
     assert_eq!(led(&real.join("one/../two")).ok(), Some(real.join("two")));
+    assert_eq!(led(&real.join("near")).ok(), Some(real.join("two")));
     assert!(led(&real.join("absent/../two")).is_err());
 }
 

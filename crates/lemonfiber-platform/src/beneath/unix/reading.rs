@@ -60,7 +60,7 @@ pub fn reading_itself(at: &Path) -> io::Result<File> {
 /// where it is no plain file, or where root is led to one by a second name.
 pub(super) fn read_in(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<Option<File>> {
     let open = || openat(here, name, OPENING | OFlags::NOFOLLOW, Mode::empty());
-    Ok(sole((here, name), Names::read(), open)?.map(File::from))
+    Ok(sole((here, name), Names::read(), &open)?.map(File::from))
 }
 
 /// The names in the directory `at`, reached as one that is written in is.

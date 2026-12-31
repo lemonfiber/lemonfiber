@@ -75,7 +75,7 @@ const AGAIN: usize = 8;
 pub(super) fn sole(
     (here, name): (&OwnedFd, &OsStr),
     names: Names,
-    open: impl Fn() -> rustix::io::Result<OwnedFd>,
+    open: &dyn Fn() -> rustix::io::Result<OwnedFd>,
 ) -> rustix::io::Result<Option<OwnedFd>> {
     for _ in 0..AGAIN {
         let file = open()?;
@@ -182,7 +182,7 @@ pub fn opened(at: &Path, mode: u32, appending: bool) -> io::Result<File> {
     };
     let flags = OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK;
     let open = || openat(&here, name, flags | OFlags::CLOEXEC | ends, permitted(mode));
-    let file = sole((&here, name), Names::written(), open)
+    let file = sole((&here, name), Names::written(), &open)
         .map_err(|error| met(at, error))?
         .ok_or_else(|| io::Error::other(LED))?;
     inherited(&file, &here)?;
