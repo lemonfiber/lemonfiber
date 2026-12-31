@@ -101,7 +101,7 @@ pub(crate) async fn held_among(
         .filter(|one| services.contains(&one.part.id) || services.contains(&one.speaker.id))
     {
         let adapter = asked(ctx, claimable.speaker).await;
-        let owner = OptionFuture::from(adapter.as_ref().map(|one| super::held(one))).await;
+        let owner = OptionFuture::from(adapter.as_ref().map(|one| super::held(ctx, one))).await;
         let id = claimable.part.id.as_str();
         let was = recorded_ours(&baseline, id);
         let installed_at = claimable.speaker.installed_at;
@@ -192,7 +192,7 @@ pub(crate) async fn claimed_at_start(
             None
         };
         let read = match (unready, speaker.as_ref()) {
-            (Some(_), Some(speaker)) => Some(super::held(speaker).await),
+            (Some(_), Some(speaker)) => Some(super::held(ctx, speaker).await),
             _ => None,
         };
         let installed_at = claimable.speaker.installed_at;
