@@ -113,7 +113,7 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
             .await
             .into_iter()
             .next()
-            .map(|(service, why)| crate::settings::unrisen(&service, &why))
+            .map(|(service, why)| crate::settings::unrisen(&service, why).why())
     };
     let (how, said) = match (ending, down.is_none(), running.is_empty()) {
         (Some(Ok(())), true, false) => (
