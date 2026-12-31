@@ -24,6 +24,7 @@ pub mod shared;
 pub mod signing;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod underway;
 pub mod web;
 
 pub use running::run;
@@ -59,6 +60,7 @@ pub struct Kit {
     gate: Option<PathBuf>,
     recounter: Option<recounting::Recounter>,
     routes: Router,
+    underway: underway::Underway,
 }
 
 impl Kit {
@@ -75,6 +77,7 @@ impl Kit {
             gate: None,
             recounter: None,
             routes: Router::new(),
+            underway: underway::Underway::default(),
         }
     }
 
@@ -285,13 +288,22 @@ async fn operation(
     {
         return refused(&withheld);
     }
-    let answering = served.dispatch(&operation, body.to_vec());
-    let answer = if caller == gate::Caller::Core && carries_an_act(&headers) {
-        signing::for_the_operator(answering).await
-    } else {
-        answering.await
+    let asked = underway::Asked {
+        capability: served.capability,
+        operation: &operation,
+        body: &body,
     };
-    match answer {
+    let is_the_operators = caller == gate::Caller::Core && carries_an_act(&headers);
+    let (serving, asking, sent) = (served.clone(), operation.clone(), body.to_vec());
+    let answering = async move {
+        let answer = serving.dispatch(&asking, sent);
+        if is_the_operators {
+            signing::for_the_operator(answer).await
+        } else {
+            answer.await
+        }
+    };
+    match kit.underway.carried_out(asked, answering).await {
         Ok(Answer::Json(answer)) => answered(StatusCode::OK, Some(JSON), answer),
         Ok(Answer::Reset) => answered(StatusCode::RESET_CONTENT, None, Vec::new()),
         Err(refusal) => refused(&refusal),

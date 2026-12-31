@@ -88,3 +88,17 @@ async fn a_refusal_from_memory_says_it_is_one_and_an_act_of_the_operators_asks_o
     assert_eq!(answered, remembered);
     assert_eq!(sent.load(Ordering::SeqCst), 2);
 }
+
+/// Whoever asked went away before the upstream answered: the refusal counts all the same.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_nobody_waited_for_is_remembered() {
+    let (kit, sent) = adapter();
+    let gone = tokio::time::timeout(ANSWERS_AFTER / 2, refusal(&kit, None)).await;
+    assert!(gone.is_err());
+    tokio::time::sleep(ANSWERS_AFTER).await;
+
+    let next = refusal(&kit, None).await;
+
+    assert_eq!(next.map(|refusal| refusal.remembered), Some(true));
+    assert_eq!(sent.load(Ordering::SeqCst), 1);
+}
