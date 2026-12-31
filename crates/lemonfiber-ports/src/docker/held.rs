@@ -1,6 +1,8 @@
 //! What the engine holds beyond the containers it runs: the images it pulled, the
 //! networks and volumes a project left it.
 
+use std::path::PathBuf;
+
 use async_trait::async_trait;
 
 use super::{Failure, Owner, Taking, Unmoved};
@@ -209,7 +211,7 @@ pub struct Nameless {
     /// The volume, by the name the engine gave it.
     pub volume: String,
     /// The path inside the container it is mounted at.
-    pub at: std::path::PathBuf,
+    pub at: PathBuf,
 }
 
 impl Nameless {
