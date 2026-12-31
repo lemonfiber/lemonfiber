@@ -75,6 +75,17 @@ pub(crate) fn holding_of(key: &str) -> Holding {
     }
 }
 
+/// Where a secrets file reads the value the secret store holds under `name` from: the store
+/// for a secret with a name of its own, and the credential itself for one a service is
+/// reached with.
+pub(crate) fn held_under(name: &str) -> Holding {
+    if super::is_named(name) {
+        Holding::Store(name.to_owned())
+    } else {
+        holding_of(name)
+    }
+}
+
 /// Every secrets file, the stack's own services' and each of `installed`'s, by the
 /// service it is of, with every variable it holds.
 pub(crate) fn every_file(
