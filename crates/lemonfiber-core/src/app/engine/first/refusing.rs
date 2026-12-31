@@ -4,6 +4,7 @@
 use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
 use crate::error::{Problem, Remedy};
 use crate::model::FirstStart;
+use crate::seed::{State, Wiring};
 
 /// Why `first` refuses, in one sentence, where it left a part unclaimed; nothing otherwise.
 pub(crate) fn refusal(first: &FirstStart) -> Option<String> {
@@ -74,8 +75,8 @@ pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
 
 /// Each part `first` could not claim, the adapter asked to claim it and why it could not;
 /// each it could not check who holds, left running; each service stopped again because a
-/// proof did not hold; each still running, with why; and why the proofs could not be
-/// asked, where they could not.
+/// proof did not hold; each still running, with why; why the proofs could not be
+/// asked, where they could not; and each part it left closed, stopped or as it was, with why.
 fn said(first: &FirstStart) -> Vec<String> {
     first
         .unclaimed
@@ -105,7 +106,18 @@ fn said(first: &FirstStart) -> Vec<String> {
                 .iter()
                 .map(|why| format!("the proofs owed what it started were not asked: {why}")),
         )
+        .chain(first.opened.iter().filter_map(unmade))
         .collect()
+}
+
+/// What `turned` was left at, named before why; nothing where it came through.
+fn unmade(turned: &Wiring) -> Option<String> {
+    match &turned.state {
+        State::Failed { detail: why } | State::LeftOff { reason: why } => {
+            Some(format!("{}: {why}", turned.connection))
+        }
+        _ => None,
+    }
 }
 
 /// `problem`, a start's that ended before it settled, saying too what its first start came

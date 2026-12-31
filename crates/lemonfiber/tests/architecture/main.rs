@@ -23,6 +23,7 @@ mod every_start_goes_through_one_check;
 mod how_long_a_file_may_be;
 mod modest_terminal;
 mod no_part_is_named_in_the_core;
+mod nobody_is_asked_while_the_stack_is_held;
 mod nothing_a_plugin_brings_gets_its_own_account;
 mod nothing_here_runs_what_somebody_sent;
 mod nothing_is_kept_beside_the_configuration_unsaid;

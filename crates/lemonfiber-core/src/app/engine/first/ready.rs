@@ -8,7 +8,7 @@ use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
 use crate::model::FirstStart;
-use crate::seed::run::owning;
+use crate::seed::run::owning::{self, unwritten::Unwritten};
 
 /// What first starting `started` came to. Each part, with the adapter in front of it and
 /// either of them that is one of `started`, is waited on within install's patience, and
@@ -54,14 +54,19 @@ pub(super) async fn claimed_as_ready(
                 .collect::<Vec<_>>()
                 .join("; ")
         });
-        let (closed, unopened) = if unready.is_none() {
+        let shut = if unready.is_none() {
             Box::pin(owning::shut_among(ctx, &unit)).await
         } else {
-            (Vec::new(), None)
+            owning::Among::default()
         };
-        first.opened.extend(closed);
-        let reached = super::claimed(ctx, &mut first, &unit, (unready.as_deref(), revoked)).await;
-        if let Some(unopened) = unopened {
+        first.opened.extend(shut.said);
+        first
+            .opened
+            .extend(shut.unwritten.iter().map(Unwritten::said));
+        let nobodys = shut.unwritten.into_iter().map(|one| one.part);
+        let revoked: Vec<String> = revoked.iter().cloned().chain(nobodys).collect();
+        let reached = super::claimed(ctx, &mut first, &unit, (unready.as_deref(), &revoked)).await;
+        if let Some(unopened) = shut.unopened {
             let opened = Box::pin(owning::followed(ctx, &unopened)).await;
             first.opened.extend(opened);
         }

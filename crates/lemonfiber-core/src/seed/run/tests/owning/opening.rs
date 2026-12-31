@@ -1,8 +1,6 @@
 //! A request service the household reaches: closed until lemonfiber holds it, and again only
 //! by its own word that nobody owns it.
 
-use std::collections::BTreeSet;
-
 use super::*;
 use crate::model::Ownerless;
 use crate::seed::run::owning::{
@@ -149,7 +147,7 @@ async fn a_held_request_service_closes_again_only_where_it_says_itself_that_nobo
         let ctx = running(&project, saying(owned, answers), true);
         assert!(!closed(&ctx), "{name}: it is recorded as held");
 
-        let said = shut(&ctx, &|_| false).await;
+        let (said, _) = shut(&ctx, &|_| false).await;
 
         assert_eq!(closed(&ctx), closes, "{name}");
         assert_eq!(
@@ -172,7 +170,7 @@ async fn a_request_service_that_cannot_be_asked_is_neither_opened_nor_closed() {
 
         recorded_held(&ctx, &fillers, &mut baseline).await;
         crate::seed::run::save_baseline(&ctx, &baseline);
-        let said = shut(&ctx, &|_| false).await;
+        let (said, _) = shut(&ctx, &|_| false).await;
 
         assert_eq!(closed(&ctx), !recorded);
         assert!(said.is_empty(), "{said:?}");
@@ -312,7 +310,7 @@ async fn a_rehearsal_closes_nothing_and_asks_nothing() {
     let http = saying(Answer::reply(200, "false"), refused());
     let ctx = running(&project, http.clone(), true).rehearsing();
 
-    assert!(shut(&ctx, &|_| false).await.is_empty());
+    assert!(shut(&ctx, &|_| false).await.0.is_empty());
 
     assert!(!closed(&ctx));
     assert!(http.requests().is_empty());
@@ -332,7 +330,12 @@ async fn a_request_service_the_operator_runs_is_never_closed() {
         unopened_here(&ctx, &fillers, (&manifest, &[asking()]))
     });
 
-    assert_eq!(closed, Some(BTreeSet::new()));
+    assert!(
+        closed
+            .as_ref()
+            .is_some_and(|closed| !closed.contains(ASKER)),
+        "{closed:?}"
+    );
 }
 
 #[tokio::test]

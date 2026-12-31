@@ -374,10 +374,12 @@ fn to_be_asked(
 }
 
 /// An install runs a part that is to be asked again, and one nobody holds waits for its code from
-/// then on, claimed by nothing.
+/// then on, claimed by nothing; that code is asked for once, when the install is done.
 #[tokio::test]
 async fn an_install_that_finds_a_part_to_be_asked_again_open_leaves_it_waiting() {
     let (ctx, http) = to_be_asked("claim-asked-installed", &["", "open"]);
+    let typing = Typing::answering("");
+    let ctx = ctx.with_asking(typing.clone());
 
     let installed = installing(&ctx, &source("claim-asked-installed", &super::coded())).await;
 
@@ -385,6 +387,7 @@ async fn an_install_that_finds_a_part_to_be_asked_again_open_leaves_it_waiting()
     assert_eq!(asked(&http, CLAIM), 0);
     let waits = crate::settings::run::uncoded(&ctx);
     assert!(waits.contains(&"komga".to_owned()), "{waits:?}");
+    assert_eq!(typing.asked().len(), 1);
 }
 
 /// A part that would not stop is said to be running still, by a seed and by an install alike, and
@@ -521,16 +524,26 @@ fn clock(seconds: u64) -> Arc<dyn crate::ports::time::Clock> {
     lemonfiber_fixtures::ports::Stopped::into_today(seconds)
 }
 
-/// A part whose claim with [`a_password`] as its code was refused, so that it is held still.
+/// A code no fixture mints anything like.
+fn a_code() -> String {
+    a_password().chars().rev().collect()
+}
+
+/// Another.
+fn the_next_code() -> String {
+    another_password().chars().rev().collect()
+}
+
+/// A part whose claim with [`a_code`] as its code was refused, so that it is held still.
 async fn refused_claim(name: &str) -> crate::app::Ctx {
     let (mut ctx, _) = running_uncoded(name, "open").await;
     ctx.seams.clock = clock(60);
     let declining = super::declining_claims();
     ctx.seams.http = keyed(&declining) as Arc<dyn Http>;
-    let _ = code(&ctx, a_password()).await;
+    let _ = code(&ctx, a_code()).await;
     assert!(asked(&declining, CLAIM) > 0, "{name}: the claim was asked");
     assert!(
-        !holding(&ctx, &a_password()).is_empty(),
+        !holding(&ctx, &a_code()).is_empty(),
         "{name}: it is held yet"
     );
     ctx
@@ -546,11 +559,11 @@ async fn a_code_entered_after_a_refused_one_replaces_it_and_claims_the_part() {
         ctx.seams.clock = clock(later);
         ctx.seams.http = keyed(&answering_claims(&["open", "ours"], "ours", 200)) as Arc<dyn Http>;
 
-        let entered = code(&ctx, another_password()).await;
+        let entered = code(&ctx, the_next_code()).await;
 
         assert!(entered.is_ok(), "{name}");
         assert_eq!(recorded(&ctx).as_deref(), Some("ours"), "{name}");
-        for gone in [a_password(), another_password()] {
+        for gone in [a_code(), the_next_code()] {
             assert!(holding(&ctx, &gone).is_empty(), "{name}");
         }
     }
@@ -579,7 +592,7 @@ async fn a_lapsed_code_is_dropped_by_every_seed_and_every_start() {
             _ => assert!(crate::app::plugins::beginning::begun(&ctx).await.is_ok()),
         }
 
-        assert_eq!(!holding(&ctx, &a_password()).is_empty(), kept, "{name}");
+        assert_eq!(!holding(&ctx, &a_code()).is_empty(), kept, "{name}");
     }
 }
 
@@ -590,7 +603,7 @@ async fn a_lapsed_code_that_cannot_be_dropped_is_said() {
     ctx.seams.clock = clock(600);
     let rehearsing = ctx.clone().rehearsing();
     assert!(crate::seed::run::owning::lapsed(&rehearsing).is_empty());
-    assert!(!holding(&ctx, &a_password()).is_empty());
+    assert!(!holding(&ctx, &a_code()).is_empty());
     let upstream = crate::plugin::configuration(&super::stack_of(&ctx), "komga-adapter")
         .join(lemonfiber_contract::adapter::UPSTREAM_FILE);
     let _ = std::fs::remove_file(&upstream);
@@ -641,29 +654,66 @@ async fn an_install_of_a_part_claimed_with_a_code_asks_for_it_at_a_keyboard() {
     }
 }
 
-/// **No act holds the stack while it asks for a code**: neither a start of the part that waits for
-/// it, a start of everything, nor a switch, and none asks for it twice.
+/// **No act holds the stack while it asks for a code**: a start of the part that waits for it, a
+/// start or a restart of everything, a switch, a seed and an update of its plugin each ask before
+/// they hold it or after, and what is started while it is held asks nothing.
 #[tokio::test(start_paused = true)]
 async fn no_act_holds_the_stack_while_it_asks_for_a_code() {
+    use crate::app::engine::{lifecycle, released, switch, Containers};
     use crate::stack::compose::Action;
-    for act in ["a-start", "an-up", "a-switch"] {
-        let (ctx, _) = running_uncoded(&format!("claim-uncoded-asked-{act}"), "open").await;
+    for (act, asks) in [
+        ("a-start", true),
+        ("an-up", true),
+        ("a-restart", false),
+        ("a-switch", true),
+        ("a-seed", true),
+        ("an-update", true),
+        ("held", false),
+    ] {
+        let (mut ctx, _) = running_uncoded(&format!("claim-uncoded-asked-{act}"), "open").await;
+        ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
         crate::test_support::every_part_has_run(&ctx);
         let beside = ctx.settings.env_file.clone().unwrap_or_default();
         let lock = beside.with_file_name(crate::app::engine::LOCKFILE);
-        let typing = Typing::looking(lock.clone());
+        let typing = Typing::looking_for(&lock, "");
         let ctx = ctx.with_asking(typing.clone());
 
-        let came = match act {
+        match act {
             "a-start" => {
                 let named = Action::Start(vec!["komga".to_owned()]);
-                crate::app::engine::lifecycle(&ctx, &[], &named).await
+                let _ = lifecycle(&ctx, &[], &named).await;
             }
-            "an-up" => crate::app::engine::lifecycle(&ctx, &[], &Action::Up).await,
-            _ => crate::app::engine::switch(&ctx, &["library".to_owned()], None).await,
-        };
+            "an-up" => {
+                let _ = lifecycle(&ctx, &[], &Action::Up).await;
+            }
+            "a-restart" => {
+                let _ = lifecycle(&ctx, &[], &Action::Restart(Vec::new())).await;
+            }
+            "a-switch" => {
+                let _ = switch(&ctx, &["library".to_owned()], None).await;
+            }
+            "a-seed" => {
+                let _ = crate::seed::run::seed(&ctx, false).await;
+            }
+            "an-update" => {
+                let next = held_back(&super::coded(), |kept| kept);
+                let _ = updating(&ctx, &source("claim-uncoded-asked-next", &next)).await;
+            }
+            _ => {
+                let claim = crate::app::engine::claimed(&ctx, "update").await;
+                assert!(lock.exists(), "{act}");
+                let before = Containers::read(&ctx).await;
+                let _ = crate::app::engine::first::started(&ctx, &before, &[]).await;
+                assert!(typing.asked().is_empty(), "{act}: {:?}", typing.asked());
+                if let Ok(claim) = claim {
+                    released(claim).await;
+                }
+            }
+        }
 
-        assert_eq!(typing.found(), [false], "{act}: {came:?}");
+        let seen = typing.seen();
+        assert!(!seen.contains(&true), "{act}: {:?}", typing.asked());
+        assert!(!asks || !seen.is_empty(), "{act}");
         assert!(!lock.exists(), "{act}");
     }
 }

@@ -27,6 +27,12 @@ impl Ctx {
         self
     }
 
+    /// The same context with nobody at a keyboard, as an act that holds the stack asks nothing.
+    #[must_use]
+    pub(crate) fn asking_nobody(self) -> Self {
+        self.with_asking(std::sync::Arc::new(crate::ports::asking::Nobody))
+    }
+
     /// Say `what` through the narrator, where this run has not said it before.
     pub(crate) async fn said_once(&self, what: &str) {
         let is_new = self

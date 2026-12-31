@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use super::super::{installing, removing, source, updating};
-use super::{answering_claims, asked, baseline_of, claimed_over, claiming, CLAIM};
+use super::{answering_claims, asked, baseline_of, claimed_over, claiming, keyed, CLAIM};
 use crate::ports::http::Http;
 
 /// A recipe run before the install is recorded, whose one call nothing answers.
@@ -202,7 +202,7 @@ async fn a_part_an_update_put_back_found_somebody_elses_is_left_open() {
     };
     assert!(opened(&ctx));
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
-    ctx.seams.http = answering_claims(&["theirs"], "theirs", 200) as Arc<dyn Http>;
+    ctx.seams.http = keyed(&answering_claims(&["theirs"], "theirs", 200)) as Arc<dyn Http>;
 
     let failing = format!("{}{PREPARING}", next(&manifest));
 

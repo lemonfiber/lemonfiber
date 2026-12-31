@@ -296,7 +296,7 @@ pub(crate) async fn answer(
         .map(|one| (one.plugin.as_str(), one.approvals.as_slice()))
         .collect();
     crate::app::plugins::all_approved(&asked, approved)?;
-    let ctx = &ctx.clone().expecting(offline.coming);
+    let ctx = &ctx.clone().expecting(offline.coming).asking_nobody();
     let mut brought = Brought::default();
     for one in &offline.installs {
         let consent = Consent {

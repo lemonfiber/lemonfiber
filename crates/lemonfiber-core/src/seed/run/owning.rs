@@ -25,6 +25,7 @@ mod restoring;
 mod standing;
 mod starting;
 mod unsure;
+pub(crate) mod unwritten;
 
 use std::collections::BTreeSet;
 
@@ -50,8 +51,8 @@ pub(crate) use installing::{claimed_as_installed, Installing};
 #[cfg(test)]
 pub(crate) use opening::came_to;
 pub(crate) use opening::{
-    followed, joined, recorded_held, requests_closed, settled, shut, shut_among, unopened,
-    unopened_here, unopened_now, unpublished,
+    followed, joined, kept_closed, recorded_held, requests_closed, settled, shut, shut_among,
+    unopened_here, unopened_now, unpublished, Among,
 };
 pub(crate) use recording::{
     carried_back, closing, elsewhere, forgotten, may_be_held, open, ours, recorded_under, to_ask,

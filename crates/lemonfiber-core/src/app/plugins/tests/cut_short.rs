@@ -95,11 +95,13 @@ pub(super) fn written(text: &str, part: &str) -> (Vec<String>, Vec<String>) {
 }
 
 /// Whether the entry of `part` in the project written as `text` starts with nothing and is
-/// published on this machine alone.
+/// published on this machine alone, if at all.
 fn held_back(text: &str, part: &str) -> bool {
     let (profiles, ports) = written(text, part);
-    profiles.first().map(String::as_str) == Some(crate::project::WAITING)
-        && !ports.is_empty()
+    let held = [crate::project::WAITING, crate::project::UNEGRESSED];
+    profiles
+        .first()
+        .is_some_and(|one| held.contains(&one.as_str()))
         && ports.iter().all(|port| port.starts_with("127.0.0.1:"))
 }
 

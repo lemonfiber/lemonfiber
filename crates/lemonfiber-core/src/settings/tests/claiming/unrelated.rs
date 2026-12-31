@@ -8,7 +8,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Question, Reporting};
 
 use super::{
-    answering, asked_at, claiming, stopped_the_part, Machine, ADAPTER, CLAIM, OWNER, READY,
+    answering, asked_at, but_unpublished, claiming, stopped_the_part, Machine, ADAPTER, CLAIM,
+    OWNER, READY,
 };
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
@@ -46,8 +47,8 @@ async fn a_part_already_held_that_a_start_does_not_address_is_neither_claimed_no
     let after_unread = started(&machine.ctx, &unread, &elsewhere).await;
     let after_paused = started(&machine.ctx, &paused, &elsewhere).await;
 
-    assert_eq!(after_unread, FirstStart::default());
-    assert_eq!(after_paused, FirstStart::default());
+    assert_eq!(but_unpublished(after_unread), FirstStart::default());
+    assert_eq!(but_unpublished(after_paused), FirstStart::default());
     assert!(asked_at(&http, OWNER) >= 1);
     assert_eq!(asked_at(&http, CLAIM), 0);
     assert!(!machine.runner.ran("stop"), "{:?}", machine.runner.seen());

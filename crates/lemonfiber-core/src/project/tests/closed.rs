@@ -113,7 +113,7 @@ fn a_request_service_that_speaks_for_itself_keeps_the_port_it_speaks_on() {
 /// install of it is cut off.
 #[test]
 fn a_part_of_the_bundle_is_closed_under_the_id_the_stack_has_too() {
-    for part in ["audiobookshelf", "seerr"] {
+    for (part, publishes) in [("audiobookshelf", true), ("seerr", false)] {
         let every = crate::test_support::adapted::installed_parts();
         let installed: Vec<_> = every.into_iter().filter(|one| one.plugin == part).collect();
         let named = BTreeSet::from([part.to_owned()]);
@@ -125,7 +125,7 @@ fn a_part_of_the_bundle_is_closed_under_the_id_the_stack_has_too() {
         let lan = |ports: &[String]| ports.iter().any(|one| !one.starts_with("127.0.0.1:"));
 
         let (open, _) = written(&[], &Reading::bare());
-        assert!(lan(&open), "{part}: {open:?}");
+        assert_eq!(lan(&open), publishes, "{part}: {open:?}");
 
         let closed = Reading {
             unopened: &named,

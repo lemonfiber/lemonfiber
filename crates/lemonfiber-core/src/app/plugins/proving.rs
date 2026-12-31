@@ -311,12 +311,12 @@ pub(super) async fn spoken(
         placed,
         adapter: &adapter,
     };
-    claiming(
+    Box::pin(claiming(
         ctx,
         (stack, &adapter, deadline),
         (installed, placed),
         &restarted,
-    )
+    ))
     .await
 }
 
@@ -425,6 +425,7 @@ async fn claiming(
         part: &part,
         restarts,
     };
+    let ctx = &ctx.clone().asking_nobody();
     let fault = match claimed_as_installed(ctx, installed, placed, reaching).await {
         Installing::Unentered(why) => return Verdict::Open { why },
         Installing::Answered(Ok(owner)) => {

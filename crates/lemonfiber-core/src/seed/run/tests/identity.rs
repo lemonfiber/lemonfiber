@@ -385,18 +385,23 @@ async fn a_fresh_household_with_nowhere_to_record_its_password_is_given_none() {
 /// with what it leaves open and how to close it, and the minted password stays recorded.
 #[tokio::test]
 async fn a_password_change_the_media_server_refuses_after_setup_is_said() {
-    for (tag, changed) in [
-        ("unchanged", crate::test_support::media::refusing()),
+    for (tag, changed, remedy) in [
+        (
+            "unchanged",
+            crate::test_support::media::refusing(),
+            "Run lemonfiber credentials --rotate IDENTITY_SOURCE_ADMIN_PASSWORD.",
+        ),
         (
             "unadmitted",
             crate::test_support::media::refused(lemonfiber_contract::wire::Kind::Unauthorised),
+            "Change the administrator's password in Jellyfin itself",
         ),
     ] {
-        a_password_change_refused_after_setup_is_said(tag, changed).await;
+        a_password_change_refused_after_setup_is_said(tag, changed, remedy).await;
     }
 }
 
-async fn a_password_change_refused_after_setup_is_said(tag: &str, changed: Answer) {
+async fn a_password_change_refused_after_setup_is_said(tag: &str, changed: Answer, remedy: &str) {
     let env = config_scratch(&format!("jellyfin-{tag}"));
     if let Some(parent) = env.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -427,8 +432,7 @@ async fn a_password_change_refused_after_setup_is_said(tag: &str, changed: Answe
         "{changed:?}"
     );
     assert!(
-        changed.is_some_and(|one| format!("{one:?}")
-            .contains("Run lemonfiber credentials --rotate IDENTITY_SOURCE_ADMIN_PASSWORD.")),
+        changed.is_some_and(|one| format!("{one:?}").contains(remedy)),
         "{changed:?}"
     );
     assert!(recorded, "the administrator's password is recorded");

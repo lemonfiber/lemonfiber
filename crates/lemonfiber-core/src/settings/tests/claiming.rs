@@ -216,6 +216,15 @@ fn left_the_part_unclaimed(started: &Result<crate::model::LifecycleReport, Box<P
     }
 }
 
+/// `first` but for the part standing open without its port, which the engine of these tests
+/// publishes nowhere.
+fn but_unpublished(mut first: crate::model::FirstStart) -> crate::model::FirstStart {
+    first
+        .opened
+        .retain(|one| one.connection != "Answering open to the household");
+    first
+}
+
 /// Every request the adapter was asked at `path`.
 fn asked_at(http: &Fake, path: &str) -> usize {
     http.requests()

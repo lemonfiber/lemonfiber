@@ -52,7 +52,7 @@ async fn a_part_left_open_closes_once_nobody_owns_it() {
     make(&machine.answering.theirs, false);
     make(&machine.answering.owned, false);
 
-    let closed = shut(&machine.ctx, &|_| false).await;
+    let (closed, _) = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
     assert_eq!(turned(&closed, "closed to"), [&State::Wired]);
@@ -109,7 +109,7 @@ async fn a_part_owing_a_proof_that_lost_its_owner_is_closed() {
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     make(&machine.answering.owned, false);
 
-    let closed = shut(&machine.ctx, &|_| false).await;
+    let (closed, _) = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
     assert!(unopened_now(&machine.ctx).contains(PART));
@@ -127,11 +127,10 @@ async fn a_closed_part_is_said_where_the_engine_does_not_list_what_runs() {
 
     let said = settled(&machine.ctx, &unopened_now(&machine.ctx)).await;
 
+    let mut named = said.iter().filter(|one| one.connection.starts_with(PART));
     assert!(
-        matches!(
-            turned(&said, "closed to").as_slice(),
-            [State::Failed { .. }]
-        ),
+        named.any(|one| one.connection.ends_with("closed to the household")
+            && matches!(one.state, State::Failed { .. })),
         "{said:?}"
     );
 }

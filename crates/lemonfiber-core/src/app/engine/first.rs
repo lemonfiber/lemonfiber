@@ -14,7 +14,7 @@ use super::recreated::Containers;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
-use crate::seed::run::owning;
+use crate::seed::run::owning::{self, unwritten::Unwritten};
 use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
@@ -59,11 +59,15 @@ pub(crate) async fn halting(
     let mut opened = crate::app::plugins::cut_off::said(ctx).await;
     opened.extend(owning::lapsed(ctx));
     opened.extend(crate::seed::run::left::brought_up(ctx, before).await);
-    opened.extend(Box::pin(owning::shut(ctx, &|part| before.installed(part))).await);
+    let spared = |part: &str| before.installed(part);
+    let (closed, unwritten) = Box::pin(owning::shut(ctx, &spared)).await;
+    opened.extend(closed);
+    opened.extend(unwritten.iter().map(Unwritten::said));
+    let nobodys: Vec<String> = unwritten.into_iter().map(|one| one.part).collect();
     let unopened = owning::unopened_now(ctx);
     let mut addressed = addressed.to_vec();
     addressed.extend(uncoded(ctx, before));
-    let (mut first, halted) = judged(ctx, before, &addressed).await;
+    let (mut first, halted) = Box::pin(judged(ctx, before, (&addressed, &nobodys))).await;
     opened.append(&mut first.opened);
     first.opened = owning::joined(opened, Box::pin(owning::settled(ctx, &unopened)).await);
     first.unowned = owning::unowned_here(ctx, owning::Asking::BesideTheClaimed).await;
@@ -72,10 +76,19 @@ pub(crate) async fn halting(
 }
 
 /// `first`, `before` holding what the engine held before the start, once everything it started has
-/// settled: each part that says now that nobody owns it closed to the household, each lemonfiber
-/// holds now opened to it, and how each it does not hold for certain stands then.
+/// settled: each part that says now that nobody owns it closed to the household, or stopped where
+/// that could not be written down, each lemonfiber holds now opened to it, and how each it does
+/// not hold for certain stands then.
 pub(crate) async fn answered(ctx: &Ctx, before: &Containers, mut first: FirstStart) -> FirstStart {
-    let closed = Box::pin(owning::shut(ctx, &|part| before.installed(part))).await;
+    let spared = |part: &str| before.installed(part);
+    let (mut closed, unwritten) = Box::pin(owning::shut(ctx, &spared)).await;
+    closed.extend(unwritten.iter().map(Unwritten::said));
+    let nobodys = unwritten.iter().map(|one| Unclaimed {
+        service: one.part.clone(),
+        adapter: None,
+        why: one.because(),
+    });
+    stop_again(ctx, &mut first, nobodys.collect()).await;
     let unopened = owning::unopened_now(ctx);
     let opened = Box::pin(owning::settled(ctx, &unopened)).await;
     first.opened = owning::joined(owning::joined(first.opened, closed), opened);
@@ -83,19 +96,22 @@ pub(crate) async fn answered(ctx: &Ctx, before: &Containers, mut first: FirstSta
     first
 }
 
-/// What [`halting`] came to, before anything is withheld from it.
+/// What [`halting`] came to, before anything is withheld from it, each of `nobodys` taken as not
+/// lemonfiber's whatever its record says. Nobody is asked for a code here: a start holds the stack.
 async fn judged(
     ctx: &Ctx,
     before: &Containers,
-    addressed: &[String],
+    (addressed, nobodys): (&[String], &[String]),
 ) -> (FirstStart, BTreeSet<String>) {
+    let ctx = &ctx.clone().asking_nobody();
     match (firsts(ctx), Containers::listed(ctx).await) {
         (Ok((manifest, firsts, claimable)), Ok(now)) => {
             let claimable = claimable.unwrap_or_else(|_| unread(before, addressed));
             let live =
                 |set: BTreeSet<String>| set.into_iter().filter(|one| now.live(one)).collect();
             let candidates = (live(firsts), live(claimable));
-            let (started, unasked, revoked) = reached(ctx, before, addressed, candidates).await;
+            let (started, unasked, revoked) =
+                reached(ctx, before, (addressed, nobodys), candidates).await;
             let (mut first, mut halted) =
                 ready::claimed_as_ready(ctx, &manifest, (&started, &revoked), &now).await;
             halted.extend(first.stopped.iter().cloned());
@@ -108,7 +124,8 @@ async fn judged(
                 firsts.into_iter().collect(),
                 claimable.into_iter().collect(),
             );
-            let (started, unasked, revoked) = reached(ctx, before, addressed, candidates).await;
+            let (started, unasked, revoked) =
+                reached(ctx, before, (addressed, nobodys), candidates).await;
             let mut first = ran(ctx, (&started, &revoked)).await;
             let halted = stop_again(ctx, &mut first, unasked).await;
             (first, halted.into_iter().collect())
@@ -138,11 +155,11 @@ async fn judged(
 /// over `owner.claim`, or, where what is claimed could not be read, each service the start
 /// addressed that was not running before it. Beside them,
 /// each of those judged so left unclaimed, where what is installed could not be read to
-/// ask.
+/// ask, and each found not lemonfiber's, those of `nobodys` nobody came to hold since among them.
 async fn reached(
     ctx: &Ctx,
     before: &Containers,
-    addressed: &[String],
+    (addressed, nobodys): (&[String], &[String]),
     (firsts, claimable): (Vec<String>, Vec<String>),
 ) -> (Vec<String>, Vec<Unclaimed>, Vec<String>) {
     let reaching = |one: &String| {
@@ -166,12 +183,17 @@ async fn reached(
                 .chain(unsure.into_iter().filter(|one| !held.contains(one)))
                 .collect(),
             Vec::new(),
-            revoked,
+            nobodys
+                .iter()
+                .filter(|one| !held.contains(one))
+                .cloned()
+                .chain(revoked)
+                .collect(),
         ),
         Err(why) => (
             sure,
             unknown(&unsure, &format!("who holds it could not be asked: {why}")),
-            Vec::new(),
+            nobodys.to_vec(),
         ),
     }
 }

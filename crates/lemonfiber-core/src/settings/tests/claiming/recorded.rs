@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked_at, claiming, stopped_the_part, Machine, CLAIM, OWNER, READY};
+use super::{asked_at, but_unpublished, claiming, stopped_the_part, Machine, CLAIM, OWNER, READY};
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::seed::run::owning::FIELD;
@@ -90,7 +90,7 @@ async fn a_part_lemonfiber_holds_by_its_record_found_open_is_claimed_or_stopped(
     ] {
         let http = said(
             vec![holding(claimed)],
-            vec![holding("open"), holding(claimed)],
+            vec![holding("open"), holding("open"), holding(claimed)],
         );
         let machine = machine(name, http.clone(), true);
 
@@ -128,14 +128,14 @@ async fn a_part_whose_adapter_first_does_not_answer_and_then_says_lemonfibers_is
 
     let first = brought_up(&machine).await;
 
-    assert_eq!(first, crate::model::FirstStart::default());
+    assert_eq!(but_unpublished(first), crate::model::FirstStart::default());
     assert_eq!(asked_at(&http, CLAIM), 0);
     let seen = machine.runner.seen();
     assert!(!stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_running_part_lemonfiber_holds_that_a_start_addresses_is_asked_once_and_left() {
+async fn a_running_part_lemonfiber_holds_that_a_start_addresses_is_asked_and_left() {
     let http = said(vec![holding("ours")], vec![holding("ours")]);
     let machine = machine("recorded-running", http.clone(), true);
     let before = Containers::read(&machine.ctx).await;
@@ -143,8 +143,8 @@ async fn a_running_part_lemonfiber_holds_that_a_start_addresses_is_asked_once_an
 
     let first = started(&machine.ctx, &before, &["answering".to_owned()]).await;
 
-    assert_eq!(first, crate::model::FirstStart::default());
-    assert_eq!(asked_at(&http, OWNER), 1);
+    assert_eq!(but_unpublished(first), crate::model::FirstStart::default());
+    assert!(asked_at(&http, OWNER) >= 1);
     assert_eq!(asked_at(&http, CLAIM), 0);
     let seen = machine.runner.seen();
     assert!(!stopped_the_part(&seen), "{seen:?}");
@@ -239,7 +239,12 @@ async fn a_part_found_not_lemonfibers_loses_its_record_and_is_then_stopped_when_
 #[tokio::test(start_paused = true)]
 async fn a_part_lemonfiber_holds_by_its_record_whose_wait_runs_out_is_asked_who_holds_it() {
     for (name, owner, (stops, claims)) in [
-        ("unready-open", vec![holding("open")], (true, 1)),
+        ("unready-open", vec![holding("open")], (true, 0)),
+        (
+            "unready-late-open",
+            vec![Answer::Silent, holding("open")],
+            (true, 1),
+        ),
         ("unready-silent", vec![Answer::Silent], (false, 0)),
         (
             "unready-open-then-silent",

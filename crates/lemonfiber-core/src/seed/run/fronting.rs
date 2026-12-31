@@ -38,7 +38,7 @@ pub(super) async fn seed_routes(
 ) -> Option<Wiring> {
     let (proxy, itself) = asked(ctx, fillers).await?;
     let domain = crate::settings::household_domain(ctx);
-    let unopened = super::owning::unopened(fillers, (services, installed), baseline);
+    let unopened = super::owning::kept_closed(ctx, fillers, (services, installed), baseline);
     let routes = crate::plugin::stack_routes(services, installed, &domain)
         .into_iter()
         .chain(crate::plugin::household_routes(installed, &domain))

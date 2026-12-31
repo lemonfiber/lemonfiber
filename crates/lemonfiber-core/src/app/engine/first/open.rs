@@ -25,7 +25,7 @@ pub(crate) async fn uncoded_judged(ctx: &Ctx) -> Vec<Wiring> {
     if ctx.dry_run || running.is_empty() {
         return Vec::new();
     }
-    let (first, _) = Box::pin(judged(ctx, &now, &running)).await;
+    let (first, _) = Box::pin(judged(ctx, &now, (&running, &[]))).await;
     let unstopped = first.unstopped;
     let unclaimed = first.unclaimed.into_iter().map(|one| {
         let left = unstopped.iter().find(|left| left.service == one.service);

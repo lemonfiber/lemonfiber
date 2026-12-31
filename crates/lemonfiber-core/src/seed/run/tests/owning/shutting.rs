@@ -17,11 +17,13 @@ use crate::app::engine::Containers;
 use crate::model::{FirstStart, Ownerless};
 use crate::ports::http::{Request, Response, Unreachable};
 use crate::ports::service::{Routing, Tls};
+use crate::seed::run::owning::unwritten::Unwritten;
 use crate::seed::run::owning::{
     settled, shut, unopened_now, unowned_here, unrestoring, Asking, FIELD,
 };
 
 mod theirs;
+mod unwritten;
 
 /// The part the household reaches at `asks`.
 const PART: &str = "asker";
@@ -402,7 +404,7 @@ async fn a_part_that_lost_its_owner_has_no_port_and_no_name_until_it_has_one_aga
     let machine = Machine::asking("turned").await;
     make(&machine.answering.owned, false);
 
-    let closed = shut(&machine.ctx, &|_| false).await;
+    let (closed, _) = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
     assert!(
@@ -600,9 +602,10 @@ async fn a_part_whose_loss_cannot_be_written_down_is_said_to_be_open() {
         |mode| std::fs::set_permissions(&beside, std::fs::Permissions::from_mode(mode)).is_ok();
     assert!(allow(0o500));
 
-    let said = shut(&machine.ctx, &|_| false).await;
+    let (_, open) = shut(&machine.ctx, &|_| false).await;
 
     assert!(allow(0o700));
+    let said: Vec<Wiring> = open.iter().map(Unwritten::said).collect();
     assert!(
         matches!(turned(&said, "closed to").as_slice(), [State::Failed { detail }]
             if detail.contains("could not be written down")),
@@ -622,7 +625,7 @@ async fn a_part_the_household_does_not_reach_is_named_where_nobody_owns_it() {
     });
 
     assert_eq!(machine.stands().await, Some(Ownerless::Lost));
-    assert!(shut(&machine.ctx, &|_| false).await.is_empty());
+    assert!(shut(&machine.ctx, &|_| false).await.0.is_empty());
 }
 
 /// **A part claimed over `owner.claim` is still asked by this machine while it is closed**, at the
@@ -632,7 +635,7 @@ async fn a_closed_part_that_is_claimed_answers_this_machine_alone() {
     let machine = Machine::open("asked-here", ("owner.claim", "owner.claim@1")).await;
     make(&machine.answering.owned, false);
 
-    let closed = shut(&machine.ctx, &|_| false).await;
+    let (closed, _) = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{closed:?}");
     assert!(machine.answers_here());
@@ -724,7 +727,7 @@ async fn a_part_reached_by_its_name_alone_is_closed_by_its_name() {
     machine.up().await;
     make(&machine.answering.owned, false);
 
-    let said = shut(&machine.ctx, &|_| false).await;
+    let (said, _) = shut(&machine.ctx, &|_| false).await;
 
     assert_eq!(machine.reached(), (false, false), "{said:?}");
     assert_eq!(turned(&said, "closed to"), [&State::Wired]);

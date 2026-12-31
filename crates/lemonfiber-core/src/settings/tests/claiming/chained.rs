@@ -8,7 +8,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{asked_at, claiming, stopped_the_part, ADAPTER, CLAIM, OWNER, READY};
+use super::{asked_at, but_unpublished, claiming, stopped_the_part, ADAPTER, CLAIM, OWNER, READY};
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::ports::docker::{Health, Lifecycle};
@@ -41,7 +41,7 @@ async fn a_part_a_start_found_lemonfibers_is_left_running_by_a_later_start_that_
 
     let first = started(&machine.ctx, &before, &[]).await;
 
-    assert_eq!(first, crate::model::FirstStart::default());
+    assert_eq!(but_unpublished(first), crate::model::FirstStart::default());
     assert_eq!(recorded().as_deref(), Some("ours"));
 
     let rebooted = started(&machine.ctx, &before, &[]).await;

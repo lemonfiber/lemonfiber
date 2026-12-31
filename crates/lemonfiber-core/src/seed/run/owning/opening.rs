@@ -11,7 +11,8 @@ use lemonfiber_manifest::{Bind, Manifest, Service};
 
 use super::reached::Seen;
 use super::standing::nobodys;
-use super::{coded_unless, open, ours, record_not_ours, record_ours, Ctx};
+use super::unwritten::Unwritten;
+use super::{coded_unless, open, ours, record_elsewhere, record_not_ours, record_ours, Ctx};
 use crate::baseline::Baseline;
 use crate::plugin::{Installed, Reached};
 use crate::seed::run::Watched;
@@ -77,6 +78,22 @@ pub(crate) fn unopened(
             open(baseline, part, at)
         }))
         .collect()
+}
+
+/// [`unopened`] among `fillers`, and among every service held back too: a part whose adapter waits
+/// is as closed as one whose adapter is asked.
+pub(crate) fn kept_closed(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    stack: (&[Service], &[Installed]),
+    baseline: &Baseline,
+) -> BTreeSet<String> {
+    let mut closed = unopened(fillers, stack, baseline);
+    if let Some(all) = every(ctx) {
+        let stack = (all.services.as_slice(), all.installed.as_slice());
+        closed.extend(unopened(&all.addressed, stack, baseline));
+    }
+    closed
 }
 
 /// Each of the stack's own `services` the household reaches that belongs to whoever comes to it
@@ -222,6 +239,7 @@ async fn recorded_lost(
     }) {
         if open(baseline, &part.id, speaker.installed_at) && nobodys(ctx, speaker).await {
             record_not_ours(baseline, &part.id, ctx.stamp());
+            record_elsewhere(baseline, &part.id, false, ctx.stamp());
             lost.push(part.id.clone());
         }
     }
@@ -230,7 +248,7 @@ async fn recorded_lost(
 
 /// Whether the record was changed, each part [`recorded_lost`] finds among those `judged` written
 /// down as not held; and, where that could not be written down, each such part, still open.
-async fn disowned(ctx: &Ctx, judged: Judging<'_>) -> (bool, Vec<Wiring>) {
+async fn disowned(ctx: &Ctx, judged: Judging<'_>) -> (bool, Vec<Unwritten>) {
     let Some(all) = every(ctx) else {
         return (false, Vec::new());
     };
@@ -247,46 +265,65 @@ async fn disowned(ctx: &Ctx, judged: Judging<'_>) -> (bool, Vec<Wiring>) {
     let Err(why) = super::super::written_baseline(ctx, &baseline) else {
         return (true, Vec::new());
     };
-    let open = lost.iter().map(|id| {
-        let name = fillers.service(id).map_or(id.as_str(), |one| &one.name);
-        let detail = format!("that nobody owns it could not be written down: {why}");
-        Wiring::settled(turning(name, true), State::Failed { detail })
+    let open = lost.into_iter().map(|part| Unwritten {
+        name: fillers
+            .service(&part)
+            .map_or_else(|| part.clone(), |one| one.name.clone()),
+        why: why.to_string(),
+        part,
     });
     (false, open.collect())
 }
 
 /// Close to the household each part nobody owns any more, before anything else is asked of it,
-/// and take from it each way it still has to one that was closed before; how that came out. A
+/// and take from it each way it still has to one that was closed before; how that came out, and
+/// each that is open still, since that nobody owns it could not be written down. A
 /// way to one closed before that is not taken yet is left to [`settled`], which says it. A part
 /// that is `spared` is asked nothing, as one the command running this installed itself.
-pub(crate) async fn shut(ctx: &Ctx, spared: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Wiring> {
+pub(crate) async fn shut(
+    ctx: &Ctx,
+    spared: &(dyn Fn(&str) -> bool + Sync),
+) -> (Vec<Wiring>, Vec<Unwritten>) {
     if ctx.dry_run {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let before = unopened_now(ctx);
-    let (changed, mut unkept) = disowned(ctx, &|part, _| !spared(part)).await;
+    let (changed, unwritten) = disowned(ctx, &|part, _| !spared(part)).await;
     let mut said = Box::pin(turned(ctx, &before, false)).await;
     if !changed {
         said.retain(|one| one.state == State::Wired);
     }
-    said.append(&mut unkept);
-    said
+    (said, unwritten)
 }
 
-/// [`shut`] for each of `among` alone, once it answers; and each part closed then, where one of
-/// them was, which [`followed`] opens again once it is held.
-pub(crate) async fn shut_among(
-    ctx: &Ctx,
-    among: &[String],
-) -> (Vec<Wiring>, Option<BTreeSet<String>>) {
+/// What [`shut_among`] came to.
+#[derive(Default)]
+pub(crate) struct Among {
+    /// How closing each came out.
+    pub(crate) said: Vec<Wiring>,
+    /// Each part closed then, where one of them was, which [`followed`] opens again once it is
+    /// held.
+    pub(crate) unopened: Option<BTreeSet<String>>,
+    /// Each that is open still, since that nobody owns it could not be written down.
+    pub(crate) unwritten: Vec<Unwritten>,
+}
+
+/// [`shut`] for each of `among` alone, once it answers.
+pub(crate) async fn shut_among(ctx: &Ctx, among: &[String]) -> Among {
     let before = unopened_now(ctx);
     let judged = |part: &str, speaker: &str| among.iter().any(|one| one == part || one == speaker);
-    let (changed, unkept) = disowned(ctx, &judged).await;
+    let (changed, unwritten) = disowned(ctx, &judged).await;
     if !changed {
-        return (unkept, None);
+        return Among {
+            unwritten,
+            ..Among::default()
+        };
     }
-    let said = Box::pin(turned(ctx, &before, false)).await;
-    (said, Some(unopened_now(ctx)))
+    Among {
+        said: Box::pin(turned(ctx, &before, false)).await,
+        unopened: Some(unopened_now(ctx)),
+        unwritten,
+    }
 }
 
 /// Each part lemonfiber holds now recorded so, and each brought to how it stands recorded, as
@@ -423,7 +460,7 @@ pub(crate) fn came_to(
 }
 
 /// What the report calls a part opened to the household, or closed to it.
-fn turning(name: &str, closed: bool) -> String {
+pub(super) fn turning(name: &str, closed: bool) -> String {
     if closed {
         format!("{name} closed to the household")
     } else {

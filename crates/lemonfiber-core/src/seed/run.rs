@@ -131,7 +131,9 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
     let mut closed = crate::app::plugins::beginning::begun(ctx).await?;
     closed.extend(crate::app::plugins::cut_off::moving::told(ctx));
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
-    closed.extend(Box::pin(owning::shut(ctx, &|_| false)).await);
+    let (shut, open) = Box::pin(owning::shut(ctx, &|_| false)).await;
+    closed.extend(shut);
+    closed.extend(owning::unwritten::stopped(ctx, &open).await?);
     closed.extend(Box::pin(crate::app::engine::first::uncoded_judged(ctx)).await);
     let unentered = crate::app::plugins::uncoded::asked(ctx, &|_| true).await;
     closed.extend(unentered.into_iter().map(|one| {
@@ -144,6 +146,7 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
     let mut wirings = std::mem::take(&mut report.wirings);
     wirings.extend(crate::app::plugins::claimed::seeded(ctx).await);
     wirings.extend(listening::left(ctx, served).await);
+    wirings.retain(|one| !open.iter().any(|part| part.outdates(one)));
     let opened = Box::pin(owning::followed(ctx, &before)).await;
     wirings.extend(owning::joined(closed, opened));
     wirings.extend(Box::pin(owning::unsure(ctx)).await);
@@ -327,7 +330,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     };
     wirings
         .extend(fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, stands).await);
-    let unopened = owning::unopened(&fillers, (&manifest.services, &installed), stands);
+    let unopened = owning::kept_closed(ctx, &fillers, (&manifest.services, &installed), stands);
     wirings
         .extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers, &unopened).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
