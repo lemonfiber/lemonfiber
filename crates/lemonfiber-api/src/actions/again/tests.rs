@@ -170,7 +170,8 @@ fn what_an_attempt_asked_for_differs_by_a_secret_it_carried() {
         .zip(&with(&right))
         .all(|(wrong, right)| wrong != right);
     assert!(differs, "a corrected secret is another request");
-    assert!(with(&wrong) == with(&wrong), "the same one is the same");
+    let repeats = with(&wrong) == with(&wrong);
+    assert!(repeats, "the same one is the same request");
 }
 
 #[tokio::test]

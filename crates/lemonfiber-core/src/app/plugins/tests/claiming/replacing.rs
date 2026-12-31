@@ -32,6 +32,11 @@ async fn installed(name: &str, manifest: &str, starting: Option<&str>) -> Ctx {
     ctx
 }
 
+/// Whether `one` is `other`, so that an assertion of it prints neither.
+fn same<T: PartialEq>(one: &T, other: &T) -> bool {
+    one == other
+}
+
 /// The password the store holds.
 fn held(ctx: &Ctx) -> Option<String> {
     crate::settings::secrets_at(ctx)
@@ -79,8 +84,8 @@ async fn a_password_only_the_service_holds_is_not_replaced_and_the_adapter_keeps
     let rotated = rotating(&ctx).await;
 
     assert!(stopped(rotated.as_ref()), "{rotated:?}");
-    assert!(held(&ctx) == before);
-    assert!(upstream(&ctx) == handed);
+    assert!(same(&held(&ctx), &before));
+    assert!(same(&upstream(&ctx), &handed));
     assert_eq!(journalled(&ctx).len(), changes);
 }
 
@@ -107,8 +112,8 @@ async fn a_password_only_the_adapter_reads_is_not_set_on_the_service_and_not_rep
     let rotated = rotating(&ctx).await;
 
     assert!(stopped(rotated.as_ref()), "{rotated:?}");
-    assert!(held(&ctx) == before);
-    assert!(upstream(&ctx) == handed);
+    assert!(same(&held(&ctx), &before));
+    assert!(same(&upstream(&ctx), &handed));
 }
 
 #[tokio::test]
@@ -128,7 +133,7 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
         )),
         "{rotated:?}"
     );
-    assert!(held(&ctx) == before);
+    assert!(same(&held(&ctx), &before));
 }
 
 #[tokio::test]
@@ -146,7 +151,7 @@ async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
             .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
         "{rotated:?}"
     );
-    assert!(Some(&after) != before.as_ref());
+    assert!(!same(&Some(&after), &before.as_ref()));
     assert!(upstream(&ctx).contains(&after));
 }
 
@@ -168,7 +173,7 @@ async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced()
             .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
         "{rotated:?}"
     );
-    assert!(held(&ctx) != before);
+    assert!(!same(&held(&ctx), &before));
 }
 
 /// Another password held in place of the one Komga was claimed with, journalled as a run of
@@ -219,12 +224,12 @@ async fn a_password_an_earlier_release_replaced_comes_back_by_undoing_that_run()
     let (before, handed) = (held(&ctx), upstream(&ctx));
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let run = replaced_before(&ctx, &lemonfiber_fixtures::passwords::a_password());
-    assert!(held(&ctx) != before);
-    assert!(upstream(&ctx) != handed);
+    assert!(!same(&held(&ctx), &before));
+    assert!(!same(&upstream(&ctx), &handed));
 
     let undone = undo(&ctx, Some(run), &Agreed::Unasked).await;
 
     assert!(undone.is_ok(), "{undone:?}");
-    assert!(held(&ctx) == before);
-    assert!(upstream(&ctx) == handed);
+    assert!(same(&held(&ctx), &before));
+    assert!(same(&upstream(&ctx), &handed));
 }
