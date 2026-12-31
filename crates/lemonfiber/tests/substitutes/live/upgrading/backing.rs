@@ -26,8 +26,11 @@ const RULING: &str = "rosa";
 /// The setting the password of lemonfiber's own account on the media server is held under.
 const OWN: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
 
-/// The variable naming a checkout of the media server's plugin whose adapter takes the role.
+/// The variable naming the next build, whose pin of the media server's plugin takes the role.
 const NEWER: &str = "ROLE_NEWER";
+
+/// The variable naming a checkout of that plugin at that pin.
+const TREE: &str = "ROLE_TREE";
 
 /// The password the member chooses, on a server made for this run.
 const CHOSEN: &str = "chosen-by-the-arm";
@@ -217,8 +220,8 @@ fn asked_first(core: &Core) {
 /// start takes the role, starts what was held back, asks what the update left owed and lets them in
 /// as a member.
 fn role_ended(core: &Core, behind: &Behind) {
-    let Some(newer) = std::env::var(NEWER).ok() else {
-        unreachable!("{NEWER} names no checkout");
+    let Some((newer, tree)) = std::env::var(NEWER).ok().zip(std::env::var(TREE).ok()) else {
+        unreachable!("{NEWER} names no build, or {TREE} no checkout");
     };
     let revealed = core.run(&["credentials", "--reveal", OWN, "--confirm"], "");
     let own = strings_under(&revealed.said, "value");
@@ -261,7 +264,8 @@ fn role_ended(core: &Core, behind: &Behind) {
     };
     shut("after the restore");
 
-    let update = core.approved(&["plugin", "update", SERVER, &newer]);
+    let core = &core.followed_by(Path::new(&newer));
+    let update = core.approved(&["plugin", "update", SERVER, &tree]);
     println!("{}", update.printed);
     step(&update, "the update of the plugin");
     behind.is_shut();

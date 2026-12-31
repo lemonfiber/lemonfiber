@@ -106,7 +106,7 @@ jobs:
     needs: clippy
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       RELEASED: v0.19.2
       BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
@@ -136,6 +136,17 @@ jobs:
           ref: 461a8afb05c9123356ddbe455b8e8da2f891c912
           path: newer-jellyfin
           persist-credentials: false
-      - run: echo "ROLE_NEWER=${GITHUB_WORKSPACE}/newer-jellyfin" >> "$GITHUB_ENV"
+      - name: The next build, whose pin names a newer media server plugin
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+          next="${RUNNER_TEMP}/next"
+          cp -r "${GITHUB_WORKSPACE}" "$next"
+          python3 .github/probe-repin.py "$next/assets/plugins" jellyfin newer-jellyfin \
+            461a8afb05c9123356ddbe455b8e8da2f891c912
+          (cd "$next" && cargo build -p lemonfiber)
+          echo "ROLE_NEWER=$next/target/debug/lemonfiber" >> "$GITHUB_ENV"
+          echo "ROLE_TREE=${GITHUB_WORKSPACE}/newer-jellyfin" >> "$GITHUB_ENV"
+          df -h /
       - name: The upgrade
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
