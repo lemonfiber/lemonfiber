@@ -104,8 +104,7 @@ async fn nothing_is_offered_where_no_number_helps_or_it_is_not_known() {
     let (unable, offered) = of("unable", &[account("1", Some(Locks::Unable))]).await;
     assert!(
         matches!(unable.as_slice(), [(check, "warn", words)] if check == CHECK
-            && words.contains("LOCKOUT-7") && words.contains("somebody-1")),
-        "{unable:?}"
+            && words.contains("LOCKOUT-7") && words.contains("somebody-1"))
     );
     assert_eq!(offered, 0);
 
@@ -116,8 +115,7 @@ async fn nothing_is_offered_where_no_number_helps_or_it_is_not_known() {
     let (untold, offered) = of("untold", &some).await;
     assert!(
         matches!(untold.as_slice(), [(check, "unknown", words)] if check == CHECK
-            && words.contains("somebody-1") && !words.contains("somebody-2")),
-        "{untold:?}"
+            && words.contains("somebody-1") && !words.contains("somebody-2"))
     );
     assert_eq!(offered, 0);
 }
@@ -156,7 +154,7 @@ async fn an_update_is_named_only_where_one_brings_another_version() {
                 if words.contains("lemonfiber update stack") == updates
                     && words.contains("brings no other version") != updates
                     && words.contains("from 10.0.1 to ") == updates),
-            "{tag}: {said:?}"
+            "{tag}"
         );
     }
 }
@@ -226,7 +224,7 @@ async fn an_account_is_locked_after_five_and_read_back() {
         let (attempt, _) = mended(tag, after, taking).await;
         assert!(
             matches!(&attempt, Attempt::Stopped { leaving } if leaving.contains("somebody-1")),
-            "{tag}: {attempt:?}"
+            "{tag}"
         );
     }
 }
@@ -256,7 +254,7 @@ async fn a_number_never_put_back_is_reported_and_one_written_meanwhile_stays() {
         };
         let attempt = check.mend(repair).await;
 
-        assert_eq!(attempt == Attempt::carried(), carried, "{tag}: {attempt:?}");
+        assert_eq!(attempt == Attempt::carried(), carried, "{tag}");
         assert!(media::asked(&http.requests(), "lock_after").is_empty());
     }
 }
@@ -307,10 +305,7 @@ async fn what_is_agreed_to_says_whether_a_locked_account_is_let_in_again() {
             .into_iter()
             .flat_map(|repair| repair.effects)
             .collect();
-        assert!(
-            effects.iter().any(|effect| effect.contains(says)),
-            "{tag}: {effects:?}"
-        );
+        assert!(effects.iter().any(|effect| effect.contains(says)), "{tag}");
     }
 }
 
@@ -410,10 +405,7 @@ async fn an_invitation_made_since_the_look_stops_the_repair() {
 
         let attempt = check.mend(repair).await;
 
-        assert!(
-            matches!(attempt, Attempt::Stopped { .. }),
-            "{tag}: {attempt:?}"
-        );
+        assert!(matches!(attempt, Attempt::Stopped { .. }), "{tag}");
         assert!(
             media::asked(&http.requests(), "lock_after").is_empty(),
             "{tag}"
@@ -448,7 +440,7 @@ async fn an_account_whose_invitation_was_just_over_is_left_to_the_decline_servic
         let words = said(&check(&ctx).run().await);
         let left_out = matches!(words.as_slice(), [(_, "pass", words)]
             if words.contains("on purpose: somebody-1"));
-        assert_eq!(left_out, repairs == 0, "{tag}: {words:?}");
+        assert_eq!(left_out, repairs == 0, "{tag}");
 
         let tag = format!("{tag}-chosen");
         let (ctx, _) = machine(&tag, vec![media::answered(&accounts)], media::taken());
