@@ -24,7 +24,7 @@ use crate::autostart::run::halted;
 use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::stack::compose::Action;
