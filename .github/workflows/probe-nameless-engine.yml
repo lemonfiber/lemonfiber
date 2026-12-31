@@ -10,102 +10,29 @@ permissions:
 jobs:
   engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - name: What the engine says of a volume without a name, and hands over of one
+      - name: A service left out of a start
         run: |
-          set -uo pipefail
-          api() { curl -sS --unix-socket /var/run/docker.sock "$@"; }
-          v=http://localhost/v1.44
-          docker version --format '{{.Server.Version}}'
-          mkdir -p w && cd w
-          printf 'FROM alpine:3.20\nRUN mkdir -p /lib-a /lib-b && chown 1234:2345 /lib-a\nVOLUME /lib-a\nVOLUME /lib-b\nCMD ["sleep","600"]\n' > Dockerfile
-          docker build -q -t probe-declares . >/dev/null
-          docker run -d --name one --label com.docker.compose.project=p --label com.docker.compose.service=s probe-declares
-          docker exec one sh -c 'mkdir -p "/lib-a/Author/Title (1)"; echo book > "/lib-a/Author/Title (1)/a.epub"; chown -R 1234:2345 /lib-a; chmod 640 "/lib-a/Author/Title (1)/a.epub"; ln "/lib-a/Author/Title (1)/a.epub" /lib-a/second; ln -s /etc/passwd /lib-a/out; dd if=/dev/zero of=/lib-a/big bs=1M count=1500 2>/dev/null; ls -lanR /lib-a'
-          echo "== the list"; api "$v/containers/json?all=1" | jq -c '.[]|.Mounts'
-          echo "== the inspection"; api "$v/containers/one/json" | jq -c '.Mounts'
-          vol=$(docker inspect one --format '{{range .Mounts}}{{if eq .Destination "/lib-a"}}{{.Name}}{{end}}{{end}}')
-          echo "== the volume"; api "$v/volumes/$vol" | jq -c '{Name,Labels,Driver,CreatedAt,Options}'
-          echo "== compose"; printf 'services:\n  c:\n    image: probe-declares\n' > compose.yml; docker compose -p q up -d 2>&1 | tail -2
-          docker inspect q-c-1 --format '{{range .Mounts}}{{.Name}} {{.Destination}}{{println}}{{end}}'
-          for x in $(docker inspect q-c-1 --format '{{range .Mounts}}{{.Name}} {{end}}'); do docker volume inspect $x --format '{{json .Labels}}'; done
-          before=$(docker volume ls -q | sort); docker compose -p q rm -sf 2>&1 | tail -1; docker volume ls -q | sort | diff <(echo "$before") - && echo "rm leaves every volume"
-          docker compose -p q up -d 2>&1 | tail -1; before=$(docker volume ls -q | sort); docker compose -p q down 2>&1 | tail -1; docker volume ls -q | sort | diff <(echo "$before") - && echo "down leaves every volume"
-          echo "== size by df"; api "$v/system/df?type=volume" | jq -c --arg v "$vol" '.Volumes[]|select(.Name==$v)|.UsageData'
-          echo "== through a container never started"; docker stop -t1 one
-          head -c 1024 /dev/zero | docker import - probe/nothing:latest
-          mkdir -p into; id=$(api -X POST -H 'Content-Type: application/json' "$v/containers/create?name=reach" -d "{\"Image\":\"probe/nothing\",\"Cmd\":[\"never\"],\"NetworkDisabled\":true,\"HostConfig\":{\"NetworkMode\":\"none\",\"CapDrop\":[\"ALL\"],\"ReadonlyRootfs\":true,\"Mounts\":[{\"Type\":\"volume\",\"Source\":\"$vol\",\"Target\":\"/trees/0\",\"ReadOnly\":true}]}}" | tee /dev/stderr | jq -r .Id)
-          time api "$v/containers/$id/archive?path=/trees" -o out.tar; ls -l out.tar; tar --numeric-owner -tvf out.tar
-          echo "== one name asked for"; api -I "$v/containers/$id/archive?path=/trees/0/second" | grep -iE 'HTTP|stat'; api -I "$v/containers/$id/archive?path=/trees/0/none" | head -1
-          docker rm -f reach; docker volume inspect "$vol" >/dev/null && echo "the volume stays"
-          echo "== unpacked into a directory of the runner's"; id=$(api -X POST -H 'Content-Type: application/json' "$v/containers/create" -d "{\"Image\":\"probe/nothing\",\"Cmd\":[\"never\"],\"HostConfig\":{\"NetworkMode\":\"none\",\"Mounts\":[{\"Type\":\"bind\",\"Source\":\"$PWD/into\",\"Target\":\"/trees/0\"}]}}" | jq -r .Id)
-          api -X PUT -H 'Content-Type: application/x-tar' "$v/containers/$id/archive?path=/&copyUIDGID=true" -T out.tar -w '%{http_code}\n'; docker rm -f "$id"
-          sudo ls -lanR into; mv into settled && sudo ls settled && echo "renamed by the runner"
-          echo "== a container of an image that declares volumes, made and removed"; b=$(docker volume ls -q | wc -l); c=$(docker create probe-declares); docker rm -f $c; echo "$b before, $(docker volume ls -q | wc -l) after"
-          echo "== nobody's"; docker volume ls -f dangling=true --format '{{.Name}} {{.Labels}}'
-      - name: What Compose does with a volume without a name when it creates a container again
-        if: "!cancelled()"
-        run: |
-          set -uo pipefail
-          docker compose version
-          mkdir -p r && cd r
-          vols() { docker inspect "$1" --format '{{range .Mounts}}{{.Type}} {{.Name}}{{.Source}} {{.Destination}}{{println}}{{end}}'; }
-          project() { printf 'services:\n  host:\n    image: probe-declares\n    labels: {v: "%s"}\n  c:\n    image: probe-declares\n    labels: {v: "%s"}\n    network_mode: "service:host"\n    volumes: [%s]\n' "$1" "$1" "$2" > compose.yml; }
-          project 1 ''; docker compose -p r up --detach 2>&1 | tail -3
-          docker exec r-c-1 sh -c 'echo book > /lib-a/a.epub'; echo "== before"; vols r-c-1
-          project 2 ''; echo "== created again, both named"; docker compose -p r up --no-start --no-deps --force-recreate -- host c; echo "code $?"
-          docker ps -a --format '{{.Names}} {{.Status}}'; vols r-c-1
-          docker compose -p r up --detach --no-recreate -- host c 2>&1 | tail -3; docker exec r-c-1 cat /lib-a/a.epub; docker inspect r-c-1 --format '{{index .Config.Labels "v"}}'
-          echo "== created again with a directory in the place of one"; mkdir -p lib; project 3 '"./lib:/lib-a"'; docker compose -p r up --no-start --no-deps --force-recreate -- host c; echo "code $?"; vols r-c-1
-          echo "== the host removed, what is inside it created again alone"; docker compose -p r rm --stop --force host; docker compose -p r up --no-start --no-deps --force-recreate -- c; echo "code $?"
-          docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
-          echo "== left out of a start"
-          printf 'services:\n  a:\n    image: probe-declares\n  b:\n    image: probe-declares\n    depends_on: [a]\n' > compose.yml
-          docker compose -p r up --detach --scale=a=0 --no-recreate -- a b; echo "code $?"; docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
-          docker compose -p r up --detach --scale=a=0 --no-recreate; echo "code $?"; docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
-      - name: Another image, by the Compose of the runner
-        if: "!cancelled()"
-        run: |
-          set -uo pipefail
-          mkdir -p im && cd im
-          compose() { docker compose "$@"; }
-          compose version
-          for tag in one two three; do
-            volume='VOLUME /lib-a'; if [ "$tag" = three ]; then volume='LABEL without=it'; fi
-            printf 'FROM alpine:3.20\nLABEL is=%s\n%s\nCMD ["sleep","600"]\n' "$tag" "$volume" > Dockerfile
-            docker build -q -t "probe-image:$tag" . >/dev/null
-          done
-          vols() { docker inspect i-c-1 --format '{{.Image}} {{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}} {{end}}'; }
-          project() { printf 'services:\n  c:\n    image: probe-image:%s\n    labels: {v: "%s"}\n' "$1" "$1" > compose.yml; }
-          project one; compose -p i up --detach 2>&1 | tail -1; docker exec i-c-1 sh -c 'echo book > /lib-a/a.epub'; echo "== first"; vols
-          for tag in two three; do
-            project "$tag"; echo "== the image $tag"
-            compose -p i up --no-start --no-deps --force-recreate -- c; echo "code $?"; vols
-            compose -p i up --detach --no-recreate -- c 2>&1 | tail -1; docker exec i-c-1 sh -c 'cat /lib-a/a.epub'; echo "read $?"
-          done
-          compose -p i down 2>&1 | tail -1
-      - name: Another image, by the oldest Compose accepted
-        if: "!cancelled()"
-        run: |
-          set -uo pipefail
-          mkdir -p im && cd im
+          set +e -uo pipefail
+          mkdir -p s && cd s
           curl --fail --silent --show-error --location --proto '=https' -o oldest https://github.com/docker/compose/releases/download/v2.20.0/docker-compose-linux-x86_64
-          echo "b49e358d11c198fa228fb7eca2a177affd8e1e33e06d29940668668482f797cd  oldest" | sha256sum --check --strict
+          echo "b49e358d11c198fa228fb7eca2a177affd8e1e33e06d29940668668482f797cd  oldest" | sha256sum --check --strict || exit 1
           chmod +x oldest
-          compose() { ./oldest "$@"; }
-          compose version
-          for tag in one two three; do
-            volume='VOLUME /lib-a'; if [ "$tag" = three ]; then volume='LABEL without=it'; fi
-            printf 'FROM alpine:3.20\nLABEL is=%s\n%s\nCMD ["sleep","600"]\n' "$tag" "$volume" > Dockerfile
-            docker build -q -t "probe-image:$tag" . >/dev/null
+          latest() { docker compose "$@"; }
+          oldest() { ./oldest "$@"; }
+          standing() { docker ps -a --filter label=com.docker.compose.project=s --format '{{.Names}} {{.Status}}' | sort; }
+          one='  %s:\n    image: alpine:3.20\n    command: [sleep, "600"]\n'
+          for compose in latest oldest; do
+            echo "######## $($compose version)"
+            for wants in none 'depends_on: [a]' 'depends_on: {a: {condition: service_started}}' 'depends_on: {a: {condition: service_started, required: false}}' 'network_mode: "service:a"'; do
+              { echo 'services:'; printf "$one" a; printf "$one" b; if [ "$wants" != none ]; then echo "    $wants"; fi; printf "$one" c; } > compose.yml
+              for named in '' '-- a b c'; do
+                echo "== b with $wants, up $named"
+                $compose -p s up --detach --scale=a=0 --no-recreate $named 2>&1 | grep -v -E 'Creating|Created|Starting|Pull'; echo "code ${PIPESTATUS[0]}"
+                standing
+                $compose -p s down --timeout 1 >/dev/null 2>&1
+              done
+            done
           done
-          vols() { docker inspect i-c-1 --format '{{.Image}} {{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}} {{end}}'; }
-          project() { printf 'services:\n  c:\n    image: probe-image:%s\n    labels: {v: "%s"}\n' "$1" "$1" > compose.yml; }
-          project one; compose -p i up --detach 2>&1 | tail -1; docker exec i-c-1 sh -c 'echo book > /lib-a/a.epub'; echo "== first"; vols
-          for tag in two three; do
-            project "$tag"; echo "== the image $tag"
-            compose -p i up --no-start --no-deps --force-recreate -- c; echo "code $?"; vols
-            compose -p i up --detach --no-recreate -- c 2>&1 | tail -1; docker exec i-c-1 sh -c 'cat /lib-a/a.epub'; echo "read $?"
-          done
-          compose -p i down 2>&1 | tail -1
+          exit 0
