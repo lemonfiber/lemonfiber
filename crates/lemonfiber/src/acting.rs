@@ -167,6 +167,9 @@ pub(crate) enum Wanted {
     /// Read what carrying this out would interrupt, and hand it back through
     /// [`Acting::came_to`].
     Weigh(Command),
+    /// Give the terminal back for a moment with nothing on it but these lines, until a key
+    /// is pressed.
+    Aside(Vec<String>),
     /// Record what the pane of words has just explained.
     Words,
     /// Gather afresh now rather than at the next tick.

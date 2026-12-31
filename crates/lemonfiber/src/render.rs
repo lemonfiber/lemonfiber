@@ -100,14 +100,29 @@ pub(crate) struct Lines {
     /// renderer that built them is the only one that knows, and every `print` call
     /// site would otherwise have to be told and could be told wrong.
     parsed: bool,
+    /// The codes among them, for a screen that has to draw one whole or not at all.
+    codes: Vec<Coded>,
+}
+
+/// Something given out among the lines as a code for a camera: a link, most often.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Coded {
+    /// What the code holds.
+    pub(crate) text: String,
+    /// What is said over the code, where anything is.
+    pub(crate) label: Option<String>,
+    /// The code as it is drawn, or nothing where the text is too long for one.
+    pub(crate) drawn: Vec<String>,
+    /// The first of the lines it is drawn on.
+    pub(crate) at: usize,
 }
 
 impl Lines {
     /// Lines for something that will parse them, which go out exactly as produced.
     pub(crate) fn for_a_parser() -> Self {
         Self {
-            said: Vec::new(),
             parsed: true,
+            ..Self::default()
         }
     }
 
@@ -157,7 +172,30 @@ impl Lines {
 
     /// Everything another renderer built, appended.
     pub(crate) fn extend(&mut self, other: Self) {
+        let before = self.said.len();
+        self.codes.extend(other.codes.into_iter().map(|code| Coded {
+            at: code.at.saturating_add(before),
+            ..code
+        }));
         self.said.extend(other.said);
+    }
+
+    /// `text` as a code of these rows under `label`, drawn from the next line on.
+    fn coded(&mut self, label: Option<&str>, text: &str, drawn: Vec<String>) {
+        self.codes.push(Coded {
+            text: text.to_owned(),
+            label: label.map(str::to_owned),
+            drawn: drawn.clone(),
+            at: self.said.len(),
+        });
+        for row in drawn {
+            self.put(row);
+        }
+    }
+
+    /// The codes among the lines, in the order they are drawn.
+    pub(crate) fn codes(&self) -> &[Coded] {
+        &self.codes
     }
 
     /// The lines as one piece of text, for a test to read, for a diff to compare,

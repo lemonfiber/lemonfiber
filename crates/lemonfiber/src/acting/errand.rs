@@ -404,7 +404,7 @@ pub(super) fn weighed(
     errand: &'static Errand,
     given: Given,
     outcome: &Outcome,
-    would: Vec<String>,
+    would: impl Into<Reading>,
 ) -> Stage {
     let given = match errand.accepting(outcome) {
         Some((fills, said)) => given.accepted(fills, said),
@@ -417,7 +417,7 @@ pub(super) fn weighed(
     Stage::Agreeing {
         errand,
         given,
-        would: Some(Reading::of(would)),
+        would: Some(would.into()),
     }
 }
 

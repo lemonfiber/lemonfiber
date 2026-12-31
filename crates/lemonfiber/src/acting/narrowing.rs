@@ -33,7 +33,7 @@ use lemonfiber_core::app::Command;
 use super::chooser::{Chooser, Listed};
 use super::disturbing::{self, Widening};
 use super::question::Question;
-use super::reading::{complaint, lines_of, unexpected, Reading};
+use super::reading::{complaint, unexpected, Reading};
 use super::{Press, Stage, Wanted};
 
 /// One of the things a listing offered, and what asking about it comes to.
@@ -76,7 +76,7 @@ pub(super) fn asked(
         Ok(outcome) => answered(question, given, &outcome),
         // A question that could not be answered has reported nothing, so there is no
         // account for a widening to be offered under.
-        Err(problem) => said(question, None, complaint(&problem)),
+        Err(problem) => said(question, None, Reading::of(complaint(&problem))),
     }
 }
 
@@ -93,19 +93,19 @@ pub(super) fn followed(
         question,
         None,
         match answer {
-            Ok(outcome) => lines_of(&crate::render::shaped(&outcome)),
-            Err(problem) => complaint(&problem),
+            Ok(outcome) => Reading::from(&crate::render::shaped(&outcome)),
+            Err(problem) => Reading::of(complaint(&problem)),
         },
     )
 }
 
-/// Those lines, in a box titled by the question they answer, with whatever is
+/// That reading, in a box titled by the question they answer, with whatever is
 /// offered under them.
-fn said(question: &'static Question, widening: Option<Widening>, lines: Vec<String>) -> Stage {
+fn said(question: &'static Question, widening: Option<Widening>, reading: Reading) -> Stage {
     Stage::Answered {
         question,
         widening,
-        reading: Reading::of(lines),
+        reading,
     }
 }
 
@@ -143,7 +143,7 @@ fn read(question: &'static Question, given: &[String], outcome: &Outcome) -> Sta
     said(
         question,
         disturbing::under(question, given),
-        lines_of(&crate::render::shaped(outcome)),
+        Reading::from(&crate::render::shaped(outcome)),
     )
 }
 

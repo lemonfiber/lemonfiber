@@ -245,10 +245,13 @@ fn line(asks: &str, typed: &str, hint: &str, across: usize) -> Vec<Line<'static>
 /// that has stopped moving, because either end of a reading looks the same as a
 /// reading that was short.
 pub(super) fn read(reading: &Reading, rows: usize, across: usize) -> Vec<Line<'static>> {
-    // Two rows are kept back for the blank and the hint under the answer, which is
-    // what tells an operator the box moves at all.
-    let mut lines = through(reading, rows.saturating_sub(2), across);
+    // Rows are kept back for the blank and the hints under the answer, which are what
+    // tells an operator the box moves at all and how a link leaves it whole.
+    let hint = reading.hint();
+    let kept = 2 + usize::from(hint.is_some());
+    let mut lines = through(reading, rows.saturating_sub(kept), across);
     lines.push(Line::raw(""));
+    lines.extend(hint.map(|hint| dimmed(&hint, across)));
     lines.push(dimmed(MOVING, across));
     lines
 }

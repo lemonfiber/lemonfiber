@@ -197,6 +197,19 @@ async fn run(screen: &mut Screen, ctx: Ctx) -> (ExitCode, Option<Unfinished>, Af
                         break (ExitCode::SUCCESS, acting.staying_for(), After::Serve(asked))
                     }
                     Wanted::Nothing => {}
+                    Wanted::Aside(said) => {
+                        let shown = screen.aside(&said);
+                        if shown.is_ok() {
+                            let _ = typed.recv().await;
+                        }
+                        if let Err(err) = shown.and_then(|()| screen.again()) {
+                            break (
+                                complain(&drawing("dashboard", &err.to_string())),
+                                acting.staying_for(),
+                                After::Nothing,
+                            );
+                        }
+                    }
                     Wanted::Gather => {
                         refreshing.abort();
                         // Asked for by hand, so every panel is read afresh rather

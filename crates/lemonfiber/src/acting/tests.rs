@@ -278,6 +278,7 @@ mod door;
 mod errands;
 mod escaping;
 mod interrupting;
+mod links;
 mod quality_choice;
 mod questions;
 mod repairing;

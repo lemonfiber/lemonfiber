@@ -5,7 +5,7 @@
 //! panels, where it moves like any reading. The footer leaves it out: it is named
 //! where it is needed.
 
-use super::reading::{lines_of, moved, Reading};
+use super::reading::{moved, Reading};
 use super::{Press, Stage, Wanted};
 
 /// The key that opens the front door's code full size.
@@ -14,11 +14,16 @@ pub(crate) const KEY: char = 'o';
 /// The box with the front door's code in it, or nothing where there is no address to
 /// draw one from.
 pub(super) fn opened(address: Option<&str>) -> Option<Stage> {
-    address.map(|address| Stage::Door(Reading::of(lines_of(&crate::render::door::code(address)))))
+    address.map(|address| Stage::Door(Reading::from(&crate::render::door::code(address))))
 }
 
-/// A press over the code: up and down move it, and any other key puts it away.
+/// A press over the code: up and down move it, one shows the address alone, and any other key
+/// puts it away.
 pub(super) fn door(stage: &mut Stage, mut reading: Reading, press: &Press) -> Wanted {
+    if let Some(said) = reading.alone(press) {
+        *stage = Stage::Door(reading);
+        return Wanted::Aside(said);
+    }
     if moved(&mut reading, press) {
         *stage = Stage::Door(reading);
     }

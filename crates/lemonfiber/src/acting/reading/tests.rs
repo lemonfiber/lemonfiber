@@ -100,17 +100,37 @@ fn a_line_longer_than_the_box_goes_on_in_the_next_row() {
     }
 }
 
-/// A line the box ends in the middle of is not one that was read.
+/// One line can need more rows than the box has, and its end is reached like that of any
+/// other answer: the box moves by the rows it draws.
 #[test]
-fn a_line_that_does_not_fit_whole_is_counted_below() {
-    let reading = Reading::of(vec![
-        "one".to_owned(),
-        "two ".repeat(20),
-        "three".to_owned(),
-    ]);
+fn the_end_of_a_line_taller_than_the_box_is_reached() {
+    let words: Vec<String> = (0..60).map(|at| format!("word{at}")).collect();
+    let mut reading = Reading::of(vec![words.join(" ")]);
 
-    let (shown, above, below) = reading.window(3, 20);
+    let mut read = String::new();
+    let (_, _, mut below) = reading.window(3, 20);
+    while below > 0 {
+        reading.forward();
+        let (shown, _, left) = reading.window(3, 20);
+        read.push_str(&shown.join(" "));
+        assert!(left < below, "moving on shows more of it");
+        below = left;
+    }
 
-    assert_eq!(shown.len(), 3);
-    assert_eq!((above, below), (0, 2));
+    assert!(read.contains("word59"), "{read}");
+}
+
+/// A box made wider holds the same answer in fewer rows, and one that was at the end of it
+/// still shows something.
+#[test]
+fn a_box_that_grew_is_not_left_past_the_end() {
+    let mut reading = Reading::of(vec!["word ".repeat(40)]);
+    reading.window(3, 20);
+    for _ in 0..40 {
+        reading.forward();
+    }
+
+    let (shown, above, below) = reading.window(3, 400);
+
+    assert_eq!((shown.len(), above, below), (1, 0, 0));
 }
