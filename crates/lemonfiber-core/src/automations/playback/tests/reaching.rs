@@ -347,6 +347,7 @@ async fn deleting_the_history_says_how_many_plays_would_go_until_it_is_agreed_to
     let unconfirmed = Some(HistoryForgetting {
         state: Forgetting::Unconfirmed,
         plays: 1,
+        cleaned: 0,
         cleanup_from: None,
     });
     let asking = PlaybackStatsAction::Forget { confirm: false };
@@ -372,6 +373,7 @@ async fn deleting_the_history_takes_every_members_play_and_keeps_the_totals() {
         Some(HistoryForgetting {
             state: Forgetting::Done,
             plays: 1,
+            cleaned: 0,
             cleanup_from: None,
         })
     );
