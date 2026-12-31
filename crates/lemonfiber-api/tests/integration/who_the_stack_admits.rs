@@ -133,15 +133,17 @@ async fn a_stack_seeded_while_serving_admits_its_members_from_then_on() {
     assert_eq!(after.status, StatusCode::OK, "{}", after.body);
 }
 
+/// A lapse no run of this suite reaches: 2999-01-01, in seconds since the Unix epoch.
+const FAR_OFF: u64 = 32_472_144_000;
+
 /// Write down that the member's account was offered as an invitation running out at
 /// `lapses`, the way inviting them does.
-fn offered_until(ctx: &Ctx, lapses: &str) {
+fn offered_until(ctx: &Ctx, lapses: u64) {
     let Some(env) = ctx.settings.env_file.as_deref() else {
         unreachable!("a stack built here has an env file")
     };
-    let record = format!(
-        r#"{{"format":2,"offers":{{"a7f3":{{"offered":"2019-12-30T00:00:00Z","lapses":"{lapses}"}}}}}}"#
-    );
+    let record =
+        format!(r#"{{"format":2,"offers":{{"a7f3":{{"offered":1577664000,"lapses":{lapses}}}}}}}"#);
     let Ok(()) = fs::write(env.with_file_name("invitations.json"), record) else {
         unreachable!("a scratch directory can be written")
     };
@@ -181,7 +183,7 @@ async fn an_invitation_that_ran_out_is_refused_as_a_wrong_password_with_no_sweep
     let transport = recording(None);
     let ctx = a_stack("stack-lapsed", transport.clone());
     seeded(&ctx);
-    offered_until(&ctx, "2020-01-01T00:00:00Z");
+    offered_until(&ctx, 1_577_836_800);
     let (router, _) = door_over(&ctx);
 
     let answer = knocked(router, &hers()).await;
@@ -203,7 +205,7 @@ async fn an_invitation_that_ran_out_is_refused_as_a_wrong_password_with_no_sweep
 async fn a_one_time_code_opens_no_session_and_leaves_the_invitation_standing() {
     let ctx = a_stack("stack-code", recording(None));
     seeded(&ctx);
-    offered_until(&ctx, "2999-01-01T00:00:00Z");
+    offered_until(&ctx, FAR_OFF);
     let (router, _) = door_over(&ctx);
 
     let answer = knocked(router, &hers()).await;
@@ -226,7 +228,7 @@ async fn the_password_an_invitation_itself_set_is_nobodys_own() {
     ] {
         let ctx = a_stack(named, recording(Some(changed)));
         seeded(&ctx);
-        offered_until(&ctx, "2999-01-01T00:00:00Z");
+        offered_until(&ctx, FAR_OFF);
         let (router, _) = door_over(&ctx);
 
         let answer = knocked(router, &hers()).await;
@@ -242,7 +244,7 @@ async fn the_password_an_invitation_itself_set_is_nobodys_own() {
 async fn somebody_whose_password_was_changed_since_is_admitted_and_closes_the_offer() {
     let ctx = a_stack("stack-in-time", recording(Some(1_600_000_000)));
     seeded(&ctx);
-    offered_until(&ctx, "2999-01-01T00:00:00Z");
+    offered_until(&ctx, FAR_OFF);
     let (router, _) = door_over(&ctx);
 
     let answer = knocked(router, &hers()).await;

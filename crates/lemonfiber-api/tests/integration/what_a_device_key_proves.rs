@@ -99,7 +99,7 @@ fn built(
                 "fingerprint": "f".repeat(64),
                 "backing": "strongbox",
                 "app": app,
-                "registered": "2025-01-08T00:00:00Z",
+                "registered": 1_736_294_400,
                 "under": under,
             }],
         });

@@ -226,14 +226,14 @@ async fn nowhere_to_keep_one_is_refused() {
 async fn the_reading_names_only_the_device_keys_standing() {
     let at = served_from("companion-replacing-keys", 8443);
     let (ctx, _) = a_machine(&at, &a_password());
-    let record = |name: &str, revoked: Option<&str>| {
+    let record = |name: &str, revoked: Option<u64>| {
         serde_json::json!({
             "name": name,
             "public_key": "AAAA",
             "fingerprint": name.repeat(64).get(..64),
             "backing": "tee",
             "app": "ios:ABCDE12345.app.lemon",
-            "registered": "2026-01-01T00:00:00Z",
+            "registered": 1_767_225_600,
             "under": "f".repeat(64),
             "revoked": revoked,
         })
@@ -241,7 +241,7 @@ async fn the_reading_names_only_the_device_keys_standing() {
     let kept = serde_json::json!({
         "schema": 1,
         "written_by": "0.0.0",
-        "keys": [record("a", None), record("b", Some("2026-02-01T00:00:00Z"))],
+        "keys": [record("a", None), record("b", Some(1_769_904_000))],
     });
     let Some(path) = crate::device_keys::run::at(&ctx) else {
         unreachable!("the machine keeps its configuration somewhere")

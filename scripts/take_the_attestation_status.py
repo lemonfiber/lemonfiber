@@ -56,7 +56,7 @@ def entries_of(body: str) -> dict[str, dict[str, str]]:
     return kept
 
 
-def written(entries: dict[str, dict[str, str]], fetched: str) -> dict[str, str]:
+def written(entries: dict[str, dict[str, str]], fetched: int) -> dict[str, str]:
     """The snapshot as the core embeds it: where and when it was taken, and each shard."""
     files = {TAKEN: json.dumps({"source": SOURCE, "fetched": fetched}, indent=2) + "\n"}
     for shard in SHARDS:
@@ -74,8 +74,8 @@ def self_test() -> int:
     good = '{"entries": {"2c8cdddfd5e03bfc": {"status": "REVOKED", "reason": "KEY_COMPROMISE"}, "17380573025504143": {"status": "SUSPENDED"}}}'
     entries = entries_of(good)
     assert entries["17380573025504143"] == {"status": "SUSPENDED", "reason": ""}
-    files = written(entries, "2026-10-13T00:00:00Z")
-    assert json.loads(files[TAKEN]) == {"source": SOURCE, "fetched": "2026-10-13T00:00:00Z"}
+    files = written(entries, 1791849600)
+    assert json.loads(files[TAKEN]) == {"source": SOURCE, "fetched": 1791849600}
     assert list(json.loads(files["1.json"])["entries"]) == ["17380573025504143"]
     assert list(json.loads(files["2.json"])["entries"]) == ["2c8cdddfd5e03bfc"]
     assert json.loads(files["f.json"]) == {"entries": {}}
@@ -109,7 +109,7 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as failure:
         print(f"::error::the attestation status list could not be taken: {failure}", file=sys.stderr)
         return 1
-    fetched = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fetched = int(datetime.datetime.now(datetime.UTC).timestamp())
     SNAPSHOT.mkdir(exist_ok=True)
     for name, text in written(entries, fetched).items():
         (SNAPSHOT / name).write_text(text, encoding="utf-8")

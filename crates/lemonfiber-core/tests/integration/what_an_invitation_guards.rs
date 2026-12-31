@@ -22,7 +22,7 @@ use lemonfiber_core::model::{InvitationStanding, MemberStanding};
 use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{Invited, Member};
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{moment, stamp, DAY, HOUR};
+use lemonfiber_fixtures::ports::{moment, DAY, HOUR};
 use lemonfiber_testing::media;
 
 /// The household.
@@ -709,9 +709,9 @@ fn offered_to_fay_and_owner(directory: &std::path::Path) {
     let _ = std::fs::write(
         directory.join("invitations.json"),
         format!(
-            r#"{{"format":2,"offers":{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
-            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}}}"#,
-            stamp(-DAY + 10 * HOUR)
+            r#"{{"format":2,"offers":{{"12":{{"offered":{},"lapses":32472144000}},
+            "1":{{"offered":1767261600,"lapses":1767434400}}}}}}"#,
+            moment(-DAY + 10 * HOUR).seconds()
         ),
     );
 }

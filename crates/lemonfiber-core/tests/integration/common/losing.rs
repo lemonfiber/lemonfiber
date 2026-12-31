@@ -17,7 +17,7 @@ use lemonfiber_core::ports::process::Output;
 use lemonfiber_core::ports::service::{Member, Signed};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{stamp, Chance, Stopped, HOUR};
+use lemonfiber_fixtures::ports::{moment, Chance, Stopped, HOUR};
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{refused, Question, Recording, Reporting};
 use lemonfiber_sidecar::TokenHash;
@@ -575,7 +575,7 @@ impl Home {
 
     /// The same, made `ago` hours ago and good for two days.
     pub fn offered_hours_ago(&self, ago: i64) {
-        let at = |hours: i64| format!("{}Z", stamp(hours * HOUR));
+        let at = |hours: i64| moment(hours * HOUR);
         let offers = serde_json::json!({"9": {
             "offered": at(-ago),
             "lapses": at(48 - ago),

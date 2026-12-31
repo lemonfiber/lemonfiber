@@ -73,7 +73,7 @@ fn a_machine(named: &str, held: &EcdsaKeyPair) -> (axum::Router, String, PathBuf
             "fingerprint": "f".repeat(64),
             "backing": "security-key",
             "app": format!("authenticator:{MODEL}"),
-            "registered": "2025-01-08T00:00:00Z",
+            "registered": 1_736_294_400,
             "under": under,
             "browser": { "credential": b64(b"a-credential"), "count": 3 },
         }, {
@@ -82,7 +82,7 @@ fn a_machine(named: &str, held: &EcdsaKeyPair) -> (axum::Router, String, PathBuf
             "fingerprint": "e".repeat(64),
             "backing": "strongbox",
             "app": app,
-            "registered": "2025-01-08T00:00:00Z",
+            "registered": 1_736_294_400,
             "under": under,
         }],
     });

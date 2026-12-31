@@ -345,7 +345,7 @@ fn what_was_being_made_is_forgotten_once_nothing_is_left_to_tell() {
 #[test]
 fn a_record_in_another_format_is_refused() {
     for record in [
-        r#"{"1":{"offered":"2026-08-01T09:00:00Z","lapses":"2026-08-03T09:00:00Z"}}"#,
+        r#"{"1":{"offered":1785574800,"lapses":1785747600}}"#,
         r#"{"format":1,"offers":{}}"#,
         r#"{"format":2,"offers":{},"more":true}"#,
     ] {

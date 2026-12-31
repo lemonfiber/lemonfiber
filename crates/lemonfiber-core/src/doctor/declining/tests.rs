@@ -243,17 +243,6 @@ async fn a_last_use_the_server_dates_in_a_form_nobody_reads_is_unverified_never_
 }
 
 #[tokio::test]
-async fn a_key_dated_in_the_iso_text_a_pinned_adapter_answers_is_still_judged() {
-    let decline = recorded(&[], &[]);
-    let iso =
-        answered(r#"[{"created": "2026-10-05T00:00:00Z", "last_used": "2026-10-06T00:00:00Z"}]"#);
-
-    let said = verdict(decline, Some(iso)).await;
-
-    assert!(warned_unexplained(&said), "{said:?}");
-}
-
-#[tokio::test]
 async fn refusals_the_service_will_not_answer_are_unverified_never_a_pass() {
     let decline = recorded(&[], &[]).refusing(&["refusals"]);
 

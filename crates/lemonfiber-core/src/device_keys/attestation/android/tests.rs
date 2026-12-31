@@ -112,7 +112,7 @@ fn listing(serials: &[String]) -> Snapshot {
         .iter()
         .map(|serial| (serial.clone(), serde_json::json!({ "status": "REVOKED" })))
         .collect();
-    let taken = serde_json::json!({ "source": "test", "fetched": "2026-10-13T00:00:00Z" });
+    let taken = serde_json::json!({ "source": "test", "fetched": 1_791_849_600 });
     let shard = serde_json::json!({ "entries": entries });
     Snapshot::read(&taken.to_string(), &[&shard.to_string()])
         .unwrap_or_else(|| unreachable!("the listing reads"))
