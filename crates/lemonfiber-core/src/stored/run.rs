@@ -20,7 +20,7 @@ use crate::platform::HOST_OS;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
-use crate::uninstall::{in_place, Backups};
+use crate::uninstall::{in_place, Backups, Unseen};
 
 use crate::app::hosting::jobs;
 use crate::app::{engine, Ctx, Outcome};
@@ -230,15 +230,18 @@ pub(crate) async fn forget(
     let erased = engine::erased(ctx, &claim, roots.into(), None).await;
     let mut gone = Vec::new();
     let mut left = Vec::new();
-    let mut unseen = before.unseen.clone();
+    let mut placed = Vec::new();
     for (at, outcome) in in_place::left(&paths.stack(), &places, &ctx.settings.project) {
         let at = at.display().to_string();
-        match (outcome, unseen.as_mut()) {
-            (Ok(()), Some(unseen)) => unseen.in_place.push(at),
-            (Ok(()), None) => {}
-            (Err(why), _) => left.push(Left { at, why }),
+        match outcome {
+            Ok(()) => placed.push(at),
+            Err(why) => left.push(Left { at, why }),
         }
     }
+    let unseen = before.unseen.clone().map(|unseen| Unseen {
+        in_place: placed,
+        ..unseen
+    });
     engine::released(claim).await;
     for (root, outcome) in erased {
         match outcome {

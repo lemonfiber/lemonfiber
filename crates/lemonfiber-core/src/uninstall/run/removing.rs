@@ -141,8 +141,8 @@ async fn removed(
             drop(rested);
             let places = held_open(ctx, tier, stood_in).await;
             paths(ctx, claim, manifest, alone, &mut went).await;
-            if let Some(places) = places {
-                unseen(ctx, &places, &mut went).await;
+            if let Some((stack, places)) = places {
+                unseen(ctx, (&stack, &places), &mut went).await;
             }
         }
     }
@@ -205,34 +205,36 @@ async fn captured(ctx: &Ctx, claim: &Claim, asked: &Removing) -> Result<bool, Re
         Ok(_) => Ok(true),
         Err(problem) if problem.code == NOTHING_TO_KEEP => Ok(false),
         Err(problem) => {
+            let refused = Refused::from(Box::new(not_backed_up(&problem.summary)));
             if !(asked.tier.touches_configuration() && unbacked::is_unanswered(ctx, &problem).await)
             {
-                return Err(Refused::from(Box::new(not_backed_up(&problem.summary))));
+                return Err(refused);
             }
             if asked.without_backup.is_some() {
                 return Ok(false);
             }
             let left = backups(ctx);
             let lost = unbacked::standing(ctx, asked.tier, left.as_ref()).await;
-            Err(lost.map_or_else(
-                || Refused::from(Box::new(not_backed_up(&problem.summary))),
-                Refused::Unbacked,
-            ))
+            Err(lost.map_or(refused, Refused::Unbacked))
         }
     }
 }
 
-/// Each place a directory of a service's own files is in, where a removal of `tier` takes them
-/// and Docker does not say that no container is left to be given an empty one there: it is silent,
-/// or holds some still and nothing but the files of an earlier removal `stood_in` them.
-async fn held_open(ctx: &Ctx, tier: Tier, stood_in: bool) -> Option<BTreeSet<PathBuf>> {
-    let paths = &ctx.archives.as_ref()?.paths;
+/// The stack's directory and each place a directory of a service's own files is in, where a
+/// removal of `tier` takes them and Docker does not say that no container is left to be given an
+/// empty one there: it is silent, or holds some still and nothing but the files of an earlier
+/// removal `stood_in` them.
+async fn held_open(ctx: &Ctx, tier: Tier, stood_in: bool) -> Option<(PathBuf, BTreeSet<PathBuf>)> {
+    let stack = ctx.archives.as_ref()?.paths.stack();
     if !tier.touches_configuration() {
         return None;
     }
     let is_silent = !unbacked::answers(ctx).await;
     let is_open = is_silent || (stood_in && !unheld(ctx).await);
-    is_open.then(|| in_place::places(ctx, &paths.stack()))
+    is_open.then(|| {
+        let places = in_place::places(ctx, &stack);
+        (stack, places)
+    })
 }
 
 /// Whether the stack is nothing but the files an earlier removal left in the place of its
@@ -245,14 +247,12 @@ fn stood_in(ctx: &Ctx) -> bool {
 /// What the containers that may be left are called.
 const CONTAINERS: &str = "the containers of the stack, where any are left";
 
-/// Leave a file in each of `places`, and name the containers as what is left to remove.
-async fn unseen(ctx: &Ctx, places: &BTreeSet<PathBuf>, went: &mut Went) {
-    let Some(archives) = ctx.archives.as_ref() else {
-        return;
-    };
+/// Leave a file in each of `places` beneath `stack`, and name the containers as what is left to
+/// remove.
+async fn unseen(ctx: &Ctx, (stack, places): (&Path, &BTreeSet<PathBuf>), went: &mut Went) {
     let project = &ctx.settings.project;
     let mut unseen = in_place::unseen(project);
-    for (at, outcome) in in_place::left(&archives.paths.stack(), places, project) {
+    for (at, outcome) in in_place::left(stack, places, project) {
         match outcome {
             Ok(()) => unseen.in_place.push(at.display().to_string()),
             Err(why) => went.left.push(Left {

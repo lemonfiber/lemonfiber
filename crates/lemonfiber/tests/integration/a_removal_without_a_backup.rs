@@ -9,6 +9,7 @@ use lemonfiber_core::error::Problem;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stored::{Removal as Forgotten, Stored};
 use lemonfiber_core::uninstall::{Removal, Tier, Uninstall};
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::Reporting;
 
 use crate::laid_out::{write, Machine};
@@ -329,4 +330,77 @@ async fn a_restore_takes_the_files_away_and_leaves_what_is_not_lemonfibers() {
     );
     assert!(standing(&machine).is_empty());
     assert!(machine.aside().is_empty(), "{:?}", machine.aside());
+}
+
+/// Where a service's directory would not go, no file can stand in for it: both removals name
+/// that place beside what else stays.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_directory_that_would_not_go_is_named_as_a_place_without_a_file() {
+    use std::os::unix::fs::PermissionsExt as _;
+    for is_everything in [false, true] {
+        let machine = silent(&format!("unbacked-stuck-{is_everything}"));
+        let at = machine.project.join("config/sonarr");
+        let locked = at.join("MediaCover/1");
+        let mode = |mode| {
+            let set = std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(mode));
+            assert!(set.is_ok(), "{set:?}");
+        };
+        let agreement = if is_everything {
+            forgotten(&machine, None).await.agreement
+        } else {
+            None
+        };
+
+        mode(0o500);
+        let (left, unseen) = if is_everything {
+            let report = forgotten(&machine, agreement).await;
+            let Forgotten::Done { left, .. } = report.removal else {
+                unreachable!("nothing was forgotten")
+            };
+            let left: Vec<String> = left.into_iter().map(|one| one.at).collect();
+            (left, report.unseen)
+        } else {
+            let report = taken_off(&machine).await;
+            let Removal::Partial { left, .. } = report.removal else {
+                unreachable!("said to be complete")
+            };
+            let why = "no file could be left here";
+            let named = left.into_iter().filter(|one| one.why.contains(why));
+            (named.map(|one| one.name).collect(), report.unseen)
+        };
+        mode(0o700);
+
+        let at = at.display().to_string();
+        assert!(left.contains(&at), "{is_everything}: {left:?}");
+        assert!(unseen.is_some_and(|unseen| !unseen.in_place.contains(&at)));
+        assert!(!standing(&machine).contains(&"config/sonarr"));
+    }
+}
+
+/// What somebody put in one of the places since is said when the files are taken away, and stays
+/// until something it is told to take goes there.
+#[tokio::test]
+async fn what_somebody_put_in_a_place_is_said_when_the_files_go() {
+    let mut machine = silent("unbacked-somebodys");
+    let _ = taken_off(&machine).await;
+    write(&machine.project.join("config/radarr"), "somebody's own");
+    let heard = Arc::new(Heard::default());
+    machine.ctx = machine
+        .ctx
+        .with_narrator(Arc::clone(&heard) as Arc<dyn lemonfiber_core::ports::Narrator>);
+    let machine = over(
+        machine,
+        Reporting::holding(&[], Lifecycle::Exited, Health::None),
+    );
+
+    let _ = asked(&machine, configuration().confirmed(true)).await;
+
+    let theirs = machine.project.join("config/radarr").display().to_string();
+    let said = heard.said();
+    assert!(
+        said.iter()
+            .any(|line| line.contains("It stays") && line.contains(&theirs)),
+        "{said:?}"
+    );
 }
