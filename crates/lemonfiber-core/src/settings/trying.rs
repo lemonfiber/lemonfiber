@@ -3,8 +3,9 @@
 //! What the egress guard in force signs in to its VPN with is proven by the tunnel it opens. The
 //! guard's own image is started once beside the stack, in a container on no network of it, with
 //! the settings it runs with and the value over standard input alone. The fence's program beside
-//! it asks where the tunnel comes out, once every other way out is refused. The container keeps
-//! what the guard writes in memory, and goes when it ends.
+//! it asks where the tunnel comes out, once every other way out is refused, or, where the operator
+//! has lemonfiber ask no address service, whether the tunnel received anything. The container
+//! keeps what the guard writes in memory, and goes when it ends.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -96,11 +97,16 @@ impl Proof {
     /// What trying `secret` would do, for a rehearsal, which tries nothing.
     pub(super) fn said(&self, ctx: &Ctx, secret: &str) -> String {
         let Self::Tunnel(dialling) = self;
+        let addresses = &ctx.settings.ip_echo;
+        let seen = if addresses.is_empty() {
+            "nobody is asked where that comes out, as you switched that off".to_owned()
+        } else {
+            format!("{} is asked where that comes out", addresses.join(" or "))
+        };
         format!(
-            "{secret} would be tried first: {} is started once in a container of its own, opens \
-             the tunnel with it, and asks {} where that comes out",
+            "{secret} would be tried first: {} is started once in a container of its own and \
+             opens the tunnel with it; {seen}",
             dialling.guard,
-            ctx.settings.ip_echo.join(" or ")
         )
     }
 
@@ -131,9 +137,6 @@ impl Dialling {
         value: &Entered,
     ) -> Result<String, Box<Problem>> {
         let settings = self.settings(ctx, secret, value)?;
-        if ctx.settings.ip_echo.is_empty() {
-            return Err(Box::new(untried(secret, UNASKED)));
-        }
         let run = self
             .run(ctx, &settings)
             .await
@@ -147,6 +150,9 @@ impl Dialling {
         match came_to {
             Some(CameTo::Taken(Some(address))) => {
                 Ok(format!("the tunnel opened, and comes out at {address}"))
+            }
+            Some(CameTo::Taken(None)) if ctx.settings.ip_echo.is_empty() => {
+                Ok(UNCHECKED.to_owned())
             }
             Some(CameTo::Taken(None)) => Ok("the tunnel opened".to_owned()),
             Some(CameTo::Refused) => Err(Box::new(refused(secret))),
@@ -248,9 +254,10 @@ impl Dialling {
     }
 }
 
-/// Why nothing can be tried where the operator has lemonfiber ask no address service.
-const UNASKED: &str = "lemonfiber is set to ask no address service, and only an answer from one \
-     shows that the tunnel opened";
+/// What is said of a login whose tunnel opened where the operator has lemonfiber ask no address
+/// service.
+const UNCHECKED: &str = "the VPN took the login; which address it gives was not checked, because \
+     you switched that off";
 
 /// What is said of every value that was not kept.
 const NOT_KEPT: &str = "It was not kept. Whatever was in force before is still in force.";

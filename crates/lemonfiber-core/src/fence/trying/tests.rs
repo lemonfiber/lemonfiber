@@ -23,6 +23,14 @@ fn the_guards_own_start_follows_what_is_watched_for_and_no_value_is_among_them()
 }
 
 #[test]
+fn nobody_is_asked_where_no_address_is_named() {
+    assert_eq!(
+        arguments(&[], &words(&["/init"])),
+        words(&["try", "60", "AUTH_FAILED", "-", "--", "/init"])
+    );
+}
+
+#[test]
 fn each_setting_is_handed_over_whole_and_ended() {
     let settings = BTreeMap::from([
         ("KEY".to_owned(), "a=b c".to_owned()),

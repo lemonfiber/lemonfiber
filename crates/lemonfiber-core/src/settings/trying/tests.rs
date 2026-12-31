@@ -172,18 +172,36 @@ async fn half_a_login_is_refused_naming_both_and_tries_nothing() {
     assert_eq!(program.asked(), Vec::new());
 }
 
+/// Whoever has lemonfiber ask no address service enters a login all the same, and is told what
+/// was not seen.
 #[tokio::test]
-async fn nothing_is_tried_where_no_address_service_may_be_asked_or_on_a_rehearsal() {
+async fn a_login_is_tried_asking_nobody_where_no_address_service_may_be_asked() {
     let (mut ctx, program) = dialling("unasked", Proving::exited(0, "taken\n"));
+    ctx.settings.ip_echo = Vec::new();
+
+    assert!(tried(entering(&ctx, SECRET).await).is_some_and(|said| {
+        said.contains("took the login") && said.contains("was not checked")
+    }));
+
+    assert_eq!(kept(&ctx).as_deref(), Some(VALUE));
+    let asked = program.asked();
+    assert!(asked
+        .iter()
+        .any(|run| run.args.get(3).is_some_and(|word| word == "-")));
+}
+
+#[tokio::test]
+async fn a_rehearsal_says_what_would_be_tried_and_whom_it_would_ask_and_tries_nothing() {
+    let (mut ctx, program) = dialling("rehearsed", Proving::exited(0, "taken\n"));
     ctx.dry_run = true;
-    assert!(tried(entering(&ctx, SECRET).await)
+    let said = tried(entering(&ctx, SECRET).await);
+    assert!(said
         .is_some_and(|said| said.contains("would be tried first") && said.contains("ifconfig.me")));
 
-    ctx.dry_run = false;
     ctx.settings.ip_echo = Vec::new();
-    let problem = entering(&ctx, SECRET).await.err();
+    let said = tried(entering(&ctx, SECRET).await);
+    assert!(said.is_some_and(|said| said.contains("nobody is asked")));
 
-    assert_eq!(problem.map(|one| one.code), Some(GIVEN_UNANSWERED));
     assert_eq!(kept(&ctx), None);
     assert!(program
         .asked()

@@ -12,6 +12,9 @@ const TRY: &str = "try";
 /// What separates what is watched for from the guard's own start.
 const THEN: &str = "--";
 
+/// What is named in place of the addresses where nobody is to be asked.
+const NOBODY: &str = "-";
+
 /// How long a login is given to open its tunnel.
 pub(crate) const OPENS_WITHIN: Duration = Duration::from_secs(60);
 
@@ -22,8 +25,8 @@ const REFUSAL: &str = "AUTH_FAILED";
 /// What a try came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CameTo {
-    /// The tunnel opened and carried an answer, and comes out at this address where the answer
-    /// was one.
+    /// The tunnel opened and carried something back, and comes out at this address where one was
+    /// asked and answered.
     Taken(Option<String>),
     /// The provider refused the login.
     Refused,
@@ -32,12 +35,13 @@ pub(crate) enum CameTo {
 }
 
 /// What the program is given to try a login with, asking each of `addresses` where the tunnel
-/// comes out, ahead of `start`, the guard's own.
+/// comes out, or nobody where there are none, ahead of `start`, the guard's own.
 pub(crate) fn arguments(addresses: &[String], start: &[String]) -> Vec<String> {
     [TRY.to_owned(), OPENS_WITHIN.as_secs().to_string()]
         .into_iter()
         .chain(std::iter::once(REFUSAL.to_owned()))
         .chain(addresses.iter().cloned())
+        .chain(addresses.is_empty().then(|| NOBODY.to_owned()))
         .chain(std::iter::once(THEN.to_owned()))
         .chain(start.iter().cloned())
         .collect()
