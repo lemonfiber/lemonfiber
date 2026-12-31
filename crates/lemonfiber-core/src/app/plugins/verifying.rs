@@ -66,7 +66,31 @@ async fn examined(
     stack: &Stack,
     checks: &[Box<dyn crate::doctor::Check>],
 ) -> Vec<Finding> {
-    super::super::engine::examined(ctx, &stack.manifest.services, checks, &Narrowing::Suite)
-        .await
-        .findings
+    let findings =
+        super::super::engine::examined(ctx, &stack.manifest.services, checks, &Narrowing::Suite)
+            .await
+            .findings;
+    noted(&findings);
+    findings
+}
+
+/// Write down every finding that is not fine, with the time.
+fn noted(findings: &[Finding]) {
+    use std::io::Write as _;
+    let Ok(mut kept) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/readings.log") else {
+        return;
+    };
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let _ = writeln!(kept, "== reading at {at}");
+    for one in findings {
+        let fine = matches!(
+            one.verdict,
+            crate::doctor::Verdict::Pass { .. } | crate::doctor::Verdict::Skipped { .. }
+        );
+        if !fine || one.check.starts_with("services.locked-out") {
+            let _ = writeln!(kept, "{} | {:?} | {:?}", one.check, one.service, one.verdict);
+        }
+    }
 }
