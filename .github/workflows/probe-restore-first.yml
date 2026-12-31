@@ -101,6 +101,20 @@ jobs:
           name: coverage-report
           path: report.json
           if-no-files-found: ignore
+  away:
+    name: every cure taken out in turn
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-nextest
+        with:
+          tool: cargo-nextest
+      - run: python3 .github/probe-taken-out.py
   first:
     name: a backup and its restore on a real stack
     needs: clippy
