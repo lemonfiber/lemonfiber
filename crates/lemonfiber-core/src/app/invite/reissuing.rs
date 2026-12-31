@@ -158,7 +158,8 @@ fn runs_the_server(name: &str) -> crate::error::Problem {
          where it is the account lemonfiber signs in as, it would leave nothing to sign in with",
         crate::error::Remedy::new(format!(
             "Where {name} is not to administer it, take that role away on the media server's own \
-             page first, then run lemonfiber reissue {name} again"
+             page, and switch the account on in the same save where it is off. Then run \
+             lemonfiber reissue {name} again straight away"
         )),
     )
     .or_try(crate::error::Remedy::new(

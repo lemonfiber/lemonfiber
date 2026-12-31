@@ -29,7 +29,8 @@ codes! {
             reset: a way in given now would let them administer it again. Where it is the \
             account lemonfiber signs in as, it would leave nothing to sign in with.",
         remedy: "Where they are not to administer it, take that role away on the media server's \
-            own page first, then reset them. To change an administrator's own password, do it in \
+            own page, and switch the account on in the same save where it is off, then reset them \
+            straight away. To change an administrator's own password, do it in \
             the media server's settings.",
         household: fault,
     }
