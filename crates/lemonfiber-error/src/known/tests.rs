@@ -11,6 +11,7 @@ fn learnt() {
             ("authelia:totp-issuer", false),
             ("x:user-times", false),
             ("x:quality", false),
+            ("x:token-lifetime", false),
             ("sonarr:api-key", true),
             ("tracker:address", true),
         ]
@@ -60,7 +61,8 @@ fn what_a_known_name_is_set_to_is_withheld_and_so_is_a_name_nobody_knows() {
 
 /// What stands after a known name and a separator is withheld as what stands after a name nobody
 /// knows is, however the name is quoted or bracketed, and for a declared secret whatever it is
-/// called; what a setting that is no secret is set to is shown.
+/// called; what a setting that is no secret is set to is shown, unless its name sounds like one:
+/// that it is declared as none vouches for its name and not for what it holds.
 #[test]
 fn what_follows_a_known_secrets_name_is_withheld_however_it_is_written() {
     learnt();
@@ -73,6 +75,8 @@ fn what_follows_a_known_secrets_name_is_withheld_however_it_is_written() {
         "refused sonarr:api-key= abc123",
         "sonarr:api-key=abc123",
         "refused authelia:totp-issuer: abc123",
+        "refused x:token-lifetime: abc123",
+        "x:token-lifetime=abc123",
         "refused tracker:address: abc123",
         "tracker:address=abc123",
         "refused 'tracker:address=abc123'",
@@ -86,5 +90,11 @@ fn what_follows_a_known_secrets_name_is_withheld_however_it_is_written() {
     for line in ["refused x:quality: high", "refused x:quality=high"] {
         assert_eq!(withheld_text(line), line);
     }
+    assert!(is_by_hand(&here(&[
+        "lemonfiber",
+        "settings",
+        "set",
+        "x:token-lifetime=3600"
+    ])));
     assert!(is_known("(sonarr:api-key)") && !is_known("(sonarr:api-key):"));
 }

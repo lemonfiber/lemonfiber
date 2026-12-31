@@ -243,10 +243,13 @@ async fn whoever_is_shut_out_is_told_what_gives_it_back() {
     }
     let commands = told(&ctx).await;
     assert_eq!(gives(&commands), 1, "{commands:?}");
+    let given = commands.into_iter().find(|one| one.ends_with(given));
+    assert!(std::fs::write(at.join("typed"), given.unwrap_or_default()).is_ok());
 }
 
 /// A settings file of root's, and a configuration directory of root's nobody else may enter, are
-/// each given back by name to the operator, who here is whoever built this program.
+/// each given back by name to the operator, who here is whoever built this program: the commands
+/// shown, typed one after another, leave neither root's.
 #[tokio::test]
 async fn a_closed_file_or_directory_of_roots_is_given_back_by_name() {
     let (dir, paths, as_root) = laid_out("unopened-shut");
@@ -256,30 +259,42 @@ async fn a_closed_file_or_directory_of_roots_is_given_back_by_name() {
         .ok()
         .filter(|(user, _)| *user != 0)
         .unwrap_or(OPERATOR);
-    assert!(std::fs::write(paths.env_file(), "TZ=UTC\n").is_ok());
-    let closed = |at: &Path, mode| {
+    let whose = |at: &Path| std::fs::metadata(at).map(|found| (found.uid(), found.gid()));
+    let given = |at: &Path, to: (u32, u32), mode| {
         let mode = std::fs::Permissions::from_mode(mode);
+        assert!(chown(at, Some(to.0), Some(to.1)).is_ok());
         assert!(std::fs::set_permissions(at, mode).is_ok());
     };
-    closed(&paths.env_file(), 0o600);
-    for whose in [operator, (0, 0)].into_iter().filter(|_| as_root) {
+    assert!(std::fs::write(paths.env_file(), "TZ=UTC\n").is_ok());
+    let cases = [(operator, 1), ((0, 0), 2)];
+    for (configuration, rounds) in cases.into_iter().filter(|_| as_root) {
         for own in [dir.path(), paths.data_dir(), &paths.stack()] {
-            assert!(chown(own, Some(operator.0), Some(operator.1)).is_ok());
+            given(own, operator, 0o755);
         }
-        assert!(chown(paths.config_dir(), Some(whose.0), Some(whose.1)).is_ok());
-        closed(paths.config_dir(), 0o700);
+        given(&paths.env_file(), (0, 0), 0o600);
+        given(paths.config_dir(), configuration, 0o700);
 
-        let ran = std::process::Command::new(&program)
-            .args(["--exact", "--nocapture"])
-            .arg("app::unopened::tests::led::whoever_is_shut_out_is_told_what_gives_it_back")
-            .env(SHUT_OUT, dir.path())
-            .uid(operator.0)
-            .gid(operator.1)
-            .output();
+        for round in 0..rounds {
+            let ran = std::process::Command::new(&program)
+                .args(["--exact", "--nocapture"])
+                .arg("app::unopened::tests::led::whoever_is_shut_out_is_told_what_gives_it_back")
+                .env(SHUT_OUT, dir.path())
+                .uid(operator.0)
+                .gid(operator.1)
+                .output();
+            let said = ran.map(|ran| (ran.status.success(), String::from_utf8(ran.stdout)));
+            let passed = matches!(&said, Ok((true, Ok(said))) if said.contains("1 passed"));
+            assert!(passed, "{configuration:?}, {round}: {said:?}");
 
-        let said = ran.map(|ran| (ran.status.success(), String::from_utf8(ran.stdout)));
-        let passed = matches!(&said, Ok((true, Ok(said))) if said.contains("1 passed"));
-        assert!(passed, "{whose:?}: {said:?}");
+            let typed = std::fs::read_to_string(dir.path().join("typed")).unwrap_or_default();
+            let line = typed.strip_prefix("sudo ").unwrap_or_default();
+            let ran = std::process::Command::new("sh").args(["-c", line]).status();
+            assert!(ran.is_ok_and(|ran| ran.success()), "{typed}");
+        }
+
+        for own in [paths.config_dir(), &paths.env_file()] {
+            assert_eq!(whose(own).ok(), Some(operator), "{own:?}");
+        }
     }
 }
 
