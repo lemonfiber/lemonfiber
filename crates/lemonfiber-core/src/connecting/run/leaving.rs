@@ -13,7 +13,7 @@ use lemonfiber_contract::capabilities::server::connect;
 
 use super::letting_in::reachable;
 use super::offering::until_ours_answers;
-use super::returning::left;
+use super::returning::{left, left_as_seen};
 use super::staying::{made_there, unsure};
 use super::taking_out::{all_of_it, taken_out, Out};
 use super::{changed, none, read, standing, standing_now, starting_over, Candidate};
@@ -184,7 +184,10 @@ async fn given_up(
             ..standing(connected)
         });
     }
-    ended(ctx, candidate).await?;
+    left_as_seen(ctx, candidate, connected).await?;
+    if let Some(now) = recorded(ctx)? {
+        return Err(Box::new(refusing::already(&now.server.name)));
+    }
     Ok(ConnectionReport {
         leaving: Some(leaving),
         unwired: wired_again(ctx).await,
