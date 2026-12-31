@@ -11,6 +11,10 @@ use super::Behind;
 /// opening the account, and a little for the stack to have come round to it.
 const TRIED_AGAIN_AFTER: Duration = Duration::from_secs(15 + 5);
 
+/// What each API answers a code that was used: Jellyfin has no password open the account then,
+/// and Emby, which has no such setting, has it locked.
+const ENDED: [(&str, u16); 2] = [("jellyfin", 401), ("emby", 403)];
+
 /// What `grep` says of a file that went while it read the directory it was in.
 const GONE: &str = "No such file or directory";
 
@@ -38,7 +42,13 @@ impl Behind {
         std::thread::sleep(TRIED_AGAIN_AFTER);
         let again = self.signed(presented, (member, letters));
         let again = again.map(|answered| answered.status);
-        assert_eq!(again, Ok(401), "a code that was used before");
+        let native = self.server.get("native").and_then(toml::Value::as_str);
+        let ended = ENDED.iter().find(|(api, _)| Some(*api) == native);
+        assert_eq!(
+            again.ok(),
+            ended.map(|(_, status)| *status),
+            "a code that was used before"
+        );
         if let Some(session) = session {
             let still = self.read(&session, "");
             assert!(still.get("Name").is_some(), "the session of a code ended");
