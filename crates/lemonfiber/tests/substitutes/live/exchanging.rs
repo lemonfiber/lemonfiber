@@ -15,8 +15,8 @@ use std::time::Duration;
 
 use super::core::{strings_under, Core};
 use super::guarding::{docker, in_peer, outward, read_up, torrent_client, Peer, UP_WITHIN};
-use super::starting::{brought_up, Told};
-use super::{container, data_location, step, waited, TORRENT};
+use super::starting::{brought_up, substituted, Told};
+use super::{container, data_location, step, waited, Substitution, TORRENT};
 
 const FIRST: &str = "gluetun";
 const SECOND: &str = "wireguard";
@@ -65,6 +65,22 @@ AT=http://localhost:8081/api/v2
 curl -s -o /dev/null -c "$D/jar" --data-urlencode "username@$D/n" --data-urlencode "password@$D/w" "$AT/auth/login"
 if [ -n "${2:-}" ]; then curl -sf -b "$D/jar" --data "$2" "$AT/$1"; else curl -sf -b "$D/jar" "$AT/$1"; fi
 "#;
+
+/// As [`ASKED`], for Transmission: its RPC sent `$1`.
+const CALLED: &str = r#"set -eu
+umask 077
+D=$(mktemp -d)
+trap 'rm -rf "$D"' EXIT
+IFS= read -r NAME
+IFS= read -r WORD
+printf 'user = "%s:%s"\n' "$NAME" "$WORD" > "$D/k"
+AT=http://localhost:9091/transmission/rpc
+ID=$(curl -s -o /dev/null -D - -K "$D/k" "$AT" | tr -d '\r' | sed -n 's/^[Xx]-[Tt]ransmission-[Ss]ession-[Ii]d: //p')
+curl -sf -K "$D/k" -H "X-Transmission-Session-Id: $ID" --data "$1" "$AT"
+"#;
+
+/// The other torrent client.
+const OTHER: &str = "transmission";
 
 /// The torrent's one source.
 struct Source {
@@ -225,7 +241,7 @@ fn told(client: &str, account: &str, path: &str, form: &str) -> Result<String, S
             &container(client),
             "sh",
             "-c",
-            ASKED,
+            if client == OTHER { CALLED } else { ASKED },
             "asked",
             path,
             form,
@@ -252,6 +268,16 @@ fn told(client: &str, account: &str, path: &str, form: &str) -> Result<String, S
 
 /// How much of the torrent `client` holds, and what it says it is doing with it.
 fn down(client: &str, account: &str) -> Option<(u64, String)> {
+    if client == OTHER {
+        let asked = r#"{"method":"torrent-get","arguments":{"fields":["name","haveValid","haveUnchecked","status","errorString"]}}"#;
+        let answered = told(client, account, asked, "").ok()?;
+        let answered: serde_json::Value = serde_json::from_str(&answered).ok()?;
+        let one = answered.pointer("/arguments/torrents/0")?;
+        return Some((
+            one.get("haveValid")?.as_u64()? + one.get("haveUnchecked")?.as_u64()?,
+            format!("{} {}", one.get("status")?, one.get("errorString")?),
+        ));
+    }
     let listed = told(client, account, "torrents/info", "").ok()?;
     let listed: serde_json::Value = serde_json::from_str(&listed).ok()?;
     let one = listed
@@ -266,6 +292,12 @@ fn down(client: &str, account: &str) -> Option<(u64, String)> {
 
 fn runs(service: &str) -> bool {
     docker(&["inspect", "-f", "{{.State.Running}}", &container(service)]).as_deref() == Ok("true")
+}
+
+/// The network `client` runs in, and each one the engine has it on.
+fn standing_in(client: &str) -> String {
+    let template = "{{.HostConfig.NetworkMode}}, on {{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
+    docker(&["inspect", "-f", template, &container(client)]).unwrap_or_else(|why| why)
 }
 
 /// `client` held to running in the network of `guard`.
@@ -286,6 +318,15 @@ fn inside(client: &str, guard: &str) {
 
 /// `client` held to standing still, and nothing sent to anybody, for [`QUIET_FOR`].
 fn still(client: &str, source: &Source, when: &str) {
+    if runs(client) {
+        let before = source.sent();
+        std::thread::sleep(SETTLES);
+        println!(
+            "{when}: {client} runs in {}; sent {before:?}, then {:?}",
+            standing_in(client),
+            source.sent()
+        );
+    }
     assert!(!runs(client), "{when}: {client} runs");
     std::thread::sleep(SETTLES);
     let before = source.sent();
@@ -389,12 +430,20 @@ fn underway(client: &str, account: &str, source: &Source, (host, folder): (&str,
     let made = std::fs::create_dir_all(folder);
     let kept = kept_in(client, folder);
     assert!(made.is_ok() && kept.is_some(), "{made:?} {kept:?}");
-    let form = format!(
-        "urls=http://{host}:{}/arm.torrent&savepath={}",
-        source.port,
-        kept.unwrap_or_default()
+    let (from, kept) = (
+        format!("http://{host}:{}/arm.torrent", source.port),
+        kept.unwrap_or_default(),
     );
-    let added = told(client, account, "torrents/add", &form);
+    let added = if client == OTHER {
+        let asked = serde_json::json!({
+            "method": "torrent-add",
+            "arguments": { "filename": from, "download-dir": kept },
+        });
+        told(client, account, &asked.to_string(), "")
+    } else {
+        let form = format!("urls={from}&savepath={kept}");
+        told(client, account, "torrents/add", &form)
+    };
     assert!(added.is_ok(), "{added:?}");
     assert!(
         waited(COMES_WITHIN, || down(client, account)
@@ -405,33 +454,76 @@ fn underway(client: &str, account: &str, source: &Source, (host, folder): (&str,
     );
 }
 
+/// The guard in `tree` put beside the first with none chosen, given what it waits for, the
+/// stack started again and `client` asked for by name: it is stopped throughout and nothing is
+/// sent. What it held before, and what had been sent once it stopped.
+fn unsettled(
+    core: &Core,
+    (client, account, source): (&str, &str, &Source),
+    (peer, key): (&Peer, &str),
+    (forms, tree): (&[&str], &Path),
+) -> (u64, u64) {
+    println!("== a second guard beside it, none chosen");
+    let tree = tree.to_string_lossy();
+    let install = ["plugin", "install", &tree];
+    let said = core.shown(&install);
+    println!("{said}");
+    let held = down(client, account).map_or(0, |(held, _)| held);
+    step(&core.approved_installs(&install), "the second guard");
+    let sent = source.all();
+    still(client, source, "installed");
+    given(core, peer, key);
+    still(client, source, "given its settings");
+    let up: Vec<&str> = std::iter::once("up").chain(forms.iter().copied()).collect();
+    let _ = core.approved_installs(&up);
+    still(client, source, "started again");
+    let _ = core.run(&["start", client], "");
+    still(client, source, "asked for by name");
+    let waiting = core.run(&["status"], "");
+    assert!(
+        strings_under(&waiting.said, "capability")
+            .iter()
+            .any(|one| one == CAPABILITY),
+        "nothing says what {client} waits for"
+    );
+    (held, sent)
+}
+
+/// The peer, the second guard's key, this machine's address, the torrent's source and the stack
+/// up behind the first guard.
+fn standing(root: &Path, forms: &[&str]) -> Option<(Peer, String, String, Source, Core)> {
+    let (peer, host) = (Peer::started(), outward());
+    assert!(peer.is_ok(), "the peer: {:?}", peer.as_ref().err());
+    let (peer, host) = (peer.ok()?, host?);
+    let (key, source) = (in_peer(ALSO_KNOWN), Source::serving(&host));
+    assert!(
+        key.is_ok() && source.is_ok(),
+        "the second key or the source"
+    );
+    let (key, source) = (key.ok()?, source.ok()?);
+    let vpn = answered(&peer);
+    let core = brought_up(
+        Core::beneath(root),
+        root,
+        (forms, &[], true),
+        TORRENT.protocol,
+        Some(&vpn),
+    )?;
+    assert!(waited(UP_WITHIN, || read_up(&core)), "{FIRST} is not up");
+    Some((peer, key, host, source, core))
+}
+
 /// Run the exchange of the bundle's guard for the one in `tree` and back.
 ///
 /// # Panics
 ///
 /// At the first step that does not come to what it should.
 pub fn run(root: &Path, forms: &[&str], tree: &Path) {
-    let (peer, host, client) = (Peer::started(), outward(), torrent_client());
-    assert!(peer.is_ok(), "the peer: {:?}", peer.as_ref().err());
-    assert!(host.is_some() && client.is_some(), "{host:?} {client:?}");
-    let (Ok(peer), Some(host), Some(client)) = (peer, host, client) else {
-        return;
-    };
-    let (key, source) = (in_peer(ALSO_KNOWN), Source::serving(&host));
-    assert!(
-        key.is_ok() && source.is_ok(),
-        "the second key or the source"
-    );
-    let (Ok(key), Ok(source)) = (key, source) else {
-        return;
-    };
-    let ours = Core::beneath(root);
-    let vpn = answered(&peer);
-    let Some(core) = brought_up(ours, root, (forms, &[], true), TORRENT.protocol, Some(&vpn))
+    let (Some(client), Some((peer, key, host, source, core))) =
+        (torrent_client(), standing(root, forms))
     else {
         return;
     };
-    assert!(waited(UP_WITHIN, || read_up(&core)), "{FIRST} is not up");
     inside(&client, FIRST);
 
     println!("== the download underway inside the first guard");
@@ -440,28 +532,11 @@ pub fn run(root: &Path, forms: &[&str], tree: &Path) {
     underway(&client, &account, &source, (&host, &folder));
     only(&source, &BTreeMap::new(), FIRST_ADDRESS);
 
-    println!("== a second guard beside it, none chosen");
-    let tree = tree.to_string_lossy();
-    let install = ["plugin", "install", &tree];
-    let said = core.shown(&install);
-    println!("{said}");
-    let mut held = down(&client, &account).map_or(0, |(held, _)| held);
-    step(&core.approved_installs(&install), "the second guard");
-    let mut sent = source.all();
-    still(&client, &source, "installed");
-    given(&core, &peer, &key);
-    still(&client, &source, "given its settings");
-    let up: Vec<&str> = std::iter::once("up").chain(forms.iter().copied()).collect();
-    let _ = core.approved_installs(&up);
-    still(&client, &source, "started again");
-    let _ = core.run(&["start", &client], "");
-    still(&client, &source, "asked for by name");
-    let waiting = core.run(&["status"], "");
-    assert!(
-        strings_under(&waiting.said, "capability")
-            .iter()
-            .any(|one| one == CAPABILITY),
-        "nothing says what {client} waits for"
+    let (mut held, mut sent) = unsettled(
+        &core,
+        (&client, &account, &source),
+        (&peer, &key),
+        (forms, tree),
     );
     let first = source.sent();
 
@@ -512,4 +587,44 @@ pub fn run(root: &Path, forms: &[&str], tree: &Path) {
     let from: Vec<String> = source.sent().keys().map(ToString::to_string).collect();
     assert_eq!(from, [FIRST_ADDRESS, SECOND_ADDRESS]);
     assert!(second.len() == 2, "{second:?}");
+}
+
+/// Hold the client in `client`, chosen in place of the bundle's, to standing still while two
+/// guards are installed and none is chosen.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should.
+pub fn run_other(root: &Path, forms: &[&str], tree: &Path, client: &Path) {
+    let (Some(bundled), Some((peer, key, host, source, core))) =
+        (torrent_client(), standing(root, forms))
+    else {
+        return;
+    };
+    substituted(
+        &core,
+        &[Substitution {
+            plugin: OTHER.to_owned(),
+            capability: "download.torrent".to_owned(),
+            also: Vec::new(),
+            stands_in_for: bundled,
+            settings: Vec::new(),
+            tree: Some(client.to_owned()),
+            imports: false,
+            configured: Vec::new(),
+            secrets: Vec::new(),
+            after_what_it_stands_in_for: true,
+        }],
+    );
+    inside(OTHER, FIRST);
+    let account = account(&core, OTHER);
+    let folder = data_location(root).join(FOLDER);
+    underway(OTHER, &account, &source, (&host, &folder));
+    only(&source, &BTreeMap::new(), FIRST_ADDRESS);
+    let _ = unsettled(
+        &core,
+        (OTHER, &account, &source),
+        (&peer, &key),
+        (forms, tree),
+    );
 }

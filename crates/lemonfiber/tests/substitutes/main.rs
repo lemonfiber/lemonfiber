@@ -625,7 +625,13 @@ fn a_download_goes_on_through_each_guard_chosen_for_it() {
         return;
     };
     let [films, ..] = &live::ASKED;
-    live::exchanging::run(&scratch("second-guard"), films.forms, Path::new(&tree));
+    let root = scratch("second-guard");
+    match std::env::var_os("SUBSTITUTES_OTHER_CLIENT") {
+        Some(client) => {
+            live::exchanging::run_other(&root, films.forms, Path::new(&tree), Path::new(&client));
+        }
+        None => live::exchanging::run(&root, films.forms, Path::new(&tree)),
+    }
 }
 
 #[test]
