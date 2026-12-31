@@ -3,9 +3,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{starts_again, Ended, Over};
+use super::{guards_again, installed, starts_again, Ended, Over};
 use crate::app::engine::grounded::LOOKS;
-use crate::app::watch::{recording, supervise, ALREADY_GONE};
+use crate::app::watch::{recording, supervise};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::Problem;
@@ -13,10 +13,12 @@ use crate::journal::Kind;
 use crate::model::SupervisionReport;
 use crate::ports::docker::{ExecOutput, Health, Lifecycle};
 use crate::ports::filesystem::Presence;
+use crate::ports::hosting::{Manager, Standing};
 use crate::ports::process::Output;
 use crate::ports::Narrator;
 use crate::test_support::{a_context, refused, spoke, Holds as _, Reporting};
 use lemonfiber_fixtures::heard::Heard;
+use lemonfiber_fixtures::hosting::Hosting;
 use lemonfiber_fixtures::mounted::{Drive, Mounts};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Recording;
@@ -131,15 +133,19 @@ async fn a_drive_that_stays_away_stops_what_was_started_over_it() {
     );
 }
 
-/// Where nothing runs over it, a guard that begins over a drive that stays away is refused.
+/// Where nothing runs over it, a guard that begins over a drive that stays away goes on waiting
+/// for it, and guards it once it is there.
 #[tokio::test(start_paused = true)]
-async fn a_drive_that_stays_away_with_nothing_over_it_begins_no_guard() {
+async fn a_drive_that_stays_away_with_nothing_over_it_is_waited_for() {
     let machine = machine("over-nothing", &[], spoke(""), None);
-    let refused = guarding(&machine.ctx, &Drive::playing(Vec::new()))
-        .await
-        .err();
-    assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
-    assert!(told(&machine.runner).is_empty());
+    let mut looks = vec![Presence::Gone; 500];
+    looks.push(Presence::On(9));
+    let drive = Drive::playing(looks);
+
+    let ended = guarding(&machine.ctx, &drive).await;
+
+    assert!(drive.looked() > 500, "it looked on");
+    assert!(ended.is_ok_and(|one| one.reason.contains("no longer present")));
 }
 
 /// A drive that turns up behind what the engine started has each of the guard's own services
@@ -353,56 +359,107 @@ async fn a_drive_that_was_away_and_is_there_again_means_a_restart() {
     }
 }
 
-/// A container holding its library at a path that is nowhere on this machine is over the missing
-/// drive under a name nothing here knows, and is stopped; one whose path is here, does not
-/// answer, or is not its library, is left running.
+/// A service that takes the library and holds it at a path that is nowhere on this machine is
+/// over the missing drive under a name nothing here knows, and is stopped. One whose path is
+/// here, does not answer or is not its library is left running, and so is one that keeps a
+/// folder of its own where others have the library.
 #[tokio::test(start_paused = true)]
 async fn a_library_at_a_path_nothing_here_knows_counts_as_over_the_missing_drive() {
-    for (source, destination, there, stopped) in [
-        ("/vm/drives/d/Media", "/data", None, true),
-        ("/vm/drives/d/Media", "/data/media", None, true),
-        ("/run/desktop/mnt/host/e/Films/New", "/data", None, true),
+    let unheard = "/vm/drives/d/Media";
+    let desktop = "/run/desktop/mnt/host/e/Films/New";
+    for (service, mounted, there, stopped) in [
+        ("jellyfin", (unheard, "/data"), None, true),
+        ("caddy", (unheard, "/data"), None, false),
+        ("jellyfin", (unheard, "/data/own"), None, false),
+        ("jellyfin", (unheard, "/config"), None, false),
+        ("jellyfin", (desktop, "/data"), None, true),
         (
-            "/run/desktop/mnt/host/e/Films/New",
-            "/data",
+            "jellyfin",
+            (desktop, "/data"),
             Some(("E:\\Films\\New", Presence::On(4))),
             false,
         ),
         (
-            "/srv/other",
-            "/data",
+            "jellyfin",
+            ("/srv/other", "/data"),
             Some(("/srv/other", Presence::On(4))),
             false,
         ),
         (
-            "/srv/other",
-            "/data",
+            "jellyfin",
+            ("/srv/other", "/data"),
             Some(("/srv/other", Presence::Unknown)),
             false,
         ),
-        ("/vm/drives/d/config", "/config", None, false),
     ] {
         let mut machine = machine("over-unplaced", &[], spoke(""), None);
         machine.ctx.seams.engine = Arc::new(
-            Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
-                .mounting(&[(source, destination)]),
+            Reporting::holding(&[service], Lifecycle::Running, Health::Healthy)
+                .mounting(&[mounted]),
         );
         let mounts = Arc::new(Mounts::default());
-        mounts.mounted("/", Presence::Gone);
-        mounts.mounted("", Presence::Gone);
+        let _ = mounts.mounted("/", Presence::Gone);
+        let _ = mounts.mounted("", Presence::Gone);
         if let Some((at, found)) = there {
-            mounts.mounted(at, found);
+            let _ = mounts.mounted(at, found);
         }
         machine.ctx.seams.volume = mounts;
 
         let ended = stopping(&machine, vec![Presence::Gone]).await;
 
+        let halt = match ended {
+            Ended::Stopped(halt) => halt,
+            Ended::Back(_) | Ended::Quiet => super::Halt::default(),
+        };
         assert_eq!(
-            matches!(&ended, Ended::Stopped(halt) if halt.services == ["jellyfin"]),
+            !halt.found_nothing(),
             stopped,
-            "{source} at {destination}, {there:?}"
+            "{service} at {mounted:?}, {there:?}"
         );
-        assert_eq!(told(&machine.runner).is_empty(), !stopped, "{source}");
+        assert_eq!(told(&machine.runner).is_empty(), !stopped, "{service}");
+    }
+}
+
+/// What stands stopped over the location is taken away, so what starts it makes it anew; what
+/// runs is not, nor is anything where the engine does not answer.
+#[tokio::test]
+async fn what_stands_stopped_over_the_location_is_taken_away() {
+    for (lifecycle, gone) in [(Lifecycle::Exited, true), (Lifecycle::Running, false)] {
+        let mut machine = machine("over-anew", &[], spoke(""), None);
+        machine.ctx.seams.engine =
+            Arc::new(Reporting::holding(&["jellyfin"], lifecycle, Health::None).mounting(&MOUNTS));
+        let root = Path::new("/data");
+        let theirs = Over::services(&machine.ctx, root, None, recording::WATCH);
+        theirs.taken_away().await;
+        let taken = told(&machine.runner) == ["docker rm id-jellyfin"];
+        assert_eq!(taken, gone, "{lifecycle:?}");
+
+        machine.ctx.seams.engine = Arc::new(Reporting::absent());
+        let before = told(&machine.runner).len();
+        let theirs = Over::services(&machine.ctx, root, None, recording::WATCH);
+        theirs.taken_away().await;
+        assert_eq!(told(&machine.runner).len(), before);
+    }
+}
+
+/// The command that starts the guard again is named to somebody who has it: once it ended, and
+/// at a start only where it does not run.
+#[tokio::test]
+async fn the_guard_is_named_only_to_somebody_who_has_it() {
+    let named = "lemonfiber hosting install watch";
+    for (standing, at_a_start, once_ended) in [
+        (Some(Standing::Stopped), Some(named), Some(named)),
+        (Some(Standing::Running), None, Some(named)),
+        (None, None, None),
+    ] {
+        let manager = Hosting::with(Manager::Systemd);
+        if let Some(standing) = standing {
+            manager.hold("watch", Hosting::installed("watch", standing));
+        }
+        let ctx = machine("over-guard", &[], spoke(""), None).ctx;
+        let ctx = ctx.with_hosting(manager);
+        assert_eq!(guards_again(&ctx).await.as_deref(), at_a_start);
+        assert_eq!(installed(&ctx).await.as_deref(), once_ended);
     }
 }
 

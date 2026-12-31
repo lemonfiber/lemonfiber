@@ -7,8 +7,8 @@ use crate::app::hosting::{self, jobs};
 use crate::app::Ctx;
 use crate::autostart::DECLINE_CONSEQUENCE;
 use crate::error::Problem;
-use crate::model::{BackgroundJob, Hosting};
-use crate::wizard::Answers;
+use crate::model::{BackgroundJob, Consequences, Hosting};
+use crate::wizard::{Answers, Step};
 
 /// What does not happen while nothing keeps watch, said beside the question and after a no.
 pub const UNWATCHED: &str =
@@ -20,6 +20,19 @@ pub const UNWATCHED: &str =
 pub const FIRST_MINUTES: &str =
     "After a restart Docker starts first, so if your data drive is missing, something can still \
      be written in the first minutes.";
+
+/// What is said beside the question of the step `at`, where that asks about one of these.
+pub(super) fn consequences(at: Step) -> Option<Consequences> {
+    let (no, yes) = match at {
+        Step::Autostart => (DECLINE_CONSEQUENCE, None),
+        Step::Watch => (UNWATCHED, Some(FIRST_MINUTES)),
+        _ => return None,
+    };
+    Some(Consequences {
+        no: no.to_owned(),
+        yes: yes.map(str::to_owned),
+    })
+}
 
 /// Each job setup asks about, in the order it asks.
 const ASKED: [Hostable; 2] = [Hostable::Boot, Hostable::Watch];

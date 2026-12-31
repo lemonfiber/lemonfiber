@@ -266,6 +266,7 @@ fn a_guard_that_ended_is_a_report_rather_than_a_failure() {
         unstopped: Vec::new(),
         outside: Vec::new(),
         starts_again: None,
+        guards_again: None,
         would: None,
     });
     assert_eq!(shown(settled(&stranded)), success());

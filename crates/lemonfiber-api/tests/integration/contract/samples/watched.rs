@@ -561,6 +561,7 @@ pub(super) fn a_guard_that_stopped() -> lemonfiber_core::model::SupervisionRepor
             command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
         }],
         starts_again: Some("lemonfiber up media".to_owned()),
+        guards_again: Some("lemonfiber hosting install watch".to_owned()),
         would: None,
     }
 }

@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::{assess, supervise, Availability, Loss, ALREADY_GONE, NOTHING_TO_WATCH};
 use crate::app::Ctx;
@@ -12,6 +13,7 @@ use crate::ports::process::{Failure, Output};
 use crate::test_support::{a_context, spoke, Reporting, Scripted};
 use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::scratch::Scratch;
+use lemonfiber_fixtures::support::Recording;
 
 /// A context whose runner answers the stop with `result`, watching the given
 /// data location.
@@ -64,14 +66,34 @@ async fn a_watch_with_no_data_location_says_there_is_nothing_to_watch() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_location_already_gone_when_the_watch_begins_will_not_start() {
+async fn a_location_gone_or_unsaid_when_the_watch_begins_is_waited_for() {
+    for found in [Presence::Gone, Presence::Unknown] {
+        let mut ctx = watching(Ok(spoke("")), Some("/data"));
+        let empty = Reporting::holding(&[], Lifecycle::Running, Health::Healthy);
+        ctx.seams.engine = Arc::new(empty);
+        let waiting = watch(&ctx, Drive::settling(vec![found]));
+        let ended = tokio::time::timeout(Duration::from_secs(3_600), waiting).await;
+        assert!(ended.is_err(), "{found:?}");
+    }
+}
+
+/// Where the engine runs on another machine, a drive that is missing on this one is no loss.
+#[tokio::test(start_paused = true)]
+async fn a_drive_missing_here_says_nothing_of_an_engine_elsewhere() {
+    use crate::ports::docker::{Origin, Target};
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
-    let empty = Reporting::holding(&[], Lifecycle::Running, Health::Healthy);
-    ctx.seams.engine = Arc::new(empty);
-    let refused = watch(&ctx, Drive::playing(vec![Presence::Gone]))
-        .await
-        .err();
-    assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
+    ctx.settings.docker = Target::at("tcp://192.168.1.9:2376", Origin::Variable);
+    ctx.seams.runner = runner.clone();
+    let (gone, forms) = (
+        Drive::settling(vec![Presence::Gone]),
+        ["library".to_owned()],
+    );
+    let waiting = supervise(&ctx, &gone, &forms, Duration::from_secs(5));
+    let ended = tokio::time::timeout(Duration::from_secs(600), waiting).await;
+    assert!(ended.is_err(), "the guard goes on");
+    let stopped = |argv: &Vec<String>| argv.iter().any(|word| word == "stop");
+    assert!(!runner.seen().iter().any(stopped), "{:?}", runner.seen());
 }
 
 #[tokio::test]
@@ -190,14 +212,11 @@ async fn a_rehearsed_watch_says_what_it_would_guard_and_never_takes_a_second_loo
 }
 
 #[tokio::test]
-async fn a_location_this_machine_says_nothing_of_begins_no_watch_rehearsed_or_not() {
-    let run = watching(Ok(spoke("")), Some("/data"));
-    let rehearsed = watching(Ok(spoke("")), Some("/data")).rehearsing();
-    for ctx in [run, rehearsed] {
-        let unsaid = Drive::settling(vec![Presence::Unknown]);
-        let refused = watch(&ctx, unsaid).await.err();
-        assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
-    }
+async fn a_rehearsed_watch_over_a_location_this_machine_says_nothing_of_is_refused() {
+    let ctx = watching(Ok(spoke("")), Some("/data")).rehearsing();
+    let unsaid = Drive::settling(vec![Presence::Unknown]);
+    let refused = watch(&ctx, unsaid).await.err();
+    assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
 }
 
 #[tokio::test]

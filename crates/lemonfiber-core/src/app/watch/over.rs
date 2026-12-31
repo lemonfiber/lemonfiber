@@ -14,13 +14,14 @@ use crate::journal::Kind;
 use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Mounted};
 use crate::ports::filesystem::{Presence, Volume};
+use crate::ports::hosting::Standing as Hosted;
 use crate::project::entry::LIBRARY_TARGET;
 
 use super::super::engine::grounded::{self, Standing};
 use super::super::Ctx;
 use super::asking::PATIENCE;
 pub(in crate::app) use super::held::Halt;
-use super::held::{here, lies_on, named, ran, reached, running, stopped, stopping};
+use super::held::{here, lies_on, named, ran, reached, running, runs, stopped, stopping};
 use super::recording;
 
 /// How many times what runs over a missing location is stopped: the engine may still be
@@ -243,32 +244,54 @@ impl<'a> Over<'a> {
     /// Each running container over the location, as those of these services and the others, or
     /// nothing where the engine does not say.
     async fn mounting(&self) -> Option<(Vec<Container>, Vec<Container>)> {
-        let running = running(self.ctx).await?;
-        let over = join_all(running.iter().map(|one| self.lies_over(one))).await;
-        Some(
-            running
-                .into_iter()
-                .zip(over)
-                .filter_map(|(one, over)| over.then_some(one))
-                .partition(|one| {
-                    self.services
-                        .as_ref()
-                        .is_none_or(|services| services.contains(&one.service))
-                }),
-        )
+        Some(self.standing(running(self.ctx).await?).await)
+    }
+
+    /// Take away each of them that is over the location and does not run, so what starts it
+    /// again makes it anew.
+    pub(in crate::app) async fn taken_away(&self) {
+        let project = &self.ctx.settings.project;
+        let listing = self.ctx.seams.engine.list(project);
+        let Ok(Ok(listed)) = tokio::time::timeout(PATIENCE, listing).await else {
+            return;
+        };
+        let down = |one: &Container| one.project == *project && !one.one_off && !runs(one);
+        let down: Vec<Container> = listed.into_iter().filter(down).collect();
+        let (theirs, _) = self.standing(down).await;
+        let _ = join_all(theirs.iter().map(|one| ran(self.ctx, "rm", one))).await;
+    }
+
+    /// Each of `containers` over the location, as those of these services and the others.
+    async fn standing(&self, containers: Vec<Container>) -> (Vec<Container>, Vec<Container>) {
+        let over = join_all(containers.iter().map(|one| self.lies_over(one))).await;
+        containers
+            .into_iter()
+            .zip(over)
+            .filter_map(|(one, over)| over.then_some(one))
+            .partition(|one| {
+                self.services
+                    .as_ref()
+                    .is_none_or(|services| services.contains(&one.service))
+            })
     }
 
     /// Whether `container` is over the location: by the path the engine says, or, where that is
-    /// nowhere on this machine by any name known for it, by holding it where every service has
-    /// its library.
+    /// nowhere on this machine by any name known for it, by the path lemonfiber wrote for it,
+    /// which is the data location for a service that takes the library and none for any other.
     async fn lies_over(&self, container: &Container) -> bool {
         if lies_on(container, self.root) {
             return true;
         }
-        let library = |one: &&Mounted| one.destination.starts_with(LIBRARY_TARGET);
+        let library = |one: &&Mounted| one.destination == Path::new(LIBRARY_TARGET);
         let Some(library) = container.mounts.iter().find(library) else {
             return false;
         };
+        let written = self.ctx.settings.data_root.as_deref();
+        let given = grounded::declared_mounting(self.ctx, &container.service)
+            && written.is_some_and(|written| written.starts_with(self.root));
+        if !given {
+            return false;
+        }
         let named = here(&library.source);
         let looks = join_all(named.iter().map(|one| self.presence(one))).await;
         looks.iter().all(|look| *look == Some(Presence::Gone))
@@ -326,6 +349,23 @@ impl<'a> Over<'a> {
         let looking = self.ctx.seams.volume.presence(path);
         tokio::time::timeout(PATIENCE, looking).await.ok()
     }
+}
+
+/// The command that starts the guard again, where the operator has it installed and it does not
+/// run.
+pub(in crate::app) async fn guards_again(ctx: &Ctx) -> Option<String> {
+    guard(ctx, |standing| standing == Hosted::Stopped).await
+}
+
+/// The command that starts the guard again once it ended, where the operator has it installed.
+pub(super) async fn installed(ctx: &Ctx) -> Option<String> {
+    guard(ctx, |standing| standing != Hosted::Absent).await
+}
+
+async fn guard(ctx: &Ctx, holds: impl Fn(Hosted) -> bool) -> Option<String> {
+    let name = crate::app::command::Hostable::Watch.name();
+    let held = ctx.seams.hosting.standing(name).await.ok()?;
+    holds(held.standing).then(|| format!("{} hosting install {name}", crate::PRODUCT))
 }
 
 /// The command that starts `forms` again once the drive is back.

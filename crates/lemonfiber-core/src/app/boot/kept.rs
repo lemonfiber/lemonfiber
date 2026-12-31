@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::paths::BOOT as RECORD;
+use crate::config::paths::{BOOT as RECORD, GUARD_STOPPED as GUARDED};
 use crate::docker::State;
 use crate::error::Problem;
 use crate::model::{BootOutcome, BootReport, BootTunnel, BootVerification, LifecycleReport};
@@ -35,10 +35,15 @@ pub(super) struct Acted {
     /// since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     declined: Option<Declined>,
-    /// The restart at which the guard stopped what ran over a data location that was gone,
-    /// where nobody started anything since.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    guarded: Option<u64>,
+}
+
+/// The restart at which the guard stopped what ran over a data location that was gone, where
+/// nobody started anything since. A record of its own, since the guard and the start at boot
+/// write at the same moment.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Guarded {
+    #[serde(default)]
+    at: Option<u64>,
 }
 
 /// Why a run started nothing, against the restart it came after.
@@ -72,22 +77,22 @@ pub(super) async fn acted(ctx: &Ctx) {
 /// nothing where this machine does not say when it started.
 pub(super) async fn guarded(ctx: &Ctx) {
     let at = ctx.started.at().await;
-    kept(ctx, |record| record.guarded = at);
+    super::super::record::keep_beside(ctx, GUARDED, &Guarded { at });
 }
 
 /// Whether the guard stopped the stack at this restart and nobody started it since.
 pub(super) async fn was_left_stopped(ctx: &Ctx) -> bool {
-    let Some(at) = held(ctx).guarded else {
-        return false;
-    };
-    ctx.started.at().await == Some(at)
+    let Guarded { at } = super::super::record::beside(ctx, GUARDED);
+    at.is_some() && ctx.started.at().await == at
 }
 
-/// Forget that the guard stopped the stack, since somebody starts it now.
-pub(super) fn taken_up(ctx: &Ctx) {
-    if held(ctx).guarded.is_some() {
-        kept(ctx, |record| record.guarded = None);
+/// Forget that the guard stopped the stack, since somebody starts it now; whether it had.
+pub(super) fn taken_up(ctx: &Ctx) -> bool {
+    let guarded: Guarded = super::super::record::beside(ctx, GUARDED);
+    if guarded.at.is_some() {
+        super::super::record::keep_beside(ctx, GUARDED, &Guarded::default());
     }
+    guarded.at.is_some()
 }
 
 /// Keep what a run that reached the stack came to: `report` where the start answered one,

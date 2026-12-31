@@ -365,17 +365,18 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         .carried_out(ctx)
         .await
         .map_err(|refused| refused.summary)?;
-    let said = match crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| {
-        ctx.seams.runner.run(&invocation.command)
-    })
-    .await
-    {
-        Ok(output) if output.succeeded() => Ok(()),
-        Ok(refused) => Err(format!(
+    let launched = crate::app::engine::launching::Launch::of(ctx, &invocation.addressed)
+        .tried(&invocation.command)
+        .await
+        .and_then(crate::app::engine::launching::Launched::whole);
+    let said = match launched {
+        Err(gone) => Err(gone.summary),
+        Ok(Ok(output)) if output.succeeded() => Ok(()),
+        Ok(Ok(refused)) => Err(format!(
             "the container engine would not recreate them: {}",
             refused.stderr.trim()
         )),
-        Err(why) => Err(why.to_string()),
+        Ok(Err(why)) => Err(why.to_string()),
     };
     crate::app::engine::halted::after(ctx, &action, &invocation.addressed).await;
     said

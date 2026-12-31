@@ -80,22 +80,11 @@ pub(crate) async fn grounded(ctx: &Ctx, action: &Action) -> Result<(), Box<Probl
     }
 }
 
-/// Look again once a start came up, and keep where the location is mounted: it may have gone
-/// while the start ran, and what was started then runs over whatever is left there.
-///
-/// # Errors
-///
-/// Where the location is gone, or is not on the mount it was kept on.
-pub(crate) async fn came_up(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let Some(root) = ctx.settings.data_root.as_deref() else {
-        return Ok(());
-    };
-    let looking = standing(ctx, ctx.seams.volume.as_ref(), root);
-    if let Ok(Standing::Away(why)) = tokio::time::timeout(mounted::WITHIN, looking).await {
-        return Err(Box::new(went(root, &why)));
-    }
-    mounted::kept(ctx).await;
-    Ok(())
+/// The data location a start stands on: none where the engine runs on another machine, whose
+/// drives are not this one's.
+pub(crate) fn location(ctx: &Ctx) -> Option<&Path> {
+    let here = !ctx.settings.docker.is_remote();
+    ctx.settings.data_root.as_deref().filter(|_| here)
 }
 
 /// The same thing with the waiting spelled out, so a test can drive it without
@@ -114,7 +103,7 @@ async fn waited(
     if !super::starts(action) {
         return Ok(());
     }
-    let Some(root) = ctx.settings.data_root.as_deref() else {
+    let Some(root) = location(ctx) else {
         return Ok(());
     };
     let Err(mut why) = present(ctx, root).await else {
@@ -147,7 +136,7 @@ pub(crate) async fn once(ctx: &Ctx) -> Result<(), Box<Problem>> {
 
 /// Whether the data location is there now, on a rehearsal as on any run.
 async fn now(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    match ctx.settings.data_root.as_deref() {
+    match location(ctx) {
         Some(root) => present(ctx, root).await,
         None => Ok(()),
     }
@@ -219,26 +208,42 @@ fn mounted_by(ctx: &Ctx, services: &[String]) -> bool {
 /// Each of `services` that mounts the data location, as an installed plugin or the stack
 /// declares it. One neither declares is taken to.
 pub(crate) fn mounting(ctx: &Ctx, services: &[String]) -> Vec<String> {
+    let declared = declared(ctx);
+    let mounts = |id: &&String| declared(id.as_str()).unwrap_or(true);
+    services.iter().filter(mounts).cloned().collect()
+}
+
+/// Whether an installed plugin or the stack declares `service` and has it mount the data
+/// location.
+pub(crate) fn declared_mounting(ctx: &Ctx, service: &str) -> bool {
+    declared(ctx)(service).unwrap_or(false)
+}
+
+/// Whether a service mounts the data location, as an installed plugin or the stack declares
+/// it, nothing for one neither declares.
+fn declared(ctx: &Ctx) -> impl Fn(&str) -> Option<bool> {
     let register = crate::app::plugins::read_or_empty(ctx);
     let manifest = ctx.stack.manifest().ok();
-    let mounts = |id: &&String| {
+    move |id| {
         let brought = (register.installed().iter())
             .flat_map(|one| &one.services)
-            .find(|placed| placed.service == **id)
+            .find(|placed| placed.service == id)
             .map(|placed| placed.takes_data);
         let shipped = (manifest.iter())
             .flat_map(|manifest| &manifest.services)
-            .find(|service| service.id == **id)
+            .find(|service| service.id == id)
             .map(|service| service.takes_data);
-        brought.or(shipped).unwrap_or(true)
-    };
-    services.iter().filter(mounts).cloned().collect()
+        brought.or(shipped)
+    }
 }
 
 /// What is said while a location that is not there is looked for again.
 pub(crate) fn waiting_for(root: &Path) -> String {
     format!("waiting for the data location {} to appear", root.display())
 }
+
+/// The volume a location on another machine is taken to be on, which nothing here can look at.
+pub(crate) const ELSEWHERE: u64 = 0;
 
 /// Where a data location stands at one look.
 pub(crate) enum Standing {
@@ -252,6 +257,9 @@ pub(crate) enum Standing {
 
 /// Where the location `root` stands now, as `volume` finds it.
 pub(crate) async fn standing(ctx: &Ctx, volume: &dyn Volume, root: &Path) -> Standing {
+    if ctx.settings.docker.is_remote() {
+        return Standing::On(ELSEWHERE);
+    }
     let found = volume.presence(root).await;
     if matches!(found, Presence::Gone) {
         return Standing::Away(Box::new(never_appeared(root)));
@@ -278,7 +286,7 @@ async fn present(ctx: &Ctx, root: &Path) -> Result<(), Box<Problem>> {
 /// happen: an operator told a start was refused wants to know why that is the
 /// kindness rather than the obstruction, and "a second library on the system disk" is
 /// the sentence that says so.
-fn never_appeared(root: &Path) -> Problem {
+pub(super) fn never_appeared(root: &Path) -> Problem {
     Problem::new(
         NO_DATA_LOCATION,
         format!("The data location {} is not there", root.display()),
@@ -290,23 +298,6 @@ fn never_appeared(root: &Path) -> Problem {
             .with_detail(
                 "If the location has moved for good, run setup and choose where it is now",
             ),
-    )
-    .in_state(State::Guided)
-}
-
-/// What to tell an operator whose data location went, for `why`, while a start over it ran.
-fn went(root: &Path, why: &Problem) -> Problem {
-    Problem::new(
-        NO_DATA_LOCATION,
-        format!(
-            "The data location {} went away while the stack was starting: {}",
-            root.display(),
-            why.summary
-        ),
-        "What was started runs, and what it writes lands on this machine's own disk in place of \
-         the drive. Nothing starts over it again until the drive is back.",
-        Remedy::new("Stop the stack, connect the drive, then start it again")
-            .with_detail(format!("{} down", crate::PRODUCT)),
     )
     .in_state(State::Guided)
 }
@@ -326,9 +317,17 @@ fn left_behind(root: &Path, strayed: &mounted::Strayed) -> Problem {
         ),
         Remedy::new("Connect the drive or mount holding the data location, then start again"),
     )
+    .or_try(Remedy::new(
+        "Where the drive is connected and shows up under another name, move the folder that has \
+         its old name out of the way, then connect the drive again",
+    ))
     .or_try(
         Remedy::new("Name the location again, where you moved the data there on purpose")
-            .with_detail(format!("{} config set DATA_ROOT {root}", crate::PRODUCT)),
+            .with_detail(format!(
+                "{} config set DATA_ROOT {}",
+                crate::PRODUCT,
+                crate::shell::typed(&root.to_string(), crate::platform::HOST_OS)
+            )),
     )
     .in_state(State::Guided)
 }

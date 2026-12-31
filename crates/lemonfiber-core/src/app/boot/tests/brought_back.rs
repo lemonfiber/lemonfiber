@@ -1,8 +1,10 @@
 //! What the engine brought back before the data drive was there.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use super::*;
 use crate::ports::filesystem::Presence;
-use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::mounted::{Drive, Mounts};
 use lemonfiber_fixtures::support::Recording;
 
 /// A machine asked to bring the library back, running `services` over a data drive that
@@ -58,6 +60,10 @@ async fn a_drive_still_away_stops_what_came_back_and_starts_nothing() {
         summary,
         "and it is said at the next command"
     );
+    let (ctx, heard) = listening(ctx);
+    reported(&ctx).await;
+    let said = heard.said().join("\n");
+    assert!(said.contains("(lemonfiber up library)"), "{said}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -124,6 +130,15 @@ async fn a_drive_away_with_no_engine_to_ask_stops_nothing() {
     assert_eq!(held(&ran).as_deref(), Some(super::super::ENGINE_NEVER_CAME));
     assert!(ran.is_ok_and(|report| !report.declined()), "it failed");
     assert!(told(&runner, "stop").is_empty());
+    let filed = crate::app::conditions::load(&ctx).get(CHECK).cloned();
+    assert!(
+        filed.as_ref().is_some_and(|one| {
+            one.summary.contains("The data drive is missing")
+                && one.remedies.first().and_then(|one| one.detail.as_deref())
+                    == Some("lemonfiber down, then lemonfiber up library")
+        }),
+        "{filed:?}"
+    );
 }
 
 /// An engine that answers only at the second wait still has what it brought back stopped.
@@ -224,4 +239,119 @@ async fn a_rehearsed_boot_stops_nothing_over_a_drive_that_is_away() {
     );
     let _ = run(&ctx.rehearsing()).await;
     assert!(told(&runner, "stop").is_empty());
+}
+
+/// A machine whose drive goes, leaving its folder, once a start runs, and is back once `back`
+/// stops ran; what its `docker` was told.
+fn going(name: &str, back: Option<usize>) -> (Ctx, Arc<Recording>) {
+    let engine = Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+        .mounting(&[("/Volumes/Media", "/data")]);
+    let mut ctx = ctx_at(name, plugged_in(1_000), Arc::new(engine));
+    ctx.settings.data_root = Some("/Volumes/Media".into());
+    let mounts = Arc::new(Mounts::default()).mounted("/Volumes/Media", Presence::On(9));
+    let (goes, returns) = (Arc::clone(&mounts), Arc::clone(&mounts));
+    let (went, stops) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let runner = Recording::answering(Ok(spoke("")))
+        .on("up", move || {
+            if went.fetch_add(1, Ordering::SeqCst) == 0 {
+                goes.unmounted("/Volumes/Media");
+            }
+        })
+        .on("stop", move || {
+            if Some(stops.fetch_add(1, Ordering::SeqCst) + 1) == back {
+                let _ = returns.mounted("/Volumes/Media", Presence::On(9));
+            }
+        });
+    let runner = Arc::new(runner);
+    ctx.seams.runner = runner.clone();
+    asked_for_the_library(&ctx);
+    (ctx.with_volume(mounts), runner)
+}
+
+/// How many times the stack was started.
+fn starts(runner: &Recording) -> usize {
+    let up = |argv: &&Vec<String>| argv.iter().any(|word| word == "up");
+    runner.seen().iter().filter(up).count()
+}
+
+/// A drive that goes while the start at boot runs and stays away has what was started stopped,
+/// is what the boot is said to have failed of, and starts nothing over the folder it left.
+#[tokio::test(start_paused = true)]
+async fn a_drive_that_goes_while_the_boot_starts_the_stack_has_it_stopped() {
+    let (ctx, runner) = going("boot-went", None);
+
+    let refused = run(&ctx).await.err();
+
+    assert_eq!(starts(&runner), 1, "no later try starts over the folder");
+    let stops = told(&runner, "stop");
+    assert!(!stops.is_empty() && stops.iter().all(|one| one == "docker stop id-jellyfin"));
+    assert!(refused.is_some());
+    let filed = crate::app::conditions::load(&ctx).get(CHECK).cloned();
+    assert!(
+        filed.is_some_and(|one| !one.meaning.contains("nothing has been running")
+            && one.remedies.first().and_then(|one| one.detail.as_deref())
+                == Some("lemonfiber up library"))
+    );
+}
+
+/// One that is back before the next try has the stack started once more, and not before what
+/// ran over the folder was stopped.
+#[tokio::test(start_paused = true)]
+async fn a_drive_that_is_back_at_the_next_try_has_the_stack_started_again() {
+    let (ctx, runner) = going("boot-went-and-back", Some(2));
+
+    let _ = run(&ctx).await;
+
+    assert_eq!(starts(&runner), 2);
+    assert!(!told(&runner, "stop").is_empty());
+}
+
+/// A start tried again makes the containers over the drive anew where that is there, and leaves
+/// them where it is not or on a rehearsal.
+#[tokio::test(start_paused = true)]
+async fn containers_are_made_anew_only_over_a_drive_that_is_there() {
+    let forms = ["library".to_owned()];
+    for (name, found, rehearsed, anew) in [
+        ("boot-anew", Presence::On(9), false, true),
+        ("boot-anew-away", Presence::Gone, false, false),
+        ("boot-anew-rehearsed", Presence::On(9), true, false),
+    ] {
+        let (mut ctx, runner) = machine(name, &[], vec![found], spoke(""));
+        ctx.seams.engine = Arc::new(
+            Reporting::holding(&["jellyfin"], Lifecycle::Exited, Health::None)
+                .mounting(&[("/data", "/data")]),
+        );
+        if rehearsed {
+            ctx = ctx.rehearsing();
+        }
+        super::super::drive::made_anew(&ctx, &forms).await;
+        let taken = told(&runner, "rm") == ["docker rm id-jellyfin"];
+        assert_eq!(taken, anew, "{name}");
+    }
+}
+
+/// Somebody who starts what the guard stopped is told that the guard itself does not run, once,
+/// and only where they have it.
+#[tokio::test(start_paused = true)]
+async fn a_start_after_the_guard_stopped_the_stack_names_what_starts_the_guard() {
+    use crate::ports::hosting::{Manager, Standing};
+    use lemonfiber_fixtures::hosting::Hosting;
+
+    for has_it in [true, false] {
+        let (ctx, _) = machine("boot-unguarded", &[], vec![Presence::On(9)], spoke(""));
+        let manager = Hosting::with(Manager::Systemd);
+        if has_it {
+            manager.hold("watch", Hosting::installed("watch", Standing::Stopped));
+        }
+        let (ctx, heard) = listening(ctx.with_hosting(manager));
+        super::super::guard_stops(&ctx).await;
+        for _ in 0..2 {
+            assert!(super::super::left_stopped(&ctx).await.is_ok());
+        }
+        let said = heard.said();
+        assert_eq!(said.len(), usize::from(has_it), "{said:?}");
+        assert!(said
+            .iter()
+            .all(|line| line.contains("lemonfiber hosting install watch")));
+    }
 }

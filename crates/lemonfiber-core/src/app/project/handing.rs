@@ -6,8 +6,10 @@ use std::collections::BTreeSet;
 
 use super::super::Ctx;
 use crate::app::engine::grounded;
+use crate::app::engine::launching::Launch;
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
+use crate::ports::process::{Failure, Output};
 use crate::stack::closure::Plan;
 use crate::stack::compose::{build, Action};
 
@@ -20,13 +22,14 @@ use crate::stack::compose::{build, Action};
 /// and where they could not be taken away, or not be started again.
 pub(super) async fn recreated(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
     grounded::over(ctx, services).await?;
-    for action in [
+    let [removing, starting] = [
         Action::Remove(services.to_vec()),
         Action::Start(services.to_vec()),
-    ] {
-        obeyed(ctx, services, &aimed(ctx, services, &action)).await?;
-    }
-    Ok(())
+    ]
+    .map(|action| aimed(ctx, services, &action));
+    obeyed(ctx, services, &removing).await?;
+    let launched = Launch::of(ctx, services).run(&starting).await?;
+    renewed(services, launched.whole()?)
 }
 
 /// The command `action` is, aimed at `services` of the project as written.
@@ -44,7 +47,8 @@ pub(super) fn aimed(ctx: &Ctx, services: &[String], action: &Action) -> Vec<Stri
     build(&plan, &ctx.settings, &stack, action, ctx.environment)
 }
 
-/// Run `command`, which takes away the containers of `services` or creates them again.
+/// Run `command`, which takes away the containers of `services` or creates them again and
+/// starts none.
 ///
 /// # Errors
 ///
@@ -54,7 +58,16 @@ pub(super) async fn obeyed(
     services: &[String],
     command: &[String],
 ) -> Result<(), Box<Problem>> {
-    let why = match ctx.seams.runner.run(command).await {
+    renewed(services, ctx.seams.runner.run(command).await)
+}
+
+/// Whether what `ran` for the containers of `services` succeeded.
+///
+/// # Errors
+///
+/// Where it did not, naming those services and why.
+fn renewed(services: &[String], ran: Result<Output, Failure>) -> Result<(), Box<Problem>> {
+    let why = match ran {
         Ok(output) if output.succeeded() => return Ok(()),
         Ok(refused) => refused.stderr.trim().to_owned(),
         Err(why) => why.to_string(),

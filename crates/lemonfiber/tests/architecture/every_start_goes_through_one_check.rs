@@ -149,8 +149,13 @@ const STARTING_NOTHING: [(At, &str); 10] = [
 /// The one that takes every container away before it starts it again, so none is stopped.
 const TAKEN_AWAY_FIRST: At = ("app/project/handing.rs", "recreated");
 
-/// The one function starting a container by the engine's id for it, with the check it makes.
-const BY_ID: (At, &str) = (("update/run/resting.rs", "unparked"), "loose");
+/// The one function starting a container by the engine's id for it, with the one that hands it
+/// each and the check that one makes.
+const BY_ID: (At, At, &str) = (
+    ("update/run/resting.rs", "started"),
+    ("update/run/resting.rs", "unparked"),
+    "loose",
+);
 
 /// Each other function saying the word the engine starts a container with, with what it says
 /// it for.
@@ -338,7 +343,7 @@ fn each_function_carrying_a_start_out_makes_its_check() {
 #[test]
 fn a_container_is_started_by_its_id_in_one_place_and_that_one_makes_the_check() {
     let every = functions();
-    let (at, check) = BY_ID;
+    let (at, by, check) = BY_ID;
     let saying: BTreeSet<(String, String)> = every
         .iter()
         .filter(|(_, function)| function.says_start)
@@ -352,6 +357,6 @@ fn a_container_is_started_by_its_id_in_one_place_and_that_one_makes_the_check() 
 
     assert_eq!(saying, listed);
     assert!(every
-        .get(&owned(at))
+        .get(&owned(by))
         .is_some_and(|function| function.calls.contains(check)));
 }
