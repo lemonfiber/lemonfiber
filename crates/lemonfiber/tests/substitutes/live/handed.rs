@@ -48,8 +48,8 @@ pub(super) fn held(seeded: &Ran, called: &str, held_as: &[&str], ours: impl Fn(&
     );
 }
 
-/// Hold the cross-seed tool of `core` to holding the torrent client and the indexer
-/// `indexer` after the seed `seeded`, each taking the credential it was handed, and to a seed
+/// Hold the cross-seed tool of `core` to holding the torrent client and every indexer,
+/// `indexer` among them, after the seed `seeded`, each taking the credential it was handed, and to a seed
 /// after that starting nothing again.
 ///
 /// # Panics
@@ -64,7 +64,6 @@ pub(super) fn cross_seeding(core: &Core, seeded: &Ran, indexer: &str) {
         }
     };
     came(seeded, TAKEN_UP);
-    let searched = BTreeSet::from([indexer.to_owned()]);
     let mut read = String::new();
     let holds = waited(UP_WITHIN, || {
         let shown = core.run(&["cross-seed", "show"], "");
@@ -72,12 +71,14 @@ pub(super) fn cross_seeding(core: &Core, seeded: &Ran, indexer: &str) {
         let client = super::serving::documents(&shown.said)
             .into_iter()
             .find_map(|one| one.pointer("/data/client/state"));
+        let taken = accepted(&shown.said, "/data/indexers");
         client == Some(&Value::from("accepted"))
-            && accepted(&shown.said, "/data/indexers") == searched
+            && taken.contains(indexer)
+            && taken.len() == listed(&shown.said, "/data/indexers").count()
     });
     assert!(
         holds,
-        "cross-seed does not hold its torrent client and {searched:?}:\n{read}"
+        "cross-seed does not hold its torrent client and every indexer, {indexer} among them:\n{read}"
     );
     let again = core.run(&["seed"], "");
     step(&again, "a seed once cross-seed holds what it was handed");
