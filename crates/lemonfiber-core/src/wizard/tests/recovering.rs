@@ -542,6 +542,20 @@ fn files_an_undo_deleted_are_named_by_their_title() {
 }
 
 #[test]
+fn an_update_of_a_plugin_is_named_as_a_move() {
+    let updated = Change {
+        at: Instant::EPOCH,
+        operation: crate::plugin::owner("komga"),
+        target: "komga".to_owned(),
+        kind: Kind::Updated {
+            previous: "1.2.0".to_owned(),
+            current: "1.3.0".to_owned(),
+        },
+    };
+    assert_eq!(described(&updated), "the move to 1.3.0");
+}
+
+#[test]
 fn a_replaced_pinned_certificate_is_named_as_what_it_replaced() {
     let replaced = Change {
         at: Instant::EPOCH,

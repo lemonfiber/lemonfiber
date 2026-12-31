@@ -357,6 +357,7 @@ pub fn every() -> Vec<Code> {
 pub const RETIRED: &[&str] = &[
     "ASKING-11",
     "CONFIG-7",
+    "LIFE-13",
     "QUOTA-3",
     "SETUP-6",
     "STACK-3",

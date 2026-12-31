@@ -79,14 +79,6 @@ async fn a_restart_over_a_linked_directory_restarts_nothing() {
 }
 
 #[tokio::test]
-async fn a_streamed_start_over_a_linked_directory_opens_no_stream() {
-    let (ctx, runner) = linked("linking-stream", &LIBRARY, "navidrome");
-    let opened = crate::app::start_progress(&ctx, &library(), &[], None).await;
-    assert_eq!(opened.err().map(|problem| problem.code), Some(MOUNT_LINKED));
-    assert!(!runner.ran("up"), "{:?}", runner.seen());
-}
-
-#[tokio::test]
 async fn a_switch_over_a_linked_directory_stops_and_starts_nothing() {
     let (ctx, runner) = linked("linking-switch", &["jellyfin", "qbittorrent"], "navidrome");
     let outcome = dispatch(

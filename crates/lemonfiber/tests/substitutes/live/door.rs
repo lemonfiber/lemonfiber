@@ -54,6 +54,14 @@ pub struct Behind {
     at: (String, u16),
 }
 
+/// A member signed in there.
+struct Session {
+    /// The header the server reads them in.
+    presenting: String,
+    /// The account it holds for them.
+    user: String,
+}
+
 /// The service each ask of `capability` settled on in what `wiring` said, of those `by`
 /// makes where it names one.
 pub(super) fn settled(wiring: &Ran, by: Option<&str>, capability: &str) -> Option<String> {
@@ -279,6 +287,85 @@ impl Behind {
         }
     }
 
+    /// `member` signed in there with `word` and answered as themselves. Nothing where the
+    /// household's members are not held by that server, or it is signed in to another way.
+    ///
+    /// # Panics
+    ///
+    /// At the first of those that is not so, with what was answered.
+    fn session(&self, core: &Core, member: &str, word: &str) -> Option<Session> {
+        let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
+        let native = self.server.get("native").and_then(toml::Value::as_str);
+        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
+        let (true, Some((_, header, scheme))) =
+            (holding.as_deref() == Some(self.speaking.as_str()), api)
+        else {
+            println!("{member} is not held by {:?}", id(&self.server));
+            return None;
+        };
+        let presenting =
+            |token: &str| format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n");
+        let signed = self.asked(
+            ("POST", "/Users/AuthenticateByName"),
+            &presenting(""),
+            &serde_json::json!({ "Username": member, "Pw": word }).to_string(),
+        );
+        let said = document(&signed, "signing in");
+        let text = |at: &str| said.pointer(at).and_then(serde_json::Value::as_str);
+        assert_eq!(text("/User/Name"), Some(member), "who signed in");
+        let (Some(token), Some(user)) = (text("/AccessToken"), text("/User/Id")) else {
+            unreachable!("signing in named no session");
+        };
+        let session = Session {
+            presenting: presenting(token),
+            user: user.to_owned(),
+        };
+        let read = self.read(&session, "");
+        let name = read.get("Name").and_then(serde_json::Value::as_str);
+        assert_eq!(name, Some(member));
+        Some(session)
+    }
+
+    /// What `path` beneath the account of `session` answers it.
+    ///
+    /// # Panics
+    ///
+    /// Where it answers anything but a success.
+    fn read(&self, session: &Session, path: &str) -> serde_json::Value {
+        let path = format!("/Users/{}{path}", session.user);
+        document(&self.asked(("GET", &path), &session.presenting, ""), &path)
+    }
+
+    /// Hold `member`, whose password is `word`, to signing in there.
+    ///
+    /// # Panics
+    ///
+    /// Where that server does not hold them, or does not let them in.
+    pub fn lets_in(&self, core: &Core, member: &str, word: &str) {
+        let session = self.session(core, member, word);
+        assert!(session.is_some(), "{member} cannot sign in");
+    }
+
+    /// Have `member`, invited and with no password given yet, choose `word`.
+    ///
+    /// # Panics
+    ///
+    /// Where that server does not hold them, or does not take it.
+    pub fn chooses(&self, core: &Core, member: &str, word: &str) {
+        let session = self.session(core, member, "");
+        assert!(session.is_some(), "{member} cannot sign in");
+        let Some(session) = session else {
+            return;
+        };
+        let chosen = self.asked(
+            ("POST", &format!("/Users/{}/Password", session.user)),
+            &session.presenting,
+            &serde_json::json!({ "CurrentPw": "", "NewPw": word }).to_string(),
+        );
+        let status = chosen.map(|answered| answered.status);
+        assert!(matches!(status, Ok(200..=299)), "choosing: {status:?}");
+    }
+
     /// Hold `member`, invited and with no password given yet, to signing in there and being
     /// answered as themselves, and, where `title` names one, to reading its page. Nothing
     /// where the household's members are not held by that server, or it is signed in to
@@ -288,39 +375,10 @@ impl Behind {
     ///
     /// At the first of those that is not so, with what was answered.
     pub fn signs_in(&self, core: &Core, member: &str, title: Option<&str>) {
-        let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
-        let native = self.server.get("native").and_then(toml::Value::as_str);
-        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
-        let (true, Some((_, header, scheme))) =
-            (holding.as_deref() == Some(self.speaking.as_str()), api)
-        else {
-            println!("{member} is not held by {:?}", id(&self.server));
+        let Some((session, title)) = self.session(core, member, "").zip(title) else {
             return;
         };
-        let presenting =
-            |token: &str| format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n");
-        let signed = self.asked(
-            ("POST", "/Users/AuthenticateByName"),
-            &presenting(""),
-            &serde_json::json!({ "Username": member, "Pw": "" }).to_string(),
-        );
-        let said = document(&signed, "signing in");
-        let text = |at: &str| said.pointer(at).and_then(serde_json::Value::as_str);
-        assert_eq!(text("/User/Name"), Some(member), "who signed in");
-        let (Some(token), Some(user)) = (text("/AccessToken"), text("/User/Id")) else {
-            unreachable!("signing in named no session");
-        };
-        let read = |path: &str| document(&self.asked(("GET", path), &presenting(token), ""), path);
-        assert_eq!(
-            read(&format!("/Users/{user}"))
-                .get("Name")
-                .and_then(serde_json::Value::as_str),
-            Some(member)
-        );
-        let Some(title) = title else {
-            return;
-        };
-        let held = read(&format!("/Users/{user}/Items?Recursive=true"));
+        let held = self.read(&session, "/Items?Recursive=true");
         let named = |one: &&serde_json::Value| {
             one.get("Name").and_then(serde_json::Value::as_str) == Some(title)
         };
@@ -332,7 +390,7 @@ impl Behind {
             .filter(named)
             .find_map(|one| one.get("Id")?.as_str());
         assert!(item.is_some(), "{member} is shown no {title}");
-        let page = read(&format!("/Users/{user}/Items/{}", item.unwrap_or_default()));
+        let page = self.read(&session, &format!("/Items/{}", item.unwrap_or_default()));
         assert!(named(&&page), "{title} has no page for {member}");
     }
 

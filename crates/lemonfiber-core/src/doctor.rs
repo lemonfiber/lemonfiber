@@ -60,6 +60,7 @@ pub(crate) mod requested;
 pub mod scheduled;
 pub mod seasons;
 pub(crate) mod services_room;
+pub(crate) mod set_aside;
 pub(crate) mod standing;
 pub mod storage;
 pub(crate) mod stranded;

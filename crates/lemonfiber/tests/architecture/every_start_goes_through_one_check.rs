@@ -43,11 +43,6 @@ const CARRIED: [(At, At, &str); 17] = [
         "let_go",
     ),
     (
-        ("app/engine/streaming.rs", "aimed"),
-        ("app/engine/streaming.rs", "start_progress"),
-        "carried_out",
-    ),
-    (
         ("app/engine/switch.rs", "moving"),
         ("app/engine/switch.rs", "moving"),
         "carried_out",
@@ -58,9 +53,14 @@ const CARRIED: [(At, At, &str); 17] = [
         "renewed",
     ),
     (
-        ("app/plugins/proving.rs", "up"),
+        ("app/plugins/proving/bringing.rs", "up_from"),
         ("app/plugins/proving/readying.rs", "readied"),
         "renewed",
+    ),
+    (
+        ("app/plugins/updating/swapping/closed.rs", "withdrawn"),
+        ("app/plugins/updating/swapping/closed.rs", "withdrawn"),
+        "let_go",
     ),
     (
         ("app/plugins/proving/restarting.rs", "restarted"),

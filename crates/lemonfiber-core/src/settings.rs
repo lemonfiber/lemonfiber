@@ -198,6 +198,26 @@ pub(crate) fn backup_limit(ctx: &Ctx) -> Option<u64> {
         .map(|mebibytes| u64::from(mebibytes) * crate::plugin::program::MEBIBYTE.unsigned_abs())
 }
 
+/// How many days the version of a plugin an update replaced is kept: none where nothing is
+/// recorded, `history` is, or what is recorded is neither, which keeps it for as long as the
+/// change record holds the update.
+pub(crate) fn plugin_undo_days(ctx: &Ctx) -> Option<u32> {
+    recorded::Recorded::of(ctx)
+        .value(own::PLUGIN_UNDO)
+        .and_then(|value| own::plugin_undo(value).ok().flatten())
+}
+
+/// [`plugin_undo_days`] as recorded beside the file `at`, and the most it can be where what is
+/// recorded cannot be read.
+pub(crate) fn plugin_undo_days_beside(at: &std::path::Path) -> Option<u32> {
+    match store::Settings::at(&at.with_file_name(SETTINGS)) {
+        Ok(settings) => settings
+            .value(own::PLUGIN_UNDO)
+            .and_then(|value| own::plugin_undo(value).ok().flatten()),
+        Err(_) => Some(*own::PLUGIN_UNDO_KEPT.end()),
+    }
+}
+
 /// How many seconds a running copy may write nothing before it reads stalled: the minutes
 /// recorded, or the default where none is or what is recorded is not one.
 pub(crate) fn copy_stalled(ctx: &Ctx) -> u64 {

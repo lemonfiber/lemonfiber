@@ -18,6 +18,7 @@ use lemonfiber_contract::capabilities::request::{gate, intake};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
+use crate::plugin::Installed;
 use crate::ports::filesystem::Readable;
 use crate::ports::service::Protocol;
 use crate::wiring::{Address, Filler, Fillers};
@@ -336,6 +337,37 @@ pub(crate) fn accounts_at(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
 pub(crate) fn accounts_outside(ctx: &Ctx) -> Option<String> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
     accounts_at(ctx, &manifest)
+}
+
+/// Write the administrator's credential where each adapter of `coming` in front of a media
+/// server reads it, as the store holds it now: the version coming on may find its adapter's
+/// directory without it. Nothing for a server no password is recorded of.
+///
+/// # Errors
+///
+/// Why the store could not be read or an adapter's configuration would not take it, in words.
+pub(crate) fn handed_again(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    coming: &Installed,
+) -> Result<(), String> {
+    crate::settings::Stores::read(ctx).map_err(|why| why.to_string())?;
+    let mut register = crate::app::plugins::read_or_empty(ctx);
+    register.replace(coming.clone());
+    let (manifest, installed) = crate::seed::run::offered(ctx, manifest, register.installed());
+    let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let fillers = crate::seed::run::filled(ctx, &manifest, &installed, project.as_deref());
+    let servers = coming
+        .services
+        .iter()
+        .filter_map(|placed| MediaServer::at(&fillers, fillers.service(&placed.service)?));
+    for server in servers {
+        let held = server.recorded_password(ctx);
+        if let Some(password) = held.filter(|held| !held.is_empty()) {
+            server.hand_upstream(ctx, &password)?;
+        }
+    }
+    Ok(())
 }
 
 /// The stack's services and every installed plugin's, with the stack written where the

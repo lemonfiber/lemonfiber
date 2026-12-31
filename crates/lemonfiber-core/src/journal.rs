@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use crate::instant::Instant;
 
 pub use acting::{Action, Undo};
-pub use keeping::{horizon, kept, runs, RUNS_KEPT};
+pub use keeping::{horizon, kept, runs, Held, RUNS_KEPT};
 pub use sealing::{is_sealed, Seal, KEY_FILE};
 pub(crate) use sealing::{scrubbed, store_of};
 
@@ -359,6 +359,13 @@ pub enum Kind {
         service: String,
         /// The release that moved it.
         release: String,
+    },
+    /// A plugin was updated: the version recorded was replaced with another.
+    Updated {
+        /// The version replaced.
+        previous: String,
+        /// The version it brought.
+        current: String,
     },
     /// A curator dropped a stuck download from its client and blocklisted its release,
     /// then searched for the title again. Undoing asks it to grab that release again.

@@ -50,6 +50,21 @@ pub(super) fn at_the_terminal(name: &str) -> Problem {
     )
 }
 
+/// Said where `name`'s account is switched off and administers the media server still.
+pub(super) fn still_administers(name: &str) -> Problem {
+    Problem::new(
+        codes::reissue::STILL_ADMINISTERS,
+        format!("{name} is switched off and still administers the media server"),
+        "Nothing was reset. A new way in would let them administer it again, and whoever switched \
+         them off may not have wanted that",
+        Remedy::new(
+            "Take that role away on the media server's own page first, then run this again. Where \
+             they are to administer it, switch them on there instead",
+        )
+        .with_detail(reissue(name)),
+    )
+}
+
 /// Said where the media server would not finish `name`'s reset.
 ///
 /// How far it came is not known here, so nothing is claimed of the password they had. The offer it

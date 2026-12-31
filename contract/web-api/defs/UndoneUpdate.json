@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An update of a plugin that can be undone, or was: the versions it goes between, and what\nbecomes of the data of each service.",
+  "type": "object",
+  "properties": {
+    "from": {
+      "description": "The version it goes back from.",
+      "type": "string"
+    },
+    "plugin": {
+      "description": "The plugin.",
+      "type": "string"
+    },
+    "services": {
+      "description": "Every service of the version it goes back to, in the order that version declares them.",
+      "type": "array",
+      "items": {
+        "$ref": "UndoneService.json"
+      }
+    },
+    "to": {
+      "description": "The version it goes back to.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "plugin",
+    "from",
+    "to",
+    "services"
+  ]
+}

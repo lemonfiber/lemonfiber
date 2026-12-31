@@ -330,6 +330,36 @@ async fn a_declined_account_still_switched_on_is_switched_off() {
     );
 }
 
+/// One who declined and administers the media server now is left as they are, and said.
+#[tokio::test]
+async fn a_declined_account_that_administers_now_is_left_and_said() {
+    let env = recorded_admin("declined-administers");
+    let stack_dir = stack_with_decline("declined-administers");
+    let stack = stack_dir.leaked();
+    let decline = offered_and_maybe_refused(&env, "ana-token", true);
+    let mut ana = ana(false);
+    ana.access.administrator = true;
+    let http = a_server_holding(&[ana], media::taken());
+    let ctx = over(&env, stack, http.clone(), Some(&decline));
+
+    let said = dispatch(Command::Household { member: None }, &ctx).await;
+    gone(&env, stack);
+
+    let Ok(Outcome::Household(report)) = said else {
+        unreachable!("the household was read");
+    };
+    assert!(!switched_ana_off(&http.requests()));
+    assert!(
+        report
+            .noted
+            .iter()
+            .any(|finding| finding
+                .starts_with("ana administers the media server and has no password")),
+        "{:?}",
+        report.noted
+    );
+}
+
 /// A rehearsal switches nothing off: the account still stands as declined, and nothing
 /// is written to the media server.
 #[tokio::test]

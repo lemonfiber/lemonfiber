@@ -10,9 +10,18 @@ use super::entry::{literal, Entry, CONFIGURATION_TREE, INSIDE, LIBRARY_VOLUME, M
 use crate::config::storage::Export;
 use crate::topology::{Network, Topology};
 
+mod closed;
+
+pub(crate) use closed::closed;
+
 /// `document` as the YAML Compose reads, or nothing where it cannot be written.
 pub(crate) fn yaml(document: &impl Serialize) -> String {
     serde_norway::to_string(document).unwrap_or_default()
+}
+
+/// What the document `text` says, or nothing where it cannot be read.
+fn read<T: serde::de::DeserializeOwned + Default>(text: &str) -> T {
+    serde_norway::from_str(text).unwrap_or_default()
 }
 
 /// Why `text` is no document Compose reads, where it is none: it does not parse, or a
@@ -25,7 +34,7 @@ pub(crate) fn unreadable(text: &str) -> Option<String> {
 
 /// The services of the document `text`, none where it is no document.
 fn services(text: &str) -> serde_norway::Mapping {
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    let document: serde_norway::Value = read(text);
     let services = document
         .get("services")
         .and_then(serde_norway::Value::as_mapping);
@@ -39,6 +48,12 @@ pub(super) fn entries(text: &str) -> Vec<(String, serde_json::Value)> {
         Some((name.as_str()?.to_owned(), plain))
     });
     read.collect()
+}
+
+/// The image the document `text` gives `service`, where it declares one.
+pub(crate) fn image(text: &str, service: &str) -> Option<String> {
+    let entry = services(text).get(service)?.get("image")?.clone();
+    entry.as_str().map(str::to_owned)
 }
 
 /// Every profile a service of the document `text` sits in.
@@ -65,7 +80,7 @@ pub(crate) fn sliced(text: &str, names: &[&str]) -> String {
 
 /// The document `text` without the environment of each of `names`.
 pub(super) fn unanswered(text: &str, names: &[String]) -> String {
-    let mut document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    let mut document: serde_norway::Value = read(text);
     let entries = document
         .get_mut("services")
         .and_then(serde_norway::Value::as_mapping_mut)
@@ -87,12 +102,8 @@ pub(super) fn unanswered(text: &str, names: &[String]) -> String {
 /// tree beneath the project directory, by the service it is mounted into, as the engine
 /// is handed it.
 pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
-        .into_iter()
-        .flatten()
+    services(text)
+        .iter()
         .flat_map(|(name, entry)| {
             let service = name.as_str().unwrap_or_default().to_owned();
             entry
@@ -121,12 +132,8 @@ pub(super) fn is_a_source(source: &str) -> bool {
 /// Each service of the document `text` in one of `profiles`, or in none, which every one of
 /// them starts.
 pub(crate) fn active(text: &str, profiles: &BTreeSet<String>) -> Vec<String> {
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
+    services(text)
         .into_iter()
-        .flatten()
         .filter(|(_, entry)| {
             let sits = entry.get("profiles").map(keys).unwrap_or_default();
             sits.is_empty() || sits.iter().any(|profile| profiles.contains(profile))
@@ -143,12 +150,8 @@ pub(crate) fn declared(text: &str) -> Vec<String> {
 /// Each service of the document `text` no start keeps a container of, since it runs only at
 /// the times its schedule names.
 pub(crate) fn unkept(text: &str) -> Vec<String> {
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
-    document
-        .get("services")
-        .and_then(serde_norway::Value::as_mapping)
+    services(text)
         .into_iter()
-        .flatten()
         .filter(|(_, entry)| entry.get("scale").and_then(serde_norway::Value::as_u64) == Some(0))
         .filter_map(|(service, _)| service.as_str().map(str::to_owned))
         .collect()
@@ -158,7 +161,7 @@ pub(crate) fn unkept(text: &str) -> Vec<String> {
 /// of them: each it depends on, and the one whose network it runs inside, and theirs in
 /// turn.
 pub(crate) fn started_with(text: &str, addressed: &[String]) -> BTreeSet<String> {
-    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    let document: serde_norway::Value = read(text);
     let services = document.get("services");
     let mut started: BTreeSet<String> = BTreeSet::new();
     let mut next: Vec<String> = addressed.to_vec();
@@ -333,7 +336,7 @@ pub(crate) fn written(
 ) -> BTreeMap<String, Written> {
     let parsed: Vec<serde_norway::Value> = std::iter::once(document)
         .chain(overlays.iter().map(String::as_str))
-        .map(|text| serde_norway::from_str(text).unwrap_or_default())
+        .map(read)
         .collect();
     let names = parsed
         .first()
@@ -415,7 +418,7 @@ fn secrets_files(entry: &serde_norway::Value) -> Vec<String> {
 }
 
 /// The names `value` holds as a list or as the keys of a mapping.
-fn keys(value: &serde_norway::Value) -> Vec<String> {
+pub(super) fn keys(value: &serde_norway::Value) -> Vec<String> {
     match value {
         serde_norway::Value::Sequence(names) => names
             .iter()
@@ -504,7 +507,7 @@ impl Restarted {
 pub(super) fn layered(documents: &[String]) -> BTreeMap<String, Restarted> {
     let mut services: BTreeMap<String, Restarted> = BTreeMap::new();
     for text in documents {
-        let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+        let document: serde_norway::Value = read(text);
         for (service, entry) in document
             .get("services")
             .and_then(serde_norway::Value::as_mapping)

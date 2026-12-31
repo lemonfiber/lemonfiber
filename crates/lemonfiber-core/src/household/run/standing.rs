@@ -266,7 +266,8 @@ fn kept(ctx: &Ctx, judged: &Judged, id: &str) -> bool {
 /// A refusal recorded against an account still switched on is one whose write did not
 /// land; this reading holds the administrator's session, so it switches the account off
 /// rather than leave a declined invitation claimable. One it cannot switch off is said.
-/// A rehearsal switches nothing off: the account is still reported as declined.
+/// One that administers the media server is left as it is. A rehearsal switches nothing
+/// off: the account is still reported as declined.
 async fn declined(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
@@ -279,6 +280,7 @@ async fn declined(
             && declined.contains(&account.id)
             && !account.claimed
             && !account.access.disabled
+            && !account.access.administrator
             && server.suspend(&account.id).await.is_err()
         {
             findings.push(format!(

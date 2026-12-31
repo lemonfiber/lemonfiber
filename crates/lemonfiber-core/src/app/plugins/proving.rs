@@ -22,6 +22,7 @@
 
 mod addressed;
 mod asking;
+mod bringing;
 mod declaring;
 mod healthy;
 mod inside;
@@ -31,8 +32,9 @@ mod readying;
 mod restarting;
 mod waiting;
 
-pub(in crate::app::plugins) use addressed::{addressing, Addressed};
+pub(in crate::app::plugins) use addressed::{addressing, as_it_lies, Addressed};
 pub(super) use asking::answering;
+pub(crate) use bringing::{up, up_from};
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
@@ -120,48 +122,6 @@ pub(crate) async fn started(
         // is not on this machine* is why rather than what.
         Err(cause) => problem.caused_by(cause),
     }))
-}
-
-/// Bring the plugin's containers but each of `held` up, answering with why not where they
-/// did not come.
-///
-/// For an update rather than an install. [`started`] puts the install back when the
-/// engine refuses, which is right for an install and wrong for an update: what an
-/// update starts is either the new version — whose reversal the update carries out
-/// itself, beside putting the old one back — or the old version being put back, where
-/// the only thing worse than it not starting is a reversal that took its files away
-/// again for not starting.
-pub(crate) async fn up(
-    ctx: &Ctx,
-    installed: &Installed,
-    stack: &Path,
-    held: &[String],
-) -> Option<String> {
-    let addressed = Addressed::of(ctx, installed);
-    let services = addressed.but(held);
-    if services.is_empty() {
-        return None;
-    }
-    let services = crate::app::project::with_running_insiders(ctx, &services).await;
-    let start = Action::Start(services.clone());
-    if let Err(refused) = readied(
-        ctx,
-        (installed, &addressed, stack),
-        (&start, &services),
-        &[],
-    )
-    .await
-    {
-        return Some(refused.summary);
-    }
-    match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
-        Ok(output) if output.succeeded() => None,
-        Ok(refused) => Some(format!(
-            "the container engine refused to start it: {}",
-            refused.stderr.trim()
-        )),
-        Err(why) => Some(why.to_string()),
-    }
 }
 
 /// Take the plugin's containers back off the machine.

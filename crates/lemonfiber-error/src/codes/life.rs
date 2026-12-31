@@ -152,17 +152,6 @@ codes! {
         remedy: "Rehearse the start again, and answer the offer it gives now.",
         household: fault,
     }
-    /// Raised where a start would install a part this build carries and nobody said yes.
-    OFFLINE_INSTALL_UNANSWERED = "LIFE-13" {
-        severity: Warning,
-        status: 409,
-        since: "0.18.0",
-        meaning: "The form holds a part this build carries that this machine has never run, \
-            and starting it installs that part from the build. Nobody agreed to the install, so \
-            nothing of the form was written or started; the message names the part.",
-        remedy: "Rehearse the start, and answer the install it offers.",
-        household: fault,
-    }
     /// Raised where an install a start was agreed to did not hold.
     OFFLINE_INSTALL_UNHELD = "LIFE-14" {
         severity: Error,

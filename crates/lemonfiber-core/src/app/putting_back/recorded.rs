@@ -163,6 +163,7 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::Region { .. }
         | Kind::Rewritten { .. }
         | Kind::Pinned { .. }
+        | Kind::Updated { .. }
         | Kind::KeyRevoked { .. }
         | Kind::DeviceKeyRevoked { .. }
         | Kind::PushEndpointRegistered { .. }

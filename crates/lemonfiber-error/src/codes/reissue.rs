@@ -111,4 +111,15 @@ codes! {
             with lemonfiber remove and their name.",
         household: fault,
     }
+    /// Said where somebody switched off administers the media server still.
+    STILL_ADMINISTERS = "REISSUE-11" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The account named is switched off and administers the media server still. \
+            Nothing was reset: a new way in would let them administer it again.",
+        remedy: "Take that role away on the media server's own page first, then reset them. Where \
+            they are to administer it, switch them on there instead.",
+        household: fault,
+    }
 }

@@ -25,6 +25,9 @@ fn run(fake: &Scripted, _argv: &[String]) -> Result<Output, Failure> {
 /// Something a test has done when a call carrying a word arrives.
 type Hook = Box<dyn Fn() + Send + Sync>;
 
+/// Something a test asks when a call carrying a word arrives.
+type Condition = Box<dyn Fn() -> bool + Send + Sync>;
+
 /// A runner that answers the same way every time and remembers what it was asked.
 ///
 /// [`Scripted`] throws the argument vector away, which is right until a test's claim
@@ -40,6 +43,8 @@ pub struct Recording {
     hooks: Vec<(String, Hook)>,
     /// What a call carrying each word is answered with instead.
     otherwise: Vec<(String, Output)>,
+    /// What a call carrying each word is answered with instead while each condition holds.
+    during: Vec<(String, Condition, Output)>,
 }
 
 impl Recording {
@@ -53,6 +58,7 @@ impl Recording {
             delay: None,
             hooks: Vec::new(),
             otherwise: Vec::new(),
+            during: Vec::new(),
         }
     }
 
@@ -74,6 +80,18 @@ impl Recording {
     #[must_use]
     pub fn but(mut self, word: &str, output: Output) -> Self {
         self.otherwise.push((word.to_owned(), output));
+        self
+    }
+
+    /// The same runner, answering `output` to a call carrying `word` while `holds` does.
+    #[must_use]
+    pub fn but_while(
+        mut self,
+        word: &str,
+        holds: impl Fn() -> bool + Send + Sync + 'static,
+        output: Output,
+    ) -> Self {
+        self.during.push((word.to_owned(), Box::new(holds), output));
         self
     }
 
@@ -119,10 +137,20 @@ impl Recording {
         if let Some(delay) = self.delay {
             tokio::time::sleep(delay).await;
         }
-        self.otherwise
+        let during = self
+            .during
             .iter()
-            .find(|(word, _)| argv.contains(word))
-            .map_or_else(|| echoed(&self.answer), |(_, output)| Ok(output.clone()))
+            .find(|(word, holds, _)| argv.contains(word) && holds())
+            .map(|(_, _, output)| output);
+        let otherwise = || {
+            let mut otherwise = self.otherwise.iter();
+            otherwise
+                .find(|(word, _)| argv.contains(word))
+                .map(|(_, output)| output)
+        };
+        during
+            .or_else(otherwise)
+            .map_or_else(|| echoed(&self.answer), |output| Ok(output.clone()))
     }
 }
 

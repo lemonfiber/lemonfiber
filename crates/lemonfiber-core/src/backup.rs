@@ -134,7 +134,7 @@ pub const REBUILT: &[(&str, &str)] = &[
 /// What a capture leaves out of the service configuration directory, or out of one
 /// service's directory within it: what [`REBUILT`] names, and what each service's
 /// manifest says it rebuilds, `declared` as the service and the path.
-fn rebuilt(service: Option<&str>, declared: &[(String, String)]) -> Vec<PathBuf> {
+pub(crate) fn rebuilt(service: Option<&str>, declared: &[(String, String)]) -> Vec<PathBuf> {
     let mut left: Vec<PathBuf> = REBUILT
         .iter()
         .map(|(owner, path)| ((*owner).to_owned(), (*path).to_owned()))

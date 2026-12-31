@@ -13,11 +13,13 @@ use lemonfiber_manifest::Manifest;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::app::engine::{self, Claim};
 use crate::app::plugins::{Consent, MoveOffered};
 use crate::app::Ctx;
+use crate::error::Problem;
 use crate::plugin::{Install, Installed, Installs};
 use crate::seed::run::Followed;
-use crate::update::Change;
+use crate::update::{Change, Earlier};
 
 /// A move in place this run took, or tried to take and could not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -99,12 +101,14 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
     let before = was
         .as_ref()
         .map_or_else(Vec::new, |one| one.asked(&crate::plugin::taking(one)));
-    let installs = Box::pin(brought(ctx, &offered, Consent::default())).await;
+    let updating = offered.from.is_some();
+    let read = crate::app::plugins::read_from_this_build(ctx, &offered.plugin, updating).await;
+    let installs = read.map_err(|problem| problem.summary.clone());
     let (mut taking, mut asked, mut changes) = (Vec::new(), Vec::new(), Vec::new());
     if let Some(install) = installs.as_ref().ok().and_then(account) {
         taking = crate::plugin::taking(&install.would);
         asked = install.would.asked(&taking);
-        changes = was.map_or_else(Vec::new, |was| stepped(&was, &install.would));
+        changes = was.map_or_else(Vec::new, |was| stepped(ctx, &was, &install.would));
     }
     let (standing, approvals): (Vec<String>, Vec<String>) =
         asked.into_iter().partition(|one| before.contains(one));
@@ -146,8 +150,14 @@ fn installed(ctx: &Ctx, offered: &MoveOffered) -> Option<Installed> {
 }
 
 /// Each service `was` and `would` both hold that the update moves to another version of
-/// what it runs, but the adapters, which keep no state of their own.
-fn stepped(was: &Installed, would: &Installed) -> Vec<Change> {
+/// what it runs, but the adapters, which keep no state of their own, each saying what leads
+/// back from it.
+pub(crate) fn stepped(ctx: &Ctx, was: &Installed, would: &Installed) -> Vec<Change> {
+    let earlier = Earlier::of(
+        crate::app::plugins::guarding::guards(&would.plugin),
+        crate::plugin::first_party::behind(was).is_some_and(|one| one.withdrawn.is_some()),
+        crate::settings::plugin_undo_days(ctx),
+    );
     would
         .services
         .iter()
@@ -158,6 +168,7 @@ fn stepped(was: &Installed, would: &Installed) -> Vec<Change> {
                 .iter()
                 .find(|one| one.service == placed.service)?;
             crate::update::change(&placed.service, &before.tag, &placed.tag)
+                .map(|change| change.leaving(earlier))
         })
         .collect()
 }
@@ -281,9 +292,15 @@ pub(super) fn unwatched<'a>(
 
 /// Take every move `read` holds, each answering its own install's offer and every
 /// approval it lists where `approved` gives each, and otherwise left on offer naming
-/// those it was not given, and say what the outside watcher lost to each. Each after the first is read again, since what an install or an
-/// update names is read off what is installed beside it, one put back included.
-pub(crate) async fn taken(ctx: &Ctx, read: &[Read], approved: &[String]) -> Vec<Moved> {
+/// those it was not given, and say what the outside watcher lost to each. Each after the
+/// first is read again, since what an install or an update names is read off what is
+/// installed beside it, one put back included.
+pub(crate) async fn taken(
+    ctx: &Ctx,
+    claim: &Claim,
+    read: &[Read],
+    approved: &[String],
+) -> Vec<Moved> {
     let mut moved: Vec<Moved> = Vec::new();
     for named in read {
         let again = if moved.is_empty() {
@@ -296,6 +313,7 @@ pub(crate) async fn taken(ctx: &Ctx, read: &[Read], approved: &[String]) -> Vec<
             (Err(why), _) | (Ok(_), Some(why)) => Err(why),
             (Ok(agreement), None) => Box::pin(brought(
                 ctx,
+                claim,
                 &one.offered,
                 Consent {
                     agreement: Some(agreement),
@@ -326,6 +344,48 @@ pub(crate) async fn taken(ctx: &Ctx, read: &[Read], approved: &[String]) -> Vec<
     }
     moved
 }
+
+/// [`taken`], for an act that does not hold the stack: held for it, with an update that was
+/// cut off settled first. Where either cannot be, each move is left on offer, saying why.
+pub(crate) async fn taken_alone(ctx: &Ctx, read: &[Read], approved: &[String]) -> Vec<Moved> {
+    if read.is_empty() {
+        return Vec::new();
+    }
+    match alone(ctx, read, approved).await {
+        Ok(moved) => moved,
+        Err(why) => read
+            .iter()
+            .map(|one| Moved {
+                plugin: one.offered.plugin.clone(),
+                service: one.offered.service.clone(),
+                from: one.offered.from.clone(),
+                taken: false,
+                why: Some(why.summary.clone().into()),
+                unsettled: Vec::new(),
+                watched: None,
+            })
+            .collect(),
+    }
+}
+
+/// [`taken_alone`], once the stack is held.
+///
+/// # Errors
+///
+/// Where the stack cannot be held, or an update that was cut off not be settled.
+async fn alone(ctx: &Ctx, read: &[Read], approved: &[String]) -> Result<Vec<Moved>, Box<Problem>> {
+    let claim = engine::claimed(ctx, MOVING).await?;
+    let moved = async {
+        crate::app::plugins::aside::mended_under(ctx, &claim).await?;
+        Ok(taken(ctx, &claim, read, approved).await)
+    }
+    .await;
+    engine::released(claim).await;
+    moved
+}
+
+/// What taking moves is called where it holds the stack.
+const MOVING: &str = "plugin update";
 
 /// Why a move whose install, or whose update where `updating`, lists approvals that were
 /// not given was not taken.
@@ -399,12 +459,17 @@ fn down(installs: &Installs) -> String {
 
 /// Bring the plugin `offered` names to the tree this build carries, answering `consent`: an
 /// update where it is installed at another copy, and an install otherwise.
-async fn brought(ctx: &Ctx, offered: &MoveOffered, consent: Consent) -> Result<Installs, String> {
+async fn brought(
+    ctx: &Ctx,
+    claim: &Claim,
+    offered: &MoveOffered,
+    consent: Consent,
+) -> Result<Installs, String> {
     let plugin = &offered.plugin;
     if offered.from.is_some() {
-        crate::app::plugins::updated_from_this_build(ctx, plugin, consent).await
+        crate::app::plugins::updated_from_this_build(ctx, claim, plugin, consent).await
     } else {
-        crate::app::plugins::from_this_build(ctx, plugin, consent).await
+        crate::app::plugins::from_this_build(ctx, claim, plugin, consent).await
     }
     .map_err(|problem| problem.summary.clone())
 }

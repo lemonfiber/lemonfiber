@@ -61,7 +61,11 @@ pub(crate) async fn switch(
     // invocations it runs, because a run waiting behind it is shown that word and
     // "down" would be half of what is in the way.
     let claim = lock::claimed(ctx, SWITCH).await?;
-    let outcome = answered(ctx, forms, agreed).await;
+    let outcome = async {
+        crate::app::plugins::aside::mended_under(ctx, &claim).await?;
+        answered(ctx, &claim, forms, agreed).await
+    }
+    .await;
     lock::released(claim).await;
     outcome
 }
@@ -70,18 +74,23 @@ pub(crate) async fn switch(
 /// stopped or started where it offers an install nobody answered.
 async fn answered(
     ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
     let mut installed = super::installing::Brought::default();
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
+            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), claim, forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);
             if offer.is_some() {
                 super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
             }
-            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+            match Box::pin(super::installing::answer(
+                ctx, claim, offline, offer, approved,
+            ))
+            .await?
+            {
                 super::installing::Answered::Unanswered(offline) => {
                     let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
                     return Ok(LifecycleReport {
@@ -96,7 +105,7 @@ async fn answered(
     if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
-    let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
+    let mut report = Box::pin(moving(ctx, claim, forms, &installed.services)).await?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if !ctx.dry_run {
         let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
@@ -178,6 +187,7 @@ async fn noted(ctx: &Ctx, manifest: &Manifest, forms: &[String], report: &mut Li
 /// `installed` judged again by its start.
 async fn moving(
     ctx: &Ctx,
+    claim: &super::Claim,
     forms: &[String],
     installed: &[String],
 ) -> Result<LifecycleReport, Box<Problem>> {
@@ -186,7 +196,7 @@ async fn moving(
     // guard comes to hold everywhere but the path nobody remembered.
     super::verified(ctx).await?;
     let beside = Box::pin(super::beside_readied(ctx)).await;
-    let guards = super::guards_moved(ctx, forms).await?;
+    let guards = super::guards_moved(ctx, claim, forms).await?;
 
     let Composed {
         manifest,

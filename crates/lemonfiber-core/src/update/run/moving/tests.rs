@@ -1,4 +1,4 @@
-use super::{held, taken, unwatched, updates, Read, UNRECORDED};
+use super::{held, stepped, taken_alone, unwatched, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
@@ -46,7 +46,7 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
         watched: None,
     }];
 
-    let moved = taken(&ctx, &read, &[]).await;
+    let moved = taken_alone(&ctx, &read, &[]).await;
 
     let [one] = moved.as_slice() else {
         unreachable!("one move was offered, so one is said: {moved:?}")
@@ -89,7 +89,7 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
         watched: None,
     };
 
-    let moved = taken(&ctx, &[reading("3.3.0")], &[]).await;
+    let moved = taken_alone(&ctx, &[reading("3.3.0")], &[]).await;
 
     let [one] = moved.as_slice() else {
         unreachable!("one update was offered, so one is said: {moved:?}")
@@ -105,6 +105,27 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
     );
     assert!(!updates(&[reading("3.3.0")], &[]));
     assert!(updates(&[reading("3.5.0")], &[]));
+}
+
+/// An update of a plugin says it can be undone, and one of a guard, which stays on its
+/// plugin, does not.
+#[test]
+fn an_update_of_a_guard_is_no_step_an_undo_walks_back() {
+    let ctx = crate::test_support::a_context().build();
+    let at = |plugin: &str, tag: &str| {
+        let mut placed = crate::test_support::a_placed(plugin, &[], None);
+        tag.clone_into(&mut placed.tag);
+        crate::test_support::an_installed(plugin, vec![placed])
+    };
+    let irreversible = |plugin: &str| -> Vec<bool> {
+        stepped(&ctx, &at(plugin, "1.0.0"), &at(plugin, "2.0.0"))
+            .iter()
+            .map(|step| step.irreversible)
+            .collect()
+    };
+
+    assert_eq!(irreversible("komga"), vec![false]);
+    assert_eq!(irreversible("decline"), vec![true]);
 }
 
 /// An install that was taken back names each check of the stack's it broke.
@@ -145,6 +166,7 @@ fn an_update_that_was_stopped_says_why_and_what_does_not_run_again() {
             interrupts: Vec::new(),
             went_back: crate::app::putting_back::Reversal::default(),
             install: *install,
+            steps: Vec::new(),
             reshipped: Vec::new(),
             stopped: Some("no image".to_owned()),
             restored: Some(Restored {
