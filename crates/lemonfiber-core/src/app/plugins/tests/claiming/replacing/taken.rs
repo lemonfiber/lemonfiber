@@ -140,6 +140,44 @@ async fn a_service_that_does_not_answer_leaves_the_new_password_in_force_and_in_
     assert!(settling(&ctx).await.is_empty(), "it is settled once");
 }
 
+/// The store keeps one value beside the one in force: were it replaced again now, the one the
+/// service took would be gone.
+#[tokio::test(start_paused = true)]
+async fn a_password_in_doubt_is_not_replaced_again_and_the_one_before_it_stays_kept() {
+    let mut ctx = standing("claimed-unanswered-again", &["quiet"]).await;
+    let before = held(&ctx);
+    let _ = rotating(&ctx).await;
+    let after = held(&ctx);
+
+    let again = rotating(&ctx).await;
+
+    assert!(
+        again.as_ref().is_some_and(|one| matches!(&one.settled,
+            Settled::ReplacedUnproven { detail } if detail.contains("was not replaced again"))),
+        "{again:?}"
+    );
+    assert!(same(&held(&ctx), &after));
+
+    answering(&mut ctx, &["theirs", "ours"]);
+    let _ = settling(&ctx).await;
+    assert!(same(&held(&ctx), &before));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_over_a_password_in_doubt_says_that_one_is_settled_first() {
+    let mut ctx = standing("claimed-unanswered-again-rehearsed", &["quiet"]).await;
+    let _ = rotating(&ctx).await;
+    ctx.dry_run = true;
+
+    let rehearsed = rotating(&ctx).await;
+
+    assert!(
+        rehearsed.as_ref().is_some_and(|one| matches!(&one.settled,
+            Settled::Rehearsed { detail, .. } if detail.contains("is not settled yet"))),
+        "{rehearsed:?}"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_later_seed_puts_back_a_password_the_service_turns_out_not_to_take() {
     let mut ctx = standing("claimed-unanswered-refused", &["quiet"]).await;

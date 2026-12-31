@@ -152,7 +152,7 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
     assert!(same(&held(&ctx), &before));
 
     let again = source("claimed-unreplaced-unread-again", &administered());
-    ctx.seams.http = answering_claims(&["", "ours"], "ours", 200) as Arc<dyn Http>;
+    ctx.seams.http = answering_claims(&["ours", "", "ours"], "ours", 200) as Arc<dyn Http>;
     let updated = update(updating(&ctx, &again).await);
     assert!(
         updated.as_ref().is_some_and(|one| one.install.recorded),

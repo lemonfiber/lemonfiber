@@ -173,14 +173,20 @@ impl Secrets {
             .is_some_and(|kept| kept.refused.is_some())
     }
 
-    /// The name of every secret that replaced another and is not written everywhere yet, or
-    /// not known to be taken.
+    /// The name of every secret [`Self::is_unsettled`] says is.
     pub(crate) fn unsettled(&self) -> Vec<String> {
-        self.held
-            .iter()
-            .filter(|(_, kept)| kept.unproven.is_some() || kept.unwritten)
-            .map(|(name, _)| name.clone())
+        self.names()
+            .filter(|name| self.is_unsettled(name))
+            .map(str::to_owned)
             .collect()
+    }
+
+    /// Whether what is held under `name` replaced another and is not written everywhere yet,
+    /// or not known to be taken.
+    pub(crate) fn is_unsettled(&self, name: &str) -> bool {
+        self.held
+            .get(name)
+            .is_some_and(|kept| kept.unproven.is_some() || kept.unwritten)
     }
 
     /// Whether what is held under `name` is not written yet everywhere it is read.

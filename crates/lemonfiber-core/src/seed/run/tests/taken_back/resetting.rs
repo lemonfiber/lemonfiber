@@ -134,6 +134,7 @@ async fn a_landed_reset_is_no_longer_owed() {
         media::taken(),
     );
     let (ctx, project) = taking("landed", &http, false);
+    let ctx = asked_of(ctx);
     let (state, baseline) = taken(&ctx, &gated(), &project, owing()).await;
     assert_eq!(baseline.expected("seerr", OWED_CURATOR), None, "{state:?}");
     assert_ne!(curator_key(&ctx).as_deref(), Some(OLD_KEY));
@@ -141,4 +142,31 @@ async fn a_landed_reset_is_no_longer_owed() {
     if let Some(State::Failed { detail }) = &state {
         assert!(detail.contains("could not be given it"), "{detail}");
     }
+}
+
+/// The curator's adapter is not running, so nothing says whether the curator takes its new
+/// key: it stays owed, and a later run asks about that one before it makes another.
+#[tokio::test]
+async fn a_reset_not_known_to_be_taken_stays_owed_and_is_not_made_again() {
+    let http = household(
+        curator_gated(),
+        requests::taken(),
+        keys(false),
+        media::taken(),
+    );
+    let (ctx, project) = taking("unknown-landing", &http, false);
+    let (_, baseline) = taken(&ctx, &gated(), &project, owing()).await;
+    assert_eq!(baseline.expected("seerr", OWED_CURATOR), Some("owed"));
+    let made = curator_key(&ctx);
+    let another = made.as_deref() != Some(OLD_KEY);
+    assert!(another, "it was replaced");
+
+    let (state, baseline) = taken(&ctx, &gated(), &project, baseline).await;
+
+    assert!(
+        matches!(&state, Some(State::Failed { detail })
+            if detail.contains("was not replaced again")),
+        "{state:?}"
+    );
+    assert_eq!(baseline.expected("seerr", OWED_CURATOR), Some("owed"));
 }

@@ -24,7 +24,7 @@ use lemonfiber_manifest::container::Value;
 use super::{copies, Amid};
 use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
-use crate::credential::{Propagation, Rotation, Settled};
+use crate::credential::{Propagation, Reach, Rotation, Settled};
 use crate::error::Reason;
 use crate::instant::Instant;
 use crate::journal::Kind;
@@ -32,7 +32,6 @@ use crate::plugin::{Installed, Placed, Secret};
 use crate::ports::service::{
     Announcing, AppSync, Client, Failure, Finding, Owner, Ownership, Requests, Transfers,
 };
-use crate::seed::{State, Wiring};
 
 /// The field of `upstream.json` an adapter reads its upstream's key from.
 const API_KEY: &str = "api_key";
@@ -219,10 +218,6 @@ pub(super) async fn concluded(
     (fallen, mut consumers, observed): (Vec<(String, Reason)>, Vec<Propagation>, &str),
     amid: &Amid<'_>,
 ) -> Rotation {
-    let fallen: Vec<(String, Reason)> = fallen
-        .into_iter()
-        .filter(|(service, _)| !fronts(made.installed, service))
-        .collect();
     let answer = if fallen.is_empty() {
         match &proof {
             Some(proof) => asked(ctx, made, proof, amid).await,
@@ -235,6 +230,12 @@ pub(super) async fn concluded(
     match answer {
         Answer::Taken(guard) => {
             unmarked(ctx, &made.setting());
+            consumers.retain(|one| {
+                !matches!(one.reach, Reach::Failed { .. })
+                    || proof
+                        .as_ref()
+                        .is_none_or(|proof| proof.adapter != one.consumer)
+            });
             consumers.extend(guard);
             consumers.extend(copies::copies(ctx, service, amid).await);
             Rotation::landed(made.name, observed, consumers)
@@ -260,7 +261,7 @@ pub(super) async fn concluded(
 
 /// Whether `service` is an adapter of `installed`'s, which says nothing of whether the service
 /// behind it came up: it is asked.
-fn fronts(installed: &Installed, service: &str) -> bool {
+pub(super) fn fronts(installed: &Installed, service: &str) -> bool {
     installed
         .services
         .iter()
@@ -437,7 +438,7 @@ async fn once(ctx: &Ctx, made: &Made<'_>, proof: &Proof, amid: &Amid<'_>) -> Ans
     if matches!(proof.read, Read::Guard) {
         return match copies::secured(ctx, made.installed, amid).await {
             Some(Propagation {
-                reach: crate::credential::Reach::Failed { detail },
+                reach: Reach::Failed { detail },
                 ..
             }) => Answer::Refused(detail),
             held => Answer::Taken(held),
@@ -482,13 +483,16 @@ fn judged(answer: Result<Option<Owner>, Failure>, proof: &Proof) -> Answer {
     }
 }
 
-/// `how`, what a rehearsal says of replacing what is held under `setting`, led by that its
-/// service did not take a replacement before, where one was put back.
+/// `how`, what a rehearsal says of replacing what is held under `setting`, led by that an
+/// earlier replacement is not settled yet, or was put back since its service did not take it.
 pub(super) fn warned(ctx: &Ctx, setting: &str, how: String) -> String {
-    if crate::settings::Stores::of(ctx)
-        .secrets
-        .was_untaken(setting)
-    {
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    if secrets.is_unsettled(setting) {
+        format!(
+            "an earlier replacement of this one is not settled yet: a real run asks its service \
+             about that one first, and replaces nothing until it takes it. {how}"
+        )
+    } else if secrets.was_untaken(setting) {
         format!(
             "its service did not take a replacement of this one before, so that one was put \
              back: it may read it only when it is first set up. {how}"
@@ -496,69 +500,4 @@ pub(super) fn warned(ctx: &Ctx, setting: &str, how: String) -> String {
     } else {
         how
     }
-}
-
-/// Every replacement of a secret of `installed`'s that did not get to its end, taken there:
-/// one not written everywhere is, its service is asked whether it takes it, one it takes is
-/// given to the copies, and one it refuses is put back. Nothing on a rehearsal.
-pub(crate) async fn settled(ctx: &Ctx, installed: &[Installed], amid: &Amid<'_>) -> Vec<Wiring> {
-    if ctx.dry_run {
-        return Vec::new();
-    }
-    let mut wirings = Vec::new();
-    for setting in crate::settings::Stores::of(ctx).secrets.unsettled() {
-        let Some((owner, secret)) = installed.iter().find_map(|owner| {
-            owner
-                .declared
-                .secrets
-                .iter()
-                .find(|one| crate::settings::named(&owner.plugin, &one.id) == setting)
-                .map(|one| (owner, one))
-        }) else {
-            continue;
-        };
-        let Some(at) = replaced_at(ctx, &setting) else {
-            continue;
-        };
-        let name = format!("{} {}", owner.plugin, secret.id);
-        let secrets = crate::settings::Stores::of(ctx).secrets;
-        let value = secrets
-            .value(&setting)
-            .filter(|_| secrets.is_unwritten(&setting));
-        let rotation = if let Some(value) = value {
-            super::carried(ctx, &name, (owner, secret), (value, Some(at)), amid).await
-        } else {
-            let made = Made {
-                name: &name,
-                installed: owner,
-                secret,
-                at,
-            };
-            let nothing = (Vec::new(), Vec::new(), "");
-            concluded(ctx, &made, proof(owner, secret), nothing, amid).await
-        };
-        wirings.push(Wiring::settled(
-            format!("{name}, replaced earlier"),
-            match rotation.settled {
-                Settled::Replaced { .. } | Settled::Unchecked { .. } => State::Wired,
-                Settled::ReplacedUnproven { detail } => State::Skipped { reason: detail },
-                other => State::Failed {
-                    detail: other.detail().unwrap_or_default(),
-                },
-            },
-        ));
-    }
-    wirings
-}
-
-/// The stamp what is held under `setting` was last replaced under.
-fn replaced_at(ctx: &Ctx, setting: &str) -> Option<Instant> {
-    let journal =
-        crate::app::recover::journal_at(&crate::app::targets::layout(ctx)?.journal()).ok()?;
-    journal
-        .changes()
-        .iter()
-        .rev()
-        .find(|change| matches!(&change.kind, Kind::Secret { name, .. } if name == setting))
-        .map(|change| change.at)
 }

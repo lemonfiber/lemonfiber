@@ -34,8 +34,9 @@ use crate::wiring::{Filler, Fillers};
 
 mod copies;
 mod only_there;
+mod settling;
 mod taken;
-pub(crate) use taken::settled;
+pub(crate) use settling::settled;
 
 /// Where a rehearsal says a minted secret's new value is written beside the starting files
 /// that name it.
@@ -173,6 +174,9 @@ async fn replaced(
     if let Some(stopped) = only_there::stopped(ctx, name, installed, declared) {
         return stopped;
     }
+    if let Some(earlier) = settling::standing(ctx, name, (installed, declared), amid).await {
+        return earlier;
+    }
     let value = crate::app::plugins::kept::root(ctx, &installed.plugin)
         .map(|kept| crate::plugin::seeding::shapes(&kept))
         .and_then(|shapes| shapes.minted(ctx.seams.random.as_ref(), &declared.id));
@@ -255,10 +259,11 @@ async fn carried(
     let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
-    let fallen = crate::settings::resumed(ctx, &services, &stopped).await;
+    let mut fallen = crate::settings::resumed(ctx, &services, &stopped).await;
     consumers.extend(fallen.iter().map(|(service, why)| {
         Propagation::failed(service, crate::settings::unrisen(service, why.clone()))
     }));
+    fallen.retain(|(service, _)| !taken::fronts(installed, service));
     if unreached.is_empty() {
         if let Some(secrets) = crate::settings::secrets_at(ctx).filter(|_| fallen.is_empty()) {
             let _ = crate::settings::everywhere(&secrets, &setting);

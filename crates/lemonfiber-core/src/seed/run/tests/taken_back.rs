@@ -222,6 +222,13 @@ fn taking(
     taking_with(name, http, rehearsing, true)
 }
 
+/// `ctx` with the television curator's adapter running, so that it can be asked whether the
+/// curator takes the key it is given.
+fn asked_of(mut ctx: Ctx) -> Ctx {
+    ctx.seams.engine = Arc::new(TELEVISION.running());
+    ctx
+}
+
 /// The key the store holds for the television curator in `ctx`.
 fn curator_key(ctx: &Ctx) -> Option<String> {
     crate::settings::secrets_at(ctx)
@@ -712,6 +719,7 @@ async fn a_media_server_that_cannot_be_asked_leaves_the_curator_keys_still_repla
         media::taken(),
     );
     let (ctx, project) = taking("unasked-server", &http, false);
+    let ctx = asked_of(ctx);
     let (state, baseline) = taken_among(
         &ctx,
         &gated(),
