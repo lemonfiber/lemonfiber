@@ -1,7 +1,9 @@
 //! Replacing the password of the administrator a part was claimed for.
 
 use super::*;
+use crate::app::putting_back::{undo, Agreed};
 use crate::credential::{Rotation, Settled};
+use crate::journal::Kind;
 
 /// The administrator's password, as the credential a message names it by.
 const PASSWORD: &str = "komga:admin-password";
@@ -130,4 +132,62 @@ async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced()
         "{rotated:?}"
     );
     assert_ne!(held(&ctx), before);
+}
+
+/// Another password held in place of the one Komga was claimed with, journalled as a run of
+/// its own and handed to the adapter, with nothing set on Komga: what replacing it came to
+/// before it was refused. The moment of that run.
+fn replaced_before(ctx: &Ctx, value: &str) -> crate::instant::Instant {
+    let at = ctx.stamp();
+    let store = crate::settings::secrets_at(ctx).unwrap_or_default();
+    let journal = crate::app::targets::layout(ctx).map(|paths| paths.journal());
+    let kept = crate::settings::kept(
+        &store,
+        &[crate::settings::Keeping {
+            name: PASSWORD,
+            value,
+            from: crate::settings::Source::Minted,
+            at: ctx.seconds(),
+        }],
+        ctx.seams.random.as_ref(),
+        &|replaced| {
+            let changes: Vec<Change> = replaced
+                .iter()
+                .map(|one| Change {
+                    at,
+                    operation: crate::plugin::owner("komga"),
+                    target: one.name.clone(),
+                    kind: Kind::Secret {
+                        name: one.name.clone(),
+                        from: crate::settings::Source::Minted.as_str().to_owned(),
+                        previous: one.previous.clone(),
+                        current: one.current.clone(),
+                        filed: None,
+                    },
+                })
+                .collect();
+            crate::app::recover::journalled(&journal.clone().unwrap_or_default(), &changes)
+        },
+    );
+    assert!(kept.is_ok(), "{kept:?}");
+    let at_adapter = stack_of(ctx).join("config/komga-adapter/upstream.json");
+    let written = std::fs::write(&at_adapter, format!(r#"{{"password":"{value}"}}"#));
+    assert!(written.is_ok(), "{written:?}");
+    at
+}
+
+#[tokio::test]
+async fn a_password_an_earlier_release_replaced_comes_back_by_undoing_that_run() {
+    let mut ctx = installed("claimed-replaced-before", &administered(), None).await;
+    let (before, handed) = (held(&ctx), upstream(&ctx));
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let run = replaced_before(&ctx, "one-nobody-set-on-komga");
+    assert_ne!(held(&ctx), before);
+    assert_ne!(upstream(&ctx), handed);
+
+    let undone = undo(&ctx, Some(run), &Agreed::Unasked).await;
+
+    assert!(undone.is_ok(), "{undone:?}");
+    assert_eq!(held(&ctx), before);
+    assert_eq!(upstream(&ctx), handed);
 }
