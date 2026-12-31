@@ -8,6 +8,7 @@ use lemonfiber_contract::capabilities::library::curate;
 
 use super::clients::Held;
 use super::connecting::{pairings, Connection};
+use super::filing::Kept;
 use super::{
     category_for, escalate_broken_roots, skipped, wanted_roots, Ctx, Path, DATA_ROOT,
     SCHEMA_VERSION_FIELD,
@@ -120,6 +121,8 @@ pub(super) struct CuratorSeeding<'a> {
     pub(super) fillers: &'a Fillers,
     /// The credential each download client answers to, where it is in hand.
     pub(super) held: &'a Held,
+    /// Where each category lands on a client with one folder of the operator's.
+    pub(super) kept: &'a Kept,
     /// The host directory `/data` resolves to, for the root-folder existence check.
     pub(super) data_root: Option<&'a Path>,
     /// What lemonfiber last recorded — the expected leg of the drift comparison.
@@ -137,7 +140,7 @@ pub(super) async fn seed_curator(
     seeding: &CuratorSeeding<'_>,
 ) -> Seeded {
     let wanted = wanted_roots(curator.media_types());
-    let clients = wanted_clients(curator, seeding.fillers, seeding.held);
+    let clients = wanted_clients(curator, seeding.fillers, seeding.held, seeding.kept);
     // What this curator writes is recorded in its own baseline, against the loaded
     // snapshot, so several curators can be seeded at once without sharing one; the
     // caller folds them back into one afterwards.
@@ -307,7 +310,7 @@ fn filled_at(curator: Curator<'_>, fillers: &Fillers) -> Vec<(String, u16)> {
 /// The download clients a curator is told about: each service filling one of its asks
 /// that lemonfiber connects to it as a download client, at the address that service
 /// declares, under the category the curator's first media type files as, with the folder
-/// that category completes into where the curator takes one.
+/// that category completes into on that client, as `kept` says, where the curator takes one.
 ///
 /// None where it manages no category. A filler whose credential is not in hand yet is
 /// left out rather than told about with nothing to prove itself with, and a later run
@@ -316,6 +319,7 @@ pub(super) fn wanted_clients(
     curator: Curator<'_>,
     fillers: &Fillers,
     held: &Held,
+    kept: &Kept,
 ) -> Vec<DownloadClient> {
     let Some(category) = curator
         .media_types()
@@ -324,9 +328,6 @@ pub(super) fn wanted_clients(
     else {
         return Vec::new();
     };
-    let completed = curator
-        .takes_completed()
-        .then(|| super::completed(&category.value));
     let mut wanted = Vec::new();
     for pairing in pairings(fillers) {
         if pairing.asker != curator.named {
@@ -338,6 +339,10 @@ pub(super) fn wanted_clients(
         let Some(credential) = held.of(&super::clients::Holder::of(pairing.filler)) else {
             continue;
         };
+        let asked = fillers.fronting(pairing.filler).unwrap_or(pairing.filler);
+        let completed = curator
+            .takes_completed()
+            .then(|| kept.folder(&asked.id, &category.value));
         wanted.push(DownloadClient {
             name: pairing.filler.name.clone(),
             host: at.host.clone(),
@@ -345,7 +350,7 @@ pub(super) fn wanted_clients(
             protocol: protocol.clone(),
             credential: credential.clone(),
             category: category.clone(),
-            completed: completed.clone(),
+            completed,
         });
     }
     wanted

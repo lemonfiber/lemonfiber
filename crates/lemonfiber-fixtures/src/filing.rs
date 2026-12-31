@@ -19,6 +19,8 @@ pub struct Filer {
     refusing: bool,
     ignoring: bool,
     answering: Option<usize>,
+    one_folder: Option<String>,
+    silent_on: Option<String>,
 }
 
 impl Filer {
@@ -58,6 +60,25 @@ impl Filer {
     pub fn answering(self, reads: usize) -> Self {
         Self {
             answering: Some(reads),
+            ..self
+        }
+    }
+
+    /// The same client, keeping every download beneath `folder`: a category it is told of
+    /// lands there, whichever folder it is told.
+    #[must_use]
+    pub fn keeping_all_in(self, folder: &str) -> Self {
+        Self {
+            one_folder: Some(folder.to_owned()),
+            ..self
+        }
+    }
+
+    /// The same client, leaving its one folder out of what it answers of `category`.
+    #[must_use]
+    pub fn silent_on(self, category: &str) -> Self {
+        Self {
+            silent_on: Some(category.to_owned()),
             ..self
         }
     }
@@ -113,8 +134,11 @@ fn filed(fake: &Filer) -> Result<Vec<Filed>, Failure> {
         .map(|held| {
             held.iter()
                 .map(|(category, folder)| Filed {
-                    category: category.clone(),
-                    folder: folder.clone(),
+                    one_folder: fake
+                        .one_folder
+                        .clone()
+                        .filter(|_| fake.silent_on.as_ref() != Some(category)),
+                    ..Filed::landing(category, folder)
                 })
                 .collect()
         })
@@ -135,7 +159,11 @@ fn file_under(fake: &Filer, folders: &[Filed]) -> Result<(), Failure> {
     if !fake.ignoring {
         let mut held = fake.held.lock().unwrap_or_else(PoisonError::into_inner);
         for one in folders {
-            held.insert(one.category.clone(), one.folder.clone());
+            let lands = fake.one_folder.as_ref().map_or_else(
+                || one.folder.clone(),
+                |kept| format!("{kept}/{}", one.category),
+            );
+            held.insert(one.category.clone(), lands);
         }
     }
     Ok(())

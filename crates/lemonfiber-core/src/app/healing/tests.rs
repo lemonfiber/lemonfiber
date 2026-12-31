@@ -377,10 +377,7 @@ async fn a_client_filing_outside_the_curators_folder_holds_it_back_and_its_orpha
         torrent::transfers(&[held(Some("ORPHAN"), tv), held(None, tv)]),
         (
             torrent::operation("filed"),
-            answered(&[Filed {
-                category: tv.to_owned(),
-                folder: "/elsewhere".to_owned(),
-            }]),
+            answered(&[Filed::landing(tv, "/elsewhere")]),
         ),
         (
             curated("test_download_clients"),
@@ -648,22 +645,37 @@ async fn a_curator_that_does_not_answer_is_named_the_list_may_be_short_and_an_en
 async fn a_client_naming_every_download_and_filing_where_the_curator_does_is_trusted_and_one_that_does_not_answer_is_named(
 ) {
     let tv = Media::Tv.media_type();
+    for (name, filed) in [
+        (
+            "healing-clients",
+            Filed::landing(tv, crate::seed::run::completed(tv)),
+        ),
+        (
+            "healing-clients-one-folder",
+            Filed {
+                one_folder: Some("/data/mine".to_owned()),
+                ..Filed::landing(tv, "/data/mine/tv")
+            },
+        ),
+    ] {
+        trusted(name, &filed).await;
+    }
+}
+
+/// A torrent client answering that it files as `filed` says is not said to file elsewhere,
+/// beside a Usenet client that does not answer.
+async fn trusted(name: &str, filed: &Filed) {
+    let tv = Media::Tv.media_type();
     let http = Fake::by_path(vec![
         torrent::transfers(&[held(Some("NAMED"), tv)]),
-        (
-            torrent::operation("filed"),
-            answered(&[Filed {
-                category: tv.to_owned(),
-                folder: crate::seed::run::completed(tv),
-            }]),
-        ),
+        (torrent::operation("filed"), answered(&[filed.clone()])),
         (usenet::operation("transfers"), refusing()),
         (usenet::operation("filed"), refusing()),
         ("", refusing()),
     ]);
     let mut adapted = curators::ALL.to_vec();
     adapted.extend([torrent::MOVED, usenet::MOVED]);
-    let ctx = reaching("healing-clients", &[], &http, &adapted);
+    let ctx = reaching(name, &[], &http, &adapted);
 
     let (read, _) = healed(&ctx).await;
 

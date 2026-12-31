@@ -21,10 +21,10 @@ const PEER_PORT: u16 = 51_413;
 
 /// What the conformance cases ask a client to file its completed downloads under.
 fn filed() -> Vec<Filed> {
-    vec![Filed {
-        category: super::NAMED.to_owned(),
-        folder: format!("{}/complete/{}", super::FOLDER, super::NAMED),
-    }]
+    vec![Filed::landing(
+        super::NAMED,
+        format!("{}/complete/{}", super::FOLDER, super::NAMED),
+    )]
 }
 
 /// The Usenet login the conformance cases hand a client: a test login at a host no

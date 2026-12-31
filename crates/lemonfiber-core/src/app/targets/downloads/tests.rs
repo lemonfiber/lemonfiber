@@ -342,10 +342,7 @@ async fn a_usenet_client_speaking_its_contract_is_read_over_it_with_its_own_key(
 
 #[tokio::test]
 async fn a_usenet_client_speaking_its_contract_says_where_it_files_over_it() {
-    let filed = Filed {
-        category: "tv".to_owned(),
-        folder: "/data/downloads/complete/tv".to_owned(),
-    };
+    let filed = Filed::landing("tv", "/data/downloads/complete/tv");
     let http = Fake::by_path(vec![(
         "download.usenet/v1/filed",
         Answer::reply(200, json(&vec![filed.clone()])),

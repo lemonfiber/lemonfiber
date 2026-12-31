@@ -5,7 +5,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::filing::Filer;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{categories, completed, field, filed};
+use super::{categories, completed, field, filed, lands_right, Kept};
 use crate::baseline::Baseline;
 use crate::ports::service::Filed;
 use crate::seed::State;
@@ -175,13 +175,7 @@ async fn a_category_gone_from_the_client_is_filed_again() {
     .0;
 
     assert_eq!(state, State::Wired);
-    assert_eq!(
-        client.told(),
-        [Filed {
-            category: "tv".to_owned(),
-            folder: completed("tv"),
-        }]
-    );
+    assert_eq!(client.told(), [Filed::landing("tv", completed("tv"))]);
 }
 
 #[tokio::test]
@@ -320,16 +314,176 @@ async fn a_moved_folder_stays_drift_while_a_missing_one_is_filed_beside_it() {
     assert_eq!(state, State::Drifted);
     assert_eq!(
         client.told(),
-        [Filed {
-            category: "movies".to_owned(),
-            folder: completed("movies"),
-        }]
+        [Filed::landing("movies", completed("movies"))]
     );
     assert_eq!(client.holds("tv").as_deref(), Some("/data/elsewhere"));
     assert_eq!(
         baseline.expected(CLIENT, &field("movies")),
         Some(completed("movies").as_str())
     );
+}
+
+/// A client that keeps everything in one folder beneath the data location keeps the
+/// operator's, with each category beneath it: nothing is written, nothing is said to have
+/// moved, also where lemonfiber filed there before, and nothing is recorded as its own.
+#[tokio::test]
+async fn the_one_folder_a_client_keeps_everything_in_stays_where_it_is_beneath_the_data() {
+    for mut baseline in [Baseline::new(), filed_before("tv")] {
+        let before = baseline.clone();
+        let client = Filer::with(&[("tv", "/data/mine/tv"), ("movies", "/data/mine/movies")])
+            .keeping_all_in("/data/mine");
+
+        let (state, held) = filed(
+            &a_context().build(),
+            &client,
+            CLIENT,
+            &tv_and_movies(),
+            &mut baseline,
+        )
+        .await;
+
+        assert_eq!(state, State::AlreadyWired);
+        assert!(client.told().is_empty());
+        assert_eq!(held.get("tv").map(String::as_str), Some("/data/mine/tv"));
+        assert_eq!(baseline, before);
+    }
+}
+
+/// A category such a client does not hold yet is filed, and where it lands beneath the one
+/// folder is where it belongs.
+#[tokio::test]
+async fn a_new_category_lands_beneath_the_one_folder_a_client_keeps_everything_in() {
+    let client = Filer::with(&[("tv", "/data/mine/tv")]).keeping_all_in("/data/mine");
+    let mut baseline = Baseline::new();
+
+    let state = filed(
+        &a_context().build(),
+        &client,
+        CLIENT,
+        &tv_and_movies(),
+        &mut baseline,
+    )
+    .await
+    .0;
+
+    assert_eq!(state, State::Wired);
+    assert_eq!(
+        client.told(),
+        [Filed::landing("movies", completed("movies"))]
+    );
+    assert_eq!(client.holds("movies").as_deref(), Some("/data/mine/movies"));
+    assert_eq!(baseline, Baseline::new());
+}
+
+/// One folder that is not beneath the data location is refused by name, with what to do, and
+/// nothing is written.
+#[tokio::test]
+async fn the_one_folder_outside_the_data_is_refused_by_name_with_nothing_written() {
+    for kept in ["/srv/mine", "/data", "/data/../srv", "/database/mine"] {
+        let client = Filer::with(&[("tv", &format!("{kept}/tv"))]).keeping_all_in(kept);
+        let mut baseline = Baseline::new();
+
+        let (state, held) = filed(
+            &a_context().build(),
+            &client,
+            CLIENT,
+            &tv_and_movies(),
+            &mut baseline,
+        )
+        .await;
+
+        assert!(
+            matches!(&state, State::Failed { detail } if detail.contains(kept)
+                && detail.contains("Nothing was changed")
+                && detail.contains("lemonfiber seed")),
+            "{state:?}"
+        );
+        assert!(client.told().is_empty(), "{kept}");
+        assert!(held.is_empty(), "{kept}");
+        assert_eq!(baseline, Baseline::new());
+        let one = Filed {
+            one_folder: Some(kept.to_owned()),
+            ..Filed::landing("tv", format!("{kept}/tv"))
+        };
+        assert!(!lands_right(&one), "{kept}");
+    }
+}
+
+/// One category answered without the folder does not let the client through: the folder named
+/// on another is outside the data location, so nothing is written.
+#[tokio::test]
+async fn a_folder_outside_the_data_named_on_one_category_alone_refuses_the_whole_client() {
+    let client = Filer::with(&[("movies", "/data/other/movies"), ("tv", "/srv/mine/tv")])
+        .keeping_all_in("/srv/mine")
+        .silent_on("movies");
+    let mut baseline = Baseline::new();
+
+    let (state, held) = filed(
+        &a_context().build(),
+        &client,
+        CLIENT,
+        &tv_and_movies(),
+        &mut baseline,
+    )
+    .await;
+
+    assert!(
+        matches!(&state, State::Failed { detail } if detail.contains("/srv/mine,")),
+        "{state:?}"
+    );
+    assert!(client.told().is_empty());
+    assert!(held.is_empty());
+    assert_eq!(baseline, Baseline::new());
+}
+
+/// Where each category lands is read for a curator that is handed it, from the clients that
+/// keep everything in a folder of the operator's alone.
+#[tokio::test]
+async fn where_a_client_keeps_everything_is_read_only_for_a_curator_that_is_handed_it() {
+    let answers = [
+        Filed {
+            one_folder: Some("/data/mine".to_owned()),
+            ..Filed::landing("tv", "/data/mine/tv")
+        },
+        Filed::landing("movies", "/data/other/movies"),
+    ];
+    for (name, curate, asked) in [
+        ("kept-handed", "library.curate@1.10", true),
+        ("kept-not-handed", "library.curate@1.9", false),
+    ] {
+        let mut installed = moved_beside([torrent::moved()]);
+        for placed in installed
+            .iter_mut()
+            .flat_map(|plugin| plugin.services.iter_mut())
+        {
+            for spoken in &mut placed.speaks {
+                if spoken.starts_with("library.curate@") {
+                    curate.clone_into(spoken);
+                }
+            }
+        }
+        let http = Fake::by_path(vec![
+            (torrent::operation("filed"), torrent::answered(&answers)),
+            ("", Answer::reply(500, "")),
+        ]);
+        let (ctx, fillers) =
+            reaching_the_torrent_client(name, shipped_services(), &installed, http.clone());
+
+        let kept = Kept::read(&ctx, &fillers).await;
+
+        assert_eq!(http.asked_for(torrent::operation("filed")), asked, "{name}");
+        let tv = if asked {
+            "/data/mine/tv".to_owned()
+        } else {
+            completed("tv")
+        };
+        assert_eq!(kept.folder(torrent::ADAPTER, "tv"), tv, "{name}");
+        assert_eq!(
+            kept.folder(torrent::ADAPTER, "movies"),
+            completed("movies"),
+            "{name}"
+        );
+    }
 }
 
 #[test]
@@ -361,10 +515,7 @@ fn a_category_completes_into_the_one_folder_both_clients_share() {
 async fn the_moved_torrent_client_is_told_and_read_back_over_its_contract() {
     let filed_now: Vec<Filed> = ["movies", "music", "tv"]
         .into_iter()
-        .map(|category| Filed {
-            category: category.to_owned(),
-            folder: completed(category),
-        })
+        .map(|category| Filed::landing(category, completed(category)))
         .collect();
     let http = Fake::by_path_in_turn(vec![
         (

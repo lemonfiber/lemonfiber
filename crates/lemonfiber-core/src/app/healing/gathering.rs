@@ -132,8 +132,8 @@ async fn clients(gathered: &mut Gathered, target: &DownloadTarget) {
     }
     if let Ok(filed) = client.filing().filed().await {
         for one in filed {
-            let wanted = crate::seed::run::completed(&one.category);
-            if one.folder != wanted {
+            if !crate::seed::run::lands_right(&one) {
+                let wanted = crate::seed::run::completed(&one.category);
                 let said = format!(
                     "{} files {} under {}, outside {wanted}",
                     target.service, one.category, one.folder

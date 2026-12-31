@@ -16,6 +16,23 @@ pub struct Filed {
     /// The folder a completed download of that category lands in, as the client's
     /// container sees it.
     pub folder: String,
+    /// The one folder the client keeps every download beneath, as its container sees it.
+    /// Absent where it has a folder for each category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub one_folder: Option<String>,
+}
+
+impl Filed {
+    /// `category` completing into `folder`, on a client with a folder for each.
+    #[must_use]
+    pub fn landing(category: impl Into<String>, folder: impl Into<String>) -> Self {
+        Self {
+            category: category.into(),
+            folder: folder.into(),
+            one_folder: None,
+        }
+    }
 }
 
 /// A download client, asked and told where each category's completed downloads land.

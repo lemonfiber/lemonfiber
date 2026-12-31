@@ -130,10 +130,7 @@ fn set_peer_port(port: Option<u16>) -> Result<(), Failure> {
 #[async_trait]
 impl Filing for Downloader {
     async fn filed(&self) -> Result<Vec<Filed>, Failure> {
-        Ok(vec![Filed {
-            category: "tv".to_owned(),
-            folder: "/data/downloads/complete/tv".to_owned(),
-        }])
+        Ok(vec![Filed::landing("tv", "/data/downloads/complete/tv")])
     }
     async fn file_under(&self, folders: &[Filed]) -> Result<(), Failure> {
         file_under(folders)

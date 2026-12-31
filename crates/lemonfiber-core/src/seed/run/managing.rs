@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use super::{curators, load_baseline, reading, wanted_clients, Loaded};
+use super::{curators, load_baseline, reading, wanted_clients, Kept, Loaded};
 use crate::app::Ctx;
 
 /// The request service to ask about the household's telling, and what lemonfiber
@@ -60,9 +60,10 @@ pub(crate) async fn managed_wirings(
         return Vec::new();
     };
     let (fillers, held) = reading(ctx, manifest, installed, project).await;
+    let kept = Kept::read(ctx, &fillers).await;
     let mut managed = Vec::new();
     for curator in curators(&fillers) {
-        let clients = wanted_clients(curator, &fillers, &held)
+        let clients = wanted_clients(curator, &fillers, &held, &kept)
             .into_iter()
             .map(|want| crate::doctor::wiring::Wired {
                 recorded: baseline

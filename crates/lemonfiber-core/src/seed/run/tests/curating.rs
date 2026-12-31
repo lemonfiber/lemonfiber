@@ -1,5 +1,6 @@
 //! Root folders and download clients on each curator.
 
+use super::super::filing::Kept;
 use super::*;
 use crate::ports::service::Client as _;
 
@@ -184,7 +185,14 @@ fn told(
             curators(&fillers)
                 .iter()
                 .filter(|curator| curator.id() == "sonarr")
-                .map(|curator| super::super::curating::wanted_clients(*curator, &fillers, held))
+                .map(|curator| {
+                    super::super::curating::wanted_clients(
+                        *curator,
+                        &fillers,
+                        held,
+                        &Kept::default(),
+                    )
+                })
                 .collect()
         })
         .unwrap_or_default()
@@ -606,7 +614,14 @@ fn the_moved_book_curator_is_told_both_clients_under_the_books_category() {
     let told: Vec<Vec<crate::ports::service::DownloadClient>> = curators(&fillers)
         .iter()
         .filter(|curator| curator.id() == crate::test_support::books::PLUGIN)
-        .map(|curator| super::super::curating::wanted_clients(*curator, &fillers, &both_held()))
+        .map(|curator| {
+            super::super::curating::wanted_clients(
+                *curator,
+                &fillers,
+                &both_held(),
+                &Kept::default(),
+            )
+        })
         .collect();
 
     assert_eq!(
@@ -678,6 +693,7 @@ async fn the_moved_book_curator_is_seeded_its_folder_and_clients_over_its_contra
         contested: &contested,
         fillers: &fillers,
         held: &held,
+        kept: &Kept::default(),
         data_root: None,
         expected: &expected,
         adopt: false,

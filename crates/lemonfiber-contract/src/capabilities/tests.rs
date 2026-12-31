@@ -216,10 +216,7 @@ async fn a_torrent_client_answers_through_its_contract_as_it_answers_in_process(
 
 /// Television filed under the one completed folder both clients share.
 fn tv_filed() -> Vec<Filed> {
-    vec![Filed {
-        category: "tv".to_owned(),
-        folder: "/data/downloads/complete/tv".to_owned(),
-    }]
+    vec![Filed::landing("tv", "/data/downloads/complete/tv")]
 }
 
 #[tokio::test]
@@ -230,10 +227,7 @@ async fn a_usenet_client_answers_its_accounts_and_not_seeding_or_a_peer_port() {
     assert_eq!(asked.file_under(&tv_filed()).await.ok(), Some(()));
     assert!(matches!(
         asked
-            .file_under(&[Filed {
-                category: "tv".to_owned(),
-                folder: String::new(),
-            }])
+            .file_under(&[Filed::landing("tv", "")])
             .await,
         Err(Failure::Refused { detail, .. }) if detail.contains("tv")
     ));

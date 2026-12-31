@@ -4,7 +4,8 @@
 //! them before it is confirmed and reverts nothing it did not show.
 
 use super::{
-    curators, load_baseline, project_directory, reading, save_baseline, wanted_clients, Ctx, Loaded,
+    curators, load_baseline, project_directory, reading, save_baseline, wanted_clients, Ctx, Kept,
+    Loaded,
 };
 
 use crate::instant::Instant;
@@ -36,9 +37,10 @@ pub(crate) async fn reset_connections(
     let mut records = baseline.clone();
     let at = ctx.stamp();
 
+    let kept = Kept::read(ctx, &fillers).await;
     let mut wirings = Vec::new();
     for curator in curating {
-        let wanted = wanted_clients(curator, &fillers, &held);
+        let wanted = wanted_clients(curator, &fillers, &held, &kept);
         if wanted.is_empty() {
             continue;
         }

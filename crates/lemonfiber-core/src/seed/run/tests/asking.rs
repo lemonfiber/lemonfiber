@@ -1,6 +1,7 @@
 use super::super::clients::Held;
 use super::super::connecting::{pairings, Connection, Unmade};
 use super::super::curating::{curators, wanted_clients};
+use super::super::filing::Kept;
 use super::stack_root;
 use crate::plugin::first_party::FirstParty;
 use crate::plugin::{Asking, Installed, Placed};
@@ -136,7 +137,7 @@ fn told(fillers: &Fillers) -> Option<Vec<String>> {
         .into_iter()
         .find(|curator| curator.id() == FETCHER)
         .map(|curator| {
-            wanted_clients(curator, fillers, &held())
+            wanted_clients(curator, fillers, &held(), &Kept::default())
                 .into_iter()
                 .map(|client| client.name)
                 .collect()
@@ -205,6 +206,42 @@ fn a_first_party_subtitle_finder_is_paired_with_every_curator_by_its_own_id() {
     );
 }
 
+/// A curator is handed the folder a download lands in on each client: the operator's where a
+/// client keeps everything in it, and the category's own on the other.
+#[test]
+fn a_curator_is_handed_the_folder_a_client_keeps_everything_in() {
+    let fillers = fillers_with(&FIRST_PARTY, helpers_speaking("library.curate@1.10"));
+    let handed = |kept: &Kept| -> std::collections::BTreeMap<String, Option<String>> {
+        curators(&fillers)
+            .into_iter()
+            .filter(|curator| curator.id() == FETCHER)
+            .flat_map(|curator| wanted_clients(curator, &fillers, &held(), kept))
+            .map(|client| (client.name, client.completed))
+            .collect()
+    };
+    let plain = handed(&Kept::default());
+    let category = plain
+        .values()
+        .flatten()
+        .next()
+        .and_then(|folder| folder.rsplit('/').next())
+        .unwrap_or_default();
+    let mine = format!("/data/mine/{category}");
+    let kept = Kept(std::collections::BTreeMap::from([(
+        (
+            crate::test_support::torrent::ADAPTER.to_owned(),
+            category.to_owned(),
+        ),
+        mine.clone(),
+    )]));
+
+    let mut wanted = plain.clone();
+    let before = wanted.insert("qBittorrent".to_owned(), Some(mine));
+
+    assert_eq!(before, Some(Some(super::super::completed(category))));
+    assert_eq!(handed(&kept), wanted);
+}
+
 #[test]
 fn only_a_curator_declaring_the_minor_that_takes_it_is_handed_its_completed_folder() {
     for (curate, handed) in [
@@ -216,7 +253,7 @@ fn only_a_curator_declaring_the_minor_that_takes_it_is_handed_its_completed_fold
         let told: Vec<_> = curators(&fillers)
             .into_iter()
             .filter(|curator| curator.id() == FETCHER)
-            .flat_map(|curator| wanted_clients(curator, &fillers, &held()))
+            .flat_map(|curator| wanted_clients(curator, &fillers, &held(), &Kept::default()))
             .collect();
         assert_eq!(told.len(), 2, "{curate}: {told:?}");
         for client in told {

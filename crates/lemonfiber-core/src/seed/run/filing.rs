@@ -10,12 +10,18 @@
 //! than the one lemonfiber last filed there, is kept and said as drift. Where lemonfiber
 //! has filed nothing there yet, what the client holds is its own default rather than a
 //! choice anybody made, so the category is filed.
+//!
+//! **A client with one folder for everything keeps the one it has**, where that is beneath the
+//! data location: each category lands beneath it, which is filed right. One outside is
+//! refused with nothing written.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Component, Path};
 
 use super::baseline::DATA_ROOT;
 use super::clients::category_for;
 use super::connecting::{pairings, Connection};
+use super::curating::curators;
 use super::Ctx;
 use crate::baseline::Baseline;
 use crate::ports::service::Filed;
@@ -26,6 +32,82 @@ use crate::wiring::Fillers;
 #[must_use]
 pub(crate) fn completed(category: &str) -> String {
     format!("{DATA_ROOT}/downloads/complete/{category}")
+}
+
+/// Whether `one` lands where it belongs: in its category's own folder, or beneath the one
+/// folder its client keeps everything in.
+pub(crate) fn lands_right(one: &Filed) -> bool {
+    one.folder == completed(&one.category) || keeps_its_own(one)
+}
+
+/// Whether `one` lands beneath the one folder its client keeps everything in, and that is
+/// beneath the data location.
+fn keeps_its_own(one: &Filed) -> bool {
+    one.one_folder
+        .as_deref()
+        .is_some_and(|kept| is_beneath(kept, DATA_ROOT) && is_beneath(&one.folder, kept))
+}
+
+/// Whether `path` is a folder beneath `root`, stepping back nowhere on its way.
+fn is_beneath(path: &str, root: &str) -> bool {
+    Path::new(path).strip_prefix(root).is_ok_and(|rest| {
+        rest.components().next().is_some()
+            && rest
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)))
+    })
+}
+
+/// Why nothing is filed on a client that answers `held`: it keeps everything in one folder,
+/// outside the data location.
+fn outside(held: &BTreeMap<String, Filed>) -> Option<State> {
+    let kept = held
+        .values()
+        .filter_map(|one| one.one_folder.as_deref())
+        .find(|kept| !is_beneath(kept, DATA_ROOT))?;
+    Some(State::Failed {
+        detail: format!(
+            "it keeps every download beneath {kept}, outside {DATA_ROOT}, where nothing is \
+             imported from. Nothing was changed. Choose a folder beneath {DATA_ROOT} in the \
+             client, then run lemonfiber seed again"
+        ),
+    })
+}
+
+/// Where each category lands on every download client that keeps everything in one folder of
+/// the operator's, by the id the client is asked under and the category.
+#[derive(Default)]
+pub(super) struct Kept(pub(super) BTreeMap<(String, String), String>);
+
+impl Kept {
+    /// What the download clients answer now, where a curator is handed the folder its
+    /// downloads complete into. A client that does not answer keeps nothing of its own.
+    pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Self {
+        let mut kept = Self::default();
+        if !curators(fillers)
+            .iter()
+            .any(|curator| curator.takes_completed())
+        {
+            return kept;
+        }
+        for target in crate::app::targets::download_targets(ctx, fillers).await {
+            let client = target.client();
+            let held = client.filing().filed().await.unwrap_or_default();
+            for one in held.into_iter().filter(keeps_its_own) {
+                kept.0
+                    .insert((target.service.clone(), one.category), one.folder);
+            }
+        }
+        kept
+    }
+
+    /// The folder `category` completes into on the client asked under `id`.
+    pub(super) fn folder(&self, id: &str, category: &str) -> String {
+        self.0
+            .get(&(id.to_owned(), category.to_owned()))
+            .cloned()
+            .unwrap_or_else(|| completed(category))
+    }
 }
 
 /// The field of the baseline a category's completed folder is recorded under.
@@ -107,20 +189,20 @@ async fn filed(
         Ok(held) => by_category(held),
         Err(failure) => return (crate::seed::unreached(&failure), BTreeMap::new()),
     };
+    if let Some(refused) = outside(&held) {
+        return (refused, BTreeMap::new());
+    }
     let mut owed = Vec::new();
     let mut drifted = false;
     for category in categories {
-        let wanted = completed(category);
-        let holds = held.get(category).map(String::as_str);
-        if holds == Some(wanted.as_str()) {
+        let holds = held.get(category);
+        if holds.is_some_and(lands_right) {
             continue;
         }
+        let holds = holds.map(|one| one.folder.as_str());
         match baseline.expected(id, &field(category)) {
             Some(last) if holds.is_some() && holds != Some(last) => drifted = true,
-            _ => owed.push(Filed {
-                category: category.clone(),
-                folder: wanted,
-            }),
+            _ => owed.push(Filed::landing(category, completed(category))),
         }
     }
     if owed.is_empty() {
@@ -130,28 +212,25 @@ async fn filed(
         } else {
             State::AlreadyWired
         };
-        return (state, held);
+        return (state, folders(held));
     }
     if ctx.dry_run {
         let state = State::WouldWire {
             yours: Some(described(owed.iter().map(|one| {
-                (
-                    one.category.as_str(),
-                    held.get(&one.category).map_or("nothing", String::as_str),
-                )
+                (one.category.as_str(), folder_in(&held, &one.category))
             }))),
             ours: Some(described(
                 owed.iter()
                     .map(|one| (one.category.as_str(), one.folder.as_str())),
             )),
         };
-        return (state, held);
+        return (state, folders(held));
     }
     if let Err(failure) = client.file_under(&owed).await {
         let state = State::Failed {
             detail: format!("the completed folders could not be set: {failure}"),
         };
-        return (state, held);
+        return (state, folders(held));
     }
     let now = match client.filed().await {
         Ok(now) => by_category(now),
@@ -165,20 +244,20 @@ async fn filed(
     record(ctx, baseline, id, categories, &now);
     let state = match owed
         .iter()
-        .find(|one| now.get(&one.category) != Some(&one.folder))
+        .find(|one| !now.get(&one.category).is_some_and(lands_right))
     {
         Some(missed) => State::Failed {
             detail: format!(
                 "{} was set to complete into {} and the client files it under {}",
                 missed.category,
                 missed.folder,
-                now.get(&missed.category).map_or("nothing", String::as_str)
+                folder_in(&now, &missed.category)
             ),
         },
         None if drifted => State::Drifted,
         None => State::Wired,
     };
-    (state, now)
+    (state, folders(now))
 }
 
 /// Record every category the client now files where lemonfiber files it.
@@ -187,23 +266,36 @@ fn record(
     baseline: &mut Baseline,
     id: &str,
     categories: &BTreeSet<String>,
-    held: &BTreeMap<String, String>,
+    held: &BTreeMap<String, Filed>,
 ) {
     let at = ctx.stamp();
     for category in categories {
         let wanted = completed(category);
-        if held.get(category) == Some(&wanted) {
+        if held.get(category).is_some_and(|one| one.folder == wanted) {
             baseline.record(id, &field(category), &wanted, at);
         }
     }
 }
 
 /// What a client files, by category.
-fn by_category(filed: Vec<Filed>) -> BTreeMap<String, String> {
+fn by_category(filed: Vec<Filed>) -> BTreeMap<String, Filed> {
     filed
         .into_iter()
-        .map(|one| (one.category, one.folder))
+        .map(|one| (one.category.clone(), one))
         .collect()
+}
+
+/// The folder each category of `held` lands in.
+fn folders(held: BTreeMap<String, Filed>) -> BTreeMap<String, String> {
+    held.into_iter()
+        .map(|(category, one)| (category, one.folder))
+        .collect()
+}
+
+/// The folder `category` lands in, as `held` says, in words.
+fn folder_in<'a>(held: &'a BTreeMap<String, Filed>, category: &str) -> &'a str {
+    held.get(category)
+        .map_or("nothing", |one| one.folder.as_str())
 }
 
 /// Each category and its folder, as one line of a report.

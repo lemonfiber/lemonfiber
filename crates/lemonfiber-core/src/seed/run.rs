@@ -92,7 +92,8 @@ use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
-pub(crate) use filing::completed;
+use filing::Kept;
+pub(crate) use filing::{completed, lands_right};
 pub(crate) use following::{
     aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
     rewatched, Followed,
@@ -369,10 +370,12 @@ async fn seed_curators(
 ) -> Vec<crate::seed::Wiring> {
     let curating = curators(fillers);
     let contested = contested(&curating);
+    let kept = Kept::read(ctx, fillers).await;
     let seeding = CuratorSeeding {
         contested: &contested,
         fillers,
         held,
+        kept: &kept,
         data_root,
         expected: baseline,
         adopt,
