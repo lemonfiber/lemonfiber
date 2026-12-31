@@ -61,6 +61,8 @@ pub(crate) struct FakeArchive {
     /// A file made a directory once what runs before the commit has run, so nothing can
     /// be written there.
     pub(crate) blocking: Option<PathBuf>,
+    /// The files it puts back, each with what it holds.
+    pub(crate) putting: Vec<(PathBuf, String)>,
 }
 
 impl FakeArchive {
@@ -87,6 +89,7 @@ impl FakeArchive {
             spoiling: None,
             commit: Ok(()),
             blocking: None,
+            putting: Vec::new(),
         }
     }
 
@@ -322,6 +325,9 @@ fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> 
         .aimed
         .lock()
         .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
+    for (at, holding) in &archive.putting {
+        std::fs::write(at, holding).map_err(|why| Fault::new(why.to_string()))?;
+    }
     archive.extract.clone()
 }
 

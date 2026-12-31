@@ -23,6 +23,7 @@ mod unset;
 pub(crate) use folders::folders;
 pub(crate) use leaving::resumed;
 use offering::{guessing_said, offer, until_let_in, until_ours_answers};
+pub(crate) use returning::{ended, not_brought_back};
 pub(crate) use starting_over::resumed as started_over;
 pub(crate) use staying::{left_behind, written_over};
 pub(crate) use unset::{closed, opened, unset, Unset};

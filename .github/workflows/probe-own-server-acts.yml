@@ -27,8 +27,8 @@ jobs:
       - name: The tests of the parts this touches
         if: ${{ !cancelled() }}
         run: |
-          cargo test --locked -p lemonfiber-core --lib --no-fail-fast -- connecting:: app::targets::connected project:: topology:: seed::run wiring::run stored:: doctor::own_folders app::held app::playing app::admitting screening::
-      - name: H1 and M3 fail without their cure
+          cargo test --locked -p lemonfiber-core --lib --no-fail-fast -- app::restore app::backing app::command connecting:: app::targets::connected project:: topology:: seed::run wiring::run stored:: doctor::own_folders app::held app::playing app::admitting screening::
+      - name: What a restore holds fails without its cure
         if: ${{ !cancelled() }}
         run: |
           cat > "$RUNNER_TEMP/cures.py" <<'P'
@@ -90,6 +90,13 @@ jobs:
               ("DECISION a proven backup before the server is left", [(RUN + "leaving.rs",
                   "        Box::pin(starting_over::backed_up(ctx, over)).await?;\n", "        let _ = over;\n")],
                ["a_server_is_not_left_where_the_backup_fails"]),
+              ("E3 a connection ended since the backup stays ended", [(S + "app/restore.rs",
+                  "    let stays_ended = if ended {", "    let stays_ended = if ended && !ended {")],
+               ["a_connection_ended_since_the_backup_does_not_stand_again"]),
+              ("E3 one put back is marked as left", [(RUN + "returning.rs",
+                  "            (connected.returning, connected.reach) = (true, Reach::Apart);\n", "            connected.reach = Reach::Apart;\n")],
+               ["a_connection_ended_since_the_backup_does_not_stand_again",
+                "a_connection_that_was_ended_and_is_put_back_is_ended_by_the_next_wiring"]),
               ("JOIN their server is asked about our own account there alone", [
                   (S + "app/credentials/reinstating.rs", ".whoever(&self.account,", ".whoever(crate::config::MEDIA_SERVER_ADMIN_USER,"),
                   (S + "doctor/administrator.rs", ".whoever(&administrator.account,", ".whoever(crate::config::MEDIA_SERVER_ADMIN_USER,")],
@@ -150,6 +157,9 @@ jobs:
               ("M2b where a leave stands is said, and disconnecting finishes it", [(RUN + "leaving.rs",
                   "        one.returning || (one.leaving.is_some() && !asked.forget && asked.remove.is_empty())\n", "        one.returning && !one.returning\n")],
                ["disconnecting_again_finishes_a_leave_that_waits_for_the_stacks_own"]),
+              ("M4b what holds up a leave names both ways on", [(S + "connecting/refusing/returning.rs",
+                  "            .with_detail(\"lemonfiber seed\"),\n    )\n    .or_try(\n        Remedy::new(\n            \"Or end the connection", "            .with_detail(\"lemonfiber up\"),\n    )\n    .or_try(\n        Remedy::new(\n            \"Or end the connection")],
+               ["what_is_there_still_names_both_ways_on"]),
               ("M3b an emptied request service is not started before it is set up", [(RUN + "unset.rs",
                   "    let stopped = stopped(ctx, &unset.over).await;\n", "    let stopped = Ok::<(), String>(());\n    let _ = stopped_again;\n"),
                   (RUN + "unset.rs", "async fn stopped(ctx", "async fn stopped_again(ctx")],
@@ -218,5 +228,5 @@ jobs:
               print(f"::error::{one}")
           sys.exit(bool(wrong))
           P
-          python3 "$RUNNER_TEMP/cures.py" H1b M3b
+          python3 "$RUNNER_TEMP/cures.py" E3
           git diff --exit-code --stat
