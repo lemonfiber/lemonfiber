@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::net::IpAddr;
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use lemonfiber_ports::docker::{Container, Health};
@@ -20,7 +21,7 @@ use crate::app::Ctx;
 use crate::fence::asking::{within, Engine};
 
 /// How often the service whose network one belongs in is asked whether it is ready.
-const POLL: std::time::Duration = std::time::Duration::from_millis(500);
+const POLL: Duration = Duration::from_millis(500);
 
 /// How often two networks are read before one is said to be gone, since a service may take
 /// an address between the reading of the one and of the other.
@@ -123,13 +124,25 @@ async fn lost(
 
 /// Start again each service left behind in the network of one of `addressed`, or among them,
 /// once the service whose network it belongs in is ready, saying each; one whose host does
-/// not get ready is left as it is and named.
-pub(crate) fn rejoined<'a>(ctx: &'a Ctx, addressed: &'a [String]) -> BoxFuture<'a, ()> {
+/// not get ready is left as it is and named. Whether it started any again.
+pub(crate) fn rejoined<'a>(ctx: &'a Ctx, addressed: &'a [String]) -> BoxFuture<'a, bool> {
     Box::pin(healed(ctx, addressed))
 }
 
+/// `ctx` held to `whole` from the moment the last of what a start of `addressed` starts was
+/// started, once each service left behind is started again as [`rejoined`] does: one that had to
+/// wait for the service whose network it runs in has as long to come up as any other.
+pub(crate) async fn bounded(ctx: &Ctx, addressed: &[String], whole: Duration) -> Box<Ctx> {
+    let bounded = ctx.bounded(whole);
+    if rejoined(&bounded, addressed).await {
+        ctx.bounded(whole)
+    } else {
+        bounded
+    }
+}
+
 /// What [`rejoined`] does.
-async fn healed(ctx: &Ctx, addressed: &[String]) {
+async fn healed(ctx: &Ctx, addressed: &[String]) -> bool {
     let read = read(
         ctx,
         super::fencing::engine(ctx),
@@ -139,7 +152,7 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
     .await
     .unwrap_or_default();
     if read.behind.is_empty() {
-        return;
+        return false;
     }
     let hosts: BTreeSet<&str> = read.behind.iter().map(|one| one.host.as_str()).collect();
     let unready = unready(ctx, hosts).await;
@@ -171,21 +184,23 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
         ctx.narrator.say(&unasked(service, &lost)).await;
     }
     if again.is_empty() {
-        return;
+        return false;
     }
     let came_to = match fetched(ctx, &again, &[]).await {
         Ok(()) => handing::recreated(ctx, &again).await,
         refused => refused,
     };
-    if let Err(problem) = came_to {
-        ctx.narrator
-            .say(&format!(
-                "{} could not be started again: {}",
-                again.join(", "),
-                problem.detail.unwrap_or(problem.summary)
-            ))
-            .await;
-    }
+    let Err(problem) = came_to else {
+        return true;
+    };
+    ctx.narrator
+        .say(&format!(
+            "{} could not be started again: {}",
+            again.join(", "),
+            problem.detail.unwrap_or(problem.summary)
+        ))
+        .await;
+    false
 }
 
 /// Each of `hosts` that does not get ready within the bound `ctx` is held to.

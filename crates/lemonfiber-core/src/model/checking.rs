@@ -136,7 +136,8 @@ impl From<crate::app::disturbance::Disturbance> for TakesAway {
 /// a read a surface would skip, and then it would estimate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Disturbances {
-    /// Bringing services up, whether a whole form or named services inside one.
+    /// Bringing services up, whether a whole form or named services inside one, counted from
+    /// when their containers are started: fetching images comes before it.
     pub starting: TakesAway,
     /// Taking services down, interrupting anything still arriving.
     pub stopping: TakesAway,
@@ -145,9 +146,10 @@ pub struct Disturbances {
     /// Whole forms only: stopping named services has no such wait to ask for,
     /// and a caller that asks for both at once is refused.
     pub stopping_after_downloads: TakesAway,
-    /// Restarting services.
+    /// Restarting services, counted as `starting` is.
     pub restarting: TakesAway,
-    /// Changing the running set, which stops whatever falls outside the new one.
+    /// Changing the running set, which stops whatever falls outside the new one, counted as
+    /// `starting` is.
     pub switching: TakesAway,
     /// Fetching a form's images.
     pub fetching: TakesAway,

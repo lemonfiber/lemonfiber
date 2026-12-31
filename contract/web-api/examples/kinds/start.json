@@ -1,6 +1,6 @@
 {
   "api_version": 1,
-  "data": "this takes services away for no longer than the 180 seconds it is bounded to",
+  "data": "images this machine does not have yet are fetched first, and once their containers are started, services get up to 180 seconds to come up",
   "job": "6162636465666768",
   "kind": "start"
 }
