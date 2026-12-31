@@ -365,6 +365,13 @@ pub fn volume(_at: &Path, _meta: &Metadata) -> Option<u64> {
     Some(0)
 }
 
+/// Flush everything written to this machine's disks, so what is renamed next is whole after a
+/// power cut whoever wrote it; nothing where the platform offers no such call.
+pub fn sync_everything() {
+    #[cfg(unix)]
+    rustix::fs::sync();
+}
+
 /// Whether something is mounted at the directory `at`, itself no link: it cannot be renamed
 /// then.
 #[must_use]

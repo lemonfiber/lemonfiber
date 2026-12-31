@@ -109,6 +109,7 @@ pub(crate) mod patience;
 pub mod platform;
 pub(crate) mod plex_link;
 pub(crate) use crate::error::plural;
+pub mod nameless;
 pub mod network;
 pub mod news;
 pub mod plugin;

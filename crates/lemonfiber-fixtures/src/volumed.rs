@@ -22,6 +22,8 @@ enum Held {
     Link(String),
     /// Another name of the file kept under this one.
     Again(String),
+    /// An empty file under a name written as it is, which no honest archive holds.
+    Planted,
 }
 
 /// What an engine keeps, and how it answers.
@@ -96,6 +98,11 @@ impl Volumed {
     /// The volume `volume` holds a link called `name` to `target`.
     pub fn link(&self, volume: &str, name: &str, target: &str) {
         self.put(volume, name, Held::Link(target.to_owned()));
+    }
+
+    /// The volume `volume` is handed over with an empty file called `name`, whatever that is.
+    pub fn planted(&self, volume: &str, name: &str) {
+        self.put(volume, name, Held::Planted);
     }
 
     /// The volume `volume` holds the file it keeps as `first` under `name` as well.
@@ -211,6 +218,16 @@ fn packed(held: &BTreeMap<String, Held>) -> Result<Vec<u8>> {
         .iter()
         .partition(|(_, held)| matches!(held, Held::Again(_)));
     for (name, held) in first.into_iter().chain(again) {
+        if matches!(held, Held::Planted) {
+            let mut header = header(EntryType::Regular);
+            let raw = format!("{TREES}/0/{name}");
+            for (to, from) in header.as_old_mut().name.iter_mut().zip(raw.bytes()) {
+                *to = from;
+            }
+            header.set_cksum();
+            archive.append(&header, std::io::empty())?;
+            continue;
+        }
         let at = root.join(name);
         let mut above: Vec<&Path> = at
             .ancestors()
@@ -238,6 +255,7 @@ fn packed(held: &BTreeMap<String, Held>) -> Result<Vec<u8>> {
                 header.set_entry_type(EntryType::Link);
                 archive.append_link(&mut header, &at, root.join(first))?;
             }
+            Held::Planted => {}
         }
     }
     archive.into_inner()
