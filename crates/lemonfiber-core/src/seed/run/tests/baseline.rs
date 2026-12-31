@@ -1,6 +1,7 @@
 //! What lemonfiber last wrote, and telling it apart from what the operator changed.
 
 use super::*;
+use crate::seed::run::{load_baseline, save_baseline};
 
 #[tokio::test]
 async fn a_wired_root_folder_the_host_cannot_back_is_a_warning() {
