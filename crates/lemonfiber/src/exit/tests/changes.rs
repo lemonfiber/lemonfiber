@@ -497,6 +497,7 @@ fn installed(
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
 }
 
@@ -553,6 +554,7 @@ fn only_a_proof_asked_again_that_did_not_hold_is_a_refusal() {
             unsettled: Vec::new(),
             watched: None,
             unproxied: false,
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
         })
     };
     assert_eq!(shown(settled(&proved(false, false))), success());
@@ -598,6 +600,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             unsettled: Vec::new(),
             watched: None,
             unproxied: false,
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
         })
     };
 
@@ -689,6 +692,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
             unsettled: Vec::new(),
             watched: None,
             unproxied: false,
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
         })
     };
     assert_eq!(

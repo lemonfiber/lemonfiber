@@ -240,3 +240,104 @@ async fn a_removal_names_the_directory_it_leaves_the_books_in() {
         .collect();
     assert_eq!(kept, ["komga"]);
 }
+
+/// A machine as [`keeping`] has it, another service running in the network of the plugin's and
+/// keeping a book of its own in a volume it now mounts a directory in the place of.
+async fn housing(name: &str, available: u64) -> (Ctx, Arc<Recording>) {
+    let (mut ctx, runner, volumes) = keeping(name, Lifecycle::Running, available).await;
+    let project = project_of(&ctx);
+    let written = std::fs::read_to_string(&project).unwrap_or_default();
+    let beside =
+        "services:\n  reader:\n    image: reader:1\n    network_mode: \"service:komga\"\n    \
+                  volumes:\n      - ./mounts/reader/library:/library\n";
+    assert!(std::fs::write(&project, written.replacen("services:\n", beside, 1)).is_ok());
+    volumes.had("id-reader", &volume(), "/library");
+    let engine = Reporting::holding(&["komga", "reader"], Lifecycle::Running, Health::None);
+    ctx.seams.engine = Arc::new(engine.within("reader", "id-komga"));
+    (ctx, runner)
+}
+
+#[tokio::test]
+async fn an_update_under_a_service_whose_files_cannot_come_along_is_refused_before_it_starts() {
+    let (ctx, runner) = housing("bringing-housed", 1).await;
+    let (removed, before) = (told(&runner, "rm"), document(&ctx));
+
+    let refused = updating(&ctx, &source("bringing-housed-next", &next())).await;
+
+    let said = refused.err().map(|problem| problem.summary);
+    assert!(
+        said.as_ref()
+            .is_some_and(|said| said.contains("was not updated") && said.contains("reader")),
+        "{said:?}"
+    );
+    assert_eq!(told(&runner, "rm"), removed, "no container was taken off");
+    assert_eq!(told(&runner, "stop"), 0, "nothing was stopped");
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(document(&ctx), before);
+}
+
+#[tokio::test]
+async fn one_that_ran_beside_what_an_act_replaced_and_is_off_is_started_again() {
+    let (ctx, runner, _) = keeping("bringing-beside", Lifecycle::Running, u64::MAX).await;
+    let ran = ["komga", "reader"].map(str::to_owned);
+    ctx.carrying.ran_beside(&ran);
+    let before = runner.seen().len();
+
+    super::super::bringing_along::put_back(&ctx).await;
+
+    let since: Vec<Vec<String>> = runner.seen().split_off(before);
+    assert!(
+        matches!(since.as_slice(), [one] if one.contains(&"restart".to_owned())
+            && one.last().is_some_and(|last| last == "reader")
+            && !one.contains(&"komga".to_owned())),
+        "{since:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_install_holds_and_names_another_service_that_was_left_out_beside_it() {
+    let name = "bringing-left-out";
+    let ctx = proving(
+        name,
+        Arc::new(Recording::answering(Ok(spoke("")))),
+        answering(200),
+    );
+    let from = crate::plugin::Source::Path(source(name, PROVING));
+    let read = plugins(&ctx, &install(from.clone(), super::Consent::default())).await;
+    let read = read.unwrap_or_default();
+    let approved = read
+        .install
+        .as_ref()
+        .map(|one| one.would.asked(&crate::plugin::taking(&one.would)));
+    let consent = super::Consent {
+        agreement: read.agreement,
+        approved: approved.unwrap_or_default(),
+        ..super::Consent::default()
+    };
+    ctx.carrying.noted(crate::model::CarriedOver {
+        left_out: vec![crate::model::LeftOut {
+            service: "books".to_owned(),
+            runs_on: false,
+            wants: crate::model::Wanted::Files {
+                why: "the disk is full".to_owned(),
+                remedy: "Free 1 GiB".to_owned(),
+            },
+        }],
+        ..crate::model::CarriedOver::default()
+    });
+
+    let done = plugins(&ctx, &install(from, consent))
+        .await
+        .unwrap_or_default();
+
+    let install = done.install.as_ref();
+    assert_eq!(install.map(|one| one.recorded), Some(true));
+    assert!(install.is_some_and(|one| one.reversed.is_none()));
+    let left: Vec<&str> = done
+        .carried_over
+        .left_out
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    assert_eq!(left, ["books"]);
+}

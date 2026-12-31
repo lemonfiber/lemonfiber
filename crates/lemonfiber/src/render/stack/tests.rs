@@ -772,3 +772,31 @@ fn a_container_created_again_is_named_with_why_and_what_stays() {
     );
     assert!(rehearsed.contains("What is stored stays."), "{rehearsed}");
 }
+
+#[test]
+fn a_start_that_left_a_service_out_says_the_others_were_started_unless_it_did_not_get_there() {
+    for (status, are_started) in [(Some(0), true), (Some(1), false)] {
+        let report = LifecycleReport {
+            status,
+            carried_over: lemonfiber_core::model::CarriedOver {
+                left_out: vec![lemonfiber_core::model::LeftOut {
+                    service: "books".to_owned(),
+                    runs_on: false,
+                    wants: lemonfiber_core::model::Wanted::Files {
+                        why: "the disk is full".to_owned(),
+                        remedy: "Free 1 GiB".to_owned(),
+                    },
+                }],
+                ..lemonfiber_core::model::CarriedOver::default()
+            },
+            ..a_lifecycle("up", a_plan("media", Vec::new()))
+        };
+        let text = lifecycle(&report).text();
+        assert!(text.contains("books is not started"), "{text}");
+        assert_eq!(
+            text.contains("The other services were started"),
+            are_started,
+            "{text}"
+        );
+    }
+}

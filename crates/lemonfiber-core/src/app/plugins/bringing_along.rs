@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use super::super::project::sparing::{marked, noted};
-use super::super::project::{aimed, carried_over, into_their_trees, Mounting};
+use super::super::project::{aimed, carried_over, insiders_carried, into_their_trees, Mounting};
 use super::super::Ctx;
 use crate::error::codes::plugin::FILES_NOT_CARRIED;
 use crate::error::{Problem, Remedy, State};
@@ -57,6 +57,52 @@ pub(super) async fn staying(
     both.retain(|service| comes.contains(service));
     let mounts = |service: &str| declared(coming, stack, service);
     super::super::project::keeping(ctx, &both, &mounts).await
+}
+
+/// Before `coming` takes the place of what runs: carry over what each other service running in
+/// the network of one of its services keeps in volumes nobody named, since its container goes
+/// with the one whose network it is in.
+///
+/// # Errors
+///
+/// Where the files of one of them could not be carried over, before anything else changed: what
+/// `summary` says did not happen, for which service, and what lets it.
+pub(super) async fn before_it_moves(
+    ctx: &Ctx,
+    coming: &Installed,
+    summary: String,
+) -> Result<(), Box<Problem>> {
+    let mut over = insiders_carried(ctx, &services(coming)).await;
+    let refused = std::mem::take(&mut over.uncarried).into_iter().next();
+    ctx.carrying.noted(over);
+    let Some(refused) = refused else {
+        return Ok(());
+    };
+    let service = &refused.service;
+    Err(Box::new(
+        kept(summary, service, &refused.why, &refused.remedy).or_try(
+            Remedy::new(format!(
+                "Stop {service}, which leaves its files where they are, then ask for the \
+                     same again"
+            ))
+            .with_detail(format!("lemonfiber down --service {service}")),
+        ),
+    ))
+}
+
+/// Start again each service that ran in the network of one this act was to replace and does
+/// not run now.
+pub(super) async fn put_back(ctx: &Ctx) {
+    let ran: Vec<String> = ctx.carrying.beside().into_iter().collect();
+    if ran.is_empty() {
+        return;
+    }
+    let running = living(ctx, &ran).await;
+    let off: Vec<String> = ran
+        .into_iter()
+        .filter(|service| !running.contains(service))
+        .collect();
+    started_again(ctx, &off).await;
 }
 
 /// Carry over what the services of `was` kept in volumes nobody named, into what `would`, the
@@ -193,13 +239,15 @@ pub(crate) async fn before_it_comes_off(
 ///
 /// # Errors
 ///
-/// As [`before_an_update`], and where the register cannot be written.
+/// As [`before_it_moves`] and [`before_an_update`], and where the register cannot be written.
 pub(super) async fn brought(
     ctx: &Ctx,
     (was, would): (&Installed, &Installed),
     (held, stack): (&Register, &Path),
     over: &mut CarriedOver,
 ) -> Result<(Installed, Register, Vec<String>), Box<Problem>> {
+    let summary = format!("{} {} was not updated", was.plugin, was.version);
+    before_it_moves(ctx, was, summary).await?;
     *over = before_an_update(ctx, (was, would), stack).await?;
     let was = with_filled(was, would, stack, over);
     let held = on_record(ctx, held, &was, over)?;

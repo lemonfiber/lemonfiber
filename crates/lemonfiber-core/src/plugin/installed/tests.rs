@@ -528,6 +528,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     };
     let done = Installs {
         demand: None,
@@ -569,6 +570,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     };
     assert!(read.install.is_none());
     assert_eq!(done.install.map(|one| one.recorded), Some(true));

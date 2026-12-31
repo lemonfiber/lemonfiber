@@ -281,6 +281,7 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
         unvetted: crate::overlay::unvetted(ctx).filter(|_| starts),
         guards,
         unproxied: listing::unproxied(ctx),
+        carried_over: ctx.carrying.taken(),
         ..installs
     })
 }
@@ -298,8 +299,9 @@ pub(crate) async fn unguarded(ctx: &Ctx, action: &Asked) -> Result<Installs, Box
 
 /// What is installed, or what installing, updating or removing one came to.
 async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
-    let installs = Box::pin(acted(ctx, action)).await?;
-    Ok(losing::read(ctx, installs).await)
+    let installs = Box::pin(acted(ctx, action)).await;
+    bringing_along::put_back(ctx).await;
+    Ok(losing::read(ctx, installs?).await)
 }
 
 async fn acted(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {

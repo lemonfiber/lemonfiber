@@ -180,6 +180,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 

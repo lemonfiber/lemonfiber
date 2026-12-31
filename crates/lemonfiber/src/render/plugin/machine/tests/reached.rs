@@ -30,6 +30,7 @@ fn an_operator_surface_is_shown_as_this_machine_only_and_still_on_the_panel() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.contains("this machine only, on port 9000"), "{said}");
@@ -94,6 +95,7 @@ fn a_service_the_manifest_named_no_group_for_is_shown_without_one() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.contains("this machine only, on port 9000"), "{said}");

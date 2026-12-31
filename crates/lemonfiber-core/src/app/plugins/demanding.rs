@@ -67,6 +67,7 @@ pub(super) async fn demand(
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     })
 }
 

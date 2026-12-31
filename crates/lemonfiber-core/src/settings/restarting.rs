@@ -319,6 +319,9 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         )),
         Err(why) => Err(why.to_string()),
     };
+    for left in ctx.carrying.left() {
+        ctx.narrator.say(&left.said()).await;
+    }
     crate::app::engine::halted::after(ctx, &action, &invocation.addressed).await;
     said
 }

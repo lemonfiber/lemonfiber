@@ -146,6 +146,7 @@ fn taking(
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 
@@ -322,6 +323,7 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -385,6 +387,7 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(

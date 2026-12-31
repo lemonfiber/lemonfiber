@@ -356,6 +356,7 @@ fn answering(
         watched: followed.watched,
         guards: Vec::new(),
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     }
 }
 

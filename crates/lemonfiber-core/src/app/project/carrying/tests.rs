@@ -301,6 +301,7 @@ async fn a_library_is_carried_over_once_its_service_stands_still_and_an_empty_vo
         bytes: 8,
         links: vec!["aside".to_owned()],
         aside: None,
+        unread: false,
     };
     assert_eq!(over.carried, [carried]);
     assert!(over.uncarried.is_empty() && over.outside.is_empty() && over.lost.is_empty());
@@ -810,4 +811,32 @@ async fn a_refused_service_runs_on_with_the_one_it_runs_inside_and_both_are_on_r
         .collect();
     assert_eq!(named, [("books", true), ("tv", true)], "{standing:?}");
     assert!(machine.standing.of("books").is_some() && machine.standing.of("tv").is_some());
+}
+
+#[tokio::test]
+async fn what_runs_in_the_network_of_a_service_an_act_replaces_comes_along_and_starts_again() {
+    let machine = running("beside");
+    let project = PROJECT.replace(
+        "    image: books:2\n",
+        "    image: books:2\n    network_mode: \"service:tv\"\n",
+    );
+    let at = machine.project.join(crate::project::FILE);
+    assert!(std::fs::write(at, project).is_ok());
+    let host = ["tv".to_owned()];
+
+    let over = crate::app::project::insiders_carried(&machine.ctx, &host).await;
+
+    let carried: Vec<&str> = over
+        .carried
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    assert_eq!(carried, ["books"], "{over:?}");
+    assert_eq!(machine.standing.of("books"), Some(Lifecycle::Exited));
+    let again = crate::app::project::with_running_insiders(&machine.ctx, &host).await;
+    assert_eq!(again, ["tv", "books"], "stopped for its files alone");
+    let mut anew = machine.ctx.clone();
+    anew.carrying = Arc::default();
+    let others = crate::app::project::with_running_insiders(&anew, &host).await;
+    assert_eq!(others, ["tv"], "one that was off stays off");
 }

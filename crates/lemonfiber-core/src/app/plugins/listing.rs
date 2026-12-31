@@ -42,6 +42,7 @@ pub fn recorded(ctx: &Ctx) -> Result<Installs, Box<Problem>> {
         unsettled: Vec::new(),
         watched: None,
         unproxied: unproxied(ctx),
+        carried_over: crate::model::CarriedOver::default(),
     })
 }
 

@@ -41,8 +41,8 @@ mod inside;
 mod severed;
 pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
+pub(crate) use inside::{insiders_carried, running_with_insiders, with_running_insiders};
 pub(super) use inside::{placed_inside, Placing};
-pub(crate) use inside::{running_with_insiders, with_running_insiders};
 pub(crate) use severed::{created_anew, let_go, loose};
 pub(super) use severed::{stopped, unasked};
 
@@ -138,7 +138,7 @@ pub(crate) async fn renewed(
 /// Take away the containers of `services`, which are to be created again, by running the
 /// command `removing` builds: but where one has a volume nobody named that the project has no
 /// directory for, Compose creates it again itself, with each service whose network it runs
-/// inside, since only then the new container is handed the volume.
+/// inside that goes too or has no container, since only then the new container is handed the volume.
 ///
 /// # Errors
 ///
@@ -151,7 +151,12 @@ pub(super) async fn taken_away(
     let mounts = |service: &str| super::mounted(ctx, service);
     let keeping = super::keeping(ctx, services, &mounts).await;
     let keeping = with_hosts(&read(ctx), keeping.into_iter().collect());
-    let (renewed, removed): (Vec<String>, Vec<String>) = services
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let held = listed.unwrap_or_default();
+    let missing = keeping
+        .iter()
+        .filter(|one| !services.contains(one) && !held.iter().any(|held| held.service == **one));
+    let (mut renewed, removed): (Vec<String>, Vec<String>) = services
         .iter()
         .cloned()
         .partition(|service| keeping.contains(service));
@@ -161,6 +166,7 @@ pub(super) async fn taken_away(
     if renewed.is_empty() {
         return Ok(());
     }
+    renewed.extend(missing.cloned());
     let renewing = aimed(ctx, &renewed, &Action::Renew(renewed.clone()));
     obeyed(ctx, &renewed, &renewing).await
 }
@@ -203,10 +209,13 @@ fn left_as_it_is(service: &str) -> String {
 }
 
 /// Carry over what the containers of `going`, and those that are gone of `starting`, kept in
-/// volumes nobody named: each service whose files could not be, and each whose network one of
-/// them runs inside, whose containers stay as they are.
-async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<String> {
-    let wanted = read(ctx);
+/// volumes nobody named: into what the project as written mounts there, or into the service's
+/// own tree where the image it names makes no volume there.
+async fn copied(
+    ctx: &Ctx,
+    wanted: &BTreeMap<String, Wanted>,
+    (going, starting): (&[String], &[String]),
+) -> crate::model::CarriedOver {
     let mut homes: BTreeMap<&str, Vec<super::Mounting>> = BTreeMap::new();
     for service in going {
         let own = super::mounted(ctx, service);
@@ -226,6 +235,14 @@ async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<S
         let read = super::mounted(ctx, &one.service);
         one.unread = !read.iter().any(|own| Path::new(&one.to) == own.from);
     }
+    over
+}
+
+/// [`copied`], and what it came to on record: each service whose files could not be, and each
+/// whose network one of them runs inside, whose containers stay as they are.
+async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<String> {
+    let wanted = read(ctx);
+    let mut over = copied(ctx, &wanted, (going, starting)).await;
     let reached = [going, starting].concat();
     over.adrift = super::adrift(ctx, &super::sparing::empty(ctx, &reached)).await;
     let refused = over.uncarried.iter().map(|one| one.service.clone());
@@ -388,6 +405,7 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
             || displaced.contains(&container.service)
             || cut_off
             || (within && moved(ctx, container, one).await)
+            || (within && severed::unhoused(container, &containers))
             || (within && severed::severed(ctx, container, networks.as_deref()).await);
         let kept = !(within && stale) && joined(ctx, container, one, &owned).await;
         if within && !kept {

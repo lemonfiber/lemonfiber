@@ -23,6 +23,13 @@ pub(in crate::app::project) fn stopped(container: &Container) -> bool {
     )
 }
 
+/// Whether `container` is stopped and was created inside the network of a container that is not
+/// among `held`, on which the engine starts it no more.
+pub(super) fn unhoused(container: &Container, held: &[Container]) -> bool {
+    let host = container.inside.as_ref();
+    stopped(container) && host.is_some_and(|host| !held.iter().any(|one| one.id == *host))
+}
+
 /// Whether `container` is stopped and the engine starts it on a network of the project that is
 /// not among `held`, or it is on one that is not, or that is held as another of the same
 /// name. Not where `held` is nothing, the engine not having said what it holds.

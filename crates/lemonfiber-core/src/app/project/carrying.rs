@@ -20,7 +20,7 @@ use crate::copying::Meter;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::entries::Measured;
 use crate::journal::{Change, Kind};
-use crate::model::{Adrift, Carried, CarriedOver, Outside, Uncarried};
+use crate::model::{Adrift, Carried, CarriedOver, LeftOut, Outside, Uncarried};
 use crate::nameless::{carried, files, links, made_beside, weighed, Untold, Volume};
 use crate::ports::filesystem::{Lying, Readable};
 use crate::project::entry::MOUNT_TREE;
@@ -60,6 +60,9 @@ struct Noted {
     absent: BTreeSet<String>,
     /// Whether the operator said that such files stay where they are.
     is_let_be: bool,
+    /// Each service that ran in the network of one the act replaces, before it was stopped to
+    /// copy its files.
+    beside: BTreeSet<String>,
 }
 
 impl Carrying {
@@ -81,6 +84,16 @@ impl Carrying {
         self.with(|noted| noted.absent.clone())
     }
 
+    /// Note that each of `services` ran in the network of one the act replaces.
+    pub(crate) fn ran_beside(&self, services: &[String]) {
+        self.with(|noted| noted.beside.extend(services.iter().cloned()));
+    }
+
+    /// Each service that ran in the network of one the act replaces.
+    pub(crate) fn beside(&self) -> BTreeSet<String> {
+        self.with(|noted| noted.beside.clone())
+    }
+
     /// Leave the files where they are for the rest of this act, as the operator said.
     pub(crate) fn let_be(&self) {
         self.with(|noted| noted.is_let_be = true);
@@ -94,6 +107,11 @@ impl Carrying {
     /// What was noted, and nothing of it any more.
     pub(crate) fn taken(&self) -> CarriedOver {
         self.with(|noted| std::mem::take(&mut noted.over))
+    }
+
+    /// Each service noted as left as it was or not started.
+    pub(crate) fn left(&self) -> Vec<LeftOut> {
+        self.with(|noted| noted.over.left_out.clone())
     }
 
     /// `command`, a start, creating no container of a service whose files could not be carried
@@ -600,7 +618,7 @@ impl One<'_> {
                     self.service
                 ),
                 format!(
-                    "Run lemonfiber stop {}, then ask for the same again",
+                    "Run lemonfiber down --service {}, then ask for the same again",
                     self.service
                 ),
             ));

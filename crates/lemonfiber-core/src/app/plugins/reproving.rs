@@ -125,5 +125,6 @@ fn answering(held: &Register, proof: Reproof, offer: String) -> Installs {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     }
 }

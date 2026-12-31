@@ -358,6 +358,11 @@ pub struct Installs {
     /// alone.
     #[serde(default)]
     pub unproxied: bool,
+    /// What was done with the files that services running in the network of the plugin's kept in
+    /// volumes nobody named, and each service the act left as it was or did not start for that.
+    /// Neither undoes the act. Absent where there were none.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
 }
 
 /// What asking for one of an installed plugin's demand recipes came to.

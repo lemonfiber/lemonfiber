@@ -170,6 +170,9 @@ pub(super) async fn install(
         // fact there is nothing left to ask.
         let (standing, before) = verifying::looked(ctx).await?;
 
+        let summary = format!("{} was not installed", would.plugin);
+        super::bringing_along::before_it_moves(ctx, &would, summary).await?;
+
         let asked = super::planned::asked(ctx, &would).await;
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
