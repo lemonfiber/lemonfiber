@@ -137,6 +137,13 @@ pub(super) fn held(core: &Core, root: &Path) {
     step(&up, "the stack after it");
     let runs = running("this build after a restore", left_out(&up));
     println!("After it {} containers run and are healthy.", runs.len());
+    if std::env::var_os("ROLE_ALONE").is_some() {
+        let Some(behind) = Behind::of(core, &FORMS, &[]) else {
+            unreachable!("nothing guards the household's streams");
+        };
+        behind.answers();
+        return role_ended(core, &behind);
+    }
     asked_first(core);
 }
 
@@ -175,13 +182,15 @@ fn stays_shut(when: &str) {
 /// plugin cannot try: they are named as switched off, nothing leads to the media server before the
 /// operator says yes to that list, and after it they are off until they are given a new way in.
 fn asked_first(core: &Core) {
-    step(&core.run(&["invite", MEMBER], ""), "an invitation");
+    let invited = core.run(&["invite", MEMBER], "");
+    step(&invited, "an invitation");
     let Some(behind) = Behind::of(core, &FORMS, &[]) else {
         unreachable!("nothing guards the household's streams");
     };
     behind.answers();
-    behind.chooses(core, MEMBER, CHOSEN);
-    behind.lets_in(core, MEMBER, CHOSEN);
+    let chosen = behind.chooses(core, (MEMBER, &super::super::invited::link(&invited)));
+    let chosen = chosen.unwrap_or_default();
+    behind.lets_in(core, MEMBER, &chosen);
     step(&core.run(&["down", "--yes"], ""), "down");
     let whole = core.run(&["backup"], "");
     step(&whole, "a backup with a member in it");
@@ -204,7 +213,7 @@ fn asked_first(core: &Core) {
     step(&up, "the stack after the yes");
     let _ = running("this build after the yes", left_out(&up));
     behind.answers();
-    behind.refuses(MEMBER, CHOSEN);
+    behind.refuses(MEMBER, &chosen);
     behind.refuses(MEMBER, "");
     let reissued = core.run(&["reissue", MEMBER], "");
     step(&reissued, "a new way in");

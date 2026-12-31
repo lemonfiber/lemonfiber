@@ -47,6 +47,36 @@ pub(crate) async fn reached(
 /// As [`reached`], and where the stack has not been written to this machine, so there
 /// is no key beside the service to read.
 pub(crate) async fn filling(ctx: &Ctx, filler: &Filler) -> Result<Contracted, String> {
+    let found = filling_unseen(ctx, filler).await;
+    if filler.id.contains("jellyfin") || filler.id.contains("decline") {
+        let said = match &found {
+            Ok(_) => "a way to it".to_owned(),
+            Err(why) => format!("NO WAY: {why}"),
+        };
+        let (id, port, inside) = (&filler.id, filler.contract, filler.inside.as_deref());
+        looked(&format!(
+            "filling {id} contract={port:?} inside={inside:?} {:?}: {said}",
+            ctx.keeping
+        ));
+    }
+    found
+}
+
+/// Add `line` to what the probe reads, where it asked for it.
+pub(crate) fn looked(line: &str) {
+    use std::io::Write as _;
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let at = at.map(|at| at.as_millis()).unwrap_or_default();
+    let into = std::fs::OpenOptions::new()
+        .append(true)
+        .open("/tmp/lemonfiber-looks.txt");
+    if let Ok(mut into) = into {
+        let _ = into.write_all(format!("{at} {} {line}\n", std::process::id()).as_bytes());
+    }
+}
+
+/// [`filling`], with nothing told to the probe.
+async fn filling_unseen(ctx: &Ctx, filler: &Filler) -> Result<Contracted, String> {
     let service = &filler.id;
     let key = filler
         .confined_to

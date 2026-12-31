@@ -13,118 +13,15 @@ env:
   NARROW: ""
 
 jobs:
-  windows:
-    name: clippy on Windows
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - name: Long paths, and files as committed
-        run: |
-          git config --global core.longpaths true
-          git config --global core.autocrlf false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with:
-          components: clippy
-      - name: Clippy
-        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --keep-going --locked -- -D warnings
-
-  clippy:
-    name: clippy and generated files
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with:
-          components: clippy, rustfmt
-      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # just
-        with:
-          tool: just
-      - name: Format
-        run: cargo fmt --check
-      - name: Clippy
-        if: always()
-        run: cargo clippy --all-targets --workspace --keep-going -- -D warnings
-      - name: Generated files
-        if: always()
-        run: |
-          just capability-contracts; just contract; just surface; just codes; just reference; just plugin-schema; just extension-points; just stack-schema; just capabilities; just shapes; just bundled-claims
-          git add -A -N .; git diff --binary > generated.patch; git diff --stat
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: generated
-          path: generated.patch
-  tests:
-    name: tests and coverage
-    needs: clippy
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with:
-          components: llvm-tools-preview
-      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
-        with:
-          tool: cargo-llvm-cov,cargo-nextest
-      - name: Room
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
-      - name: Tests
-        run: |
-          if [ -n "$NARROW" ]; then cargo nextest run -p lemonfiber-core -p lemonfiber -p lemonfiber-testing --no-fail-fast --profile ci -E "$NARROW"
-          else cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report; fi
-      - name: Coverage
-        if: ${{ always() && env.NARROW == '' }}
-        run: |
-          SKIPPED=$(cat .config/coverage-skipped)
-          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
-            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
-            python3 scripts/counted_but_not_named.py < report.json
-            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
-            exit 1
-          }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: coverage-report
-          path: report.json
-          if-no-files-found: ignore
-  away:
-    name: every cure taken out in turn
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-nextest
-        with:
-          tool: cargo-nextest
-      - run: python3 .github/probe-taken-out.py
   first:
     name: a backup and its restore on a real stack
-    needs: clippy
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
       RELEASED: v0.19.2
       BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
       BACKUP_FIRST: "1"
+      ROLE_ALONE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,6 +50,7 @@ jobs:
             --filter event=connect --filter event=disconnect --filter event=remove \
             --format '{{.Time}} {{.Type}} {{.Action}} {{.Actor.Attributes.name}} {{printf "%.12s" .Actor.ID}} {{printf "%.12s" .Actor.Attributes.container}}' \
             > "${RUNNER_TEMP}/events.txt" 2>&1 &
+          : > /tmp/lemonfiber-looks.txt
           nohup bash probe/looks.sh > "${RUNNER_TEMP}/looks.txt" 2>&1 &
       - name: The upgrade
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
@@ -162,6 +60,17 @@ jobs:
           docker ps -aq --no-trunc --filter name=jellyfin | cut -c1-12
           grep -E 'jellyfin| network ' "${RUNNER_TEMP}/events.txt" | tail -600
           cat "${RUNNER_TEMP}/looks.txt"
+          echo "== what lemonfiber ran, and what it found no way to"
+          cut -d' ' -f1,3- /tmp/lemonfiber-looks.txt | awk '{key=$0; sub(/^[0-9]+ /,"",key); if (key!=last) print; last=key}' | cut -c1-1200 | tail -3000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: looks
+          path: |
+            /tmp/lemonfiber-looks.txt
+            ${{ runner.temp }}/events.txt
+            ${{ runner.temp }}/looks.txt
+          retention-days: 5
       - name: What each container said, where the upgrade failed
         if: failure()
         env:
@@ -176,101 +85,5 @@ jobs:
           for container in $(docker ps -aq --filter "name=jellyfin") $(docker ps -aq --filter "name=seerr"); do
             echo "::group::$(docker inspect --format '{{.Name}} {{.Config.Image}} {{.State.Status}} {{.State.ExitCode}}' "${container}")"
             docker logs --timestamps --tail 200 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
-            echo "::endgroup::"
-          done
-  built:
-    name: the builds of an undo that is refused
-    needs: clippy
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: core
-          persist-credentials: false
-          submodules: recursive
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: core
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: lemonfiber/lemonfiber-plugins
-          ref: 18eb200c027b3f1421d632730b1259d945f89fcb
-          path: older
-          persist-credentials: false
-      - name: With 10.11.11 behind the adapter that switches no administrator off
-        run: |
-          mkdir bin
-          python3 probe/older.py
-          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
-          cp core/target/debug/lemonfiber bin/old
-          strip bin/old
-          git -C core/assets/plugins checkout -q -f HEAD
-          git -C core/assets/plugins clean -q -d -f
-          git -C core/assets/plugins diff --quiet HEAD
-      - name: With 10.11.11, as the bundle pins it
-        run: |
-          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
-          cp core/target/debug/lemonfiber bin/ten
-          strip bin/ten
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ten
-          path: bin/ten
-          retention-days: 5
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: lemonfiber-plugins/jellyfin
-          ref: c9379e84a5b4744a69bfead7c57270903811b707
-          path: plugin
-          persist-credentials: false
-      - name: The bundle's Jellyfin plugin, every case recorded from 12.4
-        run: |
-          sed -i -e 's/sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db/sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771/' -e 's/"10.11.11"/"12.4"/' -e '0,/^version     = "0.19.2"/s//version     = "0.20.0"/' plugin/plugin.toml
-          git -C plugin --no-pager diff -- plugin.toml
-          docker pull -q docker.io/jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
-          docker build -q -t jellyfin-adapter:pr plugin
-          bin/ten plugin record plugin --adapter jellyfin-adapter:pr | tee recorded.txt || true
-          grep -q ': written' recorded.txt
-          if grep -E 'not recorded|: refused' recorded.txt; then exit 1; fi
-          grep 'empty note' recorded.txt || true
-          git -C plugin status --short
-          git -C plugin --no-pager diff -U0 -- conformance fixtures | grep -E '^[-+]' | grep -v recorded_from | cut -c1-300
-      - name: With 12.4
-        run: |
-          python3 probe/pinned.py
-          cargo build --locked -p lemonfiber --manifest-path core/Cargo.toml
-          cp core/target/debug/lemonfiber bin/twelve
-          strip bin/twelve
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bin
-          path: bin
-          retention-days: 5
-  refused:
-    name: an undo refused over a role taken since
-    needs: built
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: bin
-          path: bin
-      - run: chmod +x bin/* && python3 probe/shut.py shut 40
-      - name: What the containers said
-        if: failure()
-        run: |
-          docker ps -a
-          for container in $(docker ps -aq); do
-            echo "::group::$(docker inspect --format '{{.Name}}' "${container}")"
-            docker logs --tail 40 "${container}" 2>&1 | sed -E 's/[A-Za-z0-9+\/]{24,}/<withheld>/g' || true
             echo "::endgroup::"
           done

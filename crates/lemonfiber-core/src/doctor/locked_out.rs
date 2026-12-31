@@ -186,6 +186,9 @@ async fn ran(check: &LockedOutCheck) -> Vec<Finding> {
             vec![Wrong::Silent],
         ),
     };
+    for (about, verdict) in &findings {
+        crate::plugin::reaching::looked(&format!("finding {about}: {verdict:?}"));
+    }
     let _ = check.wrong.set(wrong);
     findings
         .into_iter()

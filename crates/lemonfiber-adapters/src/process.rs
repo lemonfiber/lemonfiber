@@ -64,6 +64,49 @@ impl Runner for Local {
 /// kept, and a program stopped this way has no exit status, which is what every
 /// caller already reads as a run that did not succeed.
 async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+    let told = told(argv);
+    if let Some(told) = &told {
+        looked(&format!("begins {told}"));
+    }
+    let came = ran_unseen(argv, env).await;
+    if let Some(told) = &told {
+        let ended = match &came {
+            Ok(output) => format!(
+                "{:?} {}",
+                output.status,
+                output.stderr.trim().replace('\n', " | ")
+            ),
+            Err(why) => why.to_string(),
+        };
+        looked(&format!("ended {told}: {ended}"));
+    }
+    came
+}
+
+/// `argv` where it changes containers or networks, as the probe tells it.
+fn told(argv: &[String]) -> Option<String> {
+    let has = |word: &str| argv.iter().any(|one| one == word);
+    let changes = [
+        "up", "rm", "stop", "down", "create", "start", "restart", "network",
+    ];
+    (changes.iter().any(|word| has(word)) && !has("exec") && !has("run")).then(|| argv.join(" "))
+}
+
+/// Add `line` to what the probe reads, where it asked for it.
+fn looked(line: &str) {
+    use std::io::Write as _;
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let at = at.map(|at| at.as_millis()).unwrap_or_default();
+    let into = std::fs::OpenOptions::new()
+        .append(true)
+        .open("/tmp/lemonfiber-looks.txt");
+    if let Ok(mut into) = into {
+        let _ = into.write_all(format!("{at} {} {line}\n", std::process::id()).as_bytes());
+    }
+}
+
+/// [`ran`], with nothing told to the probe.
+async fn ran_unseen(argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
     let Some((program, arguments)) = argv.split_first() else {
         return Err(Failure::Unusable {
             program: String::new(),
@@ -147,6 +190,9 @@ async fn forward<R: AsyncRead + Unpin + Send + 'static>(reader: R, sender: Sende
 /// Nothing of the runner's is read: a stream is the child it spawns and the two
 /// readers draining it, and the runner holds nothing that changes either.
 fn stream(argv: &[String]) -> Result<tokio::sync::mpsc::Receiver<Progress>, Failure> {
+    if let Some(told) = told(argv) {
+        looked(&format!("streams {told}"));
+    }
     let Some((program, arguments)) = argv.split_first() else {
         return Err(Failure::Unusable {
             program: String::new(),
