@@ -1,0 +1,6 @@
+# One row per requirement this repository has worked on; read by spec's
+# status_check.py and the release gate.
+
+requirement = [
+  { id = "REPO-R121", state = "done", evidence = ["crates/lemonfiber-bundled/build/carried.rs", "crates/lemonfiber-bundled/tests/carried.rs::the_licence_of_every_picture_is_carried_beside_the_index_naming_it", "crates/lemonfiber-bundle/src/pictures/tests.rs::every_picture_the_index_names_is_carried_with_its_licence", "crates/lemonfiber-bundle/src/pictures/tests.rs::a_picture_that_is_not_its_digests_or_not_named_is_refused", "crates/lemonfiber-bundle/src/pictures/tests.rs::an_index_this_build_does_not_read_is_refused_saying_why"] },
+]
