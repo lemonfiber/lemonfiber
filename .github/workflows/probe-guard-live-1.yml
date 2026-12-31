@@ -1,0 +1,105 @@
+name: probe-guard-live
+on:
+  push:
+    branches: [probe/guard-live]
+concurrency:
+  group: probe-guard-live
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber/lemonfiber-door
+          ref: 219883a22d33ddf9aa5ec99f7a790f44a1213ef7
+          path: .door
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The door that is told of keys, in a registry of this runner's own
+        run: |
+          set -euo pipefail
+          docker run --detach --name arm-registry --publish 127.0.0.1:5000:5000 registry@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+          docker build --tag localhost:5000/lemonfiber/door:minor-1 .door
+          docker push localhost:5000/lemonfiber/door:minor-1
+          named="$(docker inspect --format '{{index .RepoDigests 0}}' localhost:5000/lemonfiber/door:minor-1)"
+          cat > "$RUNNER_TEMP/door_at_minor_1.py" <<'PATCH'
+          """door_at_minor_1.py <bundle> <image> <digest>: the bundle's door made to run that image and speak stream.guard@1.1."""
+          import hashlib, json, pathlib, re, sys
+
+          bundle = pathlib.Path(sys.argv[1])
+          door = bundle / "plugins/door"
+
+
+          def tree():
+              sums = {
+                  str(path.relative_to(door)): hashlib.sha256(path.read_bytes()).hexdigest()
+                  for path in door.rglob("*")
+                  if path.is_file()
+              }
+              listing = "".join(f"{sums[path]}  {path}\n" for path in sorted(sums, key=str.encode))
+              return "sha256:" + hashlib.sha256(listing.encode()).hexdigest()
+
+
+          def once(text, pattern, into):
+              text, found = re.subn(pattern, into, text, flags=re.M)
+              assert found == 1, (pattern, found)
+              return text
+
+
+          index = bundle / "bundle.toml"
+          written = index.read_text()
+          entry = re.search(r'\[\[plugin\]\]\nid +?= "door"\n.*?(?=\n\[\[plugin\]\]\n)', written, re.S)
+          assert f'"{tree()}"' in entry[0], "this reads another tree than the bundle names"
+          if len(sys.argv) == 2:
+              sys.exit("the tree is read as the bundle names it")
+          manifest = door / "plugin.toml"
+          text = manifest.read_text()
+          text = once(text, r'^image +=.*$', f'image       = "{sys.argv[2]}"')
+          text = once(text, r'^digest +=.*$', f'digest      = "{sys.argv[3]}"')
+          text = once(text, r'^license +=.*$', 'license     = "MIT"')
+          text = once(text, r'^tag +=.*$', 'tag         = "minor-1"')
+          text = once(text, r'^speaks +=.*$', 'speaks      = ["stream.guard@1.1"]')
+          text = once(text, r'^config_ro +=.*$', 'config_ro   = true\nrebuilt     = ["state/guard.json"]')
+          manifest.write_text(text)
+          answers = door / "conformance/stream.guard@1"
+          for one in answers.glob("*.json"):
+              recorded = json.loads(one.read_text())
+              recorded["recorded_from"] = f"{sys.argv[2]}@{sys.argv[3]}"
+              one.write_text(json.dumps(recorded, indent=2) + "\n")
+          tried = dict(json.loads((answers / "guarding-answers.json").read_text()), note="A door just started, which nobody tried a key at.")
+          tried["request"]["path"] = "/lemonfiber/stream.guard/v1/tried"
+          tried["response"]["json"] = []
+          (answers / "tried-answers.json").write_text(json.dumps(tried, indent=2) + "\n")
+          moved = once(entry[0], r'^manifest +=.*$', f'manifest     = "sha256:{hashlib.sha256(text.encode()).hexdigest()}"')
+          moved = once(moved, r'^tree +=.*$', f'tree         = "{tree()}"')
+          moved = re.sub(r'\n\[\[plugin\.key\]\]\n.*', "\n", moved, flags=re.S)
+          index.write_text(written.replace(entry[0], moved))
+          print(moved)
+          PATCH
+          python3 -I "$RUNNER_TEMP/door_at_minor_1.py" assets/plugins/bundle localhost:5000/lemonfiber/door "${named#*@}"
+      - name: The arm
+        env:
+          SUBSTITUTE_ARM: media-serve-emby
+          SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
+        run: cargo test --locked -p lemonfiber --test substitutes -- --nocapture a_media_server_standing_in a_key_is_tried
+      - name: What every container said, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 80 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
