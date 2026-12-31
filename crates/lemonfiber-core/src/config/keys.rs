@@ -165,12 +165,6 @@ pub(crate) const UNMANAGED_KEY: &str = "LEMONFIBER_UNMANAGED";
 /// NFS export written `nfs://<server>/<export>`.
 pub const DATA_ROOT_KEY: &str = "DATA_ROOT";
 
-/// The NFS server the retired NAS overlay mounted the data from.
-pub(crate) const NAS_HOST_KEY: &str = "NAS_HOST";
-
-/// The export on that server the retired NAS overlay mounted.
-pub(crate) const NAS_EXPORT_KEY: &str = "NAS_EXPORT";
-
 /// The user id the service containers run as.
 pub(crate) const PUID_KEY: &str = lemonfiber_manifest::container::PUID;
 

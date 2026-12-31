@@ -18,7 +18,6 @@ mod claiming;
 mod credentials;
 mod entering;
 mod files;
-mod filing;
 mod granting;
 mod marking;
 mod offering;
@@ -351,12 +350,12 @@ fn a_setting_goes_back_only_while_it_holds_what_was_recorded() {
     };
     assert_eq!(read("komga:mode").as_deref(), Some("fast"));
     let env = config.join(".env");
-    let theirs = super::undoing::resettled(&env, "komga:mode", None, Some("slow"), None);
+    let theirs = super::undoing::resettled(&env, "komga:mode", None, Some("slow"));
     assert!(matches!(theirs, Ok(Undone::TheirsNow)));
-    let undone = super::undoing::resettled(&env, "komga:mode", Some("slow"), Some("fast"), None);
+    let undone = super::undoing::resettled(&env, "komga:mode", Some("slow"), Some("fast"));
     assert!(matches!(undone, Ok(Undone::Done)));
     assert_eq!(read("komga:mode").as_deref(), Some("slow"));
-    let cleared = super::undoing::resettled(&env, "komga:mode", None, Some("slow"), None);
+    let cleared = super::undoing::resettled(&env, "komga:mode", None, Some("slow"));
     assert!(matches!(cleared, Ok(Undone::Done)));
     assert_eq!(read("komga:mode"), None);
 }
@@ -438,7 +437,6 @@ fn a_setting_already_back_is_done_and_left_untouched() {
         "komga:mode",
         Some("slow"),
         Some("fast"),
-        None,
     );
     assert!(matches!(undone, Ok(Undone::Done)));
     assert_eq!(
@@ -459,7 +457,7 @@ fn undoing_against_a_store_a_newer_build_wrote_is_refused() {
     assert!(std::fs::write(config.join("secrets.json"), newer).is_ok());
     let env = config.join(".env");
     assert!(matches!(
-        super::undoing::resettled(&env, "komga:mode", None, Some("fast"), None),
+        super::undoing::resettled(&env, "komga:mode", None, Some("fast")),
         Err(Failure::TooNew { .. })
     ));
     assert!(matches!(

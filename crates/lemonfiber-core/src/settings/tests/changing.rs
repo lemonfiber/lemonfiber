@@ -283,7 +283,6 @@ async fn an_answered_change_is_one_journalled_run_written_after_its_record() {
             name: MODE.to_owned(),
             previous: None,
             current: Some("fast".to_owned()),
-            filed: None,
             default: Some(crate::model::SettingDefault::Declared {
                 value: "slow".to_owned(),
             }),

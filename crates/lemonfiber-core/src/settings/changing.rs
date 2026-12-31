@@ -228,7 +228,6 @@ fn journalled(one: &SettingMove, stamp: Instant) -> Change {
             name: one.setting.clone(),
             previous: one.was.clone(),
             current: one.value.clone(),
-            filed: None,
             default: Some(one.default.clone()),
         },
     }

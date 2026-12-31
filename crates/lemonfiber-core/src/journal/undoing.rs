@@ -248,13 +248,11 @@ impl Change {
                 name,
                 previous,
                 current,
-                filed,
                 ..
             } => Action::Resettle {
                 name: name.clone(),
                 value: previous.clone(),
                 recorded: current.clone(),
-                filed: filed.clone(),
             },
             Kind::Secret {
                 name,

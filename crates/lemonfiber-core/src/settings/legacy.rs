@@ -69,7 +69,7 @@ pub(crate) fn keyed(key: &str) -> Option<&'static Legacy> {
 /// The name the secret store holds the credential the environment file kept under `key`
 /// as, where `key` names one: a secret of the table under its name, and a credential the
 /// stack records for a service, its replacement pending, or a value a plugin's recipe
-/// captured that an earlier release kept there, under the same name.
+/// captured, under the same name.
 pub(crate) fn held_as(key: &str) -> Option<String> {
     if let Some(replaced) = key.strip_suffix(PENDING_SUFFIX) {
         return held_as(replaced).map(|name| format!("{name}{PENDING_SUFFIX}"));

@@ -147,7 +147,7 @@ impl Settings {
 }
 
 impl Ctx {
-    /// File what the operator's environment file and the stack's hold into the stores,
+    /// Number the services sharing a name and file each credential the environment file holds,
     /// as a run starting does before it reads its settings again.
     pub async fn filed(&self) {
         crate::settings::filing::everything(self).await;

@@ -476,7 +476,6 @@ async fn moving_a_part_in_place_renames_and_migrates_nothing() {
             matches!(
                 kind,
                 crate::journal::Kind::Moved { .. }
-                    | crate::journal::Kind::Setting { filed: Some(_), .. }
                     | crate::journal::Kind::Secret { filed: Some(_), .. }
             )
         })

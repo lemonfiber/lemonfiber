@@ -54,7 +54,6 @@ fn a_fresh_setting(name: &str, value: &str) -> Change {
             name: name.to_owned(),
             previous: None,
             current: Some(value.to_owned()),
-            filed: None,
             default: None,
         },
     }

@@ -206,7 +206,7 @@ async fn a_change_with_nowhere_to_record_it_is_refused() {
     let refused = agreed(&machine.ctx, "domain", Some("home.lan")).await;
 
     assert_eq!(code(&refused), Some("CONFIG-3"));
-    assert!(crate::filed_stack(&machine.ctx).is_ok());
+    assert!(super::super::filing::credentials(&machine.ctx).is_ok());
 }
 
 #[tokio::test]

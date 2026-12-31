@@ -355,7 +355,6 @@ fn a_setting_reads_with_its_values_and_a_secret_by_its_name_alone() {
         name: "komga:mode".to_owned(),
         previous: None,
         current: current.map(str::to_owned),
-        filed: None,
         default: None,
     };
     let secret = |previous: Option<&str>, current: Option<&str>| Kind::Secret {
@@ -421,7 +420,6 @@ fn a_setting_recorded_since_is_read_off_the_settings_store() {
             name: "komga:mode".to_owned(),
             previous: None,
             current: Some("fast".to_owned()),
-            filed: None,
             default: None,
         },
     };
@@ -527,7 +525,6 @@ fn a_cleared_setting_reads_with_the_default_kept_at_the_act() {
         name: "komga:mode".to_owned(),
         previous: Some("fast".to_owned()),
         current: None,
-        filed: None,
         default: Some(default),
     };
     assert_eq!(

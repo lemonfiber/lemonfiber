@@ -8,8 +8,8 @@ use crate::config::store::Failure;
 
 use super::{filing, Secrets, Settings};
 
-/// The settings and secret stores as this run reads them: as they stand, with what filing
-/// keeps in them taken in where the run is a rehearsal, which files nothing.
+/// The settings and secret stores as this run reads them: as they stand, with each credential
+/// filing would keep taken in where the run is a rehearsal, which files nothing.
 #[derive(Debug, Default)]
 pub(crate) struct Stores {
     pub(crate) settings: Settings,
@@ -54,12 +54,8 @@ impl Stores {
         if !ctx.dry_run {
             return self;
         }
-        let plan = filing::plan(ctx);
-        for (name, value) in &plan.settings {
-            self.settings.planned(name, value);
-        }
         let at = ctx.seconds();
-        for (name, value, from) in &plan.secrets {
+        for (name, value, from) in &filing::waiting(ctx) {
             self.secrets.planned(name, value, *from, at);
         }
         self

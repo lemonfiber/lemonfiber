@@ -135,12 +135,9 @@ pub mod sign_in_codes;
 pub use automations::metrics_query;
 /// Every refusal a change to a setting answers with before it is weighed.
 pub use automations::REFUSALS as AUTOMATION_REFUSALS;
-/// Files what the environment files hold into the settings and secret stores, before
-/// anything of a run reads them.
+/// Records which of two services of one kind keeps the plain name, and moves each credential the
+/// environment file holds to the secret store, before anything of a run reads them.
 pub use settings::filing::everything as filed;
-/// Moves every value the stack's environment file holds for a part or a published setting
-/// into the stores, once.
-pub use settings::filing::stack as filed_stack;
 /// The environment file with every name a setting or a secret the core holds was read
 /// into answering only what the stores a run reads hold.
 pub use settings::legacy::overlaid as stored_over;

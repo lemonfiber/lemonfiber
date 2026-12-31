@@ -283,9 +283,6 @@ pub enum Kind {
         previous: Option<String>,
         /// What it holds now, or nothing where it was cleared.
         current: Option<String>,
-        /// The environment file's setting it was moved out of, where it was.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        filed: Option<String>,
         /// What it fell back to while it held no operator value, as it was at the act.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         default: Option<crate::model::SettingDefault>,

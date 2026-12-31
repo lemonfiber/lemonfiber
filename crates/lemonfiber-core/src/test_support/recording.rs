@@ -39,11 +39,20 @@ fn recorded(name: &str, password: Option<&str>) -> lemonfiber_fixtures::scratch:
     path
 }
 
-/// `ctx`, with what its environment files hold filed into the stores, as every run files
-/// them before anything of it reads them.
+/// `ctx`, with each setting and credential its environment file names held where lemonfiber
+/// holds it: a setting of the stack's or the core's in the settings store, and a credential in
+/// the secret store.
 pub(crate) fn filed(ctx: crate::app::Ctx) -> crate::app::Ctx {
-    crate::settings::filing::filed(&ctx);
-    let _ = crate::settings::filing::stack(&ctx);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let file = crate::config::store::read(&env).unwrap_or_default();
+    let settings = crate::settings::legacy::TABLE.iter();
+    for row in settings.filter(|row| !row.secret) {
+        if let Some(value) = file.get(row.key) {
+            let at = env.with_file_name(crate::config::paths::SETTINGS);
+            let _ = crate::settings::store::recorded(&at, &[(row.name, Some(value))].into());
+            let _ = crate::config::store::unset(&env, row.key);
+        }
+    }
     let _ = crate::settings::filing::credentials(&ctx);
     ctx
 }

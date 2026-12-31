@@ -202,8 +202,6 @@ pub enum Action {
         value: Option<String>,
         /// What lemonfiber recorded, which has to still be there.
         recorded: Option<String>,
-        /// The environment file's setting it goes back to, where it was moved out of one.
-        filed: Option<String>,
     },
     /// Ask a curator to grab a release again by its fingerprint and lift its blocklist
     /// entry.

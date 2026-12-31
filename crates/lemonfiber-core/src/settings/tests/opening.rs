@@ -316,7 +316,6 @@ async fn the_change_is_journalled_with_its_default_and_undone_with_its_egress() 
             name: SHOTS.to_owned(),
             previous: None,
             current: Some(OPEN.to_owned()),
-            filed: None,
             default: Some(SettingDefault::Declared {
                 value: "off".to_owned()
             }),

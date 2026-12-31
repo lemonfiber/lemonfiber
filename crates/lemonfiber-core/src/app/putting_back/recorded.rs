@@ -85,7 +85,6 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             name: name.clone(),
             previous: current.clone(),
             current: previous.clone(),
-            filed: None,
             default: default.clone(),
         }),
         Kind::Secret {
