@@ -9,6 +9,7 @@ use lemonfiber_ports::service::Hearing;
 use super::kept::{self, Kept};
 use super::told::Told;
 use super::{Entry, Shared, DAILY, RETRY};
+use crate::guarding::unquoted;
 
 /// What the task waits for between readings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +53,7 @@ pub(crate) async fn round(shared: &Shared, told: &Told) -> bool {
         let Some(cursor) = cursor(shared).await else {
             return false;
         };
-        let page = match shared.history.after(&cursor).await {
+        let page = match unquoted(shared.history.after(&cursor)).await {
             Ok(Some(page)) => page,
             Ok(None) => return moved(shared, &cursor).await,
             Err(failure) => {
@@ -105,7 +106,7 @@ async fn sent(shared: &Shared, told: &Told, entry: Entry) -> bool {
 /// The cursor moved from `gone`, a position the upstream no longer holds, to its newest
 /// happening, and said so; whether it was.
 async fn moved(shared: &Shared, gone: &str) -> bool {
-    let newest = match shared.history.newest().await {
+    let newest = match unquoted(shared.history.newest()).await {
         Ok(newest) => newest,
         Err(failure) => {
             shared

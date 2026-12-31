@@ -6,9 +6,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use lemonfiber_contract::wire::UNREPEATED;
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::Failure;
 
+use crate::guarding::{is_guarded, own, said};
 use crate::signing::Held;
 
 /// The most of an upstream's own words a refusal carries.
@@ -65,6 +67,23 @@ impl Endpoint {
             .map_err(|_| self.unavailable())
     }
 
+    /// Send a request that carries a secret, as a sign-in does. An answer that is no success
+    /// comes back without its body, so that nothing it repeats of the secret is passed on.
+    ///
+    /// An operation a secret crosses in by its contract needs it for nothing: whatever the upstream
+    /// says in one is left out of its refusal.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::send`].
+    pub async fn hand(&self, request: &Request) -> Result<Response, Failure> {
+        let mut response = self.send(request).await?;
+        if !response.is_success() {
+            response.body.clear();
+        }
+        Ok(response)
+    }
+
     /// The upstream not answering.
     fn unavailable(&self) -> Failure {
         Failure::Unavailable {
@@ -100,7 +119,7 @@ impl Endpoint {
                 service: self.service.clone(),
             },
             Held::Shut | Held::TooOften => self.unavailable(),
-            Held::Full { clears_in } => self.refused(&full(&self.service, clears_in)),
+            Held::Full { clears_in } => self.refused(&said(full(&self.service, clears_in))),
         }
     }
 
@@ -111,6 +130,29 @@ impl Endpoint {
             service: self.service.clone(),
             detail: detail.to_owned(),
         }
+    }
+
+    /// A refusal for `why`, in the adapter's own words, which an operation a secret crosses
+    /// in passes on.
+    #[must_use]
+    pub fn refused_itself(&self, why: &'static str) -> Failure {
+        self.refused(&own(why))
+    }
+
+    /// A refusal of `what`, for the first of the reasons `known` that `answered`, what the
+    /// upstream said, holds. Where it holds none, only that why is left out.
+    #[must_use]
+    pub fn refused_for(
+        &self,
+        what: &'static str,
+        answered: &str,
+        known: &[&'static str],
+    ) -> Failure {
+        let why = known
+            .iter()
+            .find(|reason| answered.contains(**reason))
+            .unwrap_or(&UNREPEATED);
+        self.refused(&said(format!("{what}: {why}")))
     }
 
     /// Nothing where the response succeeded, the refusal its status amounts to otherwise.
@@ -126,7 +168,8 @@ impl Endpoint {
         }
     }
 
-    /// A JSON body read as `T`, a body that does not parse named by `what`.
+    /// A JSON body read as `T`, a body that does not parse named by `what`, which holds nothing
+    /// the upstream said.
     ///
     /// # Errors
     ///
@@ -141,20 +184,24 @@ impl Endpoint {
             return Err(self.refusal(response));
         }
         serde_json::from_str(&response.body).map_err(|err| {
-            self.refused(&format!(
+            self.refused(&said(format!(
                 "{what}: the answer is not in the shape expected at line {} column {}",
                 err.line(),
                 err.column()
-            ))
+            )))
         })
     }
 }
 
 /// A non-success response as a refusal's detail: the service's own words, withheld and
 /// then shortened, or its status alone where it said none. From a JSON answer only the
-/// words it says under `message` or `error` are taken, never the fields beside them.
+/// words it says under `message` or `error` are taken, never the fields beside them. In an
+/// operation a secret crosses in, its status and that the rest is left out.
 #[must_use]
 pub fn describe(response: &Response) -> String {
+    if is_guarded() {
+        return said(format!("HTTP {}: {UNREPEATED}", response.status));
+    }
     let said = match serde_json::from_str::<serde_json::Value>(&response.body) {
         Ok(answer) => SAID_IN
             .iter()

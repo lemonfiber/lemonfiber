@@ -732,3 +732,43 @@ async fn a_plugin_is_not_behind_where_it_did_not_say_so() {
         );
     }
 }
+
+async fn handed(answer: Answer) -> (Result<(), Failure>, Arc<Told>) {
+    let (_, client, told) = adapter(answer);
+    let answered = client
+        .call(
+            &asking("download.usenet", "set_provider", Bounds::STANDARD),
+            &"someone",
+        )
+        .await;
+    (answered, told)
+}
+
+#[tokio::test]
+async fn what_an_adapter_says_of_a_secret_it_was_handed_is_left_out_unless_it_is_its_own_words() {
+    for (own_words, is_said) in [(None, false), (Some(false), false), (Some(true), true)] {
+        let mut body = serde_json::json!({ "type": Kind::Refused, "detail": "the-password" });
+        if let (Some(own_words), Some(fields)) = (own_words, body.as_object_mut()) {
+            fields.insert("own_words".to_owned(), own_words.into());
+        }
+        let refusal = Answer::served(500, "application/problem+json", body.to_string());
+        let (answered, _) = handed(refusal.clone()).await;
+        assert!(matches!(answered, Err(Failure::Refused { .. })));
+        assert_eq!(format!("{answered:?}").contains("the-password"), is_said);
+        let (_, client, _) = adapter(refusal);
+        let elsewhere: Result<Value, Failure> = asked(&client).await;
+        assert!(format!("{elsewhere:?}").contains("the-password"));
+    }
+}
+
+#[tokio::test]
+async fn an_answer_that_did_not_read_is_not_quoted_where_a_secret_was_handed_over() {
+    let (answered, told) = handed(Answer::reply(200, "\"the-password\"")).await;
+    assert!(matches!(&answered, Err(Failure::Refused { detail, .. })
+        if detail.contains("line 1") && !detail.contains("the-password")));
+    let told = told.0.lock().map(|told| told.join(" ")).unwrap_or_default();
+    assert!(
+        told.contains("line 1") && !told.contains("the-password"),
+        "{told}"
+    );
+}

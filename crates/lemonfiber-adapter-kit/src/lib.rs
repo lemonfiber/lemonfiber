@@ -15,6 +15,7 @@ pub mod credential;
 pub mod endpoint;
 pub mod exporting;
 mod gate;
+pub mod guarding;
 pub mod members;
 pub mod picture;
 pub mod recounting;
@@ -43,7 +44,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use lemonfiber_contract::adapter::{about_path, ready_path, Statement, KEY_FILE, UPSTREAM_FILE};
 use lemonfiber_contract::wire::{Answer, ACT, JSON, OPERATORS, PROBLEM};
-use lemonfiber_contract::{Refusal, Served};
+use lemonfiber_contract::{carrying, Refusal, Served};
 use tokio::net::TcpListener;
 
 /// Whether the upstream answers, as an adapter finds out.
@@ -268,11 +269,19 @@ async fn operation(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let carries_a_secret = carrying::carries_a_secret(&capability, &operation);
+    let in_own_words = |refusal: Refusal| {
+        if carries_a_secret {
+            refusal.in_its_own_words()
+        } else {
+            refusal
+        }
+    };
     let caller = gate::caller(&kit, &headers);
     match caller {
         gate::Caller::Core => {}
         gate::Caller::Gate if gate::admits(&capability, &major, &operation) => {}
-        gate::Caller::Gate => return refused(&gate::disallowed(&operation)),
+        gate::Caller::Gate => return refused(&in_own_words(gate::disallowed(&operation))),
         gate::Caller::Nobody => return unkeyed(),
     }
     let Some(served) = kit
@@ -280,13 +289,13 @@ async fn operation(
         .iter()
         .find(|served| served.capability == capability && format!("v{}", served.major) == major)
     else {
-        return refused(&Refusal::unknown_operation(&operation));
+        return refused(&in_own_words(Refusal::unknown_operation(&operation)));
     };
     if let Some(withheld) = kit
         .statement
         .refusal(served.capability, served.major, &operation)
     {
-        return refused(&withheld);
+        return refused(&in_own_words(withheld));
     }
     let asked = underway::Asked {
         capability: served.capability,
@@ -296,7 +305,14 @@ async fn operation(
     let is_the_operators = caller == gate::Caller::Core && carries_an_act(&headers);
     let (serving, asking, sent) = (served.clone(), operation.clone(), body.to_vec());
     let answering = async move {
-        let answer = serving.dispatch(&asking, sent);
+        let answer = async {
+            let answer = serving.dispatch(&asking, sent);
+            if carries_a_secret {
+                guarding::guarded(&asking, answer).await
+            } else {
+                answer.await
+            }
+        };
         if is_the_operators {
             signing::for_the_operator(answer).await
         } else {
@@ -306,7 +322,7 @@ async fn operation(
     match kit.underway.carried_out(asked, answering).await {
         Ok(Answer::Json(answer)) => answered(StatusCode::OK, Some(JSON), answer),
         Ok(Answer::Reset) => answered(StatusCode::RESET_CONTENT, None, Vec::new()),
-        Err(refusal) => refused(&refusal),
+        Err(refusal) => refused(&in_own_words(refusal)),
     }
 }
 

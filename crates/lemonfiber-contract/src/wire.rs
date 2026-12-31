@@ -73,7 +73,15 @@ pub struct Refusal {
     /// `unauthorised`, and with nothing else.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub remembered: bool,
+    /// Whether every word of `detail` is the adapter's own and none its upstream's: given by an
+    /// operation a secret crosses in, whose words are left out without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_words: bool,
 }
+
+/// What stands in place of what an upstream said of an operation a secret crosses in.
+pub const UNREPEATED: &str =
+    "why is left out, since what it answered may name the secret it was handed";
 
 impl Refusal {
     /// A refusal of `kind`, with `detail` for a person.
@@ -83,7 +91,29 @@ impl Refusal {
             kind,
             detail: detail.into(),
             remembered: false,
+            own_words: false,
         }
+    }
+
+    /// The same refusal, every word of it the adapter's own.
+    #[must_use]
+    pub fn in_its_own_words(self) -> Self {
+        Self {
+            own_words: true,
+            ..self
+        }
+    }
+
+    /// The same refusal of `operation` without what it said, which an upstream may have said. One
+    /// of an operation the adapter does not know came to no upstream, and says that instead.
+    #[must_use]
+    pub fn without_its_words(self, operation: &str) -> Self {
+        let detail = match self.kind {
+            Kind::NotKnown => Self::not_known(operation).detail,
+            Kind::UnknownOperation => Self::unknown_operation(operation).detail,
+            _ => UNREPEATED.to_owned(),
+        };
+        Self { detail, ..self }
     }
 
     /// Whether it is one the contract declares: `remembered` stands with `unauthorised` alone.
