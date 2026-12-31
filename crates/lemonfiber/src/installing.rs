@@ -25,8 +25,8 @@ pub(crate) enum Agreed {
 }
 
 /// Put the installs a start of `forms` offers to the operator, where `interactive` says
-/// there is one to `ask`, beside what `unanswered`, the start itself, would take from the
-/// outside watcher.
+/// there is one to `ask`, beside what `unanswered`, the start itself, would cost beyond the
+/// start.
 ///
 /// # Errors
 ///
@@ -58,7 +58,7 @@ pub(crate) async fn agreed(
     if let Outcome::Lifecycle(rehearsed) =
         dispatch(unanswered.clone(), &ctx.clone().rehearsing()).await?
     {
-        crate::render::stack::unwatching(&rehearsed).print();
+        crate::render::stack::costing(&rehearsed).print();
     }
     if !is_yes(&ask(ASK_TO_INSTALL)) {
         return Ok(Agreed::No);

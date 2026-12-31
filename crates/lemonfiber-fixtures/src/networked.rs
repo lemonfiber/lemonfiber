@@ -33,6 +33,8 @@ enum Refuses {
     Listing,
     /// To connect or disconnect any container.
     Joining,
+    /// To say how any container is on its networks.
+    Standing,
 }
 
 impl Networked {
@@ -87,6 +89,12 @@ impl Networked {
     #[must_use]
     pub fn unjoining(declared: &[(&str, &str)]) -> Arc<Self> {
         Arc::new(Self::of(Self::listed(declared), Refuses::Joining))
+    }
+
+    /// The same as [`Self::holding`], refusing to say how any container is on its networks.
+    #[must_use]
+    pub fn unstanding(declared: &[(&str, &str)]) -> Arc<Self> {
+        Arc::new(Self::of(Self::listed(declared), Refuses::Standing))
     }
 
     fn of(held: Vec<Network>, refuses: Refuses) -> Self {
@@ -301,9 +309,9 @@ impl Networks for Networked {
     }
 }
 
-/// How `fake` says `container` stands on its networks, refused where it cannot list.
+/// How `fake` says `container` stands on its networks, refused where it cannot list or refuses to say.
 fn stood(fake: &Networked, container: &str) -> Result<Footing, Failure> {
-    if fake.refuses == Refuses::Listing {
+    if matches!(fake.refuses, Refuses::Listing | Refuses::Standing) {
         return Err(Failure::Unreachable {
             reason: "the engine would not say how a container is on its networks".to_owned(),
         });

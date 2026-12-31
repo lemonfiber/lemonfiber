@@ -42,7 +42,7 @@ pub(super) use fetching::fetched;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
 pub(super) use severed::unasked;
-pub(crate) use severed::{created_anew, let_go, loose};
+pub(crate) use severed::{created_anew, let_go, loose, loosened, Loosened};
 
 /// What the project as written wants of one service.
 #[derive(Debug, Default)]
@@ -195,7 +195,10 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
             || displaced.contains(&container.service)
             || cut_off
             || (within && moved(ctx, container, one).await)
-            || (within && severed::severed(ctx, container, networks.as_deref()).await);
+            || (within
+                && severed::severed(ctx, container, networks.as_deref())
+                    .await
+                    .unwrap_or_default());
         let kept = !(within && stale) && joined(ctx, container, one, &owned).await;
         if within && !kept {
             renewed.insert(container.service.clone());

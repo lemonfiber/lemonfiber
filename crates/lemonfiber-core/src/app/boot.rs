@@ -509,6 +509,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
         created_again: Vec::new(),
+        created_again_unread: None,
         passing: None,
         unwatched: None,
         left_over: Vec::new(),

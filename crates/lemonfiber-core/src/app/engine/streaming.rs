@@ -199,7 +199,8 @@ pub async fn start_progress(
     let mut installed = super::installing::Brought::default();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
+            let rehearsed =
+                Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
             let (offer, approved) = super::installing::answering(agreed);
             if offer.is_some() {
                 super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
@@ -208,7 +209,9 @@ pub async fn start_progress(
                 super::installing::Answered::Unanswered(offline) => {
                     return Err(Box::new(super::installing::unanswered(&offline)));
                 }
-                super::installing::Answered::Installed(one) => installed = one,
+                super::installing::Answered::Installed(one) => {
+                    installed = one.after(&rehearsed.report);
+                }
             }
         }
     }
@@ -218,13 +221,14 @@ pub async fn start_progress(
     let super::Readied {
         manifest,
         command,
-        report,
+        mut report,
         sweep,
         copies,
         renewal,
         addressed,
         ..
     } = readied(ctx, forms, &action, false).await?;
+    report.creating_again(installed.created_again);
     // Refused where the data location is not there, after waiting for it. The
     // waited-on path asks the same thing at the same point, for the reason the
     // minting below is done on both: a start that went one way and not the other
@@ -245,7 +249,8 @@ pub async fn start_progress(
         .leaving(crate::seed::run::Followed {
             unsettled: crate::seed::run::left(installed.unsettled, report.guards.iter()),
             watched: crate::seed::run::lost(installed.watched, report.guards.iter()),
-        });
+        })
+        .creating_again(crate::app::project::Loosened::from(&report));
     let progress = ctx
         .seams
         .runner
@@ -287,6 +292,8 @@ pub async fn started(
     let earlier = before.followed().clone();
     report.unsettled = crate::seed::run::left(earlier.unsettled, report.guards.iter());
     report.watched = crate::seed::run::lost(earlier.watched, report.guards.iter());
+    let again = before.created_again().clone();
+    (report.created_again, report.created_again_unread) = (again.created, again.unread);
     // The waited-on path writes the same record at the same point. A start that went
     // one way and not the other would leave the next boot bringing back whatever the
     // last start through the *other* path named, which is worse than nothing.

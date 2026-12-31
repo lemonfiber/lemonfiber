@@ -6,6 +6,8 @@
 //! it names before anything of the form is written or started, and a start answering
 //! nothing, or an offer that has moved, writes and starts nothing at all.
 
+use std::borrow::Cow;
+
 use lemonfiber_bundled::{Pinned, PINNED};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -233,10 +235,19 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
 /// service of another part the start then stops and starts again.
 type Offering = (Plan, Vec<InstallOffered>, Option<String>, Vec<String>);
 
-/// `plan` with what a start of it offers to install counted in its memory estimate, each
-/// install on offer, the offer that answers them all, and what it starts again.
-pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> Offering {
-    match offered(ctx, &plan).await {
+/// `ctx` as a rehearsal of a start installing what `offline` offers reads it: the project as
+/// it ends once each of them is installed. As it is for a start carried out.
+pub(super) fn expecting<'a>(ctx: &'a Ctx, offline: Option<&Offline>) -> Cow<'a, Ctx> {
+    match offline.filter(|_| ctx.dry_run) {
+        Some(offline) => Cow::Owned(ctx.clone().expecting(offline.coming.clone())),
+        None => Cow::Borrowed(ctx),
+    }
+}
+
+/// `plan` with what a start of it offers to install, `offline`, counted in its memory
+/// estimate, each install on offer, the offer that answers them all, and what it starts again.
+pub(super) fn counted(ctx: &Ctx, plan: Plan, offline: Option<Offline>) -> Offering {
+    match offline {
         Some(offline) => (
             super::estimating::counting(ctx, plan, &offline.coming),
             offline.installs,
@@ -245,6 +256,12 @@ pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> Offering {
         ),
         None => (plan, Vec::new(), None, Vec::new()),
     }
+}
+
+/// [`counted`] with what a start of `plan` offers to install.
+pub(super) async fn offering(ctx: &Ctx, plan: Plan) -> Offering {
+    let offline = offered(ctx, &plan).await;
+    counted(ctx, plan, offline)
 }
 
 /// What a start offers to install over `forms`, read through the plugin path: nothing where
@@ -336,27 +353,6 @@ pub(crate) async fn answer(
     Ok(Answered::Installed(brought))
 }
 
-/// What answering the installs a start offers came to.
-#[derive(Debug)]
-pub(crate) enum Answered {
-    /// Nothing named the offer standing, which is handed back still on offer.
-    Unanswered(Offline),
-    /// What was installed.
-    Installed(Brought),
-}
-
-/// What a start installed before it ran.
-#[derive(Debug, Default)]
-pub(crate) struct Brought {
-    /// Each service of every plugin installed, which the start that installed them does not
-    /// judge again.
-    pub(super) services: Vec<String>,
-    /// Each step after the last of them that did not come through.
-    pub(super) unsettled: Vec<crate::model::Unsettled>,
-    /// What the outside watcher lost to them, where it lost anything.
-    pub(super) watched: Option<String>,
-}
-
 /// The report of a start that wrote and started nothing, because it answered none of the
 /// installs `offline` offers over `plan`.
 #[must_use]
@@ -387,6 +383,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
         created_again: Vec::new(),
+        created_again_unread: None,
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
@@ -514,7 +511,9 @@ pub(crate) fn plugins(offline: &Offline) -> String {
         .join(", ")
 }
 
+mod brought;
 mod waiting;
+pub(crate) use brought::{Answered, Brought};
 #[cfg(test)]
 pub(crate) use waiting::left_out;
 pub(crate) use waiting::without_waiting;

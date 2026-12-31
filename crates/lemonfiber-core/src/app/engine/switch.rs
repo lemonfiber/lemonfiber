@@ -11,7 +11,7 @@
 
 use lemonfiber_manifest::Manifest;
 
-use super::{compose, halted, lock, settled_into, Composed};
+use super::{before_start, compose, halted, lock, settled_into, Composed};
 use crate::app::Ctx;
 use crate::docker::{stopping_order, survey_beside, Service, State};
 use crate::error::{Diagnose, Problem};
@@ -74,9 +74,12 @@ async fn answered(
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
     let mut installed = super::installing::Brought::default();
+    let mut pending = Box::pin(super::installing::pending(ctx, forms)).await;
     if !ctx.dry_run {
-        if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
+        if let Some(offline) = pending.take() {
+            let rehearsing = ctx.clone().rehearsing();
+            let rehearsing = super::installing::expecting(&rehearsing, Some(&offline));
+            let rehearsed = Box::pin(moving(&rehearsing, forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);
             if offer.is_some() {
                 super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
@@ -86,17 +89,23 @@ async fn answered(
                     let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
                     return Ok(LifecycleReport {
                         watched: rehearsed.watched,
+                        created_again: rehearsed.created_again,
+                        created_again_unread: rehearsed.created_again_unread,
                         ..super::installing::unstarted(SWITCH, plan, offline)
                     });
                 }
-                super::installing::Answered::Installed(brought) => installed = brought,
+                super::installing::Answered::Installed(brought) => {
+                    installed = brought.after(&rehearsed);
+                }
             }
         }
     }
     if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
-    let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
+    let expecting = super::installing::expecting(ctx, pending.as_ref());
+    let mut report = Box::pin(moving(&expecting, forms, &installed.services)).await?;
+    report.creating_again(installed.created_again);
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if !ctx.dry_run {
         let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
@@ -110,7 +119,7 @@ async fn answered(
             report.installing,
             report.offer,
             report.restarts,
-        ) = Box::pin(super::installing::offering(ctx, plan)).await;
+        ) = super::installing::counted(ctx, plan, pending);
     }
     Ok(report)
 }
@@ -206,10 +215,9 @@ async fn moving(
     // Only what is about to start. A service the switch keeps running already holds
     // its port and cannot clash with itself, and one it is stopping is giving a port
     // up rather than asking for it.
-    let port_conflicts =
-        crate::app::preflight::conflicting_ports(ctx, &manifest, &switched.started).await;
-    let sweep = crate::app::project::swept(ctx, &project.topology).await;
-    let copies = crate::app::project::copies(ctx, &manifest).await;
+    let asking = (&manifest, &project.topology);
+    let reached = (switched.started.as_slice(), addressed.as_slice());
+    let binding = before_start::binding(ctx, &Action::Up, asking, reached, &networking).await;
 
     let mut report = LifecycleReport {
         action: SWITCH.to_owned(),
@@ -221,7 +229,7 @@ async fn moving(
         services: Vec::new(),
         condition: None,
         stack_edits,
-        port_conflicts,
+        port_conflicts: binding.port_conflicts,
         forwarding: None,
         secured: None,
         watched: None,
@@ -233,14 +241,15 @@ async fn moving(
         guards,
         installing: Vec::new(),
         restarts: Vec::new(),
-        created_again: crate::app::project::loose(ctx, &addressed, &networking.taken(&sweep)).await,
-        swept: networking.swept_with(&sweep),
-        left_over: networking.left_over(&sweep),
+        created_again: binding.again.created,
+        created_again_unread: binding.again.unread,
+        swept: networking.swept_with(&binding.sweep),
+        left_over: networking.left_over(&binding.sweep),
         still_going: Vec::new(),
         unsettled: Vec::new(),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
-        unwatched: sweep.unwatched(beside.passing.as_deref()),
+        unwatched: binding.sweep.unwatched(beside.passing.as_deref()),
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced: super::fenced::held_back(&Action::Up, &project)?,
@@ -267,8 +276,8 @@ async fn moving(
         }
     }
 
-    sweep.taken_away(ctx).await;
-    copies.made(ctx).await?;
+    binding.sweep.taken_away(ctx).await;
+    binding.copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?.installing(installed);
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;

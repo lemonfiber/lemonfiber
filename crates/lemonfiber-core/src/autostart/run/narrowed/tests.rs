@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::narrowed;
+use super::{narrowed, narrowing};
 use crate::app::Ctx;
 use crate::autostart::run::tests::{named, ran};
 use crate::autostart::run::{load, save};
@@ -103,6 +103,25 @@ fn only_a_start_beside_what_runs_says_what_it_leaves_out() {
     returning.stopped();
     save(&ctx, &returning);
     assert_eq!(started(&ctx, &["library"]), None);
+}
+
+/// Where what ran before cannot be read, or is no form this release knows, a start says so
+/// before it and after it.
+#[test]
+fn a_start_beside_one_that_cannot_be_read_says_so() {
+    let unknown = last_started("unknown", &["no-such-form"]);
+    let damaged = last_started("damaged", &["tv"]);
+    let record = crate::app::targets::beside_env(&damaged, crate::config::paths::AUTOSTART);
+    assert!(record.is_some_and(|at| std::fs::write(at, "{").is_ok()));
+
+    for (ctx, why) in [(unknown, "no-such-form"), (damaged, "")] {
+        let before = narrowing(&ctx, &Action::Up, &named(&["library"])).unwrap_or_default();
+        assert!(
+            before.contains("cannot be said") && before.contains(why),
+            "{before}"
+        );
+        assert_eq!(started(&ctx, &["library"]), Some(before));
+    }
 }
 
 /// A machine that ran `tv` and holds every service of `library`, whose Compose does as asked.

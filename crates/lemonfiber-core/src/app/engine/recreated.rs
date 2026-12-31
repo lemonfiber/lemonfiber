@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::super::project::Loosened;
 use super::super::Ctx;
 use crate::model::Unran;
 use crate::ports::docker::{Container, Health, Lifecycle};
@@ -17,14 +18,15 @@ use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
 /// doing, as it stood before a start ran; whether the engine could not say; each service the
-/// command running the start installed before it; and what the steps after those installs
-/// came to.
+/// command running the start installed before it; what the steps after those installs came to;
+/// and each stopped container said to be created again before it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Containers(
     BTreeMap<String, Vec<(String, Lifecycle)>>,
     bool,
     BTreeSet<String>,
     Followed,
+    Loosened,
 );
 
 impl Containers {
@@ -33,7 +35,18 @@ impl Containers {
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self::listed(ctx)
             .await
-            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new(), Followed::default()))
+            .unwrap_or_else(|_| Self::holding(BTreeMap::new(), true))
+    }
+
+    /// These containers alone, `unread` where the engine could not say what it held.
+    fn holding(held: BTreeMap<String, Vec<(String, Lifecycle)>>, unread: bool) -> Self {
+        Self(
+            held,
+            unread,
+            BTreeSet::new(),
+            Followed::default(),
+            Loosened::default(),
+        )
     }
 
     /// Whether the engine could not say what it held when these were read.
@@ -57,6 +70,17 @@ impl Containers {
     /// What the steps after what the command running the start installed came to.
     pub(crate) const fn followed(&self) -> &Followed {
         &self.3
+    }
+
+    /// These containers, `again` named as created again before the start.
+    pub(crate) fn creating_again(mut self, again: Loosened) -> Self {
+        self.4 = again;
+        self
+    }
+
+    /// Each stopped container said to be created again before the start.
+    pub(crate) const fn created_again(&self) -> &Loosened {
+        &self.4
     }
 
     /// Whether the command running the start installed `service` before it.
@@ -86,7 +110,7 @@ impl Containers {
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held, false, BTreeSet::new(), Followed::default()))
+        Ok(Self::holding(held, false))
     }
 
     /// Whether a container of `service` was running when these were read.

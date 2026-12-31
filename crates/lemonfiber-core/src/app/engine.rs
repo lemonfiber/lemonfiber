@@ -218,6 +218,13 @@ async fn readied(
         Vec::new()
     };
 
+    let offline = match action {
+        Action::Up => Box::pin(installing::pending(ctx, forms)).await,
+        _ => None,
+    };
+    let ctx = installing::expecting(ctx, offline.as_ref());
+    let ctx = ctx.as_ref();
+
     let Composed {
         manifest,
         plan,
@@ -240,13 +247,15 @@ async fn readied(
     }
 
     let asking = (&manifest, &project.topology);
-    let (port_conflicts, sweep, copies) =
-        before_start::binding(ctx, action, asking, &addressed).await;
+    let reached = (addressed.as_slice(), addressed.as_slice());
+    let before_start::Binding {
+        port_conflicts,
+        sweep,
+        copies,
+        again,
+    } = before_start::binding(ctx, action, asking, reached, &networking).await;
 
-    let (plan, installing, offer, restarts) = match action {
-        Action::Up => Box::pin(installing::offering(ctx, plan)).await,
-        _ => (plan, Vec::new(), None, Vec::new()),
-    };
+    let (plan, installing, offer, restarts) = installing::counted(ctx, plan, offline);
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let report = LifecycleReport {
@@ -271,13 +280,8 @@ async fn readied(
         guards,
         installing,
         restarts,
-        created_again: before_start::created_again(
-            ctx,
-            action,
-            &addressed,
-            &networking.taken(&sweep),
-        )
-        .await,
+        created_again: again.created,
+        created_again_unread: again.unread,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         still_going: Vec::new(),
@@ -394,6 +398,7 @@ async fn worked(
     offered::answered(action, (&mut report, &addressed), offer)?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     report.watched = crate::seed::run::lost(installed.watched, report.guards.iter());
+    report.creating_again(installed.created_again);
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
@@ -404,6 +409,7 @@ async fn worked(
         }
         if action == &Action::Up {
             report.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
+            report.narrowed = super::autostart::narrowing(ctx, action, forms);
         }
         if starts(action) || matches!(action, Action::Restart(_)) {
             report.first = first::rehearsed(ctx, &addressed).await;

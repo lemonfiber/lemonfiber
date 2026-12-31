@@ -155,13 +155,31 @@ fn a_start_says_what_the_guard_and_the_forwarded_port_came_to() {
 }
 
 #[test]
-fn what_a_start_would_take_from_the_watcher_is_said_before_it_and_nothing_where_it_takes_none() {
+fn what_a_start_would_cost_is_said_before_it_and_nothing_where_it_costs_nothing() {
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
-    assert_eq!(unwatching(&report).text(), "");
-    report.watched = Some("The outside watcher would lose its monitor of sonarr".to_owned());
-    assert!(unwatching(&report)
-        .text()
-        .contains("would lose its monitor of sonarr"));
+    assert_eq!(costing(&report).text(), "");
+    let (watched, unread) = ("would lose its monitor", "cannot be said of radarr");
+    let narrowed = "would then only look after library";
+    report.watched = Some(watched.to_owned());
+    report.narrowed = Some(narrowed.to_owned());
+    report.created_again_unread = Some(unread.to_owned());
+    report.created_again = vec![lemonfiber_core::model::CreatedAgain {
+        service: "sonarr".to_owned(),
+        running: false,
+    }];
+
+    let said = costing(&report).text();
+
+    for part in [
+        watched,
+        narrowed,
+        unread,
+        "would be created again before starting",
+        "sonarr",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+    assert!(lifecycle(&report).text().contains(unread));
 }
 
 /// Told before the bind fails, and told as a fact rather than a refusal.

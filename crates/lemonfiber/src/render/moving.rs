@@ -136,6 +136,7 @@ pub(crate) fn unanswered(report: &LifecycleReport) -> Option<Lines> {
         }
     ));
     lines.extend(restarting(&report.restarts));
+    lines.extend(super::stack::costing(report));
     lines.extend(installing(&report.installing, answering(report)));
     Some(lines)
 }
@@ -165,6 +166,7 @@ pub(crate) fn unstarted(report: &LifecycleReport) -> Option<Lines> {
         "Once what is said above is put right, run:"
     };
     lines.extend(restarting(&report.restarts));
+    lines.extend(super::stack::costing(report));
     lines.extend(installing(&report.installing, None));
     lines.spaced(go_on);
     lines.put(format!("  {}", crate::context::whole(&up.join(" "))));

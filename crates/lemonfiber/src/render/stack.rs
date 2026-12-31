@@ -203,11 +203,18 @@ fn unfinished(report: &LifecycleReport) -> String {
     }
 }
 
-/// What a start would take from the outside watcher, said before anybody agrees to it.
-pub(crate) fn unwatching(report: &LifecycleReport) -> Lines {
-    let mut lines = Lines::default();
-    if let Some(said) = &report.watched {
-        lines.spaced(said.clone());
+/// What a start would cost beyond the start, said before anybody agrees to it: each stopped
+/// container created again, what the outside watcher loses, and what lemonfiber stops looking
+/// after.
+pub(crate) fn costing(report: &LifecycleReport) -> Lines {
+    let mut lines = super::again::said(&report.created_again, true);
+    let said = [
+        &report.created_again_unread,
+        &report.watched,
+        &report.narrowed,
+    ];
+    for said in said.into_iter().flatten() {
+        lines.spaced(plain(said));
     }
     lines
 }
@@ -286,6 +293,9 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
         lines.put(format!("not asked: {why}"));
     }
     lines.extend(super::again::said(&report.created_again, report.rehearsed));
+    if let Some(unread) = &report.created_again_unread {
+        lines.put(plain(unread));
+    }
     lines.extend(super::waiting::waiting(&report.waiting));
 
     if let Some(condition) = report.condition {

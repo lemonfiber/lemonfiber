@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_ports::docker::{Container, Lifecycle, Network};
+use lemonfiber_ports::docker::{Container, Failure, Lifecycle, Network};
 
 use super::super::handing::{aimed, obeyed};
 use super::{fetched, placed_inside, read, with_insiders};
@@ -26,55 +26,121 @@ fn stopped(container: &Container) -> bool {
 /// Whether `container` is stopped and the engine starts it on a network of the project that is
 /// not among `held`, or it is on one that is not, or that is held as another of the same
 /// name. Not where `held` is nothing, the engine not having said what it holds.
-pub(super) async fn severed(ctx: &Ctx, container: &Container, held: Option<&[Network]>) -> bool {
+///
+/// # Errors
+///
+/// Where the engine would not say which networks the container is on.
+pub(super) async fn severed(
+    ctx: &Ctx,
+    container: &Container,
+    held: Option<&[Network]>,
+) -> Result<bool, Failure> {
     let Some(held) = held.filter(|_| stopped(container)) else {
-        return false;
+        return Ok(false);
     };
     let ours = named(&ctx.settings.project, "");
-    let footing = ctx
-        .seams
-        .networks
-        .footing(&container.id)
-        .await
-        .unwrap_or_default();
+    let footing = ctx.seams.networks.footing(&container.id).await?;
     let holding = |name: &str| held.iter().find(|network| network.name == name);
     let gone = footing.starts_on.starts_with(&ours) && holding(&footing.starts_on).is_none();
-    gone || footing
-        .endpoints
-        .iter()
-        .filter(|endpoint| endpoint.network.starts_with(&ours))
-        .any(|endpoint| {
-            holding(&endpoint.network)
-                .is_none_or(|network| !endpoint.id.is_empty() && endpoint.id != network.id)
-        })
+    Ok(gone
+        || footing
+            .endpoints
+            .iter()
+            .filter(|endpoint| endpoint.network.starts_with(&ours))
+            .any(|endpoint| {
+                holding(&endpoint.network)
+                    .is_none_or(|network| !endpoint.id.is_empty() && endpoint.id != network.id)
+            }))
+}
+
+/// The containers created again before a start, and why that cannot be said of every one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Loosened {
+    /// Each one created again.
+    pub(crate) created: Vec<CreatedAgain>,
+    /// Which ones it cannot be said of, and why, in words.
+    pub(crate) unread: Option<String>,
+}
+
+impl Loosened {
+    /// These, said before an act, with each one `later` names that they do not.
+    pub(crate) fn beside(mut self, later: Self) -> Self {
+        for one in later.created {
+            if !self.created.iter().any(|said| said.service == one.service) {
+                self.created.push(one);
+            }
+        }
+        self.unread = later.unread.or(self.unread);
+        self
+    }
+
+    /// Nothing said, the engine having answered `why` when asked what it holds.
+    fn unlisted(why: &Failure) -> Self {
+        Self {
+            created: Vec::new(),
+            unread: Some(format!(
+                "Whether a stopped container is created again before it starts cannot be said, \
+                 because the container engine did not say what it holds: {why}."
+            )),
+        }
+    }
 }
 
 /// Each of `services` whose container is stopped and tied to a network that is gone, or that
 /// goes with `going`, and each one inside the network of one of them: of those one may still
 /// run, without a network since the one it is inside stopped.
 pub(crate) async fn loose(ctx: &Ctx, services: &[String], going: &[String]) -> Vec<CreatedAgain> {
+    loosened(ctx, services, going).await.created
+}
+
+/// What [`loose`] answers, and why it cannot be said of every one of `services`.
+pub(crate) async fn loosened(ctx: &Ctx, services: &[String], going: &[String]) -> Loosened {
     let project = &ctx.settings.project;
-    let Ok(mut held) = ctx.seams.networks.networks(project).await else {
-        return Vec::new();
+    let mut held = match ctx.seams.networks.networks(project).await {
+        Ok(held) => held,
+        Err(why) => return Loosened::unlisted(&why),
     };
     held.retain(|network| !going.contains(&network.name));
-    let containers = ctx.seams.engine.list(project).await.unwrap_or_default();
+    let containers = match ctx.seams.engine.list(project).await {
+        Ok(containers) => containers,
+        Err(why) => return Loosened::unlisted(&why),
+    };
     let mut loose = BTreeSet::new();
-    for container in &containers {
-        if services.contains(&container.service) && severed(ctx, container, Some(&held)).await {
-            loose.insert(container.service.clone());
+    let mut unread = BTreeSet::new();
+    for container in containers
+        .iter()
+        .filter(|one| services.contains(&one.service))
+    {
+        match severed(ctx, container, Some(&held)).await {
+            Ok(false) => {}
+            Ok(true) => {
+                loose.insert(container.service.clone());
+            }
+            Err(_) => {
+                unread.insert(container.service.clone());
+            }
         }
     }
-    if loose.is_empty() {
-        return Vec::new();
-    }
-    with_insiders(&read(ctx), &containers, loose)
-        .into_iter()
-        .map(|service| CreatedAgain {
-            running: up(&containers, &service),
-            service,
-        })
-        .collect()
+    let created = if loose.is_empty() {
+        Vec::new()
+    } else {
+        with_insiders(&read(ctx), &containers, loose)
+            .into_iter()
+            .map(|service| CreatedAgain {
+                running: up(&containers, &service),
+                service,
+            })
+            .collect()
+    };
+    let unread = (!unread.is_empty()).then(|| {
+        let services: Vec<String> = unread.into_iter().collect();
+        format!(
+            "Whether these are created again before they start cannot be said, because the \
+             container engine did not say which networks they are on: {}.",
+            services.join(", ")
+        )
+    });
+    Loosened { created, unread }
 }
 
 /// Whether `service` has a container among `containers` that is not stopped.

@@ -40,11 +40,17 @@ pub(super) async fn installed(
         }
         match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
             installing::Answered::Unanswered(offline) => {
-                let mut unstarted = installing::unstarted(action.name(), report.plan, offline);
-                unstarted.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
-                return Ok(ControlFlow::Break(unstarted));
+                return Ok(ControlFlow::Break(LifecycleReport {
+                    watched: crate::seed::run::unwatching(ctx, forms, &[]).await,
+                    created_again: report.created_again,
+                    created_again_unread: report.created_again_unread,
+                    narrowed: crate::app::autostart::narrowing(ctx, action, forms),
+                    ..installing::unstarted(action.name(), report.plan, offline)
+                }));
             }
-            installing::Answered::Installed(brought) => installed = brought,
+            installing::Answered::Installed(brought) => {
+                installed = brought.after(&report);
+            }
         }
     }
     if installed.services.is_empty() {
@@ -53,44 +59,55 @@ pub(super) async fn installed(
     Ok(ControlFlow::Continue(installed))
 }
 
-/// What a start would run into and does before it runs: each host port it wants that something
-/// else holds, the networks it takes away, and the volumes it copies. Nothing for any other
-/// action, which binds nothing; a rehearsal is told as a real start is.
+/// What a start would run into and does before it runs.
+#[derive(Default)]
+pub(super) struct Binding {
+    /// Each host port it wants that something else holds.
+    pub(super) port_conflicts: Vec<crate::model::ConflictReport>,
+    /// The networks it takes away.
+    pub(super) sweep: crate::app::project::Sweep,
+    /// The volumes it copies.
+    pub(super) copies: crate::app::project::Copies,
+    /// Each stopped container it creates again before it starts, as a restart does too, with
+    /// each service inside its network; and why that cannot be said of every one.
+    pub(super) again: crate::app::project::Loosened,
+}
+
+/// What `action` would run into and does before it runs `starting` of the services it
+/// `addressed`, its networks as `networking` has them. A rehearsal is told as a real start is.
+/// Nothing for an action that starts nothing.
 pub(super) async fn binding(
     ctx: &Ctx,
     action: &Action,
     (manifest, topology): (&lemonfiber_manifest::Manifest, &crate::topology::Topology),
-    addressed: &[String],
-) -> (
-    Vec<crate::model::ConflictReport>,
-    crate::app::project::Sweep,
-    crate::app::project::Copies,
-) {
-    if !starts(action) {
-        return (
-            Vec::new(),
-            crate::app::project::Sweep::default(),
-            crate::app::project::Copies::default(),
-        );
+    (starting, addressed): (&[String], &[String]),
+    networking: &crate::app::project::Networking,
+) -> Binding {
+    let mut binding = Binding::default();
+    if starts(action) {
+        let ends = ending(ctx, manifest);
+        let topology = ends.as_ref().unwrap_or(topology);
+        binding.port_conflicts =
+            crate::app::preflight::conflicting_ports(ctx, manifest, starting).await;
+        binding.sweep = crate::app::project::swept(ctx, topology).await;
+        binding.copies = crate::app::project::copies(ctx, manifest).await;
     }
-    (
-        crate::app::preflight::conflicting_ports(ctx, manifest, addressed).await,
-        crate::app::project::swept(ctx, topology).await,
-        crate::app::project::copies(ctx, manifest).await,
-    )
+    if keeps_running(action) {
+        let going = networking.taken(&binding.sweep);
+        binding.again = crate::app::project::loosened(ctx, addressed, &going).await;
+    }
+    binding
 }
 
-/// Each of `addressed` that is stopped and whose container `action` creates again before it
-/// starts it, with the networks `going` taken away, and each service inside its network.
-pub(super) async fn created_again(
+/// Where the project ends once a rehearsed start has installed what it offers: nothing where
+/// it offers nothing, and for a start carried out, which has installed it by then.
+fn ending(
     ctx: &Ctx,
-    action: &Action,
-    addressed: &[String],
-    going: &[String],
-) -> Vec<crate::model::CreatedAgain> {
-    if keeps_running(action) {
-        crate::app::project::loose(ctx, addressed, going).await
-    } else {
-        Vec::new()
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Option<crate::topology::Topology> {
+    if !ctx.dry_run {
+        return None;
     }
+    let register = crate::app::plugins::read(ctx).ok()?;
+    crate::app::project::coming(ctx, manifest, register.installed())
 }

@@ -175,3 +175,27 @@ async fn a_restart_leaves_one_that_runs_and_one_whose_network_is_there_as_they_a
         );
     }
 }
+
+#[tokio::test]
+async fn a_rehearsal_says_where_the_engine_does_not_answer_for_a_stopped_one() {
+    for (name, start, _) in starts() {
+        let was = (Lifecycle::Exited, "an-earlier-one");
+        let (_dir, mut ctx, _) = machine(&format!("unsaid-{name}"), &[], was);
+        ctx.seams.networks = Networked::unstanding(&[]);
+
+        let said = crate::app::dispatch(start, &ctx.rehearsing()).await;
+
+        let Ok(Outcome::Lifecycle(report)) = said else {
+            unreachable!("{name} is rehearsed: {said:?}")
+        };
+        assert!(report.created_again.is_empty(), "{name}");
+        assert!(
+            report
+                .created_again_unread
+                .as_ref()
+                .is_some_and(|why| why.contains(SERVICE)),
+            "{name}: {:?}",
+            report.created_again_unread
+        );
+    }
+}

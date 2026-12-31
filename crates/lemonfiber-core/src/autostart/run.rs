@@ -23,7 +23,7 @@
 
 mod narrowed;
 
-pub(crate) use narrowed::narrowed;
+pub(crate) use narrowed::{narrowed, narrowing};
 
 use crate::autostart::Returning;
 use crate::model::LifecycleReport;

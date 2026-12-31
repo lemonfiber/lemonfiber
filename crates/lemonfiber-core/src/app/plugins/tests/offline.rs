@@ -10,6 +10,8 @@ use crate::model::LifecycleReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::Reporting;
 
+mod costing;
+
 /// The part offered.
 const PART: &str = "jellyfin";
 

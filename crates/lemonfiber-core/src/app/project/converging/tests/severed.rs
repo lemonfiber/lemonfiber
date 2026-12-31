@@ -236,3 +236,66 @@ async fn nothing_is_named_where_the_engine_does_not_say_which_networks_it_holds(
 
     assert!(named.is_empty(), "{named:?}");
 }
+
+/// What `networks` and `engine` leave to say of the stopped `web`: whether anything is created
+/// again, and why it cannot be said.
+async fn unsaid(name: &str, networks: Arc<Networked>, engine: Reporting) -> (bool, String) {
+    let runner = obeying();
+    let name = format!("severed-unsaid-{name}");
+    let mut ctx = machine(&name, FIRST, &[], (&networks, &runner));
+    ctx.seams.engine = Arc::new(engine);
+    let said = crate::app::project::loosened(&ctx, &["web".to_owned()], &[]).await;
+    (said.created.is_empty(), said.unread.unwrap_or_default())
+}
+
+#[tokio::test]
+async fn what_the_engine_does_not_answer_is_said_and_is_not_read_as_nothing() {
+    let holding = || Reporting::holding(&["web"], Lifecycle::Exited, Health::None);
+    let unlisted = holding().refusing(&[lemonfiber_fixtures::support::Question::List]);
+    for (name, networks, engine, why) in [
+        (
+            "networks",
+            Networked::unlisting(),
+            holding(),
+            "did not say what it holds",
+        ),
+        (
+            "containers",
+            Networked::none(),
+            unlisted,
+            "did not say what it holds",
+        ),
+        (
+            "standing",
+            Networked::unstanding(&[]),
+            holding(),
+            "did not say which networks they are on: web",
+        ),
+    ] {
+        let (nothing, said) = unsaid(name, networks, engine).await;
+        assert!(nothing && said.contains(why), "{name}: {said}");
+    }
+    let (nothing, said) = unsaid("answered", Networked::none(), holding()).await;
+    assert!(nothing && said.is_empty(), "{said}");
+}
+
+/// What was said before the yes is kept after it, with each one found since.
+#[test]
+fn what_was_said_before_is_kept_beside_what_is_found_later() {
+    let again = |services: &[&str], unread: Option<&str>| crate::app::project::Loosened {
+        created: services
+            .iter()
+            .map(|service| CreatedAgain {
+                service: (*service).to_owned(),
+                running: false,
+            })
+            .collect(),
+        unread: unread.map(str::to_owned),
+    };
+
+    let kept = again(&["web", "db"], Some("before")).beside(again(&["db", "mail"], None));
+    let later = again(&[], Some("before")).beside(again(&[], Some("after")));
+
+    assert_eq!(kept, again(&["web", "db", "mail"], Some("before")));
+    assert_eq!(later, again(&[], Some("after")));
+}

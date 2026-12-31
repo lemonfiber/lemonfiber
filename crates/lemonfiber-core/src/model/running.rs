@@ -180,6 +180,10 @@ pub struct LifecycleReport {
     /// which one may still run. Empty for an action that starts nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub created_again: Vec<CreatedAgain>,
+    /// Which stopped containers it cannot be said of whether they are created again, and why,
+    /// in words. Absent where it is known of every one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_again_unread: Option<String>,
     /// Why the pass service is left out of the project a start writes, where the stream
     /// guard is filled and it is. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -208,7 +212,8 @@ pub struct LifecycleReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unfenced: Vec<String>,
     /// What a start that names fewer forms than the one before it stops lemonfiber looking
-    /// after, in words, with the start that keeps it. Absent where it leaves nothing out, and
+    /// after, or before the start would, in words, with the start that keeps it; or why that
+    /// cannot be said. Absent where it leaves nothing out, and
     /// for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub narrowed: Option<String>,

@@ -387,3 +387,34 @@ fn a_plugin_brought_along_or_not_says_which_and_why() {
         );
     }
 }
+
+/// What a start would cost beyond the start is said before the yes to it, by the start and by
+/// a first setup.
+#[test]
+fn a_start_nobody_agreed_to_says_what_it_would_cost() {
+    let install = InstallOffered {
+        taking: Vec::new(),
+        approvals: Vec::new(),
+        plugin: "jellyfin".to_owned(),
+        offer: Some("a-part".to_owned()),
+        why: None,
+    };
+    let offline = Offline {
+        installs: vec![install],
+        offer: Some("the-offer".to_owned()),
+        coming: Vec::new(),
+        restarts: Vec::new(),
+    };
+    let plan = crate::render::fixtures::a_plan("tv", Vec::new());
+    let mut report = unstarted("up", plan, offline);
+    report.watched = Some("would lose its monitor".to_owned());
+    report.narrowed = Some("would then only look after tv".to_owned());
+
+    for said in [super::unanswered(&report), super::unstarted(&report)] {
+        let said = said.map(|lines| lines.text()).unwrap_or_default();
+        assert!(
+            said.contains("would lose its monitor") && said.contains("would then only look after"),
+            "{said}"
+        );
+    }
+}
