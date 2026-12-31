@@ -129,6 +129,14 @@ impl Recorder {
             .map(day_of)
     }
 
+    /// The stretch nobody listened in that ended last, from and until, where any is not filled.
+    pub(super) fn last_unheard(&self) -> Option<(Instant, Instant)> {
+        self.unheard
+            .iter()
+            .max_by_key(|one| one.until)
+            .map(|one| (one.from, one.until))
+    }
+
     /// What it hears at `now`.
     pub(super) fn listening(&self, now: Instant) -> Listening {
         let heard = self.answered.filter(|_| !self.unanswered);

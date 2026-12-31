@@ -73,7 +73,9 @@ Options:
 ## `lemonfiber cleanup plan`
 
 ```text
-Draw a plan: each file nobody has played within the idle days, with the space it reclaims, the rule that chose it and its evidence, removing nothing
+Draw a plan: each file nobody has played within the idle days, with the space it reclaims, the rule that chose it and its evidence, removing nothing.
+
+Where nobody listened to the media server for a while, that server is asked when each title was last played, and a title it cannot settle is left out. A title that was watched for the first time in that while and marked as unplayed afterwards leaves no trace there, so read the plan before you apply it.
 
 Usage: lemonfiber cleanup plan [OPTIONS]
 
@@ -97,7 +99,7 @@ Options:
           Keep lemonfiber's own data under a directory of your own
 
   -h, --help
-          Print help
+          Print help (see a summary with '-h')
 ```
 
 ## `lemonfiber cleanup apply`

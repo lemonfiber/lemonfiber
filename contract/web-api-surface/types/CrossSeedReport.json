@@ -48,6 +48,12 @@
       ],
       "required": true
     },
+    "testing": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "tool": {
       "type": [
         "string"

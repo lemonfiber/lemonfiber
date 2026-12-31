@@ -23,7 +23,8 @@ pub(super) fn automating() -> Vec<Outcome> {
 fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
     use lemonfiber_core::model::{
         Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupEvidence, CleanupFile,
-        CleanupPlan, CleanupReport, CleanupRule, CleanupState, CleanupTitle, Proof, ProofState,
+        CleanupHeldBack, CleanupPlan, CleanupReport, CleanupRule, CleanupState, CleanupTitle,
+        Proof, ProofState,
     };
     use lemonfiber_core::ports::media::Kind;
     use lemonfiber_core::ports::service::EpisodeNumbers;
@@ -70,6 +71,17 @@ fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
                     },
                 }],
             }],
+            held_back: vec![CleanupHeldBack {
+                titles: vec!["Sintel".to_owned()],
+                why: "nobody listened to the media server until 2025-11-07 07:06:40 UTC, and the \
+                      media server could not be asked when it was last played"
+                    .to_owned(),
+                from: Instant::from_seconds(1_770_336_000),
+            }],
+            limit: Some(
+                "the media server was asked whether these titles were played while nobody listened"
+                    .to_owned(),
+            ),
         }),
         nothing_matches: false,
         applied: Some(CleanupApplied {

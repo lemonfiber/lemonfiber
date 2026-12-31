@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the last deletion of the viewing history kept per member was finished.",
+  "oneOf": [
+    {
+      "description": "All of it went.",
+      "type": "string",
+      "const": "finished"
+    },
+    {
+      "description": "It was cut off: the recorder finishes it at its next wake.",
+      "type": "string",
+      "const": "cut-off"
+    }
+  ]
+}

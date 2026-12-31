@@ -4,10 +4,9 @@ use std::sync::Arc;
 
 use lemonfiber_contract::wire::Kind as Refusing;
 
-use super::{answering_first, asked, holding, moving, serving, stack};
+use super::{answering_first, asked, holding, moving, stack};
 use crate::app::{CleanupAction, Ctx};
 use crate::error::codes::cleanup::NO_WATCH_DATA;
-use crate::instant::DAY;
 use crate::model::{AutomationKind, CleanupState, ProofState};
 use crate::ports::service::{CuratorId, Deletion, FoundItem};
 use crate::test_support::adapted::{refused, unavailable};

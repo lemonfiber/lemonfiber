@@ -55,6 +55,10 @@
       "description": "Where it stands.",
       "$ref": "CrossSeedState.json"
     },
+    "testing": {
+      "description": "Whether the proof asked for did not run, because another one was running: the proof\nanswered is the last one kept.",
+      "type": "boolean"
+    },
     "tool": {
       "description": "The tool, by the service id it runs under.",
       "type": "string"

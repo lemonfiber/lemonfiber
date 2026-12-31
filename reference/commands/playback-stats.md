@@ -136,7 +136,7 @@ Options:
 ```text
 Delete the viewing history kept of every member, for good.
 
-Each day's totals stay, and whether history is kept from here on is not changed. It only says how many plays would go until `--confirm`.
+Each day's totals stay, and whether history is kept from here on is not changed. It only says how many plays would go until `--confirm`. What the media server keeps of its own is not touched, nor is a backup made before. A title playing meanwhile, and the next one in its session where that runs exactly as long, count as one play.
 
 Usage: lemonfiber playback-stats forget [OPTIONS]
 

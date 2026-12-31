@@ -1,5 +1,11 @@
 {
   "fields": {
+    "cleaned": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
     "cleanup_from": {
       "type": [
         "anyOf(null,ref:Instant)"

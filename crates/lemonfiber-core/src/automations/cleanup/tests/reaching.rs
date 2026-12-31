@@ -26,6 +26,7 @@ use crate::test_support::adapted::Adapted;
 use crate::test_support::{curators, media, requests};
 
 mod applying;
+mod asking;
 mod judging;
 mod proving;
 

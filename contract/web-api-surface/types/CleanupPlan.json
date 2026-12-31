@@ -6,11 +6,23 @@
       ],
       "required": true
     },
+    "held_back": {
+      "type": [
+        "array[ref:CleanupHeldBack]"
+      ],
+      "required": false
+    },
     "id": {
       "type": [
         "string"
       ],
       "required": true
+    },
+    "limit": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     },
     "reclaims": {
       "type": [

@@ -13,7 +13,7 @@
     "requests": 0,
     "revoked": "nothing",
     "taken-out": "not-known",
-    "watch-history": "Their watch history goes with the account, and cannot be got back."
+    "watch-history": "Their watch history goes with the account, and cannot be got back. lemonfiber takes them out of every play it keeps too: what stays is how much was watched each day, naming nobody."
   },
   "kind": "removal"
 }
