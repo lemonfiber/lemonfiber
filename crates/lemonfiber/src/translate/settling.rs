@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use lemonfiber::cli::{Given, SettingsCommand};
+use lemonfiber::cli::{Named, SettingsCommand};
 use lemonfiber_core::app::{Command, Entered, Settling};
 
 /// What a settings command asks for, the value of each secret read through `entered`, which is
@@ -26,7 +26,7 @@ pub(crate) fn settings(
 /// The change `given` asks for, the value of each secret it names asked for only where `offer`
 /// answers one: the reading before it needs none.
 fn set(
-    given: Vec<Given>,
+    given: Vec<Named>,
     offer: Option<String>,
     entered: &dyn Fn(&[String]) -> Vec<String>,
 ) -> Settling {
@@ -34,10 +34,10 @@ fn set(
     let mut named = Vec::new();
     for one in given {
         match one {
-            Given::Setting(setting, value) => {
+            Named::Setting(setting, value) => {
                 values.insert(setting, value);
             }
-            Given::Secret(secret) => named.push(secret),
+            Named::Secret(secret) => named.push(secret),
         }
     }
     let read = if offer.is_some() && !named.is_empty() {

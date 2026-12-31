@@ -21,7 +21,7 @@ pub enum SettingsCommand {
         /// `gluetun:countries=Belgium`, the value written exactly as given; and each secret of
         /// a VPN login by its name alone.
         #[arg(required = true, value_name = "SETTING=VALUE")]
-        given: Vec<Given>,
+        given: Vec<Named>,
         /// The offer being answered, as the run that made it printed it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
@@ -55,7 +55,7 @@ pub enum SettingsCommand {
 
 /// One thing `settings set` is given: a setting with its value, or a secret by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Given {
+pub enum Named {
     /// A setting and the value it is to hold.
     Setting(String, String),
     /// A secret, whose value is never given here.
@@ -63,7 +63,7 @@ pub enum Given {
 }
 
 /// Split at the first `=`, which no setting's name holds; without one it names a secret.
-impl From<String> for Given {
+impl From<String> for Named {
     fn from(given: String) -> Self {
         match given.split_once('=') {
             Some((setting, value)) => Self::Setting(setting.to_owned(), value.to_owned()),

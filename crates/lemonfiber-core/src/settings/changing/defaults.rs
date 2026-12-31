@@ -114,8 +114,8 @@ fn a_default_that_moved_moves_the_offer_and_is_named() {
             value: value.to_owned(),
         },
     };
-    let read = offer(&[moving("slow")], &[], &[], &[]);
-    let now = offer(&[moving("fast")], &[], &[], &[]);
+    let read = offer(&[moving("slow")], &[], (&[], &[]), &[]);
+    let now = offer(&[moving("fast")], &[], (&[], &[]), &[]);
 
     assert_eq!(
         crate::agreement::differs(&read, &now, &OFFERED),
