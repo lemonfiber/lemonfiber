@@ -10,7 +10,9 @@ use crate::line::{
     Line, ADDRESS, CERTIFICATE, CERTIFICATE_SHA256, GUARD, PORT, THIS_MACHINE, TLS_PORT,
 };
 use crate::plugin::Installed;
-use crate::test_support::{a_contracted_media_server, MEDIA_ADAPTER, MEDIA_UPSTREAM};
+use crate::test_support::{
+    a_contracted_gate, a_contracted_media_server, MEDIA_ADAPTER, MEDIA_UPSTREAM,
+};
 use crate::wiring::Chosen;
 use lemonfiber_manifest::container::{Constant, Value};
 
@@ -177,17 +179,18 @@ fn everything_beside_the_line_is_written_and_placed_as_beside_the_server() {
     );
 }
 
-/// [`written`], nothing but its own adapter reaching what stands in the server's place.
-fn apart(line: Option<&Line>) -> Project {
+/// [`written`], beside a request gate that asks for the media server, and nothing but its own
+/// adapter reaching what stands in that one's place where `apart`.
+fn beside_a_gate(line: Option<&Line>, apart: bool) -> Project {
     let manifest: Manifest = carried();
     generated(
         &manifest,
-        &[a_contracted_media_server(None)],
+        &[a_contracted_media_server(None), a_contracted_gate()],
         &Chosen::read(None),
         &Reading {
             egress: Some(EGRESS),
             line: line.map(|line| (MEDIA_UPSTREAM, line)),
-            apart: Some(MEDIA_UPSTREAM),
+            apart: apart.then_some(MEDIA_UPSTREAM),
             ..Reading::bare()
         },
     )
@@ -198,7 +201,7 @@ fn apart(line: Option<&Line>) -> Project {
 #[test]
 fn nothing_in_the_project_reaches_a_server_that_is_apart() {
     for line in [Some(here()), None] {
-        let project = apart(line.as_ref());
+        let project = beside_a_gate(line.as_ref(), true);
 
         for (one, other) in [
             (MEDIA_UPSTREAM, MEDIA_ADAPTER),
@@ -214,8 +217,12 @@ fn nothing_in_the_project_reaches_a_server_that_is_apart() {
             assert_eq!(environment(&line, GUARD), "", "it is handed no guard");
         }
     }
-    let open = written(Some(&here()), Some(EGRESS));
-    assert!(open.topology.beside(MEDIA_UPSTREAM).len() > 1);
+    let open = beside_a_gate(Some(&here()), false).topology;
+    let near: Vec<_> = [MEDIA_UPSTREAM, MEDIA_ADAPTER]
+        .map(|one| open.beside(one))
+        .into();
+    let gate = crate::app::gating::SERVICE;
+    assert!(near.iter().any(|near| near.contains(gate)), "{near:?}");
 }
 
 /// A service that owes being set up is held back from every start.

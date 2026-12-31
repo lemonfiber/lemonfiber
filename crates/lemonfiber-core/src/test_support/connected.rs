@@ -14,5 +14,7 @@ pub(crate) fn connected_as(ctx: &Ctx, service: &str) {
                 "port":8096,"tls_port":8920}}}}"#
     );
     let at = crate::app::targets::beside_env(ctx, crate::config::paths::CONNECTED);
+    let made = at.as_ref().and_then(|at| at.parent());
+    assert!(made.is_some_and(|made| std::fs::create_dir_all(made).is_ok()));
     assert!(at.is_some_and(|at| std::fs::write(at, record).is_ok()));
 }

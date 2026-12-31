@@ -32,7 +32,7 @@ pub(super) async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Pro
     };
     started(ctx, candidate).await?;
     answers_again(ctx, candidate, &theirs).await?;
-    beside::let_go(ctx, candidate).await?;
+    Box::pin(beside::let_go(ctx, candidate)).await?;
     Box::pin(starting_over::gone_back(ctx)).await?;
     let there = crate::config::CONNECTED_SERVER_PASSWORD_KEY;
     for setting in [there.to_owned(), pending(there)] {

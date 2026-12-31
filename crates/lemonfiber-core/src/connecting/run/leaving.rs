@@ -204,18 +204,20 @@ pub(crate) async fn resumed(ctx: &Ctx) -> Result<(), Box<Problem>> {
     };
     if !connected.returning && connected.leaving.is_none() {
         if connected.account.is_some() && connected.reach != Reach::Open {
-            return reachable(ctx, &Candidate::here(ctx)?).await;
+            return Box::pin(reachable(ctx, &Candidate::here(ctx)?)).await;
         }
         return Ok(());
     }
     let candidate = Candidate::here(ctx)?;
     if connected.returning {
-        return left(ctx, &candidate).await;
+        return Box::pin(left(ctx, &candidate)).await;
     }
     if let Some(adapter) = there(ctx, &candidate, &connected).await {
-        let there_still = taken_out(ctx, &candidate, &adapter).await?.there_still;
+        let there_still = Box::pin(taken_out(ctx, &candidate, &adapter))
+            .await?
+            .there_still;
         if there_still.is_empty() {
-            return ended(ctx, &candidate).await;
+            return Box::pin(ended(ctx, &candidate)).await;
         }
         let name = &connected.server.name;
         return Err(Box::new(refusing::there_still(name, &there_still)));
