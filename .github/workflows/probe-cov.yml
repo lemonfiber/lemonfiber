@@ -1,0 +1,42 @@
+name: probe-cov
+on:
+  push:
+    branches: [probe/root-reads]
+permissions:
+  contents: read
+concurrency:
+  group: probe-cov
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: never
+  RUST_MIN_STACK: 33554432
+jobs:
+  cov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: The platform and the adapters, by an ordinary user
+        run: cargo llvm-cov nextest -p lemonfiber-platform -p lemonfiber-adapters --lib --no-fail-fast --profile ci --no-report
+      - name: By root
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=LLVM_PROFILE_FILE,LEMONFIBER_TESTED_BY_ROOT
+          LEMONFIBER_TESTED_BY_ROOT: "1"
+        run: cargo llvm-cov nextest -p lemonfiber-platform --lib --no-fail-fast --profile by-root --no-report
+      - name: What is left
+        if: ${{ !cancelled() }}
+        run: |
+          skipped="$(cat .config/coverage-skipped)"
+          cargo llvm-cov report --ignore-filename-regex "$skipped" --show-missing-lines | sed -n '/ncovered/,$p'
+          cargo llvm-cov report --ignore-filename-regex "$skipped" --json --output-path report.json
+          python3 scripts/counted_but_not_named.py < report.json | grep -A400 platform
