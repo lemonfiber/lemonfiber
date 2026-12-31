@@ -52,11 +52,6 @@ fn answering(ctx: &mut Ctx, owner: &[&str]) {
     );
 }
 
-/// Whether `one` is `other`, so that an assertion of it prints neither.
-fn same<T: PartialEq>(one: &T, other: &T) -> bool {
-    one == other
-}
-
 /// The password the store holds.
 fn held(ctx: &Ctx) -> Option<String> {
     crate::settings::secrets_at(ctx)

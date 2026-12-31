@@ -463,11 +463,7 @@ fn held_anew(
         crate::app::recover::journalled(&paths.journal(), &changes)
     };
     let random = ctx.seams.random.as_ref();
-    let marked = (
-        minted.provable,
-        &journalled as &dyn Fn(&[_]) -> Result<(), _>,
-    );
-    crate::settings::kept_unsettled(&secrets, &keeping, random, marked)
+    crate::settings::kept_unsettled(&secrets, &keeping, random, (minted.provable, &journalled))
         .map(|()| stamp)
         .map_err(|failure| failure.to_string())
 }
