@@ -30,6 +30,7 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
         reads: Vec::new(),
         folders: Vec::new(),
         replaces: None,
+        meanwhile: None,
         starts_over: None,
         guessing: None,
         guessing_said: None,
@@ -181,11 +182,6 @@ fn each_folder_says_which_of_the_four_it_is() {
     }
 }
 
-#[test]
-fn nothing_is_said_of_exact_paths_where_the_server_says_its_system() {
-    assert_eq!(super::as_written(false), "");
-}
-
 fn leaving() -> ConnectionLeaving {
     let person = |name: &str, stays| ConnectionPerson {
         name: name.to_owned(),
@@ -257,6 +253,7 @@ fn what_is_there_still_is_named_with_why() {
 fn the_offer_names_the_server_that_stops_being_used() {
     let said = said(&ConnectionReport {
         replaces: Some("Jukebox".to_owned()),
+        meanwhile: Some("Nobody can watch until it lets lemonfiber in.".to_owned()),
         ..report(ConnectionStanding::Offered)
     });
 
@@ -265,6 +262,24 @@ fn the_offer_names_the_server_that_stops_being_used() {
         "{said}"
     );
     assert!(said.contains("Nobody can watch"), "{said}");
+}
+
+#[test]
+fn what_nobody_can_do_meanwhile_is_said_on_the_way_back_too() {
+    let meanwhile = || Some("Nobody can watch until it answers.".to_owned());
+    let offered = said(&ConnectionReport {
+        agreement: Some("00ff".to_owned()),
+        leaving: Some(leaving()),
+        meanwhile: meanwhile(),
+        ..report(ConnectionStanding::Leaving)
+    });
+    let going = said(&ConnectionReport {
+        meanwhile: meanwhile(),
+        ..report(ConnectionStanding::Returning)
+    });
+    for said in [offered, going] {
+        assert!(said.contains("Nobody can watch until it answers"), "{said}");
+    }
 }
 
 #[test]

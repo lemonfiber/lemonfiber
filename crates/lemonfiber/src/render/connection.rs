@@ -24,11 +24,13 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     lines.extend(shown(server));
     if let Some(leaving) = &report.leaving {
         lines.extend(left(leaving, report.agreement.is_some()));
+        lines.extend(meanwhile(report));
         lines.extend(starting_over(report));
         lines.extend(next(report));
         return lines;
     }
     if report.standing == ConnectionStanding::Returning {
+        lines.extend(meanwhile(report));
         lines.extend(next(report));
         return lines;
     }
@@ -54,16 +56,23 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
         lines.put(format!("  {}", folder(one)));
     }
     if let Some(ours) = &report.replaces {
-        lines.put(format!(
-            "{ours}, which lemonfiber runs, stops being used. Nobody can watch through the stack \
-             from your yes until your server lets lemonfiber in."
-        ));
+        lines.put(format!("{ours}, which lemonfiber runs, stops being used."));
     }
+    lines.extend(meanwhile(report));
     lines.extend(starting_over(report));
     if let Some(said) = &report.guessing_said {
         lines.put(said.clone());
     }
     lines.extend(next(report));
+    lines
+}
+
+/// What nobody in the household can do meanwhile.
+fn meanwhile(report: &ConnectionReport) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(said) = &report.meanwhile {
+        lines.put(said.clone());
+    }
     lines
 }
 
@@ -114,7 +123,7 @@ fn headed(standing: ConnectionStanding, server: &ConnectedServer) -> String {
         }
         ConnectionStanding::Returning => format!(
             "{name} is disconnected, and the media server lemonfiber runs does not stand in its \
-             place yet. Nobody can watch through the stack until it does."
+             place yet."
         ),
         ConnectionStanding::Waiting => format!("{name} has not let lemonfiber in yet."),
         ConnectionStanding::Lapsed => {

@@ -53,6 +53,7 @@ fn calling(calling: &Calling) -> Lines {
         } => format!("The key {name}."),
         Calling::Nobody => "Nobody this run lets in.".to_owned(),
         Calling::Unconfirmed => "Nobody the media server could confirm.".to_owned(),
+        Calling::Changing => "Nobody yet: the media server is being changed.".to_owned(),
         Calling::Held { retry_after } => {
             format!("Held back for {retry_after} seconds by too many wrong answers.")
         }

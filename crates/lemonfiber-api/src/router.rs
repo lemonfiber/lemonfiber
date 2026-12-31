@@ -261,7 +261,11 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     }
     let caller = match knocking {
         Knocking::Known(caller) => Some(caller),
-        Knocking::Nobody | Knocking::Unconfirmed | Knocking::Held(_) | Knocking::Exposed => None,
+        Knocking::Nobody
+        | Knocking::Unconfirmed
+        | Knocking::Changing
+        | Knocking::Held(_)
+        | Knocking::Exposed => None,
     };
     let known = at_the_door || caller.is_some();
     let addressed = if for_the_stack {
@@ -320,6 +324,10 @@ pub(crate) fn refused(knocking: &Knocking) -> Option<Response> {
         Knocking::Unconfirmed => Some(for_audience(
             Audience::Household,
             crate::refusal::unconfirmed(),
+        )),
+        Knocking::Changing => Some(for_audience(
+            Audience::Household,
+            crate::read::went_wrong(&lemonfiber_core::screening::changing()),
         )),
         Knocking::Held(seconds) => Some(crate::read::went_wrong(
             &lemonfiber_core::app::admitting::Caller::held(std::time::Duration::from_secs(

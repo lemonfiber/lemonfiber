@@ -18,6 +18,8 @@ pub enum Knocking {
     Nobody,
     /// Could not be established, which is not the same as nobody.
     Unconfirmed,
+    /// Cannot be established while the media server is being changed for another.
+    Changing,
     /// A key arrived while wrong answers have earned a wait; how many seconds are left.
     Held(u64),
     /// A key arrived from another machine over a connection its pin does not verify.
@@ -30,6 +32,7 @@ impl From<Calling> for Knocking {
             Calling::Known { caller } => Self::Known(caller.into()),
             Calling::Nobody => Self::Nobody,
             Calling::Unconfirmed => Self::Unconfirmed,
+            Calling::Changing => Self::Changing,
             Calling::Held { retry_after } => Self::Held(retry_after),
             Calling::Exposed => Self::Exposed,
         }

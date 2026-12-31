@@ -22,7 +22,7 @@ mod unset;
 
 pub(crate) use folders::folders;
 pub(crate) use leaving::resumed;
-use offering::{guessing_said, offer};
+use offering::{guessing_said, offer, until_let_in, until_ours_answers};
 pub(crate) use starting_over::resumed as started_over;
 pub(crate) use staying::{left_behind, written_over};
 pub(crate) use unset::{closed, opened, unset, Unset};
@@ -117,6 +117,7 @@ const fn none() -> ConnectionReport {
         reads: Vec::new(),
         folders: Vec::new(),
         replaces: None,
+        meanwhile: None,
         starts_over: None,
         guessing: None,
         guessing_said: None,
@@ -158,6 +159,11 @@ fn standing(connected: &Connected) -> ConnectionReport {
             .as_ref()
             .filter(|_| !connected.returning)
             .map(|going| leaving::unfinished(connected, going)),
+        meanwhile: if connected.returning {
+            Some(until_ours_answers())
+        } else {
+            (connected.account.is_none()).then(|| until_let_in(&connected.server.name))
+        },
         code: connected.code.as_ref().map(|code| code.code.clone()),
         code_ends: connected.code.as_ref().map(|code| code.ends),
         ..none()

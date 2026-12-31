@@ -65,6 +65,9 @@ impl std::fmt::Debug for Coded {
 
 /// What asking for a code, or finishing with one, comes to.
 pub(super) async fn coded(ctx: &Ctx, coded: Coded) -> Result<Outcome, Box<Problem>> {
+    if crate::app::targets::connected::shut(ctx) {
+        return Err(crate::screening::changing());
+    }
     let carried = coded.session.as_deref();
     let now = ctx.seams.clock.now();
     let held = ctx.admitting.sessions.opened_for(carried, now).await;

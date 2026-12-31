@@ -102,6 +102,15 @@ pub(crate) enum Reach {
     Open,
 }
 
+/// Whether nobody can watch or sign in through the stack, since another media server takes the
+/// place of the one before it and that is not finished.
+pub(crate) fn shut(ctx: &Ctx) -> bool {
+    recorded(ctx)
+        .ok()
+        .flatten()
+        .is_some_and(|connected| connected.closed() || connected.reach != Reach::Open)
+}
+
 impl Connected {
     /// Whether nobody signs in through its filler: before its owner let lemonfiber in, and while
     /// the server lemonfiber runs takes its place again.

@@ -9,10 +9,12 @@ use super::household::{claimable, named, opened, vouched};
 use super::refused::{no_session, not_open, not_the_password, short_choice};
 use super::sessions::{Admitted, Opened};
 use super::Caller;
+use crate::app::targets::connected::shut;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::ports::random::Random;
 use crate::ports::service::Household;
+use crate::screening::changing;
 
 /// How many unpredictable bytes name one sign-in at the media server.
 const DEVICE_BYTES: usize = 16;
@@ -57,10 +59,17 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
         .map_err(Caller::held)?;
     let random = ctx.seams.random.as_ref();
     let (who, door) = match offered.claim.as_deref() {
+        Some(_) if shut(ctx) => return Err(changing()),
         Some(token) => claimed(ctx, offered, &password, token, &ticket, random).await?,
         None => whoever(ctx, offered.name.as_deref(), &password, &ticket, random)
             .await
-            .ok_or_else(not_the_password)?,
+            .ok_or_else(|| {
+                if offered.name.is_some() && shut(ctx) {
+                    changing()
+                } else {
+                    not_the_password()
+                }
+            })?,
     };
     admitting.attempts.right(&ticket, door, now).await;
     let name = match &who {
@@ -102,7 +111,7 @@ async fn whoever(
     }
     let door = ticket.member.clone()?;
     let name = name?;
-    if password.is_empty() {
+    if password.is_empty() || shut(ctx) {
         return None;
     }
     let household = opened(ctx).await?;

@@ -12,6 +12,7 @@
 use lemonfiber_contract::capabilities::server::connect;
 
 use super::letting_in::reachable;
+use super::offering::until_ours_answers;
 use super::returning::left;
 use super::staying::{made_there, unsure};
 use super::taking_out::{all_of_it, taken_out, Out};
@@ -70,6 +71,7 @@ pub(super) async fn disconnected(
             standing: ConnectionStanding::Leaving,
             makes: Vec::new(),
             starts_over: over.map(|over| over.name),
+            meanwhile: Some(until_ours_answers()),
             agreement: Some(offer),
             leaving: Some(leaving),
             ..standing(&connected)
@@ -105,6 +107,7 @@ async fn finishing(
     let offer = crate::agreement::sealed(&[&begun.server.id, as_far]);
     if !answered(ctx, asked, &offer, None)? {
         return Ok(ConnectionReport {
+            meanwhile: Some(until_ours_answers()),
             agreement: Some(offer),
             ..standing(begun)
         });
@@ -177,6 +180,7 @@ async fn given_up(
         return Ok(ConnectionReport {
             standing: ConnectionStanding::Leaving,
             makes: Vec::new(),
+            meanwhile: Some(until_ours_answers()),
             agreement: Some(offer),
             leaving: Some(leaving),
             ..standing(connected)

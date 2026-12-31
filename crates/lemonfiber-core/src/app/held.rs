@@ -19,7 +19,10 @@
 use super::targets::{filling_serve, media};
 use super::{Ctx, Outcome, Shelf, Whom};
 
-use crate::error::codes::play::{NOTHING_TO_PLAY_FROM, NOT_IN_THE_HOUSEHOLD, SERVER_SILENT};
+use crate::app::targets::connected::shut;
+use crate::error::codes::play::{
+    NOBODY_WATCHES_NOW, NOTHING_TO_PLAY_FROM, NOT_IN_THE_HOUSEHOLD, SERVER_SILENT,
+};
 use crate::error::household::Obstacle;
 use crate::error::{Diagnose, Problem};
 use crate::model::HeldReport;
@@ -29,6 +32,10 @@ use crate::screening::door::{located, Door};
 /// Why a shelf could not be read at all.
 const NO_SERVER: &str = "there is no media server to ask what the household holds, or it \
                          cannot be asked over its contracts";
+
+/// Said where another media server takes the place of the one before it.
+pub(crate) const CHANGING: &str = "the media server is being changed for another, so nobody can \
+                                   watch until that is finished";
 
 /// Read what one member holds, or what the household's defaults would.
 ///
@@ -61,6 +68,9 @@ async fn held(ctx: &Ctx, whose: &Whom, most: u32) -> Result<HeldReport, Box<Prob
         ));
     };
 
+    if shut(ctx) {
+        return Ok(unread(whose, NOBODY_WATCHES_NOW, CHANGING));
+    }
     let Some(server) = media(ctx, &manifest).await else {
         return Ok(unread(whose, NOTHING_TO_PLAY_FROM, NO_SERVER));
     };

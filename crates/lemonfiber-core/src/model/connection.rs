@@ -166,6 +166,9 @@ pub struct ConnectionReport {
     /// place: nobody watches through the stack from the yes until the offered one lets
     /// lemonfiber in.
     pub replaces: Option<String>,
+    /// What nobody in the household can do meanwhile and what that waits for, in words: where
+    /// connecting or leaving is offered, and until it is finished.
+    pub meanwhile: Option<String>,
     /// The request service that starts over, where what is offered, connecting a server or
     /// leaving it, would have one do so: every request, everybody it knows and the settings
     /// made in it are forgotten.

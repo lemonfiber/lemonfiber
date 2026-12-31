@@ -4,11 +4,13 @@ use lemonfiber_fixtures::gating::{Decline, Gate};
 use lemonfiber_fixtures::support::Recording;
 
 use super::super::tests::{agreed, given_up, kept, machine, serving, who, ID};
-use crate::app::Ctx;
+use crate::app::admitting::{admitted, Answer, Asked, Calling, Carried, Offered, Opened};
+use crate::app::{Ctx, Outcome, Shelf, Viewing, Whom};
 use crate::app_keys::{DECLINE_APP, GATE_APP, MINTED_FOR};
 use crate::error::codes::connect as codes;
+use crate::error::codes::play::NOBODY_WATCHES_NOW;
 use crate::ports::process::Output;
-use crate::ports::service::{Gated, Target};
+use crate::ports::service::{Gated, Signed, Target};
 use crate::test_support::guards::{with_decline, with_gate};
 
 /// The key of lemonfiber's own server each guard holds before.
@@ -106,4 +108,68 @@ async fn a_holder_that_does_not_answer_refuses_the_yes() {
 #[test]
 fn every_minted_key_has_a_rule_for_letting_go_of_it() {
     assert_eq!(MINTED_FOR, [DECLINE_APP, GATE_APP]);
+}
+
+/// Until the server let lemonfiber in, a member who signs in, comes back on their session, opens
+/// their shelf or starts a title is told that nobody can watch now, in words that name no server,
+/// and no right password of theirs is called wrong.
+#[tokio::test(start_paused = true)]
+async fn a_member_is_told_that_nobody_can_watch_while_the_server_is_changed() {
+    let http = serving(who(ID, true), &[]);
+    let mut ctx = machine("beside-member", &http, &crate::test_support::egress::ran());
+    assert!(agreed(&ctx).await.is_ok());
+    ctx.asking = lemonfiber_fixtures::typing::Typing::answering("their-own-password");
+    let whose = Whom::Named("ada".to_owned());
+
+    let offered = Offered {
+        name: Some("ada".to_owned()),
+        claim: None,
+        peer: None,
+    };
+    let signing_in = admitted(&ctx, Asked::Password(offered)).await.err();
+    let title = crate::screening::viewed(
+        &ctx,
+        Viewing::Title {
+            member: whose.clone(),
+            id: "0".repeat(32),
+        },
+    )
+    .await
+    .err();
+    let shelf = crate::app::held::asked(
+        &ctx,
+        Shelf {
+            member: whose,
+            most: 5,
+        },
+    )
+    .await;
+    let session = Opened::Member(Signed {
+        id: "ada-id".to_owned(),
+        token: "a-token".to_owned(),
+    });
+    let now = ctx.seams.clock.now();
+    let random = ctx.seams.random.as_ref();
+    let opened = ctx.admitting.sessions.opened(random, now, session).await;
+    let carried = Carried {
+        offered: opened.map(|one| one.token),
+        arrived: None,
+        woken: false,
+    };
+    let back = admitted(&ctx, Asked::Caller(carried)).await;
+
+    for refused in [signing_in, title] {
+        assert_eq!(refused.map(|why| why.code), Some(NOBODY_WATCHES_NOW));
+    }
+    let Ok(Outcome::Held(shelf)) = shelf else {
+        unreachable!("the shelf is answered")
+    };
+    assert_eq!(
+        shelf.findings.first().map(|one| one.code),
+        Some(NOBODY_WATCHES_NOW)
+    );
+    assert!(matches!(
+        back,
+        Ok(Outcome::Admitting(Answer::Caller(Calling::Changing)))
+    ));
 }

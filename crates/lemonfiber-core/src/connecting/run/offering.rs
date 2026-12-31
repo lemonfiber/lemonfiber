@@ -48,3 +48,20 @@ pub(super) const fn guessing_said(guessing: Guessing) -> &'static str {
         }
     }
 }
+
+/// What nobody can do from the yes until the server called `name` lets lemonfiber in, and what
+/// that waits for.
+pub(super) fn until_let_in(name: &str) -> String {
+    format!(
+        "From your yes nobody in the household can watch or sign in through lemonfiber until {name} \
+         lets it in. That waits for its owner, who approves a code there or signs in once."
+    )
+}
+
+/// What nobody can do from the yes until the server lemonfiber runs stands in its place again,
+/// and what that waits for.
+pub(super) fn until_ours_answers() -> String {
+    "From your yes nobody in the household can watch or sign in through lemonfiber until the \
+     media server it runs has started again and answers."
+        .to_owned()
+}
