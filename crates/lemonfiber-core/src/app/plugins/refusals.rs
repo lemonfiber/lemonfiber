@@ -24,7 +24,7 @@ use crate::error::Code;
 /// Every plugin code an install, an update, a removal, a proving or a revoked grant is
 /// refused with, apart
 /// from the record that cannot be read and the offer that moved.
-pub const REFUSALS: [Code; 49] = [
+pub const REFUSALS: [Code; 48] = [
     UNREADABLE,
     REFUSED,
     ALREADY,
