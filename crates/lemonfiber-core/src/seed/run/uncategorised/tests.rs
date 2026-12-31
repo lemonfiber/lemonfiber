@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::located::Located;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{landings, noted, Landing};
+use super::{landings, noted, Landing, Lands, UNREACHED, UNSAID};
 use crate::app::targets::fillers_here;
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
@@ -77,7 +77,10 @@ async fn note(name: &str, folder: &str, machine: Arc<Located>) -> String {
         unreachable!("one client says where: {landings:?}")
     };
     assert_eq!(landing.service, torrent::PLUGIN);
-    landing.note.clone().unwrap_or_default()
+    let Lands::Outside(said) = &landing.lands else {
+        unreachable!("outside the data: {landing:?}")
+    };
+    said.clone()
 }
 
 /// **A folder outside the data location is said by client and folder, that nothing there is
@@ -174,14 +177,11 @@ async fn a_client_the_engine_does_not_list_is_not_said_to_lose_the_download() {
 
     let landings = landings(&ctx, &fillers(&ctx)).await;
 
-    let said: Vec<&str> = landings
-        .iter()
-        .filter_map(|one| one.note.as_deref())
-        .collect();
     assert!(
-        matches!(said.as_slice(), [one] if one.contains(IMAGES_OWN)
-            && !one.contains("Nothing is mounted")),
-        "{said:?}"
+        matches!(landings.as_slice(), [one]
+            if matches!(&one.lands, Lands::Outside(said) if said.contains(IMAGES_OWN)
+                && !said.contains("Nothing is mounted"))),
+        "{landings:?}"
     );
 }
 
@@ -214,38 +214,94 @@ async fn the_seed_notes_a_folder_outside_the_data_and_none_beneath_it() {
             [Landing {
                 service: torrent::PLUGIN.to_owned(),
                 name: "qBittorrent".to_owned(),
-                note: None,
+                lands: Lands::Beneath,
             }]
         );
         assert!(noted(&ctx, &fillers).await.is_empty(), "{folder}");
     }
 }
 
-/// **Nothing is said of a folder a client does not tell**: none on its entries, no entry at
-/// all, two folders, or no answer.
+/// **Nothing is known of a client that does not tell its folder, with why**: none on its
+/// entries, no entry at all, two folders, or no answer. The seed says nothing of it.
 #[tokio::test]
 async fn nothing_is_said_of_a_client_that_does_not_tell_its_folder() {
-    let two = vec![
-        Filed {
-            uncategorised: Some(IMAGES_OWN.to_owned()),
-            ..Filed::landing("tv", "/data/downloads/complete/tv")
-        },
-        Filed {
-            uncategorised: Some("/elsewhere".to_owned()),
-            ..Filed::landing("movies", "/data/downloads/complete/movies")
-        },
-    ];
-    for (name, answer) in [
-        ("uncategorised-unsaid", naming(None)),
+    let filed = |category: &str, folder: &str| Filed {
+        uncategorised: Some(folder.to_owned()),
+        ..Filed::landing(category, format!("/data/downloads/complete/{category}"))
+    };
+    let two = vec![filed("tv", IMAGES_OWN), filed("movies", "/elsewhere")];
+    for (name, answer, why) in [
+        ("uncategorised-unsaid", naming(None), UNSAID),
         (
             "uncategorised-empty",
             torrent::answered(&Vec::<Filed>::new()),
+            UNSAID,
         ),
-        ("uncategorised-two", torrent::answered(&two)),
-        ("uncategorised-silent", torrent::unavailable()),
+        (
+            "uncategorised-two",
+            torrent::answered(&two),
+            "names two folders",
+        ),
+        (
+            "uncategorised-silent",
+            torrent::unavailable(),
+            "is not answering",
+        ),
     ] {
         let ctx = answering(name, answer, mounting(&[]));
+        let fillers = fillers(&ctx);
 
-        assert!(landings(&ctx, &fillers(&ctx)).await.is_empty(), "{name}");
+        let landings = landings(&ctx, &fillers).await;
+
+        assert!(
+            matches!(landings.as_slice(), [one] if one.service == torrent::PLUGIN
+                && matches!(&one.lands, Lands::Unknown(said) if said.contains(why))),
+            "{name}: {landings:?}"
+        );
+        assert!(noted(&ctx, &fillers).await.is_empty(), "{name}");
     }
+}
+
+/// A client nothing here can ask is named as one nothing is known of.
+#[tokio::test]
+async fn a_client_that_cannot_be_asked_is_named_as_unknown() {
+    let mut ctx = answering(
+        "uncategorised-unasked",
+        naming(Some(IMAGES_OWN)),
+        mounting(&[]),
+    );
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &[torrent::PLUGIN],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+
+    let landings = landings(&ctx, &fillers(&ctx)).await;
+
+    assert!(
+        matches!(landings.as_slice(), [one]
+            if one.lands == Lands::Unknown(UNREACHED.to_owned())),
+        "{landings:?}"
+    );
+}
+
+/// **A client the operator runs themselves is neither asked nor said anything of by a seed.**
+#[tokio::test]
+async fn a_client_declared_unmanaged_is_left_out_of_the_seed() {
+    let mut ctx = answering(
+        "uncategorised-unmanaged",
+        naming(Some(IMAGES_OWN)),
+        mounting(&[]),
+    );
+    let settled = |ctx: &Ctx| {
+        crate::seed::run::settled_fillers(ctx)
+            .unwrap_or_else(|| unreachable!("the stack of the fixture reads"))
+    };
+    assert_eq!(noted(&ctx, &settled(&ctx)).await.len(), 1);
+
+    ctx.settings.unmanaged = vec![(torrent::PLUGIN.to_owned(), "mine to run".to_owned())];
+
+    let fillers = settled(&ctx);
+    assert!(landings(&ctx, &fillers).await.is_empty());
+    assert!(noted(&ctx, &fillers).await.is_empty());
 }
