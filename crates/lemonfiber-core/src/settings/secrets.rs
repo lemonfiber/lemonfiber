@@ -156,6 +156,16 @@ impl Secrets {
             .is_some_and(|at| self.entered_at(beside).is_none_or(|entered| entered <= at))
     }
 
+    /// Whether what is held under `name` was refused less than `within` seconds after it was
+    /// recorded, and that is `within` seconds ago or more at `now`.
+    pub(crate) fn refused_early(&self, name: &str, within: u64, now: u64) -> bool {
+        self.held.get(name).is_some_and(|kept| {
+            kept.refused.is_some_and(|refused| {
+                refused.saturating_sub(kept.at) < within && now.saturating_sub(refused) >= within
+            })
+        })
+    }
+
     /// Whether what is held under `name` was marked refused.
     pub(crate) fn is_refused(&self, name: &str) -> bool {
         self.held

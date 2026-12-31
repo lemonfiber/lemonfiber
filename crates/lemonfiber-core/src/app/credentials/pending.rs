@@ -14,7 +14,8 @@
 
 use super::reinstating::{reinstated, Reinstated};
 use crate::app::targets::{
-    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
+    forget_secret, hosted, record_secret, recorded_secret, refused_in_a_lock, refused_now,
+    refused_since, MediaServer,
 };
 use crate::app::Ctx;
 use crate::config;
@@ -77,9 +78,10 @@ pub(super) fn forgotten(ctx: &Ctx, setting: &str) {
 /// Nothing is asked of any service where nothing is pending, which is every run but the
 /// one after a rotation or a first run that stopped part-way. Where the service will not
 /// answer, both are left for a later run to ask again. Where it takes neither, both are
-/// kept and asked about again only once either is recorded anew, since a service that
-/// counts wrong passwords locks its administrator out over a question asked at every
-/// command. A run that only says what it would do writes nothing, so it settles nothing
+/// kept and asked about once more after [`LOCKED`], since a server that has locked the
+/// account refuses the right password too, and then only once either is recorded anew, since
+/// a service that counts wrong passwords locks its administrator out over a question asked
+/// at every command. A run that only says what it would do writes nothing, so it settles nothing
 /// either.
 pub(crate) async fn settled(ctx: &Ctx) {
     if ctx.dry_run {
@@ -128,7 +130,7 @@ pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
     let Some(replacement) = recorded_secret(ctx, &replacing) else {
         return;
     };
-    if is_refused(ctx, &server.setting) {
+    if is_refused(ctx, &server.setting) && !refused_in_a_lock(ctx, &replacing, LOCKED) {
         return;
     }
     match taken(ctx, server, &replacement).await {
@@ -154,7 +156,7 @@ pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
 
 /// How long a server that locked its administrator out over wrong passwords is waited for
 /// before it is asked once more.
-const LOCKED: std::time::Duration = std::time::Duration::from_secs(65);
+const LOCKED: std::time::Duration = std::time::Duration::from_secs(130);
 
 /// Set the administrator's password in force on `server` again, where `server` takes the
 /// one before it, which opens nothing there afterwards.

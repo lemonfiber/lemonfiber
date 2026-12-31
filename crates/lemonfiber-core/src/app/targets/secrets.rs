@@ -202,6 +202,17 @@ pub(crate) fn refused_since(ctx: &Ctx, replacing: &str, key: &str) -> bool {
         })
 }
 
+/// Whether the credential recorded for `key` was refused within `lock` of being recorded, and
+/// `lock` has passed since: a service that had locked the account over wrong passwords then
+/// may take it now.
+pub(crate) fn refused_in_a_lock(ctx: &Ctx, key: &str, lock: std::time::Duration) -> bool {
+    held_as(key).is_some_and(|name| {
+        crate::settings::Stores::of(ctx)
+            .secrets
+            .refused_early(&name, lock.as_secs(), ctx.seconds())
+    })
+}
+
 /// Note that the service refused the credential recorded for `key`: for a replacement, that
 /// it took neither it nor the one it replaces. Best effort: where it cannot be noted, it is
 /// asked once more.

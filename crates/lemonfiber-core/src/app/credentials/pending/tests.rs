@@ -169,6 +169,33 @@ async fn a_server_that_takes_neither_is_asked_again_only_once_either_is_recorded
     }
 }
 
+/// **A server that refused both while it had locked the account is asked once more after the
+/// lock**, since it refuses the right password too until then, and not again after that.
+#[tokio::test]
+async fn a_server_that_refused_both_in_a_lock_is_asked_once_more_after_it() {
+    let refused = || Answer::reply(200, "null");
+    let taken = Answer::reply(200, r#"{"id":"admin","token":"granted"}"#);
+    for (after, holds, asks) in [
+        (vec![taken], "replacement", 3),
+        (vec![refused(), refused()], "in-force", 4),
+    ] {
+        let answers = [refused(), refused()].into_iter().chain(after).collect();
+        let (mut ctx, server, _, asked) =
+            left_part_way(&format!("pending-lock-{asks}"), Some("in-force"), answers);
+        settle(&ctx, &server).await;
+        assert_eq!(asked.requests().len(), 2);
+
+        for later in [200, 400, 4_000] {
+            ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(later);
+            settle(&ctx, &server).await;
+        }
+
+        assert_eq!(asked.requests().len(), asks);
+        let recorded = recorded_secret(&ctx, &server.setting);
+        assert_eq!(recorded.as_deref(), Some(holds));
+    }
+}
+
 /// A replacement that cannot be moved into place says it is kept and that the next
 /// command moves it.
 #[test]
