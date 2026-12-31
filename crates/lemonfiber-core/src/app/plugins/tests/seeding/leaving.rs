@@ -501,8 +501,9 @@ async fn an_adapters_file_that_cannot_be_cleared_is_named_with_why() {
     assert_eq!(named, [true]);
 }
 
-/// A removal that ended once the key and every file were gone leaves the plugin recorded: the
-/// next one takes it to its end, and it installs again with a key of its own.
+/// A removal that ended once the key and every file lemonfiber wrote were gone leaves the
+/// plugin recorded and what its service keeps of its own: the next one takes it to its end,
+/// says that directory stays, and the plugin installs again with a key of its own.
 #[tokio::test]
 async fn a_plugin_left_recorded_without_its_key_and_its_files_is_removed_and_installed_again() {
     let name = "seeded-half-removed";
@@ -511,13 +512,23 @@ async fn a_plugin_left_recorded_without_its_key_and_its_files_is_removed_and_ins
     assert!(installed.is_ok(), "{installed:?}");
     let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
     assert!(crate::settings::dropped(&secrets, &["komga:upstream-key".to_owned()]).is_ok());
-    assert!(std::fs::remove_dir_all(stack_of(&ctx).join("config")).is_ok());
+    let config = stack_of(&ctx).join("config");
+    assert!(std::fs::remove_dir_all(&config).is_ok());
+    assert!(std::fs::create_dir_all(config.join("komga")).is_ok());
+    let own = config.join("komga/database.sqlite");
+    assert!(std::fs::write(&own, "accounts").is_ok());
     assert!(minted(&ctx).is_none());
 
     let removed = removing(&ctx, "komga").await;
 
     assert!(removed.is_ok(), "{removed:?}");
-    assert_eq!(removal(removed).map(|one| one.removed), Some(true));
+    let removal = removal(removed);
+    assert_eq!(removal.as_ref().map(|one| one.removed), Some(true));
+    let stays = config.join("komga").display().to_string();
+    let is_said =
+        removal.is_some_and(|one| one.went_back.left.iter().any(|left| left.target == stays));
+    assert!(is_said, "the directory that stays is named");
+    assert_eq!(read(&own), "accounts");
     assert_eq!(counted(reading(&ctx).await), Some(0));
     let again = installing(&ctx, &shipped("seeded-half-removed-again")).await;
     assert!(again.is_ok(), "{again:?}");
