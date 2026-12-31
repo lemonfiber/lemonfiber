@@ -239,3 +239,38 @@ fn unchunked(mut rest: &str) -> String {
     }
     body
 }
+
+/// The status curl is answered as `config` has it ask, handed over on its standard input so
+/// nothing of it stands in the arguments, taking whatever certificate is shown.
+///
+/// # Errors
+///
+/// Where curl cannot be run or is answered nothing.
+pub(super) fn status_over_tls(config: &str) -> Result<u16, String> {
+    let mut curl = std::process::Command::new("curl")
+        .args(["--insecure", "--silent", "--output", "/dev/null"])
+        .args([
+            "--max-time",
+            "60",
+            "--write-out",
+            "%{http_code}",
+            "--config",
+            "-",
+        ])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|why| why.to_string())?;
+    if let Some(mut asking) = curl.stdin.take() {
+        asking
+            .write_all(config.as_bytes())
+            .map_err(|why| why.to_string())?;
+    }
+    let ended = curl.wait_with_output().map_err(|why| why.to_string())?;
+    let said = String::from_utf8_lossy(&ended.stdout).into_owned();
+    said.trim()
+        .parse()
+        .ok()
+        .filter(|status| *status != 0)
+        .ok_or_else(|| format!("curl ended with {}", ended.status))
+}

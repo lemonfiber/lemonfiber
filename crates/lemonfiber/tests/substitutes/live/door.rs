@@ -366,6 +366,30 @@ impl Behind {
         let (address, port) = &self.at;
         http::call_at((address, *port), (method, path), headers, body)
     }
+
+    /// What `path` of the household's address answers over TLS at `port`, presenting `header`,
+    /// taking whatever certificate it shows.
+    ///
+    /// # Errors
+    ///
+    /// Where it cannot be asked or does not answer.
+    pub(super) fn asked_encrypted(
+        &self,
+        port: u16,
+        path: &str,
+        header: &str,
+    ) -> Result<u16, String> {
+        let header = header.trim_end();
+        let presenting = if header.is_empty() {
+            String::new()
+        } else {
+            format!("header = \"{}\"\n", header.replace('"', "\\\""))
+        };
+        http::status_over_tls(&format!(
+            "url = \"https://{}:{port}{path}\"\n{presenting}",
+            self.at.0
+        ))
+    }
 }
 
 /// What `answered` holds as JSON, held to being a success for `what`, printing no body

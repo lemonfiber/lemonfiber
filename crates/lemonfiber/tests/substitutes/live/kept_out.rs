@@ -5,7 +5,7 @@
 //! They are tried once the stack is seeded, once each key is replaced, once the guard is
 //! started again, once a backup from before the replacement is restored, whose media server
 //! takes the older key again, and once the media server is chosen anew and that choice is
-//! undone. A key the server it was made at refuses opens nothing anywhere, so it is not held
+//! undone, and once the media server alone and the guard alone are restored. A key the server it was made at refuses opens nothing anywhere, so it is not held
 //! to being refused by the guard too.
 //!
 //! A guard below the minor it is told of keys from refuses none, which a run says.
@@ -24,11 +24,24 @@ use crate::strings;
 /// The minor of `stream.guard` a guard is told of keys from.
 const TOLD_FROM: u32 = 1;
 
-/// Each key lemonfiber makes at the media server, as `credentials` names it.
-const MADE: [&str; 2] = [
-    "decline/jellyfin.key",
-    "request-gate/upstreams.json#jellyfin",
+/// Each key lemonfiber makes at a media server, as `credentials` names it, with the one server
+/// it is made at where its service is linked to one by name.
+const MADE: [(&str, Option<&str>); 2] = [
+    ("decline/jellyfin.key", Some("jellyfin")),
+    ("request-gate/upstreams.json#jellyfin", None),
 ];
+
+/// The port the household's players ask at over TLS.
+const ENCRYPTED: u16 = 8920;
+
+/// The check on these keys, the line a seed says of the guard's envelope, and the code of a
+/// try with one of them.
+const CHECKED: &str = "services.guarded-keys";
+const ENVELOPE: &str = "The stream guard's envelope";
+const TRIED: &str = "GUARD-2";
+
+/// What the guard answers while it holds nothing to enforce.
+const CLOSED: u16 = 503;
 
 /// What both APIs answer an administrator's key alone.
 const GUARDED: &str = "/System/Info";
@@ -185,7 +198,8 @@ impl Keys<'_> {
     fn in_use(&mut self, behind: &Behind) -> Vec<Made> {
         let (server, api, port) = behind.itself();
         MADE.into_iter()
-            .map(|setting| {
+            .filter(|(_, at)| at.is_none_or(|at| at == server))
+            .map(|(setting, _)| {
                 let one = Made {
                     setting,
                     server: server.clone(),
@@ -227,6 +241,13 @@ impl Keys<'_> {
                 let got = got.map(|got| got.status);
                 assert_eq!(got, Ok(REFUSED), "{when}: {} in {place}", one.named());
             }
+            for (path, header) in [
+                (GUARDED.to_owned(), one.header()),
+                (format!("{GUARDED}?api_key={}", one.value), String::new()),
+            ] {
+                let got = behind.asked_encrypted(ENCRYPTED, &path, &header);
+                assert_eq!(got, Ok(REFUSED), "{when}: {} over TLS", one.named());
+            }
             println!(
                 "{when}: {} is answered {straight:?} straight and refused at the household's address",
                 one.named()
@@ -266,14 +287,13 @@ impl Keys<'_> {
     /// At the first step that does not come to what it should, naming it.
     pub(super) fn through_every_change(&mut self) {
         self.tried("once seeded");
+        self.told_of();
+        self.clean();
         let (behind, core) = (self.behind(), self.core);
         step(&core.run(&["down", "--yes"], ""), "down before the backup");
         let backed_up = core.run(&["backup"], "");
         step(&backed_up, "backup");
-        let archive = strings_under(&backed_up.said, "path")
-            .into_iter()
-            .find(|path| path.ends_with(".tar.gz"))
-            .unwrap_or_else(|| unreachable!("the backup names no archive"));
+        let archive = archive_of(&backed_up);
         self.up();
 
         let before = self.in_use(&behind);
@@ -312,6 +332,172 @@ impl Keys<'_> {
         self.tried("once restored");
         step(&core.run(&["seed"], ""), "seed after the restore");
         self.tried("once the restored stack is seeded");
+        self.through_a_restore_of(&behind.itself().0);
+        self.through_a_restore_of(&guarding);
+    }
+
+    /// Only the service `restored` backed up and, once each key is replaced, put back. Where it
+    /// is the media server, it takes the older keys again, which the guard goes on refusing;
+    /// where it is the guard, it lets nobody in until the start hands it what it enforces, and
+    /// refuses the newer keys from then on.
+    ///
+    /// # Panics
+    ///
+    /// At the first step that does not come to what it should, naming it.
+    fn through_a_restore_of(&mut self, restored: &str) {
+        let core = self.core;
+        step(&core.run(&["down", "--yes"], ""), "down before the backup");
+        let backed_up = core.run(&["backup", "--service", restored], "");
+        step(&backed_up, restored);
+        let archive = archive_of(&backed_up);
+        self.up();
+        let behind = self.behind();
+        let before = self.in_use(&behind);
+        for older in &before {
+            let rotated = core.run(&["credentials", "--rotate", older.setting], "");
+            step(&rotated, older.setting);
+        }
+        let now = self.in_use(&behind);
+        step(&core.run(&["down", "--yes"], ""), "down before the restore");
+        let put_back = core.run(&["restore", &archive], "");
+        step(&put_back, restored);
+        let when = format!("once {restored} alone is restored");
+        if restored == behind.itself().0 {
+            self.up();
+            self.never_let_in(&behind, &when);
+            for older in &before {
+                older.opens(&when);
+            }
+        } else {
+            assert!(
+                put_back.printed.contains("lets nobody in until"),
+                "{when}:\n{}",
+                put_back.printed
+            );
+            self.closed_until_handed_over(&behind, &now, &when);
+        }
+        self.tried(&when);
+    }
+
+    /// Start the stack, whose guard holds nothing, asking the household's address all the
+    /// while: it answers that it is closed before it answers what is open to anybody, and none
+    /// of `now`, the keys in use, is ever let in.
+    ///
+    /// # Panics
+    ///
+    /// Where a key was let in, or the address never said it was closed.
+    fn closed_until_handed_over(&self, behind: &Behind, now: &[Made], when: &str) {
+        let started = std::sync::atomic::AtomicBool::new(false);
+        let answered = std::thread::scope(|scope| {
+            let asking = scope.spawn(|| {
+                let mut answered = Vec::new();
+                while !started.load(std::sync::atomic::Ordering::Relaxed) {
+                    for one in now {
+                        if let Ok(got) = behind.asked(("GET", GUARDED), &one.header(), "") {
+                            assert_ne!(got.status / 100, 2, "{when}: {}", one.named());
+                            if answered.last() != Some(&got.status) {
+                                answered.push(got.status);
+                            }
+                        }
+                    }
+                    std::thread::sleep(LOOKING);
+                }
+                answered
+            });
+            self.up();
+            started.store(true, std::sync::atomic::Ordering::Relaxed);
+            asking.join()
+        });
+        println!("{when}: a key in use is answered {answered:?} in turn while the stack starts");
+        assert!(
+            answered.is_ok_and(|answered| answered.first() == Some(&CLOSED)),
+            "{when}: the guard was not closed when it started"
+        );
+    }
+
+    /// Hold the doctor to naming, for each key in use, the address it was tried from and the
+    /// command that replaces it.
+    ///
+    /// # Panics
+    ///
+    /// Where it names one of them not.
+    fn told_of(&mut self) {
+        let behind = self.behind();
+        let tries: Vec<String> = self
+            .found()
+            .iter()
+            .filter(|one| {
+                one.pointer("/verdict/code")
+                    .and_then(serde_json::Value::as_str)
+                    == Some(TRIED)
+            })
+            .map(ToString::to_string)
+            .collect();
+        for one in self.in_use(&behind) {
+            let named = tries.iter().any(|tried| {
+                tried.contains(" was tried from ")
+                    && tried.contains(&format!("--rotate {}", one.setting))
+            });
+            assert!(named, "{} is not named: {tries:?}", one.named());
+        }
+    }
+
+    /// Hold a second seed to leaving the guard's envelope settled, and the doctor to knowing
+    /// whether the guard refuses each key.
+    ///
+    /// # Panics
+    ///
+    /// Where either says otherwise.
+    fn clean(&self) {
+        let seeded = self.core.run(&["seed"], "");
+        let left: Vec<String> = seeded
+            .said
+            .pointer("/data/wirings")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|one| {
+                one.get("connection").and_then(serde_json::Value::as_str) == Some(ENVELOPE)
+            })
+            .filter_map(|one| Some(one.pointer("/state/state")?.as_str()?.to_owned()))
+            .collect();
+        assert!(
+            matches!(left.as_slice(), [one] if one == "wired" || one == "already-wired"),
+            "a second seed leaves the envelope {left:?}:\n{}",
+            seeded.printed
+        );
+        let unsure: Vec<String> = self
+            .found()
+            .iter()
+            .filter(|one| {
+                one.pointer("/verdict/outcome")
+                    .and_then(serde_json::Value::as_str)
+                    == Some("unverified")
+            })
+            .map(ToString::to_string)
+            .collect();
+        assert!(unsure.is_empty(), "the doctor is not sure: {unsure:?}");
+    }
+
+    /// What the doctor finds of these keys.
+    fn found(&self) -> Vec<serde_json::Value> {
+        let read = self.core.run(&["doctor"], "");
+        let found: Vec<serde_json::Value> = super::serving::documents(&read.said)
+            .into_iter()
+            .filter_map(|one| {
+                one.pointer("/data/findings")
+                    .and_then(serde_json::Value::as_array)
+            })
+            .flatten()
+            .filter(|one| one.get("check").and_then(serde_json::Value::as_str) == Some(CHECKED))
+            .cloned()
+            .collect();
+        assert!(
+            !found.is_empty(),
+            "the doctor says nothing of the keys:\n{}",
+            read.printed
+        );
+        found
     }
 
     /// The media server that `serving` speaks for chosen in the place of the one in use, and
@@ -351,6 +537,14 @@ impl Keys<'_> {
         up.extend(self.forms);
         step(&self.core.approved_installs(&up), "up again");
     }
+}
+
+/// The archive `backed_up`, a backup, wrote.
+fn archive_of(backed_up: &super::core::Ran) -> String {
+    strings_under(&backed_up.said, "path")
+        .into_iter()
+        .find(|path| path.ends_with(".tar.gz"))
+        .unwrap_or_else(|| unreachable!("the backup names no archive"))
 }
 
 #[test]

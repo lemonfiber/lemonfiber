@@ -238,7 +238,7 @@ fn claimed_part(tree: &Path) -> Result<String, String> {
 }
 
 /// Every document of `said`: each one a run printed, or the one it printed.
-fn documents(said: &serde_json::Value) -> Vec<&serde_json::Value> {
+pub(super) fn documents(said: &serde_json::Value) -> Vec<&serde_json::Value> {
     match said {
         serde_json::Value::Array(each) => each.iter().collect(),
         one => vec![one],
