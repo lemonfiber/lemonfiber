@@ -47,6 +47,9 @@ fn restarting() -> Restarting {
             "http://jellyfin-adapter:8080",
             "jellyfin-adapter",
             "k3y",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
         ),
         upstream: "jellyfin".to_owned(),
         rehearsal: None,
@@ -191,7 +194,17 @@ fn an_adapter_restarts_the_upstream_it_fronts_and_a_service_fronting_none_itself
             None,
         )
     });
-    let contracted = || Contracted::new(Fake::by_path(Vec::new()), "http://a", "a", "k");
+    let contracted = || {
+        Contracted::new(
+            Fake::by_path(Vec::new()),
+            "http://a",
+            "a",
+            "k",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
+        )
+    };
     let upstream_of = |id: &str| {
         fillers.as_ref().and_then(|fillers| {
             fillers

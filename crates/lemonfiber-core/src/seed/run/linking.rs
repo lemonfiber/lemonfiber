@@ -48,7 +48,7 @@ pub(super) async fn seed_media_server_link(
             ours: Some(crate::seed::reached_at(&at)),
         });
     }
-    let Some(token) = crate::secret::generate(ctx.seams.random.as_ref()) else {
+    let Some(token) = ctx.minting(crate::secret::generate) else {
         return rests(State::Failed {
             detail: crate::secret::NO_RANDOMNESS_FOR_TOKEN.to_owned(),
         });

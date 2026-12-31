@@ -13,6 +13,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use lemonfiber_contract::adapter::{minted_email, UPSTREAM_USERNAME};
+use lemonfiber_contract::carrying::presents_nothing;
 use lemonfiber_contract::wire::Answer;
 use lemonfiber_contract::Refusal;
 use lemonfiber_error::withheld::path_keys;
@@ -61,77 +62,6 @@ const PLAIN_HEADERS: &[&str] = &[
 
 /// Each part of a header that names who asks beside what it presents, in lower case.
 const PLAIN_PARTS: &[&str] = &["client", "device", "deviceid", "userid", "version"];
-
-/// Each parameter of a query that presents nothing secret, in lower case.
-const PLAIN_PARAMETERS: &[&str] = &[
-    "cmd",
-    "date",
-    "dir",
-    "downloadid",
-    "episodeid",
-    "eventtype",
-    "fields",
-    "filter",
-    "group",
-    "id",
-    "ids",
-    "includeitemtypes",
-    "indexerid",
-    "item_type",
-    "itemid",
-    "keyword",
-    "kind",
-    "language",
-    "length",
-    "limit",
-    "mode",
-    "movieid",
-    "name",
-    "offset",
-    "order",
-    "output",
-    "page",
-    "page_size",
-    "pagesize",
-    "path",
-    "per_page",
-    "period",
-    "q",
-    "query",
-    "savepath",
-    "search",
-    "section",
-    "seriesid",
-    "size",
-    "skip",
-    "sort",
-    "sort_by",
-    "sort_dir",
-    "sortby",
-    "sortdirection",
-    "sortkey",
-    "sortorder",
-    "space",
-    "start",
-    "startdate",
-    "startindex",
-    "state",
-    "status",
-    "take",
-    "term",
-    "title",
-    "tmdbid",
-    "tvdbid",
-    "type",
-    "userid",
-    "username",
-    "x-plex-container-size",
-    "x-plex-container-start",
-    "x-plex-platform",
-];
-
-/// Each value of a parameter that presents nothing, whatever its name.
-const PLAIN_VALUES: &[&str] = &["true", "false"];
 
 tokio::task_local! {
     /// What the adapter presented since the operation began.
@@ -211,9 +141,7 @@ pub(crate) fn request(request: &Request) {
     for pair in address.query().unwrap_or_default().split('&') {
         let (_, written) = pair.split_once('=').unwrap_or_default();
         for (name, value) in form_urlencoded::parse(pair.as_bytes()) {
-            if !PLAIN_PARAMETERS.contains(&name.to_ascii_lowercase().as_str())
-                && !PLAIN_VALUES.contains(&value.as_ref())
-            {
+            if !presents_nothing(&name, &value) {
                 presented(&value);
                 presented(written);
             }

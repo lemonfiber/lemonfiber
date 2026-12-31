@@ -436,6 +436,9 @@ async fn read_of(one: &Owed<'_>, response: &recording::Answer) -> Read {
                 "http://recorded",
                 &one.service,
                 "recorded",
+                std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                    "a recording holds what it answers, scrubbed when it was written",
+                )),
             )
             .witnessed_by(told.clone());
             let answer = case.operation.judged(&client).await;

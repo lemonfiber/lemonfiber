@@ -392,7 +392,7 @@ impl Asking<'_> {
 
     /// The adapter at `base` through `http`, asked over its contracts under the plugin's key.
     fn contracted(&self, http: Arc<dyn Http>, base: &str) -> Contracted {
-        Contracted::new(http, base, &self.adapter.placed.service, self.key)
+        Contracted::new(http, base, &self.adapter.placed.service, self.key, std::sync::Arc::new(lemonfiber_contract::Unwithheld("a recording scrubs what is said and answered of each credential it made before it writes any of it")))
             .declaring(&self.adapter.placed.speaks)
     }
 

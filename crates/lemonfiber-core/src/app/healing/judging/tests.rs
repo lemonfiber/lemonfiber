@@ -77,6 +77,9 @@ fn gathered(entries: Vec<Downloading>, items: Vec<Item>) -> Gathered {
         "http://127.0.0.1:1",
         CURATOR,
         "key",
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     ));
     Gathered {
         curators: vec![Curator {

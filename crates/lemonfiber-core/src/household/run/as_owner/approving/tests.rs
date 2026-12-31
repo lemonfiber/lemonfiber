@@ -77,6 +77,9 @@ fn silent() -> intake::Adapter {
         "http://127.0.0.1:8080",
         "seerr",
         "the-requests-key",
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     ))
 }
 
@@ -259,6 +262,9 @@ fn filing(filed: lemonfiber_fixtures::http::Answer) -> intake::Adapter {
         "http://127.0.0.1:8105",
         "seerr",
         "the-requests-key",
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     ))
 }
 

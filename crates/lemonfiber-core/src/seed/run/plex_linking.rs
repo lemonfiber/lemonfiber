@@ -184,8 +184,8 @@ async fn fronted(
         return Ok(signed(requests, Mode::Fronted, None, ctx.dry_run).await);
     }
     let unwritten = |reason: String| failed(&Kept::unwritten(&reason));
-    let random = ctx.seams.random.as_ref();
-    let token = crate::secret::generate(random)
+    let token = ctx
+        .minting(crate::secret::generate)
         .ok_or_else(|| failed(&crate::secret::NO_RANDOMNESS_FOR_TOKEN))?;
     let presented = [Presented {
         route: route.to_owned(),

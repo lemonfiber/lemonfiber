@@ -76,6 +76,7 @@ pub(crate) mod program;
 mod provenance;
 pub(crate) mod recorded;
 mod recording;
+pub(crate) mod withholding;
 // Running a recipe: each step once, in order, held to where reading it allowed.
 pub mod running;
 

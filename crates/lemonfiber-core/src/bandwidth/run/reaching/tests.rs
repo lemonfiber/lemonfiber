@@ -123,7 +123,15 @@ fn torrent_over(http: Arc<Fake>) -> DownloadTarget {
     DownloadTarget {
         service: TORRENT.to_owned(),
         protocol: Protocol::Torrent,
-        adapter: Contracted::new(http, "http://127.0.0.1:8080", TORRENT, "torrent-key"),
+        adapter: Contracted::new(
+            http,
+            "http://127.0.0.1:8080",
+            TORRENT,
+            "torrent-key",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
+        ),
     }
 }
 
@@ -135,7 +143,15 @@ fn usenet_over(http: Arc<Fake>) -> DownloadTarget {
     DownloadTarget {
         service: USENET.to_owned(),
         protocol: Protocol::Usenet,
-        adapter: Contracted::new(http, "http://127.0.0.1:8080", USENET, "usenet-key"),
+        adapter: Contracted::new(
+            http,
+            "http://127.0.0.1:8080",
+            USENET,
+            "usenet-key",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
+        ),
     }
 }
 
@@ -420,7 +436,15 @@ fn speaking_its_contract(protocol: Protocol, uploads: bool) -> (DownloadTarget, 
     let target = DownloadTarget {
         service: "fetcher".to_owned(),
         protocol,
-        adapter: Contracted::new(http.clone(), "http://127.0.0.1:8080", "fetcher", "the-key"),
+        adapter: Contracted::new(
+            http.clone(),
+            "http://127.0.0.1:8080",
+            "fetcher",
+            "the-key",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
+        ),
     };
     (target, http)
 }

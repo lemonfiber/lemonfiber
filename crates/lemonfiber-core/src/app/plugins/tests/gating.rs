@@ -15,6 +15,9 @@ async fn an_upstream_the_gate_cannot_read_the_stack_for_is_not_started_again() {
         "http://127.0.0.1:8080".to_owned(),
         "komga".to_owned(),
         "the-key".to_owned(),
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     );
     let stack = std::path::PathBuf::from("/srv/stack");
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
@@ -53,6 +56,9 @@ async fn an_upstream_whose_directory_is_reached_through_a_link_is_not_started_ag
         "http://127.0.0.1:8080".to_owned(),
         "sonarr".to_owned(),
         "the-key".to_owned(),
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     );
     let env = crate::test_support::env_without_password("claim-restart-linked");
     let project = env.with_file_name("stack");
@@ -116,6 +122,9 @@ async fn restarting_severed(
         "http://127.0.0.1:8080".to_owned(),
         "sonarr".to_owned(),
         "the-key".to_owned(),
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     );
     let env = crate::test_support::env_without_password(name);
     let project = env.with_file_name("stack");

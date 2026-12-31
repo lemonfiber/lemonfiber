@@ -124,6 +124,9 @@ impl Adapted {
             format!("http://127.0.0.1:{}", self.port),
             self.adapter,
             KEY,
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
         )
         .declaring(
             &self

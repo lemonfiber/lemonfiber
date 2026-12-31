@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashSet};
 use std::net::Ipv6Addr;
 
-use lemonfiber_contract::carrying::HARMLESS;
+use lemonfiber_contract::carrying::{HARMLESS, PLAIN};
 use lemonfiber_error::withheld::path_keys;
 use serde_json::Value;
 
@@ -17,12 +17,6 @@ const HOST: &str = "host";
 
 /// Each field a folder stands in.
 const FOLDERS: &[&str] = &["folder", "path", "root_folder"];
-
-/// Each field beside [`HARMLESS`] that holds no secret: a number, one of a few words, or the name
-/// of a profile or a route.
-const PLAIN: &[&str] = &[
-    "base", "kind", "port", "profile", "protocol", "sort", "which",
-];
 
 /// The shortest text a name may not hold.
 const TELLING: usize = 4;

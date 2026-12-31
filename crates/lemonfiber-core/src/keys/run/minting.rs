@@ -30,7 +30,9 @@ pub async fn mint(
         scope,
         purpose,
     } = prepared(ctx, name, scope, purpose, by).await?;
-    let secret = Secret::mint(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(no_secret()))?;
+    let secret = ctx
+        .minting(Secret::mint)
+        .ok_or_else(|| Box::new(no_secret()))?;
     let record =
         Record::minted(name, scope, purpose, &secret, ctx.stamp(), by.clone()).proved_by(proved_by);
     let mut opened = Opened::at(ctx, &path).await?;

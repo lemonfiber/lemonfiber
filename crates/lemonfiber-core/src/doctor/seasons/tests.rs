@@ -62,7 +62,15 @@ fn a_season() -> SeasonDetail {
 }
 
 fn served(fake: &Arc<Fake>) -> SeasonsCheck {
-    let adapter = Contracted::new(fake.clone(), "http://127.0.0.1:9", SERVICE, "key");
+    let adapter = Contracted::new(
+        fake.clone(),
+        "http://127.0.0.1:9",
+        SERVICE,
+        "key",
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
+    );
     SeasonsCheck::new(
         Some(SERVICE.to_owned()),
         Some(Arc::new(serve::Adapter(adapter))),

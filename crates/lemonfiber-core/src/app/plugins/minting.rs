@@ -51,11 +51,9 @@ pub(super) fn minted(
                 .then(|| moved(ctx, manifest, secret))
                 .flatten()
                 .or_else(|| {
-                    crate::plugin::seeding::minted_as(
-                        ctx.seams.random.as_ref(),
-                        secret.minted,
-                        plugin,
-                    )
+                    ctx.minting(|random| {
+                        crate::plugin::seeding::minted_as(random, secret.minted, plugin)
+                    })
                 })
                 .map(|value| (crate::settings::named(plugin, &secret.id), value))
         })
@@ -185,6 +183,7 @@ fn carried(
         &from.key,
         &ctx.seams.confined.read(&path, &within).text()?,
     )
+    .inspect(|key| ctx.withheld.learned(key))
 }
 
 /// The part of an adapter's upstream credential `secret` holds, where an adapter of

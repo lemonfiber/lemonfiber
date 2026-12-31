@@ -131,6 +131,7 @@ fn made(ctx: &Ctx, directory: &Path) -> Result<(), String> {
             .and_then(|bytes| <[u8; KEY_BYTES]>::try_from(bytes).ok())
             .map(Key::of)
             .ok_or("no randomness could be drawn for the pass service's key")?;
+        ctx.withheld.learned(key.written().trim_end());
         kept(
             ctx,
             directory,

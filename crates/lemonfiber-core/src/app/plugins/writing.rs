@@ -205,7 +205,8 @@ fn keyed(
     if ctx.seams.confined.lies(path, within) == Lying::Plain {
         return Ok(());
     }
-    let key = crate::keys::Secret::mint(ctx.seams.random.as_ref())
+    let key = ctx
+        .minting(crate::keys::Secret::mint)
         .ok_or_else(|| Box::new(unwritable(path, UNMINTED)))?;
     made_whole(
         ctx,

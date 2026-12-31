@@ -73,6 +73,7 @@ async fn every_operation_reads_an_answer_as_the_client_does() {
                 "http://adapter",
                 "an-adapter",
                 "k3y",
+                std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
             );
             assert!(
                 matches!(
@@ -95,6 +96,7 @@ async fn every_operation_reads_an_answer_as_the_client_does() {
         "http://adapter",
         "an-adapter",
         "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
     );
     match signing_out {
         Some(operation) => assert!(operation.judged(&answering).await.is_ok()),

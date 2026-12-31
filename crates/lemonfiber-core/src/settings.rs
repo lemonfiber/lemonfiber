@@ -20,6 +20,7 @@ mod resolved;
 pub(crate) mod restarting;
 pub(crate) mod run;
 mod secrets;
+pub(crate) mod stamped;
 pub(crate) mod store;
 pub(crate) mod undoing;
 mod view;

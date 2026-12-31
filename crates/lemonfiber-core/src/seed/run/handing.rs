@@ -67,7 +67,9 @@ impl Handing for Gated<'_> {
         let kept = Kept::read(self.ctx, self.fillers)
             .await
             .ok_or_else(|| failed(super::tokens::UNASKED))?;
-        let token = crate::secret::generate(self.ctx.seams.random.as_ref())
+        let token = self
+            .ctx
+            .minting(crate::secret::generate)
             .ok_or_else(|| failed(crate::secret::NO_RANDOMNESS_FOR_TOKEN))?;
         let presented = Presented {
             route: self.route.to_owned(),

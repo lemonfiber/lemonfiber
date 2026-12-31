@@ -191,6 +191,9 @@ pub(super) fn spoken(core: &Core, plugin: &str, capability: &str) -> Result<Cont
         format!("http://{LOOPBACK}:{port}"),
         service,
         key.trim(),
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     ))
 }
 

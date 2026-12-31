@@ -162,6 +162,7 @@ macro_rules! contract {
                                             deadline: $crate::contract!(@deadline $($deadline)?),
                                         },
                                         described: &$op::DESCRIBED,
+                                        secret: $crate::contract!(@secret $($secret)?),
                                     },
                                     &asked,
                                 )

@@ -36,6 +36,7 @@ mod asker;
 pub(crate) use afresh::Wakes;
 pub use asker::Asker;
 mod machine;
+mod minting;
 mod moment;
 pub(crate) use moment::instant;
 
@@ -177,6 +178,8 @@ pub struct Ctx {
     pub job: Option<String>,
     /// The images the act this run carries out waits for no more, shared by every clone.
     pub given_up: Arc<super::engine::registry::GivenUp>,
+    /// What no adapter's words may repeat, shared by every clone.
+    pub withheld: Arc<crate::plugin::withholding::Withheld>,
 }
 
 /// A validator proving credentials against the real services, over `http` and over
@@ -264,6 +267,7 @@ impl Ctx {
             act: Arc::default(),
             job: None,
             given_up: Arc::default(),
+            withheld: Arc::default(),
         }
     }
 

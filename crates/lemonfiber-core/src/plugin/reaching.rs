@@ -74,12 +74,14 @@ async fn asked(
     let contract =
         contract.ok_or_else(|| format!("{service} says no port it speaks its contracts on"))?;
     let key = keyed(ctx, key, service)?;
+    ctx.withheld.learned(&key);
     let port = published(ctx, inside.unwrap_or(service), contract).await?;
     Ok(Contracted::new(
         Arc::clone(&ctx.seams.http),
         format!("http://{LOOPBACK}:{port}"),
         service,
         key,
+        Arc::new(super::withholding::Stored::of(ctx)),
     )
     .declaring(speaks))
 }

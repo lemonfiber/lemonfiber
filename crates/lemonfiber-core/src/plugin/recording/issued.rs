@@ -2,12 +2,10 @@
 //! issues, as it publishes them under `x-lemonfiber-secret`: what a recording writes at
 //! each, and where a recording holds such a credential written out.
 
+use lemonfiber_contract::{held_at, EACH};
 use serde_json::Value;
 
 use super::scrubbed::REDACTED;
-
-/// What stands in a place for each of a list.
-const EACH: &str = "/*";
 
 /// The string at each of `places` in `answer`, where it holds one.
 pub(super) fn issued(places: &[&str], answer: &Value) -> Vec<String> {
@@ -36,20 +34,6 @@ pub(super) fn written_out<'p>(places: &[&'p str], answer: &Value) -> Option<&'p 
             .into_iter()
             .any(|at| credential(at) && at.as_str() != Some(REDACTED))
     })
-}
-
-/// Each value of `answer` at `place`, a JSON pointer in which `*` is each of a list.
-fn held_at<'v>(answer: &'v Value, place: &str) -> Vec<&'v Value> {
-    match place.split_once(EACH) {
-        None => answer.pointer(place).into_iter().collect(),
-        Some((list, within)) => answer
-            .pointer(list)
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .flat_map(|one| held_at(one, within))
-            .collect(),
-    }
 }
 
 /// [`REDACTED`] written at `place` of `answer` as [`held_at`] reads it.

@@ -403,3 +403,146 @@ async fn a_service_is_asked_at_the_minors_its_manifest_declares() {
         }
     }
 }
+
+/// `ctx` with `password` kept in its secret store.
+fn keeping(tag: &str, mut ctx: Ctx, password: &str) -> Ctx {
+    let env = crate::test_support::env_without_password(tag);
+    let kept = crate::settings::kept(
+        &env.with_file_name(crate::config::paths::SECRETS),
+        &[crate::settings::Keeping {
+            name: "usenet-password",
+            value: password,
+            from: crate::settings::Source::Minted,
+            at: 1,
+        }],
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+        &|_| Ok(()),
+    );
+    assert!(kept.is_ok());
+    ctx.settings.env_file = Some(env.to_path_buf());
+    crate::test_support::Holds::holding(ctx, env)
+}
+
+#[tokio::test]
+async fn what_an_adapter_answers_repeats_no_value_the_store_holds_and_keeps_what_is_compared() {
+    use lemonfiber_contract::capabilities::download::usenet::Adapter;
+    use lemonfiber_ports::service::UsenetAccounts as _;
+
+    let password = ["0f1e2d3c", "4b5a6978"].concat();
+    let (stack, ctx, _) = keyed("words", Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+    let answer = serde_json::json!([{
+        "name": password,
+        "enabled": true,
+        "quota": null,
+        "downloaded": 0,
+        "daily": [],
+        "expires_on": null,
+        "standing": {
+            "ready": 0,
+            "configured": 8,
+            "serving": false,
+            "trouble": format!("482 AUTHINFO PASS {password} rejected"),
+        },
+    }]);
+    let ctx = keeping("reaching-words", ctx, &password)
+        .with_http(Fake::always(Answer::reply(200, answer.to_string())));
+    let adapter = reached(&ctx, &stack, &speaking(Some(8080))).await;
+    let accounts = match adapter {
+        Ok(adapter) => Adapter(adapter).accounts().await.unwrap_or_default(),
+        Err(why) => unreachable!("{why}"),
+    };
+    let account = accounts.first();
+    assert_eq!(
+        account.map(|one| one.name.as_str()),
+        Some(password.as_str())
+    );
+    let standing = account.and_then(|one| one.standing.as_ref());
+    assert_eq!(
+        standing.and_then(|standing| standing.trouble.as_deref()),
+        Some("482 AUTHINFO PASS <withheld> rejected")
+    );
+}
+
+#[tokio::test]
+async fn a_password_handed_over_is_not_repeated_by_what_is_asked_after_it_though_no_store_holds_it()
+{
+    use lemonfiber_contract::capabilities::download::usenet::Adapter;
+    use lemonfiber_ports::service::{ProviderLogin, UsenetAccounts as _};
+
+    let password = ["9c8b7a69", "58473625"].concat();
+    let (stack, ctx, _) = keyed("handed", Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+    let accounts = serde_json::json!([{
+        "name": "news.example",
+        "enabled": true,
+        "quota": null,
+        "downloaded": 0,
+        "daily": [],
+        "expires_on": null,
+        "standing": {
+            "ready": 0, "configured": 8, "serving": false,
+            "trouble": format!("482 rejected {password}"),
+        },
+    }]);
+    let ctx = ctx.with_http(Fake::by_path(vec![
+        ("/set_provider", Answer::reply(200, "null")),
+        ("/accounts", Answer::reply(200, accounts.to_string())),
+    ]));
+    let login = ProviderLogin {
+        host: "news.example".to_owned(),
+        port: 563,
+        tls: true,
+        username: "someone".to_owned(),
+        password,
+    };
+    let mut trouble = Vec::new();
+    for is_handed in [false, true] {
+        let adapter = match reached(&ctx, &stack, &speaking(Some(8080))).await {
+            Ok(adapter) => Adapter(adapter),
+            Err(why) => unreachable!("{why}"),
+        };
+        if is_handed {
+            assert!(adapter.set_provider(&login, 8).await.is_ok());
+        }
+        trouble.extend(adapter.accounts().await.unwrap_or_default());
+    }
+    let said: Vec<Option<String>> = trouble
+        .into_iter()
+        .map(|account| account.standing.and_then(|standing| standing.trouble))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            Some(format!("482 rejected {}", login.password)),
+            Some("482 rejected <withheld>".to_owned()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_later_run_that_tests_a_connection_hears_no_key_an_earlier_one_handed_on() {
+    use lemonfiber_contract::capabilities::library::curate::Adapter;
+    use lemonfiber_ports::service::Client as _;
+
+    let key = ["1a2b3c4d", "5e6f7081"].concat();
+    let (stack, ctx, _) = keyed("later", Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+    let probed = serde_json::json!([{
+        "id": "1",
+        "reachable": false,
+        "detail": format!("Unable to connect to http://sabnzbd:8080/api?mode=version&apikey={key}"),
+    }]);
+    let ctx = keeping("reaching-later", ctx, &key)
+        .with_http(Fake::always(Answer::reply(200, probed.to_string())));
+    let probes = match reached(&ctx, &stack, &speaking(Some(8080))).await {
+        Ok(adapter) => Adapter(adapter).test_download_clients().await,
+        Err(why) => unreachable!("{why}"),
+    };
+    assert_eq!(
+        probes
+            .ok()
+            .and_then(|probes| probes.into_iter().next()?.detail),
+        Some(
+            "Unable to connect to http://sabnzbd:8080/api?mode=version&apikey=<withheld>"
+                .to_owned()
+        )
+    );
+}

@@ -29,7 +29,8 @@ pub(crate) async fn replace_admin_password(
     if rehearsing {
         return Ok(Replaced::Rehearsed);
     }
-    let replacement = crate::secret::generate(ctx.seams.random.as_ref())
+    let replacement = ctx
+        .minting(crate::secret::generate)
         .ok_or_else(|| Replacing::Unproven(UNMINTED.to_owned()))?;
     let setting = server.setting.as_str();
     if let Err(failure) = record_secret(

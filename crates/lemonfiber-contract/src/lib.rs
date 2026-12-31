@@ -33,12 +33,14 @@ use std::pin::Pin;
 
 use declare::contract;
 pub mod wire;
+mod worded;
 
 pub use adapter::Served;
 pub use client::{Bounds, Contracted};
 pub use lemonfiber_ports::service::Failure;
 pub use offering::{Named, Offered, Offers, Reasoned, Spoken};
 pub use wire::Refusal;
+pub use worded::{held_at, Handed, Unwithheld, Withholding, EACH};
 
 /// The path every operation sits under: `/lemonfiber/<capability>/v<major>/<operation>`.
 #[must_use]
@@ -312,6 +314,7 @@ fn read_as<'c, R: serde::de::DeserializeOwned + Send + 'static>(
                     since: 0,
                     bounds,
                     described: &serde_json::Value::Null,
+                    secret: &[],
                 },
                 &(),
             )

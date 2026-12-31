@@ -14,6 +14,7 @@
 //! The deadline travels on the request and the transport applies it, so a call that was
 //! taken and never answered in full is told apart from one that never connected.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,6 +23,7 @@ use lemonfiber_ports::service::Failure;
 
 use crate::ahead::{ahead, Ahead};
 use crate::wire::{self, Refusal};
+use crate::worded::{issued, secrets, words, Withholding};
 
 /// What an answer of [`wire::RESET`] reads as: applied, in force once the upstream
 /// restarts, which an operation answering anything but
@@ -76,6 +78,8 @@ pub(crate) struct Call<'c> {
     pub(crate) bounds: Bounds,
     /// What describes the request it takes, each field dated.
     pub(crate) described: &'c serde_json::Value,
+    /// Each place its answer holds a secret, as [`crate::Operation::secret`].
+    pub(crate) secret: &'c [&'c str],
 }
 
 /// Who is told when an adapter answers outside its contract, or that its upstream refused
@@ -106,6 +110,7 @@ pub struct Contracted {
     speaks: Vec<String>,
     plugin: Option<String>,
     witness: Arc<dyn Witness>,
+    withholding: Arc<dyn Withholding>,
 }
 
 impl std::fmt::Debug for Contracted {
@@ -118,13 +123,16 @@ impl std::fmt::Debug for Contracted {
 }
 
 impl Contracted {
-    /// The adapter at `base`, named `service`, asked under `key`.
+    /// The adapter at `base`, named `service`, asked under `key`. Whatever may be a secret in what it
+    /// is asked is told to `withholding`, and so is every word it answers before it is read: each
+    /// text a service may have written, and the words of a refusal that are not its own.
     #[must_use]
     pub fn new(
         http: Arc<dyn Http>,
         base: impl Into<String>,
         service: impl Into<String>,
         key: impl Into<String>,
+        withholding: Arc<dyn Withholding>,
     ) -> Self {
         Self {
             http,
@@ -134,6 +142,7 @@ impl Contracted {
             speaks: Vec::new(),
             plugin: None,
             witness: Arc::new(Unwitnessed),
+            withholding,
         }
     }
 
@@ -187,16 +196,21 @@ impl Contracted {
     {
         let both = serde_json::to_value(asked)
             .and_then(|held| serde_json::to_string(asked).map(|written| (held, written)));
+        let carries_a_secret = crate::carrying::carries_a_secret(call.capability, call.operation);
+        if let (true, Ok((asked, _))) = (carries_a_secret, &both) {
+            self.withholding
+                .handed(secrets(call.capability, call.operation, asked));
+        }
         let written = self.reaches(call, both)?;
         let path = crate::path(call.capability, call.major, call.operation);
         let fetched = self
             .exchange(Method::Post, &path, Some(written), call.bounds, true)
             .await?;
-        let carries_a_secret = crate::carrying::carries_a_secret(call.capability, call.operation);
         let answer = self
             .answer(call.operation, &fetched, carries_a_secret)
             .map_err(|failure| self.named(call, failure))?;
-        serde_json::from_str(answer).map_err(|why| {
+        let answer = self.worded(call, answer);
+        serde_json::from_str(&answer).map_err(|why| {
             let unread = if carries_a_secret {
                 format!("at line {} column {}", why.line(), why.column())
             } else {
@@ -207,6 +221,24 @@ impl Contracted {
                 &format!("the answer did not read: {unread}"),
             )
         })
+    }
+
+    /// `answer`, which the adapter gave to `call`, with what its words may not repeat taken out, the
+    /// secrets it holds itself among that.
+    fn worded<'a>(&self, call: &Call<'_>, answer: &'a str) -> Cow<'a, str> {
+        let Ok(mut read) = serde_json::from_str::<serde_json::Value>(answer) else {
+            return Cow::Borrowed(answer);
+        };
+        let issued = issued(call.secret, &read);
+        if !issued.is_empty() {
+            self.withholding.handed(issued);
+        }
+        let words = words(call.capability, call.operation, &mut read);
+        if !words.is_empty() && self.withholding.withhold(words) {
+            Cow::Owned(read.to_string())
+        } else {
+            Cow::Borrowed(answer)
+        }
     }
 
     /// The minor the adapter declares of the contract `call` is of.
@@ -401,11 +433,7 @@ impl Contracted {
                     if refusal.kind == wire::Kind::Unauthorised {
                         self.witness.credential_refused(operation);
                     }
-                    let refusal = if carries_a_secret && !refusal.own_words {
-                        refusal.without_its_words(operation)
-                    } else {
-                        refusal
-                    };
+                    let refusal = self.said(operation, refusal, carries_a_secret);
                     Err(refusal.failure(&self.service))
                 }
                 _ => Err(self.outside(operation, &format!("a refusal at {status} did not read"))),
@@ -415,6 +443,20 @@ impl Contracted {
                 &format!("{status} is not an answer the contract declares"),
             )),
         }
+    }
+
+    /// `refusal` of `operation` as it may be passed on: as it is where every word of it is the
+    /// adapter's own, without its words where the operation `carries_a_secret`, and with what they
+    /// may not repeat taken out otherwise.
+    fn said(&self, operation: &str, mut refusal: Refusal, carries_a_secret: bool) -> Refusal {
+        if refusal.own_words {
+            return refusal;
+        }
+        if carries_a_secret {
+            return refusal.without_its_words(operation);
+        }
+        self.withholding.withhold(vec![&mut refusal.detail]);
+        refusal
     }
 
     /// An answer outside the contract: told to the witness, and refused.

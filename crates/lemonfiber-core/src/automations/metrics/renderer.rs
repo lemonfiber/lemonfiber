@@ -81,7 +81,8 @@ pub(super) async fn provisioned(
             return Ok(Handed::Unchanged);
         }
     }
-    let key = crate::secret::generate(ctx.seams.random.as_ref())
+    let key = ctx
+        .minting(crate::secret::generate)
         .ok_or_else(|| crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned())?;
     let provisioning = Provisioning {
         dashboards: dashboards.to_vec(),

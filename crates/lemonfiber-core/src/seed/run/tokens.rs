@@ -72,8 +72,7 @@ impl Kept {
                 .find(|have| have.at == target.at && have.kind == target.kind)
                 .map(|have| have.key.clone())
                 .filter(|key| self.accepts(route, key));
-            let Some(key) = holding.or_else(|| crate::secret::generate(ctx.seams.random.as_ref()))
-            else {
+            let Some(key) = holding.or_else(|| ctx.minting(crate::secret::generate)) else {
                 refused.push(Wiring::settled(
                     crate::seed::described_target(&target),
                     State::Failed {

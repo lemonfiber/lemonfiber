@@ -303,6 +303,9 @@ fn requests(http: &Arc<Fake>) -> intake::Adapter {
         REQUESTS_AT,
         "seerr",
         "the-requests-key",
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     ))
 }
 

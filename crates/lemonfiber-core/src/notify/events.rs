@@ -61,7 +61,8 @@ fn at(ctx: &Ctx) -> Option<PathBuf> {
 /// Why none could be minted or kept.
 pub(crate) fn minted(ctx: &Ctx, service: &str) -> Result<String, String> {
     let path = at(ctx).ok_or_else(|| "there is nowhere to keep it".to_owned())?;
-    let key = crate::secret::generate(ctx.seams.random.as_ref())
+    let key = ctx
+        .minting(crate::secret::generate)
         .ok_or_else(|| crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned())?;
     crate::settings::kept::changed(&path, &mut |kept: &mut Keyed| {
         kept.keys.insert(service.to_owned(), sha256(&key));

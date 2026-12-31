@@ -39,7 +39,9 @@ pub(super) async fn mint(
         .await
         .map_err(|problem| Box::new(unlinkable(&problem)))?
         .material;
-    let claim = Claim::mint(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(no_secret()))?;
+    let claim = ctx
+        .minting(Claim::mint)
+        .ok_or_else(|| Box::new(no_secret()))?;
     let minted = ctx.stamp();
     let lapses = minted
         .later(u64::try_from(MINUTES_TO_COLLECT).unwrap_or_default() * crate::instant::MINUTE);
@@ -115,7 +117,9 @@ fn collected(
     let Some(record) = found.and_then(|at| kept.keys.get_mut(at)) else {
         return Err(Box::new(claim_not_open()));
     };
-    let secret = Secret::mint(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(no_secret()))?;
+    let secret = ctx
+        .minting(Secret::mint)
+        .ok_or_else(|| Box::new(no_secret()))?;
     journalled(
         ctx,
         record,

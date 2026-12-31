@@ -12,6 +12,8 @@ use crate::wire::{Kind, Refusal};
 
 use super::{Bounds, Call, Contracted, Witness, DEADLINE, LARGEST};
 
+mod worded;
+
 /// Records what it was told.
 #[derive(Default)]
 struct Told(Mutex<Vec<String>>);
@@ -66,10 +68,27 @@ async fn a_credential_the_upstream_refused_is_told_apart_from_the_adapters_own_k
 
 /// An adapter answering `answer`, and what it was told about answers outside the contract.
 fn adapter(answer: Answer) -> (Arc<Fake>, Contracted, Arc<Told>) {
+    withholding(
+        answer,
+        Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    )
+}
+
+/// [`adapter`], its words told to `withheld`.
+fn withholding(
+    answer: Answer,
+    withheld: Arc<dyn crate::Withholding>,
+) -> (Arc<Fake>, Contracted, Arc<Told>) {
     let fake = Fake::always(answer);
     let told = Arc::new(Told::default());
-    let client = Contracted::new(fake.clone(), "http://adapter:8080/", "plex-adapter", "k3y")
-        .witnessed_by(told.clone());
+    let client = Contracted::new(
+        fake.clone(),
+        "http://adapter:8080/",
+        "plex-adapter",
+        "k3y",
+        withheld,
+    )
+    .witnessed_by(told.clone());
     (fake, client, told)
 }
 
@@ -82,6 +101,7 @@ const fn asking<'c>(capability: &'c str, operation: &'c str, bounds: Bounds) -> 
         since: 0,
         bounds,
         described: &Value::Null,
+        secret: &[],
     }
 }
 
@@ -203,7 +223,13 @@ async fn a_refused_key_and_an_absent_adapter_are_told_apart() {
         asked::<u32>(&client).await,
         Err(Failure::Unauthorised { .. })
     ));
-    let client = Contracted::new(Fake::silent(), "http://adapter:8080", "plex-adapter", "k3y");
+    let client = Contracted::new(
+        Fake::silent(),
+        "http://adapter:8080",
+        "plex-adapter",
+        "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    );
     assert!(matches!(
         asked::<u32>(&client).await,
         Err(Failure::Unavailable { .. })
@@ -212,7 +238,13 @@ async fn a_refused_key_and_an_absent_adapter_are_told_apart() {
 
 #[test]
 fn the_key_is_never_in_what_is_debugged() {
-    let client = Contracted::new(Fake::silent(), "http://adapter:8080", "plex-adapter", "k3y");
+    let client = Contracted::new(
+        Fake::silent(),
+        "http://adapter:8080",
+        "plex-adapter",
+        "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    );
     let debugged = format!("{client:?}");
     assert!(!debugged.contains("k3y"));
     assert_eq!(client.service(), "plex-adapter");
@@ -226,6 +258,7 @@ async fn an_unwitnessed_client_still_refuses_an_answer_outside_the_contract() {
         "http://adapter:8080",
         "plex-adapter",
         "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
     );
     assert!(matches!(
         asked::<()>(&client).await,
@@ -261,6 +294,7 @@ async fn an_answer_that_is_not_text_is_refused_and_witnessed() {
         "http://adapter:8080",
         "plex-adapter",
         "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
     )
     .witnessed_by(told.clone());
     assert!(matches!(
@@ -371,7 +405,13 @@ async fn a_call_without_the_key_carries_none_and_answers_its_status() {
     );
     assert_eq!(told.count(), 0);
 
-    let silent = Contracted::new(Fake::silent(), "http://adapter:8080", "plex-adapter", "k3y");
+    let silent = Contracted::new(
+        Fake::silent(),
+        "http://adapter:8080",
+        "plex-adapter",
+        "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    );
     match first {
         Some(operation) => assert!(matches!(
             silent.unkeyed(operation).await,
@@ -385,8 +425,14 @@ async fn a_call_without_the_key_carries_none_and_answers_its_status() {
 async fn an_answer_past_the_deadline_from_an_adapter_that_took_the_call_fails_and_is_not_witnessed()
 {
     let told = Arc::new(Told::default());
-    let client = Contracted::new(Fake::late(), "http://adapter:8080/", "plex-adapter", "k3y")
-        .witnessed_by(told.clone());
+    let client = Contracted::new(
+        Fake::late(),
+        "http://adapter:8080/",
+        "plex-adapter",
+        "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    )
+    .witnessed_by(told.clone());
     let started = tokio::time::Instant::now();
 
     let answered: Result<serde_json::Value, Failure> = asked(&client).await;
@@ -450,6 +496,7 @@ async fn an_operation_declaring_a_longer_deadline_is_awaited_that_long() {
         "http://adapter:8080/",
         "solver-adapter",
         "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
     )
     .witnessed_by(told.clone());
     let solve = crate::capabilities::indexer::proxy::capability();
@@ -665,9 +712,15 @@ async fn whose_locks_may_be_taken_over_is_told_only_a_service_that_knows_it() {
 /// What the claims of a decline service declaring `spoken`, brought by the plugin `decline`,
 /// came to where it answered `answer`.
 async fn claims(spoken: &str, answer: Arc<Fake>) -> Option<Failure> {
-    let client = Contracted::new(answer, "http://adapter:8080/", "decline-service", "k3y")
-        .declaring(&[spoken.to_owned()])
-        .brought_by(Some("decline"));
+    let client = Contracted::new(
+        answer,
+        "http://adapter:8080/",
+        "decline-service",
+        "k3y",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    )
+    .declaring(&[spoken.to_owned()])
+    .brought_by(Some("decline"));
     decline::Adapter(client).claims().await.err()
 }
 
@@ -731,44 +784,4 @@ async fn a_plugin_is_not_behind_where_it_did_not_say_so() {
             "{failure:?}"
         );
     }
-}
-
-async fn handing(answer: Answer) -> (Result<(), Failure>, Arc<Told>) {
-    let (_, client, told) = adapter(answer);
-    let answered = client
-        .call(
-            &asking("download.usenet", "set_provider", Bounds::STANDARD),
-            &"someone",
-        )
-        .await;
-    (answered, told)
-}
-
-#[tokio::test]
-async fn what_an_adapter_says_of_a_secret_it_was_handed_is_left_out_unless_it_is_its_own_words() {
-    for (own_words, is_said) in [(None, false), (Some(false), false), (Some(true), true)] {
-        let mut body = serde_json::json!({ "type": Kind::Refused, "detail": "the-password" });
-        if let (Some(own_words), Some(fields)) = (own_words, body.as_object_mut()) {
-            fields.insert("own_words".to_owned(), own_words.into());
-        }
-        let refusal = Answer::served(500, "application/problem+json", body.to_string());
-        let (answered, _) = handing(refusal.clone()).await;
-        assert!(matches!(answered, Err(Failure::Refused { .. })));
-        assert_eq!(format!("{answered:?}").contains("the-password"), is_said);
-        let (_, client, _) = adapter(refusal);
-        let elsewhere: Result<Value, Failure> = asked(&client).await;
-        assert!(format!("{elsewhere:?}").contains("the-password"));
-    }
-}
-
-#[tokio::test]
-async fn an_answer_that_did_not_read_is_not_quoted_where_a_secret_was_handed_over() {
-    let (answered, told) = handing(Answer::reply(200, "\"the-password\"")).await;
-    assert!(matches!(&answered, Err(Failure::Refused { detail, .. })
-        if detail.contains("line 1") && !detail.contains("the-password")));
-    let told = told.0.lock().map(|told| told.join(" ")).unwrap_or_default();
-    assert!(
-        told.contains("line 1") && !told.contains("the-password"),
-        "{told}"
-    );
 }

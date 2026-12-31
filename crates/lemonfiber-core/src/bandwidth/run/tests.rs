@@ -94,6 +94,9 @@ fn torrent_over(http: std::sync::Arc<Fake>) -> Downloading {
         "http://127.0.0.1:8080",
         TORRENT,
         "the-key",
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     ))))
 }
 
@@ -410,6 +413,9 @@ fn a_client_that_will_not_say() -> super::reaching::Client {
             "http://127.0.0.1:8080",
             USENET,
             "the-key",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
         )))),
     }
 }

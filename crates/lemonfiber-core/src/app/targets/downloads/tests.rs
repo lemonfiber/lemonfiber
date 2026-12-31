@@ -136,7 +136,15 @@ fn an_unreadable_register_leaves_the_stacks_own_services() {
 #[test]
 fn a_usenet_client_declared_first_is_not_taken_for_the_torrent_client() {
     let adapter = |service: &str| {
-        Contracted::new(Fake::silent(), "http://127.0.0.1:8080", service, "the-key")
+        Contracted::new(
+            Fake::silent(),
+            "http://127.0.0.1:8080",
+            service,
+            "the-key",
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
+        )
     };
     let targets = [
         DownloadTarget {
@@ -396,6 +404,9 @@ fn every_client_is_asked_as_the_protocol_it_moves() {
         "http://127.0.0.1:8080",
         FETCHER,
         CONTRACTED_KEY,
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     );
     for moves in [Protocol::Torrent, Protocol::Usenet] {
         let target = DownloadTarget {

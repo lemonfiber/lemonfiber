@@ -328,6 +328,9 @@ async fn the_cores_client_asks_a_served_adapter_over_the_wire() {
             format!("http://{at}"),
             "subtitle-adapter",
             key,
+            std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+                "a test reads what its adapter answers",
+            )),
         ))
     };
     let about = client(KEY).0.about().await;

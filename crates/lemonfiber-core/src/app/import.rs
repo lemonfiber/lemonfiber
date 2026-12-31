@@ -350,6 +350,7 @@ async fn their_key(
     crate::app::targets::read_owned(ctx.seams.filesystem.as_ref(), &path, theirs)
         .await
         .and_then(|text| crate::credential::written::at(from.format, &from.key, &text))
+        .inspect(|key| ctx.withheld.learned(key))
         .ok_or_else(|| "their copy has written no key lemonfiber could read".to_owned())
 }
 

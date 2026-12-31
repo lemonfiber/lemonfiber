@@ -71,7 +71,8 @@ pub(crate) async fn lent(ctx: &Ctx, borrowing: &Borrowing<'_>) -> Result<Lent, S
         }),
         ctx.seams.random.as_ref(),
     )?;
-    let key = crate::secret::generate(ctx.seams.random.as_ref())
+    let key = ctx
+        .minting(crate::secret::generate)
         .ok_or_else(|| crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned())?;
     held.hold(KEY_FILE, &key)?;
     super::recording::mountable(adapter, &held)?;
@@ -120,9 +121,15 @@ async fn ready(
                 adapter.called()
             )
         })?;
-    let asked = Contracted::new(ctx.seams.http.clone(), base, &adapter.service, key)
-        .declaring(&adapter.speaks)
-        .brought_by(Some(plugin));
+    let asked = Contracted::new(
+        ctx.seams.http.clone(),
+        base,
+        &adapter.service,
+        key,
+        std::sync::Arc::new(super::withholding::Stored::of(ctx)),
+    )
+    .declaring(&adapter.speaks)
+    .brought_by(Some(plugin));
     super::recording::answering(ctx.seams.serving.as_ref(), &asked, served, ctx.patience).await?;
     Ok(asked)
 }

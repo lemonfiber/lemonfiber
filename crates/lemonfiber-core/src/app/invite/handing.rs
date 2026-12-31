@@ -73,18 +73,23 @@ impl Drawn {
 ///
 /// Where this machine supplies no randomness.
 pub(super) fn drawn(ctx: &Ctx, with_code: bool) -> Result<Drawn, Box<Problem>> {
-    let random = ctx.seams.random.as_ref();
-    let password = if with_code {
-        random.bytes(CODE_BYTES).and_then(|bytes| lettered(&bytes))
-    } else {
+    let password = ctx.minting(|random| {
+        if with_code {
+            random.bytes(CODE_BYTES).and_then(|bytes| lettered(&bytes))
+        } else {
+            random
+                .bytes(PASSWORD_BYTES)
+                .map(|bytes| crate::secret::render(&bytes))
+        }
+    });
+    let secret = ctx.minting(|random| {
         random
-            .bytes(PASSWORD_BYTES)
+            .bytes(SECRET_BYTES)
             .map(|bytes| crate::secret::render(&bytes))
-    };
-    let secret = random
-        .bytes(SECRET_BYTES)
-        .map(|bytes| crate::secret::render(&bytes));
-    let nonce = random
+    });
+    let nonce = ctx
+        .seams
+        .random
         .bytes(NONCE_BYTES)
         .and_then(|bytes| bytes.try_into().ok());
     match (secret, password, nonce) {

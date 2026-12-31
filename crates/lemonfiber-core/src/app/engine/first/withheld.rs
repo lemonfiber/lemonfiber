@@ -29,10 +29,18 @@ pub(crate) fn wirings(ctx: &Ctx, wirings: Vec<Wiring>) -> Vec<Wiring> {
 /// What each withheld value is written as.
 const WITHHELD: &str = "<withheld>";
 
+/// Every value the store holds, as [`stored`] reads them, and every secret this run met; nothing
+/// where the store cannot be read.
+pub(crate) fn held(ctx: &Ctx) -> Option<Vec<String>> {
+    let mut held = stored(ctx)?;
+    held.extend(ctx.withheld.certain());
+    Some(longest_first(held))
+}
+
 /// Every value the secret store holds that is a secret and long enough to stand for nothing
 /// else, the longest first, so none is left in part where a shorter one is found inside it;
 /// nothing where the store cannot be read.
-pub(crate) fn held(ctx: &Ctx) -> Option<Vec<String>> {
+pub(crate) fn stored(ctx: &Ctx) -> Option<Vec<String>> {
     crate::settings::Stores::read(ctx).ok().map(|stores| {
         let usernames = usernames(ctx);
         let secret = |name: &str, value: &str| {

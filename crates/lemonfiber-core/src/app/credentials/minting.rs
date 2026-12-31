@@ -171,7 +171,7 @@ async fn replaced(
         return refused("there is no stack directory to find the service's settings in".into());
     };
     let Some(value) =
-        crate::plugin::seeding::shapes(&kept).minted(ctx.seams.random.as_ref(), secret)
+        ctx.minting(|random| crate::plugin::seeding::shapes(&kept).minted(random, secret))
     else {
         return refused(crate::plugin::seeding::UNMINTED.into());
     };

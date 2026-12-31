@@ -80,6 +80,99 @@ pub const HARMLESS: &[&str] = &[
     "window",
 ];
 
+/// Each field beside [`HARMLESS`] an operation is asked with that holds no secret: a number, one of
+/// a few words, or the name of a profile or a route.
+pub const PLAIN: &[&str] = &[
+    "base", "kind", "port", "profile", "protocol", "sort", "which",
+];
+
+/// Each parameter of a query that presents nothing secret, in lower case.
+const PLAIN_PARAMETERS: &[&str] = &[
+    "cmd",
+    "date",
+    "dir",
+    "downloadid",
+    "episodeid",
+    "eventtype",
+    "fields",
+    "filter",
+    "group",
+    "id",
+    "ids",
+    "includeitemtypes",
+    "indexerid",
+    "item_type",
+    "itemid",
+    "keyword",
+    "kind",
+    "language",
+    "length",
+    "limit",
+    "mode",
+    "movieid",
+    "name",
+    "offset",
+    "order",
+    "output",
+    "page",
+    "page_size",
+    "pagesize",
+    "path",
+    "per_page",
+    "period",
+    "q",
+    "query",
+    "savepath",
+    "search",
+    "section",
+    "seriesid",
+    "size",
+    "skip",
+    "sort",
+    "sort_by",
+    "sort_dir",
+    "sortby",
+    "sortdirection",
+    "sortkey",
+    "sortorder",
+    "space",
+    "start",
+    "startdate",
+    "startindex",
+    "state",
+    "status",
+    "take",
+    "term",
+    "title",
+    "tmdbid",
+    "tvdbid",
+    "type",
+    "userid",
+    "username",
+    "x-plex-container-size",
+    "x-plex-container-start",
+    "x-plex-platform",
+];
+
+/// Each value of a parameter that presents nothing, whatever its name.
+const PLAIN_VALUES: &[&str] = &["true", "false"];
+
+/// The parameter that names what is asked of an indexer, and holds a token elsewhere.
+const FUNCTION: &str = "t";
+
+/// Each value of [`FUNCTION`] an indexer is asked with.
+const FUNCTIONS: &[&str] = &[
+    "book", "caps", "get", "movie", "music", "search", "tvsearch",
+];
+
+/// Whether the parameter `name` of a query, or the `value` it has, says that it holds no secret.
+#[must_use]
+pub fn presents_nothing(name: &str, value: &str) -> bool {
+    PLAIN_PARAMETERS.contains(&name.to_ascii_lowercase().as_str())
+        || PLAIN_VALUES.contains(&value)
+        || (name == FUNCTION && FUNCTIONS.contains(&value))
+}
+
 /// Each operation no secret crosses in, by its capability: every text it is asked with or answers
 /// was judged to hold none.
 pub const CLEARED: &[(&str, &str)] = &[
@@ -244,4 +337,4 @@ pub fn carries_a_secret(capability: &str, operation: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

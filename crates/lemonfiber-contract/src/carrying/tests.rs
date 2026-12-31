@@ -2,12 +2,12 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::{carries_a_secret, CLEARED, HARMLESS};
+use super::{carries_a_secret, presents_nothing, CLEARED, HARMLESS};
 use crate::Operation;
 
 /// Each field that takes text and holds no secret in the operations named, which it may in another:
 /// its name, what it holds, and those operations.
-const HARMLESS_IN: &[(&str, &str, &[&str])] = &[
+pub(crate) const HARMLESS_IN: &[(&str, &str, &[&str])] = &[
     (
         "answer",
         "whether an outside service was asked, or why not",
@@ -188,7 +188,7 @@ const HARMLESS_ANSWERED: &[&str] = &[
 
 /// Each field of an answer that holds no secret where it is and may elsewhere: its name, what it
 /// holds, and the operations it does in.
-const NO_SECRET: &[(&str, &str, &[&str])] = &[
+pub(crate) const NO_SECRET: &[(&str, &str, &[&str])] = &[
     ("accounts", "an id of each", &["invite.decline held"]),
     (
         "adapter",
@@ -423,7 +423,7 @@ fn takes_text(schema: &Value, root: &Value, within: &mut Vec<String>) -> bool {
 
 /// Each field of `schema`, a part of `root`, that may hold text, and whether anything in it is
 /// marked as a secret.
-fn fields(schema: &Value, root: &Value, found: &mut BTreeSet<String>) -> bool {
+pub(crate) fn fields(schema: &Value, root: &Value, found: &mut BTreeSet<String>) -> bool {
     match schema {
         Value::Object(held) => {
             if let Some(Value::Object(properties)) = held.get("properties") {
@@ -476,7 +476,7 @@ fn is_harmless_in(field: &str, capability: &str, operation: &str) -> bool {
         .any(|(named, _, operations)| *named == field && operations.contains(&asked.as_str()))
 }
 
-fn operations() -> Vec<Operation> {
+pub(crate) fn operations() -> Vec<Operation> {
     crate::capabilities::all()
         .into_iter()
         .flat_map(|capability| capability.operations)
@@ -586,4 +586,12 @@ fn each_one_cleared_is_an_operation_a_contract_declares_and_is_named_once() {
     let named: BTreeSet<(&str, &str)> = CLEARED.iter().copied().collect();
     assert_eq!(named.len(), CLEARED.len());
     assert_eq!(named.difference(&declared).next(), None);
+}
+
+#[test]
+fn a_parameter_that_holds_a_token_elsewhere_is_harmless_by_its_value_alone() {
+    assert!(presents_nothing("t", "search") && presents_nothing("t", "caps"));
+    assert!(!presents_nothing("t", "26719a1196d2a940705a59634eb18eab"));
+    assert!(!presents_nothing("apikey", "search"));
+    assert!(presents_nothing("Limit", "50") && presents_nothing("any", "true"));
 }

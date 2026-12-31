@@ -631,6 +631,9 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
         "http://127.0.0.1:8080".to_owned(),
         "komga".to_owned(),
         "the-key".to_owned(),
+        std::sync::Arc::new(lemonfiber_contract::Unwithheld(
+            "a test reads what its adapter answers",
+        )),
     );
     let stack = std::path::PathBuf::from("/srv/stack");
     for (runner, said) in [

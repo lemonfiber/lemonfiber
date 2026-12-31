@@ -170,7 +170,7 @@ pub(super) async fn rotate(
     if ctx.dry_run {
         return would_rotate(held, ROTATING);
     }
-    let Some(token) = crate::secret::generate(ctx.seams.random.as_ref()) else {
+    let Some(token) = ctx.minting(crate::secret::generate) else {
         return unproven(held, crate::secret::NO_RANDOMNESS_FOR_TOKEN);
     };
     let Some(requests) = crate::app::targets::requests_as_owner(ctx, filler).await else {

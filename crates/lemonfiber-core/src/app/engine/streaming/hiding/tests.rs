@@ -150,3 +150,16 @@ async fn a_store_lost_while_nothing_is_written_is_said_before_the_next_line() {
 
     assert_eq!(seen, 0);
 }
+
+#[test]
+fn a_secret_the_run_meets_while_the_lines_are_read_is_hidden_from_the_next() {
+    let ctx = crate::test_support::a_context().build();
+    let key = ["7f6e5d4c", "3b2a1908"].concat();
+    let line = format!("GET /api?key={key}");
+    let mut hiding = super::Hiding::new();
+    assert!(hiding.renewed(&ctx).is_none());
+    assert_eq!(hiding.shown(&line), line);
+    ctx.withheld.learned(&key);
+    assert!(hiding.renewed(&ctx).is_none());
+    assert_eq!(hiding.shown(&line), "GET /api?key=<withheld>");
+}

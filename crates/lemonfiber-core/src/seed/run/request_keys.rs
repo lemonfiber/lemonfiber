@@ -42,7 +42,7 @@ impl Keys {
             )
         })?;
         let at = within.join(REQUEST_KEY_FILE);
-        let held = match ctx.seams.confined.read(&at, &within) {
+        let held: Vec<String> = match ctx.seams.confined.read(&at, &within) {
             Beneath::Read(written) => written
                 .lines()
                 .map(str::trim)
@@ -58,6 +58,7 @@ impl Keys {
                 ))
             }
         };
+        held.iter().for_each(|key| ctx.withheld.learned(key));
         Ok(Self { at, within, held })
     }
 
@@ -127,7 +128,7 @@ impl Keys {
 
 /// A key minted for the gate.
 fn minted(ctx: &Ctx) -> Result<String, String> {
-    crate::secret::generate(ctx.seams.random.as_ref())
+    ctx.minting(crate::secret::generate)
         .ok_or_else(|| crate::secret::NO_RANDOMNESS_FOR_TOKEN.to_owned())
 }
 

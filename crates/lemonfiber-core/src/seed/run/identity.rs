@@ -78,6 +78,7 @@ pub(super) async fn seed_media_server_admin(
     let replacing = pending(&server.setting);
     let minted = recorded_secret(ctx, &replacing);
     let keep = |password: &str| {
+        ctx.withheld.learned(password);
         record_secret(ctx, &replacing, password, crate::seed::OPERATION)
             .map_err(|failure| failure.to_string())
     };

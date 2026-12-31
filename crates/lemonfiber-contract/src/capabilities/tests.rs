@@ -152,6 +152,7 @@ const fn asking<'c>(
         since: 0,
         bounds,
         described: &serde_json::Value::Null,
+        secret: &[],
     }
 }
 
@@ -161,7 +162,14 @@ fn contracted(served: Arc<Fake>) -> Contracted {
         .iter()
         .map(|one| format!("{}@{}.{}", one.name, one.major, one.highest_minor()))
         .collect();
-    Contracted::new(served, "http://adapter", SERVICE, "k").declaring(&speaks)
+    Contracted::new(
+        served,
+        "http://adapter",
+        SERVICE,
+        "k",
+        std::sync::Arc::new(crate::Unwithheld("a test reads what its adapter answers")),
+    )
+    .declaring(&speaks)
 }
 
 #[tokio::test]
