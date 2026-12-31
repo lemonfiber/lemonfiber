@@ -59,4 +59,27 @@ codes! {
             at the media server.",
         household: fault,
     }
+    /// Raised where the media server never locks an account, however often its password is
+    /// guessed at.
+    NEVER_LOCKED = "LOCKOUT-6" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The media server never locks this account after wrong passwords, so whoever can \
+            reach it can guess at the password without end.",
+        remedy: "Run lemonfiber doctor --fix to have it locked after five wrong passwords, or set \
+            a number at the media server.",
+        household: fault,
+    }
+    /// Raised where this version of the media server locks no account, whatever it is told.
+    LOCKS_NOBODY = "LOCKOUT-7" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "This version of the media server keeps a number of wrong passwords for each \
+            account and never locks one by it, so whoever can reach it can guess without end.",
+        remedy: "Update the media server to its newest version, and give everybody a long \
+            password until then.",
+        household: fault,
+    }
 }

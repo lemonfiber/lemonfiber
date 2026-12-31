@@ -41,6 +41,10 @@ pub(crate) const SECONDS_TO_CLAIM: u64 = HOURS_TO_CLAIM.unsigned_abs() * 60 * 60
 /// reset is written down first and replaces the password after.
 const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
+/// How long after an invitation is over the decline service may take to put back how many wrong
+/// passwords its account allows, in seconds.
+pub(crate) const SECONDS_TO_PUT_BACK: u64 = 2 * 60;
+
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 
 /// The shape of [`Offers`] this build reads and writes. A record in another shape is refused
@@ -137,6 +141,15 @@ impl Offers {
             && !self.out.contains_key(&account.id)
             && account.last_seen.is_none()
             && account.last_signed_in.is_none()
+    }
+
+    /// Whether `account` has the name of one an invitation is making `now`, or was until so
+    /// recently that its offer may not be on record yet.
+    #[must_use]
+    pub(crate) fn being_made(&self, account: &Member, now: Instant) -> bool {
+        self.making
+            .get(&account.name.to_lowercase())
+            .is_some_and(|began| now < began.later(SECONDS_TO_SETTLE))
     }
 
     /// Whether offering an account to the one there as `already`, or to a new one, has the service

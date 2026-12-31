@@ -44,6 +44,7 @@ pub(crate) mod listening;
 pub(crate) mod locked_out;
 pub mod moving;
 pub mod narrowing;
+pub(crate) mod never_locked;
 pub(crate) mod open_accounts;
 pub(crate) mod outside_contract;
 pub mod overlay;

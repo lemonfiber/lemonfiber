@@ -25,6 +25,7 @@ mod standing;
 
 pub(crate) use claims::entry as way_in;
 pub(crate) use holding::once_linked;
+pub(crate) use locks::here as locks_here;
 
 use std::collections::BTreeMap;
 
