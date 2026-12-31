@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::digest::sha256;
 use lemonfiber_ports::service::{
     ActedOn, Admitted, Claiming, Claims, Declined, Declining, Failure, GateEntry, GateRecord,
-    Gated, Gating, Invitations, KeyHeld, Lapsed, LockedOuts,
+    Gated, Gating, HeldBack, Invitations, KeyHeld, Lapsed, LockedOuts,
 };
 
 /// What the request gate's refusals name it as.
@@ -77,6 +77,8 @@ pub struct Gate {
     fixed: Option<Vec<Admitted>>,
     /// Its record of refusals and forwarded removals, the oldest it still keeps first.
     record: Vec<GateEntry>,
+    /// The routes it holds back.
+    held_back: Vec<HeldBack>,
     /// The operations it refuses.
     refused: BTreeSet<&'static str>,
     /// Whether the next key it takes is taken and never answered.
@@ -106,6 +108,13 @@ impl Gate {
     #[must_use]
     pub fn recording(mut self, record: Vec<GateEntry>) -> Self {
         self.record = record;
+        self
+    }
+
+    /// The same gate, holding back `held`.
+    #[must_use]
+    pub fn holding_back(mut self, held: Vec<HeldBack>) -> Self {
+        self.held_back = held;
         self
     }
 
@@ -196,6 +205,11 @@ impl Gating for Gate {
             .first()
             .map_or(0, |first| first.seq.saturating_sub(after + 1));
         Ok(GateRecord { entries, lost })
+    }
+
+    async fn held_back(&self) -> Result<Vec<HeldBack>, Failure> {
+        refusal(GATE, &self.refused, "held_back")?;
+        Ok(self.held_back.clone())
     }
 }
 

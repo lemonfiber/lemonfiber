@@ -121,8 +121,8 @@ pub use fulfilling::{
 };
 pub use furnishing::{FiledAt, Furnished, Furnishing};
 pub use gating::{
-    Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, PlexLink, PlexMember, Target,
-    PLEX_PORT,
+    Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, HeldBack, PlexLink, PlexMember,
+    Target, LONGEST_VERSION, PLEX_PORT,
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{

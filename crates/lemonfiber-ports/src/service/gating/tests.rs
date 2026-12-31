@@ -1,4 +1,4 @@
-use super::{Admitted, Gated, Target};
+use super::{Admitted, Gated, HeldBack, Target, LONGEST_VERSION};
 
 #[test]
 fn a_route_is_answered_with_its_credential_by_its_sha_256_and_never_its_value() {
@@ -60,4 +60,20 @@ fn a_route_written_for_a_reader_withholds_its_credential() {
     let written = format!("{gated:?}");
     assert!(!written.contains("the-media-servers-key"), "{written}");
     assert!(written.contains("http://media:80"), "{written}");
+}
+
+#[test]
+fn a_version_is_held_without_control_characters_and_cut_where_it_is_long() {
+    let since = crate::Instant::from_seconds(1_799_000_000);
+    let held = |said: &str| HeldBack::of("jellyfin", said, since);
+
+    let plain = held("12.0.1\u{1b}[2J\n");
+    assert_eq!((plain.version.as_str(), plain.cut), ("12.0.1[2J", false));
+
+    let most = "\u{e9}".repeat(LONGEST_VERSION);
+    let longest = held(&format!("{most}\n"));
+    assert_eq!((&longest.version, longest.cut), (&most, false));
+
+    let longer = held(&format!("{most}1"));
+    assert_eq!((&longer.version, longer.cut), (&most, true));
 }

@@ -15,10 +15,10 @@ use std::collections::BTreeSet;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     Address, Addressing, Admitted, Approving, Arrivals, Asked, Asking, Credential, Detail,
-    Endpoint, FulfilmentTarget, GateRecord, Gated, Gating, Headroom, Holding, HouseholdRequest,
-    IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol, QualityProfile, Quota,
-    RegisteredTarget, Requesting, Requests, RouteOut, RoutingOut, Searching, Target, TargetFiling,
-    Telling, Wish,
+    Endpoint, FulfilmentTarget, GateRecord, Gated, Gating, Headroom, HeldBack, Holding,
+    HouseholdRequest, IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol,
+    QualityProfile, Quota, RegisteredTarget, Requesting, Requests, RouteOut, RoutingOut, Searching,
+    Target, TargetFiling, Telling, Wish,
 };
 
 use super::{
@@ -433,6 +433,9 @@ crate::contract! {
             };
             /// Every refusal and forwarded removal recorded after one entry.
             fn record(value after: u64) -> GateRecord where asks = Asked { after: 0 };
+            /// Every route nothing is forwarded on now because its media server runs a version
+            /// the route does not support.
+            fn held_back() -> Vec<HeldBack> where since = 1, asks = Asked {};
         }
     }
 }
