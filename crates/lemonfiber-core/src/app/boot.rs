@@ -443,5 +443,63 @@ fn found(findings: &[crate::doctor::Finding]) -> BootTunnel {
     }
 }
 
+/// A report for a run that started nothing, and the reason it did not.
+pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
+    LifecycleReport {
+        action: BOOT.to_owned(),
+        plan: Plan {
+            forms: Vec::new(),
+            profiles: BTreeSet::new(),
+            services: Vec::new(),
+            dropped: Vec::new(),
+            filtered: Vec::new(),
+            footprint: crate::stack::closure::Footprint::default(),
+            running: crate::stack::closure::Running::Unasked,
+            vanished: Vec::new(),
+            installing: Vec::new(),
+            restarts: Vec::new(),
+            offer: None,
+        },
+        command: Vec::new(),
+        rehearsed: false,
+        status: None,
+        compose_said: None,
+        services: Vec::new(),
+        condition: None,
+        stack_edits: Vec::new(),
+        port_conflicts: Vec::new(),
+        forwarding: None,
+        forwarded: None,
+        secured: None,
+        watched: None,
+        switched: None,
+        held: Some(reason.to_owned()),
+        offer: None,
+        unvetted: None,
+        moves: Vec::new(),
+        guards: Vec::new(),
+        installing: Vec::new(),
+        restarts: Vec::new(),
+        swept: Vec::new(),
+        networks_created: Vec::new(),
+        networks_recreated: Vec::new(),
+        created_again: Vec::new(),
+        passing: None,
+        unwatched: None,
+        left_over: Vec::new(),
+        still_going: Vec::new(),
+        unsettled: Vec::new(),
+        fencing: None,
+        unfenced: Vec::new(),
+        narrowed: None,
+        outside_fence: Vec::new(),
+        unegressed: Vec::new(),
+        waiting: Vec::new(),
+        rendering: None,
+        unrendered: Vec::new(),
+        first: crate::model::FirstStart::default(),
+    }
+}
+
 #[cfg(test)]
 mod tests;

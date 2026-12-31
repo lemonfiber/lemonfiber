@@ -122,7 +122,7 @@ impl<'a> Over<'a> {
     }
 
     /// Those of `services`, for `by`.
-    pub(super) const fn services(
+    pub(in crate::app) const fn services(
         ctx: &'a Ctx,
         root: &'a Path,
         services: Option<Vec<String>>,
