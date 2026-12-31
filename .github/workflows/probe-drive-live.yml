@@ -1,0 +1,140 @@
+name: probe-drive-live
+on:
+  push:
+    branches: [probe/drive-live]
+permissions:
+  contents: read
+concurrency:
+  group: probe-drive-live
+  cancel-in-progress: true
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The binary, and the one before the cures
+        run: |
+          mkdir -p "$HOME/bin"
+          RUSTFLAGS=--cap-lints=warn cargo build -p lemonfiber --locked
+          cp target/debug/lemonfiber "$HOME/bin/cured"
+          git checkout -q b74bd70791c6bce0c8e1ae71c813cf4ffe866bc4 -- crates
+          RUSTFLAGS=--cap-lints=warn cargo build -p lemonfiber --locked
+          cp target/debug/lemonfiber "$HOME/bin/uncured"
+          git checkout -q HEAD -- crates
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: A drive taken away while something starts
+        run: |
+          cat > "$RUNNER_TEMP/live.sh" <<'SH'
+          set +e -uo pipefail
+          drive=/media/drive; library=$drive/library
+          config=$HOME/.config/lemonfiber
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          fell=0
+          fails() { echo "FELL: $*"; fell=1; }
+          there() { mountpoint -q $drive || sudo mount "$RUNNER_TEMP/drive.img" $drive; }
+          # Takes the drive away, leaving its folder, at the first event of the kind named.
+          away_at() {
+            ( timeout 600 docker events --filter type=container --filter "event=$1" --format '{{.Actor.Attributes.name}} {{.Action}}' | head -1 > "$RUNNER_TEMP/event"
+              sudo umount -l $drive; echo "$(date +%T) the drive went at $(cat "$RUNNER_TEMP/event")" ) &
+            taking=$!
+            sleep 2
+          }
+          over() { docker ps -q | xargs -r docker inspect --format '{{.Name}} {{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' | awk 'NF == 2'; }
+          # What was written to the folder beneath the drive, looked at with the drive away.
+          beneath() { sudo umount -l $drive 2>/dev/null; sudo find $drive -mindepth 1 ! -type d; }
+          sees() { docker exec "$1" sh -c 'touch /data/.seen' && [ -e $library/.seen ]; sudo rm -f $library/.seen; }
+
+          sudo loginctl enable-linger "$USER"
+          for _ in $(seq 30); do systemctl --user is-system-running && break; sleep 1; done
+          truncate -s 2G "$RUNNER_TEMP/drive.img" && mkfs.ext4 -q "$RUNNER_TEMP/drive.img"
+          sudo mkdir -p $drive && there && sudo mkdir -p $library && sudo chown -R "$(id -u):$(id -g)" $library
+
+          echo "== set up"
+          timeout 1500 "$HOME/bin/cured" setup --yes --protocols none --library docker --data-location $library \
+            --household false --notifications problems --autostart true --watch false < /dev/null > "$RUNNER_TEMP/setup" 2>&1
+          echo "exit $?"; tail -30 "$RUNNER_TEMP/setup"
+          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
+          over
+          [ -n "$(over)" ] || fails "nothing runs over the drive after setup"
+
+          for one in uncured cured; do
+            echo "== $one: the drive goes while up starts the stack"
+            there; "$HOME/bin/$one" down > /dev/null 2>&1
+            away_at start
+            timeout 900 "$HOME/bin/$one" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; ended=$?
+            wait $taking; sleep 5
+            echo "exit $ended"; tail -25 "$RUNNER_TEMP/said"; echo "-- still over the folder:"; over
+            echo "-- written beneath:"; beneath
+            if [ $one = cured ]; then
+              [ $ended != 0 ] || fails "the start said it went well"
+              grep -q "went away while services were starting" "$RUNNER_TEMP/said" || fails "the loss is not said"
+              [ -z "$(over)" ] || fails "something still runs over the folder"
+              [ -z "$(beneath)" ] || fails "something was written beneath"
+              timeout 300 "$HOME/bin/$one" up tv < /dev/null > "$RUNNER_TEMP/again" 2>&1 && fails "it started over the folder that is left"
+              tail -5 "$RUNNER_TEMP/again"
+            else
+              [ -n "$(over)" ] || echo "NOTE: the uncured one left nothing running over the folder"
+            fi
+            docker ps -q | xargs -r docker stop > /dev/null
+          done
+
+          echo "== the drive is back, and the stack starts over it"
+          there; timeout 900 "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"; tail -5 "$RUNNER_TEMP/said"
+          sonarr=$(docker ps --format '{{.Names}}' | grep sonarr | grep -v adapter | head -1)
+          sees "$sonarr" || fails "$sonarr does not see the drive"
+
+          echo "== the drive goes while an update is under way"
+          pinned=$(docker inspect --format '{{.Config.Image}}' "$sonarr"); echo "$pinned"
+          printf 'services:\n  sonarr:\n    image: lscr.io/linuxserver/sonarr:4.0.14\n' > "$config/overlay.yml"
+          timeout 900 "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"
+          docker inspect --format '{{.Config.Image}}' "$sonarr"
+          rm "$config/overlay.yml"
+          for one in uncured cured; do
+            there; docker ps -aq --filter status=exited | xargs -r docker start > /dev/null; sleep 5
+            timeout 300 "$HOME/bin/$one" update stack --service sonarr --dry-run < /dev/null | tail -15
+            away_at die
+            timeout 1200 "$HOME/bin/$one" update stack --service sonarr --confirm --interrupt < /dev/null > "$RUNNER_TEMP/said" 2>&1; ended=$?
+            kill $taking 2>/dev/null; wait $taking; sleep 5
+            echo "== $one: exit $ended"; tail -30 "$RUNNER_TEMP/said"; echo "-- still over the folder:"; over
+            echo "-- written beneath:"; beneath
+            if [ $one = cured ]; then
+              [ -s "$RUNNER_TEMP/event" ] || fails "the update stopped nothing"
+              [ -z "$(over)" ] || fails "the update left something running over the folder"
+              [ -z "$(beneath)" ] || fails "something was written beneath"
+              grep -q "$drive" "$RUNNER_TEMP/said" || fails "the update does not say why"
+            fi
+            docker ps -q | xargs -r docker stop > /dev/null
+          done
+
+          echo "== the drive goes while the start at boot runs, and is back for its next try"
+          there; "$HOME/bin/cured" up tv < /dev/null > /dev/null 2>&1; docker ps -q | xargs -r docker stop > /dev/null
+          rm -f "$config/boot.json"
+          sed -i "s#^ExecStart=\S*#ExecStart=$HOME/bin/cured#" "$HOME"/.config/systemd/user/lemonfiber-boot.service; systemctl --user daemon-reload
+          away_at start
+          systemctl --user start --no-block lemonfiber-boot.service
+          wait $taking
+          for _ in $(seq 60); do sleep 2; [ -z "$(over)" ] && break; done
+          echo "-- still over the folder:"; over
+          [ -z "$(over)" ] || fails "the boot left something running over the folder"
+          [ -z "$(beneath)" ] || fails "something was written beneath"
+          there
+          for _ in $(seq 120); do
+            state=$(systemctl --user show lemonfiber-boot.service -p ActiveState --value)
+            [ "$state" = inactive ] || [ "$state" = failed ] && break; sleep 5
+          done
+          echo "the job is $state"; find "$HOME/.local" -name 'boot*.log' -exec tail -40 {} +
+          sees "$sonarr" || fails "$sonarr does not see the drive after the boot"
+          cat "$config/boot.json"
+          [ -z "$(beneath)" ] || fails "something was written beneath at the end"
+          exit $fell
+          SH
+          bash "$RUNNER_TEMP/live.sh"
+      - if: failure()
+        run: docker ps -a; docker logs "$(docker ps -aq | head -1)" 2>&1 | tail -20
