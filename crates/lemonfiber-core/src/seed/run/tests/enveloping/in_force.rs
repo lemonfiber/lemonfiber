@@ -245,7 +245,9 @@ async fn a_guard_a_removal_puts_in_force_is_handed_what_it_enforces() {
         &[media::answered(&enforcing)],
         crate::test_support::doorless(),
     );
-    unchosen(&ctx);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let served = format!("media.serve={}", media::ADAPTER);
+    assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &served).is_ok());
     assert_eq!(crate::seed::run::guard_in_force(&ctx), None);
 
     let mut consent = crate::app::plugins::Consent::default();
@@ -420,6 +422,8 @@ async fn a_media_server_coming_up_after_a_restore_is_given_time_to_list_its_keys
             unreachable!("the household signs in somewhere");
         };
         crate::test_support::recorded_as(&env, &server.setting, "held");
+        let guarding = format!("stream.guard={GUARD}");
+        assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &guarding).is_ok());
         restored(&ctx);
 
         let left = crate::seed::run::guarded_after_a_restore(&ctx).await;

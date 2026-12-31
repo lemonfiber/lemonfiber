@@ -16,14 +16,17 @@ const APART: &str = "identity.source=media-adapter,media.serve=jellyfin-adapter"
 const MOVED: &str = "identity.source=media-adapter,media.serve=media-adapter";
 
 /// Two media servers and a guard among `chosen`, the decline service linked to Jellyfin by
-/// name where `linked`, written at `project`.
+/// name where `linked`, written at `project`: the other server serves what Jellyfin does, and so
+/// takes its place, only where it was chosen for both.
 fn between(project: &std::path::Path, chosen: &str, linked: bool) -> Fillers {
+    let other = if chosen == MOVED {
+        crate::test_support::a_media_server_of(&["movies", "tv"])
+    } else {
+        crate::test_support::a_contracted_media_server(None)
+    };
     let installed: Vec<crate::plugin::Installed> = media::moved()
         .into_iter()
-        .chain([
-            crate::test_support::a_media_server_of(&["movies", "tv"]),
-            crate::test_support::a_stream_guard(1),
-        ])
+        .chain([other, crate::test_support::a_stream_guard(1)])
         .collect();
     let link = Link {
         by: crate::app::invite::declining::SERVICE.to_owned(),

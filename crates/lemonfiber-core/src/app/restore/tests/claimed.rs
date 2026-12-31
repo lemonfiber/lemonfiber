@@ -142,6 +142,12 @@ async fn a_restore_of_one_service_is_judged_by_what_runs_and_refused_as_unread_w
     let stacked = Arc::new(FakeArchive::of_service(SERVICE));
     let unregistered_ctx = recorded("restore-claimed-named-unregistered", &stacked);
     unregistered(&unregistered_ctx);
+    let kept = crate::app::plugins::kept_at(&unregistered_ctx).unwrap_or_default();
+    let beside = kept.parent().unwrap_or(&kept);
+    let unregistered_ctx = unregistered_ctx.with_archives(crate::archive::Archiving {
+        paths: crate::config::paths::Paths::at(beside, beside),
+        vault: Arc::clone(&stacked) as Arc<dyn crate::archive::Vault>,
+    });
     let plugged = Arc::new(FakeArchive::of_service(PLUGGED));
     let unplugged_ctx = recorded("restore-claimed-named-unplugged", &plugged);
     unregistered(&unplugged_ctx);
