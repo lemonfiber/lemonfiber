@@ -217,6 +217,12 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
     }
 }
 
+/// The digest of each service's entry in the project as written, by service.
+pub(crate) fn digests(ctx: &Ctx) -> BTreeMap<String, String> {
+    let wanted = read(ctx).into_iter();
+    wanted.map(|(service, one)| (service, one.digest)).collect()
+}
+
 /// Whether `service` runs in a container lemonfiber labelled as created from another entry
 /// than the one the project as written gives it.
 pub(crate) async fn outdated(ctx: &Ctx, service: &str) -> bool {

@@ -97,6 +97,14 @@ impl Resolved {
         }
     }
 
+    /// The same, with this machine calling itself `named`.
+    pub(crate) fn called(self, named: &str) -> Self {
+        Self {
+            machine: Some(named.to_owned()),
+            ..self
+        }
+    }
+
     /// The same, with the secret `secret` holding a value as entering it leaves it.
     pub(crate) fn entering(self, secret: &str) -> Self {
         Self {

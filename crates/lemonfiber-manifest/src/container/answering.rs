@@ -14,7 +14,7 @@ pub const ANYWHERE: &str = "*";
 const BETWEEN: &str = ",";
 
 /// Each entry of `text`, without the space around it.
-fn entries(text: &str) -> impl Iterator<Item = &str> {
+pub fn entries(text: &str) -> impl Iterator<Item = &str> {
     text.split(BETWEEN)
         .map(str::trim)
         .filter(|entry| !entry.is_empty())

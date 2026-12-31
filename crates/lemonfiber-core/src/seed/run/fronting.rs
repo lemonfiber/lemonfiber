@@ -193,14 +193,18 @@ pub(crate) async fn found_changed(ctx: &Ctx) -> Option<crate::doctor::rerouting:
     }
 }
 
-/// Bring the ports the proxy publishes up to date, once, where what is installed is no longer
-/// `before`: what an act that installs, updates or removes plugins owes when it ends. Why it did
-/// not come through, where it did not.
-pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) -> Option<Unsettled> {
+/// Bring the ports the proxy publishes up to date, and tell each service the name this machine
+/// has now, once, where what is installed is no longer `before`: what an act that installs,
+/// updates or removes plugins owes when it ends. Why each did not come through, where it did not.
+pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) -> Vec<Unsettled> {
     if crate::app::plugins::read_or_empty(ctx).installed() == before {
-        return None;
+        return Vec::new();
     }
-    republished(ctx).await
+    let ports = republished(ctx).await;
+    ports
+        .into_iter()
+        .chain(super::retelling::retold(ctx).await)
+        .collect()
 }
 
 /// The id of the proxy; nothing where the stack or the record of what is installed cannot be

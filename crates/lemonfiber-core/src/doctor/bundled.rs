@@ -64,6 +64,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.left-over",
     "services.locked-out",
     "services.locked-out.",
+    "services.machine-name",
     "services.move-offered",
     "services.open-accounts",
     "services.open-accounts.",

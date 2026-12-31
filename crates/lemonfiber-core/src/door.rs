@@ -38,10 +38,10 @@ use lemonfiber_manifest::{Bind, Service};
 
 use crate::plugin::{Installed, Placed};
 
-pub(crate) use address::reached_at;
 pub use address::{
     address, named_domain, proxied, publishes_a_name, through_proxy, Address, Place, ONLY_HERE,
 };
+pub(crate) use address::{called, reached_at};
 pub use chosen::{chosen, Chosen, Refusal, KEPT};
 pub use reaching::Reaches;
 pub(crate) use reaching::{reaches, whence, Whence};

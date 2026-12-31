@@ -263,7 +263,7 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
     let mut installs = match installs {
         Ok(installs) => installs,
         Err(refused) => {
-            crate::seed::run::aloud(ctx, ports.as_slice()).await;
+            crate::seed::run::aloud(ctx, &ports).await;
             return Err(refused);
         }
     };

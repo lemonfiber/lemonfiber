@@ -15,7 +15,7 @@ pub(super) const NAMED: &str = "machine.name";
 /// addresses it answers at and the household is handed the name, and keep it where the
 /// project reads it; one that cannot be kept leaves the project written beside it to say so.
 /// A rehearsal asks and keeps nothing.
-pub(super) async fn readied(ctx: &Ctx, stack: &[Service], installed: &[Installed]) {
+pub(crate) async fn readied(ctx: &Ctx, stack: &[Service], installed: &[Installed]) {
     let told = stack
         .iter()
         .map(|service| &service.env)
@@ -29,6 +29,7 @@ pub(super) async fn readied(ctx: &Ctx, stack: &[Service], installed: &[Installed
     let asked = !ctx.dry_run && told && crate::door::publishes_a_name(ctx.environment);
     if let Some(directory) = super::directory(ctx).filter(|_| asked) {
         let name = ctx.site.name().await.unwrap_or_default();
+        super::telling::before(ctx, &directory, &name).await;
         let _ = super::fencing::kept(&directory.join(NAMED), &name);
     }
 }

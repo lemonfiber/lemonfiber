@@ -28,6 +28,7 @@ mod secrets;
 mod sourcing;
 mod stranding;
 mod sweeping;
+mod telling;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -51,6 +52,8 @@ use crate::wiring::Chosen;
 pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
+#[cfg(test)]
+pub(crate) use converging::digests;
 pub(crate) use converging::{
     created_anew, let_go, loose, outdated, overlays, renewed, restarted_by, running_with_insiders,
     with_running_insiders, Act,
@@ -63,6 +66,7 @@ pub(crate) use giving::{given, operated};
 pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};
+pub(crate) use naming::readied as named_again;
 pub(crate) use networking::{
     ensured as networks_ensured, taken_down as networks_taken_down, Networking,
 };
@@ -74,6 +78,7 @@ pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
 pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
 pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
+pub(crate) use telling::{misnamed, untold, Misnamed};
 
 /// The operation what the project's own upkeep changes is journalled under.
 pub(crate) const OPERATION: &str = "project";

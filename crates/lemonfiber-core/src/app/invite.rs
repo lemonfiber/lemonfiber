@@ -439,12 +439,14 @@ async fn hosting(ctx: &Ctx, name: &str) -> Result<Hosted, Box<crate::error::Prob
 /// an address that can differ between the two.
 pub(crate) async fn household_address(ctx: &Ctx, port: u16) -> Option<crate::door::Address> {
     let named = ctx.site.name().await;
-    crate::door::address(
+    let address = crate::door::address(
         named.as_deref(),
         ctx.settings.household_host.as_deref(),
         ctx.environment,
         port,
-    )
+    )?;
+    let untold = super::project::untold(ctx, named.as_deref()).await;
+    Some(address.told_beside(&untold))
 }
 
 /// [`household_address`], for a message that is sent only where there is one.

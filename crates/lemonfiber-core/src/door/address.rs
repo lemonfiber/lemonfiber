@@ -117,6 +117,36 @@ pub(crate) fn reached_at(label: Option<&str>, port: u16, place: &Place<'_>) -> V
         .collect()
 }
 
+/// The host this machine is reached at by the name `name` it calls itself, as a browser asks
+/// for it; nothing where it does not answer to its name.
+#[must_use]
+pub(crate) fn called(name: &str, environment: Environment) -> Option<String> {
+    let (host, _) = host(Some(name), None, environment)?;
+    Some(host.to_ascii_lowercase())
+}
+
+/// What is said of an address a service was not told it is reached at.
+const NEW_NAME: &str = "This machine has a new name. Run `lemonfiber up` once, or this link is \
+                        refused.";
+
+impl Address {
+    /// This address, saying so where it is one of `untold`, each as a request names it.
+    pub(crate) fn told_beside(self, untold: &[String]) -> Self {
+        let refused = self
+            .url
+            .strip_prefix("http://")
+            .is_some_and(|at| untold.iter().any(|one| one.eq_ignore_ascii_case(at)));
+        Self {
+            caution: if refused {
+                Some(NEW_NAME.to_owned())
+            } else {
+                self.caution
+            },
+            ..self
+        }
+    }
+}
+
 /// The address to hand the household for a service on this machine's `port`.
 ///
 /// `name` is what the machine calls itself and `recorded` is what the operator
