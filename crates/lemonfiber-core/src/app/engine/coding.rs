@@ -69,3 +69,6 @@ impl Asked {
         self.settings.extend(new);
     }
 }
+
+#[cfg(test)]
+mod tests;
