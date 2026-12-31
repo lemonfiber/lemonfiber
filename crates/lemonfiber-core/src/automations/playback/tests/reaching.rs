@@ -568,21 +568,27 @@ async fn the_recorder_keeps_what_each_of_its_wakes_came_to() {
     assert!(!completed && why.is_some());
 }
 
-#[tokio::test]
-async fn a_media_server_that_states_nothing_has_no_statistics_whatever_minor_it_declares() {
-    let (_project, ctx) = reporting("playback-unstated", playing());
+/// Every service on `ctx`'s machine with `change` made to what it states it offers, the minor it
+/// declares left as it is.
+fn stating(ctx: &Ctx, change: impl Fn(&mut lemonfiber_contract::Offers)) {
     let register =
-        crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
-    let mut silent = crate::plugin::Register::empty();
+        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let mut rewritten = crate::plugin::Register::empty();
     for one in register.installed() {
         let mut one = one.clone();
         for placed in &mut one.services {
-            placed.offers.clear();
+            change(&mut placed.offers);
         }
-        let _ = silent.record(one);
+        let _ = rewritten.record(one);
     }
-    let kept = crate::app::plugins::kept_at(&ctx);
-    assert!(crate::app::record::keep(kept.as_deref(), &silent).is_ok());
+    let kept = crate::app::plugins::kept_at(ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &rewritten).is_ok());
+}
+
+#[tokio::test]
+async fn a_media_server_that_states_nothing_has_no_statistics_whatever_minor_it_declares() {
+    let (_project, ctx) = reporting("playback-unstated", playing());
+    stating(&ctx, |offers| offers.clear());
 
     let shown = asked(&ctx, PlaybackStatsAction::Show).await;
 
@@ -590,4 +596,41 @@ async fn a_media_server_that_states_nothing_has_no_statistics_whatever_minor_it_
         shown.map(|report| report.state),
         Some(PlaybackState::Unconfigured)
     );
+}
+
+/// The adapter declares the minor `sessions` came with and refuses it, as one does that knows an
+/// operation its server cannot do. Nothing is recorded and the server is not asked.
+#[tokio::test]
+async fn a_media_server_that_refuses_what_is_played_has_no_statistics_and_no_recorder() {
+    let http = playing();
+    let (_project, ctx) = reporting("playback-refused", http.clone());
+    let contract = lemonfiber_contract::spoken(SESSIONS.capability, SESSIONS.major);
+    stating(&ctx, |offers| {
+        if let Some(offered) = offers.get_mut(&contract) {
+            offered.operations.remove(SESSIONS.operation);
+        }
+    });
+
+    let shown = asked(&ctx, PlaybackStatsAction::Show).await;
+    assert_eq!(
+        shown.map(|report| report.state),
+        Some(PlaybackState::Unconfigured)
+    );
+    let automations = listed(&ctx)
+        .await
+        .unwrap_or_else(|problem| unreachable!("{problem:?}"));
+    assert!(automations
+        .automations
+        .iter()
+        .all(|one| one.kind != AutomationKind::PlaybackStats));
+
+    woken(&ctx, tokio::time::Instant::now())
+        .await
+        .unwrap_or_else(|_| unreachable!());
+    let asked_for = http.requests();
+    assert!(
+        asked_for.iter().all(|one| !one.url.contains("sessions")),
+        "{asked_for:?}"
+    );
+    assert_eq!(record::days(&ctx).len(), 0);
 }
