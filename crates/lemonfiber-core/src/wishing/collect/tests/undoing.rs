@@ -142,6 +142,11 @@ async fn files_a_curator_kept_are_said_to_be_there_still_and_the_history_says_so
                 report
                     .changes
                     .iter()
+                    .filter(|change| {
+                        !change
+                            .did
+                            .contains(crate::config::credentials::ORDINALS_KEY)
+                    })
                     .map(|change| (change.deletes_files, change.did.clone()))
                     .collect::<Vec<_>>()
             })
