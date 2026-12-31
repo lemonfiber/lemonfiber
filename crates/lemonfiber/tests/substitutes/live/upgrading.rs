@@ -19,6 +19,7 @@ use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 mod backing;
+mod forgetting;
 mod fronted;
 
 use fronted::routes_left;
@@ -683,6 +684,7 @@ pub fn run(release: &Path, root: &Path) {
     let core = Core::beneath(root);
     if std::env::var_os("BACKUP_FIRST").is_some() {
         backing::held(&core, root);
+        forgetting::gone(&core, root);
         return;
     }
     let watched = port.map(Watched::on);
