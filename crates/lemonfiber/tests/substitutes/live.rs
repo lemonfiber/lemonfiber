@@ -610,8 +610,8 @@ fn undone(core: &Core) {
 }
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading over
-/// Usenet, with the bundle's own `curator`; the run is undone, and then each secret
-/// [`replacing`] names is replaced.
+/// Usenet, with the bundle's own `curator`, once each secret [`replacing`] names is replaced:
+/// the request reaches its grab through what is in force after that. The run is then undone.
 ///
 /// # Panics
 ///
@@ -620,9 +620,9 @@ pub fn curated(root: &std::path::Path, asked: &Asked, curator: &str) {
     let Some(core) = started(root, asked.forms, USENET.protocol, &[]) else {
         return;
     };
+    replacing::settled(&core, curator, asked.forms);
     carried(root, &core, asked, &USENET, &[]);
     undone(&core);
-    replacing::settled(&core, curator, asked.forms);
 }
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading as
