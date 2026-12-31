@@ -1,4 +1,4 @@
-"""How often the doctor calls the administrator's password refused while Jellyfin takes it, with the adapter just started."""
+"""How often the doctor calls the administrator's password refused while Jellyfin takes it, with Jellyfin and its adapter just started."""
 import sys, time
 binary, times = sys.argv[3], int(sys.argv[4])
 sys.argv = [sys.argv[0], "none", "1"]
@@ -10,11 +10,13 @@ if not container("jellyfin-1"):
     set_up(binary)
 came, denied, ended = {}, 0, 0
 for turn in range(times):
-    shell("docker", "restart", container("jellyfin-adapter-1"))
-    for _ in range(120):
-        if subprocess.run(["docker", "exec", container("jellyfin-adapter-1"), "/jellyfin-adapter", "health"], capture_output=True).returncode == 0:
+    shell("docker", "restart", container("jellyfin-1"), container("jellyfin-adapter-1"))
+    began = time.time()
+    while time.time() - began < 180:
+        well = subprocess.run(["docker", "exec", container("jellyfin-adapter-1"), "/jellyfin-adapter", "health"], capture_output=True).returncode == 0
+        if well and http(DOOR + "/Users/Public", timeout=2)[0] == 200:
             break
-        time.sleep(0.5)
+        time.sleep(0.1)
     since = datetime.datetime.now(datetime.timezone.utc).isoformat()
     code, said, printed = run(binary, "doctor")
     one = next((n for n in walk(said) if isinstance(n, dict) and n.get("check") == "credentials.jellyfin"), {})
