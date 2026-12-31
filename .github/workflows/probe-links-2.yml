@@ -1,0 +1,88 @@
+name: probe-links
+on:
+  push:
+    branches: [probe/links]
+concurrency:
+  group: probe-links-2
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  taken_out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Each cure taken out in turn
+        run: |
+          cat > "$RUNNER_TEMP/taken_out.py" <<'TAKEN'
+          """taken_out.py: takes each cure out in turn and requires that a test named for it is red without it."""
+          import re
+          import subprocess
+          import sys
+
+          CORE = "crates/lemonfiber-core/src/"
+          CLI = "crates/lemonfiber/src/"
+          CASES = [
+              ('a line read out', 'lemonfiber-core', CORE + 'app/engine/first/withheld.rs',
+               'crate::error::withheld::without_invitations(&shown, WITHHELD)', 'shown',
+               ['an_invitations_secret_is_hidden_from_a_line_the_store_knows_nothing_of']),
+              ('a bundle and an export', 'lemonfiber-core', 'crates/lemonfiber-error/src/withheld.rs',
+               '    without_invitations(&shown, REDACTED)', '    shown',
+               ['an_invitations_secret_does_not_ride_out_in_a_log_line', 'a_selection_is_written_without_the_secret_of_an_invitation']),
+              ('the path of the page', 'lemonfiber-core', CORE + 'app/invite/declining.rs',
+               'if path != INVITATION_PAGE {', 'if !path.contains(TOKEN) {',
+               ['a_page_at_another_path_is_not_sent']),
+              ('a recording of a run', 'lemonfiber-core', CORE + 'plugin/recording/ran.rs',
+               'let stdout_starts_with = scrub.text(&result.stdout_starts_with);', 'let stdout_starts_with = result.stdout_starts_with.clone();',
+               ['a_secret_minted_for_the_copy_is_written_as_redacted_where_the_program_prints_it', 'where_a_program_ran_is_written_as_redacted']),
+              ('another pass', 'lemonfiber-error', 'crates/lemonfiber-error/src/withheld.rs',
+               '(!already_withheld(value)).then(|| without_credentials(token))', 'Some(value).map(|_| without_credentials(token))',
+               ['a_query_withheld_by_an_earlier_pass_is_left_as_it_is']),
+              ('prose', 'lemonfiber-error', 'crates/lemonfiber-error/src/withheld.rs',
+               '    without_invitations(&shown, REDACTED)', '    shown',
+               ['an_invitations_address_loses_its_secret_wherever_it_is_written']),
+          ]
+
+
+          def ran(crate, names):
+              target = ["--lib", "--test", "integration"] if crate == "lemonfiber-core" else ["--lib"]
+              command = ["cargo", "test", "--locked", "-p", crate, *target, "--", *names]
+              done = subprocess.run(command, capture_output=True, text=True)
+              said = done.stdout + done.stderr
+              red = set(re.findall(r"^test (\S+) \.\.\. FAILED", said, re.M))
+              green = set(re.findall(r"^test (\S+) \.\.\. ok", said, re.M))
+              if not red and not green:
+                  print(said[-4000:])
+              return red, green
+
+
+          wrong = 0
+          CRATES = sys.argv[1:] or ["lemonfiber-core"]
+          CASES = [case for case in CASES if case[1] in CRATES]
+          for crate in CRATES:
+              names = sorted({name for case in CASES if case[1] == crate for name in case[5]})
+              red, green = ran(crate, names)
+              held = all(any(name in one for one in green) for name in names) and not red
+              print(f"== {crate} as it is: {len(green)} green, {len(red)} red: {sorted(red)} {'ok' if held else 'WRONG'}", flush=True)
+              wrong += not held
+          for title, crate, path, whole, without, names in CASES:
+              text = open(path).read()
+              if text.count(whole) != 1:
+                  print(f"== {title}: found {text.count(whole)} times WRONG", flush=True)
+                  wrong += 1
+                  continue
+              open(path, "w").write(text.replace(whole, without))
+              red, green = ran(crate, names)
+              open(path, "w").write(text)
+              seen = all(any(name in one for one in red) for name in names)
+              print(f"== {title}: red without it: {sorted(red)} {'ok' if seen else 'WRONG'}", flush=True)
+              wrong += not seen
+          sys.exit(wrong != 0)
+          TAKEN
+          python3 -I "$RUNNER_TEMP/taken_out.py" lemonfiber-core lemonfiber-error
