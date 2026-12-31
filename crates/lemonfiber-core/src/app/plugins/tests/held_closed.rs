@@ -63,7 +63,7 @@ fn beyond(ctx: &Ctx, installed: &[Installed], part: &str) -> Vec<String> {
         unreachable!("the shipped stack is read");
     };
     let mut services = manifest.services.iter();
-    let port = services
+    let published = services
         .find(|service| service.id == part)
         .and_then(|service| service.port)
         .unwrap_or_default();
@@ -77,7 +77,7 @@ fn beyond(ctx: &Ctx, installed: &[Installed], part: &str) -> Vec<String> {
         .flat_map(serde_norway::Mapping::keys)
         .filter_map(serde_norway::Value::as_str)
         .flat_map(|service| written(&text, service).1)
-        .filter(|one| one.contains(&format!(":{port}:")) && !one.starts_with("127.0.0.1:"))
+        .filter(|one| one.contains(&format!(":{published}:")) && !one.starts_with("127.0.0.1:"))
         .collect()
 }
 
