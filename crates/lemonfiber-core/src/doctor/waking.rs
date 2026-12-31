@@ -153,7 +153,7 @@ async fn unkept(ctx: &Ctx) -> Option<Finding> {
     });
     Some(Finding::in_category(
         Category::Services,
-        &format!("{HOSTED}.{}", Hostable::Watch.name()),
+        &format!("{ASKED_OF_HOSTED}.{}", Hostable::Watch.name()),
         UNKEPT,
         Verdict::Pass {
             note: Some(said.join(". ")),
