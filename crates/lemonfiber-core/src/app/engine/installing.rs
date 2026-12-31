@@ -6,8 +6,6 @@
 //! it names before anything of the form is written or started, and a start answering
 //! nothing, or an offer that has moved, writes and starts nothing at all.
 
-use std::borrow::Cow;
-
 use lemonfiber_bundled::{Pinned, PINNED};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -237,10 +235,10 @@ type Offering = (Plan, Vec<InstallOffered>, Option<String>, Vec<String>);
 
 /// `ctx` as a rehearsal of a start installing what `offline` offers reads it: the project as
 /// it ends once each of them is installed. As it is for a start carried out.
-pub(super) fn expecting<'a>(ctx: &'a Ctx, offline: Option<&Offline>) -> Cow<'a, Ctx> {
+pub(super) fn expecting(ctx: &Ctx, offline: Option<&Offline>) -> Ctx {
     match offline.filter(|_| ctx.dry_run) {
-        Some(offline) => Cow::Owned(ctx.clone().expecting(offline.coming.clone())),
-        None => Cow::Borrowed(ctx),
+        Some(offline) => ctx.clone().expecting(offline.coming.clone()),
+        None => ctx.clone(),
     }
 }
 

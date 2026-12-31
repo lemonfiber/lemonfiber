@@ -222,8 +222,7 @@ async fn readied(
         Action::Up => Box::pin(installing::pending(ctx, forms)).await,
         _ => None,
     };
-    let ctx = installing::expecting(ctx, offline.as_ref());
-    let ctx = ctx.as_ref();
+    let ctx = &installing::expecting(ctx, offline.as_ref());
 
     let Composed {
         manifest,

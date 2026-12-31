@@ -46,6 +46,13 @@
         "$ref": "CreatedAgain.json"
       }
     },
+    "created_again_unread": {
+      "description": "Which stopped containers it cannot be said of whether they are created again, and why,\nin words. Absent where it is known of every one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "fencing": {
       "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
       "type": [
@@ -107,7 +114,7 @@
       }
     },
     "narrowed": {
-      "description": "What a start that names fewer forms than the one before it stops lemonfiber looking\nafter, in words, with the start that keeps it. Absent where it leaves nothing out, and\nfor every other action.",
+      "description": "What a start that names fewer forms than the one before it stops lemonfiber looking\nafter, or before the start would, in words, with the start that keeps it; or why that\ncannot be said. Absent where it leaves nothing out, and\nfor every other action.",
       "type": [
         "string",
         "null"

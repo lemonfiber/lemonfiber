@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "created_again_unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "fencing": {
       "type": [
         "null|string"
