@@ -36,6 +36,7 @@ mod fronting;
 mod granted;
 mod installed;
 pub(crate) mod lending;
+mod listed;
 // Whose a journalled change is. Apart from the fronting whose region markers carry the
 // same name: those say where a plugin's wiring sits, and this says what leaves the
 // machine with the plugin.
@@ -110,6 +111,7 @@ pub use installed::{
     Offered, Placed, Reached, RequestProof, RunProof, Stands, GIVING,
 };
 pub use lemonfiber_manifest::container::Fields;
+pub(crate) use listed::unlisted;
 pub use owning::{owned_by, owner, owns};
 pub use placing::{
     configuration, key_file, mount_sources, mount_tree, pictures, writes, Accounts, Lands, Write,
@@ -126,8 +128,8 @@ pub use recorded::{Answer, Asked, Recording};
 pub use recording::{record, Failed, Recorded, Recorder, Retaking, Taken, Took};
 pub use register::{Already, Register, Unreadable as Unrecorded};
 pub use reports::{
-    Demand, Fetchable, Install, Installs, Nonconforming, Removal, Reproof, Restored, Sourced,
-    Substituted, Unfilled, Update,
+    prove_command, Demand, Fetchable, Install, Installs, Nonconforming, Removal, Reproof, Restored,
+    Sourced, Substituted, Unfilled, Update,
 };
 pub use source::{unspoken, Source, SPOKEN};
 pub use stating::{

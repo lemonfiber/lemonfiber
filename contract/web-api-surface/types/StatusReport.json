@@ -42,6 +42,12 @@
       ],
       "required": true
     },
+    "nonconforming": {
+      "type": [
+        "array[ref:PluginNonconforming]"
+      ],
+      "required": false
+    },
     "scheduled": {
       "type": [
         "array[ref:ScheduledService]"

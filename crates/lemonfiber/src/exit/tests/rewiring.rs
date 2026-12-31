@@ -12,23 +12,29 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             rehearsed: false,
             ended: Vec::new(),
             unvetted: None,
+            created_again: Vec::new(),
             unran,
             substitution: lemonfiber_core::wiring::Substitution {
                 capability: "indexer.search".to_owned(),
                 was: Some("prowlarr".to_owned()),
                 now: "nzbhydra2".to_owned(),
                 asked_by: vec!["bindery".to_owned()],
+                along: Vec::new(),
                 leaves_unfilled: Vec::new(),
                 leaves_behind: Vec::new(),
                 stops: Vec::new(),
                 starts: Vec::new(),
+                stops_called: Vec::new(),
+                starts_called: Vec::new(),
                 setting: "indexer.search=nzbhydra2".to_owned(),
                 why: None,
             },
             agreement: "1a2b3c4d-5e6f7a8b-9c0d1e2f".to_owned(),
             applied,
             guards: Vec::new(),
+            signing_in: None,
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(
@@ -86,6 +92,7 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure_and_a_reading_that_says_s
             waiting: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(
@@ -131,6 +138,7 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure_and_a_rehearsal_that_says_
             waiting: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(
@@ -178,6 +186,7 @@ fn a_secret_whose_owed_proofs_did_not_hold_or_went_unasked_is_a_failure() {
             waiting: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
         })
     };
     assert_eq!(

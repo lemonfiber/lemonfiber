@@ -120,6 +120,17 @@ impl Ctx {
         Ok(Arc::new(now))
     }
 
+    /// The context one wake of a job that goes on goes by: the settings as they stand now,
+    /// asked by the job itself.
+    ///
+    /// # Errors
+    ///
+    /// Where the settings cannot be read.
+    pub(crate) async fn at_a_wake(&self) -> Result<Arc<Self>, Box<Problem>> {
+        let now = self.as_it_stands(true).await?;
+        Ok(Arc::new(Self::clone(&now).by_itself()))
+    }
+
     /// Take the settings this run removed for settings nobody made.
     pub(crate) fn unset(&self) {
         if let Some(around) = &self.around {
@@ -159,7 +170,13 @@ impl<'a> Wakes<'a> {
     /// wake is then left out, which is kept as one that came to nothing and said once for
     /// as long as the reason stays the same.
     pub(crate) async fn next(&mut self) -> Option<Arc<Ctx>> {
-        match self.ctx.as_it_stands(true).await {
+        let read = self.ctx.at_a_wake().await;
+        self.taken(read).await
+    }
+
+    /// What `read` holds, or nothing where a wake is left out for it.
+    pub(crate) async fn taken<T>(&mut self, read: Result<T, Box<Problem>>) -> Option<T> {
+        match read {
             Ok(now) => {
                 self.unread = None;
                 Some(now)

@@ -15,6 +15,10 @@
 #   stands_in_for  the plugin the bundle fills the capability with, which it replaces, or,
 #                  for a capability only the core asks, one the bundle offers, installed
 #                  before the substitute.
+#   runs_beside    the media server the bundle fills the capability with, beside which the
+#                  arm runs one that serves nothing watched, in the place of
+#                  `stands_in_for`. Its arm proves both run, that it holds a title, and that
+#                  it is refused in the place of the other.
 #   media_type     the media type the arm exercises the capability for, where the
 #                  capability files media. A challenge solver, a proxy, a dashboard, a
 #                  quality sync, an outside watcher and a subtitle finder file none and
@@ -154,7 +158,7 @@ capability    = "media.serve"
 plugin        = "navidrome"
 origin        = "https://github.com/lemonfiber-plugins/navidrome"
 revision      = "9c197b82a2c3c7b2c7b03aa03146bcfafc1bb959"
-stands_in_for = "jellyfin"
+runs_beside   = "jellyfin"
 media_type    = "music"
 claimed       = true
 
@@ -164,7 +168,7 @@ capability    = "media.serve"
 plugin        = "audiobookshelf"
 origin        = "https://github.com/lemonfiber-plugins/audiobookshelf"
 revision      = "6502da6a691fad1578299531cd3b93ac7349da1d"
-stands_in_for = "jellyfin"
+runs_beside   = "jellyfin"
 media_type    = "audiobooks"
 claimed       = true
 

@@ -5,7 +5,7 @@ use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
-use lemonfiber_ports::docker::{Endpoint, Failure, Joining, Network, Networks, Wanted};
+use lemonfiber_ports::docker::{Endpoint, Failure, Footing, Joining, Network, Networks, Wanted};
 
 /// An engine holding these networks, recording each one created and taken away and each
 /// container connected and disconnected, and refusing to create one whose subnet shares an
@@ -17,6 +17,7 @@ pub struct Networked {
     taken: Mutex<Vec<String>>,
     joined: Mutex<Vec<String>>,
     endpoints: Mutex<Vec<(String, Endpoint)>>,
+    starting: Mutex<Vec<(String, String)>>,
 }
 
 /// What an engine refuses to do with the networks it is asked about.
@@ -96,6 +97,7 @@ impl Networked {
             taken: Mutex::new(Vec::new()),
             joined: Mutex::new(Vec::new()),
             endpoints: Mutex::new(Vec::new()),
+            starting: Mutex::new(Vec::new()),
         }
     }
 
@@ -105,6 +107,14 @@ impl Networked {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push((container.to_owned(), endpoint));
+    }
+
+    /// Say the engine starts the container `container` on `network`.
+    pub fn starting_on(&self, container: &str, network: &str) {
+        self.starting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((container.to_owned(), network.to_owned()));
     }
 
     fn listed(declared: &[(&str, &str)]) -> Vec<Network> {
@@ -287,24 +297,36 @@ impl Networks for Networked {
         moved(self, format!("-{network} {container}"))
     }
 
-    async fn endpoints(&self, container: &str) -> Result<Vec<Endpoint>, Failure> {
+    async fn footing(&self, container: &str) -> Result<Footing, Failure> {
         stood(self, container)
     }
 }
 
-/// How `fake` says `container` is on each network, refused where it cannot list.
-fn stood(fake: &Networked, container: &str) -> Result<Vec<Endpoint>, Failure> {
+/// How `fake` says `container` stands on its networks, refused where it cannot list.
+fn stood(fake: &Networked, container: &str) -> Result<Footing, Failure> {
     if fake.refuses == Refuses::Listing {
         return Err(Failure::Unreachable {
             reason: "the engine would not say how a container is on its networks".to_owned(),
         });
     }
-    Ok(fake
+    let starts_on = fake
+        .starting
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|(on, _)| on == container)
+        .map(|(_, network)| network.clone())
+        .unwrap_or_default();
+    let endpoints = fake
         .endpoints
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .iter()
         .filter(|(on, _)| on == container)
         .map(|(_, endpoint)| endpoint.clone())
-        .collect())
+        .collect();
+    Ok(Footing {
+        starts_on,
+        endpoints,
+    })
 }

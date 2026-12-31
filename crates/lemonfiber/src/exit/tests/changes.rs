@@ -200,35 +200,45 @@ fn moved(
     halted: Option<&str>,
     first: lemonfiber_core::model::FirstStart,
 ) -> String {
-    shown(settled(&Outcome::from(
-        lemonfiber_core::update::run::Report {
-            rehearsed: false,
-            state,
-            changes: Vec::new(),
-            in_flight: Vec::new(),
-            interrupted: Vec::new(),
-            interrupts: Vec::new(),
-            proxy: None,
-            backs_up: false,
-            confirmed: true,
-            backup: None,
-            stack_edits: Vec::new(),
-            applied: Vec::new(),
-            halted: halted.map(str::to_owned),
-            held: Vec::new(),
-            stayed_down: Vec::new(),
-            left_stopped: Vec::new(),
-            changelog: lemonfiber_core::changelog::Notes::unread(),
-            offer: String::new(),
-            unvetted: None,
-            moved: Vec::new(),
-            moves: Vec::new(),
-            guards: Vec::new(),
-            unsettled: Vec::new(),
-            pulled_into: None,
-            first,
-        },
-    )))
+    let run = a_run(state, (halted, first), Vec::new());
+    shown(settled(&Outcome::from(run)))
+}
+
+/// An update run that ended `state`, with `halted`, having first started `first` and left each
+/// step of `unsettled`.
+pub(super) fn a_run(
+    state: lemonfiber_core::update::State,
+    (halted, first): (Option<&str>, lemonfiber_core::model::FirstStart),
+    unsettled: Vec<lemonfiber_core::model::Unsettled>,
+) -> lemonfiber_core::update::run::Report {
+    lemonfiber_core::update::run::Report {
+        rehearsed: false,
+        state,
+        changes: Vec::new(),
+        in_flight: Vec::new(),
+        interrupted: Vec::new(),
+        interrupts: Vec::new(),
+        proxy: None,
+        backs_up: false,
+        confirmed: true,
+        backup: None,
+        stack_edits: Vec::new(),
+        applied: Vec::new(),
+        halted: halted.map(str::to_owned),
+        held: Vec::new(),
+        stayed_down: Vec::new(),
+        left_stopped: Vec::new(),
+        changelog: lemonfiber_core::changelog::Notes::unread(),
+        offer: String::new(),
+        unvetted: None,
+        moved: Vec::new(),
+        moves: Vec::new(),
+        guards: Vec::new(),
+        unsettled,
+        watched: None,
+        pulled_into: None,
+        first,
+    }
 }
 
 #[test]
@@ -252,6 +262,9 @@ fn a_guard_that_ended_is_a_report_rather_than_a_failure() {
         forms: vec!["library".to_owned()],
         reason: "the data location is no longer present".to_owned(),
         stopped: false,
+        services: Vec::new(),
+        unstopped: Vec::new(),
+        outside: Vec::new(),
         would: None,
     });
     assert_eq!(shown(settled(&stranded)), success());
@@ -460,6 +473,7 @@ fn installed(
             reversed,
             asks: Vec::new(),
             contests: Vec::new(),
+            standing_by: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
             ended: Vec::new(),
@@ -476,6 +490,7 @@ fn installed(
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
 }
@@ -531,6 +546,7 @@ fn only_a_proof_asked_again_that_did_not_hold_is_a_refusal() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
     };
@@ -573,6 +589,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
     };
@@ -638,6 +655,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     reversed: None,
                     asks: Vec::new(),
                     contests: Vec::new(),
+                    standing_by: Vec::new(),
                     recipes_ran: Vec::new(),
                     awaits: Vec::new(),
                     ended: Vec::new(),
@@ -661,6 +679,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
     };
@@ -687,21 +706,8 @@ fn reading_what_is_installed_always_succeeds() {
     assert_eq!(
         shown(settled(&Outcome::Plugins(
             lemonfiber_core::plugin::Installs {
-                demand: None,
-                nonconforming: Vec::new(),
-                proof: None,
-                rehearsed: false,
-                agreement: None,
-                removal: None,
                 installed: vec![komga()],
-                install: None,
-                update: None,
-                substituted: Vec::new(),
-                sources: Vec::new(),
-                unvetted: None,
-                guards: Vec::new(),
-                unsettled: Vec::new(),
-                unproxied: false,
+                ..lemonfiber_core::plugin::Installs::default()
             }
         ))),
         success()

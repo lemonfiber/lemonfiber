@@ -135,6 +135,7 @@ fn every_outcome() -> Vec<Outcome> {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }));
     every
 }
@@ -323,6 +324,7 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::Trace(a_trace()),
         Outcome::Household(HouseholdReport {
             rehearsed: false,
+            signs_in_itself: None,
             members: Vec::new(),
             available: true,
             findings: Vec::new(),
@@ -410,22 +412,48 @@ fn a_member_removed() -> Outcome {
     })
 }
 
+/// A stack with nothing running and nothing wrong.
+fn a_status() -> StatusReport {
+    StatusReport {
+        forms: Vec::new(),
+        active_forms: Vec::new(),
+        filtered: Vec::new(),
+        condition: Condition::Inactive,
+        undeclared: Vec::new(),
+        services: Vec::new(),
+        scheduled: Vec::new(),
+        disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
+        waiting: Vec::new(),
+        guarded_alone: Vec::new(),
+        marked: Vec::new(),
+        nonconforming: Vec::new(),
+    }
+}
+
+/// An invitation with nothing applied and no link of any kind.
+fn an_invitation() -> Outcome {
+    Outcome::Invitation(lemonfiber_core::model::Invitation {
+        name: "ana".to_owned(),
+        address: "http://a-machine.local:8096".to_owned(),
+        decline: None,
+        join: None,
+        unjoinable: None,
+        caution: None,
+        hours: 48,
+        withdrawn: Vec::new(),
+        suspended: Vec::new(),
+        rehearsed: false,
+        standing: lemonfiber_core::model::InvitationStanding::Made,
+        linked: lemonfiber_core::model::Linked::Made,
+        entry: lemonfiber_core::model::InvitationEntry::default(),
+        applied: None,
+    })
+}
+
 /// The second half of the list above.
 fn the_rest_of_them() -> Vec<Outcome> {
     vec![
-        Outcome::Status(StatusReport {
-            guarded_alone: Vec::new(),
-            forms: Vec::new(),
-            active_forms: Vec::new(),
-            filtered: Vec::new(),
-            condition: Condition::Inactive,
-            undeclared: Vec::new(),
-            services: Vec::new(),
-            scheduled: Vec::new(),
-            disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
-            waiting: Vec::new(),
-            marked: Vec::new(),
-        }),
+        Outcome::Status(a_status()),
         Outcome::Doctor(DoctorReport {
             rehearsed: false,
             overall: Overall::Healthy,
@@ -477,21 +505,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
         Outcome::Archives(Listing {
             archives: vec!["lemonfiber-full-1.tar.gz".to_owned()],
         }),
-        Outcome::Invitation(lemonfiber_core::model::Invitation {
-            name: "ana".to_owned(),
-            address: "http://a-machine.local:8096".to_owned(),
-            decline: None,
-            join: None,
-            unjoinable: None,
-            caution: None,
-            hours: 48,
-            withdrawn: Vec::new(),
-            suspended: Vec::new(),
-            rehearsed: false,
-            standing: lemonfiber_core::model::InvitationStanding::Made,
-            linked: lemonfiber_core::model::Linked::Made,
-            applied: None,
-        }),
+        an_invitation(),
         a_handoff(),
         a_member_removed(),
         // Nothing measured and nothing taken, which is the answer with every

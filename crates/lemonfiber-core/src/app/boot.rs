@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use crate::condition::Fault;
 use crate::doctor::{Category, Narrowing, Verdict};
-use crate::error::{Problem, Severity};
+use crate::error::{Problem, Remedy, Severity};
 use crate::model::{BootOutcome, BootTunnel, LifecycleReport};
 use crate::ports::machine::Power;
 use crate::stack::closure::Plan;
@@ -78,6 +78,25 @@ const LOOKS: u32 = 60;
 
 /// How long it leaves between those.
 const AGAIN: Duration = Duration::from_secs(2);
+
+/// What a yes to starting with this machine comes to while nothing of lemonfiber's runs at a
+/// restart.
+const UNLOOKED: &str = "you asked for the stack to come back with this machine. Docker brings \
+                        back what was running where it starts by itself, and nothing of \
+                        lemonfiber's runs then: nothing tells you that your data drive is \
+                        missing or that a service stayed away, and a new VPN port is not passed \
+                        on";
+
+/// [`UNLOOKED`], where the operator asked for the stack to come back with this machine and
+/// the start at boot is not installed.
+pub(crate) async fn unlooked(ctx: &Ctx) -> Option<&'static str> {
+    if !crate::autostart::run::load(ctx).wanted().on_boot() {
+        return None;
+    }
+    let name = crate::app::command::Hostable::Boot.name();
+    let held = ctx.seams.hosting.standing(name).await.ok()?;
+    (held.standing == crate::ports::hosting::Standing::Absent).then_some(UNLOOKED)
+}
 
 mod kept;
 mod telling;
@@ -262,6 +281,7 @@ async fn tried(
     tries: u32,
     between: Duration,
 ) -> Result<LifecycleReport, Box<Problem>> {
+    let ctx = &ctx.clone().by_itself();
     let waiting = super::engine::without_waiting(ctx, forms).await?;
     if let Some((started, offline)) = &waiting {
         if started.is_empty() {
@@ -416,8 +436,9 @@ fn raised(ctx: &Ctx, said: &str, means: &str) {
         Severity::Warning,
         said,
         means,
-        "Run lemonfiber up to bring it back, then lemonfiber doctor to see what stopped it",
-    );
+        Remedy::new("Bring it back").with_detail("lemonfiber up"),
+    )
+    .or_else(Remedy::new("See what stopped it").with_detail("lemonfiber doctor"));
     observed(ctx, Some(&fault));
 }
 
@@ -487,6 +508,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         swept: Vec::new(),
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
+        created_again: Vec::new(),
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
@@ -494,6 +516,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         unsettled: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
+        narrowed: None,
         outside_fence: Vec::new(),
         guarded_alone: Vec::new(),
         unegressed: Vec::new(),

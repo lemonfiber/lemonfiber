@@ -15,6 +15,7 @@
 //! list, and a reader who had to spot it is the reason nobody would.
 
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
+use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_error::plural::s;
 
@@ -208,16 +209,34 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     if let Some(why) = &made.why {
         lines.put(format!("  because  {why}"));
     }
+    lines.extend(signing(made, report.applied));
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
+    if let Some(signing_in) = &report.signing_in {
+        lines.spaced(signing_in.as_str());
+    }
     lines.extend(parts(report));
     lines.extend(super::waiting::alone(&report.guarded_alone));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::guards(&report.guards));
+    lines.extend(super::left_over::watched(report.watched.as_deref()));
     lines.extend(super::left_over::unsettled(&report.unsettled));
     lines.extend(super::credentials::ended(&report.ended, report.applied, ""));
     if !report.applied {
         lines.extend(answering(report));
+    }
+    lines
+}
+
+/// What goes along with the choice about signing in.
+fn signing(made: &lemonfiber_core::wiring::Substitution, applied: bool) -> Lines {
+    let mut lines = Lines::default();
+    let moves = if applied { "moved" } else { "moves" };
+    for one in &made.along {
+        lines.put(format!(
+            "  along    signing in {moves} to {} as well ({})",
+            one.called, one.capability
+        ));
     }
     lines
 }
@@ -254,12 +273,13 @@ fn parts(report: &SubstitutionReport) -> Lines {
     } else {
         ("  stops    ", "  starts   ")
     };
-    for part in &made.stops {
+    for part in &made.stops_called {
         lines.put(format!("{stops}{part}, its configuration and data kept"));
     }
-    for part in &made.starts {
+    for part in &made.starts_called {
         lines.put(format!("{starts}{part}"));
     }
+    lines.extend(super::again::said(&report.created_again, !report.applied));
     if !report.unran.is_empty() {
         lines.spaced("These did not stop or start, and the choice stands:");
         for one in &report.unran {
@@ -269,17 +289,14 @@ fn parts(report: &SubstitutionReport) -> Lines {
     lines
 }
 
-/// Words an operator typed, quoted so a shell hands them back as one argument.
+/// `said` as an operator types it at this machine's shell.
+pub(crate) fn typed(said: &str) -> String {
+    lemonfiber_platform::shell::typed(said, HOST_OS)
+}
+
+/// Words an operator typed, quoted so this machine's shell hands them back as one argument.
 pub(super) fn quoted(said: &str) -> String {
-    let mut held = String::from('"');
-    for letter in said.chars() {
-        if matches!(letter, '"' | '\\' | '$' | '`') {
-            held.push('\\');
-        }
-        held.push(letter);
-    }
-    held.push('"');
-    held
+    lemonfiber_platform::shell::quoted(said, HOST_OS)
 }
 
 /// What the change leaves with nothing filling it, said before it is agreed to.

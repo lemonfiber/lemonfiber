@@ -32,7 +32,9 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
+mod asker;
 pub(crate) use afresh::Wakes;
+pub use asker::Asker;
 mod machine;
 mod moment;
 pub(crate) use moment::instant;
@@ -99,6 +101,8 @@ pub struct Ctx {
     /// line could have. A run whose surface is not listening holds a narrator that
     /// says nothing, so there is no second code path for the case where nobody is.
     pub narrator: Arc<dyn Narrator>,
+    /// What this run said once already, which is not said again.
+    pub said: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// Where a walk says what it has just done, for the surface to render.
     ///
     /// Beside the narrator rather than the same port, because the two carry
@@ -131,6 +135,8 @@ pub struct Ctx {
     /// silently — so the surface answers, and today it answers with what it can
     /// see until the engine adapter can tell it the rest.
     pub environment: Environment,
+    /// Whether somebody asks for this now, or a surface or a job by itself.
+    pub asker: Asker,
     /// Where this run keeps archives, and what writes them.
     ///
     /// Optional because where lemonfiber's own files live is the surface's answer
@@ -232,6 +238,7 @@ impl Ctx {
             // thing that would listen exists in both surfaces, and a default that
             // said something would have to guess where.
             narrator: Arc::new(Silent),
+            said: Arc::default(),
             // Nobody either, and for the same reason.
             steps: Arc::new(Unheard),
             // Nobody to ask, until a surface with a person at a keyboard says so.
@@ -240,6 +247,7 @@ impl Ctx {
             stack,
             settings,
             around: None,
+            asker: Asker::Somebody,
             environment,
             // Nowhere, until a surface says where. Resolving the configuration
             // home means asking the operating system, which is the surface's
@@ -423,6 +431,7 @@ impl Ctx {
     #[must_use]
     pub fn with_narrator(mut self, narrator: Arc<dyn Narrator>) -> Self {
         self.narrator = narrator;
+        self.said = Arc::default();
         self
     }
 

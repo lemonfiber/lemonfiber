@@ -150,11 +150,13 @@ fn household(report: HouseholdReport) -> HouseholdReport {
         members: report.members.into_iter().map(member).collect(),
         noted: Vec::new(),
         filtering: None,
+        signs_in_itself: None,
         ..report
     }
 }
 
-/// One member's row as they read it, with no size and nowhere a refusal was passed on to.
+/// One member's row as they read it, with no size, nowhere a refusal was passed on to and
+/// nothing of how they get in.
 fn member(member: HouseholdMember) -> HouseholdMember {
     HouseholdMember {
         requests: member
@@ -170,6 +172,7 @@ fn member(member: HouseholdMember) -> HouseholdMember {
                 ..request
             })
             .collect(),
+        entry: crate::model::MemberEntry::default(),
         ..member
     }
 }

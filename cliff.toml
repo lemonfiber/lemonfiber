@@ -30,6 +30,13 @@ trim = true
 [git]
 conventional_commits = true
 filter_unconventional = false
+# Notices of merged commits that no longer hold, each cut from its message before the trailers
+# are read. They told how to come along from an earlier version, which 0.20.0 is not made to
+# take over.
+commit_preprocessors = [
+  { pattern = '(?m)^Notice: This is for a household whose stack was set up with an earlier\n(?:[^\n]+\n)*?[^\n]*plugin update` yourself under 0\.19\.2\.\n?', replace = "" },
+  { pattern = '(?m)^Notice: In 0\.19\.2, the address your household watches at gave an error\n(?:[^\n]+\n)*?then works\.\n?', replace = "" },
+]
 commit_parsers = [
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },

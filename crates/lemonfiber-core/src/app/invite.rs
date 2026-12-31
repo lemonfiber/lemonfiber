@@ -24,6 +24,7 @@
 
 mod allowing;
 pub(crate) mod declining;
+pub(crate) mod itself;
 pub(crate) mod joining;
 mod offering;
 mod refusals;
@@ -31,6 +32,10 @@ mod reissuing;
 pub(crate) mod standing;
 
 pub(crate) use reissuing::reissue;
+
+/// Every refusal an invitation answers with that is about what was asked, by its code: the
+/// media server chosen keeps its own accounts.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::invite::SIGNS_IN_ITSELF];
 
 use lemonfiber_contract::capabilities::identity::source;
 
@@ -72,6 +77,7 @@ pub(crate) async fn offer(
     // different person: offering `ana ` beside `ana` makes a second account that
     // reads identically in every list either of them appears in.
     let name = name.trim().to_owned();
+    refused_where_it_signs_in_itself(ctx).await?;
     let Reaching {
         server,
         reachable,
@@ -122,6 +128,7 @@ pub(crate) async fn offer(
             rehearsed: true,
             standing,
             linked: Linked::NotTried,
+            entry: crate::model::InvitationEntry::default(),
             // Said in full on a rehearsal, because every part of it is known without
             // writing anything: the certificates are a read, and what would be written
             // has already been decided.
@@ -178,7 +185,22 @@ pub(crate) async fn offer(
         standing,
         linked,
         applied,
+        entry: crate::model::InvitationEntry::default(),
     })
+}
+
+/// Refuse an invitation, before anything is made, where the media server chosen signs the
+/// household in itself.
+async fn refused_where_it_signs_in_itself(ctx: &Ctx) -> Result<(), Box<crate::error::Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(crate::error::Diagnose::problem(&err)))?;
+    itself::signs_in_itself(ctx, &manifest)
+        .await
+        .map_or(Ok(()), |itself| {
+            Err(Box::new(refusals::signs_in_itself(&itself)))
+        })
 }
 
 /// What has run out, leaving out the account this offer is for.
@@ -258,7 +280,7 @@ async fn made(
     allowed: Option<&Allowed>,
 ) -> Result<Member, Box<crate::error::Problem>> {
     let member = server
-        .invite(name)
+        .invite(name, None)
         .await
         .map_err(|failure| Box::new(crate::error::Diagnose::problem(&failure)))?;
     let finished = if offering::recorded_now(ctx, held, &member) {

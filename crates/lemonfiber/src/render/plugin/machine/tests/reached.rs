@@ -28,6 +28,7 @@ fn an_operator_surface_is_shown_as_this_machine_only_and_still_on_the_panel() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -91,6 +92,7 @@ fn a_service_the_manifest_named_no_group_for_is_shown_without_one() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();

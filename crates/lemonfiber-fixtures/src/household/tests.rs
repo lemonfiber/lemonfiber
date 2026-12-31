@@ -62,11 +62,24 @@ async fn nobody_is_recognised_and_a_dark_household_answers_nothing() {
 async fn every_other_question_is_refused() {
     let household = Recognising::knowing("a7f3");
     let allowed = Allowed::default();
+    let aside = HoldAside::default();
 
-    assert!(household.invite("ana").await.is_err());
-    assert!(household.claim("ana", "pw", "device").await.is_err());
+    assert!(household.invite("ana", None).await.is_err());
+    assert!(household
+        .reset("a7f3", &crate::passwords::a_password(), false)
+        .await
+        .is_err());
+    assert!(household.unhold("a7f3", &aside).await.is_err());
+    assert!(household
+        .claim("ana", &crate::passwords::a_password(), "device")
+        .await
+        .is_err());
     assert!(household.unclaim("a7f3").await.is_err());
     assert!(Household::withdraw(&*household, "a7f3").await.is_err());
+    assert!(household
+        .passwords_changed(crate::ports::moment(0))
+        .await
+        .is_err());
     assert!(household
         .when_invited(crate::ports::moment(0))
         .await
@@ -79,6 +92,7 @@ async fn every_other_question_is_refused() {
     assert!(household.suspend("a7f3").await.is_err());
     assert!(household.sessions("a7f3").await.is_err());
     assert!(household.signs_devices_in().await.is_err());
+    assert!(household.opens_without_password("a7f3").await.is_err());
     assert!(household.sign_in_by_code("phone").await.is_err());
     assert!(household.signed_by_code("code").await.is_err());
 }

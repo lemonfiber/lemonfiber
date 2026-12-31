@@ -295,6 +295,18 @@
         }
       },
       {
+        "category": "services",
+        "check": "hosting.watch",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What nothing watches over in the background",
+        "verdict": {
+          "note": "If your data drive goes, nothing stops the stack. Subtitles of titles you delete stay behind. This holds for as long as you do not run lemonfiber watch yourself. To have it kept running for you: lemonfiber hosting install watch <form>",
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "config",
         "check": "config.claimed",
         "origin": {
@@ -320,6 +332,20 @@
             "action": "Check the request gate is running",
             "detail": "lemonfiber status"
           }
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.way-in",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "jellyfin",
+        "service_name": "Jellyfin",
+        "title": "The household reaches the media server",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "Door is not running, so the household's way in was not asked"
         }
       },
       {
@@ -366,6 +392,18 @@
         "verdict": {
           "outcome": "skipped",
           "reason": "Plex is not the media server the request service reaches through the request gate"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.browser-playing",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Members can play in a browser",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the media server would not say who is in the household. Nothing plays in a browser: The guard in front of the media server publishes no route through the household's proxy, so a browser has nowhere to play from. Install the door plugin, which publishes one."
         }
       },
       {
@@ -604,6 +642,18 @@
           "origin": "bundled"
         },
         "title": "Containers of services the stack no longer has",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.outside-contract",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Plugins asked nothing over a contract",
         "verdict": {
           "note": null,
           "outcome": "pass"

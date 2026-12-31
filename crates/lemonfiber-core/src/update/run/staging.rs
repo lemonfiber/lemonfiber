@@ -103,6 +103,7 @@ pub(super) async fn apply(
         first,
         stayed_down,
         interrupts,
+        unsettled,
     } = run?;
 
     // Recorded before the report is built, so a run that is reported is a run that is
@@ -140,7 +141,8 @@ pub(super) async fn apply(
         moves: Vec::new(),
         moved: Vec::new(),
         guards: Vec::new(),
-        unsettled: Vec::new(),
+        unsettled,
+        watched: None,
         pulled_into: Some(pulled_into),
         first,
     })
@@ -267,6 +269,9 @@ struct Ran {
     stayed_down: Vec<crate::model::Unran>,
     /// Each service the run stopped for the backup.
     interrupts: Vec<String>,
+    /// Each container the stack does not hold that the run stopped for the backup and could
+    /// not start again.
+    unsettled: Vec<crate::model::Unsettled>,
 }
 
 /// Stop, capture, and move — the three that must happen in that order — then start again
@@ -286,7 +291,7 @@ async fn moved(
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary
     // without something to go back to.
-    let archive = resting::captured(ctx, claim, manifest, &before.living()).await?;
+    let (archive, unsettled) = resting::captured(ctx, claim, manifest, &before.living()).await?;
     let (applied, halted) = staged(ctx, manifest, taking).await;
     // Everything the capture took down and this run did not move is still down, so a
     // run that got to the end puts the stack back. One that halted does not: starting
@@ -327,6 +332,7 @@ async fn moved(
         first,
         stayed_down: engine::held_among(ctx, manifest, stopped),
         interrupts,
+        unsettled,
     })
 }
 

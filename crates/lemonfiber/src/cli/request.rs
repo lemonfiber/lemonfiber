@@ -23,11 +23,7 @@ use super::{
 #[derive(Debug, Subcommand)]
 pub enum Request {
     /// Set up the stack by answering a few questions.
-    ///
-    /// Interactive by default. Given the flags below, it runs unattended: each
-    /// answers a question the wizard would otherwise ask, and `--yes` stands in for
-    /// the confirmation. A non-interactive run missing a flag it needs is told
-    /// which, rather than left waiting on input that will not come.
+    #[command(long_about = super::setup::ABOUT)]
     Setup {
         /// The answers, as the command line gives them.
         #[command(flatten)]
@@ -404,13 +400,15 @@ pub enum Request {
     },
     /// Remove everything lemonfiber keeps on this machine.
     ///
-    /// The two directories and everything under them, the services' own files and the
-    /// backups too. Your library, your downloads and the containers stay. It makes no backup,
-    /// is refused while a service runs, and only lists what would go until `--confirm`.
+    /// The services' own files and the backups too, making no backup. Your library, downloads
+    /// and containers stay. Refused while a service runs; only listed until `--confirm`.
     Forget {
-        /// Go ahead and remove it, having seen what would go.
+        /// Go ahead and remove it.
         #[arg(long)]
         confirm: bool,
+        /// Go ahead though Docker does not answer, by the name the listing gives.
+        #[arg(long, value_name = "NAME")]
+        unseen: Option<String>,
     },
     /// Take lemonfiber off this machine, at one of four removals.
     ///
@@ -499,16 +497,9 @@ pub enum Request {
         #[arg(long, value_name = "SERVICE")]
         service: Option<String>,
     },
-    /// Gather everything a person helping you would ask for, with every value not
-    /// named safe replaced by a stand-in.
-    ///
-    /// A bare run writes nothing. It collects, redacts, and reads the result back
-    /// looking for anything that still resembles a credential, then says what the
-    /// bundle would hold and how large it is — so the decision to make a file worth
-    /// attaching to a public thread is taken after seeing what goes in it. Run it
-    /// again with `--write` to produce it.
-    ///
-    /// Nothing is ever sent anywhere. The bundle is written here and stays here.
+    /// Gather everything a person helping you would ask for, with what looks like a
+    /// password or a key replaced by a stand-in.
+    #[command(long_about = super::serving::SUPPORT)]
     Support(Asked),
     /// Serve the web interface, for as long as you leave it running.
     ///

@@ -80,4 +80,19 @@ codes! {
         remedy: "Check the service is reachable, then try again once it answers.",
         household: fault,
     }
+    /// Raised where the media server takes none of the passwords lemonfiber holds for its
+    /// administrator.
+    ADMINISTRATOR_REFUSED = "CRED-8" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The media server takes none of the passwords lemonfiber holds for its \
+            administrator, usually because the password was changed in the media server itself. \
+            lemonfiber can do nothing there until it holds one that works. The media server \
+            keeps playing.",
+        remedy: "Set a new password for that account in the media server, record it with \
+            lemonfiber config set, then run lemonfiber seed. The message names the account and \
+            the setting.",
+        household: fault,
+    }
 }

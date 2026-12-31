@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "at": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "standing": {
+      "type": [
+        "ref:LockedHow"
+      ],
+      "required": true
+    },
+    "until": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

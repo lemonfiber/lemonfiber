@@ -8,11 +8,13 @@
 //! path each operation is asked at, so a script answers the contract rather than the
 //! client behind it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_contract::capabilities::download::torrent;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::Installed;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::service::Download;
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
@@ -32,6 +34,16 @@ pub const MOVED: Adapted = Adapted {
     adapter: ADAPTER,
     port: PORT,
 };
+
+/// A torrent client a plugin of somebody else's brings, and the adapter in front of it.
+pub const THEIRS: Adapted = Adapted {
+    plugin: "their-torrents",
+    adapter: "their-torrents-adapter",
+    port: PORT,
+};
+
+/// The client of [`THEIRS`] itself, which its adapter stands in front of.
+pub const THEIR_CLIENT: &str = "their-torrents-client";
 
 /// What the torrent client is carrying in these fixtures.
 pub const CARRIED: &str = "Ubuntu.iso";
@@ -84,6 +96,40 @@ pub fn keyed(ctx: Ctx) -> Ctx {
 #[must_use]
 pub fn reaching(ctx: Ctx) -> Ctx {
     MOVED.reaching(ctx)
+}
+
+/// The torrent client's plugin as somebody else's, which the bundle does not pin and
+/// whose services join `forms`.
+#[must_use]
+pub fn theirs(forms: &[&str]) -> Option<Installed> {
+    moved().map(|mut installed| {
+        THEIRS.plugin.clone_into(&mut installed.plugin);
+        installed.forms = forms.iter().map(|form| (*form).to_owned()).collect();
+        for placed in &mut installed.services {
+            placed.replaces = None;
+            placed.service = if placed.service == ADAPTER {
+                placed.fronts = Some(THEIR_CLIENT.to_owned());
+                THEIRS.adapter.to_owned()
+            } else {
+                THEIR_CLIENT.to_owned()
+            };
+        }
+        installed
+    })
+}
+
+/// `ctx` with [`theirs`] installed joining `forms`, and its adapter running.
+#[must_use]
+pub fn reaching_theirs(mut ctx: Ctx, forms: &[&str]) -> Ctx {
+    ctx.seams.engine =
+        Arc::new(
+            Reporting::holding(&[THEIRS.adapter], Lifecycle::Running, Health::Healthy)
+                .forwarding(&[(THEIRS.adapter, "127.0.0.1", THEIRS.port, MOVED.contract())]),
+        );
+    if let Some(installed) = theirs(forms) {
+        THEIRS.moved_in_as(&ctx, installed);
+    }
+    ctx
 }
 
 /// One download the torrent client is carrying: [`CARRIED`], thirty per cent done at a

@@ -12,7 +12,9 @@ use bollard::models::{
 };
 use bollard::query_parameters::ListNetworksOptionsBuilder;
 
-use lemonfiber_ports::docker::{Endpoint, Failure, Joining, Network, Networks, Shape, Wanted};
+use lemonfiber_ports::docker::{
+    Endpoint, Failure, Footing, Joining, Network, Networks, Shape, Wanted,
+};
 
 use super::{Daemon, PROJECT_LABEL};
 
@@ -80,14 +82,14 @@ impl Networks for Daemon {
             .map_err(|error| self.refused(&error))
     }
 
-    async fn endpoints(&self, container: &str) -> Result<Vec<Endpoint>, Failure> {
-        endpoints(self, container).await
+    async fn footing(&self, container: &str) -> Result<Footing, Failure> {
+        footing(self, container).await
     }
 }
 
-/// How the container `container` is on each network it is on, as `daemon`'s engine says,
+/// How the container `container` stands on its networks, as `daemon`'s engine says,
 /// leaving out each name it answers to that is its own name or an abbreviation of its id.
-async fn endpoints(daemon: &Daemon, container: &str) -> Result<Vec<Endpoint>, Failure> {
+async fn footing(daemon: &Daemon, container: &str) -> Result<Footing, Failure> {
     let docker = daemon.client().await?;
     let inspected = docker
         .inspect_container(container, None)
@@ -99,13 +101,18 @@ async fn endpoints(daemon: &Daemon, container: &str) -> Result<Vec<Endpoint>, Fa
     let given = |alias: &String| {
         alias != own && !(alias.len() >= SHORT_ID && id.starts_with(alias.as_str()))
     };
-    Ok(inspected
+    let starts_on = inspected
+        .host_config
+        .and_then(|host| host.network_mode)
+        .unwrap_or_default();
+    let endpoints = inspected
         .network_settings
         .and_then(|settings| settings.networks)
         .unwrap_or_default()
         .into_iter()
         .map(|(network, settings)| Endpoint {
             network,
+            id: settings.network_id.unwrap_or_default(),
             address: settings
                 .ipam_config
                 .and_then(|ipam| ipam.ipv4_address)
@@ -117,7 +124,11 @@ async fn endpoints(daemon: &Daemon, container: &str) -> Result<Vec<Endpoint>, Fa
                 .filter(given)
                 .collect(),
         })
-        .collect())
+        .collect();
+    Ok(Footing {
+        starts_on,
+        endpoints,
+    })
 }
 
 /// What the engine is asked to connect `joining` as.

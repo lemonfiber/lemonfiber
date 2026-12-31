@@ -238,7 +238,7 @@ async fn main() -> ExitCode {
     // And where this run keeps lemonfiber's own files, before anything has asked.
     // Both paths below build a context, and a context reads the settings out of one
     // of these directories, so this has to be settled in front of both of them.
-    context::settle_roots(cli.config_dir.take(), cli.data_dir.take());
+    context::settle_roots(&mut cli);
 
     let Some(request) = cli.command else {
         return greeted(context(cli.stack_dir.take(), cli.dry_run, cli.force).await).await;
@@ -347,7 +347,7 @@ async fn main() -> ExitCode {
         Request::Invite { name, allowance } => invitation(name, allowance),
         Request::Reissue { name } => Command::Reissue { name },
         Request::Remove { name, offer } => taking_out(name, offer),
-        Request::Forget { confirm } => Command::Forget { confirm },
+        Request::Forget { confirm, unseen } => translate::forgetting(confirm, unseen),
         Request::Uninstall(asked) => removing(asked),
         Request::Space(RawSpace { offer, only }) => spaced(offer, only),
         Request::StopSeeding(RawStopSeeding { download, offer }) => letting(download, offer),

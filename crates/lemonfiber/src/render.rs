@@ -12,6 +12,7 @@
 pub(crate) mod fixtures;
 
 mod admitting;
+mod again;
 mod alerts;
 mod archive;
 mod bandwidth;
@@ -70,6 +71,8 @@ pub(crate) mod walkthrough;
 mod watcher;
 mod wiring;
 mod wishing;
+
+pub(crate) use wiring::typed;
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{FormsReport, VersionReport, WizardReport};

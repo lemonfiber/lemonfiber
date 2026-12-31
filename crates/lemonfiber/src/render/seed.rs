@@ -47,6 +47,10 @@ pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
             lines.put(format!("  · {connection}   reached by nothing here"));
             lines.put(format!("      {reason}"));
         }
+        SeedState::LeftOff { reason } => {
+            lines.put(format!("  · {connection}   left off"));
+            lines.put(format!("      {reason}"));
+        }
         SeedState::NotGranted { credential, cure } => {
             lines.put(format!(
                 "  · {connection}   not granted — {credential} does not cross until you grant it"
@@ -77,10 +81,10 @@ pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
             "  → {connection}   found already set — yours, would be adopted"
         )),
         SeedState::TakenBack => lines.put(format!(
-            "  ✓ {connection}   taken back — nothing here answers where it pointed"
+            "  ✓ {connection}   taken back — nothing here answers for it"
         )),
         SeedState::WouldTakeBack => lines.put(format!(
-            "  → {connection}   would be taken back — nothing here answers where it pointed"
+            "  → {connection}   would be taken back — nothing here answers for it"
         )),
         SeedState::Skipped { reason } => {
             lines.put(format!("  ? {connection}   skipped"));

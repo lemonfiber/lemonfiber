@@ -6,6 +6,7 @@ mod entering;
 pub(crate) mod fences;
 pub(crate) mod files;
 pub(crate) mod filing;
+mod following;
 mod forming;
 pub(crate) mod kept;
 pub(crate) mod legacy;
@@ -31,7 +32,7 @@ pub(crate) use restarting::{
 };
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{
-    dropped, filed, kept, keyed_at, lapsing, waking_key, Keeping, Secrets, Source,
+    dropped, filed, kept, keyed_at, lapsing, refused, taken, waking_key, Keeping, Secrets, Source,
 };
 pub(crate) use store::Settings;
 pub(crate) use view::Stores;

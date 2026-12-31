@@ -26,7 +26,7 @@ use made::{brought, bundled};
 use naming::keeps_the_stacks_names;
 
 pub use super::handing::{crosses, granted, Holder};
-use super::{settle_trusting, Chosen, Reaches};
+use super::{choosing, settle_trusting, Chosen, Reaches};
 
 /// Where a service answers inside the stack's network.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,7 +208,7 @@ pub struct Fillers {
     /// What each of the stack's own services declares it provides and handles, by id,
     /// which a part moved in place of one is named by.
     declared: BTreeMap<String, (Vec<String>, Vec<String>)>,
-    /// The service the operator chose for each capability, by id.
+    /// The service a choice settles each capability on, the operator's or the stack's, by id.
     chosen: BTreeMap<String, String>,
     /// Every service the operator's choices take out of its form, by id.
     replaced: BTreeSet<String>,
@@ -321,10 +321,7 @@ impl Fillers {
                     )
                 })
                 .collect(),
-            chosen: chosen
-                .choices()
-                .map(|(capability, service)| (capability.to_owned(), service.to_owned()))
-                .collect(),
+            chosen: choosing::choices(manifest, installed, chosen, trusted),
             replaced: super::replaced(manifest, installed, chosen)
                 .into_iter()
                 .collect(),
@@ -448,11 +445,11 @@ impl Fillers {
 
     /// The one service filling `capability`, with the service asking for it where one
     /// does: the one the ask settled on, or where nothing asks, the one service here
-    /// providing it, or among several the one the operator chose. Nothing where the ask is
-    /// contested, where nothing asks and no one service of those providing it is settled on,
-    /// or where the one settled on is left to the operator. An ask in an upstream's own API
-    /// reaches that upstream rather than what fills the capability, so it settles nothing
-    /// here.
+    /// providing it, or among several the one the operator chose, or the stack where they did
+    /// not. Nothing where the ask is contested, where nothing asks and no one service of those
+    /// providing it is settled on, or where the one settled on is left to the operator. An ask
+    /// in an upstream's own API reaches that upstream rather than what fills the capability, so
+    /// it settles nothing here.
     #[must_use]
     pub fn filling(&self, capability: &str) -> Option<(&Filler, Option<&Filler>)> {
         if let Some(ask) = self
@@ -537,6 +534,7 @@ impl Fillers {
     }
 }
 
+mod contesting;
 mod made;
 mod naming;
 

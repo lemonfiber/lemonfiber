@@ -438,6 +438,50 @@ async fn a_new_key_the_gate_does_not_answer_holding_is_revoked_and_the_old_route
     assert!(named_in(&http, "answers_to").is_empty());
 }
 
+/// **A gate cut off once it took the new key is handed its old routes again**, so it never
+/// goes on presenting a key that was revoked.
+#[tokio::test]
+async fn a_gate_cut_off_as_it_takes_the_new_key_is_handed_its_old_routes_again() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let told = gate(Some("old")).cut_off();
+    let (ctx, at, gate) = scene(
+        "gate-rotate-cut-off",
+        (true, CURATOR_KEY),
+        told,
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("the old routes handed back")),
+        "{rotation:?}"
+    );
+    assert_eq!(gate.routes(), routes("old"));
+    assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
+}
+
+/// **Neither key is revoked where the old one cannot be handed back either**, since it may
+/// hold the new one, and what is said is that.
+#[tokio::test]
+async fn neither_key_is_revoked_where_the_old_one_is_not_taken_back() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let told = gate(Some("old")).gone();
+    let (ctx, at, gate) = scene("gate-rotate-gone", (true, CURATOR_KEY), told, http.clone());
+    let listed = listed(&ctx, &at).await;
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("neither was taken away")
+            && said.contains("rotate this key again")),
+        "{rotation:?}"
+    );
+    assert_eq!(gate.routes(), routes("fresh"));
+    assert_eq!(revoked(&http), Vec::<String>::new());
+}
+
 #[tokio::test]
 async fn a_new_key_that_cannot_be_handed_over_is_revoked_again() {
     for (name, minted, refused) in [
