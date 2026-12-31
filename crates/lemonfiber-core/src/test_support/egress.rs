@@ -87,6 +87,29 @@ pub(crate) fn recorded(
     ctx
 }
 
+/// The address [`in_force`]'s guard and its client are both seen from outside.
+pub(crate) const SEEN: &str = "203.0.113.7";
+
+/// A machine whose guard in force is [`GUARD`], with the torrent client in its network, both
+/// up and seen from [`SEEN`]; the stack itself declares no guard.
+pub(crate) fn in_force(name: &str) -> Ctx {
+    use crate::ports::docker::{Health, Lifecycle};
+    use lemonfiber_fixtures::support::{Reporting, Tunnel};
+    let engine = Reporting::holding(&[GUARD, "qbittorrent"], Lifecycle::Running, Health::None)
+        .with_tunnel(Tunnel {
+            gateway: GUARD,
+            gateway_ip: Some(SEEN),
+            client_ip: Some(SEEN),
+            country: None,
+            second_opinion: None,
+        });
+    let mut ctx = machine(name, Fake::silent(), ran(), true);
+    ctx.seams.engine = Arc::new(engine);
+    ctx.settings.protocols = crate::config::Protocols::both();
+    ctx.settings.ip_echo = vec!["https://echo".to_owned()];
+    ctx
+}
+
 /// Who fills what on `ctx`'s machine with `installed` beside the stack's own services.
 pub(crate) fn fillers(ctx: &Ctx, installed: &[Installed]) -> Fillers {
     let directory = crate::app::project::directory(ctx);

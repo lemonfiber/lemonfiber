@@ -1,6 +1,7 @@
 //! The VPN panel, and what the summary reads across from it.
 
 use super::*;
+use crate::test_support::egress;
 
 #[tokio::test]
 async fn the_vpn_panel_shows_the_tunnel_when_it_answers() {
@@ -35,6 +36,18 @@ async fn guarded_panel(routes: Vec<(&'static str, Answer)>, echoing: bool) -> Op
         routes,
     );
     vpn_panel(&ctx).await
+}
+
+/// The panel is of the guard in force and the client in its network, whoever brings it.
+#[tokio::test]
+async fn the_panel_reads_the_guard_in_force_where_another_brings_it() {
+    let ctx = egress::in_force("vpn-panel-in-force");
+    let panel = vpn_panel(&ctx).await;
+    assert!(
+        matches!(&panel, Some(Panel::Ready(v))
+            if v.exit_ip == egress::SEEN && v.egress_matches),
+        "{panel:?}"
+    );
 }
 
 /// What the panel says where the guard could not be asked, with nothing after it.

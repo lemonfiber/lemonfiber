@@ -335,6 +335,32 @@ async fn ports_asked(name: &str, declined: bool) -> usize {
         .count()
 }
 
+/// The check compares the guard in force and the client in its network, whoever brings it.
+#[tokio::test]
+async fn the_vpn_check_compares_the_guard_in_force_where_another_brings_it() {
+    let ctx = crate::test_support::egress::in_force("deferring-in-force");
+    let project =
+        crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let manifests: Vec<_> = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .into_iter()
+        .collect();
+    let mut findings = Vec::new();
+    for manifest in &manifests {
+        findings.extend(
+            tunnel(&ctx, manifest, project.as_deref(), false)
+                .run()
+                .await,
+        );
+    }
+    assert!(
+        findings.iter().any(|one| one.check == "vpn.egress-match"
+            && matches!(one.verdict, crate::doctor::Verdict::Pass { .. })),
+        "{findings:?}"
+    );
+}
+
 #[tokio::test]
 async fn the_vpn_check_asks_the_guard_up_before_anything_else() {
     let (_, asked) = vpn_asked("deferring-up-first", false, true).await;
