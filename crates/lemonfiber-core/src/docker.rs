@@ -75,6 +75,13 @@ impl State {
         matches!(self, Self::Failed | Self::CrashLooping | Self::Unhealthy)
     }
 
+    /// Whether a service read so while Compose is at work may be on its way up or down, so
+    /// nothing is proven of it either way.
+    #[must_use]
+    pub(crate) const fn on_its_way(self) -> bool {
+        matches!(self, Self::Failed) || !self.settled()
+    }
+
     /// Whether lemonfiber has anything here to stop.
     ///
     /// `Absent` and `Stopped` have nothing to stop, and `Failed` has already

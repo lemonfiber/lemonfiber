@@ -21,7 +21,8 @@ use crate::queue::run::Answered;
 use crate::queue::Thresholds;
 
 use super::panels::{
-    download_rate, downloading, egress, front_door, last_config_free, last_free, storage, summarise,
+    download_rate, downloading, egress, front_door, last_config_free, last_free, storage,
+    summarise, Engine,
 };
 use super::Gathered;
 
@@ -92,7 +93,7 @@ pub(super) struct Answers {
 }
 
 /// What the engine said of the services, and the containers the stack does not declare.
-type Seen = Result<(Vec<Service>, Vec<Undeclared>), String>;
+type Seen = Result<Engine, String>;
 
 /// Each curator's queue, and what each answered.
 type Queued = (Panel<Vec<crate::dashboard::Queue>>, Vec<(String, Answered)>);
@@ -122,6 +123,7 @@ pub(super) async fn assembled(
     let configured = ctx.settings.data_root.is_some();
     let root = ctx.settings.data_root.as_deref();
 
+    let at_work = matches!(&answers.seen, Asked::Read(Ok(seen)) if seen.at_work);
     let (services, undeclared) = engine(answers.seen, last);
     let surveyed = match &services {
         Panel::Ready(surveyed) => Some(surveyed.as_slice()),
@@ -167,6 +169,7 @@ pub(super) async fn assembled(
         reach,
         surveyed.unwrap_or_default(),
         egress(vpn.as_ref()),
+        at_work,
         &mut conditions,
     );
     let door = front_door(ctx, manifest, &services, &undeclared, named.as_deref());
@@ -230,7 +233,7 @@ pub(super) async fn assembled(
 /// otherwise why it could not be read.
 fn engine(seen: Asked<Seen>, last: Option<&Snapshot>) -> (Panel<Vec<Service>>, Vec<Undeclared>) {
     match seen {
-        Asked::Read(Ok((surveyed, undeclared))) => (Panel::Ready(surveyed), undeclared),
+        Asked::Read(Ok(seen)) => (Panel::Ready(seen.services), seen.undeclared),
         Asked::Read(Err(reason)) => (Panel::unavailable(reason), Vec::new()),
         Asked::Pending => (
             last.map_or(Panel::Pending, |was| was.services.clone()),

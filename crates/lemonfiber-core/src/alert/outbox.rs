@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::Alert;
+use super::{Alert, Moment};
 
 /// How many delivered alerts are kept for the operator to read back.
 ///
@@ -29,8 +29,8 @@ pub const KEPT: usize = 200;
 /// Everything owed to the operator, and everything already said.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outbox {
-    /// Per check, the recurrence last delivered — what stops the same fault being
-    /// reported twice, and what a digest is built against.
+    /// Per check, the recurrence last delivered and not yet said to be over — what stops
+    /// the same fault being reported twice, and what a digest is built against.
     #[serde(default)]
     told: BTreeMap<String, u32>,
     /// Decided and not yet delivered anywhere. Kept across runs, because a channel
@@ -51,8 +51,8 @@ impl Outbox {
         Self::default()
     }
 
-    /// The recurrence of this check the operator was last told about, which is what
-    /// decides whether there is anything new to say.
+    /// The recurrence of this check the operator was last told about and not yet told is
+    /// over, which is what decides whether there is anything new to say.
     #[must_use]
     pub fn told(&self, check: &str) -> Option<u32> {
         self.told.get(check).copied()
@@ -90,7 +90,8 @@ impl Outbox {
     }
 
     /// Mark everything owed as delivered: it moves to the history, and each check's
-    /// recurrence is recorded so the same fault is not reported again.
+    /// recurrence is recorded so the same fault is not reported again. One said to be over
+    /// is let go of, so that is not reported again either.
     ///
     /// `recurrence` answers "which spell of this check was this alert about?", since
     /// the alert carries the check and the condition carries the count.
@@ -100,7 +101,10 @@ impl Outbox {
             // words of: a grouped alert has told the operator about all of them,
             // and leaving the rest unrecorded would report them again next run.
             for check in &alert.affected {
-                self.told.insert(check.clone(), recurrence(check));
+                match alert.moment {
+                    Moment::Onset => self.told.insert(check.clone(), recurrence(check)),
+                    Moment::Resolved => self.told.remove(check),
+                };
             }
             self.said.push(alert);
         }

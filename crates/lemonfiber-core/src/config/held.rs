@@ -20,10 +20,20 @@ impl Hold {
         file.try_lock().ok()?;
         Some(Self(file))
     }
+
+    pub(crate) fn shared(at: &Path) -> Option<Self> {
+        let file = held_at(at).ok()?;
+        file.lock_shared().ok()?;
+        Some(Self(file))
+    }
 }
 
 pub(crate) fn taken_elsewhere(at: &Path) -> bool {
     File::open(at).is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
+}
+
+pub(crate) fn shared_elsewhere(at: &Path) -> bool {
+    File::open(at).is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
 }
 
 impl Drop for Hold {

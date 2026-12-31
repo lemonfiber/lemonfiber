@@ -77,7 +77,7 @@ pub fn observed(services: &[Service], egress: Egress) -> Vec<(String, Option<Fau
 }
 
 /// The check one service is filed under.
-fn check_of(service: &Service) -> String {
+pub(crate) fn check_of(service: &Service) -> String {
     format!("service.{}", service.id)
 }
 

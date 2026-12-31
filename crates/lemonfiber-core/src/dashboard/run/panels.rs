@@ -8,12 +8,13 @@ use std::path::Path;
 
 use lemonfiber_manifest::Manifest;
 
-use crate::app::Ctx;
+use crate::app::{at_work, Ctx};
 use crate::condition::Conditions;
 use crate::dashboard::{eta, Hardlink, Panel, Queue, Reading, Snapshot, Storage, Transfer, Vpn};
 use crate::docker::{survey_beside, Service};
 use crate::doctor::vpn::{read_vpn, Grant, Told, Up, VpnReading};
 use crate::error::Diagnose;
+use crate::health::observed::check_of;
 use crate::health::{observed, Egress, Reach, Summary};
 use crate::model::FrontDoorReport;
 use crate::ports::service::QueueDepth;
@@ -21,6 +22,17 @@ use crate::queue::run::Answered;
 use crate::storage::{test_link, Linked};
 
 use crate::app::targets::{curator_targets, download_targets, host_fillers, read_transfers};
+
+/// What the engine said of the stack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Engine {
+    /// Every service the stack declares, and every plugin's.
+    pub(super) services: Vec<Service>,
+    /// The containers running under the project that nothing declares.
+    pub(super) undeclared: Vec<crate::docker::Undeclared>,
+    /// Whether Compose was bringing containers up or down while it was asked.
+    pub(super) at_work: bool,
+}
 
 /// What the household has asked for, for the panel beside the door.
 ///
@@ -111,15 +123,28 @@ pub(super) fn downloading(transfers: &Panel<Vec<Transfer>>) -> Vec<(String, u8, 
 /// one that has been down all morning — and the summary grades them differently.
 /// Read and written each refresh: the file is small, and a refresh that is not
 /// remembered is one the next one has to guess about.
+///
+/// Where Compose is `at_work`, a service on its way up or down neither raises nor clears
+/// anything: how it stands is read once the work is done.
 pub(super) fn summarise(
     ctx: &Ctx,
     reach: Reach,
     services: &[Service],
     egress: Egress,
+    at_work: bool,
     conditions: &mut Conditions,
 ) -> Summary {
     let now = ctx.stamp();
-    for (check, fault) in observed(services, egress) {
+    let unproven: Vec<String> = services
+        .iter()
+        .filter(|service| at_work && service.state.on_its_way())
+        .map(check_of)
+        .collect();
+    let looked = observed(services, egress);
+    for (check, fault) in looked
+        .into_iter()
+        .filter(|(check, _)| !unproven.contains(check))
+    {
         conditions.observe(&check, fault.as_ref(), now);
     }
     // Everything the store knows, not only what is raised: a fault that has been
@@ -418,26 +443,38 @@ pub(super) fn hardlink_of(linked: &Linked) -> Hardlink {
 pub(super) async fn observe(
     ctx: &Ctx,
     manifest: Result<&Manifest, &String>,
-) -> Result<(Vec<Service>, Vec<crate::docker::Undeclared>), String> {
+) -> Result<Engine, String> {
     let manifest = manifest.map_err(Clone::clone)?;
     let profiles: Vec<String> = manifest.profile_ids();
+    let before = at_work::standing(ctx);
     let containers = ctx
         .seams
         .engine
         .list(&ctx.settings.project)
         .await
         .map_err(|err| err.problem().summary)?;
+    let at_work = before || at_work::standing(ctx);
     let halted = crate::app::engine::halted::load(ctx);
     let beside = crate::app::plugins::read_beside(ctx, manifest);
-    Ok((
-        survey_beside(
+    let mut services = survey_beside(
+        manifest,
+        &beside,
+        &profiles,
+        &containers,
+        &halted,
+        ctx.settings.supported(),
+    );
+    if at_work {
+        at_work::starting(&mut services);
+    }
+    Ok(Engine {
+        services,
+        undeclared: crate::docker::undeclared_beside(
             manifest,
-            &beside,
-            &profiles,
+            &beside.services,
             &containers,
             &halted,
-            ctx.settings.supported(),
         ),
-        crate::docker::undeclared_beside(manifest, &beside.services, &containers, &halted),
-    ))
+        at_work,
+    })
 }

@@ -1,6 +1,6 @@
 //! What every service is doing, and what the stack amounts to.
 
-use super::super::Ctx;
+use super::super::{at_work, Ctx};
 use crate::docker::{
     condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
 };
@@ -33,12 +33,14 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
             .collect()
     };
 
+    let before = at_work::standing(ctx);
     let containers = ctx
         .seams
         .engine
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
+    let at_work = before || at_work::standing(ctx);
     // Surveyed whole and narrowed after, because which forms are up is a question
     // about every service they hold rather than about the ones asked after.
     let halted = super::halted::load(ctx);
@@ -48,6 +50,9 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
     let beside = crate::app::plugins::beside_waiting(ctx, &manifest, &installed, &waiting);
     let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    if at_work {
+        at_work::starting(&mut everything);
+    }
     shut_out(ctx, &manifest, &mut everything).await;
     let brought = brought(&manifest, supported, &beside, &everything);
     let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();

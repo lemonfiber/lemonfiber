@@ -209,6 +209,10 @@ impl Ctx {
     /// A context over the seams a surface handed it, against a given stack.
     #[must_use]
     pub fn new(seams: Seams, stack: Source, settings: Settings, environment: Environment) -> Self {
+        let seams = Seams {
+            runner: super::at_work::over(seams.runner, settings.env_file.as_deref()),
+            ..seams
+        };
         // Built here rather than handed over, because it is written over the runner
         // rather than over the machine: asking this machine its name means running a
         // program, and which program runner that is, is this context's answer already.
