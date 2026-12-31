@@ -57,7 +57,7 @@ pub(super) async fn seed_media_server(
 
     // The decline service's key, minted in the server the decline service names.
     wirings.extend(
-        ctx.step(decline::seed_decline_key(ctx, services, fillers))
+        ctx.step(Box::pin(decline::seed_decline_key(ctx, services, fillers)))
             .await,
     );
 

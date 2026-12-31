@@ -253,13 +253,13 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
 
     // The media server and everything that signs in to it as its administrator.
     wirings.extend(
-        seed_media_server(
+        Box::pin(seed_media_server(
             ctx,
             &manifest.services,
             &fillers,
             (&mut baseline, &kept_off),
             data_root.as_deref(),
-        )
+        ))
         .await,
     );
 
