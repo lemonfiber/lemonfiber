@@ -1,0 +1,159 @@
+name: probe-guard-taken
+on:
+  push:
+    branches: [probe/guard-taken]
+concurrency:
+  group: probe-guard-taken
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  taken_out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Each cure taken out in turn
+        run: |
+          cat > "$RUNNER_TEMP/taken_out.py" <<'TAKEN'
+          """taken_out.py: takes each cure out in turn and requires that a test named for it is red without it."""
+          import re
+          import subprocess
+          import sys
+
+          CORE = "crates/lemonfiber-core/src/"
+          CLI = "crates/lemonfiber/src/"
+          CASES = [
+              ("H1 a revoked key is dropped", "lemonfiber-core", CORE + "app/keeping_out/made.rs",
+               "                one.listed = false;\n            }\n        }\n        for (app, key)",
+               "                one.listed = false;\n            }\n        }\n        self.keys.retain(|one| one.listed || one.server.is_none());\n        for (app, key)",
+               ["a_key_revoked_since_is_named_to_the_guard_still"]),
+              ("H1 a replaced key is not remembered", "lemonfiber-core", CORE + "app/keeping_out.rs",
+               "    if filed.is_empty() {\n        return Ok(());", "    if filed.is_empty() || !app.is_empty() {\n        return Ok(());",
+               ["credentials::declining::tests::a_rotation_waits_its_turn_and_remembers_the_key_it_replaced",
+                "credentials::gating::tests::a_rotation_waits_its_turn_and_remembers_the_key_it_replaced"]),
+              ("H1 the start", "lemonfiber-core", CORE + "app/engine/settling.rs",
+               "    let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;\n    report.unsettled.extend(unguarded);\n    let pass", "    let pass",
+               ["the_first_start_after_a_restore_hands_the_guard_every_key_remembered"]),
+              ("H1 a start after a restore", "lemonfiber-core", CORE + "seed/run/following.rs",
+               "if ctx.dry_run || !made::kept(ctx).owed {", "if ctx.dry_run || made::kept(ctx).owed {",
+               ["the_first_start_after_a_restore_hands_the_guard_every_key_remembered",
+                "a_guard_not_answering_after_a_restore_is_said_and_owed_still"]),
+              ("H1 a restore marks nothing", "lemonfiber-core", CORE + "app/keeping_out/made.rs",
+               "    record.owed = true;\n", "", ["a_restore_leaves_the_guard_owed_every_key_remembered"]),
+              ("H1 a restore forgets", "lemonfiber-core", CORE + "app/keeping_out/made.rs",
+               "    record.joined(before);\n", "    drop(before);\n",
+               ["what_was_remembered_before_a_restore_is_remembered_after_it_and_the_guard_is_owed"]),
+              ("H1 a restored guard is closed", "lemonfiber-core", CORE + "app/restore/closing.rs",
+               "std::fs::remove_file(at).is_err()", "std::fs::metadata(at).is_err()",
+               ["a_guard_restored_holds_nothing_until_the_next_start"]),
+              ("H1 an unmanaged guard is not", "lemonfiber-core", CORE + "app/restore/closing.rs",
+               "            crate::unmanaged::covers(&unmanaged, &one.service),\n", "            crate::unmanaged::covers(&[], &one.service),\n",
+               ["a_guard_declared_unmanaged_keeps_what_the_backup_held"]),
+              ("H1 a backup keeps an unmanaged guard's", "lemonfiber-core", CORE + "backup/run.rs",
+               "if theirs && crate::app::restore::guards(placed) {", "if theirs && !crate::app::restore::guards(placed) {",
+               ["what_a_stream_guard_enforces_is_left_out_unless_the_guard_is_the_operators_own"]),
+              ("L5 no bound", "lemonfiber-core", CORE + "app/keeping_out/made.rs",
+               "while self.keys.len() > KEPT_OUT_MOST {", "while self.keys.len() > 2 * KEPT_OUT_MOST {",
+               ["the_oldest_that_no_server_lists_is_let_go_of_first_and_that_is_said_once",
+                "an_older_key_the_guard_is_told_of_no_more_is_said"]),
+              ("H2 nobody waits", "lemonfiber-core", CORE + "app/keeping_out/turn.rs",
+               "        let held = Hold::tried(&at);\n        if held.is_some() {", "        let held = Hold::tried(&at);\n        if held.is_some() || held.is_none() {",
+               ["an_envelope_is_read_and_handed_over_by_one_run_at_a_time",
+                "no_key_is_made_or_revoked_while_another_run_changes_them",
+                "no_key_is_made_while_another_run_changes_them",
+                "credentials::declining::tests::a_rotation_waits_its_turn_and_remembers_the_key_it_replaced",
+                "credentials::gating::tests::a_rotation_waits_its_turn_and_remembers_the_key_it_replaced"]),
+              ("H3 a new key past an unmanaged guard", "lemonfiber-core", CORE + "app/keeping_out.rs",
+               "        .chain(record.said_let_go())\n        .collect())", "        .filter(|_| false)\n        .chain(record.said_let_go())\n        .collect())",
+               ["a_guard_declared_unmanaged_is_said_to_let_each_key_through_by_its_sha256",
+                "a_rotation_past_an_unmanaged_guard_lands_and_names_the_key_to_refuse"]),
+              ("H3 the seed", "lemonfiber-core", CORE + "app/keeping_out.rs",
+               ".filter(|_| !keys.is_empty())", ".filter(|_| keys.is_empty())",
+               ["a_guard_declared_unmanaged_is_said_to_let_each_key_through_by_its_sha256",
+                "nothing_is_said_of_an_unmanaged_guard_while_no_key_is_listed"]),
+              ("H3 the doctor", "lemonfiber-core", CORE + "app/engine/diagnosis/deferring/guarded.rs",
+               "let theirs = theirs.into_iter().map(|one| one.said).collect();", "let theirs = theirs.into_iter().map(|one| one.said).skip(9).collect();",
+               ["the_guarded_keys_check_names_what_an_unmanaged_guard_is_to_refuse"]),
+              ("M1 a stopped server is waited for", "lemonfiber-core", CORE + "app/keeping_out.rs",
+               "filed.whole &= stopped(fillers, &server);", "filed.whole = false;",
+               ["a_key_stays_kept_out_for_good_and_a_server_left_is_not_waited_for"]),
+              ("H1 of the first read, an unread list", "lemonfiber-core", CORE + "app/keeping_out.rs",
+               "filed.whole &= stopped(fillers, &server);", "filed.whole &= true;",
+               ["the_keys_of_the_server_watched_from_and_of_the_one_signed_in_through_are_both_named"]),
+              ("M2 a key left behind", "lemonfiber-core", CORE + "seed/run/gate/former.rs",
+               "if now.is_some_and(|now| now.id() == server.id()) {", "if now.is_some_and(|now| !now.id().is_empty()) {",
+               ["a_key_at_the_server_used_before_is_revoked_there_and_remembered",
+                "a_key_that_may_be_left_at_a_server_not_answering_is_said_with_what_to_do"]),
+              ("M2 the doctor's command", "lemonfiber-core", CORE + "app/engine/diagnosis/deferring/guarded.rs",
+               "former: (app == GATE_APP && signed_in", "former: (app == GATE_APP && app.is_empty() && signed_in",
+               ["the_guarded_keys_check_knows_a_former_key_and_one_a_silent_server_listed_before"]),
+              ("M4 the choice", "lemonfiber-core", CORE + "wiring/run/unguarded.rs",
+               "if ![serve::CAPABILITY, source::CAPABILITY].contains(&capability) {", "if capability != \"none\" {",
+               ["a_media_server_is_not_chosen_while_no_guard_is"]),
+              ("M5 an unread list and a try", "lemonfiber-core", CORE + "doctor/keeping_out.rs",
+               "attempted(one, keys, guard.whole)", "attempted(one, keys, true)",
+               ["a_try_with_a_key_that_could_not_be_read_names_how_to_replace_both"]),
+              ("L2 a removal", "lemonfiber-core", CORE + "app/plugins/removing.rs",
+               "        let anew = crate::seed::run::guarded_anew(ctx, guarding.as_deref()).await;\n        came_to.unsettled.extend(anew);\n",
+               "        drop(guarding);\n",
+               ["a_guard_a_removal_puts_in_force_is_handed_what_it_enforces"]),
+              ("L4 a list read later", "lemonfiber-core", CORE + "seed/run/again.rs",
+               "|| super::enveloping::unlisted(&wiring.state);", ";",
+               ["a_key_list_unread_at_first_is_reported_as_a_later_pass_found_it"]),
+              ("the status after a restore", "lemonfiber-core", CORE + "app/keeping_out.rs",
+               ".filter(|_| made::kept(ctx).owed)?;", ".filter(|_| !made::kept(ctx).owed)?;",
+               ["the_status_says_nobody_gets_in_while_a_restored_guard_holds_nothing"]),
+              ("L6 a guard holding nothing", "lemonfiber-core", CORE + "doctor/keeping_out.rs",
+               "        said.push(Verdict::Warn(shut()));\n", "        let _ = shut();\n",
+               ["a_guard_that_holds_nothing_yet_is_said_to_let_nobody_in"]),
+              ("L7 an install", "lemonfiber-core", CORE + "app/plugins/installing/taking_up.rs",
+               "    followed.unsettled.extend(unguarded);\n", "    followed.unsettled.truncate(usize::from(unguarded.is_none()));\n",
+               ["an_install_and_an_update_say_a_guard_was_not_handed_what_it_enforces"]),
+              ("L7 an update", "lemonfiber-core", CORE + "app/plugins/updating/recording.rs",
+               "    followed.unsettled.extend(unguarded);\n", "    followed.unsettled.truncate(usize::from(unguarded.is_none()));\n",
+               ["an_install_and_an_update_say_a_guard_was_not_handed_what_it_enforces"]),
+          ]
+
+
+          def ran(crate, names):
+              target = ["--bin", "lemonfiber"] if crate == "lemonfiber" else ["--lib"]
+              command = ["cargo", "test", "--locked", "-p", crate, *target, "--", *names]
+              done = subprocess.run(command, capture_output=True, text=True)
+              said = done.stdout + done.stderr
+              red = set(re.findall(r"^test (\S+) \.\.\. FAILED", said, re.M))
+              green = set(re.findall(r"^test (\S+) \.\.\. ok", said, re.M))
+              if not red and not green:
+                  print(said[-4000:])
+              return red, green
+
+
+          wrong = 0
+          CRATES = sys.argv[1:] or ["lemonfiber", "lemonfiber-core"]
+          CASES = [case for case in CASES if case[1] in CRATES]
+          for crate in CRATES:
+              names = sorted({name for case in CASES if case[1] == crate for name in case[5]})
+              red, green = ran(crate, names)
+              held = all(any(name in one for one in green) for name in names) and not red
+              print(f"== {crate} as it is: {len(green)} green, {len(red)} red: {sorted(red)} {'ok' if held else 'WRONG'}", flush=True)
+              wrong += not held
+          for title, crate, path, whole, without, names in CASES:
+              text = open(path).read()
+              if text.count(whole) != 1:
+                  print(f"== {title}: found {text.count(whole)} times WRONG", flush=True)
+                  wrong += 1
+                  continue
+              open(path, "w").write(text.replace(whole, without))
+              red, green = ran(crate, names)
+              open(path, "w").write(text)
+              seen = all(any(name in one for one in red) for name in names)
+              print(f"== {title}: red without it: {sorted(red)} {'ok' if seen else 'WRONG'}", flush=True)
+              wrong += not seen
+          sys.exit(wrong != 0)
+          TAKEN
+          python3 -I "$RUNNER_TEMP/taken_out.py" lemonfiber-core
