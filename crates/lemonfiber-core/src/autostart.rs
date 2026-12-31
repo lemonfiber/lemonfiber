@@ -36,9 +36,11 @@ use serde::{Deserialize, Serialize};
 /// answer for somebody who starts the stack by hand and means to. The sentence
 /// has to leave that operator with a decision rather than a warning.
 pub const DECLINE_CONSEQUENCE: &str =
-    "After a restart — an overnight operating-system update, a power cut — nothing comes back on \
-     its own. Downloads stop and the library goes offline, no error is shown and no notification \
-     is sent, and it stays that way until you run lemonfiber up yourself.";
+    "If you say no: after a restart, such as an overnight update or a power cut, Docker usually \
+     brings back what was running, where Docker starts by itself. But nothing tells you then that \
+     your data drive is missing or that a service stayed away, and a new VPN port is not passed \
+     on. Where Docker does not start by itself, nothing comes back, and no notification is sent, \
+     until you run lemonfiber up yourself.";
 
 /// The operator's answer to the autostart question, kept between runs.
 ///
@@ -152,6 +154,13 @@ pub struct Returning {
     /// none in the second.
     #[serde(default)]
     last_run: Option<Vec<String>>,
+    /// Whether what the last start named came up whole when somebody started it, rather
+    /// than falling short or coming back by itself after a restart.
+    #[serde(default)]
+    stands: bool,
+    /// Each service the last start waited for that did not come up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    short: Vec<String>,
     /// Whether the last thing that happened to the stack was a stop the operator
     /// asked for.
     ///
@@ -225,8 +234,36 @@ impl Returning {
     /// Which also un-stops the record: a start is the operator saying they want it
     /// running, and a deliberate stop three days ago has been answered by it.
     pub fn started(&mut self, forms: &[String]) {
+        if self.last_run.as_deref() != Some(forms) {
+            self.stands = false;
+            self.short.clear();
+        }
         self.last_run = Some(forms.to_vec());
         self.halted = false;
+    }
+
+    /// Record that what the last start named came up whole.
+    pub fn stood(&mut self) {
+        self.stands = true;
+        self.short.clear();
+    }
+
+    /// Record that the last start waited for each of `services`, which did not come up.
+    pub fn fell_short(&mut self, services: &[String]) {
+        self.short = services.to_vec();
+    }
+
+    /// Each service the last start waited for that did not come up.
+    #[must_use]
+    pub fn short(&self) -> &[String] {
+        &self.short
+    }
+
+    /// Whether the forms last started came up whole when somebody started them, as where
+    /// none was ever started.
+    #[must_use]
+    pub const fn stands(&self) -> bool {
+        self.stands || self.last_run.is_none()
     }
 
     /// Record that the operator asked for the stack to stop.

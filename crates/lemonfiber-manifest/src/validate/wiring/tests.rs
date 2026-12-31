@@ -157,6 +157,28 @@ fn the_same_ask_written_twice_is_caught() {
     );
 }
 
+/// The shipped stack with one more link, from lemonfiber itself.
+fn from_itself(end: &str) -> Vec<String> {
+    messages(&format!(
+        "{SHIPPED}\n[[wiring]]\nby = \"lemonfiber\"\n{end}why = \"It is the stack's\"\n"
+    ))
+}
+
+#[test]
+fn a_choice_of_filler_for_what_lemonfiber_asks_is_sound_and_no_other_link_from_it_is() {
+    let chosen = from_itself("asks = \"quality.sync\"\nfilled_by = \"recyclarr\"\n");
+    assert!(chosen.is_empty(), "{chosen:?}");
+
+    for end in ["asks = \"quality.sync\"\n", "to = \"recyclarr\"\n"] {
+        let said = from_itself(end);
+        assert!(
+            said.iter()
+                .any(|one| one.contains("by names lemonfiber, which is not a service")),
+            "{end}: {said:?}"
+        );
+    }
+}
+
 /// The stack this binary ships declares links and every one of them holds.
 #[test]
 fn every_link_the_shipped_stack_declares_is_sound() {

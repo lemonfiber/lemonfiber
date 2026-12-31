@@ -10,6 +10,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use serde_json::{json, Value};
 
 use super::checking::checked;
+use super::listed::{listing, UPSTREAM};
 use super::{engine, failed_at, json_at, recorded, source, FRONTED, PROVED};
 use crate::plugin::recording::{Recorded, Took};
 
@@ -46,6 +47,7 @@ fn source_answering(answered: &Value) -> Arc<Fake> {
             "/lemonfiber/adapter/v1/ready",
             vec![Answer::reply(200, "true")],
         ),
+        listing(UPSTREAM, "10.11.11"),
         (
             "/System/Info/Public",
             vec![json("{\"ProductName\": \"Jellyfin Server\"}".to_owned())],

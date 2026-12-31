@@ -74,6 +74,13 @@
       "items": {
         "$ref": "Waiting.json"
       }
+    },
+    "watched": {
+      "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

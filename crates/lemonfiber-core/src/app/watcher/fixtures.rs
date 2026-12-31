@@ -13,17 +13,21 @@ use crate::config::Settings;
 pub(crate) const PLUGIN: &str = "watcher";
 
 /// A context reaching the watcher over `http`, holding its key where `keyed`, its
-/// settings beside an env file in `project`, and nothing installed.
+/// settings beside an env file in `project`, every form started whole and nothing
+/// installed.
 pub(crate) fn bare(project: &std::path::Path, keyed: bool, http: Arc<Fake>) -> Ctx {
     let env = project.join(".env");
     let _ = std::fs::write(&env, "");
-    crate::test_support::contracted_context(project, PLUGIN, keyed)
+    let ctx = crate::test_support::contracted_context(project, PLUGIN, keyed)
         .settings(Settings {
             env_file: Some(env),
+            stack_dir: Some(project.to_path_buf()),
             ..Settings::default()
         })
         .build()
-        .with_http(http)
+        .with_http(http);
+    crate::test_support::started_whole(&ctx, &[]);
+    ctx
 }
 
 /// The same, with the watcher installed and chosen to fill `status.watch`.

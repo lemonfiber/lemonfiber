@@ -395,13 +395,15 @@ pub enum Request {
     },
     /// Remove everything lemonfiber keeps on this machine.
     ///
-    /// The two directories and everything under them, the services' own files and the
-    /// backups too. Your library, your downloads and the containers stay. It makes no backup,
-    /// is refused while a service runs, and only lists what would go until `--confirm`.
+    /// The services' own files and the backups too, making no backup. Your library, downloads
+    /// and containers stay. Refused while a service runs; only listed until `--confirm`.
     Forget {
-        /// Go ahead and remove it, having seen what would go.
+        /// Go ahead and remove it.
         #[arg(long)]
         confirm: bool,
+        /// Go ahead though Docker does not answer, by the name the listing gives.
+        #[arg(long, value_name = "NAME")]
+        unseen: Option<String>,
     },
     /// Take lemonfiber off this machine, at one of four removals.
     ///

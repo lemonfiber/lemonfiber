@@ -324,6 +324,7 @@ that it is a fault of the stack.
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-3` | `JOB_STAYS` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a job would not come off this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-4` | `USE_UNKNOWN` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while nothing said whether a service runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 
@@ -869,6 +870,7 @@ that it is a fault of the stack.
 | `WIRE-7` | `ALREADY_FILLS` | advisory | 1 | 400 | 0.18.0 | Raised where the service chosen already fills the capability, so there is nothing to change. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WIRE-8` | `VPN_DECLINED` | error | 1 | 409 | 0.18.0 | Raised where a choice names what fills the egress guard while torrents run without a VPN. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WIRE-9` | `MEDIA_SHARED` | error | 1 | 409 | 0.18.0 | Raised where a curator is chosen while another curator files one of its media types and a media type it does not. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `WIRE-10` | `MEDIA_UNSERVED` | error | 1 | 409 | 0.20.0 | Raised where a media server is chosen that would leave media the one filling media.serve serves with nothing to serve them to the household. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `WIRING` — drift between services
 
