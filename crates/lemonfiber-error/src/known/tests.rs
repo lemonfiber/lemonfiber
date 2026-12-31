@@ -80,14 +80,27 @@ fn what_follows_a_known_secrets_name_is_withheld_however_it_is_written() {
         "refused tracker:address: abc123",
         "tracker:address=abc123",
         "refused 'tracker:address=abc123'",
+        "sonarr:api-key:abc123",
+        "refused {\"sonarr:api-key\":\"abc123\"}",
+        "refused sonarr:api-key = abc123",
+        "refused sonarr:api-key : abc123",
+        "refused sonarr:api-key =abc123",
+        "refused tracker:address = abc123",
+        "refused authelia:totp-issuer:abc123",
     ] {
         let said = withheld_text(line);
         assert!(
             said.contains(REDACTED) && !said.contains("abc123"),
             "{said}"
         );
+        assert_eq!(withheld_text(&said), said);
     }
-    for line in ["refused x:quality: high", "refused x:quality=high"] {
+    for line in [
+        "refused x:quality: high",
+        "refused x:quality=high",
+        "refused x:quality = high",
+        "it takes sonarr:api-key from there : high",
+    ] {
         assert_eq!(withheld_text(line), line);
     }
     assert!(is_by_hand(&here(&[

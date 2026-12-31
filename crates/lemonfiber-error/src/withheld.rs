@@ -30,7 +30,7 @@
 //! read as a setting here and as a sentence at `/api/config`. A rule each call site
 //! decides for itself is a rule most of them will decide differently.
 
-use crate::known::{announced, declared_secret, is_known};
+use crate::known::{announced, declared_secret, is_known, parted, SEPARATORS};
 
 /// The words that name a credential itself: a setting called by one is secret, and a
 /// path segment after one is the credential it names.
@@ -375,13 +375,28 @@ pub fn withheld_by(line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
 fn withheld_within(line: &str) -> String {
     let mut safe: Vec<String> = Vec::new();
     let mut redact_next = false;
+    let mut after_secret = false;
     for token in line.split_whitespace() {
+        let named = std::mem::take(&mut after_secret);
+        let set = token.strip_prefix(SEPARATORS).filter(|_| named);
         if redact_next {
             redact_next = false;
             safe.push(marked(token));
             continue;
         }
+        // `sonarr:api-key = abc123` — the separator stands apart from the known name before it.
+        if let Some(value) = set {
+            redact_next = value.is_empty();
+            let separator = token.strip_suffix(value).unwrap_or_default();
+            safe.push(if redact_next {
+                token.to_owned()
+            } else {
+                format!("{separator}{}", marked(value))
+            });
+            continue;
+        }
         if is_known(token) {
+            after_secret = keeps(token);
             safe.push(token.to_owned());
             continue;
         }
@@ -391,6 +406,17 @@ fn withheld_within(line: &str) -> String {
             safe.push(token.to_owned());
             safe.push(REDACTED.to_owned());
             break;
+        }
+        // A known name holds a separator of its own, so it is asked about before the first one is
+        // taken for the end of a name.
+        if announced(token).is_some_and(keeps) {
+            redact_next = true;
+            safe.push(token.to_owned());
+            continue;
+        }
+        if let Some((name, separator, value)) = parted(token).filter(|(name, ..)| keeps(name)) {
+            safe.push(format!("{name}{separator}{}", marked(value)));
+            continue;
         }
         if let Some(named) = joined(token)
             .or_else(|| queried(token))
@@ -403,8 +429,7 @@ fn withheld_within(line: &str) -> String {
         // stands in front of the colon is a field's name and not a sentence's word.
         redact_next = token
             .strip_suffix(':')
-            .is_some_and(|marker| is_secret(marker) && names_a_field(marker))
-            || announced(token).is_some_and(|name| is_secret(name) || declared_secret(name));
+            .is_some_and(|marker| is_secret(marker) && names_a_field(marker));
         safe.push(token.to_owned());
     }
     // Rebuilt from tokens, so the original spacing is not preserved; a line that
@@ -415,6 +440,12 @@ fn withheld_within(line: &str) -> String {
     } else {
         line.to_owned()
     }
+}
+
+/// Whether what is set under the known name `name` is kept to itself: one declared a secret, or
+/// one that sounds like it.
+fn keeps(name: &str) -> bool {
+    is_secret(name) || declared_secret(name)
 }
 
 /// The value standing where one was announced, withheld — or left as it is where an
@@ -440,8 +471,7 @@ fn joined(token: &str) -> Option<String> {
         (None, Some((name, value))) => (name, value, ':'),
         (None, None) => return None,
     };
-    let secret = is_secret(name) || declared_secret(name);
-    (secret && !value.is_empty() && !already_withheld(value))
+    (is_secret(name) && !value.is_empty() && !already_withheld(value))
         .then(|| format!("{name}{separator}{REDACTED}"))
 }
 

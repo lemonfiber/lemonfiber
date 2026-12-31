@@ -63,7 +63,7 @@ mod reproving;
 // disk under it.
 mod standing;
 // Installing from a git source: the revision resolved, the commit fetched as data.
-mod fetching;
+pub(crate) mod fetching;
 // Installing a plugin the bundle installs: its tree read from this build, nothing fetched.
 mod embedding;
 mod errand;

@@ -28,6 +28,7 @@ pub(crate) use asked::{answers, pinned, reached, reached_inside, reaching, Insid
 pub(crate) use drawing::Drawing;
 pub use holding::Keeping;
 pub use record::Holder;
+pub(crate) use record::LOCKS;
 pub use serving::{Listened, Listens, Nowhere, Untaken};
 
 /// The command that has the listener served for as long as this machine runs.

@@ -100,6 +100,10 @@ fn records(paths: &Paths) -> Vec<PathBuf> {
         paths.playback().join("2026-12-31.json"),
         paths.stack().join(crate::project::FILE),
         paths.stack().join(crate::project::LABELS),
+        paths.stack().join(".env"),
+        paths.config_dir().join("stack-listener.serving.lock"),
+        paths.config_dir().join("stack-listener.acting.lock"),
+        paths.data_dir().join("checkouts"),
     ]
 }
 

@@ -12,7 +12,7 @@ static KNOWN: RwLock<BTreeMap<String, bool>> = RwLock::new(BTreeMap::new());
 const TIMES: [&str; 4] = ["@hourly", "@daily", "@weekly", "@monthly"];
 
 /// What stands between a name and what it is set to.
-const SEPARATORS: [char; 2] = [':', '='];
+pub(crate) const SEPARATORS: [char; 2] = [':', '='];
 
 /// Take each of `names`, which a manifest or the register of installed plugins gives something,
 /// for a name from here on, each with whether it was declared a secret.
@@ -46,6 +46,19 @@ pub(crate) fn announced(token: &str) -> Option<&str> {
         token.trim_end_matches(|one: char| !one.is_alphanumeric() && !SEPARATORS.contains(&one));
     let name = bare(told.strip_suffix(SEPARATORS)?);
     held(name).map(|_| name)
+}
+
+/// `token` where it is a known name set to something: the name with whatever stands before it, the
+/// separator, and what it is set to.
+pub(crate) fn parted(token: &str) -> Option<(&str, char, &str)> {
+    let separators = token.char_indices().rev();
+    separators
+        .filter(|(_, one)| SEPARATORS.contains(one))
+        .find_map(|(at, separator)| {
+            let (name, rest) = token.split_at(at);
+            let set = rest.strip_prefix(separator)?;
+            held(bare(name)).map(|_| (name, separator, set))
+        })
 }
 
 /// Whether `token` is a known name and nothing more, or one set to a time a schedule names. What

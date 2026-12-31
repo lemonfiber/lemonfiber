@@ -17,6 +17,9 @@ const SERVING: &str = "stack-listener.serving.lock";
 /// The lock an act that has it served holds for as long as it runs.
 const ACTING: &str = "stack-listener.acting.lock";
 
+/// Every lock held beside what is kept of it.
+pub(crate) const LOCKS: [&str; 2] = [SERVING, ACTING];
+
 /// Which run serves the listener.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

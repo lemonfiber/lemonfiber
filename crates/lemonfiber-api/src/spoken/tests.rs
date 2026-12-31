@@ -1,6 +1,7 @@
 use axum::body::to_bytes;
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::Response;
+use lemonfiber_error::codes::config::LEFT_BY_ROOT;
 use lemonfiber_error::codes::play::SERVER_SILENT;
 use lemonfiber_error::household::Words;
 use lemonfiber_error::{Problem, Remedy};
@@ -79,6 +80,41 @@ async fn a_refusal_reaches_a_member_in_the_households_words() {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default();
         assert_eq!(unhoused(sentence), None, "{sentence}");
+    }
+}
+
+/// What stopped over a file of root's names the file and the command that gives it back to the
+/// operator alone: a member hears that it does not work now and that whoever runs the house knows,
+/// answered at once and as a refusal on the way out.
+#[tokio::test]
+async fn a_file_of_roots_in_the_way_is_no_words_of_a_members() {
+    let stopped = Problem::new(
+        LEFT_BY_ROOT,
+        "Some of lemonfiber's own files belong to root and could not be read",
+        "Something run with sudo left them there.",
+        Remedy::new("Give them back to 1000:1001.")
+            .with_detail("sudo chown -h 1000:1001 /home/ada/.config/lemonfiber/grants.json"),
+    )
+    .or_try(Remedy::new("Then let the doctor look for more").with_detail("lemonfiber doctor"))
+    .with_detail("/home/ada/.config/lemonfiber/grants.json");
+    let answered = |audience| {
+        let reply = crate::read::answered_for(Err(Box::new(stopped.clone())), audience);
+        reply.body.unwrap_or_default()
+    };
+    let on_the_way_out = body(for_audience(
+        Audience::Household,
+        refused(StatusCode::INTERNAL_SERVER_ERROR, stopped.clone()),
+    ))
+    .await;
+
+    assert!(answered(Audience::Operator).contains("grants.json"));
+    for text in [answered(Audience::Household), on_the_way_out] {
+        let told = Words::of(LEFT_BY_ROOT);
+        assert!(told.told && text.contains(told.said), "{text}");
+        assert!(text.contains(told.remedy), "{text}");
+        for operators in ["/home", "grants", "chown", "sudo", "root", "doctor"] {
+            assert!(!text.contains(operators), "{operators}: {text}");
+        }
     }
 }
 

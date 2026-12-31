@@ -10,6 +10,8 @@ use lemonfiber_platform::fs::{self, left_by_root, owned, Left, Looked, Owned};
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::engine::LOCKFILE;
+use crate::app::plugins::fetching::CHECKOUTS;
+use crate::app::project::WRITTEN;
 use crate::app::targets::held_beneath;
 use crate::app::Ctx;
 use crate::config::held::beside;
@@ -67,13 +69,17 @@ impl LeftByRootCheck {
 }
 
 /// Each file and directory lemonfiber keeps in the layout `paths`, with what is held while one is
-/// changed, and the operator's overlay, which it reads.
+/// changed or served, where it fetches plugins to, and the operator's overlay, which it reads.
 fn kept(paths: &Paths) -> Vec<PathBuf> {
     let own = every().filter(|one| !SERVICES.contains(&one.accessor));
-    let named = [LOCKFILE, crate::overlay::FILE].map(|name| paths.config_dir().join(name));
+    let named = [LOCKFILE, crate::overlay::FILE]
+        .into_iter()
+        .chain(crate::listener::LOCKS)
+        .map(|name| paths.config_dir().join(name));
     own.map(|one| (one.at)(paths))
         .flat_map(|at| [beside(&at), at])
         .chain(named)
+        .chain([paths.data_dir().join(CHECKOUTS)])
         .collect()
 }
 
@@ -85,9 +91,10 @@ fn written(ctx: &Ctx, stack: &Path) -> Vec<PathBuf> {
         .paths()
         .map(Path::new)
         .filter(|one| held_beneath(stack, one) == stack);
-    [crate::project::FILE, crate::project::LABELS]
-        .map(Path::new)
+    WRITTEN
         .into_iter()
+        .chain([crate::project::LABELS])
+        .map(Path::new)
         .chain(own)
         .map(|one| stack.join(one))
         .collect()

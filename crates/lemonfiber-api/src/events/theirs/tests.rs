@@ -156,6 +156,28 @@ fn an_unmade_reading_is_unread_by_the_code_that_stopped_it() {
     );
 }
 
+/// A file of the operator's that stopped a reading is named to no member on their stream.
+#[test]
+fn a_reading_stopped_over_a_file_of_roots_names_none_to_a_member() {
+    use lemonfiber_error::codes::config::LEFT_BY_ROOT;
+    use lemonfiber_error::household::FAULT;
+    use lemonfiber_error::{Problem, Remedy};
+    let stopped = Problem::new(
+        LEFT_BY_ROOT,
+        "Your settings at /home/ada/.env could not be read, because it belongs to root",
+        "Something run with sudo left it there.",
+        Remedy::new("Give it back").with_detail("sudo chown -h 1000:1001 /home/ada/.env"),
+    );
+    for reading in [Reading::Household, Reading::Held, Reading::Playing] {
+        let told = reading.unread(&stopped).for_household().outcome;
+        let said = told.envelope().to_json().unwrap_or_default();
+        assert!(said.contains(FAULT), "{said}");
+        for operators in ["/home", "chown", "sudo", "root"] {
+            assert!(!said.contains(operators), "{operators}: {said}");
+        }
+    }
+}
+
 /// A stack that cannot be read is said as each of the three unread, rather than as an
 /// empty household, an empty shelf and a quiet house.
 #[tokio::test(start_paused = true)]

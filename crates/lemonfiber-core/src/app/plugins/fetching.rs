@@ -303,7 +303,7 @@ async fn standing(ctx: &Ctx, from: &str) -> Fetchable {
 }
 
 /// The directory under lemonfiber's own data directory checkouts are made in.
-const CHECKOUTS: &str = "checkouts";
+pub(crate) const CHECKOUTS: &str = "checkouts";
 
 /// How many checkouts this process has named, so each is named apart from every other.
 static NAMED: AtomicU64 = AtomicU64::new(0);
