@@ -216,8 +216,7 @@ impl Keys<'_> {
     }
 
     /// Hold every key in use to opening the server it was made at, and every key made so
-    /// far that a server may still take to being refused at the household's address, where
-    /// anybody is still answered what is open to them.
+    /// far to being [`Self::refused`].
     ///
     /// # Panics
     ///
@@ -228,6 +227,16 @@ impl Keys<'_> {
         for one in self.in_use(&behind) {
             one.opens(when);
         }
+        self.refused(&behind, when);
+    }
+
+    /// Hold every key made so far that a server may still take to being refused at the
+    /// household's address, where anybody is still answered what is open to them.
+    ///
+    /// # Panics
+    ///
+    /// At the first that is not so, naming the key, the place and `when`.
+    fn refused(&self, behind: &Behind, when: &str) {
         let open = behind.asked(("GET", OPEN), "", "").map(|got| got.status);
         assert_eq!(open, Ok(TAKEN), "{when}: {OPEN} with no key");
         for one in &self.made {
@@ -337,7 +346,8 @@ impl Keys<'_> {
     }
 
     /// Only the service `restored` backed up and, once each key is replaced, put back. Where it
-    /// is the media server, it takes the older keys again, which the guard goes on refusing;
+    /// is the media server, it takes the older keys again, which the guard goes on refusing, and
+    /// knows none of the newer ones, so a seed makes others;
     /// where it is the guard, it lets nobody in until the start hands it what it enforces, and
     /// refuses the newer keys from then on.
     ///
@@ -368,6 +378,8 @@ impl Keys<'_> {
             for older in &before {
                 older.opens(&when);
             }
+            self.refused(&behind, &when);
+            step(&core.run(&["seed"], ""), &when);
         } else {
             assert!(
                 put_back.printed.contains("lets nobody in until"),
