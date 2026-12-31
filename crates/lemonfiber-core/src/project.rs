@@ -57,10 +57,10 @@ pub const FILE: &str = "compose.generated.yml";
 /// written under: one no start activates, and no form or plugin can be named.
 pub const WAITING: &str = "lemonfiber.waiting";
 
-/// Every refusal a start or a restart answers with for a service held back under
-/// [`WAITING`] that it names: until a proof owed it holds, or until the operator gives what
-/// it needs to start; and the refusals of the act that gives it that, where its first start
-/// could not claim it: stopped again, or still running where that stop failed too.
+/// Every refusal of its own a start or a restart answers with for a service held back under
+/// [`WAITING`] that it names: until a proof owed it holds, or until the operator gives what it
+/// needs to start; and of the act that gives it that, where its first start could not claim it:
+/// stopped again, or still running where that stop failed too.
 pub const REFUSALS: [crate::error::Code; 4] = [
     crate::error::codes::stack::SERVICE_OWED,
     crate::error::codes::stack::SERVICE_WAITING,
@@ -80,8 +80,7 @@ pub const UNFENCED: &str = "lemonfiber.unfenced";
 /// no start activates, and no form or plugin can be named.
 pub const UNEGRESSED: &str = "lemonfiber.unegressed";
 
-/// What the profile a stop activates to reach what a profile holds back starts with, before
-/// that profile: one no start activates, and no form or plugin can be named.
+/// What the profile a stop activates to reach what a profile holds back starts with, before it.
 pub const STOPPING: &str = "lemonfiber.stopping.";
 
 /// The file each service's label naming the digest of its entry is written to, beneath the
@@ -111,8 +110,10 @@ pub struct Project {
     /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
     /// of it and did not hold, and each placed inside one: started by no start that names it.
     pub owing: Vec<String>,
-    /// Each service held back under [`WAITING`]: each waiting for a value only the operator
-    /// gives, each of [`Self::owing`], and each held back with one of those.
+    /// Each of the stack's own services held back so because an install of its id is not done.
+    pub unfinished: Vec<String>,
+    /// Each service held back under [`WAITING`]: each waiting for a value only the operator gives,
+    /// each of [`Self::owing`] and [`Self::unfinished`], and each held back with one.
     pub waiting: Vec<String>,
 }
 
@@ -134,7 +135,20 @@ pub fn generated(
     );
     let topology = inputs.topology();
     let owing = held::owing(installed, &topology);
-    let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
+    let unfinished = held::unfinished(manifest, installed, reading);
+    let waiting = held::waiting(
+        manifest,
+        installed,
+        reading,
+        &topology,
+        (&owing, &unfinished),
+    );
+    let closed = reading
+        .unopened
+        .iter()
+        .chain(&unfinished)
+        .cloned()
+        .collect();
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);
@@ -155,18 +169,14 @@ pub fn generated(
         operator: reading.operator,
         owner: reading.owner,
     };
-    let proxying = proxying::Proxying::of(
-        (manifest, installed, chosen),
-        reading.setting,
-        reading.unopened,
-    );
+    let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting, &closed);
     let requested = installed
         .iter()
         .flat_map(crate::plugin::Installed::requested)
         .collect();
     let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
         .into_iter()
-        .map(|unit| entry::unopened(unit, reading.unopened, &requested))
+        .map(|unit| entry::unopened(unit, &closed, &requested))
         .map(|unit| match &proxying {
             Some(proxying) => proxying.published(unit),
             None => unit,
@@ -221,6 +231,7 @@ pub fn generated(
         unegressed: egressing.unegressed(),
         unrendered,
         owing: owing.into_iter().map(|one| one.service).collect(),
+        unfinished,
         waiting,
     }
 }

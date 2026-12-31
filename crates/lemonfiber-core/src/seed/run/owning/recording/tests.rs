@@ -1,5 +1,5 @@
 use super::super::FIELD;
-use super::{ours, record_ours, recorded_ours, reread, ELSEWHERE};
+use super::{open, ours, record_ours, recorded_ours, reread, ELSEWHERE, OPEN};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
 use crate::ports::service::Owner;
@@ -122,4 +122,33 @@ fn a_part_somebody_else_held_is_recorded_so_until_it_says_otherwise() {
         assert_eq!(baseline.expected("part", ELSEWHERE).is_some(), held);
         assert!(!reread(&mut baseline, ("part", MADE, at), Some(&Ok(owner))));
     }
+}
+
+/// That a part is open is recorded apart from who holds it: it stays so when somebody else comes to
+/// hold it, speaks for its own install alone, and goes once nobody owns it.
+#[test]
+fn a_part_left_open_is_recorded_so_apart_from_who_holds_it() {
+    let at = Instant::from_seconds(150);
+    let mut baseline = Baseline::new();
+    record_ours(&mut baseline, ("part", MADE), at);
+
+    assert!(reread(
+        &mut baseline,
+        ("part", MADE, at),
+        Some(&Ok(Owner::Theirs))
+    ));
+    assert!(open(&baseline, "part", MADE) && !ours(&baseline, "part", MADE));
+    assert!(!open(&baseline, "part", REMADE));
+    assert!(baseline.expected("part", ELSEWHERE).is_some());
+
+    assert!(reread(
+        &mut baseline,
+        ("part", MADE, at),
+        Some(&Ok(Owner::Open))
+    ));
+    assert!(!open(&baseline, "part", MADE));
+    assert_eq!(baseline.expected("part", OPEN), None);
+
+    reread(&mut baseline, ("part", MADE, at), Some(&Ok(Owner::Theirs)));
+    assert!(!open(&baseline, "part", MADE), "a closed one stays closed");
 }

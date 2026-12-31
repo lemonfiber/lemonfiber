@@ -1,5 +1,5 @@
 //! The value of a secret only the operator holds, entered for a service waiting for it:
-//! only what is missing is taken, so this replaces nothing.
+//! only what is missing is taken, so this replaces nothing but a code a part is claimed with.
 
 use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_manifest::Manifest;
@@ -16,6 +16,7 @@ use crate::model::{Reader, SecretEntered, SecretFrom, SettingsReport, Wanted};
 use crate::plugin::{Holding, Installed, GIVING};
 
 use super::changing::{released, REFUSING};
+use super::codes::is_code;
 use super::readers;
 use super::recorded::Recorded;
 use super::{listing, restarting, Keeping, Resolved, Source};
@@ -30,7 +31,8 @@ pub(super) enum Holder {
 }
 
 /// Enter `value` as `secret`, where an installed service reads it, only the operator holds
-/// it, it holds no value and a service waits for it or an adapter runs without it: kept in
+/// it, it holds no value or is a code, and a service waits for it or an adapter runs without it:
+/// kept in
 /// the secret store, journalled by the fingerprints of what it replaces and of itself, every
 /// file reading it written again, and every running service reading it restarted with
 /// every service it releases. A rehearsal says what it would come to and keeps nothing.
@@ -68,10 +70,11 @@ pub(super) async fn entered(
     if let Some(holder) = holder(secret, &manifest, installed) {
         return Err(Box::new(not_entered(secret, holder)));
     }
-    if read.as_ref().is_some_and(|one| one.held) {
+    let replacing = read.as_ref().is_some_and(|one| one.held);
+    if replacing && !is_code(installed, secret) {
         return Err(Box::new(held(secret)));
     }
-    let before = super::run::waiting(ctx, &manifest, installed);
+    let before = super::run::waiting_without(ctx, &manifest, installed, secret);
     if !waited_for(&before, secret) && !offered(installed, secret, reading) {
         return Err(Box::new(not_waited_for(secret)));
     }
@@ -115,6 +118,9 @@ pub(super) async fn entered(
     } else {
         let overwrites =
             writing::networked(ctx, &manifest, &register, &chosen, resolved, overwrites).await?;
+        if replacing {
+            forgotten(ctx, secret)?;
+        }
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
         let (unrestarted, first) = restarting::first_started(ctx, &addressed).await;
@@ -134,6 +140,20 @@ pub(super) async fn entered(
         entered: Some(entering),
         ..listing::report(ctx, &manifest, installed, None)
     })
+}
+
+/// The code held as `secret` dropped, and every file that handed it on written without it, before
+/// another is entered in its place.
+///
+/// # Errors
+///
+/// Where the store or a file could not be written.
+fn forgotten(ctx: &Ctx, secret: &str) -> Result<(), Box<Problem>> {
+    super::secrets_at(ctx)
+        .ok_or(crate::config::store::Failure::Nowhere)
+        .and_then(|store| super::dropped(&store, &[secret.to_owned()]))
+        .map_err(|failure| Box::new(failure.problem()))?;
+    super::files::reread_now(ctx, &Holding::Store(secret.to_owned()))
 }
 
 /// `value` kept as `secret`, the secret and each entry `overwrites` regenerates journalled

@@ -46,6 +46,7 @@ pub(in crate::app::plugins) fn begun(
         .zip(crate::settings::before::record_of(ctx, &would.plugin))
         .ok_or(crate::config::store::Failure::Nowhere);
     let (paths, at) = held.as_ref().map_err(diagnosed)?;
+    crate::settings::before::set_aside(ctx, &would.plugin).map_err(unkept(at))?;
     let record = serde_json::to_vec(would)
         .map_err(std::io::Error::from)
         .map_err(unkept(at))?;

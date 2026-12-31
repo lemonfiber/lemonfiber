@@ -419,7 +419,7 @@ async fn how_a_claimed_part_stands_is_read_from_its_adapters_word() {
     };
     for (owner, standing) in [
         ("ours", None),
-        ("theirs", Some(Ownerless::Refused)),
+        ("theirs", Some(Ownerless::SignedOut)),
         ("open", Some(Ownerless::Lost)),
         ("settling", Some(Ownerless::Silent)),
     ] {

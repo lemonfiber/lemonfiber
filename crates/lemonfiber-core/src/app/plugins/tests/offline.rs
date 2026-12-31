@@ -57,7 +57,7 @@ fn fresh(name: &str, serving: &Arc<Serving>) -> Ctx {
 }
 
 /// What an up of the library form, answering `offer`, came to.
-async fn up(
+pub(super) async fn up(
     ctx: &Ctx,
     offer: Option<InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<crate::error::Problem>> {
@@ -72,7 +72,7 @@ async fn up(
 }
 
 /// The yes a start's report asks for: its offer, with every approval its installs list.
-fn yes(report: LifecycleReport) -> Option<InstallsAgreed> {
+pub(super) fn yes(report: LifecycleReport) -> Option<InstallsAgreed> {
     let approved = report
         .installing
         .iter()

@@ -21,6 +21,10 @@ const HELD: &str = "before";
 /// What the record of a plugin being installed is named for, after its id.
 const INSTALLING: &str = "installing";
 
+/// What the record an install that was cut off kept is named for, after its plugin's id, while
+/// another install of that plugin keeps its own.
+const EARLIER: &str = "cut-off";
+
 /// What a secrets file held before an install wrote it.
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Before {
@@ -195,6 +199,57 @@ fn merged(before: &Before, now: &str) -> String {
     lines.join("\n") + if ended { "\n" } else { "" }
 }
 
+/// Set aside the record of `plugin` an install that was cut off kept, before another install of it
+/// keeps its own; nothing where none is kept, where one is set aside already, or where the
+/// register holds the plugin.
+///
+/// # Errors
+///
+/// Why it could not be set aside.
+pub(crate) fn set_aside(ctx: &Ctx, plugin: &str) -> std::io::Result<()> {
+    let registered = crate::app::plugins::read_or_empty(ctx);
+    let Some(at) = record_of(ctx, plugin).filter(|_| registered.holds(plugin).is_none()) else {
+        return Ok(());
+    };
+    let aside = at.with_extension(EARLIER);
+    if aside.exists() || !at.exists() {
+        return Ok(());
+    }
+    renamed(ctx, (&at, &aside))
+}
+
+/// Keep again each record [`set_aside`], where the install it was set aside for keeps none any
+/// more: what the one before it left is still here.
+///
+/// # Errors
+///
+/// Why what is kept could not be listed, or one could not be kept again.
+pub(crate) fn kept_again(ctx: &Ctx) -> std::io::Result<()> {
+    let files = super::resolved::files_of(ctx).filter(|files| files.exists());
+    let Some(files) = files else {
+        return Ok(());
+    };
+    for name in lemonfiber_platform::fs::plain_files(&files, |_| false)? {
+        let at = files.join(name);
+        let record = at.with_extension(INSTALLING);
+        if named(&at, EARLIER) && !record.exists() {
+            renamed(ctx, (&at, &record))?;
+        }
+    }
+    Ok(())
+}
+
+/// The file kept at `at` moved to `to`, both beside the secrets files, through no link and over
+/// nothing.
+///
+/// # Errors
+///
+/// Why it could not be moved.
+fn renamed(ctx: &Ctx, (at, to): (&Path, &Path)) -> std::io::Result<()> {
+    let within = crate::within::directory_of(at);
+    ctx.seams.confined.moved(at, to, within).map_err(faulted)
+}
+
 /// Take away what is kept for `installed`, recorded or gone.
 pub(crate) fn discarded(ctx: &Ctx, installed: &Installed) {
     let Some(files) = super::resolved::files_of(ctx) else {
@@ -204,12 +259,17 @@ pub(crate) fn discarded(ctx: &Ctx, installed: &Installed) {
         let file = super::resolved::file_in(&files, &placed.service);
         let _ = std::fs::remove_file(copy_of(&file));
     }
-    let _ = record_of(ctx, &installed.plugin).map(std::fs::remove_file);
+    if let Some(record) = record_of(ctx, &installed.plugin) {
+        for at in [record.with_extension(EARLIER), record] {
+            let _ = std::fs::remove_file(at);
+        }
+    }
 }
 
 /// Take away each file kept here that no change on the record names: what an install kept
 /// whose run is on the record no longer.
 pub(crate) fn swept(ctx: &Ctx) {
+    let _ = kept_again(ctx);
     let journal = crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok());
     let (Some(journal), Some(files)) = (journal, super::resolved::files_of(ctx)) else {

@@ -60,6 +60,13 @@ fn verdict(owed: &[(String, Shown)]) -> Verdict {
     }
     let names: Vec<&str> = owed.iter().map(|(name, _)| name.as_str()).collect();
     let refused = owed.iter().any(|(_, owed)| *owed == Shown::Refused);
+    let waiting = owed.iter().any(|(_, owed)| *owed == Shown::Owed);
+    let seeding = Remedy::new("Seed again, which replaces it").with_detail("lemonfiber seed");
+    let setting = Remedy::new(
+        "Where the media server refused the password lemonfiber holds, set a new one in the \
+         media server itself, then record it",
+    )
+    .with_detail("lemonfiber config set <setting> <password>");
     let problem = Problem::new(
         STILL_OPENS,
         format!(
@@ -68,16 +75,10 @@ fn verdict(owed: &[(String, Shown)]) -> Verdict {
         ),
         "The request service was signed in with it, and a password it has seen is replaced \
          right after. That did not happen, so it still opens the media server.",
-        Remedy::new("Seed again, which replaces it").with_detail("lemonfiber seed"),
+        if waiting { seeding } else { setting.clone() },
     );
-    Verdict::Warn(if refused {
-        problem.or_try(
-            Remedy::new(
-                "Where the media server refused the password lemonfiber holds, set a new one in \
-                 the media server itself, then record it",
-            )
-            .with_detail("lemonfiber config set <setting> <password>"),
-        )
+    Verdict::Warn(if waiting && refused {
+        problem.or_try(setting)
     } else {
         problem
     })

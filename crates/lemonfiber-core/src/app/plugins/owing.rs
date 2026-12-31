@@ -30,7 +30,8 @@ pub(crate) struct Owing {
 /// Ask every proof owed one of `started`, which an act just started, and record each that
 /// held as owed no longer, clearing each mark whose proofs all did. Where one did not hold,
 /// every service of its plugin among `started` is stopped again and its proofs stay owed;
-/// a part somebody else holds that is owed one is stopped whether or not that one holds;
+/// a part somebody else holds that is owed one is stopped whether or not that one holds, and
+/// written down as closed to the household;
 /// where one cannot be stopped, it is said with why, and so is why none could be asked where
 /// they could not. Each such service is marked in the record with the proofs that did not
 /// hold, as stopped again or as left running and why.
@@ -57,7 +58,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
     let unmanaged = crate::seed::run::unmanaged_here(ctx);
     let elsewhere = crate::seed::run::owning::elsewhere(ctx);
     let disputed = |part: &str| elsewhere(part) && !unmanaged.contains(part);
-    let (mut kept, mut marked) = (false, false);
+    let (mut kept, mut marked, mut unclosed) = (false, false, None);
     for one in register.installed().to_vec() {
         let mut ours: Vec<String> = one
             .services
@@ -69,7 +70,9 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         if due.is_empty() {
             continue;
         }
-        for (part, speaking) in claims(&one, &ours, &disputed) {
+        let claims = claims(&one, &ours, &disputed);
+        let theirs: Vec<String> = claims.iter().map(|(part, _)| part.clone()).collect();
+        for (part, speaking) in claims {
             if !ours.contains(&part) {
                 ours.push(part);
             }
@@ -105,6 +108,8 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
                 &mut owing,
             )
             .await;
+            let closed = crate::seed::run::owning::closing(ctx, &theirs);
+            unclosed = unclosed.or(untold(&theirs, closed));
             marked = true;
         }
         owing.proved.extend(proved);
@@ -122,6 +127,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
                 )
             });
     }
+    owing.unasked = owing.unasked.or(unclosed);
     owing
 }
 
@@ -160,6 +166,15 @@ async fn unheld(
         }
         one.mark(marks);
     });
+}
+
+/// That each of `parts` is closed could not be written down, where `closed` says why.
+fn untold(parts: &[String], closed: Result<(), crate::config::store::Failure>) -> Option<String> {
+    let why = closed.err()?;
+    let parts = parts.join(", ");
+    Some(format!(
+        "that {parts} is closed could not be written down: {why}"
+    ))
 }
 
 /// Each part of `one` that is `disputed`, somebody else's, and is among `started` or claimed by

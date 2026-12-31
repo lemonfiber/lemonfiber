@@ -5,18 +5,20 @@ use std::collections::BTreeSet;
 
 use lemonfiber_manifest::Service;
 
-use super::opening::{first_come, household};
+use super::opening::{every, first_come, household};
 use super::Ctx;
 use crate::plugin::{Installed, Reached};
 use crate::ports::docker::{Container, Lifecycle, Published};
 use crate::wiring::Fillers;
 
-/// The stack as a seed acts on it, and every container the engine holds of it.
+/// The stack, every service held back kept, and every container the engine holds of it.
 pub(super) struct Seen {
     services: Vec<Service>,
     installed: Vec<Installed>,
     fillers: Fillers,
     containers: Vec<Container>,
+    /// Whether the engine did not say which containers it holds.
+    unlisted: bool,
     /// Whether the operator keeps what the household reaches on this machine alone.
     kept_here: bool,
 }
@@ -25,7 +27,11 @@ impl Seen {
     /// What stands now; nothing where the stack cannot be read, or where the household reaches
     /// no part that belongs to whoever comes to it first.
     pub(super) async fn now(ctx: &Ctx) -> Option<Self> {
-        let (services, installed, fillers) = crate::seed::run::managed(ctx)?;
+        let crate::seed::run::Watched {
+            services,
+            installed,
+            addressed: fillers,
+        } = every(ctx)?;
         let reached = household(&services, &installed);
         if !first_come(&fillers).any(|(part, _)| reached.contains(part.id.as_str())) {
             return None;
@@ -35,11 +41,17 @@ impl Seen {
             services,
             installed,
             fillers,
+            unlisted: listed.is_err(),
             containers: listed.unwrap_or_default(),
             kept_here: crate::app::targets::recorded_secret(ctx, crate::config::LAN_BIND_KEY)
                 .and_then(|address| address.parse::<std::net::IpAddr>().ok())
                 .is_some_and(|address| address.is_loopback()),
         })
+    }
+
+    /// Whether the engine did not say which containers it holds.
+    pub(super) const fn unlisted(&self) -> bool {
+        self.unlisted
     }
 
     /// The id of the proxy, where there is one.

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::{spoke, Recording};
 
 use super::super::tests::{answering, ctx, proving, record_of, stack_of};
-use super::{asked, came_to, due};
+use super::{asked, came_to, due, untold};
 use crate::app::Ctx;
 use crate::plugin::{Installed, Proving, RequestProof, RunProof, Verdict};
 use crate::test_support::{a_placed, an_installed};
@@ -264,4 +264,13 @@ async fn a_guard_is_secured_before_a_proof_owed_beside_it_unless_it_is_declared_
         assert_eq!(owing.proved.len(), 1, "{name}: {owing:?}");
         assert_eq!(egress::asked(&http), secured, "{name}");
     }
+}
+
+/// That a part is closed is said where it could not be written down, and nothing where it was.
+#[test]
+fn a_closing_that_could_not_be_written_down_names_its_part() {
+    let parts = ["audiobookshelf".to_owned()];
+    let said = untold(&parts, Err(crate::config::store::Failure::Nowhere));
+    assert!(said.is_some_and(|said| said.starts_with("that audiobookshelf is closed could not")));
+    assert_eq!(untold(&parts, Ok(())), None);
 }

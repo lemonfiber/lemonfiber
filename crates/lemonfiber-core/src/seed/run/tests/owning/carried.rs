@@ -2,7 +2,7 @@
 //! and of the new one.
 
 use super::*;
-use crate::seed::run::owning::{carried, ours, FIELD, UNDER};
+use crate::seed::run::owning::{carried, open, ours, FIELD, OPEN, UNDER};
 
 /// When the version replaced was installed.
 const WAS: Option<Instant> = Some(Instant::from_seconds(100));
@@ -102,4 +102,21 @@ fn a_part_kept_unchanged_is_carried_from_a_record_naming_no_install_or_the_old_o
         (Some("ours".to_owned()), now.clone())
     );
     assert_eq!(held(&under_was, SERVICE), (Some("ours".to_owned()), now));
+}
+
+/// A part left open to the household when somebody else came to hold it stays so over an update.
+#[test]
+fn a_part_left_open_is_carried_as_open() {
+    let (was, would) = (claimer_installed(WAS), claimer_installed(WOULD));
+    let (_project, ctx) = recorded("carried-left-open", &[], &[SERVICE]);
+    let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    baseline.record(SERVICE, FIELD, "not-ours", ctx.stamp());
+    baseline.record(SERVICE, OPEN, "to-the-household", ctx.stamp());
+    crate::seed::run::save_baseline(&ctx, &baseline);
+
+    carried(&ctx, (&was, &would), &[]);
+
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    assert!(open(&baseline, SERVICE, WOULD));
+    assert!(!ours(&baseline, SERVICE, WOULD));
 }

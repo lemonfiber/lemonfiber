@@ -98,11 +98,11 @@ async fn cleared(
 /// two that agree on a good day: the wiring goes down, the plugin's own services come
 /// up, every proof it declared is asked of them, and only then is the plugin recorded
 /// as installed. Every failure after the first write puts the install back, so what
-/// an operator is left with is the machine they had. And a run that dies outright
-/// still leaves only files nothing reads — inert, on the change record, and
-/// removable — because the register is what layers a plugin's document into the
-/// stack. The other order would leave a plugin the machine reports as installed and
-/// never proved.
+/// an operator is left with is the machine they had. A run that dies outright leaves its
+/// files on the change record, its containers, and the record it kept of itself, by which
+/// every later seed and start stops those containers and holds back the stack's own service
+/// of the same id ([`cut_off`]). The other order would leave a plugin the machine reports as
+/// installed and never proved.
 ///
 /// **A proof that does not hold puts the whole install back.** The container comes off
 /// first, because nothing on disk records that it is running and a document removed

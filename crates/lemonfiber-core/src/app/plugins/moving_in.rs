@@ -2,6 +2,7 @@
 //! in place on offer where the service has run on this machine; and the plugins installed at
 //! another copy than the one this build pins, each an update of it on offer.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
@@ -138,13 +139,20 @@ pub struct Ran {
     stack: Option<PathBuf>,
     /// The service of every container the engine holds for the project.
     containers: Vec<String>,
+    /// Every service of an install that was begun and is not done, which has not run as the
+    /// stack's own whatever that install left.
+    unfinished: BTreeSet<String>,
 }
 
 impl Ran {
     /// What `stack` and the engine's `containers` say has run.
     #[must_use]
     pub fn of(stack: Option<PathBuf>, containers: Vec<String>) -> Self {
-        Self { stack, containers }
+        Self {
+            stack,
+            containers,
+            unfinished: BTreeSet::new(),
+        }
     }
 
     /// What this machine says has run: nothing the engine holds where it cannot be asked.
@@ -156,18 +164,25 @@ impl Ran {
             .await
             .map(|held| held.into_iter().map(|one| one.service).collect())
             .unwrap_or_default();
-        Self::of(crate::app::project::directory(ctx), containers)
+        Self {
+            unfinished: super::cut_off::unfinished(ctx),
+            ..Self::of(crate::app::project::directory(ctx), containers)
+        }
     }
 
     /// Whether the stack's own service `service` has run here: its configuration
-    /// directory beneath the stack holds anything, or the engine holds a container for it.
+    /// directory beneath the stack holds anything, or the engine holds a container for it, and
+    /// no install of it was begun that is not done.
     #[must_use]
     pub fn has_run(&self, service: &str) -> bool {
-        self.containers.iter().any(|held| held == service)
-            || self.stack.as_deref().is_some_and(|stack| {
+        let left = || {
+            self.stack.as_deref().is_some_and(|stack| {
                 std::fs::read_dir(crate::plugin::configuration(stack, service))
                     .is_ok_and(|mut entries| entries.next().is_some())
             })
+        };
+        !self.unfinished.contains(service)
+            && (self.containers.iter().any(|held| held == service) || left())
     }
 }
 

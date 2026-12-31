@@ -13,11 +13,11 @@ use crate::ports::Runner;
 use crate::seed::State;
 use crate::test_support::{a_placed, an_installed};
 
-/// The plugin whose install was cut off, and its service.
-const PLUGIN: &str = "reads";
+/// The plugin whose install was cut off, which this build carries.
+const PLUGIN: &str = "audiobookshelf";
 
-/// Its service.
-const SERVICE: &str = "reader";
+/// Its service, whose id the stack has one of its own of.
+const SERVICE: &str = "audiobookshelf";
 
 /// What an install of [`PLUGIN`] records.
 fn installed() -> Installed {
@@ -59,8 +59,8 @@ async fn an_install_cut_off_is_stopped_and_said_with_what_installs_it_again() {
     assert!(
         matches!(
             said.first().map(|one| (one.connection.as_str(), &one.state)),
-            Some(("reads kept stopped", State::LeftOff { reason }))
-                if reason.contains("lemonfiber plugin install reads")
+            Some(("audiobookshelf kept stopped", State::LeftOff { reason }))
+                if reason.contains("lemonfiber plugin install audiobookshelf")
         ),
         "{said:?}"
     );
@@ -173,10 +173,16 @@ async fn a_rehearsal_stops_nothing() {
 #[test]
 fn the_command_names_the_source_it_was_installed_from() {
     let mut one = installed();
-    one.from = "./reads".to_owned();
-    assert_eq!(super::command(&one), "lemonfiber plugin install ./reads");
+    one.from = "./audiobookshelf".to_owned();
+    assert_eq!(
+        super::command(&one),
+        "lemonfiber plugin install ./audiobookshelf"
+    );
     one.signed = "a key".to_owned();
-    assert_eq!(super::command(&one), "lemonfiber plugin install reads");
+    assert_eq!(
+        super::command(&one),
+        "lemonfiber plugin install audiobookshelf"
+    );
 }
 
 /// **Where the filesystem keeps no lock, what an install left is refused**, and never taken for
@@ -201,13 +207,19 @@ async fn an_install_on_a_filesystem_that_keeps_no_lock_is_never_taken_for_dead()
     assert!(stopped(&ctx).await.is_ok_and(|said| said.len() == 1));
 }
 
-/// Where the stack cannot be read, which services are its own is not known, and nothing stops.
-#[tokio::test]
-async fn an_install_cut_off_beside_a_stack_that_cannot_be_read_refuses() {
-    let runner = recording();
-    let mut ctx = cut_off("cut-off-stackless", runner.clone(), &kept());
-    ctx.stack = crate::test_support::nowhere();
+/// A record that cannot be read names what installs the plugin again only where that is known:
+/// where this build carries it, or where the record says where it came from.
+#[test]
+fn what_writes_a_record_anew_names_only_a_source_that_is_known() {
+    let ctx = cut_off("cut-off-source", recording(), b"{");
+    let said = |plugin: &str| super::again(&ctx, plugin).detail;
+    assert_eq!(
+        said(PLUGIN).as_deref(),
+        Some("lemonfiber plugin install audiobookshelf")
+    );
+    assert_eq!(said("a-strangers"), None);
 
-    assert!(stopped(&ctx).await.is_err());
-    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    let ctx = cut_off("cut-off-sourced", recording(), &kept());
+    let named = super::again(&ctx, PLUGIN).detail;
+    assert_eq!(named, Some(super::command(&installed())));
 }

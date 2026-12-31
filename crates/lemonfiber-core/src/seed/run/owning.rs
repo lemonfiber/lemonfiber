@@ -18,6 +18,7 @@ mod installing;
 mod opening;
 mod reached;
 mod recording;
+mod refusing;
 mod resetting;
 mod restarts;
 mod restoring;
@@ -43,6 +44,7 @@ use crate::wiring::{Filler, Fillers};
 pub(crate) use carrying::{carried, read_open};
 pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
+pub(crate) use coded::lapsed;
 use coded::Coded;
 pub(crate) use installing::{claimed_as_installed, Installing};
 #[cfg(test)]
@@ -52,12 +54,13 @@ pub(crate) use opening::{
     unopened_here, unopened_now, unpublished,
 };
 pub(crate) use recording::{
-    carried_back, claimed_under, elsewhere, forgotten, may_be_held, ours, to_ask, unread_record,
-    unvouched,
+    carried_back, claimed_under, closing, elsewhere, forgotten, may_be_held, open, ours, to_ask,
+    unread_record, unvouched,
 };
-use recording::{claimed_now, record_elsewhere, record_not_ours, record_ours};
+use recording::{claimed_now, record_elsewhere, record_not_ours, record_ours, record_theirs};
 #[cfg(test)]
-pub(crate) use recording::{ELSEWHERE, UNDER, UNKNOWN};
+pub(crate) use recording::{ELSEWHERE, OPEN, UNDER, UNKNOWN};
+pub(crate) use refusing::refusal;
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};
@@ -243,12 +246,14 @@ async fn one(
         Some(asked) => opted(claimable, wiring, asked).await,
         None => wiring,
     };
+    let theirs = matches!(wiring.state, State::Refused { .. });
     if matches!(wiring.state, State::Wired | State::AlreadyWired) {
         record_ours(baseline, (id, claimable.speaker.installed_at), at);
+    } else if recorded && certain && theirs {
+        record_theirs(baseline, (id, claimable.speaker.installed_at), at);
     } else if recorded && certain {
         record_not_ours(baseline, id, at);
     }
-    let theirs = matches!(wiring.state, State::Refused { .. });
     if certain && !ctx.dry_run {
         record_elsewhere(baseline, id, theirs, at);
     }
@@ -337,12 +342,23 @@ pub(crate) fn kept_off(
     installed: &[Installed],
     baseline: &Baseline,
 ) -> BTreeSet<String> {
+    coded_unless(fillers, installed, &|part, at| ours(baseline, part, at))
+}
+
+/// Each part among `fillers` claimed against an account outside the house, one of `installed`'s,
+/// and the adapter handed its code, but where `held` says so of the part, by its id and the
+/// install of its plugin.
+fn coded_unless(
+    fillers: &Fillers,
+    installed: &[Installed],
+    held: &dyn Fn(&str, Option<Instant>) -> bool,
+) -> BTreeSet<String> {
     fillers
         .services()
         .filter(|speaker| Coded::of(installed, speaker).is_some())
         .flat_map(|speaker| {
             let part = fillers.fronted_by(speaker).unwrap_or(speaker);
-            let held = ours(baseline, &part.id, speaker.installed_at);
+            let held = held(&part.id, speaker.installed_at);
             [part.id.clone(), speaker.id.clone()]
                 .into_iter()
                 .filter(move |_| !held)
@@ -498,47 +514,5 @@ fn not_known(name: &str) -> String {
     format!(
         "{name} speaks {} and could not be asked over it, so who holds it is not known",
         lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR)
-    )
-}
-
-/// Why lemonfiber leaves `name`, which somebody else holds, as it is, naming the settings
-/// of the secrets it holds for it, and how it is freed: by deleting where its `accounts` are
-/// kept, or by resetting its configuration where its plugin names nowhere; and by a new code
-/// where it is claimed with one.
-pub(crate) fn refusal(name: &str, secrets: &[String], accounts: Option<&Accounts>) -> String {
-    if let Some(recoded) = accounts.and_then(|accounts| accounts.recoded(name)) {
-        return format!(
-            "{name} is claimed already by an account lemonfiber did not claim it for, and \
-             lemonfiber does not take it from them. If that was not you, {recoded}."
-        );
-    }
-    let secrets = match secrets {
-        [] => "the secret its plugin minted".to_owned(),
-        [one] => format!("the secret {one}"),
-        many => format!("the secrets {}", many.join(", ")),
-    };
-    let freed = accounts.map_or_else(
-        || {
-            format!(
-                "If that was not you, someone else on your network claimed it first: reset \
-                 {name}'s configuration and run lemonfiber seed to claim it."
-            )
-        },
-        |accounts| {
-            let plugin = &accounts.plugin;
-            let keeping = match accounts.trees.as_slice() {
-                [_] => "keeps",
-                _ => "keep",
-            };
-            format!(
-                "Only a {name} holding no account can be claimed. If that was not you, remove \
-                 {plugin}, delete {}, which {keeping} its accounts, and install {plugin} again.",
-                accounts.listed()
-            )
-        },
-    );
-    format!(
-        "{name} is held by somebody whose credential is not {secrets}, which lemonfiber holds \
-         for it, and lemonfiber does not take it from them. {freed}"
     )
 }

@@ -28,7 +28,7 @@ pub(super) async fn installed(
     (offer, approved): (Option<&str>, &[String]),
 ) -> Result<ControlFlow<LifecycleReport, Brought>, Box<Problem>> {
     if starts(action) || matches!(action, Action::Restart(_)) {
-        crate::app::plugins::cut_off::stopped(ctx).await?;
+        crate::app::plugins::beginning::begun(ctx).await?;
     }
     if ctx.dry_run || !starts(action) {
         return Ok(ControlFlow::Continue(Brought::default()));

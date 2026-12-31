@@ -49,10 +49,19 @@ async fn nothing_owed_passes() {
 #[tokio::test]
 async fn a_password_not_replaced_is_named_with_what_replaces_it() {
     let owed = said(&[("IDENTITY_SOURCE_ADMIN_PASSWORD", Shown::Owed)]).await;
-    assert!(owed.contains("IDENTITY_SOURCE_ADMIN_PASSWORD"), "{owed}");
-    assert!(owed.contains("lemonfiber seed"), "{owed}");
-    assert!(!owed.contains("config set"), "{owed}");
+    assert!(owed.contains("IDENTITY_SOURCE_ADMIN_PASSWORD"));
+    assert!(owed.contains("lemonfiber seed"));
+    assert!(!owed.contains("config set"));
 
     let refused = said(&[("IDENTITY_SOURCE_ADMIN_PASSWORD", Shown::Refused)]).await;
-    assert!(refused.contains("lemonfiber config set"), "{refused}");
+    assert!(refused.contains("lemonfiber config set"));
+    assert!(!refused.contains("lemonfiber seed"));
+
+    let both = said(&[
+        ("IDENTITY_SOURCE_ADMIN_PASSWORD", Shown::Refused),
+        ("OTHER_ADMIN_PASSWORD", Shown::Owed),
+    ])
+    .await;
+    assert!(both.contains("lemonfiber seed"));
+    assert!(both.contains("lemonfiber config set"));
 }

@@ -11,6 +11,7 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
 use crate::seed::State;
 use crate::test_support::Typing;
+use lemonfiber_fixtures::passwords::{a_password, another_password};
 use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
 
 /// The claiming plugin whose claim takes a code, installed at `name` with no code given, and its
@@ -277,12 +278,16 @@ async fn a_part_that_ran_already_is_stopped_with_the_adapter_that_says_it_is_som
     let (ctx, runner) = running_uncoded("claim-owing-ran", "theirs").await;
     let mut baseline = crate::baseline::Baseline::new();
     let field = crate::seed::run::owning::ELSEWHERE;
+    let open = crate::seed::run::owning::OPEN;
     baseline.record("komga", field, "somebody-else", ctx.stamp());
+    baseline.record("komga", open, "to-the-household", ctx.stamp());
     crate::seed::run::save_baseline(&ctx, &baseline);
 
     let owing = crate::app::plugins::owing::asked(&ctx, &["komga-adapter".to_owned()]).await;
 
     assert!(runner.ran("stop"), "{owing:?}");
+    let (kept, _) = crate::seed::run::load_baseline(&ctx).starting();
+    assert_eq!(kept.expected("komga", open), None, "it starts closed again");
     assert_eq!(owing.stopped, ["komga-adapter", "komga"], "{owing:?}");
     assert!(!crate::settings::run::uncoded(&ctx).is_empty());
 }
@@ -298,7 +303,7 @@ async fn entering(
     ctx.seams.runner = runner.clone();
     let entering = crate::app::Settling::Secret {
         secret: "komga:claim-code".to_owned(),
-        value: crate::app::Entered::new("4321".to_owned()),
+        value: crate::app::Entered::new(a_password()),
     };
     let entered = match crate::settings::run::settings(ctx, &entering).await {
         Ok(crate::app::Outcome::Settings(report)) => report.entered,
@@ -321,7 +326,7 @@ async fn a_new_code_claims_a_part_that_was_stopped_for_being_somebody_elses() {
 
     let (entered, stopped) = entering(&mut ctx, &["theirs"]).await;
 
-    assert!(stopped, "{entered:?}");
+    assert!(stopped);
     let faults: Vec<&String> = entered
         .iter()
         .flat_map(|entered| &entered.proved)
@@ -332,19 +337,16 @@ async fn a_new_code_claims_a_part_that_was_stopped_for_being_somebody_elses() {
         .flatten()
         .collect();
     let emptied = crate::plugin::configuration(&super::stack_of(&ctx), "komga");
-    assert!(
-        faults.iter().any(
-            |fault| fault.contains(&format!("empty {}", emptied.display()))
-                && fault.contains("lemonfiber settings secret komga:claim-code")
-        ),
-        "{entered:?}"
-    );
+    assert!(faults.iter().any(
+        |fault| fault.contains(&format!("empty {}", emptied.display()))
+            && fault.contains("lemonfiber settings secret komga:claim-code")
+    ),);
     assert!(!crate::settings::run::uncoded(&ctx).is_empty());
 
     let (entered, stopped) = entering(&mut ctx, &["open", "ours"]).await;
 
-    assert!(entered.is_some() && !stopped, "{entered:?}");
-    assert_eq!(recorded(&ctx).as_deref(), Some("ours"), "{entered:?}");
+    assert!(entered.is_some() && !stopped);
+    assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
     let register = crate::app::plugins::read_or_empty(&ctx);
     assert!(
         register
@@ -481,4 +483,159 @@ async fn an_install_fetches_no_image_where_the_operator_refuses_it() {
     let recorded = report(installed).and_then(|installs| installs.install);
     assert_eq!(recorded.map(|one| one.recorded), Some(true));
     assert!(!runner.ran("pull"), "{:?}", runner.seen());
+}
+
+/// Every file beneath the settings and the stack of `ctx` that holds `text`.
+fn holding(ctx: &crate::app::Ctx, text: &str) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let beside = baseline_of(ctx).parent().map(std::path::Path::to_path_buf);
+    let mut owed = vec![beside.unwrap_or_default(), super::stack_of(ctx)];
+    while let Some(at) = owed.pop() {
+        for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                owed.push(path);
+            } else if std::fs::read_to_string(&path).is_ok_and(|held| held.contains(text)) {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+/// What entering `code` at `ctx` comes to.
+async fn code(
+    ctx: &crate::app::Ctx,
+    code: String,
+) -> Result<crate::app::Outcome, Box<crate::error::Problem>> {
+    let entering = crate::app::Settling::Secret {
+        secret: "komga:claim-code".to_owned(),
+        value: crate::app::Entered::new(code),
+    };
+    crate::settings::run::settings(ctx, &entering).await
+}
+
+/// The clock `seconds` into the day the shipped stack is read on.
+fn clock(seconds: u64) -> Arc<dyn crate::ports::time::Clock> {
+    lemonfiber_fixtures::ports::Stopped::into_today(seconds)
+}
+
+/// A part whose claim with [`a_password`] as its code was refused, so that it is held still.
+async fn refused_claim(name: &str) -> crate::app::Ctx {
+    let (mut ctx, _) = running_uncoded(name, "open").await;
+    ctx.seams.clock = clock(60);
+    let declining = super::declining_claims();
+    ctx.seams.http = keyed(&declining) as Arc<dyn Http>;
+    let _ = code(&ctx, a_password()).await;
+    assert!(asked(&declining, CLAIM) > 0, "{name}: the claim was asked");
+    assert!(
+        !holding(&ctx, &a_password()).is_empty(),
+        "{name}: it is held yet"
+    );
+    ctx
+}
+
+/// **A code whose claim was refused never stands in the way of the next one**: the one entered
+/// next replaces it, while it still holds and once its seconds have passed, and claims the part;
+/// no file holds either then.
+#[tokio::test(start_paused = true)]
+async fn a_code_entered_after_a_refused_one_replaces_it_and_claims_the_part() {
+    for (name, later) in [("claim-refused-within", 90), ("claim-refused-after", 600)] {
+        let mut ctx = refused_claim(name).await;
+        ctx.seams.clock = clock(later);
+        ctx.seams.http = keyed(&answering_claims(&["open", "ours"], "ours", 200)) as Arc<dyn Http>;
+
+        let entered = code(&ctx, another_password()).await;
+
+        assert!(entered.is_ok(), "{name}");
+        assert_eq!(recorded(&ctx).as_deref(), Some("ours"), "{name}");
+        for gone in [a_password(), another_password()] {
+            assert!(holding(&ctx, &gone).is_empty(), "{name}");
+        }
+    }
+}
+
+/// **A code whose seconds have passed is dropped by the next seed and by the next start**, from
+/// every file, though its part waits and neither asks it anything; one that still holds is kept.
+#[tokio::test(start_paused = true)]
+async fn a_lapsed_code_is_dropped_by_every_seed_and_every_start() {
+    use crate::stack::compose::Action;
+    for (name, later, kept) in [
+        ("claim-lapsed-seed", 600, false),
+        ("claim-lapsed-start", 600, false),
+        ("claim-lapsing", 90, true),
+    ] {
+        let mut ctx = refused_claim(name).await;
+        ctx.seams.clock = clock(later);
+
+        match name {
+            "claim-lapsed-seed" => {
+                let _ = crate::seed::run::seed(&ctx, false).await;
+            }
+            "claim-lapsed-start" => {
+                let _ = crate::app::engine::lifecycle(&ctx, &[], &Action::Up).await;
+            }
+            _ => assert!(crate::app::plugins::beginning::begun(&ctx).await.is_ok()),
+        }
+
+        assert_eq!(!holding(&ctx, &a_password()).is_empty(), kept, "{name}");
+    }
+}
+
+/// A lapsed code that cannot be dropped is said, and a rehearsal drops none.
+#[tokio::test(start_paused = true)]
+async fn a_lapsed_code_that_cannot_be_dropped_is_said() {
+    let mut ctx = refused_claim("claim-lapsed-kept").await;
+    ctx.seams.clock = clock(600);
+    let rehearsing = ctx.clone().rehearsing();
+    assert!(crate::seed::run::owning::lapsed(&rehearsing).is_empty());
+    assert!(!holding(&ctx, &a_password()).is_empty());
+    let upstream = crate::plugin::configuration(&super::stack_of(&ctx), "komga-adapter")
+        .join(lemonfiber_contract::adapter::UPSTREAM_FILE);
+    let _ = std::fs::remove_file(&upstream);
+    assert!(std::fs::create_dir_all(upstream.join("in-its-place")).is_ok());
+
+    let said = crate::seed::run::owning::lapsed(&ctx);
+
+    assert!(
+        matches!(said.as_slice(), [one] if matches!(one.state, State::Failed { .. })
+            && one.connection.ends_with("code dropped once it lapsed")),
+        "{said:?}"
+    );
+}
+
+/// At a keyboard the install asks for the code once the image is here, and a part whose code was
+/// given waits no longer.
+#[tokio::test]
+async fn an_install_of_a_part_claimed_with_a_code_asks_for_it_at_a_keyboard() {
+    for (name, typed, waits) in [
+        ("coded-given", a_password(), false),
+        ("coded-blank", String::new(), true),
+    ] {
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let typing = Typing::answering_each(vec![typed]);
+        let ctx = super::super::proving(
+            name,
+            runner.clone(),
+            lemonfiber_fixtures::http::Fake::silent(),
+        )
+        .with_asking(typing.clone());
+
+        let installed = installing(&ctx, &source(name, &super::coded())).await;
+
+        let install = report(installed).and_then(|installs| installs.install);
+        assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
+        assert_eq!(
+            install.map(|one| one.waiting.iter().any(|one| one.service == "komga")),
+            Some(waits),
+            "{name}"
+        );
+        assert!(runner.ran("pull"), "{name}: {:?}", runner.seen());
+        let asked = typing.asked();
+        assert!(
+            matches!(asked.as_slice(), [(question, true)]
+                if question.contains("The code the account shows (komga:claim-code)")),
+            "{name}: {asked:?}"
+        );
+    }
 }

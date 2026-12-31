@@ -24,20 +24,42 @@ pub(super) fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting
     )
 }
 
+/// Each of the stack's own services among `manifest`'s that no part of `installed` runs in the
+/// place of, while an install of one of its id was begun and is not done, as `reading` says.
+pub(super) fn unfinished(
+    manifest: &Manifest,
+    installed: &[Installed],
+    reading: &super::Reading<'_>,
+) -> Vec<String> {
+    super::written(manifest, installed)
+        .map(|service| &service.id)
+        .filter(|id| reading.unfinished.contains(*id))
+        .cloned()
+        .collect()
+}
+
 /// Each service of `manifest`'s and `installed`'s held back, as `reading` and `topology`
-/// settle it: each waiting for a value only the operator gives, each of `owing`, and each
-/// held back with either.
+/// settle it: each waiting for a value only the operator gives, each of `owing` and of
+/// `unfinished`, and each held back with one of those.
 pub(super) fn waiting(
     manifest: &Manifest,
     installed: &[Installed],
     reading: &super::Reading<'_>,
     topology: &Topology,
-    owing: &[Waiting],
+    (owing, unfinished): (&[Waiting], &[String]),
 ) -> Vec<String> {
+    let begun = unfinished.iter().map(|service| Waiting {
+        service: service.clone(),
+        wants: Vec::new(),
+    });
     let valued =
         crate::settings::held_back(manifest, installed, reading.setting, reading.held, topology);
     crate::settings::waiting::through(
-        valued.into_iter().chain(owing.iter().cloned()).collect(),
+        valued
+            .into_iter()
+            .chain(owing.iter().cloned())
+            .chain(begun)
+            .collect(),
         topology,
         installed,
     )

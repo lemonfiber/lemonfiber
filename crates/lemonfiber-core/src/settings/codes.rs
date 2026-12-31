@@ -6,6 +6,16 @@ use std::collections::BTreeMap;
 use crate::app::Ctx;
 use crate::plugin::Installed;
 
+/// Whether `secret` is a code a part of `installed` is claimed with, by its name in the secret
+/// store.
+pub(super) fn is_code(installed: &[Installed], secret: &str) -> bool {
+    installed.iter().any(|one| {
+        one.declared.secrets.iter().any(|declared| {
+            declared.lapses_s.is_some() && super::named(&one.plugin, &declared.id) == secret
+        })
+    })
+}
+
 /// How one code stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Code {

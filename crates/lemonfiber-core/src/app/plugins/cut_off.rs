@@ -8,6 +8,7 @@
 //! from one cut off without asking after a process. Where the filesystem keeps no lock, the
 //! install writes so into the lock file, and what it left is refused rather than guessed at.
 
+use std::collections::BTreeSet;
 use std::fs::{File, TryLockError};
 use std::io::{ErrorKind, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -17,7 +18,7 @@ use super::UNRECORDED;
 use crate::app::engine::first::stopped_alone;
 use crate::app::{Ctx, ALREADY_WORKING};
 use crate::error::codes::life::UNCLAIMED_RUNNING;
-use crate::error::{Diagnose as _, Problem, Remedy, State as Severity};
+use crate::error::{Problem, Remedy, State as Severity};
 use crate::plugin::Installed;
 use crate::seed::{State, Wiring};
 use crate::settings::before;
@@ -139,11 +140,12 @@ struct CutOff {
 ///
 /// Where a record of one cannot be read, or whether its install still runs cannot be told.
 fn found(ctx: &Ctx) -> Result<Vec<CutOff>, Box<Problem>> {
-    let kept = before::installing(ctx)
-        .map_err(|why| Box::new(unread("a plugin", None, &why.to_string())))?;
+    let kept = before::kept_again(ctx)
+        .and_then(|()| before::installing(ctx))
+        .map_err(|why| Box::new(unread("a plugin", &readable(), &why.to_string())))?;
     let mut found = Vec::new();
     for plugin in kept {
-        let untold = |why: &str| Box::new(unread(&plugin, Some(&plugin), why));
+        let untold = |why: &str| Box::new(unread(&plugin, &again(ctx, &plugin), why));
         let standing = lock_of(ctx, &plugin).map_or(Standing::CutOff(None), |at| standing(&at));
         let lock = match standing {
             Standing::Runs => continue,
@@ -160,9 +162,28 @@ fn found(ctx: &Ctx) -> Result<Vec<CutOff>, Box<Problem>> {
     Ok(found)
 }
 
+/// Each service of an install that was begun and that the register does not hold: each its
+/// record names, and the one named for its plugin, where the record does not read too.
+pub(crate) fn unfinished(ctx: &Ctx) -> BTreeSet<String> {
+    let begun = before::installing(ctx).unwrap_or_default();
+    if begun.is_empty() {
+        return BTreeSet::new();
+    }
+    let register = super::read_or_empty(ctx);
+    begun
+        .into_iter()
+        .filter(|plugin| register.holds(plugin).is_none())
+        .flat_map(|plugin| {
+            let recorded = before::recorded(ctx, &plugin).ok().flatten();
+            let services = recorded.into_iter().flat_map(|one| one.services);
+            services.map(|placed| placed.service).chain([plugin])
+        })
+        .collect()
+}
+
 /// Each install cut off before the register held it, every service of it that runs stopped,
-/// but one the stack itself runs under that name, which a start writes anew; each said with
-/// the command that installs it again. Nothing on a rehearsal.
+/// whatever the stack calls its own; each said with the command that installs it again.
+/// Nothing on a rehearsal.
 ///
 /// # Errors
 ///
@@ -172,22 +193,13 @@ pub(crate) async fn stopped(ctx: &Ctx) -> Result<Vec<Wiring>, Box<Problem>> {
     if ctx.dry_run {
         return Ok(Vec::new());
     }
-    let found = found(ctx)?;
-    if found.is_empty() {
-        return Ok(Vec::new());
-    }
-    let manifest = ctx
-        .stack
-        .manifest()
-        .map_err(|failure| Box::new(failure.problem()))?;
     let mut said = Vec::new();
-    for one in &found {
+    for one in &found(ctx)? {
         let installed = &one.installed;
         let services: Vec<String> = installed
             .services
             .iter()
             .map(|placed| placed.service.clone())
-            .filter(|service| manifest.services.iter().all(|one| one.id != *service))
             .collect();
         stopped_alone(ctx, &services)
             .await
@@ -231,25 +243,49 @@ fn command(installed: &Installed) -> String {
     } else {
         &installed.from
     };
+    installing(source)
+}
+
+/// The command that installs from `source`, as this machine's shell is typed it.
+fn installing(source: &str) -> String {
+    let source = crate::shell::typed(source, crate::platform::HOST_OS);
     format!("lemonfiber plugin install {source}")
 }
 
-/// An install of `called` whose record cannot be read, or that cannot be told to run or not,
-/// as `why` says; `plugin` is what installs it again, where it is known.
-fn unread(called: &str, plugin: Option<&str>, why: &str) -> Problem {
-    let remedy = plugin.map_or_else(
-        || Remedy::new("Let the account lemonfiber runs as read its own configuration"),
-        |plugin| {
-            Remedy::new("Install it again, which writes its record anew")
-                .with_detail(format!("lemonfiber plugin install {plugin}"))
-        },
+/// What lets lemonfiber read the records it keeps itself.
+fn readable() -> Remedy {
+    Remedy::new("Let the account lemonfiber runs as read its own configuration")
+}
+
+/// What writes the record of `plugin` anew: installing it again, from where its record says it
+/// came from, or by its name where this build carries it; the command where either is known.
+fn again(ctx: &Ctx, plugin: &str) -> Remedy {
+    let recorded = before::recorded(ctx, plugin).ok().flatten();
+    let carried = lemonfiber_bundled::PINNED
+        .iter()
+        .any(|one| one.first_party.plugin == plugin);
+    let known = recorded
+        .as_ref()
+        .map(command)
+        .or_else(|| carried.then(|| installing(plugin)));
+    let remedy = Remedy::new(
+        "Install it again from where you installed it before, which writes its record anew",
     );
+    match known {
+        Some(command) => remedy.with_detail(command),
+        None => remedy,
+    }
+}
+
+/// An install of `called` whose record cannot be read, or that cannot be told to run or not,
+/// as `why` says, with what puts that right as `remedy`.
+fn unread(called: &str, remedy: &Remedy, why: &str) -> Problem {
     Problem::new(
         UNRECORDED,
         format!("Whether an install of {called} was cut off could not be told"),
         "Nothing was started and nothing was changed. An install that was cut off may have left \
          a service running that nobody holds, and lemonfiber stops one before anything else.",
-        remedy,
+        remedy.clone(),
     )
     .in_state(Severity::Guided)
     .with_detail(why.to_owned())

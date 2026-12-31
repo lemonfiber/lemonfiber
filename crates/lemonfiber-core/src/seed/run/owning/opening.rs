@@ -9,9 +9,10 @@ use lemonfiber_manifest::{Bind, Manifest, Service};
 
 use super::reached::Seen;
 use super::standing::nobodys;
-use super::{kept_off, ours, record_not_ours, record_ours, Ctx};
+use super::{coded_unless, open, ours, record_not_ours, record_ours, Ctx};
 use crate::baseline::Baseline;
 use crate::plugin::{Installed, Reached};
+use crate::seed::run::Watched;
 use crate::seed::{State, Wiring};
 use crate::settings::restarting::Unrestarted;
 use crate::stack::compose::Action;
@@ -30,9 +31,14 @@ const STILL_REACHED: &str = "the household may still reach it, by its port or by
 /// Why a part open to the household is not open after all.
 const UNPUBLISHED: &str = "it runs without the port the household reaches it at";
 
+/// Why what a closed part answers on is not known.
+const UNLISTED: &str = "the container engine does not say what runs, so whether the household \
+                        can still reach it is not known";
+
 /// Each service of `services` and `installed` closed to the household: each it reaches that
 /// belongs to whoever comes to it first, among `fillers`, and that `baseline` does not
-/// record lemonfiber holding, and each [`kept_off`] it.
+/// record as [`open`], with each such part claimed against an account outside the house and the
+/// adapter handed its code, reached by the household or not.
 pub(crate) fn unopened(
     fillers: &Fillers,
     (services, installed): (&[Service], &[Installed]),
@@ -41,9 +47,11 @@ pub(crate) fn unopened(
     let reached = household(services, installed);
     first_come(fillers)
         .filter(|(part, _)| reached.contains(part.id.as_str()))
-        .filter(|(part, speaker)| !ours(baseline, &part.id, speaker.installed_at))
+        .filter(|(part, speaker)| !open(baseline, &part.id, speaker.installed_at))
         .map(|(part, _)| part.id.clone())
-        .chain(kept_off(fillers, installed, baseline))
+        .chain(coded_unless(fillers, installed, &|part, at| {
+            open(baseline, part, at)
+        }))
         .collect()
 }
 
@@ -76,15 +84,15 @@ pub(crate) fn unopened_here(
         .collect()
 }
 
-/// Each request service of `installed` that an adapter fronts and lemonfiber is not recorded to
-/// hold, but each the operator declared unmanaged: one that publishes no port here.
+/// Each request service of `installed` that an adapter fronts and that is not recorded as open,
+/// but each the operator declared unmanaged: one that publishes no port here.
 pub(crate) fn unpublished(ctx: &Ctx, installed: &[Installed]) -> BTreeSet<String> {
     let (baseline, _) = super::super::load_baseline(ctx).starting();
     let theirs = crate::seed::run::unmanaged_here(ctx);
     installed
         .iter()
         .flat_map(|one| {
-            let held = |id: &str| ours(&baseline, id, one.installed_at);
+            let held = |id: &str| open(&baseline, id, one.installed_at);
             one.requested()
                 .into_iter()
                 .filter(|id| !held(id))
@@ -95,12 +103,20 @@ pub(crate) fn unpublished(ctx: &Ctx, installed: &[Installed]) -> BTreeSet<String
         .collect()
 }
 
-/// [`unopened`] for the stack as it stands now; none where it cannot be read.
+/// The stack's services and what is installed here, each service held back kept, with who fills
+/// each ask among them; nothing where either cannot be read.
+pub(super) fn every(ctx: &Ctx) -> Option<Watched> {
+    let (watched, _) = crate::seed::run::read_watched(ctx).ok()?;
+    Some(watched)
+}
+
+/// [`unopened`] for the stack as it stands now, each service held back kept; none where it
+/// cannot be read.
 pub(crate) fn unopened_now(ctx: &Ctx) -> BTreeSet<String> {
-    crate::seed::run::managed(ctx)
-        .map(|(services, installed, fillers)| {
+    every(ctx)
+        .map(|all| {
             let (baseline, _) = super::super::load_baseline(ctx).starting();
-            unopened(&fillers, (&services, &installed), &baseline)
+            unopened(&all.addressed, (&all.services, &all.installed), &baseline)
         })
         .unwrap_or_default()
 }
@@ -146,7 +162,7 @@ pub(crate) async fn recorded_held(ctx: &Ctx, fillers: &Fillers, baseline: &mut B
 /// Whether a part is asked who owns it, by its id and that of the service speaking for it.
 type Judging<'a> = &'a (dyn Fn(&str, &str) -> bool + Sync);
 
-/// Each part the household reaches that is `judged`, that `baseline` recorded as lemonfiber's and
+/// Each part the household reaches that is `judged`, that `baseline` recorded as [`open`] and
 /// that says itself nobody owns it, by its id, recorded in `baseline` as not held. One whose key is
 /// refused, that somebody else owns or that does not answer is left as it is recorded.
 async fn recorded_lost(
@@ -160,7 +176,7 @@ async fn recorded_lost(
     for (part, speaker) in first_come(fillers).filter(|(part, speaker)| {
         reached.contains(part.id.as_str()) && judged(&part.id, &speaker.id)
     }) {
-        if ours(baseline, &part.id, speaker.installed_at) && nobodys(ctx, speaker).await {
+        if open(baseline, &part.id, speaker.installed_at) && nobodys(ctx, speaker).await {
             record_not_ours(baseline, &part.id, ctx.stamp());
             lost.push(part.id.clone());
         }
@@ -171,14 +187,15 @@ async fn recorded_lost(
 /// Whether the record was changed, each part [`recorded_lost`] finds among those `judged` written
 /// down as not held; and, where that could not be written down, each such part, still open.
 async fn disowned(ctx: &Ctx, judged: Judging<'_>) -> (bool, Vec<Wiring>) {
-    let Some((services, installed, fillers)) = crate::seed::run::managed(ctx) else {
+    let Some(all) = every(ctx) else {
         return (false, Vec::new());
     };
     let (mut baseline, unread) = super::super::load_baseline(ctx).starting();
     if unread {
         return (false, Vec::new());
     }
-    let stack = (services.as_slice(), installed.as_slice(), &fillers);
+    let fillers = &all.addressed;
+    let stack = (all.services.as_slice(), all.installed.as_slice(), fillers);
     let lost = recorded_lost(ctx, stack, &mut baseline, judged).await;
     if lost.is_empty() {
         return (false, Vec::new());
@@ -255,7 +272,8 @@ pub(crate) fn joined(mut said: Vec<Wiring>, later: Vec<Wiring>) -> Vec<Wiring> {
 }
 
 /// What [`followed`] does; where not `opening`, leaving each open part without its port as it
-/// is.
+/// is. Where the engine does not say what runs, each closed part is said to be one nobody can
+/// tell of.
 async fn turned(ctx: &Ctx, before: &BTreeSet<String>, opening: bool) -> Vec<Wiring> {
     let now = unopened_now(ctx);
     if ctx.dry_run || (!opening && now.is_empty()) {
@@ -266,6 +284,9 @@ async fn turned(ctx: &Ctx, before: &BTreeSet<String>, opening: bool) -> Vec<Wiri
     };
     let mut owed: BTreeSet<String> = now.symmetric_difference(before).cloned().collect();
     owed.extend(seen.still_reached(ctx, &now).await);
+    if seen.unlisted() {
+        owed.extend(now.iter().cloned());
+    }
     if opening {
         owed.extend(seen.unpublished(&now));
     }
@@ -292,7 +313,9 @@ async fn turned(ctx: &Ctx, before: &BTreeSet<String>, opening: bool) -> Vec<Wiri
         after.unpublished(&now),
     );
     let wirings = owed.iter().map(|id| {
-        let left = if reached.contains(id) {
+        let left = if after.unlisted() && now.contains(id) {
+            Some(UNLISTED)
+        } else if reached.contains(id) {
             Some(STILL_REACHED)
         } else {
             unpublished.contains(id).then_some(UNPUBLISHED)
