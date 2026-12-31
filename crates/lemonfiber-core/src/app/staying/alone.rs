@@ -480,6 +480,7 @@ async fn put_out(server: &dyn source::Fills, member: &Member, out: &Out) -> Resu
     let is_member = now.is_some_and(|now| !now.access.administrator && !now.access.disabled);
     match now {
         None if is_told => Ok(Became::Gone),
+        Some(now) if *out != Out::Removed && now.access.disabled => Ok(Became::Out),
         Some(_) if *out == Out::Demoted && is_member => Ok(Became::Member),
         _ => Err(Stuck {
             id: member.id.clone(),

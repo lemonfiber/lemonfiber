@@ -152,14 +152,26 @@ async fn unshut(name: &str, after: Member) -> Option<(Result<(), String>, super:
     keeping_out(&ctx, &staying).await
 }
 
-/// Where the media server refuses to switch her off, what it says after decides: the role gone and
-/// the account on is all she was to lose, and otherwise the undo is turned back for good, saying
-/// why another try or an update of the plugin first does not help.
+/// Where the media server refuses to switch her off, what it says after decides: an account that is
+/// off keeps her out, the role gone and the account on is all she was to lose, and otherwise the
+/// undo is turned back for good, saying why another try or an update of the plugin first does not
+/// help.
 #[tokio::test(start_paused = true)]
 async fn a_refusal_to_switch_somebody_off_is_judged_by_what_is_read_back() {
     let member = media::member("b8e4", "Bea", true);
     let mut still = member.clone();
     still.access.administrator = true;
+
+    let mut shut = still.clone();
+    shut.access.disabled = true;
+    let off = unshut("closed-role-shut", shut).await;
+    assert!(
+        off.as_ref().is_some_and(|(came, out)| came.is_ok()
+            && out.said.iter().any(|one| one
+                .because
+                .contains("switch the account on and take the role from them"))),
+        "{off:?}"
+    );
 
     let taken = unshut("closed-role-alone", member).await;
     assert!(
