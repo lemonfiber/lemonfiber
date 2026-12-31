@@ -112,7 +112,7 @@ codes! {
         household: fault,
     }
     /// Said where the media server's plugin states that it gives no account a new password.
-    RESETS_NOBODY = "REISSUE-11" {
+    RESETS_NOBODY = "REISSUE-12" {
         severity: Error,
         status: 409,
         since: "0.20.0",

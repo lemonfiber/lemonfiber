@@ -351,7 +351,7 @@ async fn a_plugin_that_says_it_resets_nobody_is_not_asked_to() {
     let home = Home::new("reset-withheld", Lifecycle::Running, Vec::new())
         .withholding(media::MOVED, "reset");
 
-    assert_eq!(code(home.reset(false, false).await), "REISSUE-11");
+    assert_eq!(code(home.reset(false, false).await), "REISSUE-12");
     assert_eq!(times(&home, "reset"), 0);
 }
 
