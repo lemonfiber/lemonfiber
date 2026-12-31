@@ -79,8 +79,8 @@ async fn a_password_only_the_service_holds_is_not_replaced_and_the_adapter_keeps
     let rotated = rotating(&ctx).await;
 
     assert!(stopped(rotated.as_ref()), "{rotated:?}");
-    assert_eq!(held(&ctx), before);
-    assert_eq!(upstream(&ctx), handed);
+    assert!(held(&ctx) == before);
+    assert!(upstream(&ctx) == handed);
     assert_eq!(journalled(&ctx).len(), changes);
 }
 
@@ -107,8 +107,8 @@ async fn a_password_only_the_adapter_reads_is_not_set_on_the_service_and_not_rep
     let rotated = rotating(&ctx).await;
 
     assert!(stopped(rotated.as_ref()), "{rotated:?}");
-    assert_eq!(held(&ctx), before);
-    assert_eq!(upstream(&ctx), handed);
+    assert!(held(&ctx) == before);
+    assert!(upstream(&ctx) == handed);
 }
 
 #[tokio::test]
@@ -128,7 +128,7 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
         )),
         "{rotated:?}"
     );
-    assert_eq!(held(&ctx), before);
+    assert!(held(&ctx) == before);
 }
 
 #[tokio::test]
@@ -146,7 +146,7 @@ async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
             .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
         "{rotated:?}"
     );
-    assert_ne!(Some(&after), before.as_ref());
+    assert!(Some(&after) != before.as_ref());
     assert!(upstream(&ctx).contains(&after));
 }
 
@@ -168,7 +168,7 @@ async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced()
             .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
         "{rotated:?}"
     );
-    assert_ne!(held(&ctx), before);
+    assert!(held(&ctx) != before);
 }
 
 /// Another password held in place of the one Komga was claimed with, journalled as a run of
@@ -206,10 +206,10 @@ fn replaced_before(ctx: &Ctx, value: &str) -> crate::instant::Instant {
             crate::app::recover::journalled(&journal.clone().unwrap_or_default(), &changes)
         },
     );
-    assert!(kept.is_ok(), "{kept:?}");
+    assert!(kept.is_ok());
     let at_adapter = stack_of(ctx).join("config/komga-adapter/upstream.json");
     let written = std::fs::write(&at_adapter, format!(r#"{{"password":"{value}"}}"#));
-    assert!(written.is_ok(), "{written:?}");
+    assert!(written.is_ok());
     at
 }
 
@@ -218,13 +218,13 @@ async fn a_password_an_earlier_release_replaced_comes_back_by_undoing_that_run()
     let mut ctx = installed("claimed-replaced-before", &administered(), None).await;
     let (before, handed) = (held(&ctx), upstream(&ctx));
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
-    let run = replaced_before(&ctx, "one-nobody-set-on-komga");
-    assert_ne!(held(&ctx), before);
-    assert_ne!(upstream(&ctx), handed);
+    let run = replaced_before(&ctx, &lemonfiber_fixtures::passwords::a_password());
+    assert!(held(&ctx) != before);
+    assert!(upstream(&ctx) != handed);
 
     let undone = undo(&ctx, Some(run), &Agreed::Unasked).await;
 
     assert!(undone.is_ok(), "{undone:?}");
-    assert_eq!(held(&ctx), before);
-    assert_eq!(upstream(&ctx), handed);
+    assert!(held(&ctx) == before);
+    assert!(upstream(&ctx) == handed);
 }

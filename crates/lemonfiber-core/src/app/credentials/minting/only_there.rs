@@ -10,6 +10,7 @@ use lemonfiber_manifest::container::Value;
 use crate::app::Ctx;
 use crate::credential::{Rotation, Settled};
 use crate::plugin::{Installed, Placed, Secret};
+use crate::ports::filesystem::Beneath;
 
 /// The replacement of `installed`'s minted `secret`, called `name`, stopped with where a new
 /// value comes from, where only the service's own data holds it, or with why that could not
@@ -39,7 +40,8 @@ pub(super) fn stopped(
                  claimed {service}, and lemonfiber has no way to set another there. Nothing \
                  was replaced. Only a {service} that starts afresh gets a new one, and \
                  starting afresh loses every account in it: run lemonfiber plugin remove \
-                 {plugin}, delete the data it says it left, and install {plugin} again."
+                 {word}, delete the data it says it left, and install {plugin} again.",
+                word = crate::shell::typed(plugin, crate::platform::HOST_OS),
             ),
         },
         Err(why) => Settled::Refused {
@@ -67,7 +69,10 @@ fn reads(placed: &Placed, secret: &str) -> bool {
 /// shipped it, names the secret; or why the kept ones cannot be read.
 fn started_on(ctx: &Ctx, installed: &Installed, secret: &Secret) -> Result<bool, String> {
     let kept = crate::app::plugins::kept::root(ctx, &installed.plugin)
-        .filter(|kept| kept.is_dir())
+        .filter(|kept| {
+            let manifest = kept.join(lemonfiber_bundle::MANIFEST);
+            matches!(ctx.seams.confined.read(&manifest, kept), Beneath::Read(_))
+        })
         .ok_or_else(|| "none are kept".to_owned())?;
     let shipped = crate::plugin::seeding::shipped_by(installed, &kept)?;
     Ok(shipped

@@ -163,11 +163,14 @@ fn what_an_attempt_asked_for_differs_by_a_secret_it_carried() {
         ]
         .map(|given| Asked::of("settings-secret", &given))
     };
-    let (wrong, right) = (with("a wrong one"), with("the right one"));
-    for (wrong, right) in wrong.iter().zip(&right) {
-        assert_ne!(wrong, right);
-    }
-    assert_eq!(wrong, with("a wrong one"));
+    let wrong = lemonfiber_fixtures::passwords::a_password();
+    let right = lemonfiber_fixtures::passwords::another_password();
+    let differs = with(&wrong)
+        .iter()
+        .zip(&with(&right))
+        .all(|(wrong, right)| wrong != right);
+    assert!(differs, "a corrected secret is another request");
+    assert!(with(&wrong) == with(&wrong), "the same one is the same");
 }
 
 #[tokio::test]
