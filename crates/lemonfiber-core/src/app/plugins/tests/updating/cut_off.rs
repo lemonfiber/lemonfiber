@@ -327,7 +327,10 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
         let waiting = crate::app::Waiting::Never;
         let open = [
             Command::Backup { service: None },
-            Command::Forget { confirm: false },
+            Command::Forget {
+                confirm: false,
+                unseen: None,
+            },
             Command::Down(crate::app::Teardown {
                 forms: Vec::new(),
                 wait: waiting,
@@ -338,6 +341,7 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
                 wait: waiting,
             }),
             Command::Uninstall(crate::app::Removing {
+                without_backup: None,
                 tier: crate::uninstall::Tier::Configuration,
                 confirm: false,
                 agreement: None,
@@ -553,7 +557,14 @@ async fn a_backup_goes_ahead_and_names_what_stands_half_way() {
     };
 
     let backed = dispatch(Command::Backup { service: None }, &ctx).await;
-    let listed = dispatch(Command::Forget { confirm: false }, &ctx).await;
+    let listed = dispatch(
+        Command::Forget {
+            confirm: false,
+            unseen: None,
+        },
+        &ctx,
+    )
+    .await;
 
     assert_ne!(refused(backed).as_deref(), Some("UPDATE-7"));
     assert_ne!(refused(listed).as_deref(), Some("UPDATE-7"));

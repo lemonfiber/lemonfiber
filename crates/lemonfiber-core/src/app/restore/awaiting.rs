@@ -8,7 +8,6 @@
 //! | nothing left to wait for | counts that backup as an ordinary one again |
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +17,6 @@ use crate::docker::{Service, State};
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::model::{AwaitedRestore, KeptFirst, SinceRestore};
-use crate::platform::Environment;
 
 /// One restore, for as long as some of what it put back has not been healthy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,21 +216,11 @@ pub(super) fn first(ctx: &Ctx, name: &str, is_protected: bool) -> Option<KeptFir
     let path = ctx.archives.as_ref()?.paths.backups().join(name);
     let bytes = std::fs::metadata(&path).ok()?.len();
     Some(KeptFirst {
-        puts_back: puts_back(ctx.environment, &path),
+        puts_back: crate::backup::puts_back(ctx.environment, &path),
         path: path.display().to_string(),
         bytes,
         is_protected,
     })
-}
-
-/// The command that puts the archive at `path` back, quoted for the shell of `environment`.
-fn puts_back(environment: Environment, path: &Path) -> String {
-    let path = path.display().to_string();
-    let typed = match environment {
-        Environment::Windows => crate::shell::powershell(&path),
-        _ => crate::shell::posix(&path),
-    };
-    format!("lemonfiber restore {typed}")
 }
 
 /// The path of the backup `name`, where there is one.

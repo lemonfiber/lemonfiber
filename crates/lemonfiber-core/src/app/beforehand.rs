@@ -5,8 +5,8 @@ use crate::error::Problem;
 use super::rehearsal::Rehearsal;
 use super::{boot, credentials, plugins, Command, Ctx};
 
-/// Say what a failed restart left, put back an update of a plugin that was cut off, and
-/// settle which of two credentials a service takes, before `command`.
+/// Say what a failed restart left, take away the files a removal left in the place of a
+/// service's directories, put back an update of a plugin that was cut off, and settle which of two credentials a service takes, before `command`.
 ///
 /// # Errors
 ///
@@ -22,6 +22,9 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     if !matches!(command, Command::AtBoot) {
         boot::reported(ctx).await;
     }
+    if !(ctx.dry_run || is_looking(command)) {
+        crate::uninstall::in_place::settled(ctx).await;
+    }
     if is_acting(command) {
         plugins::aside::mended(ctx).await?;
     }
@@ -33,6 +36,15 @@ pub(super) async fn settled(command: &Command, ctx: &Ctx) -> Result<(), Box<Prob
     // service takes is settled here so every command after it signs in with that one.
     credentials::pending::settled(ctx).await;
     Ok(())
+}
+
+/// Whether `command` changes nothing: a read, and a removal nobody has agreed to yet.
+fn is_looking(command: &Command) -> bool {
+    match command {
+        Command::Uninstall(asked) => !asked.goes_ahead(),
+        Command::Forget { confirm, unseen } => !confirm && unseen.is_none(),
+        other => other.asked().rehearsal == Rehearsal::Reads,
+    }
 }
 
 /// Whether `command` starts or writes something of the stack: every command but a read, but

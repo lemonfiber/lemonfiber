@@ -18,7 +18,8 @@ use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
 use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::error::codes::kept::{IN_USE, JOB_STAYS};
+use lemonfiber_core::error::codes::gone::ANOTHER_READING;
+use lemonfiber_core::error::codes::kept::{IN_USE, JOB_STAYS, USE_UNKNOWN};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::hosting::{Held, Manager, Standing};
 use lemonfiber_core::stored::{Removal, Stored};
@@ -95,8 +96,12 @@ fn layout() -> Paths {
     Paths::rooted(Path::new("/scratch/config"), Path::new("/scratch/data"))
 }
 
+/// Over an engine that says nothing runs.
 fn ctx(eraser: Arc<Erasing>) -> Ctx {
-    over(eraser, Reporting::absent())
+    over(
+        eraser,
+        Reporting::holding(&[], Lifecycle::Exited, Health::None),
+    )
 }
 
 /// The same, over an engine that says what runs.
@@ -149,7 +154,13 @@ async fn the_answer_carries_its_own_kind_and_serialises_field_for_field() {
     let eraser = Erasing::willing();
     for (command, state) in [
         (Command::Stored, "not-asked"),
-        (Command::Forget { confirm: false }, "unconfirmed"),
+        (
+            Command::Forget {
+                confirm: false,
+                unseen: None,
+            },
+            "unconfirmed",
+        ),
     ] {
         let json = dispatch(command, &ctx(Arc::clone(&eraser)))
             .await
@@ -190,7 +201,14 @@ async fn what_is_not_lemonfibers_is_named_in_the_same_answer() {
 #[tokio::test]
 async fn an_unconfirmed_removal_lists_what_would_go_and_takes_nothing() {
     let eraser = Erasing::willing();
-    let report = answered(Command::Forget { confirm: false }, &eraser).await;
+    let report = answered(
+        Command::Forget {
+            confirm: false,
+            unseen: None,
+        },
+        &eraser,
+    )
+    .await;
 
     assert_eq!(report.removal, Removal::Unconfirmed);
     assert!(report.kept.len() > 10);
@@ -202,7 +220,14 @@ async fn an_unconfirmed_removal_lists_what_would_go_and_takes_nothing() {
 #[tokio::test]
 async fn a_confirmed_removal_takes_the_two_directories_and_says_which() {
     let eraser = Erasing::willing();
-    let report = answered(Command::Forget { confirm: true }, &eraser).await;
+    let report = answered(
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
+        &eraser,
+    )
+    .await;
 
     assert_eq!(
         eraser.asked(),
@@ -225,7 +250,14 @@ async fn a_confirmed_removal_takes_the_two_directories_and_says_which() {
 #[tokio::test]
 async fn a_directory_that_will_not_go_is_named_rather_than_swallowed() {
     let eraser = Erasing::refusing("permission denied");
-    let report = answered(Command::Forget { confirm: true }, &eraser).await;
+    let report = answered(
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
+        &eraser,
+    )
+    .await;
 
     assert!(
         matches!(&report.removal, Removal::Done { gone, left }
@@ -242,7 +274,10 @@ async fn a_directory_that_will_not_go_is_named_rather_than_swallowed() {
 async fn a_rehearsal_reports_what_would_go_and_removes_none_of_it() {
     let eraser = Erasing::willing();
     let report = match dispatch(
-        Command::Forget { confirm: true },
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
         &ctx(Arc::clone(&eraser)).rehearsing(),
     )
     .await
@@ -261,7 +296,13 @@ async fn a_rehearsal_reports_what_would_go_and_removes_none_of_it() {
 async fn a_run_that_does_not_know_where_its_files_are_is_refused() {
     let bare = lemonfiber_testing::a_live_context().build();
 
-    for command in [Command::Stored, Command::Forget { confirm: true }] {
+    for command in [
+        Command::Stored,
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
+    ] {
         let refused = dispatch(command, &bare).await;
         assert!(
             refused
@@ -292,7 +333,14 @@ async fn the_directory_the_stacks_lock_lies_in_goes_after_the_other() {
         .env_file()
         .with_file_name(lemonfiber_core::app::LOCKFILE);
 
-    let forgotten = dispatch(Command::Forget { confirm: true }, &ctx).await;
+    let forgotten = dispatch(
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
+        &ctx,
+    )
+    .await;
 
     assert!(forgotten.is_ok(), "{forgotten:?}");
     assert_eq!(
@@ -315,9 +363,15 @@ async fn a_removal_is_refused_while_a_service_still_runs_and_takes_nothing() {
         let engine = Reporting::holding(&["sonarr", "jellyfin"], lifecycle, Health::None);
         let ctx = over(Arc::clone(&eraser), engine);
 
-        let refused = dispatch(Command::Forget { confirm: true }, &ctx)
-            .await
-            .err();
+        let refused = dispatch(
+            Command::Forget {
+                confirm: true,
+                unseen: None,
+            },
+            &ctx,
+        )
+        .await
+        .err();
 
         assert_eq!(
             refused.as_ref().map(|problem| problem.code),
@@ -329,25 +383,133 @@ async fn a_removal_is_refused_while_a_service_still_runs_and_takes_nothing() {
     }
 }
 
-/// A stack that stands still is no reason to refuse, and neither is an engine that says
-/// nothing: whoever lost their engine still has to be able to take this off the machine.
 #[tokio::test]
-async fn a_removal_goes_on_over_a_stopped_stack_and_over_an_engine_that_does_not_answer() {
+async fn a_removal_goes_on_over_a_stopped_stack() {
     let stopped = Reporting::holding(&["sonarr"], Lifecycle::Exited, Health::None);
-    for (engine, running) in [(stopped, Some(Vec::new())), (Reporting::absent(), None)] {
-        let eraser = Erasing::willing();
-        let ctx = over(Arc::clone(&eraser), engine);
+    let eraser = Erasing::willing();
+    let ctx = over(Arc::clone(&eraser), stopped);
 
-        let shown = dispatch(Command::Forget { confirm: false }, &ctx).await;
-        let gone = dispatch(Command::Forget { confirm: true }, &ctx).await;
+    let asked = Command::Forget {
+        confirm: true,
+        unseen: None,
+    };
+    let gone = dispatch(asked, &ctx).await;
 
-        assert!(
-            matches!(&shown, Ok(Outcome::Stored(report)) if report.running == running),
-            "{shown:?}"
-        );
-        assert!(gone.is_ok(), "{gone:?}");
-        assert_eq!(eraser.asked().len(), 2);
+    assert!(
+        matches!(&gone, Ok(Outcome::Stored(report))
+            if report.running == Some(Vec::new()) && report.agreement.is_none()),
+        "{gone:?}"
+    );
+    assert_eq!(eraser.asked().len(), 2);
+}
+
+/// Where the engine says nothing, a service may still write to what would go. The ordinary yes
+/// does not stand for that, and neither does a yes to another listing.
+#[tokio::test]
+async fn a_silent_engine_refuses_a_removal_that_is_not_agreed_to_by_its_own_name() {
+    let eraser = Erasing::willing();
+    let ctx = over(Arc::clone(&eraser), Reporting::absent());
+    let asked = |confirm, unseen: Option<&str>| Command::Forget {
+        confirm,
+        unseen: unseen.map(str::to_owned),
+    };
+
+    let shown = dispatch(asked(false, None), &ctx).await;
+    let Ok(Outcome::Stored(shown)) = shown else {
+        unreachable!("the listing answers with itself: {shown:?}")
+    };
+    assert_eq!(
+        (&shown.running, &shown.removal),
+        (&None, &Removal::Unconfirmed)
+    );
+    let name = shown.agreement.unwrap_or_default();
+
+    let refused = dispatch(asked(true, None), &ctx).await.err();
+    let Some(refused) = refused else {
+        unreachable!("the ordinary yes took what may still be in use")
+    };
+    assert_eq!(refused.code, USE_UNKNOWN);
+    assert!(refused.meaning.contains("lost for good"), "{refused:?}");
+    let on = refused.remedies.last().and_then(|one| one.detail.clone());
+    assert_eq!(on, Some(format!("lemonfiber forget --unseen {name}")));
+    for confirm in [false, true] {
+        let refused = dispatch(asked(confirm, Some("another")), &ctx).await.err();
+        assert_eq!(refused.map(|why| why.code), Some(ANOTHER_READING));
     }
+    assert!(eraser.asked().is_empty());
+
+    let gone = dispatch(asked(false, Some(&name)), &ctx).await;
+    assert!(
+        matches!(&gone, Ok(Outcome::Stored(report))
+            if matches!(report.removal, Removal::Done { .. })),
+        "{gone:?}"
+    );
+    assert_eq!(eraser.asked().len(), 2);
+}
+
+/// The yes to a listing is for that listing alone: once a service has files that were not on it, and
+/// over another installation, its name is refused and nothing goes.
+#[tokio::test]
+async fn the_name_of_an_older_or_another_listing_is_refused_and_removes_nothing() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("stored-older");
+    let laid = |name: &str| {
+        let root = scratch.path().join(name);
+        Paths::rooted(&root.join("cfg"), &root.join("share"))
+    };
+    let (own, other) = (laid("own"), laid("other"));
+    let files = own.stack().join("config");
+    assert!(std::fs::create_dir_all(files.join("sonarr")).is_ok());
+    let eraser = Erasing::willing();
+    let at = |paths: &Paths| {
+        over(Arc::clone(&eraser), Reporting::absent()).with_archives(Archiving {
+            paths: paths.clone(),
+            vault: Arc::new(Unasked),
+        })
+    };
+    let asked = |unseen: Option<String>| Command::Forget {
+        confirm: false,
+        unseen,
+    };
+    let mut names = Vec::new();
+    for paths in [&own, &other] {
+        match dispatch(asked(None), &at(paths)).await {
+            Ok(Outcome::Stored(shown)) => names.extend(shown.agreement),
+            answer => unreachable!("the listing answers with itself: {answer:?}"),
+        }
+    }
+    assert_eq!(names.len(), 2);
+    assert!(std::fs::create_dir_all(files.join("radarr")).is_ok());
+
+    for name in names {
+        let refused = dispatch(asked(Some(name)), &at(&own)).await.err();
+        assert_eq!(refused.map(|why| why.code), Some(ANOTHER_READING));
+    }
+    let agreed = Command::Forget {
+        confirm: true,
+        unseen: None,
+    };
+    let refused = dispatch(agreed, &at(&own)).await.err();
+    assert!(
+        refused.as_ref().is_some_and(|why| {
+            why.code == USE_UNKNOWN && why.meaning.contains("among them: radarr, sonarr")
+        }),
+        "{refused:?}"
+    );
+    assert!(eraser.asked().is_empty());
+    assert!(files.join("sonarr").exists() && files.join("radarr").exists());
+}
+
+/// A name given for a listing is held to it also where the engine answers after all.
+#[tokio::test]
+async fn a_name_that_is_not_the_listings_is_refused_where_the_engine_answers_too() {
+    let eraser = Erasing::willing();
+    let asked = Command::Forget {
+        confirm: true,
+        unseen: Some("another".to_owned()),
+    };
+    let refused = dispatch(asked, &ctx(Arc::clone(&eraser))).await.err();
+    assert_eq!(refused.map(|why| why.code), Some(ANOTHER_READING));
+    assert!(eraser.asked().is_empty());
 }
 
 /// Everything a service wrote is named with where it is, before anything goes.
@@ -367,7 +529,14 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
         vault: Arc::new(Unasked),
     });
 
-    let shown = dispatch(Command::Forget { confirm: false }, &ctx).await;
+    let shown = dispatch(
+        Command::Forget {
+            confirm: false,
+            unseen: None,
+        },
+        &ctx,
+    )
+    .await;
 
     let Ok(Outcome::Stored(report)) = shown else {
         unreachable!("the disclosure answers with itself: {shown:?}")
@@ -408,7 +577,15 @@ async fn a_removal_is_refused_where_a_job_stays_or_none_can_be_read() {
         if hidden {
             manager.hide("it is locked");
         }
-        match dispatch(Command::Forget { confirm: true }, &ctx).await {
+        match dispatch(
+            Command::Forget {
+                confirm: true,
+                unseen: None,
+            },
+            &ctx,
+        )
+        .await
+        {
             Err(problem) => refused.push(problem),
             Ok(other) => unreachable!("a job stayed: {other:?}"),
         }

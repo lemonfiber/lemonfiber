@@ -25,6 +25,12 @@ pub struct Removing {
     /// have been given against a disk that has since changed, and what it would
     /// destroy cannot be fetched again.
     pub agreement: Option<String>,
+    /// The name of the reading the operator agreed to have carried out without a backup, where
+    /// Docker does not answer and none can be made.
+    ///
+    /// An answer of its own that nothing else stands for, and one that says yes to nothing
+    /// but the removal of the configuration.
+    pub without_backup: Option<String>,
     /// Whether anything still coming down is let finish before the services stop.
     pub waiting: Waiting,
 }
@@ -38,6 +44,7 @@ impl Removing {
             tier,
             confirm: false,
             agreement: None,
+            without_backup: None,
             waiting: Waiting::Never,
         }
     }
@@ -56,6 +63,13 @@ impl Removing {
         self
     }
 
+    /// The same request, agreeing to have the reading of that name carried out without a backup.
+    #[must_use]
+    pub fn unbacked(mut self, reading: Option<String>) -> Self {
+        self.without_backup = reading;
+        self
+    }
+
     /// The same request, letting what is coming down finish first.
     #[must_use]
     pub fn waiting(mut self, waiting: Waiting) -> Self {
@@ -67,10 +81,11 @@ impl Removing {
     ///
     /// A rehearsal is not an answer, which every other write in this product also
     /// holds; that half is the caller's, because a rehearsal still reports what a
-    /// confirmed run would take.
+    /// confirmed run would take. Agreeing to go on without a backup is an answer to the
+    /// removal of the configuration as well, and to no other.
     #[must_use]
     pub(crate) const fn goes_ahead(&self) -> bool {
-        self.confirm
+        self.confirm || (self.without_backup.is_some() && self.tier.touches_configuration())
     }
 }
 

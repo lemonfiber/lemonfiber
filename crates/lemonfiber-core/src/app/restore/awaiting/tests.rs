@@ -1,12 +1,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{landed, looked, noted, protected, protected_for, puts_back, returned, Restoring};
+use super::{landed, looked, noted, protected, protected_for, returned, Restoring};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
 use crate::app::Ctx;
 use crate::backup::run::spared;
 use crate::docker::{Service, State};
-use crate::platform::Environment;
 
 /// A run that keeps its archives in a layout of its own, whose starts wait `patience` seconds.
 fn machine(patience: u64) -> Ctx {
@@ -188,23 +187,4 @@ async fn a_record_that_cannot_be_read_is_never_taken_for_nothing() {
     assert!(protected(&ctx).is_err());
     assert_eq!(looked(&ctx, &[], true), None);
     assert_eq!(pruned().await, Some(0));
-}
-
-#[test]
-fn the_command_that_puts_a_backup_back_is_quoted_for_the_shell_it_is_typed_in() {
-    let path = std::path::Path::new("/a b/one.tar.gz");
-    assert_eq!(
-        puts_back(Environment::MacOs, path),
-        format!(
-            "lemonfiber restore {}",
-            crate::shell::posix("/a b/one.tar.gz")
-        )
-    );
-    assert_eq!(
-        puts_back(Environment::Windows, path),
-        format!(
-            "lemonfiber restore {}",
-            crate::shell::powershell("/a b/one.tar.gz")
-        )
-    );
 }

@@ -149,7 +149,11 @@ fn the_archives_a_new_install_leaves_are_listed_by_name() {
     let noted = "d.tar.gz\nb.tar.gz\na.tar.gz\n";
     assert!(std::fs::write(at.join(crate::backup::run::spared::NOTED), noted).is_ok());
 
-    let standing = super::Backups::standing(&paths, String::new());
+    let standing = super::Backups::standing(
+        &paths,
+        crate::platform::Environment::LinuxNative,
+        String::new(),
+    );
 
     let marked: Vec<&str> = standing
         .marked

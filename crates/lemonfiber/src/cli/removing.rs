@@ -41,6 +41,10 @@ pub struct RawRemoving {
     /// The listing being answered, as the run that printed it named it.
     #[arg(long, value_name = "NAME")]
     pub agreed: Option<String>,
+    /// Remove the configuration without a backup, where Docker does not answer and none can
+    /// be made: the listing being answered, as the run that was refused named it.
+    #[arg(long, value_name = "NAME")]
+    pub without_backup: Option<String>,
     /// Let anything still coming down finish before the services stop.
     #[arg(long)]
     pub wait: bool,

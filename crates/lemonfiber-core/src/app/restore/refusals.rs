@@ -303,6 +303,20 @@ pub(crate) fn unreturned(service: &str, why: &Refused) -> Problem {
     .with_detail(format!("{service}: {why}"))
 }
 
+/// The refusal for a restore that would replace what is at `at`, where a removal had left a
+/// file of lemonfiber's own and something else is now.
+pub(crate) fn occupied(at: &Path) -> Problem {
+    Problem::new(
+        CONFIG_NOT_WRITTEN,
+        "The backup was not restored: something that is not lemonfiber's is in the way",
+        "A removal had left a file of lemonfiber's own where a service's files go back to. What \
+         is there now is not that file, so it was left alone, and everything is as it was.",
+        Remedy::new("Move it somewhere else, then restore again"),
+    )
+    .in_state(State::Guided)
+    .with_detail(at.display().to_string())
+}
+
 /// The refusal for a restore whose copy could not take its place at `at`, everything being as
 /// it was.
 pub(crate) fn not_switched(at: &Path, why: &std::io::Error) -> Problem {

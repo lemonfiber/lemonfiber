@@ -44,6 +44,7 @@ use lemonfiber_core::app::Restarting;
 mod beside;
 mod credentials;
 mod extending;
+mod forgetting;
 mod notifying;
 mod people;
 mod settling;
@@ -52,6 +53,7 @@ pub(crate) use beside::beside;
 
 pub(crate) use credentials::credentials;
 pub(crate) use extending::plugin;
+pub(crate) use forgetting::forgetting;
 pub(crate) use notifying::notifying;
 pub(crate) use people::{held, household, invitation, watching};
 pub(crate) use settling::settings;
@@ -371,10 +373,12 @@ pub(crate) fn removing(asked: RawRemoving) -> Command {
         RawRemoval::Configuration => Tier::Configuration,
         RawRemoval::Media => Tier::Media,
     };
+    let given = |named: &String| !named.trim().is_empty();
     Command::Uninstall(
         Removing::surveying(tier)
             .confirmed(asked.confirm)
-            .agreeing(asked.agreed.filter(|named| !named.trim().is_empty()))
+            .agreeing(asked.agreed.filter(given))
+            .unbacked(asked.without_backup.filter(given))
             .waiting(asked.wait.into()),
     )
 }

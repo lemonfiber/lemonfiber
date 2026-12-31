@@ -1,6 +1,7 @@
 //! Diagnoses, removals, credentials and what is already here, as commands.
 
 use super::*;
+use crate::translate::forgetting;
 use lemonfiber_core::app::Diagnosing;
 
 /// The start a login makes is asked for by the same word as the other two, and
@@ -106,6 +107,7 @@ fn removing_asked(
     wait: bool,
 ) -> lemonfiber::cli::RawRemoving {
     lemonfiber::cli::RawRemoving {
+        without_backup: None,
         tier,
         confirm: true,
         agreed: agreed.map(str::to_owned),
@@ -716,4 +718,37 @@ fn a_job_is_taken_back_by_the_name_it_is_installed_under() {
             "{word}"
         );
     }
+}
+
+/// Going on without a backup is an answer of its own: the listing it names reaches the removal
+/// beside the ordinary yes, and a name of nothing but spaces is no answer.
+#[test]
+fn agreeing_to_go_without_a_backup_reaches_the_removal_as_an_answer_of_its_own() {
+    let asked = |named: &str| {
+        let mut asked = removing_asked(lemonfiber::cli::RawRemoval::Configuration, None, false);
+        asked.confirm = false;
+        asked.without_backup = Some(named.to_owned());
+        super::super::removing(asked)
+    };
+    let removal =
+        lemonfiber_core::app::Removing::surveying(lemonfiber_core::uninstall::Tier::Configuration);
+
+    assert_eq!(
+        asked("deadbeef"),
+        Command::Uninstall(removal.clone().unbacked(Some("deadbeef".to_owned())))
+    );
+    assert_eq!(asked("  "), Command::Uninstall(removal));
+}
+
+/// The listing agreed to is carried as it was named, and one left empty names none.
+#[test]
+fn a_removal_of_everything_carries_the_listing_it_is_agreed_to() {
+    let asked = |unseen: Option<&str>| forgetting(true, unseen.map(str::to_owned));
+    let carried = |unseen: Option<&str>| Command::Forget {
+        confirm: true,
+        unseen: unseen.map(str::to_owned),
+    };
+    assert_eq!(asked(Some("0f0f0f0f")), carried(Some("0f0f0f0f")));
+    assert_eq!(asked(Some("  ")), carried(None));
+    assert_eq!(asked(None), carried(None));
 }

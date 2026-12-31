@@ -1,5 +1,7 @@
 //! What a restore that replaced nothing answers.
 
+use std::collections::BTreeSet;
+use std::path::Path;
 use std::sync::Arc;
 
 use super::{a_stopped_run, restoring};
@@ -31,8 +33,9 @@ async fn a_restore_turned_back_answers_what_refused_it() {
             overwrote,
         };
         let copy = super::super::copy::Copy::default();
+        let nothing_lay = (Path::new("/nowhere"), &BTreeSet::new());
 
-        let said = super::super::landing::turned_back(&ctx, &copy, refused).await;
+        let said = super::super::landing::turned_back(&ctx, &copy, nothing_lay, refused).await;
 
         assert_eq!(*said, corrupt(), "{overwrote}");
     }

@@ -14,7 +14,8 @@ pub(crate) use lemonfiber_api::actions::{
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
     TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES,
     TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE,
-    TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_TRACKER, TAKES_UNBACKED, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
+    TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -90,7 +91,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         at: takes(TAKES_RUN).then_some(STAMP),
         name: takes(TAKES_NAME).then(|| "ana".to_owned()),
         repoint: takes(TAKES_ARCHIVE),
-        without_backup: takes(TAKES_ARCHIVE).then(|| OFFER.to_owned()),
+        without_backup: takes(TAKES_UNBACKED).then(|| OFFER.to_owned()),
         write: takes(TAKES_BUNDLING),
         logs: takes(TAKES_BUNDLING).then_some(LOGS),
         tail: takes(TAKES_SELECTING).then_some(LOGS),
@@ -132,6 +133,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         backends: listed(takes(TAKES_BACKENDS), "home-ntfy"),
         kept: takes(TAKES_KEPT).then(|| KEPT.to_owned()),
         tier: takes(TAKES_TIER).then(|| REMOVAL.to_owned()),
+        unseen: takes(TAKES_UNSEEN).then(|| OFFER.to_owned()),
         down: takes(TAKES_SHARING).then(|| SHARE.to_owned()),
         up: takes(TAKES_SHARING).then(|| SHARE.to_owned()),
         active: takes(TAKES_SHARING).then(|| HOURS.to_owned()),

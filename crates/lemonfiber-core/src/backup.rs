@@ -353,6 +353,17 @@ fn contained(path: &str) -> bool {
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
 }
 
+/// The command that puts the archive at `path` back, quoted for the shell of `environment`.
+#[must_use]
+pub(crate) fn puts_back(environment: crate::platform::Environment, path: &Path) -> String {
+    let path = path.display().to_string();
+    let typed = match environment {
+        crate::platform::Environment::Windows => crate::shell::powershell(&path),
+        _ => crate::shell::posix(&path),
+    };
+    format!("lemonfiber restore {typed}")
+}
+
 mod compatibility;
 mod grounds;
 mod planned;

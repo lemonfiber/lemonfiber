@@ -8,5 +8,10 @@
     "name": "JOB_STAYS",
     "status": 409,
     "description": "Raised when everything kept was to be removed while a job would not come off this machine."
+  },
+  "KEPT-4": {
+    "name": "USE_UNKNOWN",
+    "status": 409,
+    "description": "Raised when everything kept was to be removed while nothing said whether a service runs."
   }
 }

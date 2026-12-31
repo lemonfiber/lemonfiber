@@ -2,8 +2,8 @@
 
 use super::acting::{
     exactly_what, AGE, ALLOWED, AT_THE_CAP, CAPABILITY, CARRIES, DOWNLOAD, FOLLOWED, HOURS, ITEM,
-    KEPT, LIBRARY, MINUTES, MONTHLY, NARROWED, OFFER, PERIOD, POLICY, REASON, REMOVAL, SEASON,
-    SHARE, UNRATED, WAITING, WARNED,
+    KEPT, LIBRARY, MINUTES, MONTHLY, NARROWED, OFFER, PERIOD, POLICY, REASON, SEASON, SHARE,
+    UNRATED, WAITING, WARNED,
 };
 use lemonfiber_api::actions::{named, Arguments, Disturbing, Only, Refused, OFFERED};
 use lemonfiber_core::app::plugins::Asked as Installing;
@@ -18,7 +18,6 @@ use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::repair::run::Consent;
-use lemonfiber_core::uninstall::Tier;
 use lemonfiber_core::update::run::Underway;
 
 mod plugins;
@@ -29,8 +28,11 @@ use plugins::{
 };
 
 mod archiving;
-use archiving::{
-    carries_archive, carries_repoint, carries_without_backup, give_archive, give_repoint,
+use archiving::{carries_archive, carries_repoint, give_archive, give_repoint};
+
+mod removals;
+use removals::{
+    carries_tier, carries_unseen, carries_without_backup, give_tier, give_unseen,
     give_without_backup,
 };
 
@@ -153,7 +155,7 @@ fn carries_agreement(command: &Command) -> bool {
             ..
         }) | Command::Quality(QualityAction::Set { confirm: true, .. })
             | Command::QualityUpgrade { confirm: true }
-            | Command::Forget { confirm: true }
+            | Command::Forget { confirm: true, .. }
             | Command::Invite(Inviting { confirm: true, .. })
             | Command::Migrate(MigrateAction::Act {
                 confirmed: true,
@@ -295,11 +297,6 @@ fn carries_offer(command: &Command) -> bool {
         }
         _ => false,
     }
-}
-
-/// Whether the command has the removal it was told to read in it.
-fn carries_tier(command: &Command) -> bool {
-    matches!(command, Command::Uninstall(asked) if asked.tier == Tier::Services)
 }
 
 /// Whether the command has the completed download it was told to stop seeding in it.
@@ -606,10 +603,6 @@ fn give_kept(given: &mut Arguments) {
     given.kept = Some(KEPT.to_owned());
 }
 
-fn give_tier(given: &mut Arguments) {
-    given.tier = Some(REMOVAL.to_owned());
-}
-
 // One field each, as every other giver here sets one. The action that takes them was
 // handed both already, so overwriting one leaves the pair complete; an action that
 // takes neither is given one, and is refused for the one it was given rather than for
@@ -640,7 +633,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 78] = [
+pub(super) const SWEEPS: [Sweep; 79] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -658,11 +651,6 @@ pub(super) const SWEEPS: [Sweep; 78] = [
     ("at", give_at, carries_at),
     ("now", give_now, carries_now),
     ("repoint", give_repoint, carries_repoint),
-    (
-        "without_backup",
-        give_without_backup,
-        carries_without_backup,
-    ),
     ("write", give_write, carries_write),
     ("logs", give_logs, carries_logs),
     ("filenames", give_filenames, carries_filenames),
@@ -698,6 +686,12 @@ pub(super) const SWEEPS: [Sweep; 78] = [
     ("declined", give_declined, carries_declined),
     ("inputs", give_inputs, carries_inputs),
     ("tier", give_tier, carries_tier),
+    (
+        "without_backup",
+        give_without_backup,
+        carries_without_backup,
+    ),
+    ("unseen", give_unseen, carries_unseen),
     ("kept", give_kept, carries_kept),
     ("down", give_down, carries_down),
     ("up", give_up, carries_up),
