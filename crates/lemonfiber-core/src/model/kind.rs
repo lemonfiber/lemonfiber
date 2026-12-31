@@ -47,6 +47,8 @@ macro_rules! kinds {
 kinds! {
     /// A session opened by proving the operator's password.
     ADMISSION = "admission",
+    /// Another administrator of the media server given a new password, shown this once.
+    ADMINISTRATOR_RESET = "administrator-reset",
     /// What adopting a setup already on this machine came to.
     ADOPTION = "adoption",
     /// One alert, at its onset or its resolution, as the stream says it happening.

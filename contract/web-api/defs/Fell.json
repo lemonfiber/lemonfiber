@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How a service was seen not to stay up.",
+  "oneOf": [
+    {
+      "description": "It fell again, or went on waiting to be started again.",
+      "type": "string",
+      "const": "keeps-restarting"
+    },
+    {
+      "description": "It failed and is not running.",
+      "type": "string",
+      "const": "stopped"
+    },
+    {
+      "description": "It had not yet stayed up when the wait for it ended.",
+      "type": "string",
+      "const": "undecided"
+    }
+  ]
+}

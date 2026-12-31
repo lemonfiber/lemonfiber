@@ -42,6 +42,8 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
     // And what a file holds, for a region: whether it is still the one written.
     let reads = |path: &str| -> Option<String> { std::fs::read_to_string(path).ok() };
 
+    let withdrawn = crate::collected::run::withdrawn(ctx);
+
     let mut read: Vec<ChangeReport> = changes
         .iter()
         .enumerate()
@@ -52,6 +54,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
                 super::recover::unseedable(ctx, changes, change)
                     .unwrap_or_else(|| standing(change, later, &holds, &reads)),
                 together(changes, &change.operation, change.at).len(),
+                &withdrawn,
             )
         })
         .collect();
@@ -72,7 +75,14 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
 ///
 /// That it *had* a value before is still said, because that is what separates a
 /// setting being given one from a setting being changed, and neither is the value.
-fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) -> ChangeReport {
+///
+/// `withdrawn` names each ask already taken back, whose undoing deletes nothing more.
+fn told(
+    change: &Change,
+    standing: crate::rollback::Standing,
+    alongside: usize,
+    withdrawn: &[String],
+) -> ChangeReport {
     let (because, instead) = standing
         .refusal
         .map_or((None, None), |why| (Some(why.because), why.instead));
@@ -86,10 +96,15 @@ fn told(change: &Change, standing: crate::rollback::Standing, alongside: usize) 
         because,
         instead,
         alongside,
+        deletes_files: matches!(&change.kind, Kind::Asked { whole: true, kept, .. }
+            if !withdrawn.contains(kept)),
+        deleted: match &change.kind {
+            Kind::Deleted { files } => Some((**files).clone()),
+            _ => None,
+        },
     }
 }
 
-/// What a change did, in the operator's terms rather than the journal's.
 /// A cleared setting, with the default the journal kept for it at the act where it kept one.
 fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String {
     let Some(default) = default else {
@@ -104,6 +119,7 @@ fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String
     }
 }
 
+/// What a change did, in the operator's terms rather than the journal's.
 fn did(kind: &Kind) -> String {
     match kind {
         Kind::Created { resource, .. } => format!("added a {resource}"),
@@ -167,11 +183,8 @@ fn did(kind: &Kind) -> String {
         Kind::Granted {
             plugin,
             grant,
-            given: true,
-        } => format!("granted {} to {plugin}", grant.credential),
-        Kind::Granted { plugin, grant, .. } => {
-            format!("ended {plugin}'s grant of {}", grant.credential)
-        }
+            given,
+        } => granted(plugin, &grant.credential, *given),
         Kind::Overlaid { path, current, .. } => match current {
             None => format!("saw the overlay {path} taken away"),
             Some(_) => format!("saw the overlay {path} change"),
@@ -204,6 +217,16 @@ fn did(kind: &Kind) -> String {
             kept,
             whole,
         } => asked(*unit, reference, kept, *whole),
+        Kind::Deleted { files } => files.outcome(),
+    }
+}
+
+/// The grant of `credential` to `plugin`, `given` or ended.
+fn granted(plugin: &str, credential: &str, given: bool) -> String {
+    if given {
+        format!("granted {credential} to {plugin}")
+    } else {
+        format!("ended {plugin}'s grant of {credential}")
     }
 }
 
@@ -221,7 +244,7 @@ fn secret(name: &str, before: bool, now: bool) -> String {
 /// `whole` where the house held none of it before.
 fn asked(unit: crate::collected::Unit, reference: &str, kept: &str, whole: bool) -> String {
     let rest = if whole {
-        ""
+        ", which undoing removes from its curator, asking it to delete every file held for it"
     } else {
         ", the rest of what the house held in part, which undoing leaves as it is"
     };

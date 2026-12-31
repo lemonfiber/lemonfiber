@@ -62,6 +62,7 @@ fn answering_a_warning_names_the_check_the_finding_named() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: Some("vpn.unprotected".to_owned()),
         }))
     );

@@ -89,6 +89,21 @@ macro_rules! contract {
                         )*
                     }
 
+                    /// How the published document describes it, each field added after the major
+                    /// was published marked with its minor.
+                    pub(crate) static DESCRIBED: ::std::sync::LazyLock<::serde_json::Value> =
+                        ::std::sync::LazyLock::new(|| {
+                            $crate::marked_for(CAPABILITY, ::schemars::schema_for!(Asked)).into()
+                        });
+
+                    /// The operation, by name.
+                    pub const OPERATION: $crate::Named = $crate::Named {
+                        capability: CAPABILITY,
+                        major: MAJOR,
+                        operation: stringify!($op),
+                        since: $crate::contract!(@since $($since)?),
+                    };
+
                     /// What its conformance case posts.
                     #[must_use]
                     pub fn asks() -> Asked {
@@ -96,6 +111,23 @@ macro_rules! contract {
                     }
                 }
             )*)*
+
+            /// Every operation, in the order they are declared.
+            pub const OPERATIONS: &[$crate::Named] = &[$($($op::OPERATION,)*)*];
+
+            /// This contract as an adapter declaring `minor` speaks it, offering every
+            /// operation at or below it.
+            #[must_use]
+            pub const fn speaking(minor: u32) -> $crate::Spoken {
+                $crate::Spoken {
+                    capability: CAPABILITY,
+                    major: MAJOR,
+                    minor,
+                    operations: OPERATIONS,
+                    withheld: &[],
+                    unshown: &[],
+                }
+            }
 
             /// Whatever fills this capability: every port its contract carries.
             pub trait Fills: Send + Sync $( + $Trait )* {}
@@ -119,12 +151,16 @@ macro_rules! contract {
                             };
                             self.0
                                 .call(
-                                    CAPABILITY,
-                                    MAJOR,
-                                    stringify!($op),
-                                    $crate::Bounds {
-                                        largest: $crate::contract!(@largest $($largest)?),
-                                        deadline: $crate::contract!(@deadline $($deadline)?),
+                                    &$crate::client::Call {
+                                        capability: CAPABILITY,
+                                        major: MAJOR,
+                                        operation: stringify!($op),
+                                        since: $crate::contract!(@since $($since)?),
+                                        bounds: $crate::Bounds {
+                                            largest: $crate::contract!(@largest $($largest)?),
+                                            deadline: $crate::contract!(@deadline $($deadline)?),
+                                        },
+                                        described: &$op::DESCRIBED,
                                     },
                                     &asked,
                                 )
@@ -138,7 +174,7 @@ macro_rules! contract {
             ///
             /// # Errors
             ///
-            /// `unsupported` for an operation this major does not declare, and the refusal
+            /// `not-known` for an operation this major does not declare, and the refusal
             /// for a body that does not read as its request and for a failure the port
             /// answered.
             pub async fn dispatch<A>(
@@ -185,6 +221,7 @@ macro_rules! contract {
                     name: CAPABILITY,
                     major: MAJOR,
                     holds: HOLDS,
+                    steps: Vec::new(),
                     operations: vec![
                         $($(
                             $crate::Operation::new::<$op::Asked, $ret>(

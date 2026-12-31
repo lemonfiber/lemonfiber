@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "became": {
+      "type": [
+        "anyOf(null,ref:UndoDeleted)"
+      ],
+      "required": false
+    },
+    "bytes": {
+      "type": [
+        "integer|null/uint64"
+      ],
+      "required": false
+    },
+    "files": {
+      "type": [
+        "integer|null/uint64"
+      ],
+      "required": false
+    },
+    "reference": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "target": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "uncounted": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unit": {
+      "type": [
+        "ref:Unit"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -169,6 +169,7 @@ fn a_status_report_names_the_running_forms_and_what_they_left_out() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
     assert!(text.contains("running for: tv, movies"), "{text}");
@@ -214,4 +215,14 @@ fn a_preview_that_could_not_read_what_is_running_says_so() {
         text.contains("whether any of these are already running could not be read"),
         "{text}"
     );
+}
+
+#[test]
+fn what_a_start_would_take_from_the_watcher_is_said_before_it_and_nothing_where_it_takes_none() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    assert_eq!(unwatching(&report).text(), "");
+    report.watched = Some("The outside watcher would lose its monitor of sonarr".to_owned());
+    assert!(unwatching(&report)
+        .text()
+        .contains("would lose its monitor of sonarr"));
 }

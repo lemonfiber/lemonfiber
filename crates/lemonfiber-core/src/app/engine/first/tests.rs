@@ -6,7 +6,7 @@ use super::super::recreated::Containers;
 use super::{carried, halted_alone, ran, refused, started};
 use crate::app::Ctx;
 use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
-use crate::error::{Problem, Remedy};
+use crate::error::{Problem, Reason, Remedy};
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
@@ -17,7 +17,7 @@ fn unclaimed(service: &str, adapter: &str, why: &str) -> FirstStart {
         unclaimed: vec![Unclaimed {
             service: service.to_owned(),
             adapter: Some(adapter.to_owned()),
-            why: why.to_owned(),
+            why: why.to_owned().into(),
         }],
         ..FirstStart::default()
     }
@@ -57,7 +57,7 @@ fn a_refusal_names_beside_what_it_could_not_claim_each_part_it_could_not_check()
         unchecked: vec![Unchecked {
             service: "plex".to_owned(),
             adapter: "plex-adapter".to_owned(),
-            why: "it did not answer".to_owned(),
+            why: "it did not answer".into(),
         }],
         ..unclaimed("trackarr", "trackarr-adapter", "nobody holds it")
     };
@@ -73,6 +73,36 @@ fn a_refusal_names_beside_what_it_could_not_claim_each_part_it_could_not_check()
                 .to_owned()
         )
     );
+}
+
+/// **A refusal says why a part was left in lemonfiber's words, and the lines it quotes to the
+/// operator alone.**
+#[test]
+fn a_refusal_keeps_the_lines_it_quotes_apart_from_why() {
+    let quoting = |why: &str| Reason::quoting(why, vec!["a line it wrote".to_owned()]);
+    let mut first = unclaimed("trackarr", "trackarr-adapter", "");
+    for one in &mut first.unclaimed {
+        one.why = quoting("it did not come up");
+    }
+    first.unchecked = vec![Unchecked {
+        service: "plex".to_owned(),
+        adapter: "plex-adapter".to_owned(),
+        why: quoting("it did not answer"),
+    }];
+
+    let problem = refused(&first)
+        .err()
+        .unwrap_or_else(|| unreachable!("a part was left unclaimed"));
+
+    let told = problem.detail_to_the_operator().unwrap_or_default();
+    assert!(
+        told.ends_with("\ntrackarr: a line it wrote\nplex: a line it wrote"),
+        "{told}"
+    );
+    assert_eq!(problem.for_a_key().detail_to_the_operator(), problem.detail);
+    assert!(problem
+        .detail
+        .is_some_and(|why| why.contains("it did not come up") && !why.contains("a line")));
 }
 
 #[test]
@@ -186,6 +216,7 @@ async fn a_start_that_cannot_read_what_is_held_back_takes_what_it_started_as_unc
     );
     assert!(first.unclaimed.iter().all(|one| one
         .why
+        .why()
         .starts_with("whether it is held back could not be read: ")));
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
     assert!(refused(&first).is_err());
@@ -199,9 +230,11 @@ async fn a_claim_that_cannot_read_what_is_installed_takes_each_part_as_unclaimed
     let first = ran(&ctx, (&["trackarr".to_owned()], &[])).await;
 
     assert_eq!(first.unclaimed.len(), 1, "{first:?}");
-    assert!(first.unclaimed.iter().all(
-        |one| one.adapter.is_none() && one.why.starts_with("who holds it could not be asked: ")
-    ));
+    assert!(first.unclaimed.iter().all(|one| one.adapter.is_none()
+        && one
+            .why
+            .why()
+            .starts_with("who holds it could not be asked: ")));
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
 }
 
@@ -340,9 +373,12 @@ async fn a_start_over_a_stack_that_cannot_be_read_takes_what_it_started_as_uncla
     let first = started(&ctx, &Containers::default(), &["trackarr".to_owned()]).await;
 
     assert!(
-        first.unclaimed.iter().all(|one| one
-            .why
-            .starts_with("whether it is held back could not be read: the stack could not be read")),
+        first
+            .unclaimed
+            .iter()
+            .all(|one| one.why.why().starts_with(
+                "whether it is held back could not be read: the stack could not be read"
+            )),
         "{first:?}"
     );
     assert_eq!(first.unclaimed.len(), 1);

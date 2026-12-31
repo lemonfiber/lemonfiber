@@ -133,6 +133,22 @@ pub(crate) fn answered(ctx: &Ctx, closes_by: &str, renewed_as: &str) {
     });
 }
 
+/// Whether a live stream opened for `member` is not closed yet.
+pub(super) fn holds(ctx: &Ctx, member: &str) -> bool {
+    read(ctx).iter().any(|one| one.member == member)
+}
+
+/// Let the live streams of `member` lapse now, asking the media server nothing: the next sweep
+/// that can reach it closes each one.
+pub(super) fn let_go(ctx: &Ctx, member: &str) {
+    let now = ctx.seconds();
+    changed(ctx, |open| {
+        for one in open.iter_mut().filter(|one| one.member == member) {
+            one.lapses = one.lapses.min(now);
+        }
+    });
+}
+
 /// Close every live stream kept that `which` picks, ending the session of each one
 /// opened for a browser, and forget each one closed.
 ///
@@ -178,6 +194,19 @@ pub(crate) async fn lapsed(ctx: &Ctx) -> usize {
         Some(server) => closed(ctx, server.as_ref(), &|one| one.lapses <= now).await,
         None => 0,
     }
+}
+
+/// Whether a live stream the core opened for `member` is not closed yet.
+pub(crate) fn watching(ctx: &Ctx, member: &str) -> bool {
+    holds(ctx, member)
+}
+
+/// End what the core itself holds open for `member`, asking the media server nothing: their live
+/// streams lapse, their grant is forgotten and no pass of theirs is good for longer.
+pub(crate) fn ending(ctx: &Ctx, member: &str) {
+    let_go(ctx, member);
+    super::grants::forgotten(ctx, member);
+    crate::app::project::passing::unrenewed(ctx, member);
 }
 
 #[cfg(test)]

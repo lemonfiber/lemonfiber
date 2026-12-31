@@ -266,10 +266,10 @@ pub(crate) async fn restarted_with(
                 .is_ok_and(|running| running.contains(service));
             let reach = match (&unwritten, &running, &unrestarted) {
                 (Some(why), ..) => Reach::Failed {
-                    detail: why.clone(),
+                    detail: why.clone().into(),
                 },
                 (None, Err(why), _) => Reach::Failed {
-                    detail: restarting::unseen(service, why),
+                    detail: restarting::unseen(service, why).into(),
                 },
                 (None, Ok(_), Some(why)) if ran => Reach::Failed {
                     detail: why.clone(),

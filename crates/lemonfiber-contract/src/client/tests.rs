@@ -2,9 +2,17 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
-use lemonfiber_ports::service::{Applied, Failure};
+use lemonfiber_ports::service::{
+    ActedOn, Applied, Claimed, Declinable, Declining as _, Failure, Invitations, LocksOf,
+};
+use serde_json::Value;
 
-use super::{Bounds, Call, Contracted, Permit, Witness, DEADLINE, LARGEST};
+use crate::capabilities::invite::decline;
+use crate::wire::{Kind, Refusal};
+
+use super::{Bounds, Call, Contracted, Witness, DEADLINE, LARGEST};
+
+mod permitted;
 
 /// Records what it was told.
 #[derive(Default)]
@@ -67,9 +75,24 @@ fn adapter(answer: Answer) -> (Arc<Fake>, Contracted, Arc<Told>) {
     (fake, client, told)
 }
 
+/// `operation` of `capability`'s first major, held to `bounds`, as nothing describes it.
+const fn asking<'c>(capability: &'c str, operation: &'c str, bounds: Bounds) -> Call<'c> {
+    Call {
+        capability,
+        major: 1,
+        operation,
+        since: 0,
+        bounds,
+        described: &Value::Null,
+    }
+}
+
 async fn asked<R: serde::de::DeserializeOwned>(client: &Contracted) -> Result<R, Failure> {
     client
-        .call("download.torrent", 1, "moved", Bounds::STANDARD, &"2026-10")
+        .call(
+            &asking("download.torrent", "moved", Bounds::STANDARD),
+            &"2026-10",
+        )
         .await
 }
 
@@ -220,10 +243,7 @@ async fn a_request_that_cannot_be_written_is_refused_and_never_sent() {
     assert!(matches!(
         client
             .call::<_, u32>(
-                "download.torrent",
-                1,
-                "moved",
-                Bounds::STANDARD,
+                &asking("download.torrent", "moved", Bounds::STANDARD),
                 &unwritable
             )
             .await,
@@ -257,13 +277,14 @@ async fn an_answer_is_read_up_to_the_bound_its_operation_declares() {
     let (_, client, told) = adapter(Answer::reply(200, format!("\"{}\"", "a".repeat(LARGEST))));
     let read: Result<String, Failure> = client
         .call(
-            "media.serve",
-            1,
-            "picture",
-            Bounds {
-                largest: LARGEST * 2,
-                deadline: DEADLINE,
-            },
+            &asking(
+                "media.serve",
+                "picture",
+                Bounds {
+                    largest: LARGEST * 2,
+                    deadline: DEADLINE,
+                },
+            ),
             &(),
         )
         .await;
@@ -443,10 +464,11 @@ async fn an_operation_declaring_a_longer_deadline_is_awaited_that_long() {
 
     let answered: Result<serde_json::Value, Failure> = client
         .call(
-            "indexer.proxy",
-            1,
-            "solve",
-            declared.unwrap_or(Bounds::STANDARD),
+            &asking(
+                "indexer.proxy",
+                "solve",
+                declared.unwrap_or(Bounds::STANDARD),
+            ),
             &(),
         )
         .await;
@@ -478,107 +500,237 @@ async fn a_refusal_of_what_was_asked_is_read_only_at_its_own_status() {
     assert_eq!(told.count(), 1);
 }
 
-/// Withholds every call but one posting the month it holds, which it posts a year on and
-/// answers doubled, or not at all where the answer is odd.
-struct Judging(&'static str);
-
-impl Permit for Judging {
-    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
-        if call.asked == self.0 {
-            return Ok(Some("\"2027-10\"".to_owned()));
-        }
-        Err(format!("{} {}", call.capability, call.operation))
-    }
-
-    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
-        let answered: u32 = answer.parse().unwrap_or_default();
-        if answered % 2 == 1 {
-            return Err(format!("{} answered {answered}", call.operation));
-        }
-        Ok(Some((answered * 2).to_string()))
-    }
-}
-
-#[tokio::test]
-async fn a_call_its_permit_withholds_is_never_sent_and_is_no_answer_outside_the_contract() {
-    let (fake, client, told) = adapter(Answer::reply(200, "7"));
-    let client = client.permitted_by(Arc::new(Judging("another month")));
-
-    assert!(matches!(
-        asked::<u32>(&client).await,
-        Err(Failure::LeftToOperator { service, detail })
-            if service == "plex-adapter" && detail == "download.torrent moved"
-    ));
-    assert!(fake.requests().is_empty());
-    assert_eq!(told.count(), 0);
-}
-
-#[tokio::test]
-async fn a_permitted_call_posts_and_is_answered_what_its_permit_says() {
-    let (fake, client, _) = adapter(Answer::reply(200, "8"));
-    let client = client.permitted_by(Arc::new(Judging("\"2026-10\"")));
-
-    assert_eq!(asked::<u32>(&client).await.ok(), Some(16));
-    let posted: Vec<Option<String>> = fake
-        .requests()
-        .into_iter()
-        .map(|request| request.body)
-        .collect();
-    assert_eq!(posted, [Some("\"2027-10\"".to_owned())]);
-}
-
-#[tokio::test]
-async fn an_answer_its_permit_refuses_is_refused_and_told_to_nobody() {
-    let (_, client, told) = adapter(Answer::reply(200, "7"));
-    let client = client.permitted_by(Arc::new(Judging("\"2026-10\"")));
-
-    assert!(matches!(
-        asked::<u32>(&client).await,
-        Err(Failure::Refused { detail, .. }) if detail == "moved answered 7"
-    ));
-    assert_eq!(told.count(), 0);
-}
-
-/// Lets every call through, and counts those nothing came of.
-#[derive(Default)]
-struct Counting(std::sync::atomic::AtomicUsize);
-
-impl Permit for Counting {
-    fn asking(&self, _call: Call<'_>) -> Result<Option<String>, String> {
-        Ok(None)
-    }
-
-    fn answering(&self, _call: Call<'_>, _answer: &str) -> Result<Option<String>, String> {
-        Ok(None)
-    }
-
-    fn untaken(&self, _call: Call<'_>) {
-        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-#[tokio::test]
-async fn a_permit_is_told_only_where_it_is_certain_that_nothing_came_of_a_call() {
-    let refusal = |kind: &str, status| {
-        Answer::served(
-            status,
-            "application/problem+json",
-            format!(r#"{{"kind":"{kind}","detail":"no"}}"#),
-        )
+/// What a decline service declaring `speaks` came to when it was handed a key and the server
+/// it acts on, with whether it was sent anything and how often it was called nonconforming.
+async fn handed(speaks: &[&str]) -> (Result<(), Failure>, bool, usize) {
+    let (fake, client, told) = adapter(Answer::reply(200, "null"));
+    let speaks: Vec<String> = speaks.iter().map(|spoken| (*spoken).to_owned()).collect();
+    let server = ActedOn {
+        native: "native".to_owned(),
+        address: "https://media:8920".to_owned(),
+        locks: None,
     };
-    for (answer, told) in [
-        (Answer::unreached("refused"), 1),
-        (Answer::went_quiet("no answer"), 0),
-        (refusal("unavailable", 503), 0),
-        (Answer::reply(200, "7"), 0),
+    let answered = decline::Adapter(client.declaring(&speaks))
+        .hold("k", &[], Some(server))
+        .await;
+    (answered, fake.request().is_some(), told.count())
+}
+
+#[tokio::test]
+async fn a_field_added_after_the_declared_minor_is_never_sent_and_is_not_the_adapters_fault() {
+    for speaks in [&["invite.decline@1"][..], &["media.serve@1.9"], &[]] {
+        let (answered, sent, told) = handed(speaks).await;
+        assert!(
+            matches!(
+                &answered,
+                Err(Failure::Unsupported { service, detail, behind: Some(plugin) })
+                    if service == "plex-adapter"
+                        && plugin == "plex-adapter"
+                        && detail.contains("invite.decline@1 at minor 0")
+                        && detail.contains("server came at minor 1")
+            ),
+            "{speaks:?}: {answered:?}"
+        );
+        assert!(!sent, "{speaks:?}");
+        assert_eq!(told, 0, "{speaks:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_field_is_sent_to_an_adapter_declaring_the_minor_it_was_added_at() {
+    let (answered, sent, told) = handed(&["invite.decline@1.1"]).await;
+    assert!(answered.is_ok(), "{answered:?}");
+    assert!(sent);
+    assert_eq!(told, 0);
+}
+
+/// What a decline service declaring `spoken` was sent of the invitations handed to it, how a
+/// claimed account is told among them where `told`, or why it was sent nothing.
+async fn invitations_sent(spoken: &str, told: bool) -> Result<String, Failure> {
+    let (fake, client, _) = adapter(Answer::reply(200, "null"));
+    let invitations = Invitations {
+        claimed: told.then_some(Claimed::OwnWrites),
+        invitations: Vec::new(),
+        least: None,
+    };
+    decline::Adapter(client.declaring(&[spoken.to_owned()]))
+        .apply_invitations(&invitations)
+        .await?;
+    let sent = fake.request().and_then(|request| request.body);
+    Ok(sent.unwrap_or_default())
+}
+
+#[tokio::test]
+async fn a_field_that_may_be_left_out_from_a_minor_is_sent_below_it_and_not_missed_from_it() {
+    for spoken in [
+        "invite.decline@1",
+        "invite.decline@1.1",
+        "invite.decline@1.2",
     ] {
-        let counting = Arc::new(Counting::default());
-        let (_, client, _) = adapter(answer.clone());
-        let client = client.permitted_by(Arc::clone(&counting) as Arc<dyn Permit>);
+        let sent = invitations_sent(spoken, true).await.unwrap_or_default();
+        assert!(sent.contains("claimed"), "{spoken}: {sent}");
+    }
+    let sent = invitations_sent("invite.decline@1.2", false).await;
+    assert!(sent.is_ok_and(|sent| !sent.contains("claimed") && !sent.is_empty()));
+}
 
-        let _ = asked::<u32>(&client).await;
+#[tokio::test]
+async fn a_field_an_adapter_has_to_be_told_is_never_left_out() {
+    let refused = invitations_sent("invite.decline@1.1", false).await;
+    assert!(
+        matches!(
+            &refused,
+            Err(Failure::Refused { detail, .. })
+                if detail.contains("invitations.claimed may be left out only from minor 2")
+        ),
+        "{refused:?}"
+    );
+}
 
-        let counted = counting.0.load(std::sync::atomic::Ordering::Relaxed);
-        assert_eq!(counted, told, "{answer:?}");
+/// What a decline service declaring `spoken`, brought by the plugin `decline`, was sent of one
+/// invitation whose account it is to `keep`, or why it was sent nothing.
+async fn invitation_sent(spoken: &str, keep: bool) -> Result<String, Failure> {
+    let (fake, client, _) = adapter(Answer::reply(200, "null"));
+    let invitations = Invitations {
+        claimed: Some(Claimed::OwnWrites),
+        invitations: vec![Declinable {
+            token: "ab".repeat(32),
+            account: "9".to_owned(),
+            name: "ana".to_owned(),
+            issued: 1,
+            lapses: 2,
+            sealed: "c2VhbGVk".to_owned(),
+            code: false,
+            keep,
+        }],
+        least: None,
+    };
+    let client = client
+        .declaring(&[spoken.to_owned()])
+        .brought_by(Some("decline"));
+    let answered = decline::Adapter(client)
+        .apply_invitations(&invitations)
+        .await;
+    let sent = fake.request().and_then(|request| request.body);
+    assert_eq!(answered.is_ok(), sent.is_some());
+    answered.map(|()| sent.unwrap_or_default())
+}
+
+/// A decline service that would remove an account it has to keep is sent nothing of it, and the
+/// plugin whose update teaches it is named; one that knows of those accounts is told.
+#[tokio::test]
+async fn an_account_to_keep_is_sent_only_where_the_service_knows_to_keep_it() {
+    for spoken in ["invite.decline@1", "invite.decline@1.1"] {
+        let refused = invitation_sent(spoken, true).await;
+        assert!(
+            matches!(
+                &refused,
+                Err(Failure::Unsupported { behind: Some(plugin), .. }) if plugin == "decline"
+            ),
+            "{spoken}: {refused:?}"
+        );
+        let sent = invitation_sent(spoken, false).await;
+        assert!(
+            sent.is_ok_and(|sent| sent.contains("ana") && !sent.contains("keep")),
+            "{spoken}"
+        );
+    }
+    let sent = invitation_sent("invite.decline@1.2", true).await;
+    assert!(sent.is_ok_and(|sent| sent.contains(r#""keep":true"#)));
+}
+
+/// Whose locks it may take over is told a decline service from the minor that knows it alone.
+#[tokio::test]
+async fn whose_locks_may_be_taken_over_is_told_only_a_service_that_knows_it() {
+    for (spoken, told) in [("invite.decline@1.1", false), ("invite.decline@1.2", true)] {
+        let (fake, client, _) = adapter(Answer::reply(200, "null"));
+        let server = ActedOn {
+            native: "native".to_owned(),
+            address: "https://media:8920".to_owned(),
+            locks: Some(LocksOf::Everybody),
+        };
+
+        let answered = decline::Adapter(client.declaring(&[spoken.to_owned()]))
+            .hold("k", &[], Some(server))
+            .await;
+
+        assert_eq!(answered.is_ok(), told, "{spoken}: {answered:?}");
+        let sent = fake.request().and_then(|request| request.body);
+        assert_eq!(
+            sent.is_some_and(|sent| sent.contains(r#""locks":"everybody""#)),
+            told,
+            "{spoken}"
+        );
+    }
+}
+
+/// What the claims of a decline service declaring `spoken`, brought by the plugin `decline`,
+/// came to where it answered `answer`.
+async fn claims(spoken: &str, answer: Arc<Fake>) -> Option<Failure> {
+    let client = Contracted::new(answer, "http://adapter:8080/", "decline-service", "k3y")
+        .declaring(&[spoken.to_owned()])
+        .brought_by(Some("decline"));
+    decline::Adapter(client).claims().await.err()
+}
+
+/// An adapter refusing the operation as `kind`.
+fn refusing(kind: Kind) -> Arc<Fake> {
+    let refusal = Refusal::new(kind, "it has no claims");
+    let written = serde_json::to_string(&refusal).unwrap_or_default();
+    Fake::always(Answer::served(
+        kind.status(),
+        "application/problem+json",
+        written,
+    ))
+}
+
+#[tokio::test]
+async fn an_operation_a_plugin_does_not_know_yet_names_the_plugin_to_update() {
+    let behind = claims("invite.decline@1", refusing(Kind::NotKnown)).await;
+    assert!(
+        matches!(
+            &behind,
+            Some(Failure::Unsupported { service, detail, behind: Some(plugin) })
+                if service == "decline-service"
+                    && plugin == "decline"
+                    && detail.contains("invite.decline@1 at minor 0")
+                    && detail.contains("claims came at minor 1")
+                    && detail.contains("it has no claims")
+        ),
+        "{behind:?}"
+    );
+}
+
+/// An operation a plugin knows and does not offer is no reason to update it, also where it
+/// was added after the minor the plugin declares.
+#[tokio::test]
+async fn an_operation_a_plugin_does_not_offer_names_no_plugin_to_update() {
+    for spoken in ["invite.decline@1", "invite.decline@1.1"] {
+        let refused = claims(spoken, refusing(Kind::Unsupported)).await;
+        assert!(
+            matches!(refused, Some(Failure::Unsupported { behind: None, .. })),
+            "{spoken}: {refused:?}"
+        );
+    }
+}
+
+/// An answer that never came, came broken or said something else says nothing about the
+/// plugin's age, and nothing is said about whether anything was changed.
+#[tokio::test(start_paused = true)]
+async fn a_plugin_is_not_behind_where_it_did_not_say_so() {
+    for answer in [
+        Fake::late(),
+        Fake::silent(),
+        Fake::always(Answer::reply(500, "no")),
+        Fake::always(Answer::reply(200, "not what was asked")),
+    ] {
+        let failure = claims("invite.decline@1", answer).await;
+        assert!(
+            matches!(
+                failure,
+                Some(Failure::Refused { .. } | Failure::Unavailable { .. })
+            ),
+            "{failure:?}"
+        );
     }
 }

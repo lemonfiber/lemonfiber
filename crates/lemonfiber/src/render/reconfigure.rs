@@ -43,16 +43,16 @@ fn library(findings: &Findings) -> Lines {
 /// What is still coming down that this change would interrupt.
 fn active(findings: &Findings) -> Lines {
     let mut lines = Lines::default();
-    if findings.active.is_empty() {
-        return lines;
+    if !findings.active.is_empty() {
+        lines.spaced("Still coming down:");
     }
-    lines.spaced("Still coming down:");
     for download in &findings.active {
         lines.put(format!(
             "  {}% {} ({})",
             download.progress, download.name, download.protocol
         ));
     }
+    lines.extend(super::downloads::silent(&findings.active_unread));
     lines
 }
 

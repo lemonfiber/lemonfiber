@@ -6,6 +6,7 @@ use futures_util::future::OptionFuture;
 use super::recording::{record_not_ours, recorded_ours, reread};
 use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
+use crate::error::Reason;
 use crate::ports::service::Owner;
 use crate::seed::{State, Wiring};
 
@@ -21,6 +22,9 @@ pub(crate) struct Asked {
     /// Whether lemonfiber's record says it holds the part and its adapter did not say for
     /// certain who does.
     pub(crate) unconfirmed: bool,
+    /// Why the part and what started with it did not come up, where that is why it was not
+    /// claimed.
+    pub(crate) unready: Option<Reason>,
     /// Each upstream its claim started again whose sibling was left as it is, as a seed
     /// reports one.
     pub(crate) beside: Vec<Wiring>,
@@ -31,7 +35,7 @@ impl Asked {
     /// still, a claim that failed, or an adapter that did not answer. Nothing where it is
     /// lemonfiber's, where somebody else holds it, where a rehearsal only said so, or where
     /// lemonfiber's record says it holds it and who does could not be checked.
-    pub(crate) fn unheld(&self) -> Option<String> {
+    pub(crate) fn unheld(&self) -> Option<Reason> {
         if self.unconfirmed {
             return None;
         }
@@ -40,7 +44,7 @@ impl Asked {
 
     /// Why who holds the part could not be checked, where lemonfiber's record says it holds
     /// it and its adapter did not say for certain who does; a start leaves it running.
-    pub(crate) fn unchecked(&self) -> Option<String> {
+    pub(crate) fn unchecked(&self) -> Option<Reason> {
         if !self.unconfirmed {
             return None;
         }
@@ -48,15 +52,18 @@ impl Asked {
     }
 
     /// Why the part's state says nobody it trusts holds it.
-    fn judged(&self) -> Option<String> {
+    fn judged(&self) -> Option<Reason> {
+        if self.unready.is_some() {
+            return self.unready.clone();
+        }
         match &self.wiring.state {
             State::Wired
             | State::AlreadyWired
             | State::Refused { .. }
             | State::WouldWire { .. } => None,
-            State::Failed { detail } => Some(detail.clone()),
-            State::Skipped { reason } | State::Unmatched { reason } => Some(reason.clone()),
-            _ => Some(super::opened(&self.part)),
+            State::Failed { detail } => Some(detail.clone().into()),
+            State::Skipped { reason } | State::Unmatched { reason } => Some(reason.clone().into()),
+            _ => Some(super::opened(&self.part).into()),
         }
     }
 }
@@ -138,7 +145,7 @@ pub(crate) async fn held_among(
 pub(crate) async fn claimed_at_start(
     ctx: &Ctx,
     started: &[String],
-    (unready, revoked): (Option<&str>, &[String]),
+    (unready, revoked): (Option<&Reason>, &[String]),
 ) -> Result<Vec<Asked>, String> {
     let (watched, _) = crate::seed::run::read_watched(ctx).map_err(|problem| problem.summary)?;
     let (installed, fillers) = (watched.installed, watched.addressed);
@@ -204,11 +211,12 @@ pub(crate) async fn claimed_at_start(
         let recorded = ours(&baseline, &claimable.part.id, installed_at);
         let answered = matches!(read, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
         if let Some(why) = unready.filter(|_| !answered) {
-            let state = State::Skipped {
-                reason: why.to_owned(),
-            };
+            let state = State::Skipped { reason: why.why() };
             let wiring = Wiring::settled(connection(&claimable.part.name), state);
-            claimed.push(said(claimable, (wiring, Vec::new()), recorded));
+            claimed.push(Asked {
+                unready: Some(why.clone()),
+                ..said(claimable, (wiring, Vec::new()), recorded)
+            });
             continue;
         }
         let (wiring, certain, beside) = one(
@@ -240,6 +248,7 @@ fn said(
         adapter: claimable.speaker.id.clone(),
         wiring,
         unconfirmed,
+        unready: None,
         beside,
     }
 }

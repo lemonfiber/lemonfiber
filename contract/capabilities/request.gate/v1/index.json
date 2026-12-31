@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "request.gate/v1/openapi.json",
-      "sha256": "88ba752fb9d876d10368c4cdc957b119d0b1ce5fb66a515fadd29d1ba71c8fa9"
+      "sha256": "b6cf34872bc825c20cec06b9383ced0eb5e67b51af197bc86cbf49d488cfc65d"
     },
     {
       "path": "request.gate/v1/operations/admit.json",

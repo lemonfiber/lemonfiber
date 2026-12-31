@@ -66,7 +66,7 @@ fn a_run_that_went_on_after_a_stop_is_named_with_what_ends_it() {
 fn a_step_that_did_not_follow_is_named_with_why_and_what_to_do() {
     let left = |command: Option<&str>| lemonfiber_core::model::Unsettled {
         step: "The proxy's routes".to_owned(),
-        why: "its table was changed by hand".to_owned(),
+        why: "its table was changed by hand".into(),
         remedy: lemonfiber_error::Remedy {
             action: "Do what it says".to_owned(),
             detail: command.map(str::to_owned),

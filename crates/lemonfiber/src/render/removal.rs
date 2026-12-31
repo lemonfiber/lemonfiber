@@ -40,14 +40,22 @@ pub(super) fn removal(report: &HouseholdRemoval) -> Lines {
     // disagree, and it left a sentence for a state that cannot arise: a confirmed run
     // that revoked nothing. Taken from `revoked` alone, every ending is one that happens.
     lines.spaced(match report.revoked {
+        Revoked::Everywhere if report.own_account.is_some() => {
+            "Nothing here is shared with them any more.".to_owned()
+        }
         Revoked::Everywhere => "Both accounts are gone.".to_owned(),
+        Revoked::MediaServerOnly if report.own_account.is_some() => {
+            "The media server is not shared with them any more. The request service still holds \
+             an account for them — see below."
+                .to_owned()
+        }
         Revoked::MediaServerOnly => {
             "The media server's account is gone. The request service's is not — see below."
                 .to_owned()
         }
         Revoked::Nothing => format!(
-            "Nothing has been removed. Run `lemonfiber remove {} --offer {}` to go ahead.",
-            report.name, report.offer
+            "Nothing has been removed. Run `{}` to go ahead.",
+            report.going_ahead()
         ),
     });
 

@@ -20,7 +20,7 @@ fn each_claim_and_each_part_left_unclaimed_is_said() {
         unclaimed: vec![Unclaimed {
             service: "trackarr".to_owned(),
             adapter: Some("trackarr-adapter".to_owned()),
-            why: "nobody holds it".to_owned(),
+            why: "nobody holds it".into(),
         }],
         ..FirstStart::default()
     })
@@ -79,7 +79,7 @@ fn a_part_left_unclaimed_that_could_not_be_stopped_is_never_said_stopped() {
         unclaimed: vec![Unclaimed {
             service: "trackarr".to_owned(),
             adapter: None,
-            why: "nobody holds it".to_owned(),
+            why: "nobody holds it".into(),
         }],
         unstopped: vec![Unstopped {
             service: "trackarr".to_owned(),
@@ -109,7 +109,7 @@ fn what_started_with_a_part_whose_stop_failed_is_said_under_it_and_not_as_a_proo
         unclaimed: vec![Unclaimed {
             service: "trackarr".to_owned(),
             adapter: None,
-            why: "nobody holds it".to_owned(),
+            why: "nobody holds it".into(),
         }],
         unstopped: vec![left("trackarr"), left("trackarr-db")],
         ..FirstStart::default()
@@ -132,7 +132,7 @@ fn a_part_whose_holder_could_not_be_checked_is_said_left_running_as_a_warning() 
         unchecked: vec![Unchecked {
             service: "plex".to_owned(),
             adapter: "plex-adapter".to_owned(),
-            why: "its adapter did not answer".to_owned(),
+            why: "its adapter did not answer".into(),
         }],
         ..FirstStart::default()
     })

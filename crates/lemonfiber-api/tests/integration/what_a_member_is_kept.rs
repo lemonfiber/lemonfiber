@@ -36,7 +36,7 @@ async fn read(kept: &Kept, ctx: &Ctx, member: &str) -> String {
             ctx,
             member,
             Command::Household {
-                member: Some(lemonfiber_core::app::Whom::Named(member.to_owned())),
+                member: Some(lemonfiber_core::app::Whom::Themselves(member.to_owned())),
             },
         )
         .await;
@@ -131,8 +131,12 @@ impl AtHand for Counted {
             .then(|| Arc::clone(&self.household))
     }
 
-    fn vouches_for(&self, _: &Ctx, id: &str) -> bool {
-        id == "a7f3"
+    async fn stands(&self, _: &Ctx, id: &str) -> Stands {
+        if id == "a7f3" {
+            Stands::In
+        } else {
+            Stands::RanOut
+        }
     }
 }
 
@@ -165,6 +169,6 @@ async fn an_opened_household_is_used_for_a_while_and_none_is_never_kept() {
     assert!(remembered.now(&ctx).await.is_some());
     assert_eq!(opened(), 4, "a household kept past its time was used");
 
-    assert!(remembered.vouches_for(&ctx, "a7f3"));
-    assert!(!remembered.vouches_for(&ctx, "b9c1"));
+    assert_eq!(remembered.stands(&ctx, "a7f3").await, Stands::In);
+    assert_eq!(remembered.stands(&ctx, "b9c1").await, Stands::RanOut);
 }

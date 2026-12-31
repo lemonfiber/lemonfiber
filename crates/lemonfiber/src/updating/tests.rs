@@ -58,7 +58,9 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         state: lemonfiber_core::update::state(&changes, &[]),
         changes,
         in_flight: Vec::new(),
+        in_flight_unread: Vec::new(),
         interrupted: Vec::new(),
+        interrupted_unread: Vec::new(),
         interrupts: Vec::new(),
         proxy: None,
         backs_up: false,
@@ -167,6 +169,34 @@ fn what_is_still_coming_down_is_interrupted_only_by_a_yes_of_its_own() {
             (Some(said), vec![ASK_TO_UPDATE.to_owned()])
         );
     }
+}
+
+/// A download client that did not say what it is downloading is asked about as a download is.
+#[test]
+fn a_client_that_did_not_say_is_interrupted_only_by_a_yes_of_its_own() {
+    let mut report = rehearsed(vec![step(false)], Vec::new());
+    report.in_flight_unread = vec![lemonfiber_core::app::Unread {
+        service: "qbittorrent".to_owned(),
+        protocol: lemonfiber_core::dashboard::Protocol::Torrent,
+        because: lemonfiber_core::app::Because::Silent,
+    }];
+    let put = RefCell::new(Vec::new());
+    let ask = |question: &str| {
+        put.borrow_mut().push(question.to_owned());
+        "y".to_owned()
+    };
+    let unsaid = Asked {
+        underway: Underway::Unsaid,
+        ..bare()
+    };
+
+    let agreed = agreed(unsaid, &report, &ask);
+
+    assert!(
+        matches!(&agreed, Agreed::Yes(asked) if asked.underway == Underway::Interrupted),
+        "{agreed:?}"
+    );
+    assert_eq!(put.into_inner(), [ASK_TO_UPDATE, ASK_TO_INTERRUPT]);
 }
 
 /// A no, or a stray return, to the steps or to any one approval takes nothing, and

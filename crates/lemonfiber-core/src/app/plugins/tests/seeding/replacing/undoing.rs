@@ -12,8 +12,8 @@ use lemonfiber_fixtures::support::Reporting;
 /// one that replaced it and the stamp of the replacement.
 async fn replaced_once(name: &str) -> (Ctx, String, String, Option<Instant>) {
     let (ctx, before) = beside(name, Lifecycle::Running).await;
-    started(&ctx).await;
-    replacing_once(ctx, before).await
+    Box::pin(started(&ctx)).await;
+    Box::pin(replacing_once(ctx, before)).await
 }
 
 /// Start the upstream over the project `ctx` writes, so a later start finds every directory
@@ -39,7 +39,10 @@ async fn replacing_once(mut ctx: Ctx, before: String) -> (Ctx, String, String, O
 
 /// Whether anything `reversal` says beyond what went back contains `words`.
 fn says(reversal: &Reversal, words: &str) -> bool {
-    reversal.noted.iter().any(|one| one.because.contains(words))
+    reversal
+        .noted
+        .iter()
+        .any(|one| one.because.why().contains(words))
 }
 
 #[tokio::test(start_paused = true)]
@@ -47,7 +50,7 @@ async fn a_service_stops_before_its_old_key_is_written_back_and_starts_after() {
     let (mut ctx, before, after, run) = replaced_once("seeded-undone-stopped").await;
     let told = noting(&mut ctx, None);
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(reversal.is_ok(), "{reversal:?}");
     assert_eq!(minted(&ctx), Some(before.clone()));
@@ -62,7 +65,7 @@ async fn a_service_stops_before_its_old_key_is_written_back_and_starts_after() {
 #[tokio::test(start_paused = true)]
 async fn a_replacement_whose_start_made_directories_too_is_the_run_its_stamp_names() {
     let (ctx, before) = beside("seeded-undone-upkeep", Lifecycle::Running).await;
-    let (ctx, before, _, run) = replacing_once(ctx, before).await;
+    let (ctx, before, _, run) = Box::pin(replacing_once(ctx, before)).await;
     assert!(
         journalled(&ctx)
             .iter()
@@ -71,7 +74,7 @@ async fn a_replacement_whose_start_made_directories_too_is_the_run_its_stamp_nam
         "the start journalled nothing of its own"
     );
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(reversal.is_ok(), "{reversal:?}");
     assert_eq!(minted(&ctx), Some(before.clone()));
@@ -90,7 +93,7 @@ async fn what_a_service_wrote_around_the_key_is_kept_putting_it_back() {
         Some(format!("{}  theme: light\n", settled(&after))),
     );
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(reversal.is_ok(), "{reversal:?}");
     assert_eq!(
@@ -105,7 +108,9 @@ async fn a_key_the_service_changed_as_it_stopped_refuses_the_undo_and_starts_it_
     let theirs = settled("chosen-since");
     let told = noting(&mut ctx, Some(theirs.clone()));
 
-    let refused = undo(&ctx, run).await.err();
+    let refused = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked)
+        .await
+        .err();
 
     assert!(
         refused.as_ref().is_some_and(|problem| problem
@@ -131,7 +136,9 @@ async fn a_service_that_neither_stops_nor_starts_refuses_the_undo_naming_what_st
         Ok(spoke("")),
     );
 
-    let refused = undo(&ctx, run).await.err();
+    let refused = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked)
+        .await
+        .err();
 
     assert!(
         refused.as_ref().is_some_and(|problem| {
@@ -152,7 +159,7 @@ async fn a_service_that_does_not_start_once_its_key_is_back_is_named_with_what_s
     let (mut ctx, before, _, run) = replaced_once("seeded-undone-unstarted").await;
     ctx.seams.runner = Keyed::answering(vec![("up", Ok(engine_refused("no room")))], Ok(spoke("")));
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert_eq!(minted(&ctx), Some(before));
     assert!(
@@ -169,7 +176,7 @@ async fn a_rehearsed_undo_names_the_service_it_would_stop_and_stops_nothing() {
     let told = noting(&mut ctx, None);
     ctx.dry_run = true;
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(
         reversal
@@ -184,11 +191,16 @@ async fn a_rehearsed_undo_names_the_service_it_would_stop_and_stops_nothing() {
 #[tokio::test(start_paused = true)]
 async fn an_undo_put_back_in_turn_writes_the_new_key_where_the_service_reads_it() {
     let (ctx, before, after, run) = replaced_once("seeded-undone-twice").await;
-    let undone = undo(&ctx, run).await;
+    let undone = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
     assert!(undone.is_ok(), "{undone:?}");
     assert_eq!(read(&starting_of(&ctx)), settled(&before));
 
-    let again = undo(&ctx, seeded_in(&ctx).map(|change| change.at)).await;
+    let again = undo(
+        &ctx,
+        seeded_in(&ctx).map(|change| change.at),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
 
     assert!(again.is_ok(), "{again:?}");
     assert_eq!(minted(&ctx), Some(after.clone()));
@@ -201,7 +213,9 @@ async fn a_replacement_another_followed_is_not_put_back_before_it() {
     let _ = rotating(&ctx).await;
     let latest = minted(&ctx).unwrap_or_default();
 
-    let refused = undo(&ctx, run).await.err();
+    let refused = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked)
+        .await
+        .err();
 
     assert!(
         refused
@@ -221,7 +235,7 @@ async fn a_service_reading_the_key_from_its_environment_alone_is_started_again_o
     let run = journalled(&ctx).last().map(|change| change.at);
     let told = noting(&mut ctx, None);
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(reversal.is_ok(), "{reversal:?}");
     assert_eq!(minted(&ctx), Some(before));
@@ -255,7 +269,9 @@ async fn a_replacement_is_not_put_back_where_what_runs_cannot_be_read() {
         ctx.seams.engine = Arc::new(Reporting::absent());
         let told = noting(&mut ctx, None);
 
-        let refused = undo(&ctx, run).await.err();
+        let refused = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked)
+            .await
+            .err();
 
         assert!(
             refused
@@ -275,7 +291,7 @@ async fn a_rehearsed_undo_says_what_runs_could_not_be_read() {
     ctx.seams.engine = Arc::new(Reporting::absent());
     ctx.dry_run = true;
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(
         reversal.as_ref().is_ok_and(|one| says(
@@ -291,7 +307,7 @@ async fn a_service_not_known_to_run_once_the_old_key_is_back_is_named_with_what_
     let (mut ctx, before, after, run) = environment_replaced("seeded-undone-unseen").await;
     leaving_once_written(&mut ctx, &after);
 
-    let reversal = undo(&ctx, run).await;
+    let reversal = undo(&ctx, run, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert_eq!(minted(&ctx), Some(before));
     assert!(

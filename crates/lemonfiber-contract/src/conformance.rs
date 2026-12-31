@@ -3,13 +3,13 @@
 //! Every operation answers inside its contract, and every adapter refuses a call made
 //! without its key.
 
-use lemonfiber_ports::service::SINCE;
 use serde_json::Value;
 
+use crate::dated::{added_after, may_be_left_out};
 use crate::schema::{
     referred, ALL_OF, ANY_OF, INTEGER, ITEMS, ONE_OF, PROPERTIES, REFERENCE, TEXT, TYPE,
 };
-use crate::{Capability, Operation};
+use crate::{Capability, Operation, Shows};
 
 /// The statuses an adapter refuses a call without its key with.
 pub const UNKEYED: &[u16] = &[401];
@@ -43,7 +43,7 @@ const UPSTREAM: &str = "upstream:";
 const POINTER: char = '#';
 
 /// The keywords a schema lists the schemas it combines under.
-const COMBINED: [&str; 3] = [ALL_OF, ANY_OF, ONE_OF];
+pub(crate) const COMBINED: [&str; 3] = [ALL_OF, ANY_OF, ONE_OF];
 
 /// A string in a case's ask that is filled before the case is posted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,6 +196,10 @@ pub struct Case<'c> {
     pub media_type: Option<&'static str>,
     /// The minor of its major it was added at.
     pub since: u32,
+    /// Whether it is a step, which nothing but an answer proves where its operation is offered.
+    pub step: bool,
+    /// What its answer holds, where it is held to more than its operation's answer is.
+    pub shows: Option<&'c Shows>,
 }
 
 /// Every case of `capability`, in the order they are published.
@@ -210,10 +214,13 @@ pub fn cases(capability: &Capability) -> Vec<Case<'_>> {
         asks: Value::Object(serde_json::Map::new()),
         media_type: None,
         since: operation.since,
+        step: false,
+        shows: None,
     });
     unkeyed
         .into_iter()
         .chain(capability.operations.iter().flat_map(keyed))
+        .chain(steps(capability))
         .collect()
 }
 
@@ -240,8 +247,8 @@ pub fn filed<'c>(capability: &'c Capability, files: &[String]) -> Vec<Case<'c>> 
 }
 
 /// `capability` as an adapter declaring `minor` of its major is asked it: every case
-/// posting no field its operation's schema says was added after `minor`, and each value
-/// in the form its schema took it in at `minor`.
+/// posting no field its operation's schema says was added after `minor` or may be left out
+/// from it, and each value in the form its schema took it in at `minor`.
 #[must_use]
 pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
     let mut declared = capability.clone();
@@ -251,19 +258,31 @@ pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
         for filed in &mut operation.filed {
             filed.asks = posted_at(&filed.asks, &root, &root, minor);
         }
+        for step in declared
+            .steps
+            .iter_mut()
+            .filter(|step| step.operation == operation.name)
+        {
+            step.asks = posted_at(&step.asks, &root, &root, minor);
+        }
     }
     declared
 }
 
-/// `asks`, which `schema` of `root` describes, without any field added after `minor` and
-/// with each value in the form the schema took it in at `minor`.
+/// `asks`, which `schema` of `root` describes, without any field added after `minor` or that
+/// may be left out from it, and with each value in the form the schema took it in at `minor`.
 fn posted_at(asks: &Value, schema: &Value, root: &Value, minor: u32) -> Value {
     match asks {
         Value::Object(fields) => Value::Object(
             fields
                 .iter()
                 .filter_map(|(name, value)| match field(schema, root, name, 0) {
-                    Some(described) if added_after(described, minor) => None,
+                    Some(described)
+                        if added_after(described, minor).is_some()
+                            || may_be_left_out(described, minor) =>
+                    {
+                        None
+                    }
                     Some(described) => {
                         Some((name.clone(), posted_at(value, described, root, minor)))
                     }
@@ -296,8 +315,8 @@ fn earlier_form(text: &str, schema: &Value, root: &Value, minor: u32) -> Option<
             .iter()
             .find(|form| form.get(TYPE).and_then(Value::as_str) == Some(named))
     };
-    let widened = typed(TEXT).is_some_and(|form| added_after(form, minor))
-        && typed(INTEGER).is_some_and(|form| !added_after(form, minor));
+    let widened = typed(TEXT).is_some_and(|form| added_after(form, minor).is_some())
+        && typed(INTEGER).is_some_and(|form| added_after(form, minor).is_none());
     widened
         .then(|| text.parse::<i64>().ok())
         .flatten()
@@ -306,7 +325,12 @@ fn earlier_form(text: &str, schema: &Value, root: &Value, minor: u32) -> Option<
 
 /// The schema of the member `name` of what `schema` of `root` describes, among its own
 /// properties or those of any schema it combines, having followed `followed` references.
-fn field<'s>(schema: &'s Value, root: &'s Value, name: &str, followed: usize) -> Option<&'s Value> {
+pub(crate) fn field<'s>(
+    schema: &'s Value,
+    root: &'s Value,
+    name: &str,
+    followed: usize,
+) -> Option<&'s Value> {
     let schema = resolved(schema, root, followed);
     schema
         .get(PROPERTIES)
@@ -322,7 +346,7 @@ fn field<'s>(schema: &'s Value, root: &'s Value, name: &str, followed: usize) ->
 
 /// The schema of `root` that `schema` refers to, or `schema` itself where it refers to
 /// none or the reference is not followed.
-fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) -> &'s Value {
+pub(crate) fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) -> &'s Value {
     schema
         .get(REFERENCE)
         .and_then(Value::as_str)
@@ -330,12 +354,26 @@ fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) -> &'s Valu
         .unwrap_or(schema)
 }
 
-/// Whether the field `described` says it was added after `minor`.
-fn added_after(described: &Value, minor: u32) -> bool {
-    described
-        .get(SINCE)
-        .and_then(Value::as_u64)
-        .is_some_and(|since| since > u64::from(minor))
+/// The case of each step of `capability`.
+fn steps(capability: &Capability) -> impl Iterator<Item = Case<'_>> {
+    capability.steps.iter().filter_map(|step| {
+        let operation = capability
+            .operations
+            .iter()
+            .find(|operation| operation.name == step.operation)?;
+        Some(Case {
+            case: step.case.to_owned(),
+            operation,
+            keyed: true,
+            expect: Expect::Conforms,
+            live: false,
+            asks: step.asks.clone(),
+            media_type: None,
+            since: operation.since.max(step.since),
+            step: true,
+            shows: step.shows.as_ref(),
+        })
+    })
 }
 
 /// The cases asking `operation` under the key: one, or one per media type it is bound to.
@@ -349,6 +387,8 @@ fn keyed(operation: &Operation) -> Vec<Case<'_>> {
         asks: asks.clone(),
         media_type,
         since: operation.since.max(since),
+        step: false,
+        shows: None,
     };
     if operation.refused.is_some() {
         return vec![asked(refuses(operation.name), &operation.asks, None, 0)];

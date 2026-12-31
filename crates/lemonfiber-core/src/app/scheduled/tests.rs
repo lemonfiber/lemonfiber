@@ -111,6 +111,25 @@ async fn an_owed_run_runs_to_completion_and_is_recorded() {
     assert!(raised(&ctx).is_none());
 }
 
+/// **What is kept of a run holds no value the secret store does**, though the service wrote it
+/// in a sentence.
+#[tokio::test]
+async fn what_is_kept_of_a_run_holds_no_stored_value() {
+    let scratch = Scratch::new("scheduled-withheld");
+    let value = ["kept", "for", "the", "store"].concat();
+    let wrote = format!("signed in with {value} at last");
+    let (ctx, _) = holding(&scratch, "@daily", true, exited(1, &wrote));
+    let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(crate::settings::lapsing(&store, "server:key", &value, 1).is_ok());
+
+    let ran = run(&ctx, "configarr", true).await;
+
+    assert_eq!(
+        ran.map(|report| report.ran.map(|ran| ran.log)),
+        Ok(Some(vec!["signed in with <withheld> at last".to_owned()]))
+    );
+}
+
 #[tokio::test]
 async fn a_minute_none_of_its_times_fell_in_runs_nothing_and_records_nothing() {
     let scratch = Scratch::new("not-due");

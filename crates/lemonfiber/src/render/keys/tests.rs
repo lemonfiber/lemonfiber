@@ -19,6 +19,7 @@ fn just_minted(served: bool) -> Minted {
     Minted {
         name: "home-assistant".to_owned(),
         scope: "read".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: Purpose::HomeAssistant,
         secret: a_secret(),
         address: served.then(|| "https://192.168.1.9:8443".to_owned()),
@@ -51,6 +52,7 @@ fn a_minted_key_is_shown_once_with_what_a_client_elsewhere_needs() {
         "{said}"
     );
     assert!(said.contains(report.secret.as_str()), "{said}");
+    assert!(said.contains("It reads the logs."), "{said}");
     assert!(said.contains("not shown again"), "{said}");
     assert!(
         drawn_under(
@@ -153,6 +155,7 @@ fn a_claim_is_shown_once_as_a_link_and_a_code_with_when_it_lapses() {
     let said = claimed(&Claimed {
         name: "camera".to_owned(),
         scope: "read".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: Purpose::Other,
         link: link.clone(),
         lapses: Instant::from_seconds(1_791_180_600),
@@ -162,6 +165,7 @@ fn a_claim_is_shown_once_as_a_link_and_a_code_with_when_it_lapses() {
         said.contains("Minted the key camera as a claim, with the scope read, for other."),
         "{said}"
     );
+    assert!(said.contains("It reads the logs."), "{said}");
     assert!(said.contains(&format!("  {link}")), "{said}");
     assert!(
         drawn_under(&said, "The same link, for a camera:", &link),
@@ -390,4 +394,12 @@ fn the_push_endpoints_are_listed_and_a_removal_is_said() {
         said.contains("Removing would stop waking the push endpoint tablet"),
         "{said}"
     );
+}
+
+#[test]
+fn what_made_no_key_shows_nothing() {
+    let other = Outcome::Password(lemonfiber_core::app::password::PasswordReport {
+        device_keys_revoked: false,
+    });
+    assert_eq!(super::made(&other).text(), "");
 }

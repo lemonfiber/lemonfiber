@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service a start brought up that did not stay up.",
+  "type": "object",
+  "properties": {
+    "because": {
+      "description": "What the disk it keeps its files on says of it, where that is too full to start on.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "how": {
+      "description": "How it was seen not to stay up.",
+      "$ref": "Fell.json"
+    },
+    "name": {
+      "description": "What it is called in front of an operator.",
+      "type": "string"
+    },
+    "said": {
+      "description": "The last lines it wrote, each cut to a length and with each value the secret store holds\nwithheld; none to a key or a member, neither of which is handed them.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "name",
+    "how"
+  ]
+}

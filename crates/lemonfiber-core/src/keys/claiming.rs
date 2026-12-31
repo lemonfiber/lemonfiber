@@ -96,6 +96,10 @@ pub struct Claimed {
     pub name: String,
     /// What it admits: `read`, `act` or `member:<name>`.
     pub scope: String,
+    /// What it reads of the services' logs, in one sentence. Absent for a member's key, which
+    /// reads none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logs: Option<String>,
     /// What the minter said it is for.
     pub purpose: Purpose,
     /// The key link: `lemonfiber://key` with the address, the certificate fingerprint,
@@ -112,6 +116,7 @@ impl std::fmt::Debug for Claimed {
         out.debug_struct("Claimed")
             .field("name", &self.name)
             .field("scope", &self.scope)
+            .field("logs", &self.logs)
             .field("purpose", &self.purpose)
             .field("link", &"withheld")
             .field("lapses", &self.lapses)

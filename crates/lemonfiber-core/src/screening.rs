@@ -41,6 +41,7 @@ pub(crate) use lacking::{lacking, Lacking};
 pub use refusing::changing;
 use refusing::{failed, nobody, not_an_item, not_as_them, refused, unanswered};
 use signing::{signed_in, signed_in_as};
+pub(crate) use tuned::{ending, watching};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
 pub const REFUSALS: [Code; 18] = [
@@ -175,7 +176,9 @@ async fn title(ctx: &Ctx, whose: &Whom, id: &str) -> Result<TitleReport, Box<Pro
     }
     let server = server(ctx).await?;
     let member = match whose {
-        Whom::Named(named) => Some(member(server.identity.as_ref(), named).await?),
+        Whom::Named(named) | Whom::Themselves(named) => {
+            Some(member(server.identity.as_ref(), named).await?)
+        }
         Whom::Defaults => None,
     };
     let title = server
@@ -213,7 +216,9 @@ pub(crate) async fn picture(
     }
     let server = server(ctx).await?;
     let member = match whose {
-        Whom::Named(named) => Some(member(server.identity.as_ref(), named).await?),
+        Whom::Named(named) | Whom::Themselves(named) => {
+            Some(member(server.identity.as_ref(), named).await?)
+        }
         Whom::Defaults => None,
     };
     server
@@ -232,7 +237,7 @@ pub(crate) async fn picture(
 /// A [`Problem`] where nobody is named, where there is no server, and where the member
 /// is not in the household. A server that will not say is answered as unread.
 async fn part_way(ctx: &Ctx, whose: &Whom, most: u32) -> Result<PartWayReport, Box<Problem>> {
-    let Whom::Named(named) = whose else {
+    let (Whom::Named(named) | Whom::Themselves(named)) = whose else {
         return Err(nobody());
     };
     let server = server(ctx).await?;

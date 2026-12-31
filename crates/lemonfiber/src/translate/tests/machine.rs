@@ -95,6 +95,7 @@ fn a_diagnosis_carries_what_it_was_narrowed_to() {
         Ok(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Check("storage.space".to_owned()),
             disruptive: true,
+            by_hand: true,
             accept: Some("STORAGE-1".to_owned()),
         }))
     );

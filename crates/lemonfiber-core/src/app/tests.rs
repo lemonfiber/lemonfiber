@@ -104,9 +104,12 @@ fn made_long_ago(id: &str) -> Vec<Recorded> {
 /// Write down beside `env` that account `id` was offered at `at`, for two days.
 fn wrote_down(env: &std::path::Path, id: &str, at: Instant) {
     let record = serde_json::json!({
-        id: {"offered": at, "lapses": at.later(48 * 3_600)}
+        id: {"offered": at, "lapses": at.later(48 * 3_600), "made": true}
     });
-    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        media::on_offer(&record),
+    );
 }
 
 /// Write down beside `env` that account `id` was offered an hour ago, by the test clock.
@@ -122,7 +125,7 @@ fn offered_long_ago(env: &std::path::Path, id: &str) {
 /// A context over the shipped stack with its media server moved into its plugin, the env
 /// file `env` and a household host, answering over `http`.
 fn offered_at(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
-    media::reaching(
+    media::inviting(
         a_context()
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
@@ -144,7 +147,7 @@ const HOUSEHOLD_WRITES: [&str; 6] = [
     "invite",
     "claimable",
     "allow",
-    "unclaim",
+    "reset",
     "withdraw",
     "suspend",
 ];

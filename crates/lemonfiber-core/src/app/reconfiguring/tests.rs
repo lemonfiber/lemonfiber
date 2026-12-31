@@ -140,7 +140,7 @@ async fn a_proposal_over_an_edited_setting_comes_back_turned_away() {
     assert!(weighed.findings.edited.is_some());
     assert!(weighed
         .refusal
-        .is_some_and(|said| said.contains("--confirm")));
+        .is_some_and(|said| said.why().contains("--confirm")));
 }
 
 #[tokio::test]
@@ -214,6 +214,24 @@ fn work_still_coming_down_is_counted_and_says_both_ways_out() {
     assert!(said.contains("2 downloads still coming down"), "{said}");
     assert!(said.contains("--wait"), "{said}");
     assert!(said.contains("--confirm"), "{said}");
+    assert_eq!(refusal(&found, None, true), None);
+}
+
+#[test]
+fn a_client_that_did_not_answer_is_named_with_both_ways_out() {
+    let found = Findings {
+        active_unread: vec![crate::app::Unread {
+            service: "qbittorrent".to_owned(),
+            protocol: crate::dashboard::Protocol::Torrent,
+            because: crate::app::Because::Silent,
+        }],
+        ..Findings::default()
+    };
+    let said = refusal(&found, None, false).unwrap_or_default();
+    assert!(said.contains("qbittorrent did not answer"), "{said}");
+    assert!(said.contains("--wait"), "{said}");
+    assert!(said.contains("--confirm"), "{said}");
+    assert!(found.any());
     assert_eq!(refusal(&found, None, true), None);
 }
 

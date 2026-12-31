@@ -94,3 +94,47 @@ fn a_media_server_that_serves_nothing_watched_stays_in_its_form_on_its_own_volum
         );
     }
 }
+
+/// The networks the service behind an invitation's page is on that lead to a media server, as
+/// the services beside it on each.
+fn servers_beside_the_page(chosen: &Chosen) -> Vec<String> {
+    let emby = crate::test_support::adapted::Adapted {
+        plugin: "emby",
+        adapter: "emby-adapter",
+        port: 40_000,
+    };
+    let installed: Vec<_> = crate::test_support::adapted::installed_parts()
+        .into_iter()
+        .chain(emby.installed())
+        .collect();
+    let project = generated(&carried(), &installed, chosen, &Reading::bare());
+    let beside = project.topology.beside("decline");
+    let hosted = project.topology.beside("decline-fence");
+    ["jellyfin", "emby"]
+        .into_iter()
+        .filter(|server| beside.contains(*server) || hosted.contains(*server))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The page an invitation is answered on works only while the service behind it reaches the
+/// server that holds the accounts: it moves to Emby's network with the household and back, and
+/// is on no network with the one the household left.
+#[test]
+fn the_invitation_service_moves_to_the_network_of_the_server_the_household_moves_to() {
+    let emby = "media.serve=emby-adapter,identity.source=emby-adapter";
+    let jellyfin = "media.serve=jellyfin-adapter,identity.source=jellyfin-adapter";
+
+    for (chosen, server) in [
+        (jellyfin, "jellyfin"),
+        (emby, "emby"),
+        (jellyfin, "jellyfin"),
+    ] {
+        assert_eq!(
+            servers_beside_the_page(&Chosen::read(Some(chosen))),
+            [server],
+            "{chosen}"
+        );
+    }
+    assert_eq!(servers_beside_the_page(&Chosen::read(None)), ["jellyfin"]);
+}

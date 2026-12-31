@@ -9,8 +9,7 @@ use lemonfiber_core::alert::Appetite;
 use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{
     AlertAction, BandwidthAsked, Command, Diagnosing, Filling, Gathering, Hostable, Keeping,
-    LettingGo, Linking, MigrateAction, QualityAction, Queueing, Removing, Setting, SubtitlesAction,
-    Tracing,
+    Linking, MigrateAction, QualityAction, Queueing, Setting, SubtitlesAction, Tracing,
 };
 use lemonfiber_core::audio::Format;
 use lemonfiber_core::bandwidth::Pausing;
@@ -26,7 +25,6 @@ use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{CuratorId, SubtitledItem};
 use lemonfiber_core::push::run::Asked as Pushing;
 use lemonfiber_core::quality::Preset;
-use lemonfiber_core::uninstall::Tier;
 use lemonfiber_core::update::run::{Asked as Updating, Underway};
 use lemonfiber_ports::media::offered;
 
@@ -36,7 +34,7 @@ use lemonfiber::cli::{
     AlertCommand, Asked, CompanionCommand, ConfigAction, DeviceKeyCommand, DownloadsCommand,
     HostingCommand, Kept, KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand,
     QueueCommand, RawBandwidth, RawCompanion, RawDeviceKey, RawDownloads, RawKey, RawPushEndpoint,
-    RawRemoval, RawRemoving, RawRestart, SubtitlesCommand, Taken, UpdateCommand, WiringCommand,
+    RawRestart, SubtitlesCommand, Taken, UpdateCommand, WiringCommand,
 };
 use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
@@ -49,15 +47,17 @@ mod media_server;
 mod notifying;
 mod people;
 mod settling;
+mod undoing;
 
 pub(crate) use beside::beside;
 pub(crate) use credentials::credentials;
 pub(crate) use extending::plugin;
-pub(crate) use forgetting::forgetting;
+pub(crate) use forgetting::{forgetting, letting, removing};
 pub(crate) use media_server::wired;
 pub(crate) use notifying::notifying;
-pub(crate) use people::{held, household, invitation, watching};
+pub(crate) use people::{held, household, invitation, reissued, watching};
 pub(crate) use settling::settings;
+pub(crate) use undoing::undoing;
 
 /// What a support bundle was asked to hold, and where it goes.
 ///
@@ -339,49 +339,6 @@ pub(crate) fn restarting(asked: RawRestart) -> Command {
     })
 }
 
-/// Which completed download to stop seeding, and the offer being answered.
-///
-/// A rename and nothing else, which is what makes it worth writing down: the command
-/// line calls the answer `--offer`, because what an operator types is the name the run
-/// before it printed, and the core calls it the agreement, because what it does with
-/// it is compare it against the offer standing now. One word for one thing on each
-/// side, and this is the whole of the join.
-///
-/// Nothing typed is nothing agreed to. A flag given empty is an answer to no offer,
-/// and carrying it would be a name the core goes and fails to match, so it is dropped
-/// here, where the emptiness is visible, rather than travelling as one.
-pub(crate) fn letting(download: String, offer: Option<String>) -> Command {
-    Command::StopSeeding(LettingGo {
-        download,
-        agreement: offer.filter(|named| !named.trim().is_empty()),
-    })
-}
-
-/// Which removal was asked for, and what was answered about it.
-///
-/// The four words are a `ValueEnum` on this surface, so a fifth word is refused by
-/// the parser before anything here runs — which is why this translation cannot fail
-/// and the core's own refusal for an unrecognised removal belongs to the surface that
-/// takes one as free text.
-///
-/// Nothing typed is nothing agreed to, for the reason [`letting`] drops an empty
-/// offer: a flag given empty is an answer to no listing, and carrying it would be a
-/// name the core goes and fails to match.
-pub(crate) fn removing(asked: RawRemoving) -> Command {
-    let tier = match asked.tier {
-        RawRemoval::Stop => Tier::Stop,
-        RawRemoval::Services => Tier::Services,
-        RawRemoval::Configuration => Tier::Configuration,
-        RawRemoval::Media => Tier::Media,
-    };
-    Command::Uninstall(
-        Removing::surveying(tier)
-            .confirmed(asked.confirm)
-            .agreeing(asked.agreed.filter(|named| !named.trim().is_empty()))
-            .waiting(asked.wait.into()),
-    )
-}
-
 /// The diagnosis a plain run asks for, narrowed as it was asked to be.
 ///
 /// Named apart because the arm it came from carries a fork of its own — a run that
@@ -396,6 +353,7 @@ pub(crate) fn diagnosing(
         Command::Doctor(Diagnosing {
             narrowing,
             disruptive,
+            by_hand: true,
             accept,
         })
     })

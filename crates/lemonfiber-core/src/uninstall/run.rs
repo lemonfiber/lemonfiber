@@ -133,6 +133,7 @@ async fn survey(ctx: &Ctx, tier: Tier) -> Manifest {
         foreign,
         volume: gathered.volume,
         coming: gathered.coming,
+        coming_unread: gathered.coming_unread,
         confidence: gathered.confidence,
         agreement,
     }

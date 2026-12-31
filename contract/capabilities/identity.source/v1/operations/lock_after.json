@@ -1,6 +1,6 @@
 {
   "post": {
-    "operationId": "unclaim",
+    "operationId": "lock_after",
     "requestBody": {
       "content": {
         "application/json": {
@@ -12,10 +12,17 @@
               "id": {
                 "description": "The port's `id`.",
                 "type": "string"
+              },
+              "wrong": {
+                "description": "The port's `wrong`.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
-              "id"
+              "id",
+              "wrong"
             ],
             "title": "Asked",
             "type": "object"
@@ -66,6 +73,6 @@
     ],
     "x-lemonfiber-deadline": 15,
     "x-lemonfiber-largest": 1048576,
-    "x-lemonfiber-since": 0
+    "x-lemonfiber-since": 4
   }
 }

@@ -4,6 +4,7 @@
     "path": "/api/jobs/{job}",
     "body": false,
     "kinds": [
+      "administrator-reset",
       "adoption",
       "announce",
       "approval",
@@ -67,6 +68,7 @@
     "path": "/api/jobs/{job}",
     "body": false,
     "kinds": [
+      "administrator-reset",
       "adoption",
       "announce",
       "approval",

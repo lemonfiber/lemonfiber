@@ -15,6 +15,13 @@
       "description": "Where its recording is, beneath the plugin's source.",
       "type": "string"
     },
+    "unshown": {
+      "description": "Why no recording shows its operation answered, where the plugin says that it offers it\nall the same.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "verdict": {
       "description": "What it came to.",
       "$ref": "Verdict.json"

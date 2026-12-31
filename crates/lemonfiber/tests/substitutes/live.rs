@@ -22,6 +22,7 @@ pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
+mod invited;
 pub mod lined;
 mod member;
 pub mod metered;
@@ -478,8 +479,8 @@ fn site_added(
 }
 
 /// The member invited, let ask under [`TRUSTED`], and asking for `asked` through the web
-/// surface `core` serves.
-fn member_asked(core: &Core, asked: &Asked) {
+/// surface `core` serves: what their `invite` answered.
+fn member_asked(core: &Core, asked: &Asked) -> self::core::Ran {
     let invited = core.run(&["invite", MEMBER], "");
     step(&invited, "invite");
     let linked = strings_under(&invited.said, "linked");
@@ -497,10 +498,11 @@ fn member_asked(core: &Core, asked: &Asked) {
     let served = member::Served::by(core);
     assert!(served.is_ok(), "{:?}", served.err());
     let Ok(served) = served else {
-        return;
+        return invited;
     };
     let ask = member::asked(core, &served, MEMBER, asked);
     assert!(ask.is_ok(), "the member's ask: {ask:?}");
+    invited
 }
 
 /// Every download client `core` pauses, then resumes, each as it read back, held to the
@@ -596,11 +598,12 @@ fn grabbed(core: &Core, site: &Site, asked: &Asked) {
     );
 }
 
-/// The newest change the run made, undone.
+/// The newest change the run made, undone, with a yes to the files its rehearsal says it
+/// deletes, where it says any.
 ///
 /// # Panics
 ///
-/// Where there is nothing to undo, or undoing it fails.
+/// Where there is nothing to undo, undoing it fails, or it deletes files with no yes to them.
 fn undone(core: &Core) {
     let history = core.run(&["history"], "");
     step(&history, "history");
@@ -609,9 +612,27 @@ fn undone(core: &Core) {
         .pointer("/data/changes/0/at")
         .and_then(serde_json::Value::as_u64);
     assert!(stamp.is_some(), "nothing to undo:\n{}", history.printed);
-    if let Some(stamp) = stamp {
-        step(&core.agreed(&["undo", &stamp.to_string()]), "undo");
+    let Some(stamp) = stamp.map(|stamp| stamp.to_string()) else {
+        return;
+    };
+    let rehearsed = core.run(&["undo", &stamp, "--dry-run"], "");
+    step(&rehearsed, "the undo rehearsed");
+    let deletes = rehearsed
+        .said
+        .pointer("/data/deletes")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|titles| !titles.is_empty());
+    let mut undoing = vec!["undo", stamp.as_str()];
+    if deletes {
+        let unanswered = core.run(&undoing, "");
+        assert!(
+            !unanswered.succeeded,
+            "files deleted with no yes to them:\n{}",
+            unanswered.printed
+        );
+        undoing.push("--yes");
     }
+    step(&core.run(&undoing, ""), "undo");
 }
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading as
@@ -690,9 +711,9 @@ fn carried(
         importing::pointed_at(core, news);
     }
 
-    member_asked(core, asked);
+    let invited = member_asked(core, asked);
     if let Some(behind) = door::Behind::of(core, asked.forms, &trees(substitutions)) {
-        behind.signs_in(core, MEMBER, None);
+        behind.signs_in(core, (MEMBER, &invited::link(&invited)), None);
     }
     grabbed(core, &site, asked);
     if let Some(news) = &news {

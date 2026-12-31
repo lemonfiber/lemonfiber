@@ -1,0 +1,120 @@
+//! What is not done to an account that was on the operator's own server before lemonfiber.
+
+use super::{machine, serving, who, ID};
+use crate::app::{dispatch, Allowance, AskedWhere, Command, Inviting, Outcome, Reissuing, Viewing};
+use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
+use crate::model::InvitationStanding;
+use crate::test_support::adapted::answered;
+use crate::test_support::media;
+
+/// The operator opens no session on the account of somebody who was there before, and records
+/// nothing as them; that person, signed in, does.
+#[tokio::test(start_paused = true)]
+async fn the_operator_uses_no_account_that_was_there_before() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("as-them", &http, &crate::test_support::egress::ran());
+    let service = super::super::Candidate::here(&ctx).map(|one| one.server.id().to_owned());
+    crate::test_support::connected_as(&ctx, &service.unwrap_or_default());
+    http.from_now(
+        media::identity("household"),
+        vec![answered(&[media::member("9", "carol", true)])],
+    );
+    http.from_now(
+        media::serve("signed_in"),
+        vec![answered(&Some("a-token".to_owned()))],
+    );
+    let grant = || {
+        Command::Viewing(Viewing::Grant {
+            member: "carol".to_owned(),
+            device: "a-phone-of-carols".to_owned(),
+        })
+    };
+
+    for ctx in [ctx.clone(), ctx.clone().rehearsing()] {
+        assert_eq!(
+            dispatch(grant(), &ctx).await.err().map(|why| why.code),
+            Some(SERVICE_LEFT_TO_OPERATOR)
+        );
+    }
+    assert!(!http.asked_for(media::serve("signed_in")));
+
+    let carol = ctx.spoken_by(Some("9".to_owned()));
+    assert!(dispatch(grant(), &carol).await.is_ok());
+    assert!(http.asked_for(media::serve("signed_in")));
+}
+
+/// Inviting somebody whose name is taken there, whether they ever signed in or not, makes and
+/// changes nothing, hands out no link and no code, and says which password they sign in with. A
+/// limit they are to be held to, and a new way in to their account, are refused.
+#[tokio::test(start_paused = true)]
+async fn whoever_was_there_before_is_offered_nothing_and_left_as_they_are() {
+    let http = serving(who(ID, true), &[]);
+    let mut ctx = machine("taken", &http, &crate::test_support::egress::ran());
+    ctx.settings.household_host = Some("192.168.1.20".to_owned());
+    let service = super::super::Candidate::here(&ctx).map(|one| one.server.id().to_owned());
+    crate::test_support::connected_as(&ctx, &service.unwrap_or_default());
+    http.from_now(
+        media::identity("household"),
+        vec![answered(&[
+            media::member("9", "carol", true),
+            media::member("10", "dora", false),
+        ])],
+    );
+    let inviting = |name: &str, age_limit| {
+        Command::Invite(Inviting {
+            name: name.to_owned(),
+            allowance: Allowance {
+                age_limit,
+                ..Allowance::default()
+            },
+            confirm: true,
+            with_code: true,
+        })
+    };
+
+    for name in ["carol", "Dora"] {
+        let said = dispatch(inviting(name, None), &ctx).await;
+        let Ok(Outcome::Invitation(said)) = said else {
+            unreachable!("{name}: {said:?}");
+        };
+        assert_eq!(said.standing, InvitationStanding::Joined, "{name}");
+        assert_eq!(
+            (said.join, said.entry.link, said.entry.code),
+            (None, None, None)
+        );
+        assert!(said
+            .unjoinable
+            .is_some_and(|why| why.contains("the password they have there")));
+
+        assert!(
+            dispatch(inviting(name, Some(12)), &ctx).await.is_err(),
+            "{name}"
+        );
+        for lost in [false, true] {
+            let again = Command::Reissue(Reissuing {
+                name: name.to_owned(),
+                with_code: true,
+                lost,
+                confirm: true,
+                asked: AskedWhere::Terminal,
+            });
+            let refused = dispatch(again, &ctx).await.err().map(|why| why.code);
+            assert!(refused.is_some(), "{name}");
+            assert!(
+                lost || refused == Some(SERVICE_LEFT_TO_OPERATOR),
+                "{refused:?}"
+            );
+        }
+    }
+
+    for operation in [
+        "reset",
+        "invite",
+        "allow",
+        "suspend",
+        "withdraw",
+        "claimable",
+    ] {
+        assert!(!http.asked_for(media::identity(operation)), "{operation}");
+    }
+}

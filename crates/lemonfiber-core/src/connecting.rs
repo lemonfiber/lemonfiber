@@ -20,7 +20,7 @@ use crate::error::Code;
 pub const EXAMPLE_ADDRESS: &str = "http://192.168.1.20:8096";
 
 /// Every refusal of connecting such a server, and of an act left to whoever runs it.
-pub const REFUSALS: [Code; 31] = [
+pub const REFUSALS: [Code; 32] = [
     seed::SERVICE_LEFT_TO_OPERATOR,
     connect::NOT_AN_ADDRESS,
     connect::THIS_COMPUTER_ALONE,
@@ -50,6 +50,7 @@ pub const REFUSALS: [Code; 31] = [
     connect::NOTHING_STARTS_OVER,
     connect::NOT_STARTED_OVER,
     connect::THERE_STILL,
+    connect::DECLINE_TOO_OLD,
     connect::CREDENTIAL_BESIDE,
     connect::OURS_NOT_BACK,
 ];

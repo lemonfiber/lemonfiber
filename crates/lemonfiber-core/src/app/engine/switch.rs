@@ -166,6 +166,14 @@ async fn stopped(
     Ok(output.succeeded())
 }
 
+/// Keep what a switch to `forms` started, as `report` says it, and read which services it left
+/// outside their fence.
+async fn noted(ctx: &Ctx, manifest: &Manifest, forms: &[String], report: &mut LifecycleReport) {
+    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
+    crate::app::scheduled::started(ctx, &Action::Up, report);
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, manifest).await;
+}
+
 /// The switch itself, with the stack already claimed for it, none of the services it just
 /// `installed` judged again by its start.
 async fn moving(
@@ -218,6 +226,7 @@ async fn moving(
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -274,9 +283,7 @@ async fn moving(
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
-    crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
-    crate::app::scheduled::started(ctx, &Action::Up, &report);
-    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
+    noted(ctx, &manifest, forms, &mut report).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);

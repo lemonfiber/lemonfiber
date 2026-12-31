@@ -73,6 +73,7 @@ fn named(proof: &str, of: &str) -> Proving {
         asks: String::new(),
         why: String::new(),
         came_to: None,
+        said: Vec::new(),
     }
 }
 

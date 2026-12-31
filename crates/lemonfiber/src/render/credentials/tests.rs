@@ -127,7 +127,7 @@ fn a_refused_rotation_says_so_and_lists_no_consumers() {
         Inventory::of(vec![held(State::Active, None)]).after(Rotation::stopped(
             "qBittorrent web UI password",
             Settled::Refused {
-                detail: "the torrent client refused the password lemonfiber holds".to_owned(),
+                detail: "the torrent client refused the password lemonfiber holds".into(),
             },
         )),
     );
@@ -383,7 +383,7 @@ fn a_credential_asked_for_and_not_granted_is_listed_with_its_grant() {
 fn a_grant_not_yet_answered_says_what_it_would_restart_and_the_offer_that_gives_it() {
     let read = drawn(Inventory::of(Vec::new()).giving(given(false, &["comics"])));
     let mut stalled = given(true, &["comics"]);
-    stalled.unrestarted = Some("the engine did not answer".to_owned());
+    stalled.unrestarted = Some("the engine did not answer".into());
     let done = drawn(Inventory::of(Vec::new()).giving(given(true, &["comics"])));
     let stalled = drawn(Inventory::of(Vec::new()).giving(stalled));
 
@@ -502,7 +502,7 @@ fn a_revoke_not_yet_answered_says_what_it_would_restart_and_the_offer_that_ends_
 fn an_ended_grant_says_what_restarted_and_how_to_take_back_what_was_handed() {
     let text = drawn(Inventory::of(Vec::new()).revoking(revoked(true, &["comics"])));
     let mut unrestarted = revoked(true, &["comics"]);
-    unrestarted.unrestarted = Some("the engine did not answer".to_owned());
+    unrestarted.unrestarted = Some("the engine did not answer".into());
     let stalled = drawn(Inventory::of(Vec::new()).revoking(unrestarted));
 
     assert!(

@@ -13,7 +13,7 @@ use std::sync::Arc;
 use lemonfiber_core::app::{dispatch, Command, Ctx};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
-use lemonfiber_core::ports::service::{Holding, Invited};
+use lemonfiber_core::ports::service::Holding;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Reporting, SeedFs};
 use lemonfiber_ports::docker::{Health, Lifecycle};
@@ -72,10 +72,7 @@ fn may(taken: u64) -> (&'static str, Answer) {
 fn table(broken: Vec<(&'static str, Answer)>) -> Arc<Fake> {
     let mut routes = broken;
     routes.extend([
-        (
-            media::identity("when_invited"),
-            media::answered(&Vec::<Invited>::new()),
-        ),
+        (media::identity("passwords_changed"), media::changed(&[])),
         may(TAKEN),
         requests::answering("hold_requests", &Holding { taken: TAKEN }),
         (requests::intake("release_requests"), requests::taken()),

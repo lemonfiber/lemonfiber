@@ -32,6 +32,13 @@
         "type": "string"
       }
     },
+    "low": {
+      "description": "Each disk that is low, fullest first: the films', and the one the services keep their\nconfiguration and databases on. One disk holding both is in it once.",
+      "type": "array",
+      "items": {
+        "$ref": "Volume.json"
+      }
+    },
     "marked": {
       "description": "Each mark a proof owed a service that did not hold left on it, those left running\nfirst: whether the service was stopped again or left running and why, with each\nsuch proof and what it came to.\n\nBeside the services, as what waits is, because a service stopped again may have no\ncontainer to be listed by.",
       "type": "array",

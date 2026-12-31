@@ -95,6 +95,7 @@ fn cutoff_unmet(kind: TitleKind) -> Result<CutoffUnmet, Failure> {
         return Err(Failure::Unsupported {
             service: SERVICE.to_owned(),
             detail: format!("it files no {}", kind.media_type()),
+            behind: None,
         });
     }
     Ok(CutoffUnmet {

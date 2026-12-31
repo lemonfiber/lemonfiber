@@ -2,15 +2,16 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_contract::capabilities::server::connect;
-use lemonfiber_contract::client::Call;
+use lemonfiber_contract::client::Judged;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::holding::{
     Act, AS_THEM, COMING_AND_GOING, NOT_RUN, ON_KEYS, ON_PEOPLE, READING, THEIR_OWN,
 };
-use super::{permit, UNREAD};
+use super::{permit, whose_locks, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::CONNECTED;
+use crate::ports::service::LocksOf;
 use crate::test_support::a_context;
 
 const SERVER: &str = "media-upstream";
@@ -75,7 +76,7 @@ fn withheld(
     asked: &str,
 ) -> Option<String> {
     permit(ctx, service, media)?
-        .asking(Call {
+        .asking(Judged {
             capability,
             operation,
             asked,
@@ -321,4 +322,27 @@ fn nothing_is_made_while_leaving_and_nobody_signs_in_before_it_is_open() {
     assert_eq!(waiting(whoever, SIGNING_IN), shut);
     assert_eq!(returning(whoever, SIGNING_IN), shut);
     assert_eq!(open(whoever, SIGNING_IN), None);
+}
+
+/// At a connected server the locks of the accounts lemonfiber made may be taken over and nobody
+/// else's, and nobody's where the record cannot be read.
+#[test]
+fn only_the_locks_of_accounts_lemonfiber_made_are_taken_over_there() {
+    let named = |accounts: &[&str]| LocksOf::Named {
+        accounts: accounts.iter().map(|one| (*one).to_owned()).collect(),
+    };
+    let people = RECORD.replace(
+        r#""line":"#,
+        r#""people":[{"name":"ana","id":"9"}],"line":"#,
+    );
+    for (tag, written, service, whose) in [
+        ("whose-none", None, SERVER, LocksOf::Everybody),
+        ("whose-another", Some(RECORD), "another", LocksOf::Everybody),
+        ("whose-nobody", Some(RECORD), SERVER, named(&[])),
+        ("whose-made", Some(people.as_str()), SERVER, named(&["9"])),
+        ("whose-unread", Some("not a record"), SERVER, named(&[])),
+    ] {
+        let (_kept, ctx) = recording(tag, written);
+        assert_eq!(whose_locks(&ctx, service), whose, "{tag}");
+    }
 }

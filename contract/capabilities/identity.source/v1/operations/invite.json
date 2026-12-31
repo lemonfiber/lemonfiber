@@ -90,6 +90,94 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "Locks": {
+                  "description": "What a media server does with an account after wrong passwords.",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "It locks the account.",
+                      "properties": {
+                        "kind": {
+                          "const": "after",
+                          "type": "string"
+                        },
+                        "wrong": {
+                          "description": "After how many of them.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "wrong"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "It never does, so its password can be guessed at without end.",
+                      "properties": {
+                        "kind": {
+                          "const": "never",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "It never does, and no number makes it: this version of the server keeps one and does not\nlock by it.",
+                      "properties": {
+                        "kind": {
+                          "const": "unable",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "It locks by a rule of its own, and keeps no number for each account.",
+                      "properties": {
+                        "kind": {
+                          "const": "own-rule",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "TakenOut": {
+                  "description": "What taking somebody out of the household does to their account where it is held.",
+                  "oneOf": [
+                    {
+                      "const": "deleted",
+                      "description": "The account is deleted.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "kept",
+                      "description": "Only its access ends, and the account stays its person's.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "not-known",
+                      "description": "It cannot be told.",
+                      "type": "string"
+                    }
+                  ]
+                },
                 "Unrated": {
                   "description": "What is to happen to content the media server has no rating for.\n\nA choice rather than a default, because a great deal of content carries no rating\nand either answer is wrong for somebody: holding it back makes legitimate content\ninvisible, and letting it through lets through the one thing nobody vetted.\n\nSpelled `HeldBack` and `LetThrough` rather than blocked and allowed, because\n[`Allowed`] is the shape this sits on and a field called `unrated: Allowed` would\nread as the opposite of what it is.\n\nA word rather than a flag on both the read and the write, so the setting is named\nthe same in the answer that reports it as in the call that made it — and so neither\n[`Access`] nor the report built from it becomes a row of four unlabelled booleans.\n\nLetting it through is the default because it is the media server's: a new account\nis made holding nothing back, so that is the state an account is found in rather\nthan a decision anybody took.",
                   "oneOf": [
@@ -146,9 +234,26 @@
                   "description": "When somebody last signed in to it, where the media server says.",
                   "x-lemonfiber-since": 3
                 },
+                "locks": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Locks"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What the media server does after wrong passwords, absent where it is not known: the\nserver does not say, or somebody else holds the account closed for the moment.",
+                  "x-lemonfiber-since": 4
+                },
                 "name": {
                   "description": "What they are called.",
                   "type": "string"
+                },
+                "taken_out": {
+                  "$ref": "#/$defs/TakenOut",
+                  "description": "What taking them out of the household does to their account where it is held.",
+                  "x-lemonfiber-since": 4
                 },
                 "tells_password": {
                   "description": "Whether the media server says whether this account has a password: where it does not,\n[`Self::claimed`] says nothing of it.",

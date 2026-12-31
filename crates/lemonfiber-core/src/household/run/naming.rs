@@ -102,6 +102,8 @@ pub(super) struct Naming<'a> {
     pub(super) hosted: bool,
     /// Where the household's invitations stand.
     pub(super) invitations: &'a super::standing::Invitations,
+    /// How each member gets in, by the account's id.
+    pub(super) entries: &'a BTreeMap<String, crate::model::MemberEntry>,
 }
 
 /// The title each curator knows its items by, keyed by the service and the id the request

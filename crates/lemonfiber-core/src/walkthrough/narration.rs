@@ -108,10 +108,7 @@ impl Speed {
     /// product separates facts on one line.
     #[must_use]
     pub fn detail(self) -> String {
-        let mut parts = vec![
-            bytes::decimal(self.total),
-            format!("{}/s", bytes::decimal(self.rate)),
-        ];
+        let mut parts = vec![bytes::humanize(self.total), bytes::a_second(self.rate)];
         if let Some(left) = self.remaining() {
             parts.push(format!("~{}", wait::spell_out(left)));
         }

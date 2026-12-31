@@ -14,7 +14,6 @@ use super::choose::Chosen;
 use super::walk::Walk;
 use crate::app::targets::{download_targets, host_fillers, project_directory, read_transfers};
 use crate::app::Ctx;
-use crate::ports::docker::LogQuery;
 use crate::ports::service::{Added, QueueItem, TraceEvent};
 use crate::trace::{Outcome, Stage};
 use crate::walkthrough::{Line, Reason, Speed, Step};
@@ -197,6 +196,7 @@ const fn past_patience(furthest: Step) -> Landed {
 /// Withheld as they are gathered, the same rule the same output takes when it becomes an
 /// error's detail: these reach a terminal under "What sonarr was saying" and a browser as
 /// a stopped walkthrough's `logs`, and a fix at either would leave the other quoting a key.
+/// Every value the secret store holds is withheld too, however the line is written.
 ///
 /// Withheld *before* the service's name is put in front, which is not an ordering anybody
 /// gets to choose freely. What arrives is a name, a colon and the rest, which is the exact
@@ -211,19 +211,10 @@ pub(super) async fn what_was_said(ctx: &Ctx, curators: &[String], title: &str) -
     if curators.is_empty() {
         return Vec::new();
     }
-    let query = LogQuery::last_words();
-    let Ok(mut lines) = ctx
-        .seams
-        .engine
-        .logs(&ctx.settings.project, curators, query)
-        .await
-    else {
-        return Vec::new();
-    };
 
     let needle = first_word(title).to_lowercase();
     let (mut about_it, mut recent) = (Vec::new(), Vec::new());
-    while let Some(line) = lines.recv().await {
+    for line in crate::app::engine::lately(ctx, curators).await {
         let said = format!(
             "{}: {}",
             line.service,

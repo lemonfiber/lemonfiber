@@ -19,6 +19,7 @@ fn a_failure_crosses_and_is_read_back_as_itself() {
         Failure::Unsupported {
             service: "upstream".to_owned(),
             detail: "too new".to_owned(),
+            behind: None,
         },
         Failure::Disallowed {
             service: "upstream".to_owned(),
@@ -59,15 +60,19 @@ fn what_only_a_contract_can_refuse_is_read_as_refused() {
     );
 }
 
-/// An operation of a major the adapter speaks that it does not know is read as not
-/// offered, as an operation its upstream cannot perform is.
+/// An operation of a major the adapter speaks that it does not know is read as not offered
+/// until it is updated, and one its upstream cannot perform as not offered.
 #[test]
 fn an_operation_an_adapter_does_not_know_is_read_as_not_offered() {
     let refusal = Refusal::not_known("astray");
-    assert_eq!(refusal.kind, Kind::Unsupported);
+    assert_eq!(refusal.kind, Kind::NotKnown);
     assert!(matches!(
         refusal.failure("adapter"),
-        Failure::Unsupported { detail, .. } if detail.contains("astray")
+        Failure::Unsupported { detail, behind: Some(_), .. } if detail.contains("astray")
+    ));
+    assert!(matches!(
+        Refusal::new(Kind::Unsupported, "x").failure("adapter"),
+        Failure::Unsupported { behind: None, .. }
     ));
 }
 
@@ -78,6 +83,7 @@ fn every_refusal_has_a_status_of_its_own_kind() {
         (Kind::Unauthorised, 502),
         (Kind::Refused, 500),
         (Kind::Unsupported, 500),
+        (Kind::NotKnown, 500),
         (Kind::UnknownOperation, 404),
         (Kind::NotAsked, 400),
         (Kind::Disallowed, 400),

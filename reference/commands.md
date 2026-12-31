@@ -68,7 +68,7 @@ Commands:
   stored          List what lemonfiber keeps on this machine, where it is, and why
   clients         Say which app to watch on, for each kind of device somebody in the house has
   invite          Offer somebody in the house an account they can claim
-  reissue         Let somebody set a new password, without you choosing or seeing it
+  reissue         Let somebody choose a new password, without you choosing or seeing it
   remove          Take somebody out of the household, in both places they have an account
   forget          Remove everything lemonfiber keeps on this machine
   uninstall       Take lemonfiber off this machine, at one of four removals

@@ -19,7 +19,6 @@ mod health;
 mod reach;
 mod recipe;
 
-use lemonfiber_contract::capabilities::owner::claim;
 use serde::Deserialize;
 
 use crate::conforming::nonconforming;
@@ -245,6 +244,10 @@ pub struct Service {
     /// adapter, and lemonfiber asks it over those contracts.
     #[serde(default)]
     pub speaks: Vec<String>,
+    /// What it offers of each contract it speaks, by `capability@major`, exactly as the adapter
+    /// says of itself: each operation it answers, and why no recording shows one it does.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub offers: lemonfiber_contract::Offers,
     /// The plugin's own service this adapter stands in front of: the upstream it answers
     /// its contracts for, whose pinned digest its conformance recordings are taken
     /// against. Where a service that speaks names none, it is its own upstream.
@@ -254,6 +257,10 @@ pub struct Service {
     /// holds it, each by id: declared only on a service a speaker of `owner.claim@1` claims.
     #[serde(default)]
     pub accounts_in: Vec<String>,
+    /// The host outside the stack that holds the accounts it answers `identity.source@1` for,
+    /// a DNS name; left out where its plugin's own data holds them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accounts_at: Option<String>,
     /// Where inside its container the pictures its page shows are served from.
     #[serde(default)]
     pub pictures: Option<String>,
@@ -324,13 +331,6 @@ impl Service {
     #[must_use]
     pub fn configuration(&self) -> &str {
         self.config_path.as_deref().unwrap_or(CONFIGURATION)
-    }
-
-    /// Whether it speaks `owner.claim@1`, over which the service it fronts, or itself where
-    /// it fronts none, is claimed.
-    #[must_use]
-    pub fn speaks_claim(&self) -> bool {
-        lemonfiber_contract::speaks(&self.speaks, claim::CAPABILITY, claim::MAJOR)
     }
 }
 

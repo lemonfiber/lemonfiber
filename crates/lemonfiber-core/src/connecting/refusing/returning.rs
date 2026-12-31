@@ -149,6 +149,21 @@ pub(crate) fn credential_beside(handed: &str) -> Problem {
     )
 }
 
+/// The refusal to connect a server while the decline service, which the plugin `plugin` brings,
+/// cannot be told whose locks it may take over there.
+pub(crate) fn whose_untold(plugin: &str) -> Problem {
+    Problem::new(
+        connect::DECLINE_TOO_OLD,
+        format!("{plugin} is too old to be used beside a media server of your own"),
+        format!(
+            "It can't be told which accounts there are lemonfiber's, so it would open accounts your \
+             server locked for wrong passwords. {UNCHANGED}"
+        ),
+        Remedy::new("Update it, and connect again")
+            .with_detail(format!("lemonfiber plugin update {plugin}")),
+    )
+}
+
 /// The refusal while the service that holds the key filed as `app` could not be told to let go of
 /// it for `why`.
 pub(crate) fn not_let_go(app: &str, why: &str) -> Problem {

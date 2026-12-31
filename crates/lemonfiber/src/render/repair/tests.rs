@@ -7,6 +7,8 @@ use super::{mended, reversed, Reversal};
 use lemonfiber_core::journal::{Action, Undo};
 use lemonfiber_core::repair::run::Left;
 
+mod deleting;
+
 fn repair() -> Repair {
     Repair {
         check: "vpn.port-forward-client".to_owned(),
@@ -391,6 +393,8 @@ fn putting_back(reversed: Vec<Undo>, left: Vec<Left>) -> Reversal {
         rehearsed: false,
         ended: Vec::new(),
         given: Vec::new(),
+        deletes: Vec::new(),
+        offer: None,
     }
 }
 
@@ -405,7 +409,7 @@ fn what_going_back_also_means_is_said_beside_it() {
             target: ".env".to_owned(),
             because: "DATA_ROOT goes back and the data does not move with it — move the \
                       library yourself if it should follow"
-                .to_owned(),
+                .into(),
         }],
         ..putting_back(
             vec![Undo {
@@ -502,6 +506,8 @@ fn a_rehearsed_reversal_says_what_would_go_back_rather_than_what_did() {
         rehearsed: true,
         ended: Vec::new(),
         given: Vec::new(),
+        deletes: Vec::new(),
+        offer: None,
     })
     .text();
 
@@ -721,7 +727,7 @@ fn a_dropped_stuck_download_is_said_to_be_grabbed_again_by_its_title() {
 }
 
 #[test]
-fn an_ask_taken_back_is_said_to_be_removed_from_the_curator() {
+fn an_ask_taken_back_is_said_to_be_removed_from_the_curator_with_its_files() {
     let undos = vec![Undo {
         target: "lidarr".to_owned(),
         action: Action::Unask {
@@ -735,7 +741,10 @@ fn an_ask_taken_back_is_said_to_be_removed_from_the_curator() {
     }];
     let said = reversed(&putting_back(undos, Vec::new())).text();
     assert!(
-        said.contains("the album mbid-kind-of-blue removed from the curator"),
+        said.contains(
+            "the album mbid-kind-of-blue removed from the curator, which is asked to delete \
+             every file held for it"
+        ),
         "{said}"
     );
 }

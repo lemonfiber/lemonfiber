@@ -271,10 +271,9 @@ async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed,
     let placed = match ctx.seams.hosting.place(&wanted).await {
         Ok(placed) => placed,
         Err(failure) if before.is_some_and(|held| held.standing != Standing::Absent) => {
-            return Err(Box::new(Problem {
-                meaning: left(ctx, what).await,
-                ..failure.problem()
-            }))
+            let mut problem = failure.problem();
+            problem.meaning = left(ctx, what).await;
+            return Err(Box::new(problem));
         }
         Err(failure) => return Err(Box::new(failure.problem())),
     };

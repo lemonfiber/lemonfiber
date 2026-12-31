@@ -9,7 +9,7 @@ fn a_put_back_start_says_what_it_did_not_start_and_each_part_it_left_unchecked()
         vec![Unchecked {
             service: "answering".to_owned(),
             adapter: "answering-adapter".to_owned(),
-            why: "it did not answer".to_owned(),
+            why: "it did not answer".into(),
         }]
     };
 

@@ -52,9 +52,15 @@ fn a_reduction_lists_what_is_in_flight_what_stops_and_what_is_kept() {
         }],
         keeps: vec!["everything already downloaded, in /srv/downloads".to_owned()],
         stops: vec!["qbittorrent".to_owned()],
+        active_unread: vec![lemonfiber_core::app::Unread {
+            service: "sabnzbd".to_owned(),
+            protocol: lemonfiber_core::dashboard::Protocol::Usenet,
+            because: lemonfiber_core::app::Because::Silent,
+        }],
         ..Findings::default()
     };
     let text = found(&findings).text();
+    assert!(text.contains("sabnzbd did not answer"), "{text}");
     assert!(text.contains("94% Ubuntu.iso (torrent)"), "{text}");
     assert!(text.contains("This stops: qbittorrent"), "{text}");
     assert!(text.contains("/srv/downloads"), "{text}");

@@ -188,8 +188,8 @@ async fn a_service_that_does_not_start_again_is_named_with_what_starts_it_and_th
         rotated.is_some_and(|rotation| rotation.consumers.iter().any(|one| {
             one.consumer == "komga"
                 && matches!(&one.reach, Reach::Failed { detail }
-                    if detail.contains("no room")
-                        && detail.contains("lemonfiber up --service komga starts it"))
+                    if detail.why().contains("no room")
+                        && detail.why().contains("lemonfiber up --service komga starts it"))
         })),
         "the service left down was not named"
     );
@@ -217,7 +217,7 @@ async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it
             .is_some_and(|rotation| rotation.consumers.iter().any(|one| {
                 one.consumer == "komga"
                     && matches!(&one.reach, Reach::Failed { detail }
-                        if detail.contains("lemonfiber up --service komga starts it"))
+                        if detail.why().contains("lemonfiber up --service komga starts it"))
             })),
         "{rotated:?}"
     );
@@ -346,8 +346,8 @@ async fn a_service_not_known_to_run_once_its_file_is_written_is_never_said_to_ho
         matches!(
             reach(rotated.as_ref(), "komga"),
             Some(Reach::Failed { detail })
-                if detail.contains("may still run on the old value")
-                    && detail.contains("lemonfiber up --service komga starts it")
+                if detail.why().contains("may still run on the old value")
+                    && detail.why().contains("lemonfiber up --service komga starts it")
         ),
         "{rotated:?}"
     );

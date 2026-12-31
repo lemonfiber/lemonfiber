@@ -1,0 +1,27 @@
+{
+  "api_version": 1,
+  "data": {
+    "name": "ana",
+    "password": "6162636465666768696a6b6c6d6e6f706162636465666768696a6b6c6d6e6f70",
+    "rehearsed": false,
+    "restored": false,
+    "signed_out": [
+      {
+        "how": "signed-out",
+        "place": "media-server",
+        "said": "Every device of theirs is signed out of Jellyfin."
+      },
+      {
+        "how": "signed-out",
+        "place": "lemonfiber",
+        "said": "Every device of theirs is signed out of lemonfiber. Every key made for them is revoked."
+      },
+      {
+        "how": "still-signed-in",
+        "place": "request-service",
+        "said": "A device already signed in to Seerr stays signed in there. If a device is lost, do this again and say so."
+      }
+    ]
+  },
+  "kind": "administrator-reset"
+}

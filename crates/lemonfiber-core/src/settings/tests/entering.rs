@@ -203,7 +203,8 @@ async fn a_secret_entered_where_what_runs_cannot_be_read_names_each_reader() {
         assert!(
             entering
                 .as_ref()
-                .and_then(|one| one.unrestarted.as_deref())
+                .and_then(|one| one.unrestarted.as_ref())
+                .map(crate::error::Reason::why)
                 .is_some_and(|said| said.contains("what runs could not be read")
                     && said.contains("lemonfiber up --service console")),
             "{entering:?}"
@@ -384,7 +385,12 @@ async fn a_secret_an_adapter_runs_without_is_listed_given_handed_and_taken_back(
     );
 
     let last = journal(&machine.ctx).last().map(|change| change.at);
-    let undone = crate::app::putting_back::undo(&machine.ctx, last).await;
+    let undone = crate::app::putting_back::undo(
+        &machine.ctx,
+        last,
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
     assert!(undone.is_ok(), "{undone:?}");
     assert_eq!(kept(&machine, OFFERED), None);
     assert_eq!(handed(&machine), r#"{"control":"minted"}"#);

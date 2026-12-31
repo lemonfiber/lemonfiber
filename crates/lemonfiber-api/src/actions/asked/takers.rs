@@ -150,6 +150,7 @@ pub const TAKES_AGREEMENT: &[&str] = &[
     "uninstall",
     "quality-set",
     "quality-upgrade",
+    "reissue",
     "repair",
     "restore",
     "support",
@@ -191,6 +192,9 @@ pub const TAKES_AGREEMENT: &[&str] = &[
 /// program on a schedule calls them without one and is answered as before, and one that
 /// asked somebody first carries back the offer they read, refused where it has moved.
 ///
+/// An undo takes one where the run it names deletes files, which its rehearsal says, and is
+/// refused without it there.
+///
 /// Everywhere else the reply is the answer.
 pub const TAKES_CONSENT: &[&str] = &[
     "up",
@@ -222,6 +226,7 @@ pub const TAKES_CONSENT: &[&str] = &[
     "companion-certificate",
     "settings-set",
     "settings-clear",
+    "undo",
 ];
 
 /// The action whose command carries the operator password, given again with its yes.
@@ -485,6 +490,14 @@ pub const TAKES_CAPABILITY: &[&str] = &["wiring-fill"];
 /// remember.
 pub const TAKES_ALLOWANCE: &[&str] = &["invite"];
 
+/// The actions whose command may give a one-time code beside the personal link: the two that
+/// give somebody a new way in.
+pub const TAKES_WITH_CODE: &[&str] = &["invite", "reissue"];
+
+/// The action whose command may be told that a device is lost, which signs everybody out of
+/// the request service too.
+pub const TAKES_LOST: &[&str] = &["reissue"];
+
 /// The action whose command carries the one thing it was told to add.
 ///
 /// A walkthrough and nothing else. It is the only request that is about a single
@@ -533,6 +546,5 @@ pub const TAKES_KEPT: &[&str] = &["hosting-install", "hosting-remove"];
 /// The action whose command carries each way to be told a member chooses.
 pub const TAKES_BACKENDS: &[&str] = &["notify-choose"];
 
-/// The action whose command carries what kind of title is asked for and which of its
-/// seasons, which are one wish.
+/// The action whose command carries the kind and the seasons of a title asked for.
 pub const TAKES_WISH: &[&str] = &["ask"];

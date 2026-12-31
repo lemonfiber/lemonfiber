@@ -80,6 +80,7 @@ fn placed(service: &str, default: Option<&str>) -> Placed {
         reaches: None,
         asks_for: None,
         memory_mib: None,
+        offers: std::collections::BTreeMap::new(),
         starting: None,
     }
 }

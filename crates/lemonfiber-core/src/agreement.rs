@@ -26,7 +26,7 @@
 
 use crate::error::codes::{
     connect, cred, gone, life, migrate, pair, plugin, rate, remove, repair, restore, setting,
-    space, stack, update, wire,
+    space, stack, undo, update, wire,
 };
 use crate::error::Code;
 
@@ -55,6 +55,7 @@ pub const MOVED: [Code; 17] = [
     cred::REPLACEMENT_MOVED,
     pair::CERTIFICATE_MOVED,
     connect::CONNECTION_OFFER_MOVED,
+    undo::DELETION_MOVED,
 ];
 
 /// A checksum over every word an operator read before agreeing.

@@ -1,7 +1,8 @@
 //! Who an answer is worded for, and a member's answer in the household's words.
 //!
 //! The operator is answered with every word the core said, and a key that is no member's
-//! with every word but what a run-and-exit service wrote, through [`Outcome::for_a_key`].
+//! with every word but what a service wrote, through [`Outcome::for_a_key`] and
+//! [`Problem::for_a_key`].
 //! A household member's session,
 //! and a key acting as one, is answered with the same envelope worded for the household:
 //! an outcome through [`Outcome::for_household`], and a refusal through
@@ -71,7 +72,8 @@ impl Audience {
     #[must_use]
     pub fn problem(self, problem: &Problem) -> Problem {
         match self {
-            Self::Operator | Self::Key => problem.clone(),
+            Self::Operator => problem.clone(),
+            Self::Key => problem.for_a_key(),
             Self::Household => household::spoken(problem),
         }
     }

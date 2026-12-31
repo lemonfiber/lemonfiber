@@ -14,13 +14,15 @@
 //! and is revoked, because a credential that administers the server and serves nobody is
 //! all risk.
 
+use lemonfiber_contract::capabilities::invite::decline as contract;
 use lemonfiber_sidecar::TokenHash;
 
 use super::Ctx;
 use crate::app::invite::declining;
+use crate::app::targets::connected;
 use crate::app::targets::MediaServer;
 use crate::app_keys::DECLINE_APP;
-use crate::ports::service::{AppKeys, Declining};
+use crate::ports::service::{ActedOn, AppKeys, Declining, Failure, LocksOf};
 use crate::seed::{State, Wiring};
 
 /// What the report calls this connection, for the media server `server`.
@@ -28,8 +30,10 @@ fn connection(server: &MediaServer) -> String {
     format!("The decline service's own {} key", server.name())
 }
 
-/// Hold the decline service to one key of its own, in the server its link by name
-/// reaches — or, where the stack no longer runs the service, to none.
+/// Hold the decline service to one key of its own, in the server that holds the household's
+/// accounts — or, where the stack no longer runs the service, to none. Where the household
+/// moved, the service is told which server it acts on now, and the one it left holds no key of
+/// its any more.
 pub(super) async fn seed_decline_key(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
@@ -87,31 +91,144 @@ pub(super) async fn seed_decline_key(
         Ok(pins) => pins,
         Err(detail) => return Some(settled(server, State::Failed { detail })),
     };
+    let filler = fillers
+        .filling(contract::CAPABILITY)
+        .map(|(filler, _)| filler);
+    let whose = connected::whose_locks(ctx, server.id());
+    let theirs = whose != LocksOf::Everybody;
+    let acts_on = if filler.is_some_and(declining::from_before_links) {
+        None
+    } else {
+        let locks = (!filler.is_some_and(declining::from_before_whose)).then_some(whose);
+        acted_on(server, client.as_ref(), locks).await
+    };
+    if theirs && acts_on.as_ref().is_none_or(|told| told.locks.is_none()) {
+        return Some(untold(ctx, client.as_ref(), &filed, server).await);
+    }
     let held = decline.held().await.ok().flatten();
-    let pinned = held.as_ref().is_some_and(|held| held.pins == pins);
+    let pinned = held
+        .as_ref()
+        .is_some_and(|held| held.pins == pins && (acts_on.is_none() || held.server == acts_on));
+    let handing = &Handing {
+        decline: decline.as_ref(),
+        pins,
+        acts_on,
+    };
     let state = match held.and_then(|held| named_by(&filed, &held.key)) {
         Some(key) if pinned => kept(ctx, client.as_ref(), &filed, &key).await,
         Some(_) if ctx.dry_run => State::WouldWire {
             yours: None,
-            ours: Some(pins.join(", ")),
+            ours: Some(handing.pins.join(", ")),
         },
-        Some(key) => repinned(client.as_ref(), &filed, decline.as_ref(), &key, &pins).await,
+        Some(key) => repinned(client.as_ref(), &filed, handing, &key).await,
         None if ctx.dry_run => return Some(would_mint(server)),
-        None => minted(client.as_ref(), &filed, decline.as_ref(), &pins).await,
+        None => minted(client.as_ref(), &filed, handing).await,
     };
+    let left = match state {
+        State::Wired | State::AlreadyWired if !ctx.dry_run => left(ctx, fillers, server).await,
+        _ => None,
+    };
+    let state = left.unwrap_or(state);
     Some(settled(server, state))
 }
 
-/// Hand the decline service the key it holds again with `pins`, the certificates the media
-/// server's internal TLS port presents now, then revoke whatever else is filed beside it.
+/// Tell the decline service at a connected media server that lemonfiber made an account there, so
+/// it lifts that one's locks too. One it could not be told of is among those the next time the
+/// stack is wired tells it.
+pub(crate) async fn locks_told(ctx: &Ctx) {
+    if !matches!(connected::recorded(ctx), Ok(Some(_))) {
+        return;
+    }
+    if let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) {
+        let fillers = crate::app::targets::fillers_here(ctx, &manifest);
+        let _ = seed_decline_key(ctx, &manifest.services, &fillers).await;
+    }
+}
+
+/// The decline service, with everything it is handed beside a key.
+struct Handing<'h> {
+    /// The service.
+    decline: &'h dyn Declining,
+    /// The certificates the media server's internal TLS port presents now, by their SHA-256.
+    pins: Vec<String>,
+    /// The server it acts on, where that server says at which port it is reached and the service
+    /// can be told.
+    acts_on: Option<ActedOn>,
+}
+
+impl Handing<'_> {
+    /// Hand the service `key`.
+    async fn hold(&self, key: &str) -> Result<(), Failure> {
+        let acts_on = self.acts_on.clone();
+        self.decline.hold(key, &self.pins, acts_on).await
+    }
+}
+
+/// What the decline service comes to at a `server` lemonfiber does not run where it cannot be told
+/// whose locks it may take over there: it is handed no key, and each one `filed` for it is revoked.
+async fn untold(ctx: &Ctx, client: &dyn AppKeys, filed: &[String], server: &MediaServer) -> Wiring {
+    if !ctx.dry_run && !filed.is_empty() {
+        let revoked = super::minted::revoking(client, filed).await;
+        if revoked != State::Wired {
+            return settled(server, revoked);
+        }
+    }
+    settled(
+        server,
+        State::Skipped {
+            reason: "the decline service cannot be told whose locks it may take over on a media \
+                     server lemonfiber does not run, so it is handed no key there; update its \
+                     plugin"
+                .to_owned(),
+        },
+    )
+}
+
+/// `server` as the decline service is told of it: the API it answers in and the address of its
+/// internal TLS port, where it names both, with whose `locks` it may take over there where it can
+/// be told.
+async fn acted_on(
+    server: &MediaServer,
+    client: &dyn lemonfiber_contract::capabilities::media::serve::Fills,
+    locks: Option<LocksOf>,
+) -> Option<ActedOn> {
+    let pairing = server.pairing.as_ref()?;
+    let port = client.declared().await.ok()?.ports.internal_tls?;
+    Some(ActedOn {
+        native: pairing.protocol.0.clone(),
+        address: pairing.at.encrypted_at(port),
+        locks,
+    })
+}
+
+/// Take the service's key off every other media server here, which it acted on before the
+/// household moved, and answer with what that came to where one would not give it up.
+async fn left(ctx: &Ctx, fillers: &crate::wiring::Fillers, now: &MediaServer) -> Option<State> {
+    for server in crate::app::targets::declined_before(fillers, now) {
+        let Some(client) = server.administering(ctx).await else {
+            continue;
+        };
+        let filed = client.filed_as(DECLINE_APP).await.unwrap_or_default();
+        if filed.is_empty() {
+            continue;
+        }
+        let state = super::minted::revoking(client.as_ref(), &filed).await;
+        if state != State::Wired {
+            return Some(state);
+        }
+    }
+    None
+}
+
+/// Hand the decline service the key it holds again with everything else it is handed as it
+/// stands now, then revoke whatever else is filed beside it.
 async fn repinned(
     client: &dyn AppKeys,
     filed: &[String],
-    decline: &dyn Declining,
+    handing: &Handing<'_>,
     key: &str,
-    pins: &[String],
 ) -> State {
-    if let Err(failure) = decline.hold(key, pins, None).await {
+    if let Err(failure) = handing.hold(key).await {
         return crate::seed::unreached(&failure);
     }
     let others: Vec<&String> = filed.iter().filter(|one| *one != key).collect();
@@ -146,17 +263,12 @@ async fn kept(ctx: &Ctx, client: &dyn AppKeys, filed: &[String], key: &str) -> S
 ///
 /// A key the service would not take is revoked again at once: one nothing holds is not
 /// left on the server for the next run to find.
-async fn minted(
-    client: &dyn AppKeys,
-    filed: &[String],
-    decline: &dyn Declining,
-    pins: &[String],
-) -> State {
+async fn minted(client: &dyn AppKeys, filed: &[String], handing: &Handing<'_>) -> State {
     let key = match super::minted::mint(client, DECLINE_APP).await {
         Ok(key) => key,
         Err(state) => return state,
     };
-    if let Err(failure) = decline.hold(&key, pins, None).await {
+    if let Err(failure) = handing.hold(&key).await {
         let _ = client.revoke(&key).await;
         return State::Failed {
             detail: format!(

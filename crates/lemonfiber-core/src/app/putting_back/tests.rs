@@ -145,7 +145,7 @@ async fn an_undo_that_starts_a_service_waits_for_the_data_location() {
         };
         assert!(crate::app::recover::journalled(&paths.journal(), &[stopped]).is_ok());
 
-        let undone = super::undo(&ctx, Some(at)).await;
+        let undone = super::undo(&ctx, Some(at), &super::Agreed::Unasked).await;
 
         let refused = undone.err().map(|problem| problem.code);
         let absent = Some(crate::error::codes::life::NO_DATA_LOCATION);

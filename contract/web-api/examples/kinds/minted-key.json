@@ -3,6 +3,7 @@
   "data": {
     "address": "https://192.168.1.20:8471",
     "caution": null,
+    "logs": "It reads every line the services write to their logs, with the secrets lemonfiber keeps withheld. A log can still hold names, titles and addresses.",
     "name": "home",
     "pin": "c4c8d978178c10e291af6f97a4f9759fc1c2923f4416ec3f3aa28b1652235b9d",
     "purpose": "home-assistant",

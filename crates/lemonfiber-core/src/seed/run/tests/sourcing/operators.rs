@@ -562,7 +562,7 @@ async fn a_config_set_the_aggregator_did_not_take_is_reported_not_updated_with_w
 
         assert!(
             matches!(reached.as_slice(), [one] if matches!(&one.reach,
-                crate::credential::Reach::Failed { detail } if detail.contains(said))),
+                crate::credential::Reach::Failed { detail } if detail.why().contains(said))),
             "{said}: {reached:?}"
         );
         assert!(handed_yours(&http).is_empty());
@@ -583,8 +583,8 @@ async fn a_config_set_names_the_grant_a_third_party_search_waits_for() {
 
     assert!(
         matches!(reached.as_slice(), [one] if matches!(&one.reach,
-            crate::credential::Reach::Failed { detail } if detail.contains("third-party")
-                && detail.contains(&format!("lemonfiber credentials grant {SEARCHING} INDEXER_APIKEY")))),
+            crate::credential::Reach::Failed { detail } if detail.why().contains("third-party")
+                && detail.why().contains(&format!("lemonfiber credentials grant {SEARCHING} INDEXER_APIKEY")))),
         "{reached:?}"
     );
     assert!(!http.asked_for("t=caps"));
@@ -643,7 +643,7 @@ async fn an_aggregator_only_asked_what_it_would_take_is_not_reported_updated() {
 
     assert!(
         matches!(reached.as_slice(), [one] if matches!(&one.reach,
-            crate::credential::Reach::Failed { detail } if detail.contains("did not say"))),
+            crate::credential::Reach::Failed { detail } if detail.why().contains("did not say"))),
         "{reached:?}"
     );
     assert!(handed_yours(&http).iter().all(|one| one.dry_run));
@@ -663,7 +663,7 @@ async fn a_config_set_hands_an_unmanaged_indexer_search_nothing_and_says_it_was_
     assert!(
         matches!(reached.as_slice(), [one] if one.consumer.contains("the indexer aggregator")
             && matches!(&one.reach, crate::credential::Reach::Failed { detail }
-                if detail == crate::unmanaged::UNWRITTEN)),
+                if detail.why() == crate::unmanaged::UNWRITTEN)),
         "{reached:?}"
     );
     assert!(handed_yours(&http).is_empty());

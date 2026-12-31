@@ -125,7 +125,7 @@ pub struct Given {
     pub given: bool,
     /// Why its services did not restart, where they did not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unrestarted: Option<String>,
+    pub unrestarted: Option<crate::error::Reason>,
 }
 
 /// What revoking one grant came to, or would come to.
@@ -146,5 +146,5 @@ pub struct Revoked {
     pub rotate: String,
     /// Why its services did not restart, where they did not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unrestarted: Option<String>,
+    pub unrestarted: Option<crate::error::Reason>,
 }

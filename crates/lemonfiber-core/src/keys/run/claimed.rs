@@ -55,6 +55,7 @@ pub(super) async fn mint(
         lapses,
         name: record.name,
         scope: record.scope.written(),
+        logs: record.scope.logs(),
         purpose,
     })
 }
@@ -81,6 +82,7 @@ pub(super) async fn collect(
     Ok(Minted {
         name: record.name,
         scope: record.scope.written(),
+        logs: record.scope.logs(),
         purpose: record.purpose,
         secret,
         address: reached.address,

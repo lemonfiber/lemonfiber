@@ -12,15 +12,18 @@
 
 mod allowance;
 pub(crate) mod as_owner;
+mod claims;
 mod defaults;
 mod grouping;
 mod handing_over;
 mod holding;
 mod kept;
+mod locks;
 mod naming;
 mod notices;
 mod standing;
 
+pub(crate) use claims::entry as way_in;
 pub(crate) use holding::once_linked;
 
 use std::collections::BTreeMap;
@@ -66,8 +69,38 @@ pub(crate) async fn household(
             ..report
         }),
         Some(Whom::Named(member)) => everybody(ctx, Some(member)).await,
+        Some(Whom::Themselves(member)) => {
+            let mut report = everybody(ctx, Some(member)).await?;
+            for member in &mut report.members {
+                member.entry = crate::model::MemberEntry::default();
+            }
+            Ok(report)
+        }
         Some(Whom::Defaults) => defaults::as_the_defaults(ctx).await,
     }
+}
+
+/// How each of `accounts` is got in to and which of them are locked, on `offers`.
+///
+/// What is said about that names other people's accounts, so it is `noted` only for whoever
+/// reads the `whole` household.
+async fn got_in_to(
+    ctx: &Ctx,
+    server: &dyn crate::ports::service::Household,
+    judging: (
+        Vec<crate::ports::service::Member>,
+        Result<crate::invitation::Offers, Box<Problem>>,
+    ),
+    whole: bool,
+    noted: &mut Vec<String>,
+) -> claims::Gathered {
+    let mut said = Vec::new();
+    let mut gathered = claims::gathered(ctx, server, judging, &mut said).await;
+    locks::gathered(ctx, &gathered.accounts, &mut gathered.entries, &mut said).await;
+    if whole {
+        noted.append(&mut said);
+    }
+    gathered
 }
 
 /// Where people make their account, where the media server chosen signs them in itself and
@@ -105,7 +138,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
         )));
     };
 
-    let offers = crate::app::record::beside(ctx, crate::invitation::RECORD);
+    let offers = crate::invitation::on_record(ctx);
     let Ok(accounts) = server.household().await else {
         return Ok(unavailable(Obstacle::new(
             SERVER_SILENT,
@@ -118,18 +151,12 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
     let mut noted = Vec::new();
     let (libraries, certificates) = named_by_the_server(server.as_ref(), &mut findings).await;
 
-    // What is said about invitations names other people's accounts, so it is said only
-    // to whoever reads the whole household.
-    let mut about_invitations = Vec::new();
-    let seen = crate::invitation::Seen {
-        household: &accounts,
-        offers: &offers,
-    };
-    let mut invitations =
-        standing::invitations(ctx, server.as_ref(), &seen, &mut about_invitations).await;
-    if member.is_none() {
-        noted.append(&mut about_invitations);
-    }
+    let whole = member.is_none();
+    let claims::Gathered {
+        accounts,
+        mut invitations,
+        entries,
+    } = got_in_to(ctx, server.as_ref(), (accounts, offers), whole, &mut noted).await;
 
     // A request service that will not answer costs the requests, not the household.
     // Who is here is the media server's fact, and reporting nobody because a second
@@ -208,6 +235,7 @@ async fn everybody(ctx: &Ctx, member: Option<&str>) -> Result<HouseholdReport, B
             no_room,
             hosted: crate::app::hosting::keeping(ctx, Hostable::Expiring).await,
             invitations: &invitations,
+            entries: &entries,
         },
         member,
     );
@@ -400,7 +428,7 @@ fn assemble(
             name: account.name,
             requests: theirs.requests,
             to_hand_over: Vec::new(),
-            entry: crate::model::MemberEntry::default(),
+            entry: naming.entries.get(&account.id).cloned().unwrap_or_default(),
         };
         // Composed from the finished member rather than from the parts, so the message
         // and the line above it cannot report different figures for one person.

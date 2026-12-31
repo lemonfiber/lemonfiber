@@ -172,8 +172,8 @@ codes! {
         status: 401,
         since: "0.18.0",
         meaning: "This invitation can no longer be claimed, and nothing was set. The same is said \
-            whether it was claimed already, ran out, was declined or was never one, so a guess \
-            learns nothing about which.",
+            whether it ran out, was declined, was replaced by a newer one or was never one, so a \
+            guess learns nothing about which.",
         remedy: "Ask whoever invited you for a new invitation.",
         household: {
             said: "This invitation can't be used any more.",
@@ -273,6 +273,67 @@ codes! {
             said: "That came from somewhere other than this house's own page, so nothing was \
                 confirmed.",
             remedy: "Open the house's page from the address you always use.",
+        },
+    }
+    /// Raised when a claim carries the secret of an invitation somebody used before.
+    CLAIMED_ALREADY = "ADMIT-21" {
+        severity: Error,
+        status: 401,
+        since: "0.20.0",
+        meaning: "A password was chosen with this invitation before, and that password opens the \
+            account. Only the invitation's own secret earns this answer.",
+        remedy: "Sign in with the password that was chosen, or have whoever looks after the \
+            machine run lemonfiber reissue <name> if somebody else chose it.",
+        household: {
+            said: "This invitation was used already.",
+            remedy: "If that was you, sign in with the password you chose. If it wasn't you, \
+                tell whoever sent it.",
+        },
+    }
+    /// Raised when somebody signs in with a one-time code.
+    CHOOSE_FIRST = "ADMIT-22" {
+        severity: Error,
+        status: 403,
+        since: "0.20.0",
+        meaning: "The password was a one-time code, which opens the media server once and never \
+            lemonfiber. No session was begun, and the account needs a password of its person's \
+            own first.",
+        remedy: "Open the personal link from the invitation and choose a password there.",
+        household: {
+            said: "This code doesn't work here.",
+            remedy: "Open the link in your invitation and choose a password. Then sign in here \
+                with that.",
+        },
+    }
+    /// Raised when the service that sets an invited person's password did not answer.
+    CLAIM_UNANSWERED = "ADMIT-23" {
+        severity: Warning,
+        status: 503,
+        since: "0.20.0",
+        meaning: "The service that sets an invited person's password, or the media server behind \
+            it, did not answer. The message says whether nothing changed or whether that is not \
+            known.",
+        remedy: "Try again in a few minutes. Where the invitation then reads as used, sign in with \
+            the password that was chosen.",
+        household: {
+            said: "Your house could not finish setting your password just now.",
+            remedy: "Try again in a moment. If your invitation then reads as used, sign in with \
+                the password you chose.",
+        },
+    }
+    /// Raised when somebody signs in to an account whose reset was not finished.
+    RESET_UNFINISHED = "ADMIT-24" {
+        severity: Error,
+        status: 403,
+        since: "0.20.0",
+        meaning: "Somebody began to give the account a new way in, and that was not finished. The \
+            password may still open the media server. It opens no session at lemonfiber, and none \
+            was begun.",
+        remedy: "Have whoever looks after the machine run lemonfiber reissue <name>, which finishes \
+            it and gives a link to send.",
+        household: {
+            said: "You can't sign in here until your new link is ready.",
+            remedy: "Ask whoever invited you to send you a new link, then choose a password with it.",
         },
     }
 }

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{changed, kept, opened, reduces, stopped, Opening};
+use super::{changed, dropped, kept, opened, stopped, Opening};
 use crate::config::{Protocols, DATA_ROOT_KEY, TORRENT_KEY, USENET_KEY};
 
 /// The settings an opening names, so a claim about what was opened is a claim
@@ -189,7 +189,7 @@ fn a_location_nobody_has_chosen_is_said_without_a_path_rather_than_guessed_at() 
 #[test]
 fn adding_one_keeps_nothing_because_it_takes_nothing_away() {
     assert!(kept(Protocols::none(), Protocols::both(), None).is_empty());
-    assert!(!reduces(Protocols::none(), Protocols::both()));
+    assert!(dropped(Protocols::none(), Protocols::both()).is_empty());
 }
 
 /// A stack of two profiles: one that runs whatever the operator configured,

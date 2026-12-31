@@ -8,7 +8,7 @@
       "const": "invited"
     },
     {
-      "description": "Offered, and the offer ran out before anybody claimed it. The stack takes it back\nwithin a minute: an account nobody was seen in is removed and still listed as\nthis until the next invitation, and a reset is switched off and kept.",
+      "description": "Offered, and the offer ran out before anybody claimed it. The stack takes it back\nwithin a minute. An account lemonfiber made that nobody was in is removed, where the\nmedia server tells that nobody chose a password, and still listed as this until the\nnext invitation. Any other is switched off and kept.",
       "type": "string",
       "const": "expired"
     },

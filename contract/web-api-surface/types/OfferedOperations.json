@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "operations": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "unshown": {
+      "type": [
+        "object{string}"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

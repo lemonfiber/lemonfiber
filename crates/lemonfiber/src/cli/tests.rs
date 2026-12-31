@@ -1,4 +1,4 @@
-use super::{Cli, Mending, RawPass, RawUnrated, Request};
+use super::{Cli, Mending, RawInvite, RawPass, RawUnrated, Request};
 use clap::{CommandFactory, Parser};
 
 /// What `doctor` was asked to do about what it finds, for one command line.
@@ -71,9 +71,9 @@ fn repairing_and_reversing_at_once_is_refused() {
 /// is what a person typing this gets, including the lines the parser turns away.
 fn inviting(args: &[&str]) -> Option<(String, Vec<String>, Option<u32>)> {
     match Cli::try_parse_from(args).ok()?.command? {
-        Request::Invite { name, allowance } => {
-            Some((name, allowance.libraries, allowance.age_limit))
-        }
+        Request::Invite(RawInvite {
+            name, allowance, ..
+        }) => Some((name, allowance.libraries, allowance.age_limit)),
         _ => None,
     }
 }
@@ -186,7 +186,9 @@ fn saying_nothing_about_unrated_content_carries_nothing() {
 /// named no word answers with the name and no word.
 fn unrating(args: &[&str]) -> Option<(String, Option<RawUnrated>)> {
     match Cli::try_parse_from(args).ok()?.command? {
-        Request::Invite { name, allowance } => Some((name, allowance.unrated)),
+        Request::Invite(RawInvite {
+            name, allowance, ..
+        }) => Some((name, allowance.unrated)),
         _ => None,
     }
 }

@@ -3,6 +3,7 @@
 //! The outcome leads every line, because that is the question being answered: not whether
 //! lemonfiber ran something, but whether the fault is gone.
 
+use lemonfiber_core::app::putting_back::EVERYTHING;
 use lemonfiber_core::journal::Action;
 use lemonfiber_core::repair::run::{Report, Reversal};
 use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS, IRREVERSIBLE};
@@ -84,6 +85,26 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
             lines.put(format!("  {} — {}", undo.target, restoring(&undo.action)));
         }
     }
+    if !report.deletes.is_empty() {
+        lines.put(if report.rehearsed {
+            "Would delete files, and asks a yes of its own for it:"
+        } else {
+            "The files that went with it:"
+        });
+        for one in &report.deletes {
+            lines.put(format!(
+                "  {}.",
+                if report.rehearsed {
+                    one.said()
+                } else {
+                    one.outcome()
+                }
+            ));
+        }
+        if report.rehearsed {
+            lines.put(format!("  {EVERYTHING}"));
+        }
+    }
     // Said even when everything went back would be noise; said when anything did not is
     // the whole point of the report. An operator who asked for five things and got three
     // finds out here rather than by going and looking.
@@ -103,7 +124,7 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
     if !report.noted.is_empty() {
         lines.put("Worth knowing:");
         for note in &report.noted {
-            lines.put(format!("  {}", note.because));
+            lines.put(format!("  {}", note.because.to_the_operator()));
         }
     }
     if report.rehearsed {
@@ -196,7 +217,10 @@ fn restoring(action: &Action) -> String {
         ),
         Action::Unask {
             unit, reference, ..
-        } => format!("the {} {reference} removed from the curator", unit.noun()),
+        } => format!(
+            "the {} {reference} removed from the curator, which is asked to delete every file held for it",
+            unit.noun()
+        ),
         Action::Run {
             service,
             running: true,

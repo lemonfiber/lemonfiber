@@ -22,6 +22,8 @@ use crate::test_support::guards::{with_decline, with_gate};
 use crate::test_support::media;
 use crate::test_support::requests::{intake, REQUESTS};
 
+mod there_before;
+
 pub(super) const HERE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
 pub(super) const LAN: &str = "http://192.168.1.20:8096";
 pub(super) const ID: &str = "4815162342";
@@ -757,42 +759,4 @@ async fn the_code_is_in_the_reading_until_it_ends() {
         code(told(&ctx, &Owning::Read).await),
         Ok((ConnectionStanding::Lapsed, None, None))
     );
-}
-
-/// The operator opens no session on the account of somebody who was there before, and records
-/// nothing as them; that person, signed in, does.
-#[tokio::test(start_paused = true)]
-async fn the_operator_uses_no_account_that_was_there_before() {
-    use crate::app::{dispatch, Command, Viewing};
-
-    let http = serving(who(ID, true), &[]);
-    let ctx = machine("as-them", &http, &crate::test_support::egress::ran());
-    let service = super::Candidate::here(&ctx).map(|one| one.server.id().to_owned());
-    crate::test_support::connected_as(&ctx, &service.unwrap_or_default());
-    http.from_now(
-        media::identity("household"),
-        vec![answered(&[media::member("9", "carol", true)])],
-    );
-    http.from_now(
-        media::serve("signed_in"),
-        vec![answered(&Some("a-token".to_owned()))],
-    );
-    let grant = || {
-        Command::Viewing(Viewing::Grant {
-            member: "carol".to_owned(),
-            device: "a-phone-of-carols".to_owned(),
-        })
-    };
-
-    for ctx in [ctx.clone(), ctx.clone().rehearsing()] {
-        assert_eq!(
-            dispatch(grant(), &ctx).await.err().map(|why| why.code),
-            Some(crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR)
-        );
-    }
-    assert!(!http.asked_for(media::serve("signed_in")));
-
-    let carol = ctx.spoken_by(Some("9".to_owned()));
-    assert!(dispatch(grant(), &carol).await.is_ok());
-    assert!(http.asked_for(media::serve("signed_in")));
 }

@@ -160,7 +160,7 @@ fn a_rotation_that_was_stopped_is_not_read_as_one_that_was_rehearsed() {
     let stopped = Rotation::stopped(
         "Media server administrator password",
         Settled::Refused {
-            detail: "the server refused the password lemonfiber holds".to_owned(),
+            detail: "the server refused the password lemonfiber holds".into(),
         },
     );
 

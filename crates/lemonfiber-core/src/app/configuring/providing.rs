@@ -134,9 +134,14 @@ fn scrubbed(failure: Failure, login: &ProviderLogin) -> Failure {
             service,
             detail: said(detail),
         },
-        Failure::Unsupported { service, detail } => Failure::Unsupported {
+        Failure::Unsupported {
+            service,
+            detail,
+            behind,
+        } => Failure::Unsupported {
             service,
             detail: said(detail),
+            behind,
         },
         unworded => unworded,
     }
@@ -241,7 +246,7 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
             Reached::Unanswered => {
                 reached.push(Propagation::failed(
                     &consumer,
-                    &format!(
+                    format!(
                         "{} could not be asked over {}; run lemonfiber seed once it answers",
                         one.name,
                         usenet::CAPABILITY
@@ -250,7 +255,7 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
                 continue;
             }
             Reached::Withheld(withheld) => {
-                reached.push(Propagation::failed(&consumer, &withheld.reason(&one.name)));
+                reached.push(Propagation::failed(&consumer, withheld.reason(&one.name)));
                 continue;
             }
         };
@@ -260,7 +265,7 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
         }
         reached.push(unset(&one.name, &set).map_or_else(
             || Propagation::updated(&consumer),
-            |detail| Propagation::failed(&consumer, &detail),
+            |detail| Propagation::failed(&consumer, detail),
         ));
     }
     reached.extend(

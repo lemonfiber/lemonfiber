@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "logs": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "name": {
       "type": [
         "string"

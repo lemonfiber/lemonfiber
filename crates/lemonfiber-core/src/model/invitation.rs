@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::ports::service::TakenOut;
+
 /// What was found where the invitation was going.
 ///
 /// Offering somebody an account twice is a thing operators do — they forget, or the
@@ -130,16 +132,6 @@ pub struct Invitation {
     /// with — those resolve only on this machine or inside the stack, and an
     /// invitation carrying one sends somebody an address that cannot open.
     pub address: String,
-    /// Where they can decline it instead, where the stack runs the decline service.
-    ///
-    /// A page on the household's own network that refuses this invitation and nothing
-    /// else, and switches the account made for it off. Its token is in this address
-    /// alone: offering the same person again mints a new one, and the old address stops
-    /// declining anything. Absent on a rehearsal, for somebody already in the household,
-    /// and where the stack runs no decline service.
-    /// The page behind `link` declines it too, and takes the place of this.
-    #[schemars(transform = lemonfiber_error::withheld::secret)]
-    pub decline: Option<String>,
     /// The link the companion app opens this invitation at, `lemonfiber://join` with the
     /// address, certificate fingerprint and identifier pairing names, the name to sign in
     /// as, when it lapses in seconds since the Unix epoch, and a claim token where there is
@@ -159,8 +151,9 @@ pub struct Invitation {
     ///
     /// Counted from when it was *offered*, which for an account whose password was
     /// taken off is the moment of the reset rather than when the account was made.
-    /// What happens at the end depends on the account: one nobody has been in is
-    /// removed, and one somebody has is switched off and kept.
+    /// What happens at the end depends on the account: one lemonfiber made that nobody has
+    /// been in is removed, where the media server tells that nobody chose a password, and any
+    /// other is switched off and kept.
     pub hours: i64,
     /// Invitations nobody claimed in time, removed on the way past.
     ///
@@ -168,10 +161,11 @@ pub struct Invitation {
     /// week and hears nothing would otherwise have no way to learn the account is
     /// gone. On a rehearsal these are the ones that *would* be removed.
     pub withdrawn: Vec<String>,
-    /// Accounts somebody had been in, reset and not claimed again in time, switched off
-    /// on the way past rather than removed.
+    /// Accounts somebody had been in, or that were there before they were offered, not
+    /// claimed in time and switched off on the way past rather than removed.
     ///
-    /// Kept because removing one takes what they watched with it. Switched off because
+    /// Kept because removing one takes what they watched with it, and because one lemonfiber
+    /// did not make is not its to remove. Switched off because
     /// an account with no password that anybody may still claim is the thing a window
     /// exists to close. Offering it again, or reissuing it, switches it back on. On a
     /// rehearsal these are the ones that *would* be switched off.
@@ -268,6 +262,11 @@ pub struct HouseholdRemoval {
     pub revoked: Revoked,
     /// What removing them does to their watch history, in the stack's words.
     pub watch_history: String,
+    /// The host outside the stack that holds their account, where one does. What removing them
+    /// does to it is said among the findings.
+    pub own_account: Option<String>,
+    /// What removing them does to their account where it is held.
+    pub taken_out: TakenOut,
     /// What could not be done, and anything else worth the operator's attention.
     pub findings: Vec<String>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
@@ -275,4 +274,12 @@ pub struct HouseholdRemoval {
     /// Said in a field of its own so that a rehearsal is never told from the real run by
     /// its wording alone.
     pub rehearsed: bool,
+}
+
+impl HouseholdRemoval {
+    /// The command that goes ahead with it, to be copied into a shell.
+    #[must_use]
+    pub fn going_ahead(&self) -> String {
+        crate::commands::remove_on(&self.name, &self.offer)
+    }
 }

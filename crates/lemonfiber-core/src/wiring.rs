@@ -35,6 +35,7 @@ mod carrying;
 mod choosing;
 mod chosen;
 mod curating;
+mod declining;
 mod entrusting;
 mod fillers;
 mod handing;

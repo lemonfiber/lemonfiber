@@ -40,6 +40,7 @@ fn a_service(
         rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
         accounts: None,
+        accounts_at: None,
         native: Some(kind.name().to_owned()),
         replaces: None,
         via: None,

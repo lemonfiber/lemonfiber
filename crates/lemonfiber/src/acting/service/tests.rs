@@ -102,7 +102,9 @@ fn after(mut stage: Stage, presses: &[Press]) -> Stage {
 /// no question.
 fn carried(stage: &Stage) -> Option<Command> {
     match *stage {
-        Stage::Confirming { ref taken, .. } => Some(taken.command.clone()),
+        Stage::Confirming { ref taken, .. } | Stage::Interrupting { ref taken, .. } => {
+            Some(taken.command.clone())
+        }
         _ => None,
     }
 }
@@ -111,7 +113,9 @@ fn carried(stage: &Stage) -> Option<Command> {
 /// holds no question.
 fn about(stage: &Stage) -> Option<String> {
     match *stage {
-        Stage::Confirming { ref taken, .. } => Some(taken.name()),
+        Stage::Confirming { ref taken, .. } | Stage::Interrupting { ref taken, .. } => {
+            Some(taken.name())
+        }
         Stage::Agreeing { ref given, .. } => Some(given.said().to_owned()),
         _ => None,
     }

@@ -128,6 +128,7 @@ fn a_warning_is_answered_off_the_run_that_raised_it() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: None,
         }))
     );
@@ -148,6 +149,7 @@ fn a_warning_is_answered_off_the_run_that_raised_it() {
         Wanted::Carry(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: Some("vpn.unprotected".to_owned()),
         }))
     );
@@ -170,7 +172,10 @@ fn putting_the_last_repair_back_is_asked_for_as_an_errand() {
 
     assert_eq!(
         acting.pressed(&Press::Typed('y')),
-        Wanted::Carry(Command::Undo { run: None })
+        Wanted::Carry(Command::Undo {
+            run: None,
+            agreed: lemonfiber_core::app::putting_back::Agreed::Unasked
+        })
     );
 }
 

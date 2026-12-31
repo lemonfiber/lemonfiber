@@ -90,7 +90,7 @@ fn opened(root: &Path) -> Result<Option<std::fs::ReadDir>, Fault> {
 fn walked(top: std::fs::ReadDir, sender: &Sender<Occupant>) {
     let mut pending = Vec::new();
     let mut entries: Box<dyn Iterator<Item = std::io::Result<std::fs::DirEntry>>> = Box::new(top);
-    while sort_into(entries, &mut pending, sender) {
+    while !sender.is_closed() && sort_into(entries, &mut pending, sender) {
         let Some(directory) = pending.pop() else {
             return;
         };

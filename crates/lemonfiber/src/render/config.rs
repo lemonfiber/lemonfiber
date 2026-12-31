@@ -133,7 +133,12 @@ fn verdict(review: &Review, rehearsed: bool) -> Vec<String> {
         Stance::Unchanged => vec!["already set to that — nothing saved".to_owned()],
         Stance::Blocked => {
             let mut said = vec!["not saved — nothing was changed".to_owned()];
-            said.extend(review.refusal.clone());
+            said.extend(
+                review
+                    .refusal
+                    .as_ref()
+                    .map(lemonfiber_core::error::Reason::to_the_operator),
+            );
             said
         }
     }

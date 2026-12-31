@@ -3,6 +3,7 @@
   "data": {
     "lapses": 1893456600,
     "link": "lemonfiber://key?address=https%3A%2F%2F192.168.1.20%3A8471&fingerprint=c4c8d978178c10e291af6f97a4f9759fc1c2923f4416ec3f3aa28b1652235b9d&stack=6162636465666768696a6b6c6d6e6f70&expires=1893456600&claim=lfc_6162636465666768696a6b6c6d6e6f706162636465666768696a6b6c6d6e6f70",
+    "logs": "It reads every line the services write to their logs, with the secrets lemonfiber keeps withheld. A log can still hold names, titles and addresses.",
     "name": "mcp",
     "purpose": "mcp",
     "scope": "read"
