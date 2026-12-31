@@ -127,6 +127,18 @@ impl Handing {
         Ok(())
     }
 
+    /// Each container that may write, or that the engine stopped answering.
+    fn still_writing(&self) -> std::result::Result<Vec<Writing>, Failure> {
+        let left = *self.left.lock().unwrap_or_else(PoisonError::into_inner);
+        if left == Some(0) {
+            return Err(Failure::Unreachable {
+                reason: "it stopped answering".to_owned(),
+            });
+        }
+        let writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(writing.clone())
+    }
+
     /// Everything at and beneath `from`, called `name` in `archive`, a file already in it by the
     /// name `firsts` has it under.
     fn packed(
@@ -281,14 +293,7 @@ impl Trees for Handing {
     }
 
     async fn writing(&self) -> std::result::Result<Vec<Writing>, Failure> {
-        let left = *self.left.lock().unwrap_or_else(PoisonError::into_inner);
-        if left == Some(0) {
-            return Err(Failure::Unreachable {
-                reason: "it stopped answering".to_owned(),
-            });
-        }
-        let writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(writing.clone())
+        self.still_writing()
     }
 
     async fn swept(&self, _project: &str) -> std::result::Result<(), Failure> {

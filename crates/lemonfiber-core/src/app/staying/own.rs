@@ -32,6 +32,10 @@ const SILENT: &str = "the service that holds the accounts did not say which pass
 /// What is said of a server that could not be asked over its contract.
 pub(crate) const UNANSWERED: &str = "the service that holds the accounts did not answer";
 
+/// What is said where no one service here is settled on as what holds the accounts.
+const UNSETTLED: &str = "the service that holds the accounts did not answer: no one service \
+                         installed here is settled on as that";
+
 /// What is said of a server that answered `failure` in place of what it was asked.
 fn unanswered(failure: &Failure) -> String {
     format!("{UNANSWERED}: {}", withheld_text(&failure.to_string()))
@@ -53,7 +57,7 @@ pub(crate) async fn household(
     manifest: &Manifest,
 ) -> Result<(Arc<dyn source::Fills>, Vec<Member>), String> {
     let Some(server) = identity(ctx, manifest).await else {
-        let hosted = hosted(ctx, manifest).ok_or_else(|| UNANSWERED.to_owned())?;
+        let hosted = hosted(ctx, manifest).ok_or_else(|| UNSETTLED.to_owned())?;
         return Err(unreached(ctx, &hosted).await);
     };
     let all = server.household().await.map_err(|why| unanswered(&why))?;

@@ -9,6 +9,7 @@ use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
 use crate::archive::Fault;
 use crate::backup::SCHEMA;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
+use crate::error::codes::restore::STILL_RUNNING;
 
 /// A copy that could not be written on this machine is no fault of the archive's.
 #[tokio::test]
@@ -20,6 +21,27 @@ async fn a_copy_this_machine_cannot_write_is_not_called_a_corrupt_backup() {
 
     let code = refused.map(|problem| problem.code);
     assert_eq!(code, Some(CONFIG_NOT_WRITTEN));
+}
+
+/// A service's files that were not unpacked since something may write where they go are no fault of
+/// Docker's: what to stop is said.
+#[test]
+fn files_that_were_not_unpacked_over_a_running_service_name_what_to_stop() {
+    let why = crate::held::Refused::Written {
+        at: "/srv/config/sonarr".into(),
+        by: "lemonfiber-sonarr-1".to_owned(),
+    };
+
+    let refused = super::super::refusals::unreturned("sonarr", &why);
+
+    assert_eq!(refused.code, STILL_RUNNING);
+    assert!(
+        refused
+            .detail
+            .as_deref()
+            .is_some_and(|said| said.contains("lemonfiber-sonarr-1")),
+        "{refused:?}"
+    );
 }
 
 /// Whether anything was replaced or not, what refused the restore is what is answered.

@@ -4,7 +4,7 @@ use lemonfiber_contract::adapter::{UPSTREAM_FILE, UPSTREAM_PASSWORD};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::watching::Watching;
 
-use super::{own_secured, Secured, Unsecured};
+use super::{household, own_secured, Secured, Unsecured};
 use crate::app::targets::hosted;
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -185,4 +185,15 @@ async fn what_stops_it_is_said_and_the_adapter_holds_the_password_again() {
         assert!(!why.contains(HELD), "{name}: {why}");
         assert_eq!(came.left.as_deref(), Some(HELD), "{name}");
     }
+}
+
+#[tokio::test]
+async fn a_machine_with_nothing_that_holds_the_accounts_says_so() {
+    let ctx = a_context().build();
+    let manifest = ctx.stack.manifest();
+    let manifest = manifest.unwrap_or_else(|_| unreachable!("the stack reads"));
+
+    let why = household(&ctx, &manifest).await.err().unwrap_or_default();
+
+    assert!(why.contains("no one service installed here"), "{why}");
 }

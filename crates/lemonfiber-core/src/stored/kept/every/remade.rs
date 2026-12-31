@@ -52,6 +52,15 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::restoring,
     },
     Entry {
+        accessor: "switching",
+        what: "the record of the files a restore is moving inside a mount point",
+        why: "Which entries it moves, by name, so the next command moves them back or on where it \
+              was cut off. It goes when the restore ends. Removing it before then leaves files \
+              of the backup and files of today beside each other in that directory.",
+        secret: false,
+        at: Paths::switching,
+    },
+    Entry {
         accessor: "awaited",
         what: "what the last restores put back that has not been healthy since",
         why:

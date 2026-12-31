@@ -356,15 +356,14 @@ fn forgotten(
 /// What an act on `plugin` is refused with where `failure` left a key of `services` standing.
 fn may_still_work(plugin: &str, services: &[&str], failure: &Failure) -> Problem {
     let services: Vec<String> = services.iter().map(|one| crate::text::plain(one)).collect();
-    Problem {
-        meaning: format!(
-            "The key lemonfiber made for {} could not be taken away and may still open what it \
-             opened. {} stays on this machine.",
-            services.join(", "),
-            crate::text::plain(plugin)
-        ),
-        ..failure.problem()
-    }
+    let mut problem = failure.problem();
+    problem.meaning = format!(
+        "The key lemonfiber made for {} could not be taken away and may still open what it \
+         opened. {} stays on this machine.",
+        services.join(", "),
+        crate::text::plain(plugin)
+    );
+    problem
 }
 
 #[cfg(test)]
