@@ -1,0 +1,88 @@
+name: probe-routes
+on:
+  push:
+    branches: [probe/routes]
+concurrency:
+  group: probe-routes-2
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  taken_out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Each cure taken out in turn
+        run: |
+          cat > "$RUNNER_TEMP/taken_out.py" <<'TAKEN'
+          """taken_out.py: takes each cure out in turn and requires that a test named for it is red without it."""
+          import re
+          import subprocess
+          import sys
+
+          CORE = "crates/lemonfiber-core/src/"
+          CLI = "crates/lemonfiber/src/"
+          CASES = [
+              ('a changed file is a failure', 'lemonfiber-core', CORE + 'seed/run/fronting.rs',
+               'Err(Failure::Disallowed { detail, .. }) => return Err(detail),', 'Err(Failure::Disallowed { detail, .. }) if detail.is_empty() => return Err(detail),',
+               ['a_changed_file_is_left_alone_and_said_and_fails_nothing']),
+              ('an act that closes is done', 'lemonfiber-core', CORE + 'seed/run/following.rs',
+               'let kept = did == Addresses::Brought || changed.left == fronting::Left::Wanted;', 'let kept = did == Addresses::Brought || did == Addresses::Closed;',
+               ['an_act_that_closes_an_address_the_changed_file_may_serve_is_not_done', 'an_act_that_closes_an_address_nothing_is_on_record_of_says_it_cannot_tell', 'a_change_of_the_domain_names_the_addresses_the_changed_file_may_serve_still']),
+              ('nothing is on record', 'lemonfiber-core', CORE + 'seed/run/fronting.rs',
+               'if serves && !ctx.dry_run {', 'if serves && ctx.dry_run {',
+               ['an_act_that_closes_an_address_the_changed_file_may_serve_is_not_done']),
+              ('a start names nothing', 'lemonfiber-core', CORE + 'seed/run/following.rs',
+               'let changed = fronting::found_changed(ctx).await.filter(|one| one.open)?;', 'let changed = fronting::found_changed(ctx).await.filter(|one| !one.open)?;',
+               ['an_act_that_closes_an_address_the_changed_file_may_serve_is_not_done']),
+              ('the doctor warns of none', 'lemonfiber-core', CORE + 'doctor/rerouting.rs',
+               '        if changed.open {', '        if changed.open && changed.said.is_empty() {',
+               ['an_address_that_may_be_open_warns_and_a_changed_file_alone_is_not_known']),
+              ('any removal closes one', 'lemonfiber-core', CORE + 'seed/run/following.rs',
+               '(std::slice::from_ref(going), "").is_empty() {', '(std::slice::from_ref(going), "").len() > 9 {',
+               ['only_the_removal_of_a_plugin_that_had_an_address_is_not_done']),
+          ]
+
+
+          def ran(crate, names):
+              target = ["--bin", "lemonfiber"] if crate == "lemonfiber" else ["--lib"]
+              command = ["cargo", "test", "--locked", "-p", crate, *target, "--", *names]
+              done = subprocess.run(command, capture_output=True, text=True)
+              said = done.stdout + done.stderr
+              red = set(re.findall(r"^test (\S+) \.\.\. FAILED", said, re.M))
+              green = set(re.findall(r"^test (\S+) \.\.\. ok", said, re.M))
+              if not red and not green:
+                  print(said[-4000:])
+              return red, green
+
+
+          wrong = 0
+          CRATES = sys.argv[1:] or ["lemonfiber-core"]
+          CASES = [case for case in CASES if case[1] in CRATES]
+          for crate in CRATES:
+              names = sorted({name for case in CASES if case[1] == crate for name in case[5]})
+              red, green = ran(crate, names)
+              held = all(any(name in one for one in green) for name in names) and not red
+              print(f"== {crate} as it is: {len(green)} green, {len(red)} red: {sorted(red)} {'ok' if held else 'WRONG'}", flush=True)
+              wrong += not held
+          for title, crate, path, whole, without, names in CASES:
+              text = open(path).read()
+              if text.count(whole) != 1:
+                  print(f"== {title}: found {text.count(whole)} times WRONG", flush=True)
+                  wrong += 1
+                  continue
+              open(path, "w").write(text.replace(whole, without))
+              red, green = ran(crate, names)
+              open(path, "w").write(text)
+              seen = all(any(name in one for one in red) for name in names)
+              print(f"== {title}: red without it: {sorted(red)} {'ok' if seen else 'WRONG'}", flush=True)
+              wrong += not seen
+          sys.exit(wrong != 0)
+          TAKEN
+          python3 -I "$RUNNER_TEMP/taken_out.py" lemonfiber-core
