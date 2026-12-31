@@ -142,7 +142,12 @@ async fn the_path_it_is_known_under_is_recorded_asked_about_and_taken_back() {
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .and_then(|journal| journal.changes().last().map(|change| change.at));
     assert!(run.is_some());
-    let undone = Box::pin(crate::app::putting_back::undo(&ctx, run)).await;
+    let undone = Box::pin(crate::app::putting_back::undo(
+        &ctx,
+        run,
+        &crate::app::putting_back::Agreed::Unasked,
+    ))
+    .await;
     assert!(undone.is_ok());
     assert_eq!(media_folder_there(&ctx), None);
 }
