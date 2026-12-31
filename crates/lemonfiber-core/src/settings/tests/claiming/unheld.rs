@@ -13,7 +13,12 @@ use crate::stack::compose::Action;
 
 /// The answering plugin, its service needing nothing of the operator to start.
 pub(super) fn needing_nothing() -> String {
-    let plugin = PLUGIN
+    without_its_key(PLUGIN)
+}
+
+/// `plugin`, no service of it needing the key.
+pub(super) fn without_its_key(plugin: &str) -> String {
+    let plugin = plugin
         .replace("[service.env]\nPRIVATE_KEY = { secret = \"private-key\" }\n", "")
         .replace(
             "[[secret]]\nid            = \"private-key\"\nof            = \"answering\"\nwhy           = \"Opens what it answers\"\nrecorded_with = \"minted\"\n",
@@ -238,7 +243,7 @@ async fn a_part_still_taking_up_its_claim_on_a_start_of_it_is_stopped_again_uncl
 
     assert!(left_the_part_unclaimed(&started), "{started:?}");
     assert!(
-        format!("{started:?}").contains("was still taking up its claim after"),
+        format!("{started:?}").contains("was still taking up its claim when"),
         "{started:?}"
     );
     assert_eq!(asked_at(&http, CLAIM), 1);

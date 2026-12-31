@@ -90,3 +90,30 @@ async fn a_part_whose_own_wait_runs_out_is_asked_nothing_and_stopped_again() {
         "{stopped:?}"
     );
 }
+
+/// Everything a start waits for ends within the one bound it is held to: a part whose own wait
+/// runs out leaves the rest no wait of its own after it.
+#[tokio::test(start_paused = true)]
+async fn a_start_whose_services_never_come_up_ends_within_the_one_bound_it_names() {
+    let plugin = super::unheld::without_its_key(&with_a_slow_neighbour());
+    let http = answering(&["ours"], &["ours"]);
+    let engine = Reporting::holding(&["answering", "slow"], Lifecycle::Running, Health::Starting)
+        .alongside(crate::test_support::contracted_engine(&[super::ADAPTER]));
+    let mut machine = claiming_over("one-bound", http, &plugin, engine);
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    let began = tokio::time::Instant::now();
+
+    let started = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &crate::stack::compose::Action::Start(vec!["answering".to_owned(), "slow".to_owned()]),
+    )
+    .await;
+
+    assert_eq!(began.elapsed(), machine.ctx.patience);
+    let said = format!("{:?}", started.err());
+    assert!(
+        said.contains("slow") && said.contains("answering"),
+        "{said}"
+    );
+}

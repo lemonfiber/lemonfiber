@@ -63,7 +63,7 @@ async fn installed_claim(
         service: placed.service.clone(),
         detail,
     };
-    match held(reaching.part).await {
+    match held(ctx, reaching.part).await {
         Ok(Owner::Open) => {}
         other => return (Installing::Answered(other), false),
     }

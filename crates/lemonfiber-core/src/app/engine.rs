@@ -483,6 +483,7 @@ async fn worked(
         }
     }
     if let Some(before) = restarting {
+        let ctx = &*ctx.bounded(ctx.patience);
         if output.succeeded() {
             super::project::behind::rejoined(ctx, &addressed).await;
         }

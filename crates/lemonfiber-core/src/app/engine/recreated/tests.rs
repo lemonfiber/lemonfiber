@@ -97,8 +97,9 @@ async fn brought(ctx: &Ctx, started: &[&str]) -> Vec<Unran> {
     let started: Vec<String> = started.iter().map(|one| (*one).to_owned()).collect();
     match ctx.stack.checked_manifest(ctx.today()) {
         Ok(manifest) => {
-            let (patience, halted) = (crate::patience::RESTART, std::collections::BTreeSet::new());
-            came_up_within(ctx, &manifest, &before, &started, patience, &halted).await
+            let ctx = ctx.bounded(crate::patience::RESTART.longest());
+            let halted = std::collections::BTreeSet::new();
+            came_up_within(&ctx, &manifest, &before, &started, &halted).await
         }
         Err(failure) => vec![Unran {
             service: "the stack".to_owned(),
@@ -243,4 +244,58 @@ async fn a_container_running_paused_or_restarting_is_live_and_no_other_is() {
 
         assert_eq!(containers.live(media::ADAPTER), live, "{lifecycle:?}");
     }
+}
+
+/// Services that do not come up are waited on side by side, so five of them take no longer than
+/// one, and each is named with why; one that is up holds nobody up and is asked at once.
+#[tokio::test(start_paused = true)]
+async fn five_services_that_do_not_come_up_end_within_one_bound() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let five = ["bazarr", "nzbhydra2", "prowlarr", "radarr", "sonarr"];
+    let down = Reporting::holding(&five, Lifecycle::Running, Health::Unhealthy);
+    let mut ctx = machine(
+        "started-five-down",
+        http.clone(),
+        media::running().alongside(down),
+    );
+    ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    let began = tokio::time::Instant::now();
+
+    let unran = brought(&ctx, &[&five[..], &[media::ADAPTER]].concat()).await;
+
+    assert_eq!(named(&unran), five);
+    assert!(
+        unran.iter().all(|one| one
+            .because
+            .starts_with("it did not become healthy within 120 seconds")),
+        "{unran:?}"
+    );
+    assert_eq!(began.elapsed(), crate::patience::RESTART.longest());
+    assert_eq!(readied(&http), 1);
+}
+
+/// A part that does not come up is waited on once: the adapter in front of it, which runs, is
+/// not asked for as long again, and is named with why.
+#[tokio::test(start_paused = true)]
+async fn an_adapter_whose_upstream_did_not_come_up_is_named_and_not_waited_on() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "false"))]);
+    let part = Reporting::holding(&["jellyfin"], Lifecycle::Exited, Health::None);
+    let mut ctx = machine(
+        "started-part-down",
+        http.clone(),
+        media::running().alongside(part),
+    );
+    ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    let began = tokio::time::Instant::now();
+
+    let unran = brought(&ctx, &["jellyfin", media::ADAPTER]).await;
+
+    assert_eq!(named(&unran), ["jellyfin", media::ADAPTER]);
+    assert!(
+        unran.last().is_some_and(|one| one.because
+            == "it was not asked whether its upstream answers, since jellyfin did not come up"),
+        "{unran:?}"
+    );
+    assert_eq!(began.elapsed(), crate::patience::RESTART.longest());
+    assert_eq!(readied(&http), 0);
 }

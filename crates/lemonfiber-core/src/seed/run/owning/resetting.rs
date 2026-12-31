@@ -56,10 +56,11 @@ pub(in crate::seed::run) async fn put_back(
             left: &left,
         };
         let reaching = Reaching {
+            ctx,
             part: &asked,
             restarts: &restarted,
         };
-        let state = match super::held(&asked).await {
+        let state = match super::held(ctx, &asked).await {
             Ok(Owner::Ours) => {
                 record_ours(records, (id, installed_at), at);
                 continue;

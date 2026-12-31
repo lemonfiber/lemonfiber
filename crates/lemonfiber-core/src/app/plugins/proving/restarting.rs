@@ -64,7 +64,7 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
             }
             Err(why) => return Err(refused(why.to_string())),
         }
-        crate::seed::run::answering(self.adapter).await;
+        crate::seed::run::answering(self.ctx, self.adapter).await;
         Ok(())
     }
 }

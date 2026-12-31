@@ -273,7 +273,7 @@ impl Unrestarted {
 
 /// `services` brought up again on the project a change wrote, and each of them the engine
 /// created again, with each of `started` just before, waited on until it is healthy and
-/// answers.
+/// answers, all of them together no longer than a restart may take.
 ///
 /// # Errors
 ///
@@ -307,11 +307,21 @@ async fn brought(
         return (Ok(()), FirstStart::default());
     }
     let before = crate::app::engine::Containers::read(ctx).await;
-    if !kept.is_empty() {
+    let again = !kept.is_empty();
+    if again {
         if let Err(why) = ran(ctx, kept).await {
             let first = claimed(ctx, &before, services, claiming).await.0;
             return (Err(Unrestarted::Refused(why)), first);
         }
+    }
+    let restart = crate::patience::RESTART.longest();
+    let bounded = ctx.bounded(if claiming {
+        restart.max(ctx.patience)
+    } else {
+        restart
+    });
+    let ctx: &Ctx = &bounded;
+    if again {
         crate::app::project::behind::rejoined(ctx, services).await;
     }
     let (first, halted) = claimed(ctx, &before, services, claiming).await;
@@ -322,10 +332,7 @@ async fn brought(
             return (Err(Unrestarted::Refused(why)), first);
         }
     };
-    let patience = crate::patience::RESTART;
-    let unran =
-        crate::app::engine::came_up_within(ctx, &manifest, &before, started, patience, &halted)
-            .await;
+    let unran = crate::app::engine::came_up_within(ctx, &manifest, &before, started, &halted).await;
     if unran.is_empty() {
         (Ok(()), first)
     } else {

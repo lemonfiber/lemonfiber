@@ -52,7 +52,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         owing.unasked = Some("this machine has no stack directory to ask them in".to_owned());
         return owing;
     };
-    let deadline = ctx.seams.clock.now() + ctx.patience;
+    let deadline = ctx.deadline();
     let unmanaged = crate::seed::run::unmanaged_here(ctx);
     let (mut kept, mut marked) = (false, false);
     for one in register.installed().to_vec() {

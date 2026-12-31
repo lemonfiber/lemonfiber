@@ -27,7 +27,7 @@ pub(crate) use refusing::{carried, refusal, refused};
 /// where its container runs, is paused or is restarting now and the start reached it: the
 /// start `addressed` it, `before` held no container of it, or, where `before` could not
 /// say or held it paused or restarting, its adapter does not answer that its part is held.
-/// Each part, with the adapter in front of it, is waited on within install's patience
+/// Each part, with the adapter in front of it, is waited on within the bound of the start
 /// until it answers its health and the adapter says its upstream answers, and claimed as
 /// soon as it does, whatever else is still starting; one whose wait runs out is stopped
 /// again at once, but one the baseline records as lemonfiber's, whose adapter is asked
@@ -52,6 +52,8 @@ pub(crate) async fn halting(
     before: &Containers,
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
+    let bounded = ctx.bounded(ctx.patience);
+    let ctx: &Ctx = &bounded;
     let (first, halted) = judged(ctx, before, addressed).await;
     let held = withheld::held(ctx);
     (withheld::first_start(held.as_deref(), first), halted)

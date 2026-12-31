@@ -419,6 +419,7 @@ async fn claiming(
     healthy::upstream_answering(ctx, adapter, deadline).await;
     let part = claim::Adapter(adapter.clone());
     let reaching = crate::seed::run::owning::Reaching {
+        ctx,
         part: &part,
         restarts,
     };

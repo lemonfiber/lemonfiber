@@ -152,7 +152,7 @@ impl Restarting {
         if let Some(rehearsal) = sibling {
             restart(ctx, rehearsal).await?;
         }
-        answering(&self.adapter).await;
+        answering(ctx, &self.adapter).await;
         Ok(left)
     }
 }
@@ -174,10 +174,18 @@ pub(super) fn would(yours: Option<String>, ours: &str, upstream: &str) -> State 
     }
 }
 
-/// `adapter` waited on, within a restart's patience, until it says its upstream answers.
-pub(crate) async fn answering(adapter: &Contracted) {
-    let _ = crate::patience::RESTART
-        .until(|| adapter.ready(), |ready| matches!(ready, Ok(true)))
+/// `adapter` waited on, within a restart's patience and the bound `ctx` is held to, until it
+/// says its upstream answers.
+pub(crate) async fn answering(ctx: &Ctx, adapter: &Contracted) {
+    let answers = |ready: &Result<bool, _>| matches!(ready, Ok(true));
+    let unasked = Some(Ok(false));
+    let _ = ctx
+        .until(
+            crate::patience::RESTART,
+            unasked,
+            || adapter.ready(),
+            answers,
+        )
         .await;
 }
 

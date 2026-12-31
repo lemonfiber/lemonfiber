@@ -2,6 +2,7 @@
 //! or somebody else does not then hold is stopped again where what claims it stops one so.
 
 use super::Reaching;
+use crate::app::Ctx;
 use crate::ports::service::{Claim, Failure, Owner, Ownership};
 
 /// Whether `owner` says nothing yet of who holds a part: it is settling, or its upstream
@@ -15,14 +16,22 @@ fn unsettled(owner: &Result<Owner, Failure>) -> bool {
 
 /// Who holds `part` once it has settled: `first`, or where that says it is settling or
 /// its upstream did not answer, who holds it after asking again within a restart's
-/// patience, through the moments its upstream does not answer while it starts again.
-async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<Owner, Failure> {
-    if !unsettled(&first) {
-        return first;
-    }
-    crate::patience::RESTART
-        .until(|| part.owner(), |owner| !unsettled(owner))
-        .await
+/// patience and the bound `ctx` is held to, through the moments its upstream does not answer
+/// while it starts again.
+async fn settled(
+    ctx: &Ctx,
+    part: &dyn Ownership,
+    first: Result<Owner, Failure>,
+) -> Result<Owner, Failure> {
+    let asked = |owner: &Result<Owner, Failure>| !unsettled(owner);
+    ctx.until(
+        crate::patience::RESTART,
+        Some(first),
+        || part.owner(),
+        asked,
+    )
+    .await
+    .unwrap_or(Ok(Owner::Settling))
 }
 
 /// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
@@ -61,21 +70,21 @@ async fn claimed_reading(reaching: Reaching<'_>) -> (bool, Result<Owner, Failure
     }
     match reaching.part.claim().await {
         Ok(Claim::Held(owner)) => {
-            let owner = settled(reaching.part, Ok(owner)).await;
+            let owner = settled(reaching.ctx, reaching.part, Ok(owner)).await;
             (true, closed(reaching, owner).await, false)
         }
         Ok(Claim::Restarting(_)) => {
             let owner = match reaching.restarts.restarted().await {
-                Ok(()) => held(reaching.part).await,
+                Ok(()) => held(reaching.ctx, reaching.part).await,
                 Err(unrestarted) => Err(unrestarted),
             };
             (true, closed(reaching, owner).await, false)
         }
         Err(Failure::Unavailable { .. }) => {
-            let owner = settled(reaching.part, Ok(Owner::Settling)).await;
+            let owner = settled(reaching.ctx, reaching.part, Ok(Owner::Settling)).await;
             (false, closed(reaching, owner).await, false)
         }
-        Err(refused) => match held(reaching.part).await {
+        Err(refused) => match held(reaching.ctx, reaching.part).await {
             Ok(owner @ (Owner::Ours | Owner::Theirs)) => (false, Ok(owner), false),
             seen => {
                 let open = matches!(seen, Ok(Owner::Open));
@@ -105,7 +114,7 @@ pub(super) async fn closed(
 /// again with each service started with it, the stop said, and each service it left
 /// running added to `left`; `kept`, how it stands, otherwise.
 pub(super) async fn closed_unclaimed(
-    (ctx, left): (&crate::app::Ctx, &super::restarts::Left),
+    (ctx, left): (&Ctx, &super::restarts::Left),
     (part, stops): (&str, bool),
     why: String,
     kept: crate::seed::State,
@@ -131,6 +140,6 @@ pub(super) fn unheld(owner: &Result<Owner, Failure>) -> Option<String> {
 /// # Errors
 ///
 /// Returns [`Failure`] where it could not be asked.
-pub(crate) async fn held(part: &dyn Ownership) -> Result<Owner, Failure> {
-    settled(part, part.owner().await).await
+pub(crate) async fn held(ctx: &Ctx, part: &dyn Ownership) -> Result<Owner, Failure> {
+    settled(ctx, part, part.owner().await).await
 }

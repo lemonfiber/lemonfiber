@@ -22,7 +22,7 @@ use crate::stack::compose::Action;
 /// How often the engine is asked whether anything has changed.
 const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// Wait until every service has settled, or until patience runs out.
+/// Wait until every service has settled, or until the bound `ctx` is held to ends.
 ///
 /// Polls rather than subscribes to engine events, because the question is about
 /// the whole set rather than about any one container, and re-reading nineteen
@@ -47,8 +47,7 @@ async fn settle(
     profiles: &[String],
     (addressed, held, halted): (&[String], &[Waiting], &BTreeSet<String>),
 ) -> Result<Vec<Service>, Box<Problem>> {
-    let began = ctx.seams.clock.now();
-    let deadline = began + ctx.patience;
+    let deadline = ctx.deadline();
     // How much of the wait has already been spoken for, which is what keeps the
     // narration on its own interval rather than on the poll's.
     let mut spoken = 0;
@@ -108,8 +107,9 @@ async fn settle(
 
         // Read from the same clock the deadline is, so what a line says about how
         // far into the budget it is agrees with when the budget actually runs out.
-        let waited = now.duration_since(began).unwrap_or_default();
-        if let Some(line) = waiting::due(&waiting, waited, ctx.patience, &mut spoken) {
+        let left = deadline.duration_since(now).unwrap_or_default();
+        let waited = ctx.whole().saturating_sub(left);
+        if let Some(line) = waiting::due(&waiting, waited, ctx.whole(), &mut spoken) {
             ctx.narrator.say(&line).await;
         }
 
@@ -294,13 +294,16 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
 /// waited for is what the start `addressed`, and whatever else has a container, and then
 /// each service whose container is another than `before` held, until it answers. Each
 /// service held back or owed a proof is first-started before that, each part claimed as
-/// soon as it is ready, and none it stopped again is waited on.
+/// soon as it is ready, and none it stopped again is waited on. All of it together takes no
+/// longer than the patience a start has.
 pub(crate) async fn settled_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
     (action, addressed, before): (&Action, &[String], &Containers),
 ) -> Result<(), Box<Problem>> {
+    let bounded = ctx.bounded(ctx.patience);
+    let ctx: &Ctx = &bounded;
     crate::app::project::behind::rejoined(ctx, addressed).await;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let (first, halted) = super::first::halting(ctx, before, addressed).await;

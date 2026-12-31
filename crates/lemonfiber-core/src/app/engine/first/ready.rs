@@ -10,7 +10,7 @@ use crate::app::Ctx;
 use crate::model::FirstStart;
 
 /// What first starting `started` came to. Each part, with the adapter in front of it and
-/// either of them that is one of `started`, is waited on within install's patience, and
+/// either of them that is one of `started`, is waited on within the bound of the start, and
 /// its claim asked as soon as its own wait ends, each of `revoked` taken as not
 /// lemonfiber's; a wait that runs out stops the part again with why, but one the baseline
 /// records as lemonfiber's, whose adapter is asked who holds it: claimed as any other
@@ -28,14 +28,11 @@ pub(super) async fn claimed_as_ready(
     if started.is_empty() {
         return (first, BTreeSet::new());
     }
-    let patience = crate::patience::Patience::within(ctx.patience);
     let (none, kept) = (&super::Containers::default(), &BTreeSet::new());
     let mut waits: FuturesUnordered<_> = units(ctx, manifest, started)
         .into_iter()
         .map(|unit| async move {
-            let unran =
-                crate::app::engine::came_up_within(ctx, manifest, none, &unit, patience, kept)
-                    .await;
+            let unran = crate::app::engine::came_up_within(ctx, manifest, none, &unit, kept).await;
             (unit, unran)
         })
         .collect();

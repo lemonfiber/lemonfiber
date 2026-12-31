@@ -33,6 +33,7 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 mod acting;
 mod afresh;
 mod asker;
+mod bounded;
 pub use afresh::STARTS_WITHIN;
 pub(crate) use afresh::{unanswered, Wakes};
 pub use asker::Asker;
@@ -123,6 +124,8 @@ pub struct Ctx {
     /// A knob rather than a constant because it is a policy: an operator on a
     /// slow disk needs longer than the default, and a test needs none at all.
     pub patience: Duration,
+    /// What everything the act this run carries out waits for is held to, where it waits.
+    pub(crate) bound: Option<bounded::Bound>,
     /// Which stack is being operated.
     pub stack: Source,
     /// What the operator chose.
@@ -245,6 +248,7 @@ impl Ctx {
             // Nobody to ask, until a surface with a person at a keyboard says so.
             asking: Arc::new(Nobody),
             patience: PATIENCE,
+            bound: None,
             stack,
             settings,
             around: None,

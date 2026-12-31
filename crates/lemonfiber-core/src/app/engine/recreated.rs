@@ -8,9 +8,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use futures_util::future::join_all;
+
 use super::super::Ctx;
 use super::launching::Footing;
 use crate::model::Unran;
+use crate::patience::Patience;
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
 use crate::seed::run::Followed;
@@ -175,30 +178,27 @@ const fn alive(lifecycle: Lifecycle) -> bool {
     )
 }
 
-/// Wait, within a restart's patience each, for every service whose container is another
-/// than `before` held to answer, asked through the adapter in front of it or the one it is;
-/// a service asked over no contract, or one of `halted`, is not waited on.
+/// Wait for every service whose container is another than `before` held to answer, asked
+/// through the adapter in front of it or the one it is, as [`came_up_within`] does.
 pub(crate) async fn answered(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     before: &Containers,
     halted: &BTreeSet<String>,
 ) {
-    let patience = crate::patience::RESTART;
-    let _ = came_up_within(ctx, manifest, before, &[], patience, halted).await;
+    let _ = came_up_within(ctx, manifest, before, &[], halted).await;
 }
 
-/// Each of `started`, and each service whose container is another than `before` held,
-/// but those that run on a schedule and exit and those of `halted`, waited on within
-/// `patience` until the engine reads it healthy, or running where it declares no probe,
-/// and then until the adapter in front of it, or the one it is, says its upstream
+/// Each of `started`, and each service whose container is another than `before` held, but those
+/// that run on a schedule and exit and those of `halted`, waited on side by side within the
+/// bound `ctx` is held to: until the engine reads it healthy, or running where it declares no
+/// probe, and then until the adapter in front of it, or the one it is, says its upstream
 /// answers; each that did not, with why.
 pub(crate) async fn came_up_within(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     before: &Containers,
     started: &[String],
-    patience: crate::patience::Patience,
     halted: &BTreeSet<String>,
 ) -> Vec<Unran> {
     let mut brought = before.recreated(&Containers::read(ctx).await);
@@ -213,47 +213,75 @@ pub(crate) async fn came_up_within(
     if brought.is_empty() {
         return Vec::new();
     }
-    let mut unran = Vec::new();
-    for service in &brought {
-        let settled = |read: &Option<Container>| healthy(read.as_ref());
-        if !settled(&container(ctx, service).await) {
-            let read = patience.until(|| container(ctx, service), settled).await;
-            if !settled(&read) {
-                unran.push(Unran {
-                    service: service.clone(),
-                    because: format!(
-                        "it did not become healthy within {} seconds{}",
-                        patience.longest().as_secs(),
-                        super::settling::standing(ctx, service).await
-                    ),
-                });
-            }
-        }
-    }
-    let unhealthy: BTreeSet<String> = unran.iter().map(|one| one.service.clone()).collect();
     let fillers = every_filler(ctx, manifest);
-    let live = Containers::listed(ctx).await.ok();
-    let running = |speaker: &str| {
-        brought.contains(speaker) || live.as_ref().is_none_or(|now| now.live(speaker))
-    };
-    let speakers: BTreeSet<&str> = fillers
-        .services()
-        .filter(|filler| brought.contains(&filler.id) && !unhealthy.contains(&filler.id))
-        .map(|filler| fillers.fronting(filler).unwrap_or(filler).id.as_str())
-        .filter(|speaker| !unhealthy.contains(*speaker) && running(speaker))
-        .collect();
-    for speaker in fillers
-        .services()
-        .filter(|filler| speakers.contains(filler.id.as_str()) && filler.contract.is_some())
-    {
-        if let Some(because) = unanswered(ctx, speaker, patience).await {
-            unran.push(Unran {
-                service: speaker.id.clone(),
-                because,
-            });
-        }
+    let mut behind: BTreeMap<&str, (Option<&Filler>, Vec<&str>)> = BTreeMap::new();
+    for service in &brought {
+        let filler = fillers.services().find(|one| one.id == *service);
+        let speaker = filler.map(|one| fillers.fronting(one).unwrap_or(one));
+        let at = speaker.map_or(service.as_str(), |one| one.id.as_str());
+        let (_, services) = behind.entry(at).or_insert((speaker, Vec::new()));
+        services.push(service.as_str());
     }
+    let waits = behind
+        .into_values()
+        .map(|(speaker, services)| came_up(ctx, speaker, services));
+    let (unhealthy, silent): (Vec<_>, Vec<_>) = join_all(waits).await.into_iter().unzip();
+    let mut unran: Vec<Unran> = unhealthy.into_iter().flatten().collect();
+    unran.sort_by(|one, other| one.service.cmp(&other.service));
+    unran.extend(silent.into_iter().flatten());
     unran
+}
+
+/// Each of `services`, which `speaker` speaks for, that is not healthy in time, with why, and
+/// why `speaker` does not say its upstream answers, where it does not. One that runs and whose
+/// upstream did not come up is not asked, and said so.
+async fn came_up(
+    ctx: &Ctx,
+    speaker: Option<&Filler>,
+    services: Vec<&str>,
+) -> (Vec<Unran>, Option<Unran>) {
+    let listing = || async { ctx.seams.engine.list(&ctx.settings.project).await.ok() };
+    let settled = |held: &Option<Vec<Container>>| unhealthy(&services, held.as_deref()).is_empty();
+    let patience = Patience::within(ctx.left());
+    let held = (ctx.until(patience, None, listing, settled).await).flatten();
+    let down = unhealthy(&services, held.as_deref());
+    let mut unran = Vec::new();
+    for service in &down {
+        unran.push(Unran {
+            service: (*service).to_owned(),
+            because: format!(
+                "it did not become healthy within {} seconds{}",
+                ctx.whole().as_secs(),
+                super::settling::standing(ctx, service).await
+            ),
+        });
+    }
+    let runs = |speaker: &str| {
+        services.contains(&speaker)
+            || (held.as_ref()).is_none_or(|held| {
+                held.iter()
+                    .any(|one| one.service == speaker && !one.one_off && alive(one.lifecycle))
+            })
+    };
+    let speaker = speaker
+        .filter(|one| one.contract.is_some() && down.len() < services.len())
+        .filter(|one| !down.contains(&one.id.as_str()) && runs(&one.id));
+    let Some(speaker) = speaker else {
+        return (unran, None);
+    };
+    let because = if down.is_empty() {
+        unanswered(ctx, speaker).await
+    } else {
+        Some(format!(
+            "it was not asked whether its upstream answers, since {} did not come up",
+            down.join(", ")
+        ))
+    };
+    let silent = because.map(|because| Unran {
+        service: speaker.id.clone(),
+        because,
+    });
+    (unran, silent)
 }
 
 /// Who fills each ask among every service of the stack and of what is installed, those
@@ -272,39 +300,29 @@ pub(crate) fn every_filler(
     )
 }
 
-/// Why `speaker` did not say its upstream answers within `patience`, or nothing
-/// where it did.
-async fn unanswered(
-    ctx: &Ctx,
-    speaker: &Filler,
-    patience: crate::patience::Patience,
-) -> Option<String> {
+/// Each of `services` that is not healthy among `held`, every one of them where the engine did
+/// not say what it holds.
+fn unhealthy<'s>(services: &[&'s str], held: Option<&[Container]>) -> Vec<&'s str> {
+    let of = |service: &str| held?.iter().find(|one| one.service == service);
+    let services = services.iter().copied();
+    services.filter(|service| !healthy(of(service))).collect()
+}
+
+/// Why `speaker` did not say its upstream answers in time, or nothing where it did.
+async fn unanswered(ctx: &Ctx, speaker: &Filler) -> Option<String> {
     let adapter = match crate::plugin::reaching::filling(ctx, speaker).await {
         Ok(adapter) => adapter,
         Err(why) => return Some(format!("it could not be asked whether it answers: {why}")),
     };
     let ready = |answer: &Result<bool, Failure>| matches!(answer, Ok(true));
-    if ready(&adapter.ready().await) {
-        return None;
-    }
-    let answer = patience.until(|| adapter.ready(), ready).await;
-    (!ready(&answer)).then(|| {
+    let patience = Patience::within(ctx.left());
+    let answer = ctx.until(patience, None, || adapter.ready(), ready).await;
+    (!answer.is_some_and(|answer| ready(&answer))).then(|| {
         format!(
             "it did not say its upstream answers within {} seconds",
-            patience.longest().as_secs()
+            ctx.whole().as_secs()
         )
     })
-}
-
-/// `service`'s container as the engine reads it now, where it holds one.
-async fn container(ctx: &Ctx, service: &str) -> Option<Container> {
-    ctx.seams
-        .engine
-        .list(&ctx.settings.project)
-        .await
-        .ok()?
-        .into_iter()
-        .find(|container| container.service == service)
 }
 
 /// Whether `container` is running and healthy, or running and declaring no probe.

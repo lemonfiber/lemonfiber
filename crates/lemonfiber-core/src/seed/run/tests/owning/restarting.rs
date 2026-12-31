@@ -36,7 +36,9 @@ fn restarting(after: Owner, refuses: bool) -> Restarting {
 
 /// What claiming `part` comes to.
 async fn claiming(part: &Restarting) -> Result<Owner, Failure> {
+    let ctx = crate::test_support::a_context().build();
     claimed(Reaching {
+        ctx: &ctx,
         part: &part.part,
         restarts: part,
     })

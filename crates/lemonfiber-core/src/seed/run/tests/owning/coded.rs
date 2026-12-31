@@ -459,6 +459,7 @@ async fn as_installed(
         return Err("no service".to_owned());
     };
     let reaching = super::super::super::owning::Reaching {
+        ctx,
         part,
         restarts: &super::NeverRestarted,
     };

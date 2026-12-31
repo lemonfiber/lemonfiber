@@ -37,6 +37,8 @@ pub(crate) trait Restarts: Sync {
 /// it takes a claim only once it restarts.
 #[derive(Clone, Copy)]
 pub(crate) struct Reaching<'a> {
+    /// The run it is claimed in, whose bound every wait for it keeps to.
+    pub(crate) ctx: &'a crate::app::Ctx,
     /// The part, asked over `owner.claim`.
     pub(crate) part: &'a dyn Ownership,
     /// What starts its upstream again.

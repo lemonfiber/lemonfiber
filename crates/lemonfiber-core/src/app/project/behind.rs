@@ -188,9 +188,9 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
     }
 }
 
-/// Each of `hosts` that does not get ready within the patience a start has.
+/// Each of `hosts` that does not get ready within the bound `ctx` is held to.
 async fn unready(ctx: &Ctx, hosts: BTreeSet<&str>) -> BTreeSet<String> {
-    let deadline = ctx.seams.clock.now() + ctx.patience;
+    let deadline = ctx.deadline();
     loop {
         let containers = ctx
             .seams

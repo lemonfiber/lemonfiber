@@ -317,5 +317,8 @@ async fn ours(ctx: &Ctx, speaker: &Placed) -> bool {
         return false;
     };
     let part = claim::Adapter(adapter);
-    matches!(crate::seed::run::owning::held(&part).await, Ok(Owner::Ours))
+    matches!(
+        crate::seed::run::owning::held(ctx, &part).await,
+        Ok(Owner::Ours)
+    )
 }

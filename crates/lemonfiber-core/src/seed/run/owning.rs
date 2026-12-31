@@ -228,6 +228,7 @@ async fn one(
                 left,
             };
             let reaching = Reaching {
+                ctx,
                 part: asked,
                 restarts: &restarted,
             };
@@ -453,8 +454,7 @@ pub(crate) fn unclaimed(
             "{name} was claimed and answers that anybody may still take it"
         )),
         Owner::Settling => Some(format!(
-            "{name} was still taking up its claim after {} seconds",
-            crate::patience::RESTART.longest().as_secs()
+            "{name} was still taking up its claim when the time to wait for it was over"
         )),
         Owner::Theirs => Some(refusal(name, secrets, accounts)),
     }
