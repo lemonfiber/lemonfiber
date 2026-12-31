@@ -68,7 +68,6 @@ pub struct Alert {
     pub meaning: String,
     /// What to do about it, most likely first. An alert that says what happened
     /// and not what to do is a notification, which is a different and worse thing.
-    #[serde(deserialize_with = "crate::condition::fault::kept")]
     pub remedies: Vec<Remedy>,
     /// Every check this alert speaks for, the first being [`Self::check`]. More
     /// than one where the same event was grouped across several services.
