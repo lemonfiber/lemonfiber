@@ -29,7 +29,7 @@ async fn by_flags_proving(
         usenet_host: Some("news.lemonfiber.invalid".to_owned()),
         usenet_port: Some(563),
         usenet_user: Some("arm".to_owned()),
-        usenet_pass: Some("arm-password".to_owned()),
+        usenet_pass: Some(lemonfiber_fixtures::passwords::a_password()),
         usenet_tls: Some(true),
         ..crate::cli::RawSetup::default()
     };
@@ -48,7 +48,7 @@ async fn setup_by_flags_with_a_login_its_provider_refused_ends_with_the_refusal(
 
     assert!(
         matches!(&concluded, Err(crate::setting_up::Unwalked::Failed(problem)) if problem.code == GIVEN_REJECTED),
-        "{concluded:?}"
+        "it ends with the refusal"
     );
     assert!(!paths.env_file().exists());
 }
@@ -57,7 +57,7 @@ async fn setup_by_flags_with_a_login_its_provider_refused_ends_with_the_refusal(
 async fn setup_by_flags_with_a_login_its_provider_accepted_and_limits_is_applied() {
     let (_dir, paths, concluded) = by_flags_proving("walk-by-flags-limited", limited()).await;
 
-    assert!(concluded.is_ok(), "{concluded:?}");
+    assert!(concluded.is_ok(), "it is applied");
     assert!(paths.env_file().exists());
 }
 

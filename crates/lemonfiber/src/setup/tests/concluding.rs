@@ -59,7 +59,7 @@ fn a_run_that_asked_nothing_still_says_how_it_ended() {
     assert!(said.contains("\"outcome\":\"already-set-up\""), "{said}");
     assert!(
         !said.contains("password") && !said.contains("key"),
-        "and nothing that could be a credential: {said}"
+        "and nothing that could be a credential"
     );
 }
 

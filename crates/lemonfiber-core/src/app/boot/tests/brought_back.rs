@@ -4,8 +4,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::ports::filesystem::Presence;
+use crate::ports::hosting::{Held, Manager, Standing};
+use lemonfiber_fixtures::hosting::Hosting;
 use lemonfiber_fixtures::mounted::{Drive, Mounts};
 use lemonfiber_fixtures::support::Recording;
+
+/// What each service here holds of the data location: a folder beneath it.
+const BENEATH: (&str, &str) = ("/data/media", "/media");
 
 /// A machine asked to bring the library back, running `services` over a data drive that
 /// answers with `looks` in turn and then the last for good, and what its `docker` was told.
@@ -15,8 +20,8 @@ fn machine(
     looks: Vec<Presence>,
     answer: Output,
 ) -> (Ctx, Arc<Recording>) {
-    let engine = Reporting::holding(services, Lifecycle::Running, Health::Healthy)
-        .mounting(&[("/data", "/data")]);
+    let engine =
+        Reporting::holding(services, Lifecycle::Running, Health::Healthy).mounting(&[BENEATH]);
     let mut ctx = ctx_at(name, plugged_in(1_000), Arc::new(engine));
     ctx.settings.data_root = Some("/data".into());
     let runner = Arc::new(Recording::answering(Ok(answer)));
@@ -135,7 +140,9 @@ async fn a_drive_away_with_no_engine_to_ask_stops_nothing() {
         filed.as_ref().is_some_and(|one| {
             one.summary.contains("The data drive is missing")
                 && one.remedies.first().and_then(|one| one.detail.as_deref())
-                    == Some("lemonfiber down, then lemonfiber up library")
+                    == Some("lemonfiber down")
+                && one.remedies.get(1).and_then(|one| one.detail.as_deref())
+                    == Some("lemonfiber up library")
         }),
         "{filed:?}"
     );
@@ -318,8 +325,7 @@ async fn containers_are_made_anew_only_over_a_drive_that_is_there() {
     ] {
         let (mut ctx, runner) = machine(name, &[], vec![found], spoke(""));
         ctx.seams.engine = Arc::new(
-            Reporting::holding(&["jellyfin"], Lifecycle::Exited, Health::None)
-                .mounting(&[("/data", "/data")]),
+            Reporting::holding(&["jellyfin"], Lifecycle::Exited, Health::None).mounting(&[BENEATH]),
         );
         if rehearsed {
             ctx = ctx.rehearsing();
@@ -330,28 +336,145 @@ async fn containers_are_made_anew_only_over_a_drive_that_is_there() {
     }
 }
 
-/// Somebody who starts what the guard stopped is told that the guard itself does not run, once,
-/// and only where they have it.
-#[tokio::test(start_paused = true)]
-async fn a_start_after_the_guard_stopped_the_stack_names_what_starts_the_guard() {
-    use crate::ports::hosting::{Manager, Standing};
-    use lemonfiber_fixtures::hosting::Hosting;
+/// A machine whose guard stands as `standing` in its service manager, and what was said.
+fn hosting_a_guard(
+    name: &str,
+    manager: &Arc<Hosting>,
+    standing: Option<Held>,
+) -> (Ctx, Arc<Heard>) {
+    let (mut ctx, _) = machine(name, &[], vec![Presence::On(9)], spoke(""));
+    ctx.settings.program = Some("/usr/local/bin/lemonfiber".into());
+    ctx.settings.hosted = Some("/records".into());
+    if let Some(held) = standing {
+        manager.hold("watch", held);
+    }
+    listening(ctx.with_hosting(manager.clone()))
+}
 
-    for has_it in [true, false] {
-        let (ctx, _) = machine("boot-unguarded", &[], vec![Presence::On(9)], spoke(""));
-        let manager = Hosting::with(Manager::Systemd);
-        if has_it {
-            manager.hold("watch", Hosting::installed("watch", Standing::Stopped));
-        }
-        let (ctx, heard) = listening(ctx.with_hosting(manager));
-        super::super::guard_stops(&ctx).await;
+/// The guard ends by itself, and its manager then says it does not run.
+async fn ends_by_itself(ctx: &Ctx, manager: &Hosting) {
+    super::super::guard_stops(ctx).await;
+    super::super::guard_ended(ctx).await;
+    manager.hold("watch", Hosting::installed("watch", Standing::Stopped));
+}
+
+/// An installed guard that ended by itself is started again by the next start somebody asks for,
+/// which says so, and by that one alone; not by the start at boot, nor on a rehearsal.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_ended_by_itself_is_started_again_by_the_next_start_asked_for() {
+    for kind in [Manager::Systemd, Manager::Launchd, Manager::TaskScheduler] {
+        let manager = Hosting::with(kind);
+        let running = Hosting::installed("watch", Standing::Running);
+        let (ctx, heard) = hosting_a_guard("boot-guard-again", &manager, Some(running));
+        ends_by_itself(&ctx, &manager).await;
+
+        let _ = super::super::left_stopped(&ctx.clone().by_itself()).await;
+        assert!(super::super::left_stopped(&ctx.clone().rehearsing())
+            .await
+            .is_ok());
+        assert!(manager.placed().is_empty(), "nobody asked for a start yet");
+
         for _ in 0..2 {
             assert!(super::super::left_stopped(&ctx).await.is_ok());
         }
+
+        let placed = manager.placed();
+        assert!(
+            matches!(placed.as_slice(), [one] if one.name == "watch"),
+            "{placed:?}"
+        );
         let said = heard.said();
-        assert_eq!(said.len(), usize::from(has_it), "{said:?}");
-        assert!(said
-            .iter()
-            .all(|line| line.contains("lemonfiber hosting install watch")));
+        assert!(
+            matches!(said.as_slice(), [one] if one.ends_with("and was started again")),
+            "{said:?}"
+        );
     }
+}
+
+/// One the operator stopped or took off, one installed anew since, one another installation put
+/// there, and one that was never installed stay as they are, and nothing is said.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_did_not_end_by_itself_stays_as_it_was_left() {
+    let stopped = || Hosting::installed("watch", Standing::Stopped);
+    let running = || Hosting::installed("watch", Standing::Running);
+    let theirs = Held {
+        output: Some("/elsewhere/watch.log".into()),
+        ..stopped()
+    };
+
+    let manager = Hosting::with(Manager::Systemd);
+    let (ctx, heard) = hosting_a_guard("boot-guard-stopped", &manager, Some(stopped()));
+    super::super::guard_stops(&ctx).await;
+    super::super::guard_ended(&ctx).await;
+    assert!(
+        super::super::left_stopped(&ctx).await.is_ok(),
+        "a watch at a terminal ended"
+    );
+
+    manager.hold("watch", running());
+    ends_by_itself(&ctx, &manager).await;
+    super::super::guard_settled(&ctx);
+    assert!(
+        super::super::left_stopped(&ctx).await.is_ok(),
+        "another began, and was stopped"
+    );
+
+    manager.hold("watch", running());
+    ends_by_itself(&ctx, &manager).await;
+    manager.hold("watch", theirs);
+    assert!(super::super::left_stopped(&ctx).await.is_ok(), "not ours");
+
+    manager.hold("watch", running());
+    ends_by_itself(&ctx, &manager).await;
+    manager.hold("watch", Held::absent());
+    assert!(super::super::left_stopped(&ctx).await.is_ok(), "taken off");
+
+    assert!(manager.placed().is_empty(), "{:?}", manager.placed());
+    assert!(heard.said().is_empty(), "{:?}", heard.said());
+}
+
+/// Installing the guard, and taking it off, settles that it ended by itself.
+#[tokio::test(start_paused = true)]
+async fn a_guard_installed_or_taken_off_since_is_not_started_again() {
+    use crate::app::command::{Hostable, Keeping};
+
+    let what = Hostable::Watch;
+    let forms = Vec::new();
+    for asked in [Keeping::Install { what, forms }, Keeping::Remove { what }] {
+        let manager = Hosting::with(Manager::Systemd);
+        let running = Hosting::installed("watch", Standing::Running);
+        let (ctx, heard) = hosting_a_guard("boot-guard-settled", &manager, Some(running));
+        ends_by_itself(&ctx, &manager).await;
+        assert!(crate::app::hosting::hosting(&ctx, asked).await.is_ok());
+        let placed = manager.placed().len();
+        manager.hold("watch", Hosting::installed("watch", Standing::Stopped));
+
+        assert!(super::super::left_stopped(&ctx).await.is_ok());
+
+        assert_eq!(manager.placed().len(), placed);
+        assert!(heard.said().is_empty(), "{:?}", heard.said());
+    }
+}
+
+/// One that cannot be started again is said with why, and with the command that starts it.
+#[tokio::test(start_paused = true)]
+async fn a_guard_that_cannot_be_started_again_is_said_with_the_command() {
+    let manager = Hosting::with(Manager::Systemd);
+    let running = Hosting::installed("watch", Standing::Running);
+    let (ctx, heard) = hosting_a_guard("boot-guard-refused", &manager, Some(running));
+    ends_by_itself(&ctx, &manager).await;
+    let stopped = Hosting::installed("watch", Standing::Stopped);
+    manager.refuse_next("it is masked", stopped);
+
+    assert!(
+        super::super::left_stopped(&ctx).await.is_ok(),
+        "the start goes on"
+    );
+
+    let said = heard.said();
+    assert!(
+        matches!(said.as_slice(), [one] if one.contains("could not be started again")
+            && one.ends_with("this starts it: lemonfiber hosting install watch")),
+        "{said:?}"
+    );
 }

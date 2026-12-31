@@ -43,12 +43,13 @@ fn kept(held: &Path) -> Paths {
     Paths::rooted(&held.join("config"), &held.join("data"))
 }
 
-/// A project of its own holding `services`, beside one of somebody else's on the same drive.
+/// A project of its own holding `services`, each over a folder beneath the data location, beside one of somebody else's on the same drive.
 fn beside_a_stranger(services: &[&str]) -> Reporting {
     let drive = [("/data", "/data")];
+    let beneath = [("/data/tv", "/tv")];
     services
         .iter()
-        .map(|service| holding(service, "mine", &drive))
+        .map(|service| holding(service, "mine", &beneath))
         .fold(
             holding("jellyfin", "somebodys", &drive),
             Reporting::alongside,

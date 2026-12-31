@@ -110,6 +110,26 @@ pub fn crowded(
         .collect()
 }
 
+/// Each service the overlay `text` mounts `root` or anything beneath it for, with where it
+/// lands inside: its source read with `variable` answering a variable it starts with.
+#[must_use]
+pub fn over(
+    text: &str,
+    root: &std::path::Path,
+    variable: &dyn Fn(&str) -> Option<String>,
+) -> Vec<(String, PathBuf)> {
+    in_file(text)
+        .into_iter()
+        .flat_map(|(service, body)| {
+            volumes_of(&body)
+                .into_iter()
+                .filter(|(source, _)| PathBuf::from(expanded(source, variable)).starts_with(root))
+                .map(move |(_, target)| (service.clone(), PathBuf::from(target)))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 /// Every mount a service's body declares, as its source and target, in either syntax.
 fn volumes_of(body: &Value) -> Vec<(String, String)> {
     body.get("volumes")
@@ -131,13 +151,15 @@ fn volumes_of(body: &Value) -> Vec<(String, String)> {
 
 /// `source` with a variable it starts with replaced by what it is set to.
 fn expanded(source: &str, variable: &dyn Fn(&str) -> Option<String>) -> String {
-    match source
-        .strip_prefix("${")
-        .and_then(|rest| rest.split_once('}'))
-    {
-        Some((inner, rest)) => format!("{}{rest}", resolve(&format!("${{{inner}}}"), variable)),
-        None => source.to_owned(),
-    }
+    let Some(named) = source.strip_prefix('$') else {
+        return source.to_owned();
+    };
+    let braced = (named.strip_prefix('{')).and_then(|rest| rest.split_once('}'));
+    let (inner, rest) = braced.unwrap_or_else(|| {
+        let ends = |letter: char| !letter.is_ascii_alphanumeric() && letter != '_';
+        named.split_at(named.find(ends).unwrap_or(named.len()))
+    });
+    format!("{}{rest}", resolve(&format!("${{{inner}}}"), variable))
 }
 
 /// Every service and every published host port these Compose files declare.

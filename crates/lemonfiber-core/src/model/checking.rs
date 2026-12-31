@@ -40,8 +40,8 @@ pub struct SupervisionReport {
     /// The command that starts the forms again once the drive is back; none on a rehearsal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts_again: Option<String>,
-    /// The command that starts the guard itself again, which ends once it stopped them, where
-    /// the operator has it installed.
+    /// The command that starts the guard itself again, where the operator has it installed: it
+    /// ends once it stopped them, and the next start they ask for starts it again too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guards_again: Option<String>,
     /// The watch this run would have kept, where it only said what it would do.

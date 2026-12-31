@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{guards_again, installed, starts_again, Ended, Over};
+use super::{installed, starts_again, Ended, Over};
 use crate::app::engine::grounded::LOOKS;
 use crate::app::watch::{recording, supervise};
 use crate::app::Ctx;
@@ -420,6 +420,47 @@ async fn a_library_at_a_path_nothing_here_knows_counts_as_over_the_missing_drive
     }
 }
 
+/// A service that has only a folder beneath the location is over it as one that has the whole
+/// library is: at a stop, and among what is made anew; also where the operator's overlay gave it
+/// that folder and Docker names it by a path nothing here knows.
+#[tokio::test(start_paused = true)]
+async fn a_service_over_a_folder_beneath_the_location_counts_as_over_it() {
+    for (source, overlaid) in [("/data/books", false), ("/vm/drives/d/books", true)] {
+        let mut machine = machine("over-beneath", &[], spoke(""), None);
+        let env = machine.ctx.settings.env_file.clone().unwrap_or_default();
+        if overlaid {
+            let written = "services:\n  reader:\n    volumes:\n      - /data/books:/books\n";
+            assert!(std::fs::write(crate::overlay::at(&env), written).is_ok());
+        }
+        let mounts = Arc::new(Mounts::default());
+        let _ = mounts.mounted("/", Presence::Gone);
+        machine.ctx.seams.volume = mounts;
+        let holding = |lifecycle| {
+            let engine = Reporting::holding(&["reader"], lifecycle, Health::None);
+            Arc::new(engine.mounting(&[(source, "/books")]))
+        };
+        machine.ctx.seams.engine = holding(Lifecycle::Running);
+        let mine = Some(vec!["reader".to_owned()]);
+        let theirs = Over::services(&machine.ctx, Path::new("/data"), mine, recording::WATCH);
+        let gone = Drive::settling(vec![Presence::Gone]);
+        let ended = theirs.stop(&gone, Duration::from_secs(2)).await;
+        assert!(
+            matches!(&ended, Ended::Stopped(halt) if halt.services == ["reader"]),
+            "{source}"
+        );
+
+        machine.ctx.seams.engine = holding(Lifecycle::Exited);
+        let theirs = Over::services(&machine.ctx, Path::new("/data"), None, recording::WATCH);
+        theirs.taken_away().await;
+        let told = told(&machine.runner);
+        assert_eq!(
+            told.last().map(String::as_str),
+            Some("docker rm id-reader"),
+            "{source}"
+        );
+    }
+}
+
 /// What stands stopped over the location is taken away, so what starts it makes it anew; what
 /// runs is not, nor is anything where the engine does not answer.
 #[tokio::test]
@@ -442,15 +483,14 @@ async fn what_stands_stopped_over_the_location_is_taken_away() {
     }
 }
 
-/// The command that starts the guard again is named to somebody who has it: once it ended, and
-/// at a start only where it does not run.
+/// A guard that ended names the command that starts it to somebody who has it installed.
 #[tokio::test]
-async fn the_guard_is_named_only_to_somebody_who_has_it() {
+async fn a_guard_that_ended_is_named_only_to_somebody_who_has_it() {
     let named = "lemonfiber hosting install watch";
-    for (standing, at_a_start, once_ended) in [
-        (Some(Standing::Stopped), Some(named), Some(named)),
-        (Some(Standing::Running), None, Some(named)),
-        (None, None, None),
+    for (standing, once_ended) in [
+        (Some(Standing::Stopped), Some(named)),
+        (Some(Standing::Running), Some(named)),
+        (None, None),
     ] {
         let manager = Hosting::with(Manager::Systemd);
         if let Some(standing) = standing {
@@ -458,7 +498,6 @@ async fn the_guard_is_named_only_to_somebody_who_has_it() {
         }
         let ctx = machine("over-guard", &[], spoke(""), None).ctx;
         let ctx = ctx.with_hosting(manager);
-        assert_eq!(guards_again(&ctx).await.as_deref(), at_a_start);
         assert_eq!(installed(&ctx).await.as_deref(), once_ended);
     }
 }

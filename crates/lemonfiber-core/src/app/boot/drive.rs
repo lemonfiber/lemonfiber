@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use super::{kept, reachable, BOOT};
+use crate::app::command::Hostable;
 use crate::app::engine::grounded::{self, Standing};
+use crate::app::hosting;
 use crate::app::watch::over::{self, Ended, Halt, Over, Turned};
 use crate::app::Ctx;
 use crate::error::{Problem, Remedy, State};
@@ -104,13 +106,10 @@ fn unasked(why: &Problem, forms: &[String]) -> Problem {
         "Nothing was started by lemonfiber. What the container engine brings back by itself runs \
          without the drive and writes to this machine's own disk, also after the drive is back, \
          until it is stopped and started again.",
-        Remedy::new("Connect the data drive, then take the stack down and start it again")
-            .with_detail(format!(
-                "{} down, then {}",
-                crate::PRODUCT,
-                over::starts_again(forms)
-            )),
+        Remedy::new("Connect the data drive, then take the stack down")
+            .with_detail(format!("{} down", crate::PRODUCT)),
     )
+    .or_try(Remedy::new("Once it is down, start it again").with_detail(over::starts_again(forms)))
     .in_state(State::Guided)
 }
 
@@ -128,7 +127,7 @@ pub(crate) async fn guard_stops(ctx: &Ctx) {
 pub(crate) async fn left_stopped(ctx: &Ctx) -> Result<(), Box<Problem>> {
     if !ctx.asker.is_nobody() {
         if !ctx.dry_run && kept::taken_up(ctx) {
-            unguarded(ctx).await;
+            Box::pin(guarded_again(ctx)).await;
         }
         return Ok(());
     }
@@ -154,16 +153,34 @@ pub(crate) async fn left_stopped(ctx: &Ctx) -> Result<(), Box<Problem>> {
     ))
 }
 
-/// Say that the guard, which ends once it stops the stack, has to be started again too, where
-/// the operator has it and it does not run.
-async fn unguarded(ctx: &Ctx) {
-    if let Some(command) = over::guards_again(ctx).await {
-        let said = format!(
-            "the guard ended when it stopped the stack over the missing data drive, and does not \
-             start again by itself; this starts it: {command}"
-        );
-        ctx.narrator.say(&said).await;
+/// Start the guard again, which ended when it stopped the stack, where the operator has it
+/// installed, and say so, or name the command that starts it where it could not be.
+async fn guarded_again(ctx: &Ctx) {
+    let Some(started) = hosting::started_again(ctx, Hostable::Watch).await else {
+        return;
+    };
+    let ended = "the guard ended when it stopped the stack over the missing data drive";
+    let said = match started {
+        Ok(()) => format!("{ended}, and was started again"),
+        Err(why) => format!(
+            "{ended}, and could not be started again: {why}; this starts it: {}",
+            over::guard_starts()
+        ),
+    };
+    ctx.narrator.say(&said).await;
+}
+
+/// Write down that a guard ended by itself, where it is the one this machine keeps running, so
+/// the next start somebody asks for starts it again.
+pub(crate) async fn guard_ended(ctx: &Ctx) {
+    if hosting::keeping(ctx, Hostable::Watch).await {
+        kept::guard_ended(ctx, true);
     }
+}
+
+/// Forget that the guard ended by itself: one begins, or somebody installs or removes it.
+pub(crate) fn guard_settled(ctx: &Ctx) {
+    kept::guard_ended(ctx, false);
 }
 
 /// The problem of a data drive that stayed away after a restart while services ran over where

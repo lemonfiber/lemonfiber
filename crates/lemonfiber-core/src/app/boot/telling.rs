@@ -61,12 +61,13 @@ fn owed(condition: &Condition) -> Alert {
 /// morning; "the stack has not come back since the fourteenth" is a fortnight of
 /// downloads that never happened, and the two lead to different afternoons.
 fn said(condition: &Condition) -> String {
-    let way = condition.remedies.first().map(|remedy| {
-        let command = (remedy.detail.iter())
-            .map(|command| format!(" ({command})"))
-            .collect::<String>();
-        format!(". {}{command}", remedy.action)
-    });
+    let way = condition
+        .remedies
+        .first()
+        .map(|remedy| match &remedy.detail {
+            Some(command) => format!(". {} ({command})", remedy.action),
+            None => format!(". {}", remedy.action),
+        });
     format!(
         "at the last restart of this machine, {} (first seen {}){}",
         condition.summary,

@@ -133,6 +133,27 @@ jobs:
           sees "$sonarr" || fails "$sonarr does not see the drive after the boot"
           cat "$config/boot.json"
           [ -z "$(beneath)" ] || fails "something was written beneath at the end"
+          echo "== the guard ends when it stops the stack, and the next start asked for starts it again"
+          state() { systemctl --user is-active lemonfiber-watch.service; }
+          there; "$HOME/bin/cured" hosting install watch | head -3; sleep 5
+          "$HOME/bin/cured" up tv < /dev/null > /dev/null 2>&1
+          [ "$(state)" = active ] || fails "the guard does not run: $(state)"
+          sudo umount -l $drive
+          for _ in $(seq 60); do sleep 2; [ -z "$(over)" ] && [ "$(state)" != active ] && break; done
+          echo "the guard is $(state)"; tail -8 "$HOME/.local/share/lemonfiber/hosted/watch.log"; cat "$config/guard-stopped.json"
+          [ "$(state)" != active ] || fails "the guard did not end"
+          [ -z "$(over)" ] || fails "the guard left something running over the folder"
+          there; "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"; grep -i guard "$RUNNER_TEMP/said"
+          grep -q "was started again" "$RUNNER_TEMP/said" || fails "the start does not say the guard was started again"
+          sleep 3; [ "$(state)" = active ] || fails "the guard was not started again: $(state)"
+          echo "== one the operator stopped stays stopped, and one they took off stays off"
+          systemctl --user stop lemonfiber-watch.service
+          "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; sleep 3
+          [ "$(state)" != active ] || fails "a guard the operator stopped was started"
+          "$HOME/bin/cured" hosting remove watch | head -3
+          "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; sleep 3
+          [ ! -e "$HOME/.config/systemd/user/lemonfiber-watch.service" ] || fails "a guard that was taken off is back"
+
           exit $fell
           SH
           bash "$RUNNER_TEMP/live.sh"

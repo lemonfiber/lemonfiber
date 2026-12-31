@@ -299,6 +299,7 @@ async fn install(ctx: &Ctx, what: Hostable, forms: &[String]) -> Result<Changed,
         Err(failure) => return Err(Box::new(failure.problem())),
     };
     answered(ctx, what, true);
+    settled_guard(ctx, what);
     Ok(Changed {
         name: what.name().to_owned(),
         installed: true,
@@ -342,6 +343,7 @@ async fn remove(ctx: &Ctx, what: Hostable) -> Result<Changed, Box<Problem>> {
     }
     if super::targets::configured(ctx) {
         answered(ctx, what, false);
+        settled_guard(ctx, what);
     }
     if let Some(job) = judging::job(what) {
         waking::forget(ctx, job);
@@ -368,6 +370,33 @@ async fn withdrawn(ctx: &Ctx, name: &str) -> Result<Changed, Box<Problem>> {
         rehearsed: ctx.dry_run,
         forms: None,
         forms_before: None,
+    })
+}
+
+/// Forget that the guard ended by itself, where `what` is the guard: it was just installed or
+/// taken off.
+fn settled_guard(ctx: &Ctx, what: Hostable) {
+    if matches!(what, Hostable::Watch) {
+        super::boot::guard_settled(ctx);
+    }
+}
+
+/// Start `what` again as it is installed, where this installation put it there and it does not
+/// run: whether it started, or why it did not. Nothing where there is nothing to start.
+pub(crate) async fn started_again(ctx: &Ctx, what: Hostable) -> Option<Result<(), String>> {
+    let held = ctx.seams.hosting.standing(what.name()).await.ok()?;
+    if matches!(held.standing, Standing::Absent | Standing::Running) {
+        return None;
+    }
+    let jobs = jobs::standing(ctx).await.ok()?;
+    let ours = jobs.iter().any(|job| job.name == what.name() && job.ours());
+    if !ours {
+        return None;
+    }
+    Some(match install(ctx, what, &[]).await {
+        Ok(changed) if changed.started => Ok(()),
+        Ok(_) => Err("it did not start".to_owned()),
+        Err(refused) => Err(refused.summary),
     })
 }
 

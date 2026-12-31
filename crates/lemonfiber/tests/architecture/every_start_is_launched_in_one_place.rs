@@ -51,7 +51,7 @@ const RUNNING: [(&str, &str, &str); 21] = [
         "stopped",
         "stops what a switch leaves behind",
     ),
-    ("app/plugins/git.rs", "ran", "runs git"),
+    ("app/plugins/git.rs", "run", "runs git"),
     ("app/plugins/owing.rs", "stopped", "stops what owes a proof"),
     (
         "app/plugins/proving.rs",
