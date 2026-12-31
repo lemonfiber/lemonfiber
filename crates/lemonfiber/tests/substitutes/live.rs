@@ -14,6 +14,7 @@
 
 mod album;
 pub mod applied;
+mod changed;
 pub mod core;
 mod door;
 mod fixture;

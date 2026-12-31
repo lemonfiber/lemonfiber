@@ -17,6 +17,9 @@ use super::{
 /// own ports only under such a domain.
 const DOMAIN: &str = "arm.home.arpa";
 
+/// How the seed's report names the proxy's routes.
+pub(super) const ROUTES: &str = "The proxy's routes";
+
 /// The states a connection the core holds is read back in once it holds it.
 const HELD: [&str; 2] = ["wired", "already-wired"];
 
@@ -83,7 +86,7 @@ enum Serves {
 /// its household name.
 pub const FRONTED: Part = Part {
     forms: &["movies", "library", "proxy"],
-    connection: Connection::Named("The proxy's routes"),
+    connection: Connection::Named(ROUTES),
     serves: Serves::Routed {
         plugin: "seerr",
         path: "/api/v1/status",
@@ -185,6 +188,12 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
             "{}: {followed:?}",
             substitution.stands_in_for
         );
+    }
+    if let Serves::Routed { .. } = part.serves {
+        let proxy = &substitution.stands_in_for;
+        super::changed::brought_back(&core, proxy, DOMAIN, &|| {
+            routed(part.serves, proxy, &household)
+        });
     }
     substituted(&core, std::slice::from_ref(substitution));
     for service in substitution.passed_over() {
@@ -294,26 +303,7 @@ fn served(
     core: &Core,
 ) -> Result<(), String> {
     match serves {
-        Serves::Routed {
-            plugin,
-            path,
-            carries,
-        } => {
-            let label = hostname_of(plugin)
-                .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
-            let port = tls_port(&substitution.plugin)
-                .ok_or_else(|| format!("{} publishes no TLS port", substitution.plugin))?;
-            let name = format!("{label}.{DOMAIN}");
-            let answered = fetched(
-                &format!("https://{name}:{port}{path}"),
-                &[
-                    "--insecure",
-                    "--resolve",
-                    &format!("{name}:{port}:{household}"),
-                ],
-            )?;
-            json_carrying(&answered, carries)
-        }
+        Serves::Routed { .. } => routed(serves, &substitution.plugin, household),
         Serves::Shown {
             path,
             entry: (plugin, service),
@@ -338,6 +328,33 @@ fn served(
             following(core, &substitution.plugin)
         }
     }
+}
+
+/// The household's page [`Serves::Routed`] names, asked through `proxy` at its household name,
+/// reached at `household`.
+///
+/// # Errors
+///
+/// What was answered, where it is not that page, or that `serves` names none.
+fn routed(serves: Serves, proxy: &str, household: &str) -> Result<(), String> {
+    let Serves::Routed {
+        plugin,
+        path,
+        carries,
+    } = serves
+    else {
+        return Err(format!("{serves:?} is no page behind a proxy"));
+    };
+    let label = hostname_of(plugin)
+        .ok_or_else(|| format!("the bundle's {plugin} names no household name"))?;
+    let port = tls_port(proxy).ok_or_else(|| format!("{proxy} publishes no TLS port"))?;
+    let name = format!("{label}.{DOMAIN}");
+    let resolving = format!("{name}:{port}:{household}");
+    let answered = fetched(
+        &format!("https://{name}:{port}{path}"),
+        &["--insecure", "--resolve", &resolving],
+    )?;
+    json_carrying(&answered, carries)
 }
 
 /// The browser the page is loaded in, which the runner's image carries.
@@ -685,7 +702,7 @@ fn held_itself(plugin: &str) -> Result<BTreeSet<String>, String> {
 /// # Errors
 ///
 /// Where it cannot be run or fails, with what it said.
-fn printed(program: &str, args: &[&str]) -> Result<String, String> {
+pub(super) fn printed(program: &str, args: &[&str]) -> Result<String, String> {
     let output = Command::new(program)
         .args(args)
         .output()
