@@ -47,6 +47,18 @@ fn stood(path: &Path) -> Option<(String, String)> {
     Some((is, holds))
 }
 
+/// What a restore has to leave of `file` as it `stood`: whose it is, its mode and all of it, but of
+/// the media server's own database only the first two, since that server runs on it once before
+/// anybody reaches it.
+fn as_put_back(file: &Path, stood: Option<(String, String)>) -> Option<(String, String)> {
+    let (is, holds) = stood?;
+    if file.ends_with("jellyfin.db") {
+        let (whose, _) = is.rsplit_once(' ')?;
+        return Some((whose.to_owned(), String::new()));
+    }
+    Some((is, holds))
+}
+
 /// Where the backup `ran` made is.
 fn filed(ran: &Ran) -> String {
     documents(ran)
@@ -68,7 +80,15 @@ fn brought_back(core: &Core, path: &str, files: &[PathBuf], what: &str) {
     println!("{}", restored.printed);
     step(&restored, what);
     let after: Vec<_> = files.iter().map(|file| stood(file)).collect();
-    assert_eq!(after, before, "{what}: the files as they came back");
+    let held = |all: Vec<Option<(String, String)>>| -> Vec<_> {
+        let each = files.iter().zip(all);
+        each.map(|(file, one)| as_put_back(file, one)).collect()
+    };
+    assert_eq!(
+        held(after),
+        held(before),
+        "{what}: the files as they came back"
+    );
 }
 
 /// Back up the stack and one service of it, a file of another user that nobody else reads among

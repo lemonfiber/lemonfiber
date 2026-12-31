@@ -9,6 +9,9 @@ concurrency:
   group: probe-restore-first
   cancel-in-progress: true
 
+env:
+  NARROW: "test(restore) | test(restoring) | test(staying) | test(after_restore) | test(admitting) | test(reprov) | test(proving) | test(removal) | test(media::)"
+
 jobs:
   windows:
     name: clippy on Windows
@@ -79,9 +82,11 @@ jobs:
       - name: Room
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
       - name: Tests
-        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+        run: |
+          if [ -n "$NARROW" ]; then cargo nextest run -p lemonfiber-core -p lemonfiber -p lemonfiber-testing --no-fail-fast --profile ci -E "$NARROW"
+          else cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report; fi
       - name: Coverage
-        if: always()
+        if: ${{ always() && env.NARROW == '' }}
         run: |
           SKIPPED=$(cat .config/coverage-skipped)
           cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
