@@ -53,6 +53,7 @@ async fn a_part_somebody_else_holds_is_refused_naming_where_its_accounts_are_to_
 fn a_refusal_names_every_place_the_accounts_are_kept() {
     let accounts = Accounts {
         plugin: PLUGIN.to_owned(),
+        service: "part".to_owned(),
         trees: vec!["/stack/mounts/one".into(), "/stack/mounts/two".into()],
         codes: Vec::new(),
     };

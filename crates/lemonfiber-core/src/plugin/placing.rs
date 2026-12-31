@@ -161,6 +161,8 @@ pub fn mount_sources(installed: &Installed, stack: &Path) -> Vec<PathBuf> {
 pub struct Accounts {
     /// The plugin that brought the services.
     pub plugin: String,
+    /// The service they decide about.
+    pub service: String,
     /// The mount tree of each service that keeps them, or its own configuration directory
     /// where no other does.
     pub trees: Vec<PathBuf>,
@@ -189,6 +191,7 @@ impl Accounts {
         }
         (!trees.is_empty()).then(|| Self {
             plugin: installed.plugin.clone(),
+            service: placed.service.clone(),
             trees,
             codes,
         })
@@ -205,8 +208,12 @@ impl Accounts {
             .collect();
         (!entering.is_empty()).then(|| {
             format!(
-                "empty {} while {name} is stopped, which deletes its settings and all else it \
-                 keeps there, run lemonfiber up, then enter a new code with {}",
+                "you can leave {name} out with lemonfiber plugin remove {}. To claim it anew, stop \
+                 it with lemonfiber down --service {} where it runs, empty {}, which deletes its \
+                 settings and all else it keeps there, run lemonfiber up, then enter a new code \
+                 with {}",
+                self.plugin,
+                self.service,
                 self.listed(),
                 entering.join(" and ")
             )
