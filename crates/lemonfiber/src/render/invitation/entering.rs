@@ -44,7 +44,7 @@ pub(super) fn before(lines: &mut Lines, name: &str, entered: Option<EnteredBefor
         EnteredBefore::Nobody => "Nobody was in the account before its password stood.",
         EnteredBefore::PutOut => {
             "Somebody was in the account for a moment, before its password stood. They were \
-             signed out and it got a new password, so nothing of it is left."
+             signed out and it got a new password."
         }
         EnteredBefore::NotKnown => {
             "The media server does not say whether somebody was in the account before its password \

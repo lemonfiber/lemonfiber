@@ -109,7 +109,11 @@ fn an_administrators_new_password_is_shown_with_what_to_do_with_it() {
 fn whether_somebody_was_in_a_new_account_is_said_with_a_command_only_where_it_is_not_known() {
     for (entered, words, command) in [
         (EnteredBefore::Nobody, "Nobody was in the account", false),
-        (EnteredBefore::PutOut, "nothing of it is left", false),
+        (
+            EnteredBefore::PutOut,
+            "signed out and it got a new password",
+            false,
+        ),
         (EnteredBefore::NotKnown, "does not say whether", true),
     ] {
         let said = shown(|lines| before(lines, "ana", Some(entered)));

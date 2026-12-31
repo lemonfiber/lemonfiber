@@ -64,8 +64,7 @@ impl ResetSignedOut {
 pub enum EnteredBefore {
     /// Nobody was.
     Nobody,
-    /// Somebody was. Everything of theirs was ended and the password set anew, so nothing of it
-    /// is left.
+    /// Somebody was. They were signed out and the password was set anew.
     PutOut,
     /// The media server does not say.
     NotKnown,

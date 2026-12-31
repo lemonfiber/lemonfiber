@@ -6671,7 +6671,7 @@
           },
           {
             "const": "put-out",
-            "description": "Somebody was. Everything of theirs was ended and the password set anew, so nothing of it\nis left.",
+            "description": "Somebody was. They were signed out and the password was set anew.",
             "type": "string"
           },
           {
