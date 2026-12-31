@@ -1,0 +1,58 @@
+name: probe-nameless-guard
+on:
+  push:
+    branches: [probe/nameless-guard]
+concurrency:
+  group: probe-nameless-guard
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: A guard made again under a stopped client
+        run: |
+          set +e -uo pipefail
+          mkdir -p s && cd s
+          curl --fail --silent --show-error --location --proto '=https' -o oldest https://github.com/docker/compose/releases/download/v2.20.0/docker-compose-linux-x86_64
+          echo "b49e358d11c198fa228fb7eca2a177affd8e1e33e06d29940668668482f797cd  oldest" | sha256sum --check --strict || exit 1
+          chmod +x oldest
+          printf '#!/bin/sh\nexec docker compose "$@"\n' > latest; chmod +x latest; PATH="$PWD:$PATH"
+          docker version --format '{{.Server.Version}}'
+          standing() { docker ps -a --filter label=com.docker.compose.project=s --format '{{.Names}} {{.ID}} {{.Status}}' | sort; }
+          volume() { docker ps -aq --filter label=com.docker.compose.project=s --filter label=com.docker.compose.service=client | xargs -r docker inspect --format '{{range .Mounts}}{{.Name}}{{end}}'; }
+          clear() { docker ps -aq --filter label=com.docker.compose.project=s | xargs -r docker rm -f >/dev/null; }
+          said() { "$@" > out 2>&1; echo "code $?"; grep -iE 'error|cannot|no such|depend' out; standing; }
+          for compose in latest oldest; do
+            echo "######## $($compose version)"
+            for wants in none '[client]'; do
+              { echo 'services:'
+                printf '  guard:\n    image: alpine:3.20\n    command: [sleep, "600"]\n    init: true\n'
+                printf '  client:\n    image: alpine:3.20\n    command: [sleep, "600"]\n    init: true\n    network_mode: "service:guard"\n    volumes: [/kept]\n'
+                printf '  other:\n    image: alpine:3.20\n    command: [sleep, "600"]\n    init: true\n'
+                if [ "$wants" != none ]; then echo "    depends_on: $wants"; fi; } > compose.yml
+              for way in all named scaled renewed; do
+                echo "== other needs $wants, then $way"
+                $compose -p s up --detach >/dev/null 2>&1
+                $compose -p s exec -T client sh -c 'echo book > /kept/book'
+                kept=$(volume)
+                $compose -p s stop -- client >/dev/null 2>&1
+                $compose -p s rm --stop --force -- guard >/dev/null 2>&1
+                standing
+                case $way in
+                  all) said timeout 60 $compose -p s up --detach --no-recreate;;
+                  named) said timeout 60 $compose -p s up --detach --no-recreate -- guard other;;
+                  scaled) said timeout 60 $compose -p s up --detach --no-recreate --scale=client=0 -- guard other;;
+                  renewed) said timeout 60 $compose -p s up --no-start --no-deps --force-recreate -- client
+                           said timeout 60 $compose -p s up --detach --no-recreate
+                           $compose -p s exec -T client cat /kept/book;;
+                esac
+                echo "volume before $kept"; echo "volume now $(volume)"
+                docker run --rm -v "$kept":/from:ro alpine:3.20 cat /from/book
+                clear
+              done
+            done
+          done
+          exit 0
