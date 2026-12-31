@@ -21,9 +21,7 @@ use crate::app::targets::connected::{recorded, Connected, Reach, StartingOver};
 use crate::app::{Ctx, Leaving};
 use crate::connecting::refusing;
 use crate::error::Problem;
-use crate::model::{
-    ConnectionLeaving, ConnectionLeft, ConnectionPerson, ConnectionReport, ConnectionStanding,
-};
+use crate::model::{ConnectionLeaving, ConnectionPerson, ConnectionReport, ConnectionStanding};
 use crate::ports::service::Connecting as _;
 
 /// Leave the connected server as `asked`.
@@ -31,11 +29,11 @@ pub(super) async fn disconnected(
     ctx: &Ctx,
     asked: &Leaving,
 ) -> Result<ConnectionReport, Box<Problem>> {
-    let begun = recorded(ctx)?.filter(|one| {
+    let half_done = recorded(ctx)?.filter(|one| {
         one.returning || (one.leaving.is_some() && !asked.forget && asked.remove.is_empty())
     });
-    if let Some(begun) = begun {
-        return finishing(ctx, &begun, asked).await;
+    if let Some(half_done) = half_done {
+        return finishing(ctx, &half_done, asked).await;
     }
     let connected = standing_now(ctx)?;
     let candidate = Candidate::here(ctx)?;
