@@ -74,6 +74,21 @@ pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
     Ok(found)
 }
 
+/// Each directory an installed plugin marks as one people put things in that belongs to one of
+/// `services` and holds nothing yet.
+pub(crate) fn empty(ctx: &Ctx, services: &[String]) -> Vec<PathBuf> {
+    let stack = super::directory(ctx).unwrap_or_default();
+    let register = crate::app::plugins::read(ctx).unwrap_or_default();
+    let versions = register.installed().iter();
+    versions
+        .flat_map(|version| marked(version, &stack))
+        .filter(|at| {
+            let mut own = services.iter().map(|one| mount_tree(&stack, one));
+            own.any(|tree| at.starts_with(tree)) && !holds_something(ctx, at, &stack)
+        })
+        .collect()
+}
+
 /// Each of [`standing`], with whose it is, how many files it holds and how large it is.
 ///
 /// # Errors

@@ -12,6 +12,15 @@ const NAMED: usize = 5;
 /// What was carried over, what was not and why, and which volume may go once it was looked at.
 pub(super) fn said(over: &CarriedOver) -> Lines {
     let mut lines = Lines::default();
+    for one in &over.outside {
+        lines.put(format!(
+            "LOOK AT THIS: {} has files in the Docker volume {} that are not in {}, which holds \
+             others. They were not copied, and the volume is as it was.",
+            one.service, one.volume, one.to
+        ));
+        let beside = format!("{}-from-volume", one.to);
+        lines.put(copying(&one.volume, &beside));
+    }
     for one in &over.carried {
         lines.put(format!(
             "{}: {} files ({}) were copied to {}.",
@@ -26,6 +35,12 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
             one.volume, one.volume
         ));
         lines.put("  Do not use docker volume prune for it: that takes other volumes along.");
+        if one.unread {
+            lines.put(format!(
+                "  They are kept there, but this version of {} does not read them.",
+                one.service
+            ));
+        }
         if let Some(aside) = &one.aside {
             lines.put(format!(
                 "  An earlier copy, made before {} went on in the volume, was kept as {aside}.",
@@ -44,20 +59,42 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
         ));
         lines.put(format!("  {}.", one.remedy));
     }
-    for one in &over.outside {
-        lines.put(format!(
-            "{}: the Docker volume {} holds files that are not in {}, which held others already. \
-             Nothing was copied, and the volume is as it was.",
-            one.service, one.volume, one.to
-        ));
-    }
     for one in &over.lost {
         lines.put(format!(
             "{}: the Docker volume {} it kept files in is gone, so nothing could be copied to {}.",
             one.service, one.volume, one.to
         ));
     }
+    for one in &over.adrift {
+        lines.put(format!(
+            "The Docker volume {} holds {} files ({}) and no container has it. Whose they were \
+             cannot be told; {} is empty, so they may belong there.",
+            one.volume,
+            one.files,
+            humanize(one.bytes),
+            one.empty.join(", ")
+        ));
+        for to in &one.empty {
+            lines.put(copying(&one.volume, to));
+        }
+    }
+    if over.unasked {
+        lines.put(
+            "Docker could not be reached, so nothing says whether services kept files in volumes \
+             without a name. Once it runs, docker volume ls --filter dangling=true lists the \
+             volumes no container has.",
+        );
+    }
     lines
+}
+
+/// How to copy what `volume` holds to the directory `to` by hand.
+fn copying(volume: &str, to: &str) -> String {
+    format!(
+        "  To copy them out: docker run --rm -v {volume}:/from:ro -v {}:/to alpine cp -a /from/. \
+         /to/",
+        lemonfiber_platform::shell::typed(to, lemonfiber_core::platform::HOST_OS)
+    )
 }
 
 /// Each directory people put things in that stays.

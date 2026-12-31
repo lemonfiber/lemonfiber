@@ -19,6 +19,27 @@ pub struct CarriedOver {
     /// Each volume on record that the engine keeps no longer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lost: Vec<Outside>,
+    /// Each volume with files no container has, where a directory people put things in is
+    /// empty yet. Whose it was nothing says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub adrift: Vec<Adrift>,
+    /// Whether the engine could not be reached to say which volumes there are.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unasked: bool,
+}
+
+/// A volume nobody named that no container has and no record tells of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "VolumeAdrift")]
+pub struct Adrift {
+    /// The volume, by the engine's name.
+    pub volume: String,
+    /// How many files it holds.
+    pub files: usize,
+    /// The bytes they hold.
+    pub bytes: u64,
+    /// Each directory people put things in that is empty yet, so its files may belong there.
+    pub empty: Vec<String>,
 }
 
 /// A volume whose files were carried over. The volume still holds them too.
@@ -41,6 +62,9 @@ pub struct Carried {
     /// Where an earlier copy was set aside, where the service went on in the volume after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aside: Option<String>,
+    /// Whether the version that is to run mounts nothing from there, so it does not read them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// A service whose files could not be carried over: its container and its volume are as they
@@ -76,6 +100,8 @@ impl CarriedOver {
             && self.uncarried.is_empty()
             && self.outside.is_empty()
             && self.lost.is_empty()
+            && self.adrift.is_empty()
+            && !self.unasked
     }
 
     /// Whether the files of `service` could not be carried over.
@@ -91,6 +117,8 @@ impl CarriedOver {
         self.uncarried.extend(other.uncarried);
         self.outside.extend(other.outside);
         self.lost.extend(other.lost);
+        self.adrift.extend(other.adrift);
+        self.unasked |= other.unasked;
         self
     }
 }

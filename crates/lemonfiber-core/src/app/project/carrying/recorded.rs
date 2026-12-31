@@ -55,6 +55,11 @@ impl Recorded {
             .filter(move |one| one.service == service && one.at == at)
     }
 
+    /// Whether a service had `volume`.
+    pub(super) fn has(&self, volume: &str) -> bool {
+        self.0.iter().any(|one| one.volume == volume)
+    }
+
     /// Each path `service` had a volume at.
     pub(super) fn paths(&self, service: &str) -> Vec<String> {
         let had = self.0.iter().filter(|one| one.service == service);

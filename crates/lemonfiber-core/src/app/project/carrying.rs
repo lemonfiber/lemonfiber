@@ -20,7 +20,7 @@ use crate::copying::Meter;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::entries::Measured;
 use crate::journal::{Change, Kind};
-use crate::model::{Carried, CarriedOver, Outside, Uncarried};
+use crate::model::{Adrift, Carried, CarriedOver, Outside, Uncarried};
 use crate::nameless::{carried, files, links, made_beside, weighed, Untold, Volume};
 use crate::ports::filesystem::{Lying, Readable};
 use crate::project::entry::MOUNT_TREE;
@@ -144,6 +144,9 @@ impl Refusal {
     }
 }
 
+/// Whose a volume no container has is read as.
+const ADRIFT: &str = "adrift";
+
 /// What to do about an engine that did not do its part.
 const AGAIN: &str = "Check the container engine is running, then ask for the same again";
 
@@ -234,6 +237,43 @@ pub(crate) async fn keeping(
         }
     }
     keeping
+}
+
+/// Each volume nobody named that holds files, that no container has and no record tells of,
+/// where one of `empty`, the directories people put things in, may be the place of its files:
+/// none where there is no such directory. One that cannot be read is passed over.
+pub(crate) async fn adrift(ctx: &Ctx, empty: &[PathBuf]) -> Vec<Adrift> {
+    if empty.is_empty() {
+        return Vec::new();
+    }
+    let record = Recorded::read(ctx).unwrap_or_default();
+    let volumes = ctx.seams.engine_volumes.as_ref();
+    let owner = Owner {
+        project: ctx.settings.project.clone(),
+        service: ADRIFT.to_owned(),
+    };
+    let mut found = Vec::new();
+    for name in volumes.adrift().await.unwrap_or_default() {
+        if record.has(&name) {
+            continue;
+        }
+        let volume = Volume {
+            engine: volumes,
+            name: &name,
+        };
+        let Ok(holds) = weighed(&volume, &owner).await else {
+            continue;
+        };
+        if files(&holds.taken) > 0 {
+            found.push(Adrift {
+                files: files(&holds.taken),
+                bytes: holds.taken.bytes(),
+                empty: empty.iter().map(|at| at.display().to_string()).collect(),
+                volume: name,
+            });
+        }
+    }
+    found
 }
 
 /// `service`, whose files were not carried over for `refusal`.
@@ -609,6 +649,7 @@ impl One<'_> {
                 .map(|link| link.display().to_string())
                 .collect(),
             aside: aside.map(|path| path.display().to_string()),
+            unread: false,
         })
     }
 

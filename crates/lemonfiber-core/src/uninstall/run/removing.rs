@@ -155,7 +155,8 @@ async fn removed(
 }
 
 /// Carry over what the services keep in volumes nobody named, since only the containers this
-/// tier takes away point to it. Nothing where the operator said that the files stay there.
+/// tier takes away point to it. Nothing where the operator said that the files stay there, and
+/// where the engine cannot be reached: no container goes then.
 ///
 /// # Errors
 ///
@@ -164,9 +165,13 @@ async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
     if ctx.carrying.lets_be() {
         return Ok(CarriedOver::default());
     }
-    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let Ok(listed) = ctx.seams.engine.list(&ctx.settings.project).await else {
+        return Ok(CarriedOver {
+            unasked: true,
+            ..CarriedOver::default()
+        });
+    };
     let mut services: Vec<String> = listed
-        .unwrap_or_default()
         .into_iter()
         .filter(|one| !one.one_off)
         .map(|one| one.service)

@@ -1,4 +1,4 @@
-use lemonfiber_core::model::{Carried, CarriedOver, Outside, Spared, Uncarried};
+use lemonfiber_core::model::{Adrift, Carried, CarriedOver, Outside, Spared, Uncarried};
 
 use super::{said, spared};
 
@@ -11,6 +11,7 @@ fn carried(links: usize, aside: Option<&str>) -> Carried {
         bytes: 2048,
         links: (0..links).map(|one| format!("link-{one}")).collect(),
         aside: aside.map(str::to_owned),
+        unread: false,
     }
 }
 
@@ -81,10 +82,11 @@ fn what_was_not_carried_is_named_with_why() {
 
     let said = said(&over).text();
 
+    assert!(said.starts_with("LOOK AT THIS: books"), "{said}");
     for part in [
         "the disk is full",
         "Free 1 GiB",
-        "held others already",
+        "library-from-volume",
         "is gone",
     ] {
         assert!(said.contains(part), "{part}: {said}");
@@ -105,4 +107,48 @@ fn a_directory_that_stays_is_named_with_what_it_holds() {
         said.contains("/srv/mounts/books/library stays") && said.contains("3 files (2.0 KiB)"),
         "{said}"
     );
+}
+
+#[test]
+fn a_volume_nobody_has_is_named_with_how_to_get_its_files_out() {
+    let over = CarriedOver {
+        adrift: vec![Adrift {
+            volume: "0a0a".to_owned(),
+            files: 3,
+            bytes: 2048,
+            empty: vec!["/srv/mounts/books/library".to_owned()],
+        }],
+        ..CarriedOver::default()
+    };
+
+    let said = said(&over).text();
+
+    assert!(said.contains("cannot be told"), "{said}");
+    assert!(said.contains("-v 0a0a:/from:ro"), "{said}");
+}
+
+#[test]
+fn files_the_version_that_runs_does_not_read_are_said_to_be_so() {
+    let unread = Carried {
+        unread: true,
+        ..carried(0, None)
+    };
+    let over = CarriedOver {
+        carried: vec![unread],
+        ..CarriedOver::default()
+    };
+
+    let said = said(&over).text();
+
+    assert!(said.contains("does not read them"), "{said}");
+}
+
+#[test]
+fn an_engine_nobody_could_ask_is_said() {
+    let over = CarriedOver {
+        unasked: true,
+        ..CarriedOver::default()
+    };
+
+    assert!(said(&over).text().contains("could not be reached"));
 }

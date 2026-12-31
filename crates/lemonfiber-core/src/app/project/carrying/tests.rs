@@ -18,7 +18,8 @@ use lemonfiber_ports::process::{Failure as Unran, Output, Runner};
 use tokio::sync::mpsc::Receiver;
 
 use super::{
-    carried_over, into_their_trees, keeping, mounted, unmounted, Mounting, Recorded, LEFT_FREE,
+    adrift, carried_over, into_their_trees, keeping, mounted, unmounted, Mounting, Recorded,
+    LEFT_FREE,
 };
 use crate::app::fixtures::{paths, FakeArchive};
 use crate::app::Ctx;
@@ -707,4 +708,29 @@ async fn a_container_keeps_a_volume_no_directory_is_declared_for() {
         keeping(&untold.ctx, &services, &bare).await,
         ["books", "tv"]
     );
+}
+
+#[tokio::test]
+async fn a_volume_nobody_has_is_told_of_only_where_a_directory_for_it_is_empty() {
+    let machine = running("adrift");
+    let orphan = Volumed::given(4);
+    machine.volumes.replaced("gone", "/library", &orphan);
+    machine.volumes.wrote(&orphan, "a.epub", "a book");
+    machine.volumes.replaced("gone", "/library", &later());
+
+    let found = adrift(&machine.ctx, &[machine.library()]).await;
+
+    let named: Vec<(&str, usize)> = found
+        .iter()
+        .map(|one| (one.volume.as_str(), one.files))
+        .collect();
+    assert_eq!(named, [(orphan.as_str(), 1)], "{found:?}");
+    assert!(adrift(&machine.ctx, &[]).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_volume_on_record_is_not_told_of_as_nobodys() {
+    let machine = created_since("adrift-recorded", &[]).await;
+
+    assert!(adrift(&machine.ctx, &[machine.library()]).await.is_empty());
 }

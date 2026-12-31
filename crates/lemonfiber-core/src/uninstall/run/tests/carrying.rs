@@ -103,3 +103,14 @@ async fn an_uninstall_of_the_configuration_names_and_leaves_what_people_put_in()
         "{asked:?}"
     );
 }
+
+#[tokio::test]
+async fn an_engine_that_cannot_be_reached_stops_no_uninstall_and_is_said() {
+    let (mut ctx, _) = keeping();
+    ctx.seams.engine = Arc::new(Reporting::absent());
+
+    let asked = Removing::surveying(Tier::Services).confirmed(true);
+    let done = answer(&ctx, asked).await;
+
+    assert_eq!(done.map(|one| one.carried_over.unasked), Some(true));
+}

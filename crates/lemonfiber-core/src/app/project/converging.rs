@@ -220,7 +220,13 @@ async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<S
         let own = homes.get(service).cloned();
         own.unwrap_or_else(|| super::mounted(ctx, service))
     };
-    let over = super::carried_over(ctx, (going, starting), &mounts).await;
+    let mut over = super::carried_over(ctx, (going, starting), &mounts).await;
+    for one in &mut over.carried {
+        let read = super::mounted(ctx, &one.service);
+        one.unread = !read.iter().any(|own| Path::new(&one.to) == own.from);
+    }
+    let reached = [going, starting].concat();
+    over.adrift = super::adrift(ctx, &super::sparing::empty(ctx, &reached)).await;
     let refused = over.uncarried.iter().map(|one| one.service.clone());
     let staying = with_hosts(&wanted, refused.collect());
     ctx.carrying.noted(over);
