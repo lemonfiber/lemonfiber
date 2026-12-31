@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "left": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "name": {
       "type": [
         "string"

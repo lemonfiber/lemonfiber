@@ -29,6 +29,10 @@
                       "$ref": "#/$defs/CredentialTaken",
                       "description": "Whether its credential is taken."
                     },
+                    "left": {
+                      "description": "Whether lemonfiber delivers to it no more and left it there, as it took it over from\nsomebody who may have made it by hand.",
+                      "type": "boolean"
+                    },
                     "name": {
                       "description": "The destination, as the watcher names it.",
                       "type": "string"

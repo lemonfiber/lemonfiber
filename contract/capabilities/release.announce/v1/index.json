@@ -23,7 +23,7 @@
     },
     {
       "path": "release.announce/v1/operations/destinations.json",
-      "sha256": "7107cb18f74785f8199b4867fdde2458fadcc52f892c19e133999127118b8b7a"
+      "sha256": "0b5a4638a9e7fa4f3186add97ed00b420189269fd106afb7b5761b75edb8fe3e"
     },
     {
       "path": "release.announce/v1/operations/reload.json",
