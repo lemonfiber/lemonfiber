@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether somebody was in an account this act made before its password stood.",
+  "oneOf": [
+    {
+      "description": "Nobody was.",
+      "type": "string",
+      "const": "nobody"
+    },
+    {
+      "description": "Somebody was. Everything of theirs was ended and the password set anew, so nothing of it\nis left.",
+      "type": "string",
+      "const": "put-out"
+    },
+    {
+      "description": "The media server does not say.",
+      "type": "string",
+      "const": "not-known"
+    }
+  ]
+}

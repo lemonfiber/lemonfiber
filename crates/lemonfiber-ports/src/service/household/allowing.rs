@@ -102,6 +102,18 @@ pub struct Access {
     pub disabled: bool,
 }
 
+/// Whether somebody was in an account that was just made before its password stood.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Entered {
+    /// Nobody was.
+    Nobody,
+    /// Somebody was, everything of theirs was ended, and the password was set anew.
+    PutOut,
+}
+
 /// What taking somebody out of the household does to their account where it is held.
 #[derive(
     Debug,

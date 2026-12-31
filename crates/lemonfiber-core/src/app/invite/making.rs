@@ -8,6 +8,7 @@ use super::joining::Secret;
 use super::offering;
 use super::standing::Held;
 use crate::app::Ctx;
+use crate::model::EnteredBefore;
 use crate::ports::service::{Allowed, Member};
 
 /// Make the account, holding what was `drawn` for it, and date and ready it — or none of it.
@@ -19,6 +20,8 @@ use crate::ports::service::{Allowed, Member};
 /// That it is being made is written down before the call that makes it. Where the answer to
 /// that call never comes, the account may be there all the same, and what is written down is
 /// what has the operator told of it.
+///
+/// Answered with whether somebody was in it before its password stood.
 pub(super) async fn made(
     ctx: &Ctx,
     server: &dyn source::Fills,
@@ -26,10 +29,11 @@ pub(super) async fn made(
     name: &str,
     allowed: Option<&Allowed>,
     (page, drawn): (&Page, &Drawn),
-) -> Result<(Member, Secret), Box<crate::error::Problem>> {
+) -> Result<(Member, Secret, Option<EnteredBefore>), Box<crate::error::Problem>> {
     let member = account(ctx, server, name, Some(drawn.password())).await?;
+    let before = Some(EnteredBefore::told(member.entered));
     match readied(ctx, server, held, &member, allowed, (page, drawn)).await {
-        Ok(secret) => Ok((member, secret)),
+        Ok(secret) => Ok((member, secret, before)),
         Err(refusal) => Err(Box::new(
             undone(server, &member, *refusal, Left::Closed).await,
         )),

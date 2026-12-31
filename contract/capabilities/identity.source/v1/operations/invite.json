@@ -84,6 +84,21 @@
                   ],
                   "type": "object"
                 },
+                "Entered": {
+                  "description": "Whether somebody was in an account that was just made before its password stood.",
+                  "oneOf": [
+                    {
+                      "const": "nobody",
+                      "description": "Nobody was.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "put-out",
+                      "description": "Somebody was, everything of theirs was ended, and the password was set anew.",
+                      "type": "string"
+                    }
+                  ]
+                },
                 "Instant": {
                   "description": "A moment, as a whole number of seconds since the Unix epoch.",
                   "format": "uint64",
@@ -205,6 +220,18 @@
                 "claimed": {
                   "description": "Whether they have set a password.\n\nAn account nobody has set one on is an invitation nobody has taken up: the\nwhole of what makes it an invitation rather than an account, and the reason\nnothing needs to be written down about it here.",
                   "type": "boolean"
+                },
+                "entered": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Entered"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whether somebody was in the account before its password stood, told where it was just made\nwith one, and absent where it is not known or was not made just now.",
+                  "x-lemonfiber-since": 4
                 },
                 "id": {
                   "description": "The identifier the server assigned.",

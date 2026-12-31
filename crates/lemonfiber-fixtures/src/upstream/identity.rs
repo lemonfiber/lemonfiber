@@ -35,6 +35,7 @@ impl Household for Upstream {
             last_signed_in: None,
             locks: Some(Locks::After { wrong: 5 }),
             taken_out: lemonfiber_ports::service::TakenOut::Kept,
+            entered: None,
             access: Access {
                 every_library: false,
                 libraries: vec!["films".to_owned()],
@@ -74,6 +75,7 @@ impl Household for Upstream {
         self.tell(format!("invite {name} {:?}", password.map(str::len)));
         Ok(Member {
             name: name.to_owned(),
+            entered: password.map(|_| lemonfiber_ports::service::Entered::PutOut),
             ..Member::default()
         })
     }

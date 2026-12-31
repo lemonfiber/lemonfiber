@@ -100,6 +100,7 @@ fn account(id: &str, name: &str) -> Member {
         last_signed_in: None,
         locks: None,
         taken_out: crate::ports::service::TakenOut::NotKnown,
+        entered: None,
         access: Access::default(),
         last_seen: None,
     }

@@ -122,6 +122,7 @@ pub fn member(id: &str, name: &str, claimed: bool) -> Member {
         last_signed_in: None,
         locks: Some(Locks::After { wrong: 5 }),
         taken_out: TakenOut::NotKnown,
+        entered: None,
         access: Access {
             every_library: true,
             ..Access::default()

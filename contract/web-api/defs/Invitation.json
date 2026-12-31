@@ -40,6 +40,17 @@
         "null"
       ]
     },
+    "entered": {
+      "description": "Whether somebody was in the account before its password stood. For the operator, never\nfor the person invited. Absent where this act made no account with a password.",
+      "anyOf": [
+        {
+          "$ref": "EnteredBefore.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "hours": {
       "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one lemonfiber made that nobody has\nbeen in is removed, where the media server tells that nobody chose a password, and any\nother is switched off and kept.",
       "type": "integer",

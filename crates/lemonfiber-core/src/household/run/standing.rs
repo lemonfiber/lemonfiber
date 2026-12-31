@@ -116,6 +116,7 @@ fn listed_as_removed(accounts: &[Member], removed: BTreeMap<String, String>) -> 
             last_signed_in: None,
             locks: None,
             taken_out: crate::ports::service::TakenOut::NotKnown,
+            entered: None,
             access: Access {
                 disabled: true,
                 ..Access::default()

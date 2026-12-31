@@ -266,6 +266,7 @@ fn account(name: &str, claimed: bool) -> Member {
         last_signed_in: None,
         locks: None,
         taken_out: crate::ports::service::TakenOut::NotKnown,
+        entered: None,
         access: Access {
             every_library: true,
             ..Access::default()

@@ -17,7 +17,7 @@ use crate::instant::Instant;
 mod allowing;
 mod signing;
 
-pub use allowing::{Access, Allowed, TakenOut, Unrated};
+pub use allowing::{Access, Allowed, Entered, TakenOut, Unrated};
 pub use signing::{Opening, SignInCode, Signed, Untried};
 
 /// Making and withdrawing the accounts a household signs in with.
@@ -149,6 +149,9 @@ pub trait Household: Send + Sync {
 
     /// Make an account somebody can claim, holding `password` from the moment it can be signed
     /// in to, or as soon after as the server allows; none where no password is asked for.
+    ///
+    /// [`Member::entered`] says whether somebody was in it before that password stood. Whoever was
+    /// is put out before this answers.
     ///
     /// # Errors
     ///
@@ -452,6 +455,11 @@ pub struct Member {
     #[serde(default, skip_serializing_if = "TakenOut::is_not_known")]
     #[schemars(transform = crate::service::since::<4>)]
     pub taken_out: TakenOut,
+    /// Whether somebody was in the account before its password stood, told where it was just made
+    /// with one, and absent where it is not known or was not made just now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<4>)]
+    pub entered: Option<Entered>,
     /// What they may watch.
     pub access: Access,
     /// When the server last saw them.

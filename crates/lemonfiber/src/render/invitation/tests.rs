@@ -3,7 +3,7 @@ use crate::render::fixtures::drawn_under;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::model::{
-    Applied, Invitation, InvitationEntry, InvitationStanding, Linked, StuckReport,
+    Applied, EnteredBefore, Invitation, InvitationEntry, InvitationStanding, Linked, StuckReport,
 };
 use lemonfiber_core::ports::service::Unrated;
 
@@ -612,4 +612,20 @@ fn somebody_shared_with_is_told_where_they_accept() {
             "{said}"
         );
     }
+}
+
+/// The operator reads whether somebody was in a new account with the invitation itself.
+#[test]
+fn an_invitation_says_whether_somebody_was_in_the_new_account() {
+    let report = Invitation {
+        entry: InvitationEntry {
+            entered: Some(EnteredBefore::PutOut),
+            ..InvitationEntry::default()
+        },
+        ..offered(Vec::new())
+    };
+
+    let said = invitation(&report).text();
+
+    assert!(said.contains("Somebody was in the account"), "{said}");
 }

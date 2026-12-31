@@ -6661,6 +6661,26 @@
           }
         ]
       },
+      "EnteredBefore": {
+        "description": "Whether somebody was in an account this act made before its password stood.",
+        "oneOf": [
+          {
+            "const": "nobody",
+            "description": "Nobody was.",
+            "type": "string"
+          },
+          {
+            "const": "put-out",
+            "description": "Somebody was. Everything of theirs was ended and the password set anew, so nothing of it\nis left.",
+            "type": "string"
+          },
+          {
+            "const": "not-known",
+            "description": "The media server does not say.",
+            "type": "string"
+          }
+        ]
+      },
       "Entry": {
         "description": "One change, as a reader meets it.",
         "properties": {
@@ -9842,6 +9862,17 @@
               "boolean",
               "null"
             ]
+          },
+          "entered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnteredBefore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether somebody was in the account before its password stood. For the operator, never\nfor the person invited. Absent where this act made no account with a password."
           },
           "hours": {
             "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one lemonfiber made that nobody has\nbeen in is removed, where the media server tells that nobody chose a password, and any\nother is switched off and kept.",

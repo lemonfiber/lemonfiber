@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::app::{Inviting, Reissuing};
+use crate::model::EnteredBefore;
+use crate::ports::service::Entered;
 
 /// Removing somebody dispatches, and unconfirmed it removes nobody.
 ///
@@ -150,6 +152,29 @@ async fn offering_an_account_hands_back_one_address_and_a_name() {
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
 }
 
+/// The operator is told whether somebody was in a new account before its password stood, as the
+/// media server says it. One that says nothing of it leaves it not known, never at nobody.
+#[tokio::test]
+async fn the_operator_is_told_whether_somebody_was_in_a_new_account_before_its_password() {
+    for (tag, told, said) in [
+        ("nobody", Some(Entered::Nobody), EnteredBefore::Nobody),
+        ("put-out", Some(Entered::PutOut), EnteredBefore::PutOut),
+        ("unsaid", None, EnteredBefore::NotKnown),
+    ] {
+        let env = recorded_admin(&format!("entered-{tag}"));
+        let mut made = media::member("9", "ana", false);
+        made.entered = told;
+        let mut routes = vec![(media::identity("invite"), vec![media::answered(&made)])];
+        routes.extend(answering(&[], &[]));
+
+        let offered = offering(&env, Fake::by_path_in_turn(routes), "ana").await;
+
+        let entered = invited(&offered).and_then(|report| report.entry.entered);
+        assert_eq!(entered, Some(said), "{tag}: {offered:?}");
+        let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    }
+}
+
 /// A machine nobody can arrive at is said to be one, rather than guessed around.
 ///
 /// An invitation is an address somebody else types. Building one from a default
@@ -277,9 +302,9 @@ async fn an_account_already_here_is_offered_again_rather_than_made_twice() {
     let made = offering(&env, http, "ana").await;
 
     assert!(
-        invited(&made).is_some_and(
-            |report| report.standing == InvitationStanding::Waiting && report.name == "Ana"
-        ),
+        invited(&made).is_some_and(|report| report.standing == InvitationStanding::Waiting
+            && report.name == "Ana"
+            && report.entry.entered.is_none()),
         "{made:?}"
     );
     assert!(

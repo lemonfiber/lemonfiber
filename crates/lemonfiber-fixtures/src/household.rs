@@ -272,6 +272,7 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             last_signed_in: None,
             locks: None,
             taken_out: lemonfiber_ports::service::TakenOut::NotKnown,
+            entered: None,
             access: Access::default(),
             last_seen: None,
         })

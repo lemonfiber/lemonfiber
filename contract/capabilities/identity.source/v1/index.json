@@ -19,7 +19,7 @@
     },
     {
       "path": "identity.source/v1/operations/household.json",
-      "sha256": "8a574ce6b388cb3c6d88a9615b6cbec8e691bfa50d1cc86e464cd867cccd9acf"
+      "sha256": "ac4b5538a2bea930d60ec3ee3a3c0fe4f22db2c02942e64529ebeed64bc725d8"
     },
     {
       "path": "identity.source/v1/operations/whoever.json",
@@ -31,7 +31,7 @@
     },
     {
       "path": "identity.source/v1/operations/invite.json",
-      "sha256": "86f3b88feca8dd5f99f5500d443d2d6027f31998d5a55b6721b878c22c0032ce"
+      "sha256": "594508aed0d1b844578adad760e9ec2a674d1d1f657ea12dd2b1c9da0b67e5f2"
     },
     {
       "path": "identity.source/v1/operations/reset.json",
