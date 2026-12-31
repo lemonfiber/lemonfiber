@@ -136,8 +136,8 @@ fn the_listing_reads_each_setting_with_its_readers_and_each_secret_without_its_v
          \x20   reads     komga as KOMGA_TOKEN\n\
          \n\
          Change one with lemonfiber settings set <setting>=<value>; a secret a service waits \
-         for is entered with lemonfiber settings secret <secret>, and one held is replaced \
-         with lemonfiber credentials --rotate."
+         for is entered with lemonfiber settings secret <secret>, which also replaces a VPN \
+         login, and any other one held is replaced with lemonfiber credentials --rotate."
     );
 }
 
@@ -726,7 +726,7 @@ fn a_change_taking_a_login_names_its_secrets_and_what_trying_them_came_to() {
         "{offered}"
     );
     assert!(
-        offered.contains("gluetun:countries=Belgium gluetun:wireguard-key --offer"),
+        offered.contains("\"gluetun:countries=Belgium\" gluetun:wireguard-key --offer"),
         "{offered}"
     );
     let made = super::changed(&taking(true), false).text();

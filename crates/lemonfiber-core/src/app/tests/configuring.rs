@@ -132,18 +132,24 @@ async fn showing_settings_withholds_credentials() {
 /// A key kept as a secret whose change cannot be journalled is not kept.
 #[tokio::test]
 async fn a_secret_whose_change_cannot_be_journalled_is_refused() {
+    const KEY: &str = "LIBRARY_CURATE_TV_API_KEY";
     let path = config_scratch("unjournalled-secret");
     let ctx = with_config(&path);
+    crate::test_support::recorded_as(&path, KEY, "held-key");
     let _ = std::fs::create_dir_all(path.with_file_name(crate::config::paths::JOURNAL));
 
     let refused = dispatch(
-        Command::ConfigSet(Setting::to("SONARR_API_KEY", "abc123").agreed(true)),
+        Command::ConfigSet(Setting::to(KEY, "abc123").agreed(true)),
         &ctx,
     )
     .await;
 
-    assert!(refused.is_err());
+    assert!(refused.is_err(), "{refused:?}");
     assert!(!std::fs::read_to_string(&*path).is_ok_and(|held| held.contains("abc123")));
+    assert_eq!(
+        crate::settings::Stores::of(&ctx).secrets.value(KEY),
+        Some("held-key")
+    );
     let _ = std::fs::remove_dir_all(path.parent().unwrap_or(std::path::Path::new("/")));
 }
 

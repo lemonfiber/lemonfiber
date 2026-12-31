@@ -426,23 +426,53 @@ fn stack_of(machine: &Machine) -> std::path::PathBuf {
 /// and putting the change back writes the earlier one in again.
 #[tokio::test]
 async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
-    let machine = machine("entered", Reporting::absent());
+    let machine = machine("entered", running(&[]));
     registered(&machine, crate::test_support::a_trusted_crossing_reader());
     crate::test_support::recorded_as(&machine.env, CROSSING, "recorded-key");
-    let file = machine.env.with_file_name("env").join("reader.env");
-    let holds = |value: &str| {
-        std::fs::read_to_string(&file).is_ok_and(|text| text == format!("SONARR_KEY={value}\n"))
-    };
-    let entered = |value: &'static str| {
-        crate::app::configuring::set(&machine.ctx, crate::app::Setting::to(CROSSING, value))
-    };
 
-    let rehearsing = machine.ctx.clone().rehearsing();
-    let rehearsed = crate::app::configuring::set(
-        &rehearsing,
+    let answered = crate::app::configuring::set(
+        &machine.ctx,
         crate::app::Setting::to(CROSSING, "entered-key"),
     )
     .await;
+
+    assert!(
+        answered.as_ref().is_ok_and(|report| report
+            .consumers
+            .iter()
+            .any(|one| one.consumer == "reader" && matches!(one.reach, Reach::Pending { .. }))),
+        "{answered:?}"
+    );
+    assert!(reads(&machine, "entered-key"));
+    let last =
+        crate::app::recover::journal_at(&machine.env.with_file_name(crate::config::paths::JOURNAL))
+            .ok()
+            .and_then(|journal| journal.changes().last().map(|change| change.at))
+            .unwrap_or_default();
+    let undone = crate::app::putting_back::undo(&machine.ctx, Some(last)).await;
+
+    assert!(undone.is_ok(), "{undone:?}");
+    assert!(reads(&machine, "recorded-key"));
+}
+
+/// Whether the file of the service `machine`'s key crosses to holds `value`.
+fn reads(machine: &Machine, value: &str) -> bool {
+    let file = machine.env.with_file_name("env").join("reader.env");
+    std::fs::read_to_string(file).is_ok_and(|text| text == format!("SONARR_KEY={value}\n"))
+}
+
+/// A key entered where none is in force yet is written even while the engine is away, and what
+/// reads it is said to be perhaps still on the old one, with what starts it.
+#[tokio::test]
+async fn a_key_entered_while_what_runs_cannot_be_read_says_what_to_start() {
+    let machine = machine("entered-unread", Reporting::absent());
+    registered(&machine, crate::test_support::a_trusted_crossing_reader());
+    let waiting = crate::app::credentials::pending::pending(CROSSING);
+    crate::test_support::recorded_as(&machine.env, &waiting, "waiting-key");
+    let entering = || crate::app::Setting::to(CROSSING, "entered-key");
+
+    let rehearsing = machine.ctx.clone().rehearsing();
+    let rehearsed = crate::app::configuring::set(&rehearsing, entering()).await;
     assert!(
         rehearsed
             .as_ref()
@@ -453,7 +483,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
         "{rehearsed:?}"
     );
 
-    let answered = entered("entered-key").await;
+    let answered = crate::app::configuring::set(&machine.ctx, entering()).await;
     assert!(
         answered.as_ref().is_ok_and(|report| report
             .consumers
@@ -463,16 +493,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
                     if detail.contains("it may still run on the old value")))),
         "{answered:?}"
     );
-    assert!(holds("entered-key"));
-    let last =
-        crate::app::recover::journal_at(&machine.env.with_file_name(crate::config::paths::JOURNAL))
-            .ok()
-            .and_then(|journal| journal.changes().last().map(|change| change.at))
-            .unwrap_or_default();
-    let undone = crate::app::putting_back::undo(&machine.ctx, Some(last)).await;
-
-    assert!(undone.is_ok(), "{undone:?}");
-    assert!(holds("recorded-key"));
+    assert!(reads(&machine, "entered-key"));
 }
 
 /// A crossing key an undo puts back is written into every file that reads it, so no reader

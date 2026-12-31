@@ -38,7 +38,7 @@ fn listed(report: &SettingsReport) -> Lines {
         lines.extend(secret_lines(secret));
     }
     lines.extend(super::waiting::waiting(&report.waiting));
-    lines.spaced("Change one with lemonfiber settings set <setting>=<value>; a secret a service waits for is entered with lemonfiber settings secret <secret>, a VPN login may replace the one held, and lemonfiber credentials --rotate says how any other is replaced.");
+    lines.spaced("Change one with lemonfiber settings set <setting>=<value>; a secret a service waits for is entered with lemonfiber settings secret <secret>, which also replaces a VPN login, and any other one held is replaced with lemonfiber credentials --rotate.");
     lines
 }
 
