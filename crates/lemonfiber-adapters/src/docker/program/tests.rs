@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use bollard::container::LogOutput;
 use bollard::models::{ContainerSummary, ContainerWaitResponse, MountType};
-use lemonfiber_ports::program::{Bound, Joined, Run, Source, Unran};
+use lemonfiber_ports::program::{Bound, Handed, Joined, Run, Source, Unran};
 
 use lemonfiber_ports::program::LEFT_BEHIND;
 
@@ -16,6 +16,7 @@ fn run() -> Run {
         program: None,
         args: vec!["--version".to_owned()],
         env: vec!["TZ=UTC".to_owned()],
+        handed: None,
         user: Some("1000:1000".to_owned()),
         security_opt: vec!["no-new-privileges:true".to_owned()],
         cap_drop: vec!["ALL".to_owned()],
@@ -141,6 +142,7 @@ fn a_proofs_container_has_no_network_no_shell_and_only_what_the_run_settled() {
     assert_eq!(asked.network_disabled, Some(true));
     assert_eq!(asked.tty, Some(false));
     assert_eq!(asked.open_stdin, Some(false));
+    assert_eq!(asked.attach_stdin, Some(false));
     assert_eq!(asked.attach_stdout, Some(true));
     assert_eq!(asked.attach_stderr, Some(false));
     assert_eq!(
@@ -178,6 +180,18 @@ fn a_proofs_container_has_no_network_no_shell_and_only_what_the_run_settled() {
     assert_eq!(mount.source.as_deref(), Some("/tmp/copy"));
     assert_eq!(mount.target.as_deref(), Some("/config"));
     assert_eq!(mount.bind_options, None);
+}
+
+#[test]
+fn what_a_run_is_handed_opens_its_standard_input_once_and_is_in_nothing_the_engine_is_asked() {
+    let asked = body(&Run {
+        handed: Some(Handed::of(b"a-secret".to_vec())),
+        ..run()
+    });
+    assert_eq!(asked.attach_stdin, Some(true));
+    assert_eq!(asked.open_stdin, Some(true));
+    assert_eq!(asked.stdin_once, Some(true));
+    assert!(!format!("{asked:?}").contains("a-secret"));
 }
 
 #[test]

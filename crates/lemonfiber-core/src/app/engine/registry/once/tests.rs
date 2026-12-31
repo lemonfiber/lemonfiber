@@ -39,6 +39,7 @@ fn run(image: &str) -> Run {
         program: None,
         args: Vec::new(),
         env: Vec::new(),
+        handed: None,
         user: None,
         security_opt: Vec::new(),
         cap_drop: Vec::new(),

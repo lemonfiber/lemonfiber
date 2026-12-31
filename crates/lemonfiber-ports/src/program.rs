@@ -29,6 +29,8 @@ pub struct Run {
     pub args: Vec<String>,
     /// Its whole environment, as `NAME=value`.
     pub env: Vec<String>,
+    /// What it is handed on its standard input, which then ends; nothing where it has none.
+    pub handed: Option<Handed>,
     /// Who it runs as, as `uid:gid`, or nothing for the image's own choice.
     pub user: Option<String>,
     /// What it may not gain once started.
@@ -56,6 +58,33 @@ pub struct Run {
     /// Whether the engine pulls the image first, where it may reach a registry.
     pub pull: bool,
 }
+
+/// What a run is handed on its standard input alone, never written where it is debugged.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Handed(Vec<u8>);
+
+impl Handed {
+    /// `bytes`, to be handed over.
+    #[must_use]
+    pub const fn of(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    /// The bytes, for the one place that hands them over.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Handed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(WITHHELD)
+    }
+}
+
+/// What stands for what is handed over wherever it is debugged.
+const WITHHELD: &str = "<withheld>";
 
 /// The network a run's container joins.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -166,3 +195,6 @@ pub trait Program: Send + Sync {
     /// image, or refuses the container; nothing is left behind in any of them.
     async fn run(&self, run: &Run) -> Result<Ran, Unran>;
 }
+
+#[cfg(test)]
+mod tests;

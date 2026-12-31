@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::fake;
 use lemonfiber_adapters::Daemon;
-use lemonfiber_ports::program::{Ended, Joined, Program as _, Run, Unran};
+use lemonfiber_ports::program::{Ended, Handed, Joined, Program as _, Run, Unran};
 
 fn run(within: Duration) -> Run {
     Run {
@@ -15,6 +15,7 @@ fn run(within: Duration) -> Run {
         program: None,
         args: vec!["--version".to_owned()],
         env: vec!["TZ=UTC".to_owned()],
+        handed: None,
         user: Some("1000:1000".to_owned()),
         security_opt: vec!["no-new-privileges:true".to_owned()],
         cap_drop: vec!["ALL".to_owned()],
@@ -96,6 +97,55 @@ async fn a_run_reports_what_it_wrote_and_how_it_ended_and_leaves_nothing_behind(
         !asked.iter().any(|path| path.contains("/images/create")),
         "nothing is pulled: {asked:?}"
     );
+    engine.stop().await;
+}
+
+#[tokio::test]
+async fn what_a_run_is_handed_reaches_its_standard_input_whole_and_ends() {
+    let mut engine = fake::engine(
+        "program-handed",
+        vec![
+            ("/containers/json", fake::Reply::Body(200, "[]".to_owned())),
+            ("/containers/p1/attach", fake::Reply::Echoed),
+            (
+                "/containers/p1/start",
+                fake::Reply::Body(204, String::new()),
+            ),
+            (
+                "/containers/p1/wait",
+                fake::Reply::Body(200, r#"{"StatusCode":0}"#.to_owned()),
+            ),
+            (
+                "/containers/create",
+                fake::Reply::Body(201, r#"{"Id":"p1","Warnings":[]}"#.to_owned()),
+            ),
+            ("/containers/p1?", fake::Reply::Body(204, String::new())),
+        ],
+    );
+
+    let ran = Daemon::at(&engine.socket)
+        .run(&Run {
+            handed: Some(Handed::of(b"URL=https://api.example\0".to_vec())),
+            ..run(Duration::from_secs(5))
+        })
+        .await;
+
+    assert_eq!(
+        ran.map(|ran| (ran.ended, ran.stdout)),
+        Ok((Ended::Exited(0), b"URL=https://api.example\0".to_vec()))
+    );
+    let asked = engine.asked_for();
+    assert!(
+        asked
+            .iter()
+            .any(|path| path.contains("/attach") && path.contains("stdin=true")),
+        "{asked:?}"
+    );
+    assert!(
+        asked.iter().all(|path| !path.contains("api.example")),
+        "{asked:?}"
+    );
+    assert_eq!(removed(&asked), 1);
     engine.stop().await;
 }
 

@@ -306,6 +306,7 @@ pub(crate) async fn ran(
         program: None,
         args: args.iter().map(|one| (*one).to_owned()).collect(),
         env: Vec::new(),
+        handed: None,
         user: None,
         security_opt: SECURITY.map(str::to_owned).to_vec(),
         cap_drop: DROPPED.map(str::to_owned).to_vec(),

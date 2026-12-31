@@ -190,6 +190,7 @@ pub(crate) fn settled(
         program: None,
         args: run.args.clone(),
         env,
+        handed: None,
         user,
         security_opt,
         cap_drop,

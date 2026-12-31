@@ -31,6 +31,8 @@ pub enum Reply {
     Multiplexed(Vec<(u8, String)>),
     /// The same framing, behind the protocol upgrade `exec` performs.
     Upgraded(Vec<(u8, String)>),
+    /// An upgrade that answers, on standard output, all the client writes until it ends its side.
+    Echoed,
     /// An upgrade whose one frame promises more than it delivers.
     ///
     /// What a stream cut mid-chunk looks like from the reading end: a header
@@ -119,6 +121,7 @@ fn rendered(reply: &Reply) -> Vec<u8> {
             }
             out
         }
+        Reply::Echoed => upgraded().as_bytes().to_vec(),
         Reply::Quiet(frames) => {
             let body: Vec<u8> = frames
                 .iter()
@@ -322,6 +325,11 @@ async fn answer(
 
                         let _ = socket.write_all(&rendered(&reply)).await;
                         let _ = socket.flush().await;
+                        if matches!(reply, Reply::Echoed) {
+                            let mut written = String::new();
+                            let _ = socket.read_to_string(&mut written).await;
+                            let _ = socket.write_all(&frame(1, &written)).await;
+                        }
                         if matches!(reply, Reply::Quiet(_) | Reply::Held) {
                             let mut rest = [0_u8; 64];
                             while socket.read(&mut rest).await.is_ok_and(|read| read > 0) {}

@@ -75,6 +75,7 @@ async fn taken(ctx: &Ctx, image: &str, family: Family) -> bool {
         program: Some(SHELL.to_owned()),
         args: vec!["-c".to_owned(), family.trying()],
         env: Vec::new(),
+        handed: None,
         user: None,
         security_opt: SECURITY.map(str::to_owned).to_vec(),
         cap_drop: DROPPED.map(str::to_owned).to_vec(),

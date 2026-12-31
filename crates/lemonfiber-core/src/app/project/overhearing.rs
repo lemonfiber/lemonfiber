@@ -63,6 +63,7 @@ pub(crate) async fn resolvers(ctx: &Ctx) -> Result<Vec<IpAddr>, String> {
             .chain(addresses.iter().map(IpAddr::to_string))
             .collect(),
         env: Vec::new(),
+        handed: None,
         user: None,
         security_opt: SECURITY.map(str::to_owned).to_vec(),
         cap_drop: DROPPED.map(str::to_owned).to_vec(),

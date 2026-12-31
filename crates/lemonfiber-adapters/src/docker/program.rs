@@ -14,9 +14,12 @@ use bollard::query_parameters::{
     WaitContainerOptions,
 };
 use bollard::Docker;
+use tokio::io::{AsyncWrite, AsyncWriteExt as _};
 use tokio_stream::StreamExt as _;
 
-use lemonfiber_ports::program::{Bound, Ended, Joined, Ran, Run, Source, Unran, LEFT_BEHIND};
+use lemonfiber_ports::program::{
+    Bound, Ended, Handed, Joined, Ran, Run, Source, Unran, LEFT_BEHIND,
+};
 
 use super::{wording, Daemon};
 
@@ -82,11 +85,12 @@ pub(super) fn body(run: &Run) -> ContainerCreateBody {
         cmd: Some(run.args.clone()),
         env: Some(run.env.clone()),
         user: run.user.clone(),
-        attach_stdin: Some(false),
+        attach_stdin: Some(run.handed.is_some()),
         attach_stdout: Some(true),
         attach_stderr: Some(false),
         tty: Some(false),
-        open_stdin: Some(false),
+        open_stdin: Some(run.handed.is_some()),
+        stdin_once: Some(run.handed.is_some()),
         network_disabled: Some(run.network == Joined::Nothing),
         labels: Some(HashMap::from([(PROOF_LABEL.to_owned(), "run".to_owned())])),
         host_config: Some(HostConfig {
@@ -169,6 +173,7 @@ pub(super) fn uncreated(error: &bollard::errors::Error, image: &str) -> Unran {
 /// Attach to the container, start it, and read it to its end or its limit.
 async fn watched(docker: &Docker, id: &str, run: &Run) -> Result<Ran, Unran> {
     let attaching = AttachContainerOptionsBuilder::default()
+        .stdin(run.handed.is_some())
         .stdout(true)
         .stderr(false)
         .stream(true)
@@ -182,6 +187,9 @@ async fn watched(docker: &Docker, id: &str, run: &Run) -> Result<Ran, Unran> {
     launched(docker, id).await?;
     let mut stdout = Vec::new();
     let ending = tokio::time::timeout(run.within, async {
+        if let Some(handed) = &run.handed {
+            given(attached.input, handed).await;
+        }
         read(attached.output, &mut stdout, run.read_at_most).await;
         exited(&watching, id).await
     })
@@ -196,6 +204,13 @@ async fn watched(docker: &Docker, id: &str, run: &Run) -> Result<Ran, Unran> {
             stdout,
         }),
     }
+}
+
+/// Hand the container `handed` on its standard input, and end it. A program that stopped
+/// reading is told by how it exits.
+async fn given(mut input: impl AsyncWrite + Unpin, handed: &Handed) {
+    let _ = input.write_all(handed.bytes()).await;
+    let _ = input.shutdown().await;
 }
 
 /// Everything the container writes to standard output, keeping at most `most` bytes and
