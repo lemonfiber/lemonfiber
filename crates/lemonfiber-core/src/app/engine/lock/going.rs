@@ -42,7 +42,8 @@ struct Said {
     steps: u64,
     /// What the claim says now.
     now: String,
-    /// What it said before that, which still stands where writing the last step was cut off.
+    /// What it was last seen to say, which still stands where the last step could not be
+    /// written.
     before: String,
     /// When that was said.
     at: Instant,
@@ -95,12 +96,14 @@ impl Going {
     /// Say it, holding what the claim says until it is written.
     async fn stepped(&self) {
         let mut said = self.said.lock().await;
-        if !self.due(said.at) || !said.stands_as(self.standing().await.as_deref()) {
+        let standing = self.standing().await.filter(|now| said.stands_as(now));
+        let Some(standing) = standing.filter(|_| self.due(said.at)) else {
             return;
-        }
+        };
         said.steps = said.steps.saturating_add(1);
         let next = format!("{}\n{STEP} {}", self.first, said.steps);
-        said.before = std::mem::replace(&mut said.now, next);
+        said.before = standing;
+        said.now = next;
         said.at = Instant::now();
         self.filesystem.write(&self.path, &said.now).await;
     }
@@ -111,8 +114,7 @@ impl Going {
     pub(super) async fn claim(&self) -> Option<String> {
         let said = self.said.lock().await;
         let standing = self.standing().await?;
-        (said.stands_as(Some(&standing)) || cut_short(&said.now, &standing))
-            .then(|| said.now.clone())
+        (said.stands_as(&standing) || cut_short(&said.now, &standing)).then(|| said.now.clone())
     }
 
     /// What the claim file holds now.
@@ -122,9 +124,9 @@ impl Going {
 }
 
 impl Said {
-    /// Whether `standing` is what this claim says, or said before its last step.
-    fn stands_as(&self, standing: Option<&str>) -> bool {
-        standing.is_some_and(|standing| standing == self.now || standing == self.before)
+    /// Whether `standing` is what this claim says, or was last seen to say.
+    fn stands_as(&self, standing: &str) -> bool {
+        standing == self.now || standing == self.before
     }
 }
 

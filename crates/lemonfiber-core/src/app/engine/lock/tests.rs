@@ -302,3 +302,23 @@ async fn whoever_listens_to_the_run_hears_all_an_operation_says() {
     assert_eq!(heard.said(), ["one service answers"]);
     released(first).await;
 }
+
+/// Steps that cannot be written, as where the disk is full, leave the claim this operation's to
+/// give back.
+#[tokio::test(start_paused = true)]
+async fn an_operation_whose_steps_cannot_be_written_gives_the_stack_back() {
+    let files = Arc::new(Remembering::default());
+    let ctx = ctx(&files);
+    let first = taken(&ctx, "seed").await;
+    let working = first.working(&ctx);
+    let made = files.at(&lockfile());
+    files.fill();
+
+    for _ in 0..3 {
+        working.step(tokio::time::sleep(APART)).await;
+    }
+    assert_eq!(files.at(&lockfile()), made);
+    released(first).await;
+
+    assert_eq!(files.at(&lockfile()), None);
+}
