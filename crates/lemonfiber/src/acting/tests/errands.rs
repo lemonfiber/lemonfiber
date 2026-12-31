@@ -351,6 +351,7 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
             agreement: "what this listing named itself".to_owned(),
         },
         data_location: None,
+        elsewhere: None,
         done: None,
     }
 }

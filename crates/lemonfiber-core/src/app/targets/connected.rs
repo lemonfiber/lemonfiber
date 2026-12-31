@@ -16,6 +16,7 @@ use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
 use crate::error::{Problem, Remedy};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
+use crate::plugin::Installed;
 use crate::wiring::{Chosen, Fillers, Operated, Substitution, FILLS_KEY};
 use lemonfiber_contract::capabilities::{identity::source, media::serve};
 
@@ -207,9 +208,82 @@ const FILLED: [&str; 2] = [serve::CAPABILITY, source::CAPABILITY];
 ///
 /// The refusal, or that the record of the connection cannot be read.
 pub(crate) fn kept_in_place(ctx: &Ctx, going: &[&str]) -> Result<(), Box<Problem>> {
+    let Some(connected) = recorded(ctx)?.filter(|one| going.contains(&one.service.as_str())) else {
+        return Ok(());
+    };
+    Err(Box::new(if connected.returning {
+        crate::connecting::refusing::not_back(&called(ctx, &connected.service))
+    } else {
+        crate::connecting::refusing::still_connected(&connected.server.name)
+    }))
+}
+
+/// What the service `id` of the stack is called, or its id where nothing says.
+fn called(ctx: &Ctx, id: &str) -> String {
+    here(ctx)
+        .and_then(|fillers| fillers.service(id).map(|one| one.name.clone()))
+        .unwrap_or_else(|| id.to_owned())
+}
+
+/// Every service of the stack here, where its manifest can be read.
+fn here(ctx: &Ctx) -> Option<Fillers> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    Some(super::fillers_here(ctx, &manifest))
+}
+
+/// [`kept_in_place`], of each of `fillers` and of the server each stands in front of.
+fn kept_behind(ctx: &Ctx, fillers: &[&str]) -> Result<(), Box<Problem>> {
+    if fillers.is_empty() {
+        return Ok(());
+    }
+    let standing = here(ctx);
+    let servers = fillers.iter().filter_map(|id| {
+        let standing = standing.as_ref()?;
+        let server = standing.fronted_by(standing.service(id)?)?;
+        Some(server.id.as_str())
+    });
+    let going: Vec<&str> = fillers.iter().copied().chain(servers).collect();
+    kept_in_place(ctx, &going)
+}
+
+/// [`kept_in_place`], of each service of `was` that `would`, the version taking its place, can no
+/// longer have stand for a server the operator runs: gone, not made for it, or of a plugin that
+/// no longer fills what a media server fills.
+///
+/// # Errors
+///
+/// As [`kept_in_place`].
+pub(crate) fn kept_by(ctx: &Ctx, was: &Installed, would: &Installed) -> Result<(), Box<Problem>> {
+    let fills = |installed: &Installed, capability: &str| {
+        let mut services = installed.services.iter();
+        services.any(|one| one.provides.iter().any(|provided| provided == capability))
+    };
+    let on = FILLED
+        .iter()
+        .all(|capability| fills(would, capability) || !fills(was, capability));
+    let stands = |service: &str| {
+        let mut services = would.services.iter();
+        on && services.any(|one| one.service == service && one.fields.own.is_some())
+    };
+    let going: Vec<&str> = was
+        .services
+        .iter()
+        .map(|one| one.service.as_str())
+        .filter(|service| !stands(service))
+        .collect();
+    kept_in_place(ctx, &going)
+}
+
+/// Refuse to stop or take over what else runs on this machine while a server the operator runs
+/// on it is connected.
+///
+/// # Errors
+///
+/// The refusal, or that the record of the connection cannot be read.
+pub(crate) fn kept_running(ctx: &Ctx) -> Result<(), Box<Problem>> {
     match recorded(ctx)? {
-        Some(connected) if going.contains(&connected.service.as_str()) => Err(Box::new(
-            crate::connecting::refusing::still_connected(&connected.server.name),
+        Some(connected) if !connected.line.this_machine.is_empty() => Err(Box::new(
+            crate::connecting::refusing::runs_here(&connected.server.name),
         )),
         Some(_) | None => Ok(()),
     }
@@ -233,7 +307,7 @@ pub(crate) fn kept_filling(ctx: &Ctx, substitution: &Substitution) -> Result<(),
         .chain(along)
         .map(String::as_str)
         .collect();
-    kept_in_place(ctx, &going)
+    kept_behind(ctx, &going)
 }
 
 /// [`kept_in_place`], of each service `run` chose that putting it back would choose no more.
@@ -263,11 +337,8 @@ pub(crate) fn kept_chosen(ctx: &Ctx, run: &[&Change]) -> Result<(), Box<Problem>
             }
         }
     }
-    if going.is_empty() {
-        return Ok(());
-    }
     let going: Vec<&str> = going.iter().map(String::as_str).collect();
-    kept_in_place(ctx, &going)
+    kept_behind(ctx, &going)
 }
 
 /// Say of the service among `services` whose place the connected server takes that it stands

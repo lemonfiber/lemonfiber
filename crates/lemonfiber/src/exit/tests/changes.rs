@@ -46,6 +46,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
             rehearsed: false,
             would: would.clone(),
             data_location: None,
+            elsewhere: None,
             done: None,
         }))),
         shown(std::process::ExitCode::from(VALIDATION))
@@ -55,6 +56,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
             rehearsed: false,
             would,
             data_location: None,
+            elsewhere: None,
             done: Some(Restored {
                 scope: Scope::WholeStack,
                 from_version: "0.7.0".to_owned(),

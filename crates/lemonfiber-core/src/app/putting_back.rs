@@ -191,15 +191,15 @@ fn laid_out(ctx: &Ctx) -> Result<(crate::config::paths::Paths, std::path::PathBu
         .ok_or_else(|| Box::new(nowhere_to_look()))
 }
 
-/// Refuse to put `run` back, which takes the plugin `leaving` away where it names one, while a
-/// media server of the operator's own is connected in a place it would change.
+/// Refuse to put `run` back, which takes files of `plugin` away where it was a run of one, while
+/// a media server of the operator's own is connected in a place it would change.
 ///
 /// # Errors
 ///
 /// The refusal, or that what is installed or connected cannot be read.
-fn connected_kept(ctx: &Ctx, run: &[&Change], leaving: Option<&str>) -> Result<(), Box<Problem>> {
+fn connected_kept(ctx: &Ctx, run: &[&Change], plugin: Option<&str>) -> Result<(), Box<Problem>> {
     super::targets::connected::kept_chosen(ctx, run)?;
-    let Some(plugin) = leaving else {
+    let Some(plugin) = plugin else {
         return Ok(());
     };
     let register = super::plugins::read(ctx)?;
@@ -221,7 +221,7 @@ async fn named(ctx: &Ctx, at: Instant, containers: Containers) -> Result<Reversa
     let run: Vec<&Change> = together(changes, &operation, at);
     let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().copied().any(made));
     if containers == Containers::Standing {
-        connected_kept(ctx, &run, leaving)?;
+        connected_kept(ctx, &run, crate::plugin::owned_by(&operation))?;
     }
     carried_out(
         ctx,

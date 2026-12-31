@@ -489,6 +489,24 @@ pub(crate) fn left_behind(ctx: &Ctx) -> Option<Outside> {
     })
 }
 
+/// What lemonfiber made at the server connected, which a restore of everything lemonfiber keeps
+/// writes the only list of over; none where none is connected or the record cannot be read.
+pub(crate) fn written_over(ctx: &Ctx) -> Option<Outside> {
+    let connected = recorded(ctx).ok().flatten()?;
+    Some(Outside {
+        what: said_to_stay(&connected),
+        why:
+            "It is on a server lemonfiber does not run. The backup puts the list of it back as it \
+              was then, so what was made there since is on no list any more, and none of it is \
+              where the backup is from before that server was connected."
+                .to_owned(),
+        by_hand: "Where that is so, run lemonfiber media-server disconnect before you restore, \
+                  which takes it out. Afterwards, remove it at that server yourself"
+            .to_owned(),
+        found: true,
+    })
+}
+
 /// Everything lemonfiber made at `connected`, or may have, by name.
 fn said_to_stay(connected: &Connected) -> String {
     let made = connected

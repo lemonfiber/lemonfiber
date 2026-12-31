@@ -138,3 +138,48 @@ async fn a_plugin_standing_for_the_operators_own_server_is_not_removed() {
     );
     assert_eq!(counted(reading(&ctx).await), Some(1));
 }
+
+/// Nor is its install put back, which minted no secret here and would take its files away.
+#[tokio::test]
+async fn an_install_without_a_secret_standing_for_their_server_is_not_put_back() {
+    let ctx = proving(
+        "connected-undone",
+        Arc::new(Recording::answering(Ok(spoke("")))),
+        answering(200),
+    );
+    let installed = report(installing(&ctx, &source("connected-undone", PROVING)).await);
+    let stamp = installed.and_then(|report| {
+        let one = report.installed.first();
+        one.and_then(|one| one.installed_at)
+    });
+    assert!(stamp.is_some());
+    crate::test_support::connected_as(&ctx, "komga");
+
+    let undone = crate::app::putting_back::undo(&ctx, stamp).await;
+
+    assert_eq!(
+        undone.err().map(|problem| problem.code),
+        Some(crate::error::codes::connect::ALREADY_CONNECTED)
+    );
+}
+
+/// Nor is it updated to a version that is not made to stand for one.
+#[tokio::test]
+async fn a_plugin_standing_for_their_server_is_not_updated_to_one_that_cannot() {
+    let ctx = proving(
+        "connected-updated",
+        Arc::new(Recording::answering(Ok(spoke("")))),
+        answering(200),
+    );
+    let installed = installing(&ctx, &source("connected-updated", PROVING)).await;
+    assert_eq!(counted(installed), Some(1));
+    crate::test_support::connected_as(&ctx, "komga");
+
+    let refused = refusal(updating(&ctx, &source("connected-updated-next", &next())).await);
+
+    assert_eq!(
+        refused,
+        crate::error::codes::connect::ALREADY_CONNECTED.to_string()
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+}

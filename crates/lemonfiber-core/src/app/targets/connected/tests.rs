@@ -220,3 +220,73 @@ fn only_lemonfibers_own_account_there_is_asked_to_leave() {
         assert!(withheld(&ctx, MEDIA, LEAVE, other).is_some(), "{other}");
     }
 }
+
+/// A version that takes the place of one standing for the operator's own server has to be made for
+/// that and fill what a media server fills.
+#[test]
+fn a_version_that_could_stand_for_their_server_no_longer_is_refused() {
+    let (_kept, ctx) = recording("updated", None);
+    let own = serde_json::from_value(serde_json::json!({
+        "from": "1.2",
+        "majors": [1],
+        "told_at": { "path": "/about", "id": "/id", "version": "/version", "name": "/name" }
+    }));
+    let mut was = crate::test_support::a_media_server_of(&["movies"]);
+    assert!(own.is_ok(), "{own:?}");
+    for placed in was.services.iter_mut().filter(|one| one.service == SERVER) {
+        placed.fields.own = own.as_ref().ok().cloned();
+    }
+    crate::test_support::connected_as(&ctx, SERVER);
+    let changed = |change: fn(&mut crate::plugin::Placed)| {
+        let mut would = was.clone();
+        would.services.iter_mut().for_each(change);
+        super::kept_by(&ctx, &was, &would).map_err(|problem| problem.code)
+    };
+    let refused = Err(crate::error::codes::connect::ALREADY_CONNECTED);
+
+    assert_eq!(changed(|_| {}), Ok(()));
+    assert_eq!(changed(|one| one.fields.own = None), refused);
+    assert_eq!(changed(|one| one.service.push_str("-next")), refused);
+    for gone in [serve::CAPABILITY, source::CAPABILITY] {
+        let mut would = was.clone();
+        for placed in &mut would.services {
+            placed.provides.retain(|provided| provided != gone);
+        }
+        let kept = super::kept_by(&ctx, &was, &would).map_err(|problem| problem.code);
+        assert_eq!(kept, refused, "{gone}");
+    }
+}
+
+/// What else runs on this machine is neither taken over nor replaced while the operator's own
+/// server on it is connected.
+#[tokio::test]
+async fn nothing_here_is_taken_over_or_replaced_while_their_server_on_it_is_connected() {
+    use crate::app::command::MigrateAction;
+    use crate::migration::mode::Mode;
+    let (_kept, ctx) = recording("migrating", None);
+    let acts = || {
+        [
+            MigrateAction::Act {
+                mode: Mode::Adopt,
+                confirmed: true,
+            },
+            MigrateAction::Act {
+                mode: Mode::Replace,
+                confirmed: true,
+            },
+            MigrateAction::Replace { offer: None },
+        ]
+    };
+    for act in acts() {
+        let free = crate::migration::run::migrate(&ctx, act).await;
+        assert!(free.is_ok(), "{free:?}");
+    }
+    crate::test_support::connected_as(&ctx, SERVER);
+    for act in acts() {
+        let held = crate::migration::run::migrate(&ctx, act).await;
+        assert_eq!(
+            held.err().map(|problem| problem.code),
+            Some(crate::error::codes::connect::ALREADY_CONNECTED)
+        );
+    }
+}

@@ -110,6 +110,10 @@ pub struct Restoration {
     /// The data location the restored settings name, and whether it is there. Absent where
     /// the archive holds no settings or names none.
     pub data_location: Option<DataLocation>,
+    /// What lemonfiber made at a media server it does not run, whose only list a restore of the
+    /// whole stack writes over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elsewhere: Option<crate::uninstall::Outside>,
     /// What was put back, or nothing where nothing was.
     pub done: Option<Report>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
@@ -169,10 +173,14 @@ pub async fn run(
     .await?;
     naming::known(ctx, &would.manifest.scope)?;
     let data_location = location::located(ctx, &would).await;
+    let elsewhere = (would.manifest.scope == Scope::WholeStack)
+        .then(|| crate::connecting::run::written_over(ctx))
+        .flatten();
     if !consent.overwrites() {
         return Ok(Restoration {
             would,
             data_location,
+            elsewhere,
             done: None,
             rehearsed: false,
         });
@@ -190,6 +198,7 @@ pub async fn run(
         rehearsed: false,
         would,
         data_location,
+        elsewhere,
         done: Some(report),
     })
 }

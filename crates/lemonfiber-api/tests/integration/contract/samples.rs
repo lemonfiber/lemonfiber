@@ -309,6 +309,7 @@ fn a_restoration() -> lemonfiber_core::app::restore::Restoration {
             path: "/srv/media".to_owned(),
             there: false,
         }),
+        elsewhere: None,
         done: None,
     }
 }

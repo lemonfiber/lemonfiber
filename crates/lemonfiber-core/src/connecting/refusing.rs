@@ -172,6 +172,19 @@ pub(crate) fn still_connected(name: &str) -> Problem {
     )
 }
 
+/// The refusal to stop or take over what else runs on this machine, where the one connected,
+/// called `name`, runs.
+pub(crate) fn runs_here(name: &str) -> Problem {
+    Problem::new(
+        connect::ALREADY_CONNECTED,
+        format!("{name}, your own media server, runs on this machine and is connected"),
+        "This could stop it or start another in its place, and lemonfiber does neither to a \
+         server of yours. Nothing was changed.",
+        Remedy::new("Disconnect it first, then do this again")
+            .with_detail("lemonfiber media-server disconnect"),
+    )
+}
+
 /// The refusal of the server at `address`, which is the one lemonfiber runs.
 pub(crate) fn our_own(address: &str) -> Problem {
     Problem::new(

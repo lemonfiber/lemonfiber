@@ -1,7 +1,7 @@
 //! A media server chosen with signing in along: one entry in the journal, one undo.
 
 use super::parting::engine;
-use super::regenerating::{a_plugin_media_server_as, journal};
+use super::regenerating::{a_plugin_media_server_as, journal, recorded_as_installed};
 use super::{agreed, asked, fill, listing, recorded, substituting};
 use crate::app::Filling;
 use crate::journal::Kind;
@@ -205,4 +205,73 @@ async fn the_choice_a_connected_server_stands_in_is_not_put_back() {
         Some(crate::error::codes::connect::ALREADY_CONNECTED)
     );
     assert_eq!(recorded(&at).as_deref(), Some(BOTH));
+}
+
+/// A context named `named` whose media server is a plugin's, its adapter in front of it and
+/// chosen, beside the stack's own.
+async fn fronted(named: &str) -> (crate::app::Ctx, std::path::PathBuf) {
+    let (ctx, at) = beside(named);
+    recorded_as_installed(
+        &ctx,
+        crate::test_support::a_media_server_of(&["movies", "tv"]),
+    );
+    let chosen = agreed(&ctx, fill("media.serve", "media-adapter")).await;
+    assert!(chosen.is_ok(), "{chosen:?}");
+    crate::test_support::connected_as(&ctx, "media-upstream");
+    (ctx, at)
+}
+
+#[tokio::test]
+async fn signing_in_alone_is_not_moved_from_the_adapter_of_a_connected_server() {
+    let (ctx, at) = fronted("signing-fronted").await;
+    let before = recorded(&at);
+
+    for capability in ["identity.source", "media.serve"] {
+        let refused = substituting(&ctx, &fill(capability, "server")).await;
+        assert_eq!(
+            refused.err().map(|problem| problem.code),
+            Some(crate::error::codes::connect::ALREADY_CONNECTED),
+            "{capability}"
+        );
+    }
+    assert_eq!(recorded(&at), before);
+}
+
+#[tokio::test]
+async fn the_choice_of_a_connected_servers_adapter_is_not_put_back() {
+    let (ctx, at) = fronted("signing-fronted-undo").await;
+    let before = recorded(&at);
+    let stamp = journal(&ctx)
+        .iter()
+        .find(|change| matches!(&change.kind, Kind::Set { key, .. } if key == FILLS_KEY))
+        .map(|change| change.at);
+    assert!(stamp.is_some());
+
+    let back = crate::app::putting_back::undo(&ctx, stamp).await;
+
+    assert_eq!(
+        back.err().map(|problem| problem.code),
+        Some(crate::error::codes::connect::ALREADY_CONNECTED)
+    );
+    assert_eq!(recorded(&at), before);
+}
+
+/// While the server lemonfiber runs takes its place again, what is left to do is said, not that
+/// another is connected.
+#[tokio::test]
+async fn a_place_being_taken_back_is_kept_and_said_as_that() {
+    let (ctx, _) = fronted("signing-returning").await;
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::CONNECTED);
+    let written = at.as_ref().and_then(|at| std::fs::read_to_string(at).ok());
+    let returning = written
+        .map(|text| text.replacen("{", "{\"returning\":true,", 1))
+        .unwrap_or_default();
+    assert!(at.is_some_and(|at| std::fs::write(at, returning).is_ok()));
+
+    let refused = substituting(&ctx, &fill("media.serve", "server")).await;
+
+    assert_eq!(
+        refused.err().map(|problem| problem.code),
+        Some(crate::error::codes::connect::NOT_STANDING)
+    );
 }

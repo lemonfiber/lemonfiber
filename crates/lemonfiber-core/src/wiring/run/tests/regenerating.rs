@@ -26,7 +26,7 @@ pub(super) fn a_plugin_media_server_as(
 
 /// `installed` recorded as installed beside every plugin recorded before, with the project
 /// written as lemonfiber last wrote it; answers where the project is.
-fn recorded_as_installed(
+pub(super) fn recorded_as_installed(
     ctx: &crate::app::Ctx,
     installed: crate::plugin::Installed,
 ) -> std::path::PathBuf {

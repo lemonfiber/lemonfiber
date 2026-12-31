@@ -16,7 +16,7 @@ mod starting_over;
 mod taking_over;
 
 pub(crate) use folders::folders;
-pub(crate) use leaving::{left_behind, resumed};
+pub(crate) use leaving::{left_behind, resumed, written_over};
 pub(crate) use starting_over::resumed as started_over;
 
 use lemonfiber_contract::capabilities::server::connect;
