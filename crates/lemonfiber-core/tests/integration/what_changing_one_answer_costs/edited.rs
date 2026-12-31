@@ -43,7 +43,7 @@ async fn a_change_that_cannot_reach_the_file_reports_that_rather_than_a_proposal
     );
 
     let refused = dispatch(
-        Command::ConfigSet(Setting::to("LEMONFIBER_EXPLANATIONS", "off")),
+        Command::ConfigSet(Setting::to("LEMONFIBER_EXPLANATIONS", "off").typed()),
         &ctx,
     )
     .await

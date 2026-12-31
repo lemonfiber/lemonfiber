@@ -172,6 +172,7 @@ pub(crate) fn configuration(action: ConfigAction) -> Command {
             wait,
         } => Command::ConfigSet(
             Setting::to(&key, &value)
+                .typed()
                 .agreed(confirm)
                 .waiting(wait.into()),
         ),

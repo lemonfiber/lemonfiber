@@ -83,6 +83,8 @@ pub struct Findings {
     pub opens: Vec<Opening>,
     /// What this change stops running, by service name.
     pub stops: Vec<String>,
+    /// Each running service this change stops and starts again, by service name.
+    pub restarts: Vec<String>,
     /// What this change leaves exactly as it is, said in full — because an operator
     /// dropping a way of downloading is weighing whether they lose what they built
     /// with it.

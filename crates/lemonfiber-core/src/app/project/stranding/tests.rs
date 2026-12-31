@@ -344,7 +344,7 @@ async fn a_change_of_user_put_to_the_settings_says_what_it_affects_and_what_it_s
     let (ctx, _) = machine("stranding-set", Environment::LinuxNative, Some(1000));
 
     let answered =
-        crate::app::configuring::set(&ctx, crate::app::Setting::to(PUID_KEY, "1005")).await;
+        crate::app::configuring::set(&ctx, crate::app::Setting::to(PUID_KEY, "1005").typed()).await;
 
     let said = answered
         .ok()

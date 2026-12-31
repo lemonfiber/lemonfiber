@@ -1,25 +1,25 @@
-use super::{Consent, Review, Stance};
+use super::{Consent, Review, Stance, Yes};
 use crate::config::{
     store::REDACTED, DATA_ROOT_KEY, FRONT_DOOR_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY,
     PROVIDER_USER_KEY,
 };
 use crate::reconfigure::Cost;
 
-/// A change nobody has agreed to and that is not a rehearsal.
-const UNSAID: Consent = Consent {
-    settled: false,
+/// A change typed as a command, its cost not agreed to, that is not a rehearsal.
+const TYPED: Consent = Consent {
+    yes: Yes::Typed,
     rehearsing: false,
 };
 
 /// The same, agreed to.
 const AGREED: Consent = Consent {
-    settled: true,
+    yes: Yes::Agreed,
     rehearsing: false,
 };
 
 #[test]
 fn a_consequential_change_nobody_agreed_to_is_staged_and_writes_nothing() {
-    let review = Review::proposed(DATA_ROOT_KEY, Some("/srv/old"), "/srv/new", &UNSAID);
+    let review = Review::proposed(DATA_ROOT_KEY, Some("/srv/old"), "/srv/new", &TYPED);
     assert_eq!(review.stance, Stance::Pending);
     assert!(!review.writes());
     assert!(review.differs());
@@ -35,9 +35,30 @@ fn the_same_change_agreed_to_reaches_the_file() {
     assert!(review.writes());
 }
 
+/// Every setting lemonfiber or the stack reads, so one that is added is held to this too.
+#[test]
+fn a_change_nobody_said_yes_to_is_staged_whichever_setting_it_is() {
+    let unsaid = Consent {
+        yes: Yes::Unsaid,
+        rehearsing: false,
+    };
+    let every: Vec<&str> = crate::config::SETTINGS
+        .iter()
+        .copied()
+        .chain(crate::settings::read_by_the_stack())
+        .collect();
+    assert!(every.iter().any(|key| Yes::Typed.covers(key)));
+    assert!(every.iter().any(|key| !Yes::Typed.covers(key)));
+    for key in every {
+        let review = Review::proposed(key, Some("held"), "asked for", &unsaid);
+        assert_eq!(review.stance, Stance::Pending, "{key}");
+        assert!(!review.writes(), "{key}");
+    }
+}
+
 #[test]
 fn a_cheap_change_needs_nobody_to_agree_to_it() {
-    let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &UNSAID);
+    let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &TYPED);
     assert_eq!(review.stance, Stance::Applied);
     assert_eq!(review.change.cost, Cost::Cheap);
     assert_eq!(review.change.from, None);
@@ -46,7 +67,7 @@ fn a_cheap_change_needs_nobody_to_agree_to_it() {
 #[test]
 fn a_rehearsal_stages_even_a_cheap_change() {
     let rehearsing = Consent {
-        settled: true,
+        yes: Yes::Agreed,
         rehearsing: true,
     };
     let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &rehearsing);
@@ -56,7 +77,7 @@ fn a_rehearsal_stages_even_a_cheap_change() {
 
 #[test]
 fn a_setting_that_already_holds_what_was_asked_for_has_nothing_to_do() {
-    let review = Review::proposed(DATA_ROOT_KEY, Some("/srv/media"), "/srv/media", &UNSAID);
+    let review = Review::proposed(DATA_ROOT_KEY, Some("/srv/media"), "/srv/media", &TYPED);
     assert_eq!(review.stance, Stance::Unchanged);
     assert!(!review.writes());
     assert!(!review.differs());
@@ -67,7 +88,7 @@ fn a_setting_that_already_holds_what_was_asked_for_has_nothing_to_do() {
 /// withholding would call every password change a no-op.
 #[test]
 fn a_replaced_credential_is_withheld_on_both_sides_and_still_reads_as_a_change() {
-    let review = Review::proposed(PROVIDER_PASS_KEY, Some("old-pass"), "new-pass", &UNSAID);
+    let review = Review::proposed(PROVIDER_PASS_KEY, Some("old-pass"), "new-pass", &TYPED);
     assert_eq!(review.stance, Stance::Applied);
     assert_eq!(review.change.from.as_deref(), Some(REDACTED));
     assert_eq!(review.change.to, REDACTED);
@@ -77,7 +98,7 @@ fn a_replaced_credential_is_withheld_on_both_sides_and_still_reads_as_a_change()
 /// keep back, and a blank shown as a redaction reads as a value still in force.
 #[test]
 fn a_credential_cleared_is_shown_as_empty_rather_than_as_something_withheld() {
-    let review = Review::proposed(PROVIDER_PASS_KEY, Some("old-pass"), "", &UNSAID);
+    let review = Review::proposed(PROVIDER_PASS_KEY, Some("old-pass"), "", &TYPED);
     assert_eq!(review.change.to, "");
 }
 
@@ -86,16 +107,16 @@ fn a_credential_cleared_is_shown_as_empty_rather_than_as_something_withheld() {
 /// issues account numbers as usernames, and half a paid login is a credential.
 #[test]
 fn what_is_shown_is_what_the_settings_listing_shows() {
-    let host = Review::proposed(PROVIDER_HOST_KEY, None, "news.example.net", &UNSAID);
+    let host = Review::proposed(PROVIDER_HOST_KEY, None, "news.example.net", &TYPED);
     assert_eq!(host.change.to, "news.example.net");
 
-    let user = Review::proposed(PROVIDER_USER_KEY, None, "someone", &UNSAID);
+    let user = Review::proposed(PROVIDER_USER_KEY, None, "someone", &TYPED);
     assert_eq!(user.change.to, REDACTED);
 }
 
 #[test]
 fn a_proposal_turned_away_writes_nothing_and_carries_the_reason() {
-    let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &UNSAID)
+    let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &TYPED)
         .blocked("the service refused it");
     assert_eq!(review.stance, Stance::Blocked);
     assert!(!review.writes());
@@ -108,7 +129,7 @@ fn a_proposal_carries_what_proving_the_replacement_came_to() {
     let proof = crate::validate::Validation::Valid {
         observed: "answered a search".to_owned(),
     };
-    let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &UNSAID).proven(proof);
+    let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &TYPED).proven(proof);
     assert!(review
         .proof
         .is_some_and(|came| matches!(came, crate::validate::Validation::Valid { .. })));

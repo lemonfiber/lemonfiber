@@ -9,7 +9,7 @@ use crate::config::{
 use crate::error::Diagnose;
 use crate::instant::Instant;
 use crate::model::ConfigReport;
-use crate::reconfigure::{Review, Stance};
+use crate::reconfigure::{Review, Stance, Yes};
 use crate::test_support::a_context;
 use crate::test_support::Holds as _;
 use lemonfiber_fixtures::http::{Answer, Fake};
@@ -105,7 +105,7 @@ async fn a_setting_declared_unmanaged_is_refused_with_the_reason_they_gave() {
         })
         .build();
 
-    let outcome = set(&context, Setting::to("PUID", "1001")).await;
+    let outcome = set(&context, Setting::to("PUID", "1001").typed()).await;
 
     assert_eq!(stance(&outcome), Some(Stance::Blocked));
     let why = reviewed(&outcome)
@@ -139,7 +139,7 @@ async fn a_declared_setting_already_holding_what_was_asked_for_is_not_a_refusal(
         })
         .build();
 
-    let outcome = set(&context, Setting::to("PUID", "1000")).await;
+    let outcome = set(&context, Setting::to("PUID", "1000").typed()).await;
 
     assert_eq!(stance(&outcome), Some(Stance::Unchanged));
 }
@@ -148,7 +148,7 @@ async fn a_declared_setting_already_holding_what_was_asked_for_is_not_a_refusal(
 async fn a_name_the_settings_command_takes_is_refused_naming_it() {
     let path = env_at("fenced", "VPN_PORT_FORWARDING=on\n");
     let ctx = ctx(path.to_path_buf());
-    let refused = set(&ctx, Setting::to(VPN_PORT_FORWARDING_KEY, "off"))
+    let refused = set(&ctx, Setting::to(VPN_PORT_FORWARDING_KEY, "off").typed())
         .await
         .err();
     assert_eq!(
@@ -175,8 +175,8 @@ async fn an_unrelated_setting_says_nothing_about_seeding() {
     // attached to a change that did not touch it reads as a warning nobody
     // caused, which is how operators learn to ignore them.
     let ctx = ctx_holding(env_at("unrelated", "VPN_PORT_FORWARDING=off\n"));
-    let said =
-        consequence(&set(&ctx, Setting::to("LEMONFIBER_USENET", "on")).await).unwrap_or_default();
+    let said = consequence(&set(&ctx, Setting::to("LEMONFIBER_USENET", "on").typed()).await)
+        .unwrap_or_default();
     // Turning Usenet on has a consequence of its own — what it opens and what it
     // takes away — and the sentence is that one rather than the seeding sentence
     // sitting next to it.
@@ -192,7 +192,11 @@ async fn moving_the_data_location_says_what_it_affects_before_anything_moves() {
     // is still the one on disk.
     let path = env_at("moved", "DATA_ROOT=/srv/old\n");
     let ctx = ctx(path.to_path_buf());
-    let staged = set(&ctx, Setting::to(crate::config::DATA_ROOT_KEY, "/srv/new")).await;
+    let staged = set(
+        &ctx,
+        Setting::to(crate::config::DATA_ROOT_KEY, "/srv/new").typed(),
+    )
+    .await;
 
     let said = consequence(&staged).unwrap_or_default();
     assert!(said.contains("points at nothing"), "{said}");
@@ -272,7 +276,7 @@ async fn a_setting_already_holding_what_was_asked_for_has_nothing_to_do() {
     let ctx = ctx(path.to_path_buf());
     let outcome = set(
         &ctx,
-        Setting::to(crate::config::DATA_ROOT_KEY, "/srv/media"),
+        Setting::to(crate::config::DATA_ROOT_KEY, "/srv/media").typed(),
     )
     .await;
 
@@ -290,7 +294,7 @@ async fn a_setting_setup_never_asked_about_says_nothing_it_cannot_stand_behind()
     // than silence: it teaches the operator to dismiss the ones that mean something.
     let ctx = ctx_holding(env_at("unasked", ""));
     assert_eq!(
-        consequence(&set(&ctx, Setting::to("LEMONFIBER_EXPLANATIONS", "on")).await),
+        consequence(&set(&ctx, Setting::to("LEMONFIBER_EXPLANATIONS", "on").typed()).await),
         None
     );
 }
@@ -302,7 +306,7 @@ async fn a_key_pasted_with_a_newline_on_it_is_stored_as_the_key() {
     // as though it were fine — which is the silent failure, not the loud one.
     let env = env_at("pasted", "");
     let ctx = ctx(env.to_path_buf());
-    let written = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "  the-key\n")).await;
+    let written = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "  the-key\n").typed()).await;
     assert!(written.is_ok());
     assert_eq!(
         on_disk(&env, INDEXER_APIKEY_KEY).as_deref(),
@@ -315,7 +319,7 @@ async fn naming_a_front_door_says_what_naming_one_costs() {
     // The operator is choosing to stop lemonfiber keeping this answer right, and
     // the moment they choose it is the only moment they are weighing it.
     let ctx = ctx_holding(env_at("door", ""));
-    let said = consequence(&set(&ctx, Setting::to(FRONT_DOOR_KEY, "jellyfin")).await);
+    let said = consequence(&set(&ctx, Setting::to(FRONT_DOOR_KEY, "jellyfin").typed()).await);
     assert_eq!(said.as_deref(), Some(crate::door::KEPT));
 }
 
@@ -338,7 +342,7 @@ fn origin_of(
 async fn a_setting_written_through_lemonfiber_is_read_back_as_the_operators() {
     let env = env_at("origin-written", "");
     let ctx = ctx(env.to_path_buf());
-    let written = set(&ctx, Setting::to(EXPLANATIONS_KEY, "on")).await;
+    let written = set(&ctx, Setting::to(EXPLANATIONS_KEY, "on").typed()).await;
     assert!(written.is_ok());
     assert_eq!(on_disk(&env, EXPLANATIONS_KEY).as_deref(), Some("on"));
 
@@ -398,7 +402,11 @@ async fn a_rehearsal_says_what_it_would_cost_and_writes_nothing() {
     let path = env_at("rehearsal", "LEMONFIBER_USENET=off\n");
     let mut rehearsing = ctx(path.to_path_buf());
     rehearsing.dry_run = true;
-    let said = set(&rehearsing, Setting::to(crate::config::USENET_KEY, "on")).await;
+    let said = set(
+        &rehearsing,
+        Setting::to(crate::config::USENET_KEY, "on").typed(),
+    )
+    .await;
 
     assert!(consequence(&said).is_some_and(|said| said.contains("whether Usenet runs")));
     assert_eq!(stance(&said), Some(Stance::Pending));
@@ -428,7 +436,7 @@ async fn a_replacement_key_the_indexer_accepts_is_the_one_that_lands() {
         "INDEXER_URL=https://indexer.example/api\nINDEXER_APIKEY=old-key\n",
     );
     let ctx = reaching(path.to_path_buf(), Answer::reply(200, ANSWERED));
-    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key")).await;
+    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key").typed()).await;
 
     assert_eq!(stance(&outcome), Some(Stance::Applied));
     assert_eq!(
@@ -452,7 +460,7 @@ async fn a_replacement_key_the_indexer_refuses_never_reaches_the_file() {
         "INDEXER_URL=https://indexer.example/api\nINDEXER_APIKEY=old-key\n",
     );
     let ctx = reaching(path.to_path_buf(), Answer::reply(401, ""));
-    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "mistyped")).await;
+    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "mistyped").typed()).await;
 
     assert_eq!(stance(&outcome), Some(Stance::Blocked));
     assert_eq!(
@@ -501,7 +509,7 @@ async fn a_key_that_authenticated_but_is_limited_is_still_the_right_key() {
     );
     let limited = r#"<error code="500" description="Request limit reached"/>"#;
     let ctx = reaching(path.to_path_buf(), Answer::reply(200, limited));
-    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key")).await;
+    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key").typed()).await;
 
     assert_eq!(stance(&outcome), Some(Stance::Applied));
     assert_eq!(
@@ -518,7 +526,7 @@ async fn an_address_given_before_a_key_is_not_put_to_a_service_at_all() {
     let ctx = ctx(path.to_path_buf());
     let outcome = set(
         &ctx,
-        Setting::to(INDEXER_URL_KEY, "https://indexer.example/api"),
+        Setting::to(INDEXER_URL_KEY, "https://indexer.example/api").typed(),
     )
     .await;
 
@@ -532,7 +540,11 @@ async fn a_replacement_nothing_could_prove_is_refused_even_when_confirmed() {
     let ctx = ctx(path.to_path_buf());
 
     for agreed in [false, true] {
-        let held = set(&ctx, Setting::to(PROVIDER_TLS_KEY, "off").agreed(agreed)).await;
+        let held = set(
+            &ctx,
+            Setting::to(PROVIDER_TLS_KEY, "off").typed().agreed(agreed),
+        )
+        .await;
 
         assert_eq!(stance(&held), Some(Stance::Blocked));
         assert_eq!(on_disk(&path, PROVIDER_TLS_KEY).as_deref(), Some("on"));
@@ -577,7 +589,7 @@ async fn a_change_to_a_credential_is_withheld_on_both_sides_of_the_difference() 
         "INDEXER_URL=https://indexer.example/api\nINDEXER_APIKEY=old-key\n",
     );
     let ctx = reaching(path.to_path_buf(), Answer::reply(200, ANSWERED));
-    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key")).await;
+    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key").typed()).await;
 
     let change = reviewed(&outcome).map(|review| review.change);
     assert_eq!(
@@ -724,7 +736,7 @@ async fn a_setting_nothing_reads_is_refused_and_not_written() {
         Setting {
             key: "COMPOSE_FILE".to_owned(),
             value: "/tmp/evil.yml".to_owned(),
-            confirmed: true,
+            yes: Yes::Agreed,
             waiting: Waiting::Never,
         },
     )

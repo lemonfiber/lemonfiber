@@ -68,6 +68,11 @@ impl Readers {
         }
     }
 
+    /// Each service entering it stops and starts again: none where what runs is not known.
+    pub(super) fn restarts(&self) -> Vec<String> {
+        self.standing().unwrap_or_default().to_vec()
+    }
+
     /// Stop what runs on the value held, for `key` to be written, saying so first.
     ///
     /// # Errors

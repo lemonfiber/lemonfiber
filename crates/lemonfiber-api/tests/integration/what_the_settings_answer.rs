@@ -344,6 +344,130 @@ fn no_value_field_exists_anywhere_in_a_secrets_schema() {
     assert!(!found.contains(&"value".to_owned()), "{found:?}");
 }
 
+/// Every file beneath `at`, with what it holds.
+fn everything(at: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(everything(&path));
+        } else {
+            found.insert(path.clone(), std::fs::read(&path).unwrap_or_default());
+        }
+    }
+    found
+}
+
+/// A run whose settings file holds a value, the file, and the directory it is all kept in.
+fn holding_settings(named: &str) -> (Ctx, std::path::PathBuf, std::path::PathBuf) {
+    let ctx = world(named);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let written = std::fs::write(&env, "LEMONFIBER_EXPLANATIONS=on\nTZ=Europe/Amsterdam\n");
+    assert!(written.is_ok(), "{written:?}");
+    let config = env.parent().unwrap_or(&env);
+    let at = config.parent().unwrap_or(config).to_path_buf();
+    (ctx, env, at)
+}
+
+/// Every setting lemonfiber or the stack reads, asked for without the yes, by the operator
+/// however they are known: each answers its review, and no file is written or changed.
+#[tokio::test]
+async fn a_change_nobody_said_yes_to_leaves_every_file_as_it_was() {
+    let (ctx, _, at) = holding_settings("unconfirmed");
+    let before = everything(&at);
+    assert!(!before.is_empty());
+    let every: std::collections::BTreeSet<&str> = lemonfiber_core::config::SETTINGS
+        .iter()
+        .copied()
+        .chain(lemonfiber_core::config::read_by_the_stack())
+        .collect();
+    let mut offered = 0;
+    for key in every {
+        for caller in [Caller::Machine, Caller::Operator] {
+            let asked = serde_json::json!({ "key": key, "value": "1", "wait": true });
+            let (status, said) = changing(&ctx, caller, &asked).await;
+            if said["kind"] == "config" {
+                let review = &said["data"]["review"];
+                let stance = review["stance"].as_str().unwrap_or_default();
+                assert_eq!(status, 200, "{key}: {said}");
+                assert!(["pending", "blocked"].contains(&stance), "{key}: {said}");
+                assert_eq!(
+                    review["offer"].is_string(),
+                    stance == "pending",
+                    "{key}: {said}"
+                );
+                offered += usize::from(stance == "pending");
+            } else {
+                let taken = lemonfiber_core::error::codes::setting::TAKEN_ELSEWHERE.as_str();
+                assert_eq!(said["data"]["code"], taken, "{key}: {said}");
+            }
+            assert_eq!(everything(&at), before, "{key}");
+        }
+    }
+    assert!(offered > 20, "{offered}");
+}
+
+/// What a change of a setting over the web was answered, asked for by `caller` with `given`.
+async fn changing(
+    ctx: &Ctx,
+    caller: Caller,
+    given: &serde_json::Value,
+) -> (u16, serde_json::Value) {
+    let path = "/api/actions/config-set";
+    answered(ctx.clone(), caller, "POST", path, &given.to_string()).await
+}
+
+/// The offer a review carried, sent back, is the only yes: a bare confirmation is refused, a
+/// rehearsal writes nothing with it, and one given for another change is answered with the
+/// review anew.
+#[tokio::test]
+async fn a_change_is_written_once_the_offer_of_its_review_is_sent_back() {
+    let (ctx, env, _) = holding_settings("offered");
+    let key = "LEMONFIBER_EXPLANATIONS";
+    let held = |value: &str| {
+        std::fs::read_to_string(&env).is_ok_and(|text| text.contains(&format!("{key}={value}")))
+    };
+    let asking = |more: serde_json::Value| {
+        let mut asked = serde_json::json!({ "key": key, "value": "off" });
+        if let (Some(asked), Some(more)) = (asked.as_object_mut(), more.as_object()) {
+            asked.extend(more.clone());
+        }
+        asked
+    };
+    let (_, read) = changing(&ctx, Caller::Operator, &asking(serde_json::json!({}))).await;
+    let review = &read["data"]["review"];
+    let offer = review["offer"].as_str().unwrap_or_default().to_owned();
+    assert_eq!(review["findings"]["stops"], serde_json::json!([]), "{read}");
+    assert_eq!(
+        review["findings"]["restarts"],
+        serde_json::json!([]),
+        "{read}"
+    );
+    assert!(!offer.is_empty() && held("on"), "{read}");
+
+    let bare = asking(serde_json::json!({ "confirm": true }));
+    let (status, said) = changing(&ctx, Caller::Operator, &bare).await;
+    assert!(status == 400 && held("on"), "{status}: {said}");
+
+    for more in [
+        serde_json::json!({ "offer": "00000000" }),
+        serde_json::json!({ "offer": offer, "dry_run": true, "wait": true }),
+    ] {
+        let (status, said) = changing(&ctx, Caller::Operator, &asking(more)).await;
+        assert_eq!(status, 200, "{said}");
+        assert_eq!(said["data"]["review"]["stance"], "pending", "{said}");
+        assert_eq!(said["data"]["review"]["offer"], offer.as_str(), "{said}");
+        assert!(held("on"), "{said}");
+    }
+
+    let agreed = asking(serde_json::json!({ "offer": offer }));
+    let (status, said) = changing(&ctx, Caller::Operator, &agreed).await;
+    assert_eq!(status, 200, "{said}");
+    assert_eq!(said["data"]["review"]["stance"], "applied", "{said}");
+    assert!(said["data"]["review"]["offer"].is_null(), "{said}");
+    assert!(held("off"), "{said}");
+}
+
 /// Each write refuses a name the other takes, saying which command takes it, and changes
 /// nothing: the settings write a `LEMONFIBER_*` key the configuration owns, and the
 /// configuration write the one core setting.

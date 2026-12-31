@@ -49,6 +49,7 @@ use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::model::kind::{Kind, JOB};
 use lemonfiber_core::notify::configuring::Asked as Notifying;
 use lemonfiber_core::push::run::Asked as Pushing;
+use lemonfiber_core::reconfigure::Yes;
 
 use crate::admission::Caller;
 use crate::entitled::{may, Door};
@@ -103,16 +104,22 @@ pub enum Answering {
 /// the moment it exists for.
 ///
 /// A settings change is both too, on the one word that says whether it waits. Weighing
-/// it reads the services, which is a moment; asked to let what is still coming down
-/// finish first, it is an hour, and a request held open for an hour is a request that
+/// it reads the services, which is a moment; agreed to and asked to let what is still
+/// coming down finish first, it is an hour, and a request held open for an hour is a request that
 /// has already failed.
 #[must_use]
 pub const fn answering(command: &Command) -> Answering {
     match command {
-        Command::ConfigSet(Setting {
-            waiting: Waiting::Never,
-            ..
-        })
+        Command::ConfigSet(
+            Setting {
+                waiting: Waiting::Never,
+                ..
+            }
+            | Setting {
+                yes: Yes::Unsaid | Yes::Typed | Yes::Agreed,
+                ..
+            },
+        )
         | Command::Quality(_)
         | Command::Setup(_)
         // Handing a command to this machine's service manager reaches neither the
@@ -226,7 +233,11 @@ async fn taken(
         Ok(command) => command,
         Err(refused) => return *refused,
     };
-    let job = match answering(&command) {
+    let answered = match &command {
+        Command::ConfigSet(_) if ctx.dry_run => Answering::Now,
+        command => answering(command),
+    };
+    let job = match answered {
         Answering::Now => None,
         Answering::Later => match Job::mint(serving.own.random.as_ref()) {
             Some(job) => Some(job),

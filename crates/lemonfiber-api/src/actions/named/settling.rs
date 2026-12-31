@@ -39,7 +39,6 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         values,
         settings,
         offer,
-        confirm,
         wait,
         ..
     } = given;
@@ -59,7 +58,9 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         let key = key.ok_or_else(|| needs("key"))?;
         let Handed(value) = value.ok_or_else(|| needs("value"))?;
         return Ok(Command::ConfigSet(
-            Setting::to(&key, &value).agreed(confirm).waiting(wait),
+            Setting::to(&key, &value)
+                .offered(filled(offer))
+                .waiting(wait),
         ));
     }
     let agreement = filled(offer);

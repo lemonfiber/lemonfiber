@@ -23,38 +23,12 @@ use crate::config::{env::EnvFile, port_forward_from_env, store};
 use crate::error::{Diagnose, Problem};
 use crate::model::{ConfigReport, DecisionReport, SettingReport};
 use crate::origin;
-use crate::reconfigure::{Consent, Review, Stance};
+use crate::reconfigure::{Consent, Findings, Review, Stance, Yes};
 use crate::validate::{correcting, reaching, Credential, Validation};
 
 use proving::Proving;
 
 use super::{Ctx, Setting, Waiting};
-
-/// What the operator said about this change beyond what the change is.
-///
-/// Two words a surface already has — a `--confirm` on a command line and a `confirm`
-/// in a request body are one word, and so are the two `wait`s — carried together
-/// because they are answers to the same question: something stands between this
-/// change and the file, and here is what to do about it. One says go ahead anyway;
-/// the other says let what is in flight finish first, which is the offer a reduction
-/// makes rather than a way past it.
-#[derive(Clone, Copy)]
-struct Asked {
-    /// Whether the operator has agreed to what the change costs.
-    confirmed: bool,
-    /// Whether they asked for what is still coming down to finish first.
-    waiting: Waiting,
-}
-
-impl Asked {
-    /// What the request said, taken off it.
-    const fn of(change: &Setting) -> Self {
-        Self {
-            confirmed: change.confirmed,
-            waiting: change.waiting,
-        }
-    }
-}
 
 /// Read or change settings.
 ///
@@ -78,7 +52,67 @@ pub(crate) async fn set(ctx: &Ctx, change: Setting) -> Result<ConfigReport, Box<
         value: change.value.trim().to_owned(),
         ..change
     };
+    if awaited(ctx, &change).await? {
+        let since = ctx.as_it_stands(false).await?;
+        return settings(&since, Some(&change.key), Some(&change)).await;
+    }
     settings(ctx, Some(&change.key), Some(&change)).await
+}
+
+/// Whether what is still coming down over a protocol `change` takes away was waited for, so
+/// everything read before it is read again.
+///
+/// The offer to wait, taken up. A change that is only reviewed waits for nothing, one
+/// answered with an offer waits only where that offer is the one that stands, and one that
+/// takes nothing away has nothing to wait for.
+///
+/// # Errors
+///
+/// Where the settings cannot be read, and where a client never says what it is downloading.
+async fn awaited(ctx: &Ctx, change: &Setting) -> Result<bool, Box<Problem>> {
+    let (key, value) = (change.key.as_str(), change.value.as_str());
+    if change.waiting == Waiting::Never || change.yes == Yes::Unsaid || ctx.dry_run {
+        return Ok(false);
+    }
+    let dropped = super::reconfiguring::dropped_protocols(ctx, key, value);
+    if dropped.is_empty() {
+        return Ok(false);
+    }
+    if matches!(change.yes, Yes::Offer(_)) {
+        let (_, held) = in_force(ctx, Some(key))?;
+        let (review, _) = weighed(ctx, &held, (key, value), &change.yes).await?;
+        if !review.writes() {
+            return Ok(false);
+        }
+    }
+    let clients = super::engine::Clients::Moving(&dropped);
+    super::engine::drained(ctx, clients, &super::engine::GO_AHEAD).await?;
+    Ok(true)
+}
+
+/// The settings file and what it holds with the stores laid over it, a credential named by
+/// `key` as the secret store holds it.
+///
+/// # Errors
+///
+/// Returns the [`Problem`] for a machine with nowhere to keep settings, or for a settings
+/// file that could not be read.
+fn in_force<'c>(
+    ctx: &'c Ctx,
+    key: Option<&str>,
+) -> Result<(&'c std::path::Path, EnvFile), Box<Problem>> {
+    let Some(path) = ctx.settings.env_file.as_deref() else {
+        return Err(Box::new(store::Failure::Nowhere.problem()));
+    };
+    let file = store::read(path).map_err(|err| Box::new(err.problem()))?;
+    let mut held = crate::settings::legacy::overlaid(ctx, file);
+    let credential = key.and_then(|key| Some((key, crate::settings::legacy::held_as(key)?)));
+    if let Some((key, name)) = credential {
+        if let Some(value) = super::targets::stored_secret(ctx, &name) {
+            held.set(key, &value);
+        }
+    }
+    Ok((path, held))
 }
 
 /// Read one setting, or all of them.
@@ -102,22 +136,15 @@ async fn settings(
     key: Option<&str>,
     change: Option<&Setting>,
 ) -> Result<ConfigReport, Box<Problem>> {
-    let Some(path) = ctx.settings.env_file.as_deref() else {
-        return Err(Box::new(store::Failure::Nowhere.problem()));
-    };
-
     // Read before anything is decided rather than after the write, because the diff an
     // operator is shown is the difference between this file and the one proposed, and a
     // file read afterwards is already the answer to the question.
-    let held = match store::read(path) {
-        Ok(file) => crate::settings::legacy::overlaid(ctx, file),
-        Err(err) => return Err(Box::new(err.problem())),
-    };
+    let (path, held) = in_force(ctx, change.map(|change| change.key.as_str()))?;
 
     let (file, changed, consequence, review, mut consumers) = match change {
         Some(change) => {
-            let asked = Asked::of(change);
-            let proposal = applying(ctx, path, held, (&change.key, &change.value), asked).await?;
+            let proposal =
+                applying(ctx, path, held, (&change.key, &change.value), &change.yes).await?;
             (
                 proposal.file,
                 proposal.review.differs(),
@@ -274,29 +301,11 @@ async fn applying(
     path: &std::path::Path,
     held: EnvFile,
     change: (&str, &str),
-    asked: Asked,
+    yes: &Yes,
 ) -> Result<Proposal, Box<Problem>> {
     let (key, value) = change;
-    // The offer to wait, taken up. It runs before anything is weighed, so what the
-    // proposal then finds in flight is what is still in flight after the wait — and
-    // only for a change that takes something away, since a wait asked of one that
-    // does not would sit in front of every download on the machine for nothing.
-    if asked.waiting == Waiting::ForTheDownloads && !ctx.dry_run {
-        let dropped = super::reconfiguring::dropped_protocols(ctx, key, value);
-        if !dropped.is_empty() {
-            let clients = super::engine::Clients::Moving(&dropped);
-            super::engine::drained(ctx, clients, &super::engine::GO_AHEAD).await?;
-        }
-    }
-
-    let review = weighed(ctx, &held, key, value, asked.confirmed).await;
-    let readers = carrying::Readers::of(ctx, key).await?;
-    let review = match readers.refusal() {
-        Some(why) if matches!(review.stance, Stance::Applied | Stance::Pending) => {
-            review.blocked(why)
-        }
-        _ => review,
-    };
+    let (review, readers) = weighed(ctx, &held, change, yes).await?;
+    let review = proved(ctx, &held, change, review).await;
     let would = readers.said().filter(|_| review.stance == Stance::Pending);
     let stranding = if review.differs() {
         super::project::changing(ctx, key, value, review.writes()).await
@@ -381,13 +390,114 @@ fn reread(ctx: &Ctx, key: &str) -> Result<(), Box<Problem>> {
 /// nobody has agreed to is not going to happen, and reaching a live indexer to
 /// prove a key for it would be spending somebody's rate limit on a decision that
 /// has not been taken.
-async fn weighed(ctx: &Ctx, held: &EnvFile, key: &str, value: &str, confirmed: bool) -> Review {
+///
+/// # Errors
+///
+/// Where the record of what is installed cannot be read.
+async fn weighed(
+    ctx: &Ctx,
+    held: &EnvFile,
+    change: (&str, &str),
+    yes: &Yes,
+) -> Result<(Review, carrying::Readers), Box<Problem>> {
+    let readers = carrying::Readers::of(ctx, change.0).await?;
+    let review = compared(ctx, held, change, (yes, &readers)).await;
+    let review = match readers.refusal() {
+        Some(why) if review.differs() => review.blocked(why),
+        _ => review,
+    };
+    Ok((offered(ctx, held, change, yes, review).await, readers))
+}
+
+/// `review` with the offer that agrees to it where it is pending, or gone ahead where `yes`
+/// is that offer. A command typed at the terminal carries its yes itself, so it is offered
+/// nothing.
+///
+/// The offer covers all the review tells: the setting, what it holds and what it would hold,
+/// each as a digest, and everything found, each of which is to be as it was read. What is
+/// still coming down, and each client that did not say, is covered one by one: what is over
+/// by now takes nothing from the yes, and what is new asks again.
+async fn offered(
+    ctx: &Ctx,
+    held: &EnvFile,
+    (key, value): (&str, &str),
+    yes: &Yes,
+    mut review: Review,
+) -> Review {
+    let answered = match yes {
+        Yes::Typed | Yes::Agreed => return review,
+        Yes::Unsaid => None,
+        Yes::Offer(answered) => Some(answered),
+    };
+    if review.stance != Stance::Pending {
+        return review;
+    }
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let wanted = secrets
+        .keyed(value)
+        .unwrap_or_else(|| crate::agreement::sealed(&[value]));
+    let was = held.get(key).map_or_else(
+        || "unset".to_owned(),
+        |was| match secrets.keyed(was) {
+            Some(keyed) => keyed,
+            None if crate::config::display::in_full(key) => was.to_owned(),
+            None => "set".to_owned(),
+        },
+    );
+    let findings = Findings {
+        active: Vec::new(),
+        active_unread: Vec::new(),
+        ..review.findings.clone()
+    };
+    let findings = serde_json::to_string(&findings).unwrap_or_default();
+    let stranding = super::project::changing(ctx, key, value, false).await;
+    let read = [
+        key,
+        &wanted,
+        &was,
+        &findings,
+        &stranding.unwrap_or_default(),
+    ];
+    let coming = review
+        .findings
+        .active
+        .iter()
+        .map(|one| crate::agreement::sealed(&["coming down", &one.protocol, &one.name]));
+    let silent = review
+        .findings
+        .active_unread
+        .iter()
+        .map(|one| crate::agreement::sealed(&["not saying", &one.service]));
+    let parts: Vec<String> = std::iter::once(crate::agreement::over(&read))
+        .chain(coming)
+        .chain(silent)
+        .collect();
+    let standing = crate::agreement::joined(&parts);
+    let agreed = answered.is_some_and(|answered| crate::agreement::covers(answered, &standing));
+    if agreed && !ctx.dry_run {
+        review.stance = Stance::Applied;
+    } else {
+        review.offer = Some(standing);
+    }
+    review
+}
+
+/// What the change comes to on this machine, before anybody's yes to it is held against it.
+///
+/// Only a command typed at the terminal is turned away for what a yes would go past: a
+/// review names all of it and carries the offer that agrees to it.
+async fn compared(
+    ctx: &Ctx,
+    held: &EnvFile,
+    (key, value): (&str, &str),
+    (yes, readers): (&Yes, &carrying::Readers),
+) -> Review {
     let review = Review::proposed(
         key,
         held.get(key),
         value,
         &Consent {
-            settled: confirmed,
+            yes: yes.clone(),
             rehearsing: ctx.dry_run,
         },
     );
@@ -412,7 +522,15 @@ async fn weighed(ctx: &Ctx, held: &EnvFile, key: &str, value: &str, confirmed: b
     // worked out for a staged proposal as well as one about to land. A review that
     // withheld this until after the yes was given would be asking for a yes to
     // something unstated.
-    let review = super::reconfiguring::assessed(ctx, review, held, (key, value), confirmed).await;
+    let settled = *yes != Yes::Typed;
+    let mut review = super::reconfiguring::assessed(ctx, review, held, (key, value), settled).await;
+    review.findings.restarts = readers.restarts();
+    review
+}
+
+/// The proposal once a live service has proven the credential it changes, where it is about
+/// to be written and changes one a service can prove.
+async fn proved(ctx: &Ctx, held: &EnvFile, (key, value): (&str, &str), review: Review) -> Review {
     if !review.writes() {
         return review;
     }

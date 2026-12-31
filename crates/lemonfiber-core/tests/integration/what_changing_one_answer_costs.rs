@@ -159,6 +159,7 @@ async fn changing(ctx: &Ctx, key: &str, value: &str, said: Said) -> Option<Revie
     match dispatch(
         Command::ConfigSet(
             Setting::to(key, value)
+                .typed()
                 .agreed(said.confirmed)
                 .waiting(said.waiting),
         ),

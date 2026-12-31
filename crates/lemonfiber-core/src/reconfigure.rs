@@ -43,7 +43,7 @@ pub mod relocating;
 mod review;
 
 pub use findings::{Active, Edited, Findings, LibraryPath, Opening};
-pub use review::{Change, Consent, Review, Stance};
+pub use review::{Change, Consent, Review, Stance, Yes};
 
 /// What changing a decision costs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
