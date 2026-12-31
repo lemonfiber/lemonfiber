@@ -172,3 +172,22 @@ fn files_left_in_their_volume_are_named_with_how_to_get_them_out() {
         assert_eq!(said.contains("To copy them out"), is_told, "{said}");
     }
 }
+
+#[test]
+fn a_service_that_waits_for_a_refused_one_names_that_one_and_no_reason_of_its_own() {
+    use lemonfiber_core::model::{Waiting, Wanted};
+    let over = CarriedOver {
+        waiting: vec![Waiting {
+            service: "qbittorrent".to_owned(),
+            wants: vec![Wanted::Service {
+                service: "gluetun".to_owned(),
+            }],
+        }],
+        ..CarriedOver::default()
+    };
+
+    assert_eq!(
+        said(&over).text().trim(),
+        "qbittorrent waits for gluetun, which it runs through, so it is not started."
+    );
+}

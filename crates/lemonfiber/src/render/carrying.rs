@@ -68,6 +68,9 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
         ));
         lines.put(format!("  {}.", one.remedy));
     }
+    for one in &over.waiting {
+        lines.put(format!("{}, so it is not started.", one.said()));
+    }
     for one in &over.lost {
         lines.put(format!(
             "{}: the Docker volume {} it kept files in is gone, so nothing could be copied to {}.",

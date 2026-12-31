@@ -72,8 +72,13 @@ impl Carrying {
     }
 
     /// Note that no start creates a container of `service`.
-    fn left_out(&self, service: &str) {
+    pub(crate) fn left_out(&self, service: &str) {
         self.with(|noted| noted.absent.insert(service.to_owned()));
+    }
+
+    /// Each service no start creates a container of.
+    pub(crate) fn absent(&self) -> BTreeSet<String> {
+        self.with(|noted| noted.absent.clone())
     }
 
     /// Leave the files where they are for the rest of this act, as the operator said.
@@ -94,8 +99,7 @@ impl Carrying {
     /// `command`, a start, creating no container of a service whose files could not be carried
     /// over and that has none.
     pub(crate) fn without(&self, command: &[String]) -> Vec<String> {
-        let absent = self.with(|noted| noted.absent.clone());
-        crate::stack::compose::without(command, &absent)
+        crate::stack::compose::without(command, &self.absent())
     }
 
     /// `asked` of what was noted.

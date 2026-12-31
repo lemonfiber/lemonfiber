@@ -13,6 +13,10 @@ pub struct CarriedOver {
     /// Each service whose files could not be carried over, left as it was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uncarried: Vec<Uncarried>,
+    /// Each service left out of the start since it runs inside the network of one of those,
+    /// waiting for that one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<super::Waiting>,
     /// Each volume whose files were not carried over because their place holds others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outside: Vec<Outside>,
@@ -102,6 +106,7 @@ impl CarriedOver {
     pub const fn is_empty(&self) -> bool {
         self.carried.is_empty()
             && self.uncarried.is_empty()
+            && self.waiting.is_empty()
             && self.outside.is_empty()
             && self.lost.is_empty()
             && self.adrift.is_empty()
@@ -120,6 +125,7 @@ impl CarriedOver {
     pub fn and(mut self, other: Self) -> Self {
         self.carried.extend(other.carried);
         self.uncarried.extend(other.uncarried);
+        self.waiting.extend(other.waiting);
         self.outside.extend(other.outside);
         self.lost.extend(other.lost);
         self.adrift.extend(other.adrift);

@@ -752,3 +752,44 @@ async fn volumes_left_are_named_for_a_container_that_is_there_and_one_that_went(
     }
     assert_eq!(named(left(&machine.ctx, &books).await), [library()]);
 }
+
+#[tokio::test]
+async fn what_runs_in_the_network_of_a_service_left_out_is_left_out_with_it() {
+    let mut machine = created_since("networkless", &[]).await;
+    let inside =
+        "  reader:\n    image: reader:1\n    network_mode: \"service:books\"\n  deeper:\n    \
+                  image: deeper:1\n    network_mode: \"service:reader\"\n";
+    let project = machine.project.join(crate::project::FILE);
+    assert!(std::fs::write(project, format!("{PROJECT}{inside}")).is_ok());
+    if let Ok(mut doing) = machine.standing.doing.lock() {
+        doing.remove("books");
+    }
+    machine.ctx.seams.trees = Handing::unpacking_nothing();
+
+    let started = crate::app::project::renewed(&machine.ctx, &[], &[], |gone| gone).await;
+
+    assert!(started.is_ok(), "{started:?}");
+    let absent = machine.ctx.carrying.absent();
+    let absent: Vec<&str> = absent.iter().map(String::as_str).collect();
+    assert_eq!(absent, ["books", "deeper", "reader"]);
+    let start = ["up", "--detach", "--", "books", "tv"].map(str::to_owned);
+    let started = machine.ctx.carrying.without(&start);
+    let left_out = started.iter().filter(|word| word.starts_with("--scale="));
+    assert_eq!(left_out.count(), 3, "{started:?}");
+    assert!(started.contains(&"tv".to_owned()), "{started:?}");
+    let over = machine.ctx.carrying.taken();
+    let waiting: Vec<String> = over.waiting.iter().map(|one| one.said()).collect();
+    assert_eq!(
+        waiting,
+        [
+            "reader waits for books, which it runs through",
+            "deeper waits for reader, which it runs through"
+        ]
+    );
+    let refused: Vec<&str> = over
+        .uncarried
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    assert_eq!(refused, ["books"], "one cause, said once");
+}

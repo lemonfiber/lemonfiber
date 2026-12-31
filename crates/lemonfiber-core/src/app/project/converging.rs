@@ -31,6 +31,7 @@ use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LA
 use super::super::Ctx;
 use super::handing::{aimed, obeyed, recreated};
 use crate::error::Problem;
+use crate::model::Waiting;
 use crate::ports::digest::sha256;
 use crate::stack::compose::Action;
 
@@ -225,12 +226,43 @@ async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<S
         let read = super::mounted(ctx, &one.service);
         one.unread = !read.iter().any(|own| Path::new(&one.to) == own.from);
     }
+    over.waiting = networkless(ctx, &wanted).await;
     let reached = [going, starting].concat();
     over.adrift = super::adrift(ctx, &super::sparing::empty(ctx, &reached)).await;
     let refused = over.uncarried.iter().map(|one| one.service.clone());
     let staying = with_hosts(&wanted, refused.collect());
     ctx.carrying.noted(over);
     staying
+}
+
+/// Each service without a container that would run inside the network of one no start creates,
+/// left out of the start too: a start of it would fail, and every other service with it.
+async fn networkless(ctx: &Ctx, wanted: &BTreeMap<String, Wanted>) -> Vec<Waiting> {
+    let mut absent = ctx.carrying.absent();
+    if absent.is_empty() {
+        return Vec::new();
+    }
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let containers = listed.unwrap_or_default();
+    let mut left = Vec::new();
+    loop {
+        let next = wanted.iter().find_map(|(service, one)| {
+            let host = one.inside.as_ref().filter(|host| absent.contains(*host))?;
+            let is_there = containers.iter().any(|held| held.service == *service);
+            (!absent.contains(service) && !is_there).then_some((service, host))
+        });
+        let Some((service, host)) = next else {
+            return left;
+        };
+        ctx.carrying.left_out(service);
+        absent.insert(service.clone());
+        left.push(Waiting {
+            service: service.clone(),
+            wants: vec![crate::model::Wanted::Service {
+                service: host.clone(),
+            }],
+        });
+    }
 }
 
 /// What is said of `guard`, created again to join a network.
