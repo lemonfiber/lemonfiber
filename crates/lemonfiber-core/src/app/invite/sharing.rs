@@ -6,6 +6,7 @@
 
 use lemonfiber_contract::capabilities::identity::source;
 
+use super::holding::Kept;
 use super::standing::Held;
 use super::{making, offering, refusals};
 use crate::app::Ctx;
@@ -27,19 +28,22 @@ pub(super) async fn shared(
     held: &Held,
     (name, already): (&str, Option<Member>),
     allowed: Option<&Allowed>,
-) -> Result<Member, Box<Problem>> {
+) -> Result<(Member, Kept), Box<Problem>> {
     if let Some(member) = already {
         offering::begun(ctx, held, (&member, false), refusals::would_not_renew)?;
-        if let Err(refusal) = offering::guarded(server, &member, allowed, false).await {
-            offering::as_it_was(ctx, &member, held.offers.get(&member.id));
-            return Err(refusal);
-        }
+        let kept = match offering::guarded(server, &member, allowed, false).await {
+            Ok(kept) => kept,
+            Err(refusal) => {
+                offering::as_it_was(ctx, &member, held.offers.get(&member.id));
+                return Err(refusal);
+            }
+        };
         offering::settled(ctx, &member)?;
-        return Ok(member);
+        return Ok((member, kept));
     }
     let member = making::account(ctx, server, name, None).await?;
     match readied(ctx, server, held, &member, allowed).await {
-        Ok(()) => Ok(member),
+        Ok(kept) => Ok((member, kept)),
         Err(refusal) => Err(Box::new(
             making::undone(server, &member, *refusal, making::Left::Shared).await,
         )),
@@ -63,8 +67,9 @@ async fn readied(
     held: &Held,
     member: &Member,
     allowed: Option<&Allowed>,
-) -> Result<(), Box<Problem>> {
+) -> Result<Kept, Box<Problem>> {
     offering::begun(ctx, held, (member, true), offering::unrecorded)?;
-    offering::guarded(server, member, allowed, true).await?;
-    offering::settled(ctx, member)
+    let kept = offering::guarded(server, member, allowed, true).await?;
+    offering::settled(ctx, member)?;
+    Ok(kept)
 }

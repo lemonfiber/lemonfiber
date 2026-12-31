@@ -181,7 +181,7 @@ impl Renewing<'_> {
         let drawn = handing::drawn(ctx, asked.with_code)?;
         let opening = (&page, &drawn);
         crate::screening::leaving(ctx, manifest, &member.id).await;
-        let secret = renewing::renewed(ctx, server, held, member, None, opening).await?;
+        let (secret, _) = renewing::renewed(ctx, server, held, member, None, opening).await?;
         crate::screening::grants::forgotten(ctx, &member.id);
         let joining = super::joining::carrying(ctx, member, Some(&secret)).await;
         let entry = InvitationEntry {
@@ -295,6 +295,7 @@ fn renewed(
         hours: HOURS_TO_CLAIM,
         withdrawn: Vec::new(),
         suspended: Vec::new(),
+        not_taken_back: Vec::new(),
         rehearsed,
         standing: InvitationStanding::Reset,
         // Whoever it is was already known to the request service, or was never known to

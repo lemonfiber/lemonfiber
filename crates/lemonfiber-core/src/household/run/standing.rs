@@ -205,11 +205,7 @@ async fn taken_back(
             .collect(),
     };
     let taken = crate::app::invite::standing::take_back(ctx, server, &due).await;
-    findings.extend(taken.refused.into_iter().map(|name| {
-        format!(
-            "{name}'s invitation ran out and could not be taken back, so it can still be claimed"
-        )
-    }));
+    findings.extend(taken.left.iter().map(crate::model::NotTakenBack::said));
 }
 
 /// Take off the record every offer seen taken up while it still stood.

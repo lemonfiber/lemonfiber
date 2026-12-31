@@ -21,6 +21,7 @@
 //! refuse.
 
 use crate::app::Allowance;
+use crate::model::LimitPart;
 use crate::ports::service::{Allowed, NamedLibrary, Unrated};
 
 /// What the person being invited is to be allowed, or nothing where nothing was chosen.
@@ -134,7 +135,8 @@ pub(crate) fn would_not_allow(name: &str, new: bool) -> crate::error::Problem {
         "The account was taken back rather than left open to every library, so there is \
          no invitation to send"
     } else {
-        "Their account is still there, allowed what it was allowed before"
+        "Their account is still there. The media server did not say that it took this, so what \
+         they may watch can be as it was or as chosen"
     };
     crate::error::Problem::new(
         crate::error::codes::invite::WOULD_NOT_ALLOW,
@@ -144,6 +146,42 @@ pub(crate) fn would_not_allow(name: &str, new: bool) -> crate::error::Problem {
             "Run this again with the same choices, or set them in the media server's own \
              settings",
         ),
+    )
+}
+
+/// Said where the media server does not hold what was chosen for the account being offered: each
+/// part in `not_held`, or none where that could not be read. `new` says whether the account was
+/// made for the offer.
+pub(super) fn does_not_stand(
+    name: &str,
+    not_held: &[LimitPart],
+    new: bool,
+) -> crate::error::Problem {
+    let parts: Vec<&str> = not_held.iter().map(|part| part.means()).collect();
+    let summary = if parts.is_empty() {
+        format!(
+            "whether the media server holds what {name} may watch could not be read, so they were \
+             not invited"
+        )
+    } else {
+        format!(
+            "the media server did not keep what you chose for {name} ({}), so they were not \
+             invited",
+            parts.join(", ")
+        )
+    };
+    let meaning = if new {
+        "It was written twice. No link was handed out, since it would open an account that may \
+         watch more than you chose. The account was taken back"
+    } else {
+        "It was written twice. No link was handed out, since it would open an account that may \
+         watch more than you chose. The account was there before and is still there"
+    };
+    crate::error::Problem::new(
+        crate::error::codes::invite::LIMIT_NOT_HELD,
+        summary,
+        meaning,
+        crate::error::Remedy::new("Run this again with the same choices"),
     )
 }
 

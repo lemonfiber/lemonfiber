@@ -1,4 +1,5 @@
-use super::{no_libraries_read, no_such_library, would_not_allow};
+use super::{does_not_stand, no_libraries_read, no_such_library, would_not_allow};
+use crate::model::LimitPart;
 use crate::ports::service::NamedLibrary;
 
 /// A library nobody holds is refused by the name that was typed, with the ones
@@ -45,6 +46,26 @@ fn an_account_that_could_not_be_narrowed_says_what_became_of_it() {
     assert!(new.summary.contains("ana"), "{new:?}");
     assert!(new.meaning.contains("taken back"), "{new:?}");
     assert!(existing.meaning.contains("still there"), "{existing:?}");
+}
+
+/// An invitation held back for its limit says which parts were not kept, or that it could not be
+/// read, and what became of the account.
+#[test]
+fn an_invitation_held_back_says_which_part_did_not_stand() {
+    let parts = [
+        LimitPart::Libraries,
+        LimitPart::AgeLimit,
+        LimitPart::Unrated,
+    ];
+    let new = does_not_stand("ana", &parts, true);
+    let unread = does_not_stand("ana", &[], false);
+
+    for part in parts {
+        assert!(new.summary.contains(part.means()), "{new:?}");
+    }
+    assert!(new.meaning.contains("taken back"), "{new:?}");
+    assert!(unread.summary.contains("could not be read"), "{unread:?}");
+    assert!(unread.meaning.contains("still there"), "{unread:?}");
 }
 
 /// Where a refusal's first remedy points, which is where it puts the words

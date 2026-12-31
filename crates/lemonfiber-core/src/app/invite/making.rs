@@ -4,6 +4,7 @@ use lemonfiber_contract::capabilities::identity::source;
 
 use super::declining::{self, Page};
 use super::handing::{self, Drawn};
+use super::holding::Kept;
 use super::joining::Secret;
 use super::offering;
 use super::standing::Held;
@@ -26,10 +27,10 @@ pub(super) async fn made(
     name: &str,
     allowed: Option<&Allowed>,
     (page, drawn): (&Page, &Drawn),
-) -> Result<(Member, Secret), Box<crate::error::Problem>> {
+) -> Result<(Member, (Secret, Kept)), Box<crate::error::Problem>> {
     let member = account(ctx, server, name, Some(drawn.password())).await?;
     match readied(ctx, server, held, &member, allowed, (page, drawn)).await {
-        Ok(secret) => Ok((member, secret)),
+        Ok(ready) => Ok((member, ready)),
         Err(refusal) => Err(Box::new(
             undone(server, &member, *refusal, Left::Closed).await,
         )),
@@ -83,7 +84,7 @@ pub(super) async fn account(
 }
 
 /// The offer on the account just made, dated, readied and handed to the service that answers
-/// it, with the secret that opens it.
+/// it, with the secret that opens it and what it may watch.
 async fn readied(
     ctx: &Ctx,
     server: &dyn source::Fills,
@@ -91,14 +92,14 @@ async fn readied(
     member: &Member,
     allowed: Option<&Allowed>,
     (page, drawn): (&Page, &Drawn),
-) -> Result<Secret, Box<crate::error::Problem>> {
+) -> Result<(Secret, Kept), Box<crate::error::Problem>> {
     let began = offering::begun(ctx, held, (member, true), offering::unrecorded)?;
-    offering::guarded(server, member, allowed, true).await?;
+    let kept = offering::guarded(server, member, allowed, true).await?;
     let secret = handing::finished(ctx, server, member, began, drawn).await?;
     declining::handed_over(ctx, server, page, member)
         .await
         .ok_or_else(|| Box::new(declining::not_handed_over(&member.name)))?;
-    Ok(secret)
+    Ok((secret, kept))
 }
 
 /// What is said where the media server did not say that it made an account called `name`: the

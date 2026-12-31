@@ -62,6 +62,66 @@ pub enum Linked {
     NotTried,
 }
 
+/// How what an account may watch stands to what was asked for, read after it was written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum LimitStands {
+    /// The media server lets them watch what was asked for and no more.
+    AsAsked,
+    /// It lets them watch more than that, also after it was written once more.
+    Differs,
+    /// It could not be read, and what is said is what was asked for.
+    NotKnown,
+}
+
+/// One part of what an account may watch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum LimitPart {
+    /// Which libraries.
+    Libraries,
+    /// Up to which age.
+    AgeLimit,
+    /// What becomes of content with no rating.
+    Unrated,
+}
+
+impl LimitPart {
+    /// What it is called where it is said not to stand.
+    #[must_use]
+    pub const fn means(self) -> &'static str {
+        match self {
+            Self::Libraries => "the libraries",
+            Self::AgeLimit => "the age limit",
+            Self::Unrated => "what happens to content with no rating",
+        }
+    }
+}
+
+/// The account of an invitation that ran out and could not be taken back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct NotTakenBack {
+    /// The name of the account.
+    pub name: String,
+    /// Whether the media server said that it can still be opened. Otherwise it did not say, and
+    /// it is not known.
+    pub known: bool,
+}
+
+impl NotTakenBack {
+    /// That it was not, and whether somebody can still get in with it.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let name = &self.name;
+        let opens = if self.known {
+            "the account can still be opened"
+        } else {
+            "whether the account can still be opened is not known"
+        };
+        format!("{name}'s invitation ran out and could not be taken back: {opens}")
+    }
+}
+
 /// What an invitation wrote on the account, in the household's own words.
 ///
 /// **Said back so an absence later is explicable.** A member held to a rating who
@@ -80,10 +140,21 @@ pub enum Linked {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "InvitationApplied")]
 pub struct Applied {
+    /// How what is said here stands to what was asked for. Absent on a rehearsal, which writes
+    /// nothing.
+    pub stands: Option<LimitStands>,
+    /// Each part in which the media server lets them watch more than was asked for. Empty unless
+    /// `stands` is `differs`.
+    pub not_held: Vec<LimitPart>,
+    /// Each part in which it lets them watch less than was asked for, as a server does that has
+    /// only fixed ages and takes the nearest one below.
+    pub narrower: Vec<LimitPart>,
     /// How far up the ratings they may watch, in the words and the certificates this
-    /// media server names in the operator's own country. Absent where no limit was set.
+    /// media server names in the operator's own country. Absent where there is no limit.
     pub limit: Option<String>,
-    /// The libraries they may open, as the operator named them. Empty is every one.
+    /// Whether they may open every library.
+    pub every_library: bool,
+    /// The libraries they may open, as the media server names them, where not every one.
     pub libraries: Vec<String>,
     /// What becomes of content the media server has no rating for.
     ///
@@ -170,6 +241,9 @@ pub struct Invitation {
     /// exists to close. Offering it again, or reissuing it, switches it back on. On a
     /// rehearsal these are the ones that *would* be switched off.
     pub suspended: Vec<String>,
+    /// The accounts of invitations nobody claimed in time that could not be taken back. Empty on
+    /// a rehearsal.
+    pub not_taken_back: Vec<NotTakenBack>,
     /// Whether the account was made, or only described.
     ///
     /// A rehearsal can say the whole answer without writing any of it — the name is
@@ -203,6 +277,7 @@ impl std::fmt::Debug for Invitation {
             .field("hours", &self.hours)
             .field("withdrawn", &self.withdrawn)
             .field("suspended", &self.suspended)
+            .field("not_taken_back", &self.not_taken_back)
             .field("rehearsed", &self.rehearsed)
             .field("standing", &self.standing)
             .field("applied", &self.applied)

@@ -8,7 +8,9 @@
 //! one-time code is never drawn as one, because it is there to be typed.
 
 use lemonfiber_core::app::Outcome;
-use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked};
+use lemonfiber_core::model::{
+    Applied, Invitation, InvitationStanding, LimitPart, LimitStands, Linked,
+};
 
 use super::{qr, Lines};
 
@@ -154,20 +156,57 @@ fn footer(mut lines: Lines, report: &Invitation) -> Lines {
 
 /// What the invitation lets them watch and ask for, where it set anything.
 fn granted(lines: &mut Lines, applied: &Applied) {
-    let mut watching = vec![if applied.libraries.is_empty() {
+    let mut watching = vec![if applied.every_library {
         "every library".to_owned()
+    } else if applied.libraries.is_empty() {
+        "no library".to_owned()
     } else {
         applied.libraries.join(", ")
     }];
     watching.extend(applied.limit.clone());
     watching.push(super::trace::unrated(applied.unrated).to_owned());
     lines.spaced(format!("They may watch: {}", watching.join("; ")));
+    for said in not_as_chosen(applied) {
+        lines.put(format!("  {said}"));
+    }
     match (applied.asking, applied.requesting) {
         (Some(policy), _) => lines.put(format!("What they ask for: {}", policy.means())),
         (None, Linked::NotYet) => lines.put(NOT_HELD.to_owned()),
         (None, Linked::Made | Linked::NotTried) => {}
     }
     lines.put(format!("  {}", applied.filtering));
+}
+
+/// What is said where the media server does not hold just what was chosen, or that is not known.
+fn not_as_chosen(applied: &Applied) -> Vec<String> {
+    let named = |parts: &[LimitPart]| {
+        let parts: Vec<&str> = parts.iter().map(|part| part.means()).collect();
+        parts.join(", ")
+    };
+    let mut said = Vec::new();
+    if applied.stands == Some(LimitStands::Differs) {
+        said.push(format!(
+            "This is what the media server holds, and they may watch more than you chose: it did \
+             not keep {}, also after a second try. Run the same command again to set it again.",
+            named(&applied.not_held)
+        ));
+    }
+    if applied.stands == Some(LimitStands::NotKnown) {
+        said.push(
+            "It is not known whether the media server holds what you chose: it could not be read \
+             afterwards. Run the same command again to set it again."
+                .to_owned(),
+        );
+    }
+    if !applied.narrower.is_empty() {
+        said.push(format!(
+            "The media server lets them watch less than you chose, as said above: {}. Some \
+             servers have only fixed ages, as Plex has for the accounts in a Home, and take the \
+             nearest one below.",
+            named(&applied.narrower)
+        ));
+    }
+    said
 }
 
 /// Said where the request service could not be told to hold what a narrowed member
@@ -199,6 +238,9 @@ fn withdrawals(mut lines: Lines, report: &Invitation) -> Lines {
         for name in names {
             lines.put(format!("  {name}"));
         }
+    }
+    for one in &report.not_taken_back {
+        lines.spaced(one.said());
     }
     lines
 }

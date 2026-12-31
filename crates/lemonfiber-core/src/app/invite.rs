@@ -21,6 +21,7 @@ mod allowing;
 pub(crate) mod declining;
 mod going;
 mod handing;
+mod holding;
 pub(crate) mod itself;
 pub(crate) mod joining;
 mod linking;
@@ -43,12 +44,13 @@ use lemonfiber_contract::capabilities::identity::source;
 use crate::app::{Allowance, Ctx};
 use crate::invitation::{Spent, HOURS_TO_CLAIM};
 use crate::model::{Applied, Invitation, InvitationEntry, Linked};
-use crate::ports::service::{Allowed, Member};
+use crate::ports::service::{Access, Allowed, Member};
 
 use allowing::{allowing, would_not_allow};
 use declining::Page;
 use going::{going, Going};
 use handing::Drawn;
+use holding::{Beside, Kept};
 use joining::Secret;
 use linking::{to_link, told, would_hold, Told};
 use refusals::{
@@ -138,6 +140,7 @@ pub(crate) async fn offer(
             hours: HOURS_TO_CLAIM,
             withdrawn: names(&sweeping.withdrawn),
             suspended: names(&sweeping.suspended),
+            not_taken_back: Vec::new(),
             rehearsed: true,
             standing,
             linked: Linked::NotTried,
@@ -149,13 +152,7 @@ pub(crate) async fn offer(
             // Said in full on a rehearsal, because every part of it is known without
             // writing anything: the certificates are a read, and what would be written
             // has already been decided.
-            applied: applied(
-                server,
-                &allowance,
-                allowed.as_ref(),
-                would_hold(ctx, &manifest, allowed.as_ref()).await,
-            )
-            .await,
+            applied: would_apply(ctx, server, &manifest, going.member(), allowed.as_ref()).await,
         });
     }
 
@@ -164,10 +161,10 @@ pub(crate) async fn offer(
     // The account comes back from whichever this is about, so the operator is told
     // the name somebody signs in as rather than the one they typed — those differ by
     // case whenever an account was already here.
-    let (member, secret, entry) = match going {
+    let (member, secret, entry, kept) = match going {
         Going::Joined(member) => {
-            narrowed(server, &member, allowed.as_ref()).await?;
-            (member, None, InvitationEntry::default())
+            let kept = narrowed(server, &member, allowed.as_ref()).await?;
+            (member, None, InvitationEntry::default(), kept)
         }
         Going::Shared {
             host,
@@ -176,34 +173,30 @@ pub(crate) async fn offer(
             ..
         } => {
             let whom = (name.as_str(), already);
-            let member = sharing::shared(ctx, server, &held, whom, allowed.as_ref()).await?;
-            (member, None, sharing::entry(host, shared_before))
+            let (member, kept) =
+                sharing::shared(ctx, server, &held, whom, allowed.as_ref()).await?;
+            (member, None, sharing::entry(host, shared_before), kept)
         }
         Going::Offered { page, already, .. } => {
             let drawn = handing::drawn(ctx, asked.with_code)?;
             let opening = (&page, &drawn);
             let allowed = allowed.as_ref();
-            let (member, secret) = match already {
+            let (member, (secret, kept)) = match already {
                 Some(member) => {
-                    let secret =
+                    let ready =
                         renewing::renewed(ctx, server, &held, &member, allowed, opening).await?;
-                    (member, secret)
+                    (member, ready)
                 }
                 None => making::made(ctx, server, &held, &name, allowed, opening).await?,
             };
             let entry = entered(opening, &secret);
-            (member, Some(secret), entry)
+            (member, Some(secret), entry, kept)
         }
     };
     let joining = joining::carrying(ctx, &member, secret.as_ref()).await;
 
-    // The account being narrowed is named only where something was written on it: an
-    // offer that says nothing about access must not quietly take a permission off
-    // somebody's account one service along.
-    let narrowed = allowed.as_ref().map(|_| member.id.as_str());
-    let Told { linked, requesting } =
-        told(ctx, &manifest, &to_link(&held, &member), narrowed).await;
-    let applied = applied(server, &allowance, allowed.as_ref(), requesting).await;
+    let held_to = allowed.as_ref().map(|_| &kept);
+    let (linked, applied) = settled(ctx, server, &manifest, (&held, &member), held_to).await;
 
     Ok(Invitation {
         name: member.name,
@@ -214,6 +207,7 @@ pub(crate) async fn offer(
         hours: HOURS_TO_CLAIM,
         withdrawn: taken.withdrawn,
         suspended: taken.suspended,
+        not_taken_back: taken.left,
         rehearsed: false,
         standing,
         linked,
@@ -305,23 +299,68 @@ fn names(spent: &[crate::invitation::Offered]) -> Vec<String> {
     spent.iter().map(|gone| gone.member.name.clone()).collect()
 }
 
-/// Hold somebody already in the household to what was chosen, where anything was: an offer that
-/// named nothing leaves what they are allowed exactly as their household set it.
+/// What an account that is made now may watch: everything.
+fn as_made() -> Access {
+    Access {
+        every_library: true,
+        ..Access::default()
+    }
+}
+
+/// Hold somebody already in the household to what was chosen, where anything was, and answer what
+/// the media server holds then: an offer that named nothing leaves what they are allowed exactly
+/// as their household set it.
 async fn narrowed(
     server: &dyn source::Fills,
     member: &Member,
     allowed: Option<&Allowed>,
-) -> Result<(), Box<crate::error::Problem>> {
+) -> Result<Kept, Box<crate::error::Problem>> {
     let Some(allowed) = allowed else {
-        return Ok(());
+        return Ok(Kept::as_asked(member.access.clone()));
     };
-    server
-        .allow(&member.id, allowed)
+    holding::written(server, member, allowed, Beside::Nothing)
         .await
         .map_err(|_| Box::new(would_not_allow(&member.name, false)))
 }
 
-/// What was written on the account, said back in the household's own words.
+/// Tell the request service of the household and of `member`, and answer how far that got and
+/// what they are `kept` to, where anything was chosen.
+async fn settled(
+    ctx: &Ctx,
+    server: &dyn source::Fills,
+    manifest: &lemonfiber_manifest::Manifest,
+    (held, member): (&standing::Held, &Member),
+    kept: Option<&Kept>,
+) -> (Linked, Option<Applied>) {
+    // The account being narrowed is named only where something was written on it: an
+    // offer that says nothing about access must not quietly take a permission off
+    // somebody's account one service along.
+    let narrowed = kept.map(|_| member.id.as_str());
+    let Told { linked, requesting } = told(ctx, manifest, &to_link(held, member), narrowed).await;
+    let applied = match kept {
+        Some(kept) => Some(applied(server, (kept, false), requesting).await),
+        None => None,
+    };
+    (linked, applied)
+}
+
+/// What [`applied`] would answer of the account of `member`, or of one made now, before
+/// `allowed` is written on it.
+async fn would_apply(
+    ctx: &Ctx,
+    server: &dyn source::Fills,
+    manifest: &lemonfiber_manifest::Manifest,
+    member: Option<&Member>,
+    allowed: Option<&Allowed>,
+) -> Option<Applied> {
+    let allowed = allowed?;
+    let before = member.map_or_else(as_made, |member| member.access.clone());
+    let kept = Kept::as_asked(holding::asked(&before, allowed));
+    let requesting = would_hold(ctx, manifest, Some(allowed)).await;
+    Some(applied(server, (&kept, true), requesting).await)
+}
+
+/// What the account may watch, said back in the household's own words.
 ///
 /// **Said so an absence later is explicable.** A restricted member who cannot find half
 /// the library is either this setting working or a defect, and an operator with nothing
@@ -334,22 +373,31 @@ async fn narrowed(
 /// names says it stood in.
 async fn applied(
     server: &dyn source::Fills,
-    allowance: &Allowance,
-    allowed: Option<&crate::ports::service::Allowed>,
+    (kept, rehearsed): (&Kept, bool),
     requesting: Linked,
-) -> Option<Applied> {
-    let allowed = allowed?;
+) -> Applied {
+    let access = &kept.access;
     let certificates = server.ratings().await.unwrap_or_default();
-    Some(Applied {
-        limit: allowance
+    let named = server.libraries().await.unwrap_or_default();
+    let name = |id: &String| {
+        let library = named.iter().find(|library| library.id == *id);
+        library.map_or_else(|| id.clone(), |library| library.name.clone())
+    };
+    let chosen = access.libraries.iter().filter(|_| !access.every_library);
+    Applied {
+        stands: (!rehearsed).then_some(kept.stands),
+        not_held: kept.not_held.clone(),
+        narrower: kept.narrower.clone(),
+        limit: access
             .age_limit
             .map(|age| crate::rating::reading(&certificates, Some(age))),
-        libraries: allowance.libraries.clone(),
-        unrated: allowed.unrated.unwrap_or_default(),
+        every_library: access.every_library,
+        libraries: chosen.map(name).collect(),
+        unrated: access.unrated,
         asking: (requesting == Linked::Made).then_some(crate::asking::Policy::EverythingWaits),
         requesting,
         filtering: crate::age_limit::A_FILTER_NOT_A_LOCK.to_owned(),
-    })
+    }
 }
 
 /// What both halves of this errand need before either can act: a way to reach the media

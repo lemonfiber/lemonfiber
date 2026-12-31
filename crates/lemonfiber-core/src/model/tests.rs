@@ -132,6 +132,7 @@ fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
         hours: 72,
         withdrawn: Vec::new(),
         suspended: Vec::new(),
+        not_taken_back: Vec::new(),
         rehearsed: false,
         standing: InvitationStanding::Made,
         applied: None,

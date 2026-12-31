@@ -8,16 +8,19 @@
 //! [`mod@serve`] name the path each operation is asked at, so a script answers the contract
 //! rather than the server behind it.
 
+use std::sync::{Arc, Mutex, PoisonError};
+
 use lemonfiber_contract::capabilities::{identity::source, invite::decline, media::serve};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::Installed;
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{
     Access, Certificate, Claims, Declined, Invited, Lapsed, LockedOuts, Locks, Member,
     NamedLibrary, PasswordChanged, PasswordsChanged, TakenOut,
 };
-use lemonfiber_fixtures::http::Answer;
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
+use serde_json::Value;
 
 pub use super::adapted::{
     answered, holding_keys, refused, refusing, taken, unavailable, KEY, PORT,
@@ -257,6 +260,75 @@ pub fn asked_about(sent: &[Request], operation: &str) -> Vec<String> {
         .iter()
         .filter_map(|asked| asked.get("id")?.as_str().map(str::to_owned))
         .collect()
+}
+
+/// What the media server is asked that changes who is in the household or what they may do.
+const KEEPS: [&str; 5] = ["invite", "allow", "claimable", "suspend", "withdraw"];
+
+/// `server` holding what it takes: an account it makes is in the household afterwards, and one
+/// is narrowed, switched on or off, or gone as it was asked.
+#[must_use]
+pub fn keeping(server: Arc<Fake>) -> Arc<Fake> {
+    let kept: Arc<Mutex<Vec<(&'static str, Value)>>> = Arc::default();
+    Fake::handing(move |request| {
+        let (server, kept) = (Arc::clone(&server), Arc::clone(&kept));
+        Box::pin(async move {
+            let mut response = server.send(&request).await?;
+            let taken = (200..300).contains(&response.status);
+            let mut kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+            let asked = |operation: &&str| request.url.ends_with(identity(operation));
+            if taken && asked(&"household") {
+                response.body = standing(&response.body, &kept);
+            } else if let Some(operation) = KEEPS.into_iter().find(asked).filter(|_| taken) {
+                let said = if operation == "invite" {
+                    response.body.as_str()
+                } else {
+                    request.body.as_deref().unwrap_or_default()
+                };
+                kept.push((operation, serde_json::from_str(said).unwrap_or_default()));
+            }
+            drop(kept);
+            Ok(response)
+        })
+    })
+}
+
+/// The household `body` says, after each change in `kept`.
+fn standing(body: &str, kept: &[(&'static str, Value)]) -> String {
+    let mut household: Vec<Value> = serde_json::from_str(body).unwrap_or_default();
+    for (operation, said) in kept {
+        let same = |one: &Value| one.get("id") == said.get("id");
+        match *operation {
+            "invite" if !household.iter().any(same) => household.push(said.clone()),
+            "withdraw" => household.retain(|one| !same(one)),
+            _ => {
+                for access in household
+                    .iter_mut()
+                    .filter(|one| same(one))
+                    .filter_map(|one| one.get_mut("access"))
+                {
+                    changed_to(access, operation, said.get("allowed"));
+                }
+            }
+        }
+    }
+    serde_json::to_string(&household).unwrap_or_default()
+}
+
+/// `access` as `operation` leaves it, narrowed to what it was `allowed` where that was said.
+fn changed_to(access: &mut Value, operation: &str, allowed: Option<&Value>) {
+    match operation {
+        "suspend" => access["disabled"] = true.into(),
+        "claimable" => access["disabled"] = false.into(),
+        _ => {}
+    }
+    let chosen = allowed.and_then(Value::as_object).into_iter().flatten();
+    for (part, value) in chosen.filter(|(_, value)| !value.is_null()) {
+        access[part.as_str()] = value.clone();
+        if part == "libraries" {
+            access["every_library"] = false.into();
+        }
+    }
 }
 
 #[cfg(test)]

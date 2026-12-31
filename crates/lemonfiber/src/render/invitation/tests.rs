@@ -3,7 +3,8 @@ use crate::render::fixtures::drawn_under;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::model::{
-    Applied, Invitation, InvitationEntry, InvitationStanding, Linked, StuckReport,
+    Applied, Invitation, InvitationEntry, InvitationStanding, LimitPart, LimitStands, Linked,
+    NotTakenBack, StuckReport,
 };
 use lemonfiber_core::ports::service::Unrated;
 
@@ -17,6 +18,7 @@ fn offered(withdrawn: Vec<String>) -> Invitation {
         hours: 48,
         withdrawn,
         suspended: Vec::new(),
+        not_taken_back: Vec::new(),
         rehearsed: false,
         standing: InvitationStanding::Made,
         linked: Linked::Made,
@@ -479,6 +481,10 @@ fn a_rehearsal_says_the_link_comes_with_the_real_run() {
 fn narrowing(asking: Option<Policy>, requesting: Linked) -> Invitation {
     Invitation {
         applied: Some(Applied {
+            stands: None,
+            not_held: Vec::new(),
+            narrower: Vec::new(),
+            every_library: false,
             limit: Some("nothing above about 12".to_owned()),
             libraries: vec!["Films".to_owned()],
             unrated: Unrated::HeldBack,
@@ -525,6 +531,7 @@ fn what_they_ask_for_not_held_is_said() {
 fn an_offer_naming_no_library_lets_them_watch_every_library() {
     let mut everywhere = narrowing(Some(Policy::EverythingWaits), Linked::Made);
     if let Some(applied) = everywhere.applied.as_mut() {
+        applied.every_library = true;
         applied.libraries.clear();
     }
     let said = invitation(&everywhere).text();
@@ -533,6 +540,83 @@ fn an_offer_naming_no_library_lets_them_watch_every_library() {
         said.contains("They may watch: every library; nothing above about 12"),
         "{said}"
     );
+}
+
+/// What the media server did not keep is named with how to set it again, and what could not be
+/// read is said not to be known. What stands is said without either.
+#[test]
+fn a_limit_that_does_not_stand_is_said_with_how_to_set_it_again() {
+    let held = |stands: LimitStands, not_held: Vec<LimitPart>| {
+        let mut report = narrowing(None, Linked::NotTried);
+        report.applied = report.applied.map(|applied| Applied {
+            stands: Some(stands),
+            not_held,
+            ..applied
+        });
+        invitation(&report).text()
+    };
+    let differs = held(LimitStands::Differs, vec![LimitPart::AgeLimit]);
+    assert!(
+        differs.contains("did not keep the age limit") && differs.contains("same command again"),
+        "{differs}"
+    );
+    let unread = held(LimitStands::NotKnown, Vec::new());
+    assert!(unread.contains("not known whether"), "{unread}");
+    let stands = held(LimitStands::AsAsked, Vec::new());
+    assert!(!stands.contains("same command again"), "{stands}");
+}
+
+/// A limit the media server keeps closer than it was chosen is said, without advice to try again.
+#[test]
+fn a_limit_kept_closer_than_chosen_is_said_without_trying_again() {
+    let mut report = narrowing(None, Linked::NotTried);
+    if let Some(applied) = report.applied.as_mut() {
+        applied.stands = Some(LimitStands::AsAsked);
+        applied.narrower = vec![LimitPart::AgeLimit];
+    }
+    let said = invitation(&report).text();
+
+    assert!(
+        said.contains("less than you chose, as said above: the age limit"),
+        "{said}"
+    );
+    assert!(!said.contains("same command again"), "{said}");
+}
+
+/// Somebody who may open no library is not said to open every one.
+#[test]
+fn somebody_who_opens_no_library_is_said_to_open_none() {
+    let mut closed = narrowing(None, Linked::NotTried);
+    if let Some(applied) = closed.applied.as_mut() {
+        applied.libraries.clear();
+    }
+
+    assert!(invitation(&closed)
+        .text()
+        .contains("They may watch: no library"));
+}
+
+/// An account that was not taken back is named with whether it can still be opened.
+#[test]
+fn an_account_that_was_not_taken_back_is_named() {
+    let report = Invitation {
+        not_taken_back: vec![
+            NotTakenBack {
+                name: "bo".to_owned(),
+                known: true,
+            },
+            NotTakenBack {
+                name: "cy".to_owned(),
+                known: false,
+            },
+        ],
+        ..offered(Vec::new())
+    };
+    let said = invitation(&report).text();
+
+    for one in &report.not_taken_back {
+        assert!(said.contains(&one.said()), "{said}");
+    }
 }
 
 /// Where the request service was never asked to hold them, nothing is said about what

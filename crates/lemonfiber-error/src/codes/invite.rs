@@ -108,7 +108,7 @@ codes! {
         since: "0.11.0",
         meaning: "The media server would not set what the account may watch. A new account is \
             taken back rather than left open to every library, so there is no invitation to \
-            send; an existing one is still there, allowed what it was allowed before.",
+            send; an existing one is still there, and may watch what it did or what was chosen.",
         remedy: "Run this again with the same choices, or set them in the media server's own \
             settings.",
         household: fault,
@@ -267,6 +267,18 @@ codes! {
             account holds a password nobody is told until somebody chooses their own, and one \
             that is not random could be guessed.",
         remedy: "Run this again.",
+        household: fault,
+    }
+    /// Said where the media server does not hold what was chosen for the account being offered.
+    LIMIT_NOT_HELD = "INVITE-22" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The media server took the libraries, the age limit or the choice for content \
+            with no rating, and does not hold it, also after it was written once more, or it \
+            could not be read back. No invitation was handed out, since it would open an account \
+            that may watch more than was chosen.",
+        remedy: "Run this again with the same choices.",
         household: fault,
     }
 }

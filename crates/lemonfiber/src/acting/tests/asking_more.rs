@@ -120,6 +120,7 @@ fn an_offer() -> lemonfiber_core::model::Invitation {
         hours: 48,
         withdrawn: Vec::new(),
         suspended: Vec::new(),
+        not_taken_back: Vec::new(),
         rehearsed: true,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::NotTried,

@@ -295,6 +295,7 @@ async fn what_is_passed_on_carries_no_password() {
             // and asserted here so that adding one would have to pass this list.
             "linked",
             "name",
+            "not_taken_back",
             "own_account",
             "rehearsed",
             "shared_before",
@@ -371,6 +372,7 @@ async fn what_a_reset_passes_on_is_an_invitation_with_no_password_in_it() {
             "link_until",
             "linked",
             "name",
+            "not_taken_back",
             "own_account",
             "rehearsed",
             "shared_before",
@@ -411,10 +413,14 @@ async fn what_an_offer_says_it_wrote_carries_no_password() {
         fields,
         [
             "asking",
+            "every_library",
             "filtering",
             "libraries",
             "limit",
+            "narrower",
+            "not_held",
             "requesting",
+            "stands",
             "unrated"
         ],
         "an empty list means nothing was written and this asserts nothing; a field \

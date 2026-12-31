@@ -143,6 +143,7 @@ fn an_invitation_reaches_a_browser_under_its_own_name() {
         hours: 48,
         withdrawn: vec!["bo".to_owned()],
         suspended: Vec::new(),
+        not_taken_back: Vec::new(),
         rehearsed: false,
         standing: InvitationStanding::Made,
         linked: Linked::Made,

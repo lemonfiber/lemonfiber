@@ -8,7 +8,8 @@
 
 use crate::accesses::judging::judged;
 use crate::app::Ctx;
-use crate::invitation::{offered, on_record, run_out, Offered, Offers, Spent, HOURS_TO_CLAIM};
+use crate::invitation::{offered, on_record, run_out, Offers, Spent, HOURS_TO_CLAIM};
+use crate::model::NotTakenBack;
 use crate::ports::service::Member;
 
 /// The account this invitation is for, where the household already holds one.
@@ -97,15 +98,18 @@ pub(crate) struct Taken {
     pub(crate) suspended: Vec<String>,
     /// The ones that ran out and are still there: the media server would not take them back,
     /// or would not say how they stand now.
-    pub(crate) refused: Vec<String>,
+    pub(crate) left: Vec<NotTakenBack>,
 }
+
+/// How many times an account is taken back before it is said not to be.
+const TRIES: usize = 2;
 
 /// Take back the invitations that have run out, naming the ones actually taken.
 ///
 /// **Judged again just before**, on what the media server and this program's own record
 /// hold now: an account claimed, signed in to or offered again since `spent` was read is
-/// treated as it stands now. A server that refuses one is not reported as having given it
-/// back: the operator reads this list as what is gone.
+/// treated as it stands now. What became of each is read back rather than taken from the
+/// server's word, and one that is still there is taken back once more.
 pub(crate) async fn take_back(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
@@ -117,7 +121,10 @@ pub(crate) async fn take_back(
     }
     let read = (server.household().await, crate::invitation::on_record(ctx));
     let (Ok(household), Ok(offers)) = read else {
-        taken.refused = spent.every().map(|gone| gone.member.name.clone()).collect();
+        taken.left = spent
+            .every()
+            .map(|gone| not_taken_back(&gone.member, false))
+            .collect();
         return taken;
     };
     let judged = judged(ctx, server, household, &offers).await;
@@ -126,22 +133,50 @@ pub(crate) async fn take_back(
         .filter(|one| spent.every().any(|gone| gone.member.id == one.member.id))
         .collect();
     let now = run_out(&due, ctx.hours_ago(HOURS_TO_CLAIM));
-    for Offered { member, .. } in now.withdrawn {
-        let done = server.withdraw(&member.id).await.is_ok();
-        filed(member.name, done, &mut taken.withdrawn, &mut taken.refused);
+    let removing = now.withdrawn.into_iter().map(|one| (one.member, true));
+    let closing = now.suspended.into_iter().map(|one| (one.member, false));
+    let mut waiting: Vec<(Member, bool)> = removing.chain(closing).collect();
+    let mut stands = None;
+    for _ in 0..TRIES {
+        if waiting.is_empty() {
+            break;
+        }
+        for (member, remove) in &waiting {
+            let _ = if *remove {
+                server.withdraw(&member.id).await
+            } else {
+                server.suspend(&member.id).await
+            };
+        }
+        stands = server.household().await.ok();
+        if let Some(household) = &stands {
+            waiting.retain(|(member, _)| !filed(member, household, &mut taken));
+        }
     }
-    for Offered { member, .. } in now.suspended {
-        let done = server.suspend(&member.id).await.is_ok();
-        filed(member.name, done, &mut taken.suspended, &mut taken.refused);
-    }
+    let known = stands.is_some();
+    taken.left = waiting
+        .iter()
+        .map(|(member, _)| not_taken_back(member, known))
+        .collect();
     taken
 }
 
-/// File `name` under what became of it.
-fn filed(name: String, done: bool, gone: &mut Vec<String>, refused: &mut Vec<String>) {
-    if done {
-        gone.push(name);
-    } else {
-        refused.push(name);
+/// File `member` under what became of it as `household` has it now, and answer whether it was
+/// taken back: gone, or there and switched off.
+fn filed(member: &Member, household: &[Member], taken: &mut Taken) -> bool {
+    match household.iter().find(|one| one.id == member.id) {
+        None => taken.withdrawn.push(member.name.clone()),
+        Some(one) if one.access.disabled => taken.suspended.push(member.name.clone()),
+        Some(_) => return false,
+    }
+    true
+}
+
+/// The account of `member`, said not to be taken back, and whether it is `known` that it can
+/// still be opened.
+fn not_taken_back(member: &Member, known: bool) -> NotTakenBack {
+    NotTakenBack {
+        name: member.name.clone(),
+        known,
     }
 }

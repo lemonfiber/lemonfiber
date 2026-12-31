@@ -8,6 +8,7 @@ use lemonfiber_contract::capabilities::identity::source;
 
 use super::declining::{handed_over, not_handed_over, Page};
 use super::handing::{self, Drawn};
+use super::holding::Kept;
 use super::joining::Secret;
 use super::offering;
 use super::standing::Held;
@@ -17,7 +18,8 @@ use crate::invitation::SECONDS_TO_CLAIM;
 use crate::ports::service::{Allowed, Declining, LockStanding, Member};
 
 /// `member`'s account, holding what was `drawn` for it in place of any password it had, and
-/// allowed what is `allowed` where anything was chosen. The secret that opens it comes back.
+/// allowed what is `allowed` where anything was chosen. The secret that opens it comes back
+/// with what it may watch.
 ///
 /// The service that answers invitations first forgets any offer it holds on the account, so what
 /// it still had to do about that one never falls on the password given here. Where it does not
@@ -37,7 +39,7 @@ pub(super) async fn renewed(
     member: &Member,
     allowed: Option<&Allowed>,
     (page, drawn): (&Page, &Drawn),
-) -> Result<Secret, Box<Problem>> {
+) -> Result<(Secret, Kept), Box<Problem>> {
     let now = ctx.stamp();
     let mut reset_before = None;
     crate::accesses::noted(ctx, member, &mut |access| {
@@ -55,12 +57,12 @@ pub(super) async fn renewed(
         .reset(&member.id, drawn.password(), false)
         .await
         .map_err(|_| Box::new(super::reissuing::would_not_reissue(&member.name, until)))?;
-    offering::guarded(server, member, allowed, false).await?;
+    let kept = offering::guarded(server, member, allowed, false).await?;
     let secret = handing::finished(ctx, server, member, began, drawn).await?;
     handed_over(ctx, server, page, member)
         .await
         .ok_or_else(|| Box::new(not_handed_over(&member.name)))?;
-    Ok(secret)
+    Ok((secret, kept))
 }
 
 /// Lift the hold the `declining` service has on `member`, where it has one, so the password

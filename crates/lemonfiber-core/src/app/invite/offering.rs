@@ -10,8 +10,10 @@ use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::invitation::{closed, Offer, Offers, Seen, RECORD};
+use crate::model::LimitStands;
 use crate::ports::service::{Allowed, Member};
 
+use super::holding::{self, Beside, Kept};
 use super::standing::Held;
 
 /// Write down that this account is being offered now, before it holds the password it is
@@ -99,31 +101,37 @@ pub(super) fn making(ctx: &Ctx, name: &str, begins: bool) -> Result<(), Box<Prob
 }
 
 /// Make the account one its person can claim, bounded against guessing, and narrowed to
-/// what was chosen.
+/// what was chosen, and answer what it may watch then.
+///
+/// One that was switched off before is switched off again where this is refused.
 ///
 /// # Errors
 ///
 /// Where the media server will not write it: said as a refusal to narrow where anything
 /// was chosen, since that is what the operator asked for, and otherwise as a refusal to
-/// ready the account. `new` says which account a refusal to narrow leaves behind.
+/// ready the account. Where it does not hold what was chosen afterwards, or that cannot be
+/// read. `new` says which account a refusal to narrow leaves behind.
 pub(super) async fn guarded(
     server: &dyn crate::ports::service::Household,
     member: &Member,
     allowed: Option<&Allowed>,
     new: bool,
-) -> Result<(), Box<crate::error::Problem>> {
-    let nothing = Allowed::default();
-    if server
-        .claimable(&member.id, allowed.unwrap_or(&nothing))
-        .await
-        .is_ok()
-    {
-        return Ok(());
+) -> Result<Kept, Box<crate::error::Problem>> {
+    let Some(allowed) = allowed else {
+        return match server.claimable(&member.id, &Allowed::default()).await {
+            Ok(()) => Ok(Kept::as_asked(member.access.clone())),
+            Err(_) => Err(Box::new(unguarded(&member.name))),
+        };
+    };
+    let refusal = match holding::written(server, member, allowed, Beside::Claimable).await {
+        Ok(kept) if kept.stands == LimitStands::AsAsked => return Ok(kept),
+        Ok(kept) => super::allowing::does_not_stand(&member.name, &kept.not_held, new),
+        Err(_) => super::allowing::would_not_allow(&member.name, new),
+    };
+    if member.access.disabled {
+        let _ = server.suspend(&member.id).await;
     }
-    Err(Box::new(match allowed {
-        Some(_) => super::allowing::would_not_allow(&member.name, new),
-        None => unguarded(&member.name),
-    }))
+    Err(Box::new(refusal))
 }
 
 /// Said where the offer could not be written down.

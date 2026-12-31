@@ -17,6 +17,10 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
         hours: 48,
         withdrawn: Vec::new(),
         suspended: Vec::new(),
+        not_taken_back: vec![lemonfiber_core::model::NotTakenBack {
+            name: "bo".to_owned(),
+            known: true,
+        }],
         rehearsed: false,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::Made,
@@ -39,6 +43,10 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
             shared_before: false,
         },
         applied: Some(lemonfiber_core::model::Applied {
+            stands: Some(lemonfiber_core::model::LimitStands::AsAsked),
+            not_held: Vec::new(),
+            narrower: vec![lemonfiber_core::model::LimitPart::AgeLimit],
+            every_library: false,
             limit: Some("nothing above about 12".to_owned()),
             libraries: vec!["Films".to_owned()],
             unrated: lemonfiber_core::ports::service::Unrated::HeldBack,

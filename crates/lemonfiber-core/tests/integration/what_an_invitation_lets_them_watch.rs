@@ -29,7 +29,7 @@ use std::sync::Arc;
 use crate::common::household::recorded_admin;
 use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
 use lemonfiber_core::config::Settings;
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{Certificate, Member, NamedLibrary, Requesting};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::media;
@@ -94,7 +94,7 @@ fn a_server(libraries: Answer, readying: Answer) -> Arc<Fake> {
         ("/user/jellyfin/", vec![Answer::reply(404, "")]),
     ];
     routes.extend(the_media_server(libraries, readying));
-    Fake::by_path_in_turn(routes)
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// The media server's half: holding nobody, answering its library list with
@@ -111,6 +111,25 @@ fn the_media_server(libraries: Answer, readying: Answer) -> Vec<(&'static str, V
     ];
     routes.extend(media::household(&[], &ana(), &[]));
     routes
+}
+
+/// A media server and a request service holding `members`, each of them claimed.
+fn a_household_of(members: &[Member]) -> Arc<Fake> {
+    let mut routes = vec![
+        ("/auth/me", vec![Answer::reply(200, "{}")]),
+        ("/user/import-from-jellyfin", vec![Answer::reply(201, "{}")]),
+        ("/user/jellyfin/", vec![Answer::reply(404, "")]),
+        (
+            media::identity("libraries"),
+            vec![media::answered(&libraries())],
+        ),
+        (
+            media::identity("ratings"),
+            vec![media::answered(&certificates())],
+        ),
+    ];
+    routes.extend(media::household(members, &ana(), &[]));
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// A context over the shipped stack, with the media server and the request service moved
@@ -201,7 +220,7 @@ fn a_stack_asking(member: Answer, holding: Answer) -> Arc<Fake> {
         media::answered(&libraries()),
         media::taken(),
     ));
-    Fake::by_path_in_turn(routes)
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// A stack whose request service holds an account that approves its own requests.
@@ -230,5 +249,18 @@ fn held_to(made: Option<&Outcome>) -> Option<lemonfiber_core::asking::Policy> {
     }
 }
 
+/// `server` that says it took `operation` and does not for the first `times` it is asked.
+fn losing(server: Arc<Fake>, operation: &'static str, times: usize) -> Arc<Fake> {
+    let taking = Fake::always(media::taken());
+    let lost = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    Fake::handing(move |request| {
+        let loses = request.url.ends_with(media::identity(operation))
+            && lost.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < times;
+        let answering = Arc::clone(if loses { &taking } else { &server });
+        Box::pin(async move { answering.send(&request).await })
+    })
+}
+
 mod asking;
+mod standing;
 mod watching;
