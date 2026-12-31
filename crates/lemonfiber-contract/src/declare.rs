@@ -24,7 +24,9 @@
 //! `where deadline = DURATION, asks = …`, and one
 //! whose answer holds a credential the upstream issues names each place as a JSON pointer
 //! before `asks`, as `where secret = &["/token"], asks = …`. One whose case is to be
-//! refused says with which statuses last, as `where refused = &[400], asks = …`.
+//! refused says with which statuses next, as `where refused = &[400], asks = …`. One whose
+//! answer has to agree with itself in what its shape cannot say names what judges it last, as
+//! `where agrees = |answer| …, asks = …`.
 //!
 //! The port's own type is written out, rather than derived from the mark, because the
 //! trait implementations go through `#[async_trait]`, which gives every reference in a
@@ -48,7 +50,7 @@ macro_rules! contract {
                 impl $Trait:path {
                     $(
                         $(#[$op_meta:meta])*
-                        fn $op:ident( $( $(#[$arg_meta:meta])* $mark:ident $arg:ident : $param:ty $(as $wire:ty)? ),* $(,)? ) -> $ret:ty where $(since = $since:expr,)? $(largest = $largest:expr,)? $(deadline = $deadline:expr,)? $(secret = $secret:expr,)? $(refused = $refused:expr,)? asks = $asks:expr;
+                        fn $op:ident( $( $(#[$arg_meta:meta])* $mark:ident $arg:ident : $param:ty $(as $wire:ty)? ),* $(,)? ) -> $ret:ty where $(since = $since:expr,)? $(largest = $largest:expr,)? $(deadline = $deadline:expr,)? $(secret = $secret:expr,)? $(refused = $refused:expr,)? $(agrees = $agrees:expr,)? asks = $asks:expr;
                     )*
                 }
             )*
@@ -149,7 +151,8 @@ macro_rules! contract {
                             let asked = $op::Asked {
                                 $( $arg: $crate::contract!(@to_wire $mark $arg), )*
                             };
-                            self.0
+                            let answer = self
+                                .0
                                 .call(
                                     &$crate::client::Call {
                                         capability: CAPABILITY,
@@ -164,7 +167,12 @@ macro_rules! contract {
                                     },
                                     &asked,
                                 )
-                                .await
+                                .await;
+                            self.0.agreeing(
+                                stringify!($op),
+                                answer,
+                                $crate::contract!(@agrees $($agrees)?),
+                            )
                         }
                     )*
                 }
@@ -248,6 +256,9 @@ macro_rules! contract {
     (@largest $largest:expr) => { $largest };
     (@deadline) => { $crate::client::DEADLINE };
     (@deadline $deadline:expr) => { $deadline };
+
+    (@agrees) => { |_| Ok(()) };
+    (@agrees $agrees:expr) => { $agrees };
 
     (@refused) => { None };
     (@refused $refused:expr) => { Some($refused) };

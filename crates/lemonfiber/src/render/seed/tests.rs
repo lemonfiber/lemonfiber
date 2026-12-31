@@ -122,6 +122,23 @@ fn a_connection_left_off_says_so_and_why() {
     );
 }
 
+/// A note is said beneath its line, and the pass still reads as everything wired.
+#[test]
+fn a_note_is_said_and_leaves_nothing_to_wire() {
+    let report = seed_report(vec![wiring(
+        "q",
+        SeedState::Noted {
+            note: "it lands somewhere else".to_owned(),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("  · q\n      it lands somewhere else"),
+        "{text}"
+    );
+    assert!(text.contains("Everything is wired."), "{text}");
+}
+
 #[test]
 fn a_connection_not_granted_names_the_credential_and_the_grant_that_cures_it() {
     let report = seed_report(vec![wiring(

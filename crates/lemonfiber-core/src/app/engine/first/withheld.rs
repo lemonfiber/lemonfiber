@@ -204,6 +204,7 @@ fn state(said: &dyn Fn(&str) -> String, state: State) -> State {
         State::LeftOff { reason } => State::LeftOff {
             reason: said(&reason),
         },
+        State::Noted { note } => State::Noted { note: said(&note) },
         State::Observed { reason } => State::Observed {
             reason: said(&reason),
         },

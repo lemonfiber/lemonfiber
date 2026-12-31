@@ -214,6 +214,60 @@ async fn a_torrent_client_answers_through_its_contract_as_it_answers_in_process(
     ));
 }
 
+/// Keeps each answer outside the contract it was told of.
+#[derive(Default)]
+struct Told(std::sync::Mutex<Vec<String>>);
+
+impl crate::client::Witness for Told {
+    fn nonconforming(&self, operation: &str, why: &str) {
+        if let Ok(mut told) = self.0.lock() {
+            told.push(format!("{operation}: {why}"));
+        }
+    }
+}
+
+/// **A client naming two folders for what has no category answered outside its contract**;
+/// the same one on every entry, on one alone, or written with a slash behind it, is read.
+#[tokio::test]
+async fn two_folders_for_downloads_without_a_category_are_refused_as_a_malformed_answer() {
+    let filed = |category: &str, uncategorised: Option<&str>| Filed {
+        uncategorised: uncategorised.map(str::to_owned),
+        ..Filed::landing(category, format!("/data/downloads/complete/{category}"))
+    };
+    for (tv, movies, read) in [
+        (Some("/downloads"), Some("/data/other"), false),
+        (Some("/downloads"), Some("/downloads"), true),
+        (Some("/downloads"), Some("/downloads/"), true),
+        (None, Some("/downloads"), true),
+        (None, None, true),
+    ] {
+        let answer = vec![filed("tv", tv), filed("movies", movies)];
+        let served = Fake::always(lemonfiber_fixtures::http::Answer::reply(
+            200,
+            serde_json::to_string(&answer).unwrap_or_default(),
+        ));
+        let told = Arc::new(Told::default());
+        let client = contracted(served).witnessed_by(told.clone());
+
+        for asked in [
+            torrent::Adapter(client.clone()).filed().await,
+            usenet::Adapter(client).filed().await,
+        ] {
+            if read {
+                assert_eq!(asked.ok(), Some(answer.clone()));
+            } else {
+                assert!(
+                    matches!(&asked, Err(Failure::Refused { detail, .. })
+                        if detail.contains("/downloads and /data/other")),
+                    "{asked:?}"
+                );
+            }
+        }
+        let told = told.0.lock().map(|told| told.len()).unwrap_or_default();
+        assert_eq!(told, if read { 0 } else { 2 });
+    }
+}
+
 /// Television filed under the one completed folder both clients share.
 fn tv_filed() -> Vec<Filed> {
     vec![Filed::landing("tv", "/data/downloads/complete/tv")]

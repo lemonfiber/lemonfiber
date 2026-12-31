@@ -395,6 +395,23 @@ impl Contracted {
         }
     }
 
+    /// `answer`, which `operation` drew, where `agrees` finds it agreeing with itself.
+    ///
+    /// # Errors
+    ///
+    /// The failure `answer` is; [`Failure::Refused`] for one that contradicts itself, which
+    /// is outside the contract.
+    pub(crate) fn agreeing<R>(
+        &self,
+        operation: &str,
+        answer: Result<R, Failure>,
+        agrees: fn(&R) -> Result<(), String>,
+    ) -> Result<R, Failure> {
+        let answer = answer?;
+        agrees(&answer).map_err(|why| self.outside(operation, &why))?;
+        Ok(answer)
+    }
+
     /// An answer outside the contract: told to the witness, and refused.
     fn outside(&self, operation: &str, why: &str) -> Failure {
         self.witness.nonconforming(operation, why);

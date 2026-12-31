@@ -57,6 +57,7 @@ pub(crate) mod request_keys;
 mod showing;
 mod subtitles;
 mod taken_back;
+pub(crate) mod uncategorised;
 pub(crate) mod unconnected;
 pub(crate) use unconnected::seeded;
 // The outside watcher's monitors, one under lemonfiber's own tag for each thing it covers.
@@ -135,7 +136,8 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
 }
 
 /// What every download client is handed: the folder each category completes into, what
-/// unpacks what they complete, and the Usenet login.
+/// unpacks what they complete, and the Usenet login; and what is said of where a download
+/// without a category lands.
 async fn seed_download_clients(
     ctx: &Ctx,
     fillers: &crate::wiring::Fillers,
@@ -144,6 +146,7 @@ async fn seed_download_clients(
     let (mut wirings, completed) = filing::seed_completed_folders(ctx, fillers, baseline).await;
     wirings.extend(extraction::seed_extraction(ctx, fillers, &completed).await);
     wirings.extend(provider::seed_provider(ctx, fillers, baseline).await);
+    wirings.extend(uncategorised::noted(ctx, fillers).await);
     wirings
 }
 

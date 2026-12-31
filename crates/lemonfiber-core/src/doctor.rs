@@ -64,6 +64,7 @@ pub(crate) mod standing;
 pub mod storage;
 pub(crate) mod stranded;
 pub mod telling;
+pub(crate) mod uncategorised;
 pub(crate) mod undelivered;
 pub(crate) mod unfenced;
 pub mod vpn;

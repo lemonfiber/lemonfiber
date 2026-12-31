@@ -70,6 +70,33 @@ fn a_connection_not_answering_is_reported_as_the_second_try_found_it() {
     assert_eq!(reported.assessment, Assessment::Assessed);
 }
 
+/// What only the second try noted of a service that then answered is reported, and what both
+/// noted is reported once.
+#[test]
+fn what_the_second_try_noted_is_reported_once() {
+    let noted = |connection: &str| {
+        one(
+            connection,
+            State::Noted {
+                note: "it lands outside".to_owned(),
+            },
+        )
+    };
+    let first = passed(vec![noted("SABnzbd downloads without a category")]);
+    let later = passed(vec![
+        noted("SABnzbd downloads without a category"),
+        noted("qBittorrent downloads without a category"),
+    ]);
+
+    assert_eq!(
+        retried(first, &later).wirings,
+        vec![
+            noted("SABnzbd downloads without a category"),
+            noted("qBittorrent downloads without a category"),
+        ]
+    );
+}
+
 /// What a pass answers, given how long has gone by since the first.
 type Answering = Box<dyn Fn(std::time::Duration) -> Result<Report, Box<crate::error::Problem>>>;
 

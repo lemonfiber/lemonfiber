@@ -148,6 +148,12 @@ pub enum State {
         /// Why it stays off, as the service's adapter says it.
         reason: String,
     },
+    /// Something the operator is told about a service that is no fault, and that no run
+    /// changes.
+    Noted {
+        /// What it is, and how to change it.
+        note: String,
+    },
     /// Prerequisite unavailable; a later run will complete it.
     Skipped {
         /// Why it could not be attempted.
@@ -196,6 +202,7 @@ impl State {
                 | Self::Unmatched { .. }
                 | Self::NotGranted { .. }
                 | Self::LeftOff { .. }
+                | Self::Noted { .. }
         )
     }
 }

@@ -1,5 +1,7 @@
 //! The folder a download client files each category's completed downloads under.
 
+use std::path::Path;
+
 use async_trait::async_trait;
 
 use super::Failure;
@@ -21,6 +23,11 @@ pub struct Filed {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<3>)]
     pub one_folder: Option<String>,
+    /// The folder the client puts a download without a category in, as its container sees
+    /// it, the same on every entry. Absent where the client does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub uncategorised: Option<String>,
 }
 
 impl Filed {
@@ -31,6 +38,34 @@ impl Filed {
             category: category.into(),
             folder: folder.into(),
             one_folder: None,
+            uncategorised: None,
+        }
+    }
+
+    /// The folder a client that answers `filed` puts a download without a category in;
+    /// nothing where no entry says.
+    #[must_use]
+    pub fn without_a_category(filed: &[Self]) -> Option<&str> {
+        filed.iter().find_map(|one| one.uncategorised.as_deref())
+    }
+
+    /// Whether every entry of `filed` that names a folder for downloads without a category
+    /// names the same one.
+    ///
+    /// # Errors
+    ///
+    /// Which two folders are named, where two are.
+    pub fn agreeing(filed: &[Self]) -> Result<(), String> {
+        let first = Self::without_a_category(filed);
+        let other = filed
+            .iter()
+            .filter_map(|one| one.uncategorised.as_deref())
+            .find(|named| first.map(Path::new) != Some(Path::new(named)));
+        match (first, other) {
+            (Some(first), Some(other)) => Err(format!(
+                "it names two folders for downloads without a category, {first} and {other}"
+            )),
+            _ => Ok(()),
         }
     }
 }

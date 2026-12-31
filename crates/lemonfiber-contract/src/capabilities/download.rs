@@ -96,7 +96,7 @@ crate::contract! {
         }
         impl Filing {
             /// Every category it holds and the completed folder it files each under.
-            fn filed() -> Vec<Filed> where asks = Asked {};
+            fn filed() -> Vec<Filed> where agrees = |held| Filed::agreeing(held), asks = Asked {};
             /// File each category's completed downloads under the folder beside it.
             fn file_under(slice folders: &[Filed] as Filed) -> () where asks = Asked { folders: filed() };
         }
@@ -147,7 +147,7 @@ crate::contract! {
         }
         impl Filing {
             /// Every category it holds and the completed folder it files each under.
-            fn filed() -> Vec<Filed> where asks = Asked {};
+            fn filed() -> Vec<Filed> where agrees = |held| Filed::agreeing(held), asks = Asked {};
             /// File each category's completed downloads under the folder beside it.
             fn file_under(slice folders: &[Filed] as Filed) -> () where asks = Asked { folders: filed() };
         }

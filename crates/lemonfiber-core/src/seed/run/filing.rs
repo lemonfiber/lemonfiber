@@ -28,10 +28,16 @@ use crate::ports::service::Filed;
 use crate::seed::{State, Wiring};
 use crate::wiring::Fillers;
 
+/// The folder each category's own completed folder is beneath, and where a client set up
+/// anew puts a download without one.
+pub(super) fn complete() -> String {
+    format!("{DATA_ROOT}/downloads/complete")
+}
+
 /// The folder a category's completed downloads land in, whichever client fetched them.
 #[must_use]
 pub(crate) fn completed(category: &str) -> String {
-    format!("{DATA_ROOT}/downloads/complete/{category}")
+    format!("{}/{category}", complete())
 }
 
 /// Whether `one` lands where it belongs: in its category's own folder, or beneath the one
@@ -49,7 +55,7 @@ fn keeps_its_own(one: &Filed) -> bool {
 }
 
 /// Whether `path` is a folder beneath `root`, stepping back nowhere on its way.
-fn is_beneath(path: &str, root: &str) -> bool {
+pub(super) fn is_beneath(path: &str, root: &str) -> bool {
     Path::new(path).strip_prefix(root).is_ok_and(|rest| {
         rest.components().next().is_some()
             && rest

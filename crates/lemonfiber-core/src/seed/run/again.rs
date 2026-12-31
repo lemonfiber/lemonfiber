@@ -69,13 +69,14 @@ pub(super) fn unanswered(wiring: &Wiring) -> bool {
 
 /// What `first` found, each connection it found not answering as `later` found it, each
 /// part whose holder it could not check as `later` found it where `later` answered, each
-/// thing `later` took away, and each part a stop of either stopped and each service it left
-/// running.
+/// thing `later` took away or noted, and each part a stop of either stopped and each service
+/// it left running.
 pub(super) fn retried(first: Report, later: &Report) -> Report {
-    let gone = later.wirings.iter().filter(|again| {
-        again.state == State::TakenBack && !first.wirings.iter().any(|seen| seen == *again)
+    let fresh = later.wirings.iter().filter(|again| {
+        matches!(again.state, State::TakenBack | State::Noted { .. })
+            && !first.wirings.iter().any(|seen| seen == *again)
     });
-    let gone: Vec<Wiring> = gone.cloned().collect();
+    let fresh: Vec<Wiring> = fresh.cloned().collect();
     let wirings = first
         .wirings
         .into_iter()
@@ -93,7 +94,7 @@ pub(super) fn retried(first: Report, later: &Report) -> Report {
                 .cloned()
                 .unwrap_or(wiring)
         })
-        .chain(gone)
+        .chain(fresh)
         .collect();
     Report {
         wirings,

@@ -111,6 +111,9 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         State::LeftOff {
             reason: format!("refused {long}"),
         },
+        State::Noted {
+            note: format!("refused {long}"),
+        },
         State::Observed {
             reason: format!("refused {long}"),
         },
@@ -135,7 +138,7 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         },
         State::Wired,
     ];
-    assert_eq!(states.len(), 12);
+    assert_eq!(states.len(), 13);
 
     let said: Vec<String> = states
         .into_iter()
@@ -148,7 +151,7 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         .map(|wiring| serde_json::to_string(&wiring).unwrap_or_default())
         .collect();
 
-    assert_eq!(said.len(), 12);
+    assert_eq!(said.len(), 13);
     assert!(
         said.iter()
             .all(|one| !one.is_empty() && !one.contains("keptforthe")),
@@ -158,7 +161,7 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         said.iter()
             .filter(|one| one.contains("refused <withheld>"))
             .count(),
-        11
+        12
     );
 }
 
