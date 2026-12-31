@@ -49,13 +49,22 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
     }
 }
 
+/// A password as long as one lemonfiber draws, the same one each time.
+fn drawn() -> String {
+    let digits: Vec<char> = ('0'..='9').chain('a'..='f').collect();
+    let half: String = digits
+        .iter()
+        .zip(digits.iter().rev())
+        .flat_map(|(one, other)| [*one, *other])
+        .collect();
+    half.repeat(2)
+}
+
 /// Another administrator given a new password, shown this once.
 pub(super) fn an_administrator_reset() -> lemonfiber_core::model::AdministratorReset {
     lemonfiber_core::model::AdministratorReset {
         name: "sam".to_owned(),
-        password: Some(lemonfiber_core::model::OncePassword::shown(
-            "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
-        )),
+        password: Some(lemonfiber_core::model::OncePassword::shown(&drawn())),
         restored: false,
         signed_out: an_invitation().entry.signed_out,
         rehearsed: false,
