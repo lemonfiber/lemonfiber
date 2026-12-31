@@ -36,7 +36,22 @@ async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress
         super::super::proving::up(&ctx, &installed, &directory, &[]).await,
         None
     );
+    let owed = |ctx: &_| -> std::collections::BTreeSet<String> {
+        crate::app::record::beside(ctx, crate::config::paths::OWED_RESTARTS)
+    };
+    let both = ["another", "lookup"].map(str::to_owned).into();
+    crate::app::record::keep_beside::<std::collections::BTreeSet<String>>(
+        &ctx,
+        crate::config::paths::OWED_RESTARTS,
+        &both,
+    );
+    assert_eq!(owed(&ctx), both);
     assert!(super::super::proving::removed(&ctx, &installed, &directory).await);
+    assert_eq!(
+        owed(&ctx).into_iter().collect::<Vec<_>>(),
+        ["another"],
+        "a service taken off the machine owes no restart"
+    );
 
     let named = |verb: &str| {
         runner.seen().iter().any(|argv| {

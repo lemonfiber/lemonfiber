@@ -90,8 +90,16 @@ async fn a_stopped_container_starting_on_a_network_that_went_is_created_again() 
             ),
         );
 
+        let beside = lemonfiber_fixtures::scratch::Scratch::new(&format!("{name}-env"));
+        ctx.settings.env_file = Some(beside.join(".env"));
+        let owed = std::collections::BTreeSet::from(["web".to_owned()]);
+        let kept = crate::config::paths::OWED_RESTARTS;
+        crate::app::record::keep_beside(&ctx, kept, &owed);
+
         let ran = renewed(&ctx, &["web"], &[], &runner).await;
 
+        let left: std::collections::BTreeSet<String> = crate::app::record::beside(&ctx, kept);
+        assert_eq!(left.is_empty(), again, "{starts_on}: {left:?}");
         let expected: Vec<Vec<String>> = if again {
             vec![vec!["rm".to_owned(), "web".to_owned()]]
         } else {

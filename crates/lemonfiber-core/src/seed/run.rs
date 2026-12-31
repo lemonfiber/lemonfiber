@@ -104,6 +104,7 @@ pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
 pub(crate) use rendering::{follow, rerender};
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
+pub(crate) use restarting::owed::taken_away;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
 #[cfg(test)]
 pub(crate) use subtitles::television_at;

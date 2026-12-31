@@ -37,3 +37,12 @@ pub(in crate::seed::run) fn settled(ctx: &Ctx, service: &str) {
         owed.remove(service);
     });
 }
+
+/// Let go of the note of each of `services`, whose container was taken away: one created in
+/// its place reads what was written as it starts, and one that is gone reads nothing.
+pub(crate) fn taken_away<'a>(ctx: &Ctx, services: impl Iterator<Item = &'a str>) {
+    let owed: BTreeSet<String> = beside(ctx, RECORD);
+    for service in services.filter(|service| owed.contains(*service)) {
+        settled(ctx, service);
+    }
+}

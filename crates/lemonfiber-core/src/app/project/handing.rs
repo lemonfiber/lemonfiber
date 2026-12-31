@@ -23,6 +23,7 @@ pub(super) async fn recreated(ctx: &Ctx, services: &[String]) -> Result<(), Box<
     ] {
         obeyed(ctx, services, &aimed(ctx, services, &action)).await?;
     }
+    crate::seed::run::taken_away(ctx, services.iter().map(String::as_str));
     Ok(())
 }
 

@@ -171,7 +171,12 @@ pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> b
     let addressed = Addressed::of(ctx, installed);
     let standing = addressed.standing(ctx, installed);
     let command = invocation(ctx, &addressed, stack, &Action::Remove(standing));
-    matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
+    let removed = matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded());
+    if removed {
+        let services = installed.services.iter().map(|one| one.service.as_str());
+        crate::seed::run::taken_away(ctx, services);
+    }
+    removed
 }
 
 /// The Compose invocation for what `addressed` names.

@@ -112,6 +112,7 @@ pub(crate) async fn renewed(
     severed::said(ctx, &gone).await;
     if !gone.is_empty() {
         obeyed(ctx, &gone, &removing(gone.clone())).await?;
+        crate::seed::run::taken_away(ctx, gone.iter().map(String::as_str));
     }
     if unreached.is_empty() {
         return Ok(());
