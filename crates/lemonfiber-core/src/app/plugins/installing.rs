@@ -151,8 +151,8 @@ pub(super) async fn install(
     let (lapsing, ended) =
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
-    let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
-    let (mut recorded, mut took, mut unguarded) = (false, TookUp::default(), None);
+    let (mut checked, mut secured, mut put_back) = (None, None, None);
+    let (mut recorded, mut took) = (false, TookUp::default());
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -186,9 +186,9 @@ pub(super) async fn install(
         proving::started(ctx, &would, stack, (stamp, &networking.displaced), &waiting).await?;
         let source = crate::plugin::root(path);
         let asking = (&would, waiting.as_slice());
+        let unguarded;
         (secured, unguarded) =
             proving::asked(ctx, &read.manifest, asking, stack, &source, &mut stated).await;
-        against = Some(proving::AGAINST);
 
         // The stack is asked only where the plugin's own proofs held. A run that has
         // already failed is a run being put back, and asking a machine mid-reversal
@@ -247,7 +247,7 @@ pub(super) async fn install(
             recorded,
             changes,
             proofs: stated,
-            against,
+            against: acting.then_some(proving::AGAINST),
             verified: checked,
             restarts: wiring.restarts,
             contests: wiring.contests,
