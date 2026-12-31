@@ -241,7 +241,7 @@ async fn listed(ctx: &Ctx, project: &Path) -> Held {
 /// A line naming the key, for the case the inventory lists none.
 fn unlisted() -> Held {
     Held {
-        name: "Jellyfin request-gate key".to_owned(),
+        name: "Media server request-gate key".to_owned(),
         setting: SETTING.to_owned(),
         consumers: Vec::new(),
         location: LOCATION.to_owned(),
@@ -279,7 +279,7 @@ async fn the_key_is_listed_where_the_gate_presents_one_asking_the_media_server_n
 
     assert_eq!(listed.state, State::Active);
     assert_eq!(listed.setting, SETTING);
-    assert_eq!(listed.name, "Jellyfin request-gate key");
+    assert_eq!(listed.name, "Media server request-gate key");
     assert_eq!(listed.fingerprint, None);
     assert_eq!(listed.location, LOCATION);
     assert!(listed.advisory.is_none());

@@ -61,7 +61,7 @@ async fn the_gate_key_is_listed_shown_and_replaced() {
     let asked = |asking| dispatch(Command::Credentials(asking), &ctx);
 
     let shown = match asked(lemonfiber_core::app::Asking::Reveal {
-        credential: "Jellyfin request-gate key".to_owned(),
+        credential: "Media server request-gate key".to_owned(),
         confirmed: true,
     })
     .await
@@ -70,7 +70,7 @@ async fn the_gate_key_is_listed_shown_and_replaced() {
         _ => None,
     };
     let rotated = match asked(lemonfiber_core::app::Asking::Rotate {
-        credential: "Jellyfin request-gate key".to_owned(),
+        credential: "Media server request-gate key".to_owned(),
         agreement: None,
     })
     .await

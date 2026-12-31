@@ -32,7 +32,7 @@ use crate::wiring::Fillers;
 pub(super) const SETTING: &str = "request-gate/upstreams.json#jellyfin";
 
 /// What the inventory calls it.
-const NAME: &str = "Jellyfin request-gate key";
+const NAME: &str = "Media server request-gate key";
 
 /// Where it lives.
 const LOCATION: &str = "held by the request gate on its media server route";
