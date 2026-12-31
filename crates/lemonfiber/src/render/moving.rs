@@ -135,6 +135,7 @@ pub(crate) fn unanswered(report: &LifecycleReport) -> Option<Lines> {
             "an install could not be read"
         }
     ));
+    lines.extend(super::first::opened(&report.first.opened));
     lines.extend(restarting(&report.restarts));
     lines.extend(installing(&report.installing, answering(report)));
     Some(lines)

@@ -21,6 +21,9 @@ use crate::test_support::Reporting;
 /// `owner.claim`, and a request service.
 const PARTS: [&str; 2] = ["audiobookshelf", "seerr"];
 
+/// When the install that was cut off began.
+pub(super) const AT: crate::instant::Instant = crate::instant::Instant::from_seconds(100);
+
 /// What installing `part` from this build records.
 pub(super) fn carried(part: &str) -> Installed {
     crate::test_support::adapted::installed_parts()
@@ -53,7 +56,20 @@ fn cut_short(name: &str, part: &str, serving: &Arc<Serving>) -> Ctx {
     };
     let record = serde_json::to_vec(&begun).unwrap_or_default();
     assert!(std::fs::write(&at, record).is_ok());
+    made(&ctx, part, &at);
     ctx
+}
+
+/// The file at `at` put on the record as one an install of `part` made.
+pub(super) fn made(ctx: &Ctx, part: &str, at: &Path) {
+    let path = at.display().to_string();
+    let change = Change {
+        at: AT,
+        operation: crate::plugin::owner(part),
+        target: path.clone(),
+        kind: crate::journal::Kind::Made { path },
+    };
+    journal(ctx, change);
 }
 
 /// The entry of `part` in the project written as `text`: the profiles it is written under, and

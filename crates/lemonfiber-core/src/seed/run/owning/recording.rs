@@ -39,6 +39,9 @@ const TO_THE_HOUSEHOLD: &str = "to-the-household";
 /// Every field that says who holds a part and whether it is open.
 const FIELDS: [&str; 5] = [FIELD, UNDER, ELSEWHERE, UNKNOWN, OPEN];
 
+/// Every field that says so for certain: not that who holds a part is to be asked again.
+const CERTAIN: [&str; 4] = [FIELD, UNDER, ELSEWHERE, OPEN];
+
 /// Forget who holds the part `id`, and record at `at` that it is to be asked again.
 pub(super) fn record_unknown(baseline: &mut Baseline, id: &str, at: Instant) {
     for field in FIELDS {
@@ -287,7 +290,8 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
 }
 
 /// Forget, in the baseline, every record of who holds a service of `installed` that names no
-/// install, where it is not a rehearsal and the baseline reads.
+/// install, but that who does is to be asked again, where it is not a rehearsal and the baseline
+/// reads.
 ///
 /// # Errors
 ///
@@ -306,7 +310,7 @@ pub(crate) fn unvouched(
         .map(|placed| placed.service.as_str())
         .filter(|id| baseline.expected(id, UNDER).is_none())
         .filter(|id| {
-            FIELDS
+            CERTAIN
                 .iter()
                 .any(|field| baseline.expected(id, field).is_some())
         })
@@ -315,7 +319,7 @@ pub(crate) fn unvouched(
         return Ok(());
     }
     for id in services {
-        for field in FIELDS {
+        for field in CERTAIN {
             baseline.forget(id, field);
         }
     }
