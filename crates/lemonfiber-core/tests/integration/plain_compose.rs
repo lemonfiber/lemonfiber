@@ -220,3 +220,31 @@ async fn the_project_a_reset_writes_resolves_under_plain_compose() {
     );
     assert!(plain.contains("name: lemonfiber"), "{plain}");
 }
+
+/// Starting one service by its name, with or without a form beside it, says nothing of
+/// which forms run, so plain Compose starts what it started before.
+#[tokio::test(start_paused = true)]
+async fn a_start_naming_a_service_leaves_plain_compose_starting_the_forms_that_ran() {
+    let (ctx, project) = machine("plain-single", None);
+    let beside = || std::fs::read_to_string(project.join(".env")).unwrap_or_default();
+    let up = Command::Up {
+        forms: vec!["tv".to_owned()],
+        offer: None,
+    };
+    let started = dispatch(up, &ctx).await;
+    let forms = beside();
+    assert!(
+        started.is_ok() && forms.starts_with("COMPOSE_PROFILES=") && !forms.contains("media"),
+        "{forms} {started:?}"
+    );
+
+    for named in [Vec::new(), vec!["tv".to_owned()]] {
+        let single = Command::Start {
+            forms: named.clone(),
+            services: vec!["sonarr".to_owned()],
+        };
+        let started = dispatch(single, &ctx).await;
+        assert!(started.is_ok(), "{started:?}");
+        assert_eq!(beside(), forms, "{named:?}");
+    }
+}
