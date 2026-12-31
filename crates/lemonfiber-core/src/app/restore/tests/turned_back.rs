@@ -63,7 +63,8 @@ async fn a_restore_that_replaced_something_says_what_a_cut_off_update_still_keep
         };
         let (ctx, copy) = (&ctx, super::super::copy::Copy::default());
         async move {
-            super::super::landing::turned_back(ctx, &copy, refused)
+            let nothing_lay = (Path::new("/nowhere"), &BTreeSet::new());
+            super::super::landing::turned_back(ctx, &copy, nothing_lay, refused)
                 .await
                 .meaning
         }

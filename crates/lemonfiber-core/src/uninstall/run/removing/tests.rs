@@ -232,10 +232,10 @@ async fn a_stop_that_did_not_work_names_what_still_runs() {
         stderr: "no".to_owned(),
     })));
 
-    let stopped = remove(&ctx, Tier::Stop, &holding(Vec::new()), Waiting::Never).await;
+    let stopped = remove(&ctx, &Removing::surveying(Tier::Stop), &holding(Vec::new())).await;
 
     assert!(
-        stopped.as_ref().is_ok_and(|(removal, _)| matches!(
+        stopped.as_ref().is_ok_and(|(removal, ..)| matches!(
             removal,
             Removal::Partial { left, .. }
                 if left.iter().any(|one| one.why.contains("still running: jellyfin"))

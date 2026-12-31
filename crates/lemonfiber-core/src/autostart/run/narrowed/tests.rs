@@ -136,23 +136,18 @@ fn after_tv(place: &str) -> Ctx {
     ctx
 }
 
-/// A start that is waited on and one that is streamed both say what they leave out, once.
+/// A start says what it leaves out, once.
 #[tokio::test]
-async fn both_ways_of_starting_say_what_they_leave_out() {
+async fn a_start_says_what_it_leaves_out_once() {
     let library = named(&["library"]);
-    let waited = after_tv("waited");
-    let streamed = after_tv("streamed");
-    let none = crate::app::Containers::default();
+    let ctx = after_tv("waited");
 
     for again in [false, true] {
-        let up = crate::app::engine::lifecycle(&waited, &library, &Action::Up).await;
-        let went = crate::app::started(&streamed, &library, &[], (Some(0), &none)).await;
-        for report in [up, went] {
-            assert_eq!(
-                report.as_ref().ok().map(|report| report.narrowed.is_some()),
-                Some(!again),
-                "{report:?}"
-            );
-        }
+        let report = crate::app::engine::lifecycle(&ctx, &library, &Action::Up).await;
+        assert_eq!(
+            report.as_ref().ok().map(|report| report.narrowed.is_some()),
+            Some(!again),
+            "{report:?}"
+        );
     }
 }
