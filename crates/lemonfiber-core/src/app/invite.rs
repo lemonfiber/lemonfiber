@@ -103,6 +103,7 @@ pub(crate) async fn offer(
     let server = server.as_ref();
 
     let held = held(ctx, server).await?;
+    refused_where_half_gone(ctx, &held, &name)?;
     let already = already_here(&held, &name).cloned();
     // Refused before anything else, a rehearsal included. This is the account the program
     // signs in as, and an offer would write a household member's limits on it.
@@ -281,6 +282,23 @@ async fn refused_where_it_signs_in_itself(ctx: &Ctx) -> Result<(), Box<crate::er
         .map_or(Ok(()), |itself| {
             Err(Box::new(refusals::signs_in_itself(&itself)))
         })
+}
+
+/// Refuse an invitation, before anything is made, where somebody called `name` was not taken out
+/// of the household whole.
+fn refused_where_half_gone(
+    ctx: &Ctx,
+    held: &standing::Held,
+    name: &str,
+) -> Result<(), Box<crate::error::Problem>> {
+    let household = held.household.as_deref().unwrap_or_default();
+    let known = held.household.is_some();
+    let gone = super::remove::unfinished::unfinished(ctx, household).unwrap_or_default();
+    let theirs = |one: &&Member| known && one.name.to_lowercase() == name.to_lowercase();
+    gone.iter().find(theirs).map_or(Ok(()), |gone| {
+        let finishing = super::remove::unfinished::finishing(gone, household);
+        Err(Box::new(refusals::still_going(&gone.name, finishing)))
+    })
 }
 
 /// What has run out, leaving out the account this offer is for.

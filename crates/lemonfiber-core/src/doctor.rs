@@ -36,6 +36,7 @@ pub(crate) mod fencing;
 mod fixtures;
 pub mod gating;
 pub mod guides;
+pub(crate) mod half_removed;
 pub mod headroom;
 pub mod indexer;
 pub(crate) mod left_behind;

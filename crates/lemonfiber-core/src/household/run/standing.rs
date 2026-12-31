@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::accesses::judging::{Judged, Stand};
 use crate::app::invite::standing::{closed, Back};
+use crate::app::remove::unfinished::{finishing, unfinished};
 use crate::app::Ctx;
 use crate::invitation::{
     closed, lapsed_unseen, offered, run_out, Offers, Seen, Spent, HOURS_TO_CLAIM, RECORD,
@@ -55,6 +56,7 @@ pub(super) async fn invitations(
         .map(|one| one.member.id.clone())
         .collect();
     findings.extend(untold(judged, offers));
+    findings.extend(half_gone(ctx, accounts));
     let declined = declined(ctx, server, (accounts, offers), findings).await;
     let removed = crate::app::invite::declining::removed_at_lapse(ctx, offers).await;
     close_taken_up(ctx, judged, offers, &removed);
@@ -81,6 +83,20 @@ pub(super) async fn invitations(
         declined,
         removed: listed_as_removed(accounts, removed),
     }
+}
+
+/// Said of everybody whose removal was begun and not finished, beside the `accounts` there are.
+fn half_gone(ctx: &Ctx, accounts: &[Member]) -> Vec<String> {
+    let gone = unfinished(ctx, accounts).unwrap_or_default();
+    let said = gone.iter().map(|one| {
+        format!(
+            "taking {} out of the household was not finished, and the request service may still \
+             hold their account: finish it with {}",
+            one.name,
+            finishing(one, accounts)
+        )
+    });
+    said.collect()
 }
 
 /// The switched-off accounts whose offer ran out before anybody claimed it.

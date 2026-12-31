@@ -75,4 +75,15 @@ codes! {
         remedy: "Read what removing them costs again, and answer the name it prints.",
         household: fault,
     }
+    /// Said of somebody whose removal was begun and not finished.
+    HALF_REMOVED = "REMOVE-8" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Taking somebody out of the household was begun and not finished. The media \
+            server no longer holds their account, and the request service may still hold one with \
+            what they asked for.",
+        remedy: "Run lemonfiber remove again with the name or the account it names.",
+        household: fault,
+    }
 }

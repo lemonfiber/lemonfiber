@@ -14,7 +14,8 @@
 //! removing anybody, and the removal reads it again when it runs and refuses where
 //! anything moved, so a yes agrees to the cost that was read.
 
-use crate::accesses::{on_record, OnRecord};
+pub(crate) mod unfinished;
+
 use crate::app::invite::standing::{closed, Back};
 use crate::app::Ctx;
 use crate::error::codes::remove::REMOVAL_MOVED;
@@ -60,7 +61,7 @@ pub(crate) async fn remove(
         return Err(Box::new(unreadable()));
     };
 
-    let member = here(&household, &name).or_else(|| half_gone(ctx, &household, &name));
+    let member = here(&household, &name).or_else(|| unfinished::asked_for(ctx, &household, &name));
     let Some(member) = member else {
         return Err(Box::new(nobody_here(&name)));
     };
@@ -92,6 +93,9 @@ pub(crate) async fn remove(
     crate::screening::leaving(ctx, &manifest, &member.id).await;
     let removing = vec![(member.clone(), Back::Removed)];
     if let Some(left) = closed(server.as_ref(), removing).await.left.first() {
+        if left.known {
+            let _ = crate::accesses::noted(ctx, &member, &mut |access| access.removing = None);
+        }
         return Err(Box::new(would_not_remove(left)));
     }
     crate::screening::grants::forgotten(ctx, &member.id);
@@ -337,25 +341,6 @@ async fn theirs(
                 )
             })
             .count()
-    })
-}
-
-/// Somebody called `name` whom an earlier run began to take out and did not finish, and whom
-/// `household` holds no more: what is left of them elsewhere is taken by this one.
-fn half_gone(ctx: &Ctx, household: &[Member], name: &str) -> Option<Member> {
-    let OnRecord::Read(held) = on_record(ctx) else {
-        return None;
-    };
-    let asked = name.to_lowercase();
-    let (id, access) = held.accounts.into_iter().find(|(id, access)| {
-        access.removing.is_some()
-            && access.name.to_lowercase() == asked
-            && !household.iter().any(|member| member.id == *id)
-    })?;
-    Some(Member {
-        id,
-        name: access.name,
-        ..Member::default()
     })
 }
 

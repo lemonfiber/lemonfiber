@@ -136,6 +136,18 @@ pub(crate) fn runs_the_server(name: &str) -> crate::error::Problem {
     )
 }
 
+/// Said where `gone`, who had the name somebody is invited under, was not taken out of the
+/// household whole, `finishing` being the command that does so.
+pub(crate) fn still_going(gone: &str, finishing: String) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::REMOVAL_UNFINISHED,
+        format!("taking {gone} out of the household was not finished, so nobody was invited"),
+        "The request service may still hold their account, and whoever is invited under that name \
+         would be mixed up with them",
+        crate::error::Remedy::new("Finish it, then run this again").with_detail(finishing),
+    )
+}
+
 /// Said where the admin credential was never recorded: nothing can be asked of the server.
 pub(crate) fn no_credential() -> crate::error::Problem {
     crate::error::Problem::new(

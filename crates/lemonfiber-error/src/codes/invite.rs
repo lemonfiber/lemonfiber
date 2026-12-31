@@ -281,4 +281,15 @@ codes! {
         remedy: "Run this again with the same choices.",
         household: fault,
     }
+    /// Said where somebody of the name given is still being taken out of the household.
+    REMOVAL_UNFINISHED = "INVITE-23" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Somebody by that name was being taken out of the household, and that was not \
+            finished: the request service may still hold their account. Nobody was invited, since \
+            whoever is would be mixed up with them.",
+        remedy: "Finish that removal with the command it names, then run this again.",
+        household: fault,
+    }
 }

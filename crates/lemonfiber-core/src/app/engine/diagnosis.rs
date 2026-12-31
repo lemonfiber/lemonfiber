@@ -427,6 +427,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(moves),
     ];
     checks.extend(who_gets_in(ctx, manifest));
+    checks.extend(crate::doctor::half_removed::cut_off(ctx));
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.extend(crate::doctor::standing::on_their_feet(ctx));
     checks.push(Box::new(permissions));
@@ -440,14 +441,13 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
 }
 
 /// Who gets in to an account of the household: which are locked, which open without a password,
-/// which a reset left without the right they had, and which can be guessed at without end.
-fn who_gets_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> [Box<dyn Check>; 4] {
+/// and which can be guessed at without end.
+fn who_gets_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> [Box<dyn Check>; 3] {
     [
         Box::new(deferring::locked_out(ctx, manifest)),
         Box::new(crate::doctor::open_accounts::OpenAccountsCheck::new(
             ctx.clone(),
         )),
-        Box::new(crate::doctor::owed_right::OwedRightCheck::new(ctx.clone())),
         Box::new(crate::doctor::never_locked::NeverLockedCheck::new(
             ctx.clone(),
             crate::app::targets::served_by(ctx, manifest),

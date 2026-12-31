@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use crate::common::household::{recorded_admin, stack_without};
 use lemonfiber_contract::capabilities::request::intake;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
 use lemonfiber_core::ports::http::{Http as _, Request};
@@ -598,11 +598,27 @@ async fn a_removal_that_could_not_be_read_back_is_finished_by_the_same_command()
         let answering = Arc::clone(if refuses { &refusing } else { &server });
         Box::pin(async move { answering.send(&request).await })
     });
-    let ctx = context(&env, http.clone());
+    let mut ctx = context(&env, http.clone());
+    ctx.settings.household_host = Some("192.168.1.20".to_owned());
 
     let refused = confirmed(&ctx, "ana").await.err();
     let before = taken_from(&http.requests()).contains(&"request service");
     reading.store(true, std::sync::atomic::Ordering::SeqCst);
+    let noted = match dispatch(Command::Household { member: None }, &ctx).await {
+        Ok(Outcome::Household(report)) => report.noted,
+        _ => Vec::new(),
+    };
+    let inviting = dispatch(
+        Command::Invite(Inviting {
+            name: "Ana".to_owned(),
+            allowance: Allowance::default(),
+            confirm: true,
+            with_code: false,
+        }),
+        &ctx,
+    )
+    .await
+    .err();
     let finished = confirmed(&ctx, "ana").await.ok();
     let after = taken_from(&http.requests()).contains(&"request service");
     let left = confirmed(&ctx, "ana").await.err();
@@ -610,6 +626,22 @@ async fn a_removal_that_could_not_be_read_back_is_finished_by_the_same_command()
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
     assert!(refused.is_some_and(|problem| problem.summary.contains("is not known")));
     assert!(!before, "the request service was asked before it was known");
+    assert!(
+        noted
+            .iter()
+            .any(|note| note.starts_with("taking ana out")
+                && note.ends_with("lemonfiber remove ana")),
+        "{noted:?}"
+    );
+    let inviting = inviting.unwrap_or_else(|| unreachable!("an invitation waits for it"));
+    assert_eq!(inviting.code.as_str(), "INVITE-23");
+    assert_eq!(
+        inviting
+            .remedies
+            .first()
+            .and_then(|remedy| remedy.detail.as_deref()),
+        Some("lemonfiber remove ana")
+    );
     let Some(Outcome::Removal(report)) = finished else {
         unreachable!("the same command finishes it");
     };
