@@ -221,7 +221,7 @@ fn the_first_page_states_what_was_done_to_the_bundle() {
     assert!(page.contains("SHOWN AS THEY ARE"), "{page}");
     assert!(page.contains("  SONARR_API_KEY"), "{page}");
     assert!(page.contains("credential in the clear"), "{page}");
-    assert!(page.contains("Media filenames: shown"), "{page}");
+    assert!(page.contains("Media filenames and titles: shown"), "{page}");
 }
 
 /// The property the whole design turns on: a setting nobody has thought about is
@@ -555,4 +555,70 @@ fn the_first_page_says_what_was_not_replaced_before_it_lists_what_it_holds() {
     let page = Contents::default().manifest();
     let (told, listed) = (page.find(super::UNREPLACED), page.find("Holds:"));
     assert!(told.is_some() && told < listed, "{page}");
+}
+
+/// A bundle that knows Anna and the film called The Matrix.
+fn knowing_anna() -> Marks {
+    marks(salt()).knowing(super::names::Names::of(
+        &[
+            (super::names::Kind::Member, "Anna".to_owned()),
+            (super::names::Kind::Title, "The Matrix".to_owned()),
+        ],
+        &[],
+    ))
+}
+
+#[test]
+fn a_name_inside_a_key_or_an_address_leaves_the_credential_replaced_whole() {
+    let key = ["Xk3b", "Anna", "9fQz", "Lm4T", "Pq7R", "Vw2S"].join("+");
+    let password = ["hun", "ter"].concat();
+    let line =
+        format!("sonarr | sent {key} to https://Anna:{password}@tv.example/x?user=Anna for Anna");
+
+    let said = prose(&line, &knowing_anna(), &Terms::default());
+
+    assert!(!said.contains("Anna"), "{said}");
+    assert!(!said.contains("Xk3b") && !said.contains("Vw2S"), "{said}");
+    assert!(!said.contains(&password), "{said}");
+    assert!(said.ends_with(" for <member-1>"), "{said}");
+    assert_eq!(said.matches("<member-").count(), 1, "{said}");
+    let files = [("logs.txt".to_owned(), said)];
+    assert!(residual(&files, &Terms::default()).is_none(), "{files:?}");
+}
+
+#[test]
+fn a_title_stays_with_the_filenames_an_operator_asked_to_see_and_a_member_does_not() {
+    let line = "Anna played The Matrix from /data/films/The Matrix.mkv";
+    let marks = knowing_anna();
+
+    let replaced = prose(line, &marks, &terms(&[], Filenames::Replaced));
+    assert!(
+        replaced.starts_with("<member-1> played <title-1> from <redacted:"),
+        "{replaced}"
+    );
+    assert_eq!(
+        prose(line, &marks, &terms(&[], Filenames::Shown)),
+        "<member-1> played The Matrix from /data/films/The Matrix.mkv"
+    );
+}
+
+#[test]
+fn the_first_page_says_that_titles_are_shown_where_filenames_are() {
+    let mut contents = Contents::default();
+    assert!(contents.manifest().contains(super::UNREPLACED));
+    contents.terms.unreplaced = Filenames::Shown.told().to_owned();
+    let page = contents.manifest();
+    assert!(page.contains(super::UNREPLACED_SHOWING), "{page}");
+    assert!(!page.contains(super::UNREPLACED), "{page}");
+}
+
+#[test]
+fn both_first_pages_say_that_a_name_of_few_letters_can_stay() {
+    for said in [super::UNREPLACED, super::UNREPLACED_SHOWING] {
+        assert!(said.contains("a name of fewer than four letters"), "{said}");
+        assert!(
+            said.contains("or one that lemonfiber, its services or the system of this machine use"),
+            "{said}"
+        );
+    }
 }

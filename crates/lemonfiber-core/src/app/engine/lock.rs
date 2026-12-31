@@ -61,11 +61,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
+use tokio::runtime::Handle;
+
 use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
-use crate::plural::s;
-use crate::ports::FileSystem;
+use crate::ports::process::{Stopped, Survivor, Traced};
+
+pub(crate) mod left;
+mod owed;
+mod said;
+use owed::Held;
+use said::{abandoned, beside, counted, meanwhile, refusal};
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";
@@ -103,41 +110,52 @@ const TOOK_IT: &str = "the other operation finished — taking the stack now";
 /// Holds nothing where there was nothing to claim, so a caller does the same thing
 /// either way rather than remembering which case it is in.
 ///
-/// Given back when it is dropped as well as when it is released. Work that is
-/// ended before it finishes — a browser releasing the job it was handed — never
-/// reaches the line that releases it, and a claim held by this server's own process
-/// is never taken as abandoned, so without this every later operation would wait
+/// Given back when it and every [`Share`] of it are dropped as well as when it is
+/// released. Work that is ended before it finishes — a browser releasing the job it was
+/// handed — never reaches the line that releases it, and a claim held by this server's own
+/// process is never taken as abandoned, so without this every later operation would wait
 /// out its whole turn and be refused until the server restarted.
-pub struct Claim(Option<Held>);
+pub struct Claim(Option<Arc<Held>>);
 
-/// The claim file, and the filesystem it is removed through.
-struct Held {
-    path: PathBuf,
-    /// What this operation wrote, so a claim another took by force is not removed with it.
-    written: String,
-    filesystem: Arc<dyn FileSystem>,
-}
-
-impl Held {
-    /// Remove the claim, where it is still the one this operation wrote. One cut short after
-    /// it was written, as by a disk that filled up, still is.
-    async fn given_back(self) {
-        let standing = self.filesystem.read(&self.path).await;
-        if standing.is_some_and(|standing| self.written.starts_with(&standing)) {
-            self.filesystem.remove(&self.path).await;
+impl Claim {
+    /// `ctx` as the operation that holds this claim works with it: what may still run of a
+    /// program it stops is what this claim names, and no other one does.
+    #[must_use]
+    pub fn working(&self, ctx: &Ctx) -> Ctx {
+        let mut working = ctx.clone();
+        let own = self.0.as_ref();
+        if let Some(runner) = own.and_then(|held| ctx.seams.runner.under(&held.stopped)) {
+            working.seams.runner = runner;
         }
+        working
+    }
+
+    /// A share of it.
+    #[must_use]
+    pub fn share(&self) -> Share {
+        Share {
+            _held: self.0.clone(),
+        }
+    }
+
+    /// Have every claim let go of on `runtime` be owed from now on, since that runtime ends
+    /// and cuts off whatever would give one back there.
+    pub fn owed_on(runtime: &Handle) {
+        owed::ends(runtime);
+    }
+
+    /// Give back every claim that is owed, as this process ends.
+    pub async fn all_given_back() {
+        owed::all_given_back().await;
     }
 }
 
-impl Drop for Claim {
-    /// Dropping cannot wait, so the removal is handed to the runtime the work was
-    /// running on. Outside a runtime there is nothing to hand it to, and the claim
-    /// stays for `--force` or the next run that finds its process gone.
-    fn drop(&mut self) {
-        if let (Some(held), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
-            runtime.spawn(async move { held.given_back().await });
-        }
-    }
+/// A part of a claim, for work of the operation that goes on where the operation itself was
+/// ended, as writing files on a thread of its own does: the stack is given back once the claim
+/// and every share of it are let go of.
+#[derive(Clone)]
+pub struct Share {
+    _held: Option<Arc<Held>>,
 }
 
 /// Claim the stack for this operation, waiting for whatever has it to finish.
@@ -158,7 +176,9 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
     };
     if ctx.dry_run {
         if ctx.seams.filesystem.read(&path).await.is_some() {
-            ctx.narrator.say(&beside(ctx, &path).await).await;
+            if let Some(said) = beside(ctx, &path).await {
+                ctx.narrator.say(&said).await;
+            }
         }
         return Ok(Claim(None));
     }
@@ -204,11 +224,16 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             if !waited.is_zero() && !taken {
                 ctx.narrator.say(TOOK_IT).await;
             }
-            return Ok(Claim(Some(Held {
+            return Ok(Claim(Some(Arc::new(Held {
                 path: path.to_path_buf(),
                 written,
                 filesystem: Arc::clone(&ctx.seams.filesystem),
-            })));
+                runner: Arc::clone(&ctx.seams.runner),
+                stopped: Stopped::default(),
+                narrator: Arc::clone(&ctx.narrator),
+                given: false,
+                again: false,
+            }))));
         }
         // Checked after the attempt rather than before it, so the last look before
         // the bound is a real attempt at the claim rather than a sleep followed by a
@@ -295,6 +320,12 @@ fn removed_meanwhile(waited: Duration) -> Problem {
 /// have taken the stack, and its claim is not this one's to remove. A claim this
 /// process wrote is never asked about: it is another client of this server, still going.
 ///
+/// A run that has gone may have left programs it started, which can go on changing the stack:
+/// the claim is made to name each one found, and is waited on like any that names some.
+///
+/// A claim that names what may still run of an operation that was stopped is taken once none
+/// of it does, whoever wrote it, this process too.
+///
 /// A claim with nothing in it names nobody to ask about: a run stopped between making it and
 /// writing it left it. It is taken once it has stood for as long as a run waits, since a run
 /// that is still going writes its claim at once.
@@ -306,6 +337,9 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
         return left_empty(ctx, path).await;
     }
     let held = holding(&read);
+    if !held.left.is_empty() {
+        return emptied(ctx, path, &read, &held.left).await;
+    }
     let Some(pid) = held.pid.parse::<u32>().ok() else {
         return Ok(false);
     };
@@ -315,9 +349,67 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
     if ctx.seams.filesystem.read(path).await.as_deref() != Some(read.as_str()) {
         return Ok(false);
     }
+    let traced = left_by(ctx, pid, held.since).await;
+    let working = left::working(&traced);
+    if !working.is_empty() {
+        let naming = left::naming(&read, &working);
+        ctx.seams.filesystem.write(path, &naming).await;
+        return Ok(false);
+    }
     taken_away(ctx, path).await?;
-    ctx.narrator.say(&abandoned(&held)).await;
+    ctx.narrator.say(&abandoned(&held, &traced)).await;
     Ok(true)
+}
+
+/// What still runs of everything the run that had the number `pid` started since it took the
+/// stack at `since`: nothing where this machine has started after that.
+async fn left_by(ctx: &Ctx, pid: u32, since: Option<u64>) -> Traced {
+    if restarted_since(ctx, since).await {
+        return Traced {
+            running: Vec::new(),
+            every: true,
+        };
+    }
+    let since = since.unwrap_or_default();
+    ctx.seams.runner.started_by(pid, since).await
+}
+
+/// Whether this machine says it started after the moment `since`, so that nothing of then runs.
+async fn restarted_since(ctx: &Ctx, since: Option<u64>) -> bool {
+    match (since, ctx.started.at().await) {
+        (Some(since), Some(at)) => since < at,
+        (None, _) | (_, None) => false,
+    }
+}
+
+/// Whether none of `left`, which the claim `read` at `path` names, still runs, the claim having
+/// been taken away if so.
+async fn emptied(
+    ctx: &Ctx,
+    path: &Path,
+    read: &str,
+    left: &[Survivor],
+) -> Result<bool, Box<Problem>> {
+    let standing = ctx.seams.runner.standing(left).await;
+    if !standing.is_empty() || ctx.seams.filesystem.read(path).await.as_deref() != Some(read) {
+        return Ok(false);
+    }
+    taken_away(ctx, path).await?;
+    ctx.narrator.say(ALL_ENDED).await;
+    Ok(true)
+}
+
+/// What is said when the stack is taken once nothing of a stopped operation runs any more.
+const ALL_ENDED: &str =
+    "everything an operation that was stopped had started has ended — taking the stack";
+
+/// Everything a stopped operation may have left running on this machine, as the claim on the
+/// stack names it.
+pub(crate) async fn left_running(ctx: &Ctx) -> Vec<Survivor> {
+    match lockfile(ctx) {
+        Some(path) => left::standing(ctx, &path).await,
+        None => Vec::new(),
+    }
 }
 
 /// Whether the claim at `path`, which has nothing in it, has stood for as long as a run
@@ -338,27 +430,14 @@ async fn left_empty(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
 const NOBODYS: &str =
     "the claim on the stack names no run and has stood for minutes — taking the stack";
 
-/// What is said when the stack is taken from a run that has gone.
-fn abandoned(held: &Holder) -> String {
-    let started = held
-        .since
-        .and_then(|since| UNIX_EPOCH.checked_add(Duration::from_secs(since)))
-        .and_then(crate::instant::written)
-        .map(|at| format!(", started {at} UTC,"))
-        .unwrap_or_default();
-    format!(
-        "the operation that held the stack{}{started} is no longer running — taking the stack",
-        about(&held.doing)
-    )
-}
-
 /// Give the stack back.
 ///
 /// Best effort and deliberately silent: this runs on the way out of an operation that
 /// may already be reporting something worse, and a claim that could not be cleaned up
-/// is a `--force` away rather than a second failure to read.
+/// is a `--force` away rather than a second failure to read. Where a [`Share`] of the claim is
+/// still held, the stack is given back as the last one is let go of.
 pub async fn released(mut claim: Claim) {
-    if let Some(held) = claim.0.take() {
+    if let Some(held) = claim.0.take().and_then(Arc::into_inner) {
         held.given_back().await;
     }
 }
@@ -408,6 +487,8 @@ struct Holder {
     since: Option<u64>,
     /// What that run is doing, where the claim said what.
     doing: String,
+    /// What may still run of it, where it was stopped.
+    left: Vec<Survivor>,
 }
 
 /// Read back what the claim beside the settings says about whoever holds it.
@@ -423,116 +504,10 @@ fn holding(held: &str) -> Holder {
         .next()
         .and_then(|stamp| stamp.trim().parse::<u64>().ok());
     let doing = lines.next().unwrap_or_default().trim().to_owned();
-    Holder { pid, since, doing }
-}
-
-/// What is said to an operator who has just been put in a queue.
-///
-/// The one sentence the spec asks a second client to be shown: that something else is
-/// in progress, and that this is waiting rather than stuck.
-async fn meanwhile(ctx: &Ctx, path: &Path) -> String {
-    let held = holder(ctx, path).await;
-    format!(
-        "{} is already working on this stack{} — waiting for it to finish",
-        another(&held.pid),
-        about(&held.doing)
-    )
-}
-
-/// What a rehearsal says where another run holds the stack: what it answers with was read
-/// beside work still going on, and the run it rehearses waits for that work.
-async fn beside(ctx: &Ctx, path: &Path) -> String {
-    let held = holder(ctx, path).await;
-    format!(
-        "{} is working on this stack{} — what this rehearses would wait for it to finish",
-        another(&held.pid),
-        about(&held.doing)
-    )
-}
-
-/// What to tell an operator whose turn never came.
-///
-/// The three facts that decide what they do next: what is in the way, how long it has
-/// been going, and how long this run gave it before saying so. Without the last one a
-/// refusal that arrived five minutes after the command reads as a hang that eventually
-/// admitted it, rather than as a wait that ran out.
-///
-/// Every word is one any surface can show. Taking the stack from a run that is gone
-/// is a flag of the command line, so that surface says it beside the remedy, and the
-/// remedy here is the one every surface can offer.
-async fn refusal(ctx: &Ctx, path: &Path, waited: Duration) -> Problem {
-    let held = holder(ctx, path).await;
-
-    Problem::new(
-        super::super::ALREADY_WORKING,
-        format!(
-            "{} is still working on this stack{}",
-            another(&held.pid),
-            about(&held.doing)
-        ),
-        format!(
-            "Two runs issuing Compose commands about the same containers leave the stack \
-             in a state neither of them asked for, so this one waited {} for its turn and \
-             then stopped without doing anything{}.",
-            counted(waited.as_secs(), "second"),
-            aged(ctx, held.since)
-        ),
-        Remedy::new("Wait for it to finish, then try again"),
-    )
-    .with_detail(format!(
-        "The claim is at {}{}.",
-        path.display(),
-        written_by(&held.pid)
-    ))
-}
-
-/// Whose work is in the way, in terms that are true of the reader.
-///
-/// The distinction is what a process id was being used for and never said: a claim
-/// this very process wrote is another *client* of this server, which is two browser
-/// tabs and nothing the operator can kill, while a claim from anywhere else is
-/// another run of the program. A claim that did not say which reads as another run,
-/// which is the way round that hands nobody a process id: the two things to do about
-/// it — wait, or take it — are the same either way.
-fn another(pid: &str) -> &'static str {
-    if pid.parse::<u32>().ok() == Some(std::process::id()) {
-        return "another client of this server";
+    Holder {
+        pid,
+        since,
+        doing,
+        left: left::named(held),
     }
-    "another lemonfiber run"
-}
-
-/// The operation in the way, where the claim said which.
-fn about(doing: &str) -> String {
-    if doing.is_empty() {
-        return String::new();
-    }
-    format!(" ({doing})")
-}
-
-/// The process that wrote the claim, for the detail rather than for the sentence.
-///
-/// Kept, because the one question a process id genuinely answers — is that run still
-/// there — is exactly the question somebody reaching for `--force` is asking.
-fn written_by(pid: &str) -> String {
-    if pid.is_empty() {
-        return String::new();
-    }
-    format!(", written by process {pid}")
-}
-
-/// How long it has been going, where the claim said when it started.
-///
-/// A claim from the future is a clock that moved, not a run that has been going for a
-/// negative time, so it is reported as no age at all rather than as nonsense.
-fn aged(ctx: &Ctx, since: Option<u64>) -> String {
-    let Some(seconds) = since.map(|since| now(ctx).saturating_sub(since)) else {
-        return String::new();
-    };
-    format!(", {} after that one started", counted(seconds, "second"))
-}
-
-/// A count and its noun, agreeing.
-fn counted(many: u64, noun: &str) -> String {
-    let counted = usize::try_from(many).unwrap_or(usize::MAX);
-    format!("{many} {noun}{}", s(counted))
 }

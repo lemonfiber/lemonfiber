@@ -30,3 +30,23 @@ async fn a_file_was_written_when_a_test_says_it_was() {
     assert_eq!(disk.written_at(at).await, Some(SystemTime::UNIX_EPOCH));
     assert_eq!(crate::files::Files::empty().written_at(at).await, None);
 }
+
+#[tokio::test]
+async fn a_full_disk_keeps_what_it_held_and_nothing_written_after() {
+    let disk = Remembering::default();
+    let at = Path::new("/stack/claim");
+    disk.write(at, "ours").await;
+    disk.fill();
+    disk.write(at, "theirs").await;
+    assert_eq!(disk.read(at).await.as_deref(), Some("ours"));
+}
+
+#[tokio::test]
+async fn a_read_that_is_cut_off_answers_nothing_once() {
+    let disk = Remembering::default();
+    let at = Path::new("/stack/claim");
+    disk.write(at, "ours").await;
+    disk.cut_off();
+    assert_eq!(disk.read(at).await, None);
+    assert_eq!(disk.read(at).await.as_deref(), Some("ours"));
+}

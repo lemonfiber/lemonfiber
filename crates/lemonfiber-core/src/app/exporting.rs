@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::bundle::{prose, residual, Marks, Terms};
+pub use crate::bundle::UNREPLACED;
+use crate::bundle::{prose, residual, run::knowing, Marks, Terms};
 use crate::error::codes::bundle::{
     BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_UNWRITTEN, NOWHERE_TO_KEEP,
 };
@@ -14,10 +15,6 @@ use crate::logs::viewer::Filter;
 use crate::ports::docker::LogQuery;
 
 use super::{Ctx, Exporting, Selecting};
-
-/// What an export can still say about the people of a house, on the first line of the file
-/// and wherever one is said to be written.
-pub const UNREPLACED: &str = "In an export only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
 
 /// What the export is called where a residual is found in it.
 const EXPORT: &str = "the export";
@@ -41,10 +38,18 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
         Exporting::Selected(selecting) => (selected(ctx, &selecting).await?, kept(ctx)?),
     };
     let marks = Marks::new(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(markless()))?;
+    let known = knowing::known(ctx, Vec::new()).await;
+    let unread: Vec<String> = known.unread().collect();
+    let marks = marks.knowing(known.names());
     let terms = Terms::default();
+    let unread: Vec<String> = unread
+        .iter()
+        .map(|gap| prose(gap, &marks, &terms))
+        .collect();
     let mut said = prose(&text, &marks, &terms);
     said.push('\n');
-    let said = format!("{UNREPLACED}\n\n{}", cleared(said, &terms)?);
+    let told = [vec![UNREPLACED.to_owned()], unread].concat().join("\n");
+    let said = format!("{told}\n\n{}", cleared(said, &terms)?);
     let shown = path.display().to_string();
     if ctx.dry_run {
         return Ok(Exported {

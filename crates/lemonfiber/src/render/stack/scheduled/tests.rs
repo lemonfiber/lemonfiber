@@ -43,6 +43,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
                 ..one("lost", None, false, 0)
             },
         ],
+        left_running: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),
@@ -92,6 +93,7 @@ fn a_plugin_asked_nothing_is_named_with_why_since_when_and_the_command() {
         undeclared: Vec::new(),
         services: Vec::new(),
         scheduled: Vec::new(),
+        left_running: Vec::new(),
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
         marked: Vec::new(),

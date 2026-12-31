@@ -156,7 +156,7 @@ async fn waited(
         return Ok(nothing_started(ENGINE_NEVER_CAME));
     }
 
-    let outcome = tried(ctx, &forms, tries, between).await;
+    let outcome = Box::pin(tried(ctx, &forms, tries, between)).await;
     kept::acted(ctx).await;
     match outcome {
         Err(problem) => {

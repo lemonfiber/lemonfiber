@@ -78,6 +78,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.seasons",
     "services.seasons.",
     "services.standing",
+    "services.stopped-operation",
     "services.waiting",
     "services.way-in",
     "storage.hardlinks",

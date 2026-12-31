@@ -198,11 +198,12 @@ fn standing(file: &std::fs::File, path: &Path, within: &Path) -> Standing {
     }
 }
 
-/// Why a file that would not open was not reached: a link at its last name, which the
-/// open refused to follow, or nothing there to open at all.
+/// Why a file that would not open was not reached: something other than a plain file at
+/// its last name, a link the open refused to follow among them, or no way to open what is
+/// there, or nothing.
 pub(super) fn unopened(path: &Path) -> Beneath {
     match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.file_type().is_symlink() => Beneath::Escaped,
+        Ok(meta) if !meta.is_file() => Beneath::Escaped,
         Ok(_) | Err(_) => Beneath::Absent,
     }
 }

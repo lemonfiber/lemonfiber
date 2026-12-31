@@ -22,6 +22,7 @@ mod choose;
 mod library;
 mod offer;
 mod settle;
+mod showing;
 mod walk;
 mod watch;
 

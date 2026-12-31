@@ -5,6 +5,7 @@
 
 use lemonfiber_core::docker::{Condition, Service, State, Undeclared};
 use lemonfiber_core::model::{ConflictReport, LifecycleReport, StatusReport, Switched};
+use lemonfiber_core::ports::process::Survivor;
 use lemonfiber_core::stack::closure::{Filtered, Footprint, Plan, Protocol, Running};
 use lemonfiber_error::plural::s;
 use lemonfiber_words::text::plain;
@@ -370,6 +371,22 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(super::low::low(&report.low));
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));
+    lines.extend(left_running(&report.left_running));
+    lines
+}
+
+/// What may still run of an operation that was stopped, and what that means for the next one.
+fn left_running(left: &[Survivor]) -> Lines {
+    let mut lines = Lines::default();
+    if left.is_empty() {
+        return lines;
+    }
+    lines.spaced(
+        "An operation on this stack was stopped, and the next one waits until this has ended:",
+    );
+    for one in left {
+        lines.put(format!("  {} (process {})", plain(&one.name), one.pid));
+    }
     lines
 }
 

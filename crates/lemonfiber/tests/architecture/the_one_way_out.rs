@@ -23,6 +23,9 @@ use crate::source_tree::parsed;
 /// The ways to put a line where somebody can read it.
 const DOORS: [&str; 4] = ["println", "eprintln", "print", "eprint"];
 
+/// What puts a text on each of the two streams in the funnel.
+const STREAMS: [&str; 2] = ["out", "aside"];
+
 /// The one file of this crate at `path`, parsed.
 fn file(path: &str) -> syn::File {
     let Some((_, file)) = parsed(path).into_iter().next() else {
@@ -100,8 +103,10 @@ fn nothing_a_parser_reads_is_rendered_for_a_person() {
 /// that skipped the fold would be the one still carrying a tick on the terminal that
 /// cannot draw one, which is precisely the terminal the fold exists for.
 ///
-/// Two files are allowed to reach a stream directly, for opposite reasons.
-/// `src/say.rs` **is** the funnel. `build.rs` is not talking to a person at all: its
+/// The macros that print are refused in the funnel itself too: each of them panics where the
+/// write fails, and a terminal that was closed while a run cleans up after itself would end
+/// the run there, with the stack still held. `src/say.rs` writes to the streams itself and
+/// lets go of a failure. `build.rs` is not talking to a person at all: its
 /// output is a protocol Cargo parses, and rendering a directive for a human terminal
 /// would corrupt it. Everything under a `src/` directory that is not the funnel goes
 /// through the funnel.
@@ -109,7 +114,6 @@ fn nothing_a_parser_reads_is_rendered_for_a_person() {
 fn nothing_reaches_a_terminal_except_through_the_one_way_out() {
     let leaks: Vec<String> = shipped()
         .iter()
-        .filter(|(path, _)| !path.ends_with("src/say.rs"))
         .filter(|(_, file)| {
             let reached = Reached::in_file(file);
             DOORS.iter().any(|door| !reached.invoked(door).is_empty()) || prompts_unrendered(file)
@@ -177,14 +181,22 @@ fn formatted(argument: &syn::Expr) -> bool {
 /// would be a harness, and would say nothing about the door nobody has written yet.
 #[test]
 fn nothing_leaves_this_binary_without_passing_through_a_treatment() {
-    let reached = Reached::in_file(&file("crates/lemonfiber/src/say.rs"));
-    let printed: Vec<&str> = DOORS
+    let say = file("crates/lemonfiber/src/say.rs");
+    let printed: Vec<(String, Reached)> = say
+        .items
         .iter()
-        .flat_map(|door| reached.invoked(door))
+        .filter_map(|item| match item {
+            syn::Item::Fn(found) => {
+                Some((found.sig.ident.to_string(), Reached::in_block(&found.block)))
+            }
+            _ => None,
+        })
+        .filter(|(_, reached)| STREAMS.iter().any(|stream| reached.calls(stream)))
         .collect();
-    let untreated: Vec<&&str> = printed
+    let untreated: Vec<&String> = printed
         .iter()
-        .filter(|arguments| !arguments.contains("rendered") && !arguments.contains("written"))
+        .filter(|(_, reached)| !reached.calls("rendered") && !reached.calls("written"))
+        .map(|(door, _)| door)
         .collect();
 
     // What this is reading, asserted before what it found. A funnel that has been
@@ -241,13 +253,11 @@ fn a_failure_is_reported_on_stderr_and_never_on_stdout() {
         unreachable!("the funnel's two halves are in `say.rs`");
     };
     assert!(
-        !Reached::in_block(&complained)
-            .invoked("eprintln")
-            .is_empty(),
+        Reached::in_block(&complained).calls("aside"),
         "the funnel's error half writes to stderr"
     );
     assert!(
-        !Reached::in_block(&said).invoked("println").is_empty(),
+        Reached::in_block(&said).calls("out"),
         "and its ordinary half writes to stdout"
     );
 

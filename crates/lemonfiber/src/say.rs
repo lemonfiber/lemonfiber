@@ -14,7 +14,8 @@
 //! requirement asks for a fallback where Unicode is *unsupported*, not wherever it
 //! is unproven.
 
-use std::io::Write as _;
+use std::io::{ErrorKind, IsTerminal as _, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 /// Whether output is folded to ASCII, settled once at startup.
@@ -141,9 +142,53 @@ pub(crate) fn folded(text: &str) -> String {
     })
 }
 
+/// Whether each output went to a terminal when this run first wrote there.
+static AT_TERMINALS: [OnceLock<bool>; 2] = [OnceLock::new(), OnceLock::new()];
+
+/// Whether something this run was to write into a file did not get there.
+static LOST: AtomicBool = AtomicBool::new(false);
+
+/// Whether something this run was to write into a file did not get there, as on a full disk.
+pub(crate) fn lost() -> bool {
+    LOST.load(Ordering::Acquire)
+}
+
+/// Write `text` to `stream`, which a failure ends nothing: a terminal can be gone and whoever
+/// read a pipe can have had enough, while what this run does still has to be done or cleaned
+/// up. What goes to a file and does not get there is noted as [`lost`].
+fn put(stream: &mut dyn Write, at_a_terminal: bool, text: &str) {
+    let written = stream
+        .write_all(text.as_bytes())
+        .and_then(|()| stream.flush());
+    if written.is_err_and(|why| missed(at_a_terminal, why.kind())) {
+        LOST.store(true, Ordering::Release);
+    }
+}
+
+/// Whether a write that failed for `why` left something out that somebody may still read.
+const fn missed(at_a_terminal: bool, why: ErrorKind) -> bool {
+    !at_a_terminal && !matches!(why, ErrorKind::BrokenPipe)
+}
+
+/// Put `text` on standard output.
+fn out(text: &str) {
+    let stream = std::io::stdout();
+    let [at, _] = &AT_TERMINALS;
+    let at = *at.get_or_init(|| stream.is_terminal());
+    put(&mut stream.lock(), at, text);
+}
+
+/// Put `text` on standard error.
+fn aside(text: &str) {
+    let stream = std::io::stderr();
+    let [_, at] = &AT_TERMINALS;
+    let at = *at.get_or_init(|| stream.is_terminal());
+    put(&mut stream.lock(), at, text);
+}
+
 /// Print a line to standard output, as this terminal can render it.
 pub(crate) fn said(line: &str) {
-    println!("{}", rendered(line));
+    out(&(rendered(line) + "\n"));
 }
 
 /// Print a line to standard error, as this terminal can render it.
@@ -151,7 +196,7 @@ pub(crate) fn said(line: &str) {
 /// A failure goes to standard error so a script can read the answer on standard
 /// output and a person can read the problem beside it.
 pub(crate) fn complained(line: &str) {
-    eprintln!("{}", rendered(line));
+    aside(&(rendered(line) + "\n"));
 }
 
 /// Whether this run's output is read or parsed, settled once at startup.
@@ -182,7 +227,7 @@ pub(crate) fn for_a_parser() -> bool {
 /// other, and a script that asked for something it could parse asked about the
 /// failures too — they are the answers it most needs to act on.
 pub(crate) fn refused(line: &str) {
-    eprintln!("{}", written(line));
+    aside(&(written(line) + "\n"));
 }
 
 /// Put a line out for something that will parse it.
@@ -195,7 +240,7 @@ pub(crate) fn refused(line: &str) {
 /// something that will not parse. `--json` is for scripts, and a script is exactly
 /// where `LC_ALL=C` is set.
 pub(crate) fn emitted(line: &str) {
-    println!("{}", written(line));
+    out(&(written(line) + "\n"));
 }
 
 /// The document as it goes out: ASCII alone, with nothing in it a terminal would obey.
@@ -226,8 +271,7 @@ fn written(line: &str) -> String {
 /// newline, and a question without one would sit in the buffer while the program
 /// waited to be answered — the operator staring at nothing, the program at them.
 pub(crate) fn asked(line: &str) {
-    print!("{}", rendered(line));
-    let _ = std::io::stdout().flush();
+    out(&rendered(line));
 }
 
 /// Print a line, as this terminal can render it.

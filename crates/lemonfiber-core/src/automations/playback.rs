@@ -275,6 +275,20 @@ pub(crate) fn plays(ctx: &Ctx) -> Result<Vec<PlayKept>, Box<Problem>> {
     Ok(plays)
 }
 
+/// The title of everything the record holds, with nothing of who played it or when.
+///
+/// # Errors
+///
+/// Where the record or a day of it cannot be read.
+pub(crate) fn titles(ctx: &Ctx) -> Result<Vec<String>, Box<Problem>> {
+    Ok(plays(ctx)?
+        .into_iter()
+        .filter_map(|play| play.item)
+        .flat_map(|item| [Some(item.title), item.series])
+        .flatten()
+        .collect())
+}
+
 /// The proof of playback statistics, as the last proof left it.
 pub(crate) fn proof(ctx: &Ctx) -> Proof {
     kept::proof(record::proved(ctx).as_ref(), AGAINST)

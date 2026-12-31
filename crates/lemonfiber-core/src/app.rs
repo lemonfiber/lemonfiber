@@ -135,7 +135,7 @@ pub use setup::SetupAction;
 pub use engine::{
     claimed, diagnose, in_flight, offline, pull_progress, released, start_progress, started,
     unstarted, Because, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed,
-    LogsReport, Offline, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    LogsReport, Offline, Share, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 use self_update::standing as stands;

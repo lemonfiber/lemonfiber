@@ -32,6 +32,7 @@ use serde::Serialize;
 /// Sixteen is far past guessing, and the salt is the whole of what makes a stand-in
 mod allowed;
 mod filenames;
+pub(crate) mod names;
 mod plugins;
 mod prose;
 pub mod run;
@@ -63,6 +64,18 @@ pub enum Filenames {
     Replaced,
     /// Shown, because the operator asked for them.
     Shown,
+}
+
+impl Filenames {
+    /// What is replaced and what can stay, told before a file is made and on its own first
+    /// page.
+    #[must_use]
+    pub const fn told(self) -> &'static str {
+        match self {
+            Self::Replaced => UNREPLACED,
+            Self::Shown => UNREPLACED_SHOWING,
+        }
+    }
 }
 
 impl From<bool> for Filenames {
@@ -126,10 +139,12 @@ impl Terms {
     /// somewhere public and the operator is not there to explain it.
     fn stated(&self) -> String {
         let filenames = match self.filenames {
-            Filenames::Replaced => "replaced",
-            Filenames::Shown => "shown, because this bundle's operator asked",
+            Filenames::Replaced => "Media filenames: replaced.",
+            Filenames::Shown => {
+                "Media filenames and titles: shown, because this bundle's operator asked."
+            }
         };
-        let said = format!("\nLogs: {}.\nMedia filenames: {filenames}.\n", self.window);
+        let said = format!("\nLogs: {}.\n{filenames}\n", self.window);
         if self.revealed.is_empty() {
             return said;
         }
@@ -191,10 +206,14 @@ pub struct Contents {
 
 /// What every bundle says about its own redaction, so a reader knows what the marks in it
 /// mean without having to be told separately.
-const NOTE: &str = "Every setting not named safe has been replaced, and in every other file whatever reads as a password or a key. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
+const NOTE: &str = "Every setting not named safe has been replaced, and in every other file whatever reads as a password or a key, and each name lemonfiber knows, with its kind and a number, such as <member-1>. A replacement reads the same wherever the same value appeared in this bundle, and means nothing in any other.";
 
-/// What a bundle can still say about the people of a house.
-pub const UNREPLACED: &str = "In service logs, and in what the checks quote, only what looks like a password or a key is replaced. A password that nothing marks as one stays, and so do titles, names of people and devices, and addresses. Read all of it before you share it.";
+/// What is replaced in a bundle and in a log export, and what can still say something about
+/// the people of a house.
+pub const UNREPLACED: &str = "What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the titles and the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: a title only a service holds, somebody who is not a member, the name of another home folder, a name of fewer than four letters, one that is also an ordinary word, or one that lemonfiber, its services or the system of this machine use too, a password that nothing marks as one. Read all of it before you share it.";
+
+/// The same, where media filenames were asked for and titles stay with them.
+pub const UNREPLACED_SHOWING: &str = "Media filenames and titles are shown as they are, as was asked. What looks like a password or a key is replaced, and so are the names of members, devices and alert endpoints, the addresses lemonfiber knows, what this machine is called and whose home folder lemonfiber's files are in. This can still be in it: somebody who is not a member, the name of another home folder, a name of fewer than four letters, one that is also an ordinary word, or one that lemonfiber, its services or the system of this machine use too, a password that nothing marks as one. Read all of it before you share it.";
 
 /// The name the bundle's own first page carries.
 pub const MANIFEST: &str = "README.txt";

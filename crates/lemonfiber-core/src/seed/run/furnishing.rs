@@ -127,7 +127,8 @@ pub(super) async fn seed_furnishing(
         } else {
             match spoken(ctx, speaker, serve::CAPABILITY, serve::MAJOR).await {
                 Spoken::Over(adapter) => {
-                    answered(&part.name, serve::Adapter(adapter).furnish(&handed).await)
+                    let answer = serve::Adapter(adapter).furnish(&handed).await;
+                    answered(&part.name, &unread(speaker, &handed, &answer), answer)
                 }
                 Spoken::Unanswered | Spoken::Not => State::Skipped {
                     reason: format!(
@@ -177,6 +178,26 @@ async fn made(ctx: &Ctx, data_root: Option<&Path>, asking: &[Asked<'_>]) -> Vec<
     unmade
 }
 
+/// The folder of each media type `speaker` serves that `answer` says no library reads,
+/// among those it was `handed`.
+fn unread<'a>(
+    speaker: &Filler,
+    handed: &'a [FiledAt],
+    answer: &Result<Vec<Furnished>, Failure>,
+) -> Vec<&'a str> {
+    let answered = answer.as_deref().unwrap_or_default();
+    handed
+        .iter()
+        .filter(|one| speaker.media_types.contains(&one.media_type))
+        .filter(|one| {
+            answered
+                .iter()
+                .any(|answer| answer.media_type == one.media_type && !answer.held)
+        })
+        .map(|one| one.folder.as_str())
+        .collect()
+}
+
 /// Whether `part`, which `speaker` speaks for, may be asked: where `speaker` claims it
 /// over `owner.claim`, only once lemonfiber holds it.
 fn held(speaker: &Filler, part: &Filler, baseline: &Baseline) -> bool {
@@ -193,9 +214,17 @@ fn listed(filed: &[FiledAt]) -> String {
         .join(", ")
 }
 
-/// What the media server `name` answering `answer` comes to.
-fn answered(name: &str, answer: Result<Vec<Furnished>, Failure>) -> State {
+/// What the media server `name` answering `answer` comes to, where no library of it reads
+/// the folders `unread`.
+fn answered(name: &str, unread: &[&str], answer: Result<Vec<Furnished>, Failure>) -> State {
     match answer {
+        Ok(_) if !unread.is_empty() => State::Unmatched {
+            reason: format!(
+                "{name} has no library reading {}: it does not see that folder, or a library \
+                 of the same name reads another",
+                unread.join(", ")
+            ),
+        },
         Ok(_) => State::Wired,
         Err(Failure::Unsupported { detail, .. }) => State::Unmatched {
             reason: format!("{name} cannot be given a library by lemonfiber: {detail}"),

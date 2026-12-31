@@ -9,7 +9,8 @@ use std::hash::{Hash, Hasher};
 
 use crate::ports::random::Random;
 
-use super::Terms;
+use super::names::Names;
+use super::{Filenames, Terms};
 
 /// How many bytes of salt a bundle's stand-ins are derived with.
 ///
@@ -69,6 +70,7 @@ pub fn shown(name: &str) -> bool {
 /// that outlives the redaction it was meant to be.
 pub struct Marks {
     salt: Vec<u8>,
+    names: Names,
 }
 
 #[cfg(test)]
@@ -77,8 +79,11 @@ impl Marks {
     /// reach through [`Marks::new`]: the branch where the randomness source
     /// refuses. That fallback has to be covered, and covering it means building
     /// the value the source would not.
-    pub(crate) const fn from_salt(salt: Vec<u8>) -> Self {
-        Self { salt }
+    pub(crate) fn from_salt(salt: Vec<u8>) -> Self {
+        Self {
+            salt,
+            names: Names::default(),
+        }
     }
 }
 
@@ -90,7 +95,19 @@ impl Marks {
     pub fn new(random: &dyn Random) -> Option<Self> {
         Some(Self {
             salt: random.bytes(SALT_BYTES)?,
+            names: Names::default(),
         })
+    }
+
+    /// The same stand-ins, for `names` as well.
+    #[must_use]
+    pub(crate) fn knowing(self, names: Names) -> Self {
+        Self { names, ..self }
+    }
+
+    /// `text` with each name known here replaced by its own stand-in.
+    pub(super) fn without_names(&self, text: &str, filenames: Filenames) -> String {
+        self.names.replaced(text, filenames)
     }
 
     /// What `value` is shown as instead of itself.
@@ -107,7 +124,8 @@ impl Marks {
     }
 }
 
-/// A settings file as it may be shared: every value not named safe replaced by its mark.
+/// A settings file as it may be shared: every value not named safe replaced by its mark,
+/// and whatever else a line says read as any other text.
 ///
 /// The names stay, always. A reader helping needs to know that an indexer key is set at
 /// all — an empty setting and a set one are different faults — and the name of a setting
@@ -123,10 +141,11 @@ pub fn settings(body: &str, marks: &Marks, terms: &Terms) -> String {
 /// One settings line, shown or marked.
 fn setting(line: &str, marks: &Marks, terms: &Terms) -> String {
     let Some((name, value)) = line.split_once('=') else {
-        return line.to_owned();
+        return super::prose::prose(line, marks, terms);
     };
+    let named = |line: &str| marks.without_names(line, terms.filenames);
     if value.trim().is_empty() {
-        return line.to_owned();
+        return named(line);
     }
     // Named by its operator, one field at a time and confirmed on the same breath. The
     // allow-list decides what is safe to share; this is somebody deciding, for one field,
@@ -136,9 +155,9 @@ fn setting(line: &str, marks: &Marks, terms: &Terms) -> String {
         return line.to_owned();
     }
     if shown(name) {
-        return format!("{name}={}", url(value.trim(), marks));
+        return named(&format!("{name}={}", url(value.trim(), marks)));
     }
-    format!("{name}={}", marks.of(value.trim()))
+    named(&format!("{name}={}", marks.of(value.trim())))
 }
 
 /// A URL with everything after its question mark marked, and any password in front of

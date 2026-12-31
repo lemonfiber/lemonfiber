@@ -71,6 +71,20 @@ pub(crate) fn runs(fillers: &Fillers) -> bool {
     gathering::runs(fillers)
 }
 
+/// The title of everything the plan drawn last names.
+///
+/// # Errors
+///
+/// Where what cleanup keeps cannot be read.
+pub(crate) fn titles(ctx: &Ctx) -> Result<Vec<String>, Box<Problem>> {
+    let plan = store::kept(ctx)?.plan;
+    Ok(plan
+        .into_iter()
+        .flat_map(|plan| plan.titles)
+        .map(|one| one.title)
+        .collect())
+}
+
 /// The proof of library cleanup, as the last proof left it.
 pub(crate) fn proof(ctx: &Ctx) -> crate::model::Proof {
     kept::proof(store::proved(ctx).as_ref(), AGAINST)

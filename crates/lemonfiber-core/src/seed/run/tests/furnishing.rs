@@ -463,3 +463,41 @@ async fn a_media_server_a_choice_took_out_of_its_form_is_given_no_library() {
         "{wirings:?}"
     );
 }
+
+#[tokio::test]
+async fn nothing_is_written_in_a_media_folder_the_media_server_is_handed() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-writes-nothing");
+    let http = answering("[]");
+    let files = Arc::new(SeedFs::keyed(None));
+    let ctx = contracted_ctx(&project, SERVICE, true, http.clone()).with_filesystem(files.clone());
+    let fillers = stack(&project, &[serving(&["music"]), curating(&["tv"])]);
+
+    let _ = furnished_beneath(&ctx, &fillers).await;
+
+    assert_eq!(asked(&http).len(), 1, "{:?}", http.requests());
+    assert!(files.wrote().is_empty(), "{:?}", files.wrote());
+}
+
+#[tokio::test]
+async fn a_folder_no_library_reads_is_named_where_the_media_server_serves_its_media_type() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-unread");
+    let http =
+        answering(r#"[{"media_type":"music","held":false},{"media_type":"tv","held":false}]"#);
+    let ctx = contracted_ctx(&project, SERVICE, true, http);
+    let fillers = stack(&project, &[serving(&["music"]), curating(&["tv"])]);
+
+    let wirings = furnished(&ctx, &fillers, &Baseline::new(), &BTreeSet::new()).await;
+
+    let folder = super::super::baseline::media_folder("music").unwrap_or_default();
+    assert!(
+        matches!(
+            wirings.as_slice(),
+            [one] if matches!(
+                &one.state,
+                crate::seed::State::Unmatched { reason }
+                    if reason.contains(&format!("no library reading {folder}:"))
+            )
+        ),
+        "{wirings:?}"
+    );
+}

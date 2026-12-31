@@ -28,6 +28,7 @@ pub(crate) mod playback;
 mod tests;
 
 pub(crate) use cleanup::pressed as cleanup_pressed;
+pub(crate) use cleanup::titles as planned_titles;
 pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};

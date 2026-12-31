@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::{by_hand, destroyed, ran, remove, said, Went};
+use crate::app::engine::claimed;
 use crate::app::Waiting;
 use crate::model::StillGoing;
 use crate::platform::Environment;
@@ -53,6 +54,28 @@ async fn a_removal_of_the_files_a_run_stands_in_the_way_of_stops_nothing() {
             Some(crate::error::codes::life::RUN_STILL_GOING)
         );
         assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+    }
+}
+
+/// While another run holds the stack to the end of the wait, a removal is refused before
+/// anything stops, at every tier.
+#[tokio::test(start_paused = true)]
+async fn a_removal_of_a_stack_another_run_holds_stops_nothing() {
+    for tier in [Tier::Stop, Tier::Services, Tier::Configuration, Tier::Media] {
+        let (mut ctx, runner) = with_a_run_going("removal-of-a-held-stack");
+        ctx.seams.filesystem =
+            std::sync::Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+        let holder = claimed(&ctx, "up").await;
+
+        let refused = remove(&ctx, tier, &holding(Vec::new()), Waiting::Never).await;
+
+        assert_eq!(
+            refused.err().map(|problem| problem.code),
+            Some(crate::error::codes::life::ALREADY_WORKING),
+            "{tier:?}"
+        );
+        assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+        assert!(holder.is_ok(), "{tier:?}");
     }
 }
 

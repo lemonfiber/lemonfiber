@@ -76,6 +76,10 @@ libc = "0.2"
 # on the way between one step and the next is refused rather than followed; in
 # `lemonfiber-platform`, and in the adapter kit a plugin's own adapter writes through.
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "time"] }
+# Ending as a signal ends a process once what it started was ended, through a safe wrapper
+# since `unsafe_code = "forbid"` rules out calling the system directly; only in
+# `lemonfiber-platform`. Already in the tree via crossterm, so this adds no crate.
+signal-hook = { version = "0.3", default-features = false }
 # Asking Windows how it numbers a file, through a safe wrapper over windows-sys, since
 # `unsafe_code = "forbid"` rules out calling the system directly; only in
 # `lemonfiber-platform`.
@@ -92,6 +96,9 @@ serde = { version = "1", features = ["derive"] }
 # fail to encode. Already in the tree via reqwest's url dependency.
 form_urlencoded = "1"
 percent-encoding = "2"
+# How a letter is taken apart into itself and its marks and put together again, so a name is
+# found however its accents are written. Already in the tree via url, so this adds no crate.
+icu_normalizer = { version = "2.2", default-features = false, features = ["compiled_data"] }
 # Reading the host a request names the way the transport will, so the name checked is
 # the name connected as, and building a recipe call's address from its destination's
 # scheme, host and port with the path set on it, so no path can be read as a host.
@@ -102,7 +109,11 @@ url = "2"
 # service, not their sum. Only the combinator is taken (no executor); already in
 # the tree via reqwest, so this adds no crate to the graph.
 futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
-sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+sysinfo = { version = "0.40", default-features = false, features = ["disk", "system"] }
+# Holding a program and everything it starts in one job on Windows, which ends as one and also
+# where this process ends without a word. Its 11.1 asks for a second copy of the `windows`
+# family, so it stays on 11.0.0 until sysinfo takes that family too.
+process-wrap = { version = "=11.0.0", default-features = false, features = ["tokio1", "job-object", "kill-on-drop"] }
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt", "sync", "time"] }
 tokio-stream = "0.1"

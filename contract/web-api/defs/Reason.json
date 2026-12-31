@@ -51,6 +51,11 @@
       "description": "It was imported, the media server was told, and it still cannot be found there.",
       "type": "string",
       "const": "not-visible"
+    },
+    {
+      "description": "It was imported, the media server was told, and it did not answer whether it is there.",
+      "type": "string",
+      "const": "unanswered"
     }
   ]
 }

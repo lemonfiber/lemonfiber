@@ -66,3 +66,44 @@ async fn a_job_of_this_installation_comes_off_with_its_settings() {
     assert!(removal.is_some());
     assert_eq!(manager.withdrawn(), ["upkeep"]);
 }
+
+/// Where only the backups are left, lemonfiber's own two directories are taken without being
+/// named as gone, the backups stay, and none is made of nothing.
+#[tokio::test]
+async fn a_removal_with_only_the_backups_left_names_nothing_as_gone() {
+    let held = Scratch::named("only-backups");
+    let paths = Paths::rooted(&held.join("config"), &held.join("data"));
+    let backups = paths.backups();
+    assert!(std::fs::create_dir_all(&backups).is_ok());
+    assert!(std::fs::write(backups.join("lemonfiber-full-1.tar.gz"), "an archive").is_ok());
+    let vault = Arc::new(crate::app::fixtures::FakeArchive::roomy());
+    let eraser = Erasing::willing();
+    let mut ctx = running(Lifecycle::Exited, Health::None)
+        .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>)
+        .with_archives(crate::archive::Archiving {
+            paths: paths.clone(),
+            vault: Arc::clone(&vault) as Arc<dyn crate::archive::Vault>,
+        });
+    ctx.seams.engine = Arc::new(Reporting::holding(&[], Lifecycle::Exited, Health::None));
+
+    let removal = confirmed(&ctx, Tier::Configuration).await;
+
+    assert!(
+        matches!(&removal, Some(Removal::Complete { gone, backups: Some(left), .. })
+            if gone.is_empty() && left.archives == 1),
+        "{removal:?}"
+    );
+    assert!(vault.writes().is_empty(), "a backup was made of nothing");
+    let asked = eraser.asked();
+    assert!(
+        asked.contains(&paths.config_dir().to_path_buf()),
+        "{asked:?}"
+    );
+    assert!(
+        eraser
+            .left_standing()
+            .iter()
+            .any(|(tree, left)| tree == paths.data_dir() && left.contains(&backups)),
+        "{asked:?}"
+    );
+}

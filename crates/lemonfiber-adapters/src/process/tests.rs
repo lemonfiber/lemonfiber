@@ -1,8 +1,23 @@
 use super::{Failure, Local, Progress, Runner};
 
-fn argv(parts: &[&str]) -> Vec<String> {
+pub(super) fn argv(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
 }
+
+/// The shell itself. Git for Windows
+/// names a launcher `sh` as well, which keeps its own hold on the output of the shell it
+/// starts and leaves that shell running when it is stopped.
+pub(super) async fn shell() -> String {
+    let asked = "command -v cygpath >/dev/null && cygpath -w /usr/bin/sh || echo sh";
+    Local
+        .run(&argv(&["sh", "-c", asked]))
+        .await
+        .map(|output| output.stdout.trim().to_owned())
+        .unwrap_or_default()
+}
+
+/// What a script begins with so the shell finds its programs where it was not launched.
+const FINDING: &str = "PATH=/usr/bin:/bin:$PATH";
 
 /// Drain a stream into its lines and its final exit status.
 async fn drain(runner: &Local, parts: &[&str]) -> (Vec<String>, Option<i32>) {
@@ -129,43 +144,33 @@ async fn a_streamed_program_that_outlasts_the_bound_is_stopped() {
     assert_eq!(status, None, "stopped, so there is no exit status");
 }
 
-/// Whether the process `pid` names is still there to be signalled.
-fn alive(pid: &str) -> bool {
-    std::process::Command::new("kill")
-        .args(["-0", pid])
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
-}
-
 /// A stream whose reader goes away takes the program with it.
 ///
 /// Work ended part-way drops what it was reading, and a start or a pull nobody is
 /// waiting on any more must not go on changing the stack behind everybody's back.
 #[tokio::test]
 async fn a_stream_whose_reader_goes_away_takes_the_program_with_it() {
-    let Ok(mut stream) = Local
-        .stream(&argv(&["sh", "-c", "echo $$; exec sleep 30"]))
-        .await
-    else {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("stream-unread");
+    let marker = dir.join("went-on");
+    let script = format!(
+        "{FINDING}; echo started; sleep 1; echo on > '{}'",
+        marker.display()
+    );
+    let shell = shell().await;
+    let Ok(mut stream) = Local.stream(&argv(&[&shell, "-c", &script])).await else {
         unreachable!("sh is on every machine this runs on");
     };
-    let pid = match stream.recv().await {
-        Some(Progress::Line(pid)) => pid,
-        other => unreachable!("the program says its pid first: {other:?}"),
-    };
-    assert!(alive(&pid), "the program is running while it is read");
+    assert!(matches!(
+        stream.recv().await,
+        Some(Progress::Line(said)) if said == "started"
+    ));
 
     drop(stream);
-    let mut gone = false;
-    for _ in 0..100 {
-        if !alive(&pid) {
-            gone = true;
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-    assert!(gone, "the program was stopped once nobody was reading it");
+    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+    assert!(
+        !marker.exists(),
+        "the program was stopped once nobody was reading it"
+    );
 }
 
 /// A variable handed to the run is one the program reads.
@@ -184,12 +189,13 @@ async fn a_run_with_variables_sets_each_of_them() {
 /// A run given up on takes its child with it, rather than leaving it running.
 #[tokio::test]
 async fn a_run_given_up_on_ends_its_child() {
-    let marker = std::env::temp_dir().join(format!("lemonfiber-kill-{}", std::process::id()));
-    let _ = std::fs::remove_file(&marker);
-    let script = format!("sleep 1; touch {}", marker.display());
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("run-given-up-on");
+    let marker = dir.join("went-on");
+    let script = format!("{FINDING}; sleep 1; echo on > '{}'", marker.display());
+    let shell = shell().await;
     let given_up = tokio::time::timeout(
         std::time::Duration::from_millis(100),
-        Local.run(&argv(&["sh", "-c", &script])),
+        Local.run(&argv(&[&shell, "-c", &script])),
     )
     .await;
     assert!(given_up.is_err());
@@ -201,10 +207,18 @@ mod bridging {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
     use super::super::{bridged, Bridged, Failure};
-    use super::argv;
+    use super::{argv, shell, FINDING};
 
     fn spawned(script: &str) -> Option<Bridged> {
         bridged(&argv(&["sh", "-c", script])).ok()
+    }
+
+    /// How this platform says that a program ended with `code`.
+    fn ended_with(code: u8) -> String {
+        std::process::Command::new("sh")
+            .args(["-c", &format!("exit {code}")])
+            .status()
+            .map_or_else(|error| error.to_string(), |status| status.to_string())
     }
 
     async fn read_out(stream: Option<Bridged>) -> Result<String, String> {
@@ -240,7 +254,10 @@ mod bridging {
         ))
         .await;
         let said = said.err().unwrap_or_default();
-        assert!(said.starts_with("sh ended with exit status: 3: "), "{said}");
+        assert!(
+            said.starts_with(&format!("sh ended with {}: ", ended_with(3))),
+            "{said}"
+        );
         assert!(said.contains("no route to nas"), "{said}");
         assert!(!said.contains("hunter2"), "{said}");
     }
@@ -249,15 +266,19 @@ mod bridging {
     async fn a_program_that_ends_badly_in_silence_is_named_with_its_status() {
         assert_eq!(
             read_out(spawned("exit 4")).await,
-            Err("sh ended with exit status: 4".to_owned())
+            Err(format!("sh ended with {}", ended_with(4)))
         );
     }
 
     #[tokio::test]
     async fn a_program_that_closes_its_output_and_runs_on_is_given_up_on() {
+        let shell = shell().await;
+        let script = format!("{FINDING}; exec 1>&-; sleep 30");
         assert_eq!(
-            read_out(spawned("exec 1>&-; sleep 30")).await,
-            Err("sh closed its output and gave no exit status within 5 seconds".to_owned())
+            read_out(bridged(&argv(&[&shell, "-c", &script])).ok()).await,
+            Err(format!(
+                "{shell} closed its output and gave no exit status within 5 seconds"
+            ))
         );
     }
 
@@ -288,4 +309,20 @@ mod bridging {
             Err(Failure::Unusable { reason, .. }) if reason == "no program was given"
         ));
     }
+}
+
+#[tokio::test]
+async fn a_program_run_apart_that_goes_on_is_answered_as_having_succeeded() {
+    let asked = argv(&[&shell().await, "-c", "sleep 2"]);
+    tokio::time::pause();
+    let ran = Local.run_apart(&asked).await;
+    assert_eq!(ran.map(|output| output.status).ok(), Some(Some(0)));
+}
+
+#[tokio::test]
+async fn a_program_run_apart_that_is_not_there_is_said_to_be_missing() {
+    let ran = Local
+        .run_apart(&argv(&["lemonfiber-no-such-program"]))
+        .await;
+    assert!(matches!(ran, Err(Failure::NotFound { .. })), "{ran:?}");
 }

@@ -670,6 +670,18 @@
       },
       {
         "category": "services",
+        "check": "services.stopped-operation",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What a stopped operation left running",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.core-reached",
         "origin": {
           "origin": "bundled"

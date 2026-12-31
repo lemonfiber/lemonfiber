@@ -41,6 +41,7 @@
 //! given back first and the action is waited on after, on an ordinary screen.
 
 mod dashboard;
+pub(crate) mod ending;
 mod screen;
 mod tailing;
 

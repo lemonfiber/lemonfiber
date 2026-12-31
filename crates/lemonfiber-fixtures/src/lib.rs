@@ -85,6 +85,7 @@ pub mod shelved;
 pub mod stack;
 pub mod staged;
 pub mod steadied;
+pub mod stopping;
 pub mod support;
 pub mod tunnelled;
 pub mod typing;

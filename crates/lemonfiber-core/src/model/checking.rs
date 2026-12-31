@@ -230,6 +230,9 @@ pub struct StatusReport {
     /// Apart from the services, which are kept running: one of these has a container
     /// only while a run of it is going, and its health is the exit of its last run.
     pub scheduled: Vec<crate::model::ScheduledService>,
+    /// What may still run on this machine of an operation on the stack that was stopped, for
+    /// which the stack is not given back.
+    pub left_running: Vec<crate::ports::process::Survivor>,
     /// How long each way of acting on these services takes them away for.
     ///
     /// Here so that a surface can say it before it asks the operator to confirm,

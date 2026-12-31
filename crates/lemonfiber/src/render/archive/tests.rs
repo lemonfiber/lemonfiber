@@ -348,6 +348,28 @@ fn a_bundle_that_exists_says_where_it_is_and_that_it_has_gone_nowhere() {
 }
 
 #[test]
+fn a_bundle_showing_filenames_says_that_titles_are_shown_too() {
+    let mut contents = holding(Vec::new(), Vec::new());
+    let shown = lemonfiber_core::bundle::Filenames::Shown;
+    contents.terms.filenames = shown;
+    contents.terms.unreplaced = shown.told().to_owned();
+    for path in [None, Some(PathBuf::from("/tmp/lemonfiber-support.tar.gz"))] {
+        let said = bundle(&Bundle {
+            rehearsed: false,
+            contents: contents.clone(),
+            bytes: 1,
+            path,
+            would_go: None,
+        })
+        .text();
+        assert!(
+            said.contains(lemonfiber_core::bundle::UNREPLACED_SHOWING),
+            "{said}"
+        );
+    }
+}
+
+#[test]
 fn the_backups_kept_here_are_listed_with_how_to_put_one_back() {
     let said = kept(&Listing {
         archives: vec![

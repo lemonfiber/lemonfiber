@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use lemonfiber::archive::Tar;
 use lemonfiber_core::admission::Credential;
@@ -250,6 +251,13 @@ impl World {
     pub(crate) fn beside(mut self, adapted: &[adapted::Adapted], transport: Arc<Fake>) -> Self {
         self.ctx = adapted::asking(self.ctx.clone().with_http(transport), adapted);
         self.ctx.seams.engine = Arc::new(running().alongside(adapted::running(adapted)));
+        self
+    }
+
+    /// The same world, waiting for nothing that is not there at once.
+    #[must_use]
+    pub(crate) fn unwaited(mut self) -> Self {
+        self.ctx.patience = Duration::ZERO;
         self
     }
 

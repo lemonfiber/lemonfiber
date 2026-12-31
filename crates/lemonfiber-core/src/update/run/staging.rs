@@ -97,6 +97,7 @@ pub(super) async fn apply(
     // has to wait behind this one is told that word and an update is not any of the
     // Compose verbs it issues along the way.
     let claim = engine::claimed(ctx, OPERATION).await?;
+    let ctx = &claim.working(ctx);
     let run = moved(ctx, &claim, manifest, &taking).await;
     engine::released(claim).await;
     let Ran {

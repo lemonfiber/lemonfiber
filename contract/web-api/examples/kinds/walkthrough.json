@@ -18,8 +18,8 @@
     "state": "failed",
     "stopped": {
       "logs": [],
-      "reason": "not-visible",
-      "remedy": "Give the library a moment and look again, or rescan it from its own interface",
+      "reason": "unanswered",
+      "remedy": "Run lemonfiber doctor — it says whether the media server answers",
       "step": "scanning"
     },
     "suggestions": []

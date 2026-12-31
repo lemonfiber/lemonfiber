@@ -32,6 +32,13 @@
         "type": "string"
       }
     },
+    "left_running": {
+      "description": "What may still run on this machine of an operation on the stack that was stopped, for\nwhich the stack is not given back.",
+      "type": "array",
+      "items": {
+        "$ref": "Survivor.json"
+      }
+    },
     "low": {
       "description": "Each disk that is low, fullest first: the films', and the one the services keep their\nconfiguration and databases on. One disk holding both is in it once.",
       "type": "array",
@@ -92,6 +99,7 @@
     "services",
     "undeclared",
     "scheduled",
+    "left_running",
     "disturbs"
   ]
 }

@@ -24,6 +24,8 @@ use crate::error::codes::bundle::{
     BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_NO_ROOM, BUNDLE_UNCONFIRMED, BUNDLE_UNWRITTEN,
 };
 
+pub(crate) mod knowing;
+
 /// What a bundle says for a version it could not read, rather than leaving a blank a
 /// reader would take for a version of nothing.
 const UNKNOWN: &str = "unknown";
@@ -101,7 +103,7 @@ impl Wanted {
             window: format!("the last {} lines of each service", self.window()),
             filenames: self.filenames,
             revealed: self.reveal.clone(),
-            ..Terms::default()
+            unreplaced: self.filenames.told().to_owned(),
         }
     }
 }
@@ -114,10 +116,21 @@ impl Wanted {
 /// reproduce is a way back to the value it stands for, and a bundle is a thing people
 /// post in public.
 pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Contents> {
-    let marks = &Marks::new(ctx.seams.random.as_ref())?;
+    let marks = Marks::new(ctx.seams.random.as_ref())?;
+    let diagnosed = Box::pin(crate::app::engine::diagnose(
+        ctx,
+        &crate::doctor::Narrowing::Suite,
+        false,
+    ))
+    .await;
+    let titles = diagnosed
+        .as_ref()
+        .map(|report| knowing::checks_of(&report.findings));
+    let known = knowing::known(ctx, titles.unwrap_or_default()).await;
+    let mut missing: Vec<String> = known.unread().collect();
+    let marks = &marks.knowing(known.names());
     let terms = wanted.terms();
     let mut pieces = Vec::new();
-    let mut missing = Vec::new();
     // The first thing read and the first thing that can be missing: a machine whose stack
     // will not read is exactly the machine somebody needs a bundle from.
     let stack = if let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) {
@@ -127,7 +140,7 @@ pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Con
         UNKNOWN.to_owned()
     };
 
-    match crate::app::engine::diagnose(ctx, &crate::doctor::Narrowing::Suite, false).await {
+    match diagnosed {
         Err(problem) => missing.push(format!("the diagnosis could not run — {}", problem.summary)),
         // A finding is a sentence, not a setting: the provider checks quote a download
         // client's own words back, and those arrive with the provider's hostname in them

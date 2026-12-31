@@ -245,3 +245,15 @@ fn writing_the_reference_removes_a_page_it_no_longer_has() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn the_reference_says_of_a_bundle_and_an_export_what_the_program_says() {
+    for page in ["support.md", "logs.md"] {
+        let at = workspace().join(REFERENCE_DIR).join(page);
+        let written = std::fs::read_to_string(at).unwrap_or_default();
+        assert!(
+            written.contains(lemonfiber_core::bundle::UNREPLACED),
+            "{page}"
+        );
+    }
+}

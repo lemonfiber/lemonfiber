@@ -487,10 +487,12 @@ async fn a_claim_whose_run_has_gone_is_taken_at_once() {
         "and the claim is this run's now: {marker:?}"
     );
     let said = heard.said().join(" / ");
-    assert_eq!(
-        said,
-        "the operation that held the stack (up), started 2026-09-14T23:32:29 UTC, is no \
-         longer running — taking the stack"
+    assert!(
+        said.starts_with(
+            "the operation that held the stack (up), started 2026-09-14T23:32:29 UTC, is no \
+             longer running — taking the stack. What it had started may still run"
+        ),
+        "{said}"
     );
 }
 

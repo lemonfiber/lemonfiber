@@ -80,3 +80,30 @@ fn refusal(refuses: Option<&String>) -> Result<(), Fault> {
         Some(why) => Err(Fault::new(why.clone())),
     }
 }
+
+/// An eraser that is held up in the middle of a removal until it is let go on.
+#[derive(Default)]
+pub struct HeldUp {
+    /// Told once a removal began.
+    pub began: tokio::sync::Notify,
+    /// Waited for before a removal ends.
+    pub go_on: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl Eraser for HeldUp {
+    async fn erase(&self, _path: &Path) -> Result<(), Fault> {
+        held_up(self).await
+    }
+
+    async fn erase_leaving(&self, _path: &Path, _leaving: &[PathBuf]) -> Result<(), Fault> {
+        held_up(self).await
+    }
+}
+
+/// How [`HeldUp`] removes.
+async fn held_up(fake: &HeldUp) -> Result<(), Fault> {
+    fake.began.notify_one();
+    fake.go_on.notified().await;
+    Ok(())
+}

@@ -83,3 +83,46 @@ async fn a_run_with_variables_is_a_run_where_nothing_overrides_it() {
     .map(|output| output.stdout);
     assert_eq!(ran.ok().as_deref(), Some("git status"));
 }
+
+/// A runner that only runs has no way of its own to start something apart, and stops nothing
+/// that could still run.
+#[tokio::test]
+async fn a_runner_that_only_runs_leaves_nothing_running() {
+    struct Bare;
+
+    #[async_trait::async_trait]
+    impl super::Runner for Bare {
+        async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
+            Ok(Output {
+                status: Some(0),
+                stdout: argv.join(" "),
+                stderr: String::new(),
+            })
+        }
+    }
+
+    let argv = ["open".to_owned(), "it".to_owned()];
+    let apart = super::Runner::run_apart(&Bare, &argv).await;
+    assert_eq!(
+        apart.ok().map(|output| output.stdout).as_deref(),
+        Some("open it")
+    );
+    let one = super::Survivor {
+        pid: 1,
+        started: 1,
+        name: "one".to_owned(),
+        booted: 0,
+    };
+    let stopped = super::Stopped::default();
+    assert!(super::Runner::under(&Bare, &stopped).is_none());
+    assert!(stopped.left().is_empty());
+    stopped.clone().note(vec![one.clone()]);
+    assert_eq!(stopped.left(), std::slice::from_ref(&one));
+    assert!(super::Runner::standing(&Bare, &[one]).await.is_empty());
+}
+
+#[test]
+fn what_a_program_emits_is_named_and_not_read_where_it_is_written_down() {
+    let (_sender, receiver) = tokio::sync::mpsc::channel(1);
+    assert_eq!(format!("{:?}", super::Emitted::of(receiver)), "Emitted");
+}

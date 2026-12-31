@@ -3,6 +3,7 @@
 use super::*;
 use crate::app::Restarting;
 use crate::app::Teardown;
+use crate::ports::process::Emitted;
 
 #[tokio::test]
 async fn starting_a_form_reports_what_it_would_run_and_runs_nothing() {
@@ -192,7 +193,7 @@ async fn pull_progress_streams_composes_output_line_by_line_then_the_exit() {
     drop(closed);
     let mut progress = pull_progress(&ctx, &["library".to_owned()])
         .await
-        .unwrap_or(silent);
+        .unwrap_or(Emitted::of(silent));
     let mut lines = Vec::new();
     let mut status = None;
     while let Some(event) = progress.recv().await {
