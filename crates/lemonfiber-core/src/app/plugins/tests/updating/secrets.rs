@@ -5,7 +5,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
-use super::super::{document, on};
+use super::super::{document, on, recorded};
 use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
 use super::undoing::{describing, holding_accounts, last, moved, older_while_closed, why};
 use crate::app::putting_back::undo;
@@ -125,9 +125,7 @@ async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_wa
         Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
             .alongside(media::running()),
     );
-    let server = ctx.stack.manifest().ok();
-    let server = server.and_then(|manifest| crate::app::targets::hosted(&ctx, &manifest));
-    assert!(server.is_some_and(|server| server.record_password(&ctx, "held-now").is_ok()));
+    assert!(recorded(&ctx, "held-now"));
     let mut ada = media::member("a7f3", "Ada", true);
     ada.access.administrator = true;
     let now = media::household(std::slice::from_ref(&ada), &ada, &[]);

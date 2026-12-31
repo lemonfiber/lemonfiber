@@ -58,6 +58,11 @@ const CARRIED: [(At, At, &str); 17] = [
         "renewed",
     ),
     (
+        ("app/plugins/updating/swapping/closed.rs", "withdrawn"),
+        ("app/plugins/updating/swapping/closed.rs", "withdrawn"),
+        "let_go",
+    ),
+    (
         ("app/plugins/proving/restarting.rs", "restarted"),
         ("app/plugins/proving/restarting.rs", "restarted"),
         "created_anew",

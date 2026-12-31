@@ -21,6 +21,7 @@ use std::path::Path;
 
 use crate::error::Problem;
 use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
+use crate::ports::asking::Nobody;
 
 use super::super::Ctx;
 use super::writing::nowhere_to_write;
@@ -113,7 +114,7 @@ pub(crate) async fn update(
 
     // Every value a recipe asks the operator for is given, and nothing else is, before
     // anything moves.
-    let consent = &super::following::consented(ctx, &would.plugin, &read.manifest, consent)?;
+    let consent = &super::following::consented(&Nobody, &read.manifest, consent)?;
     let swapping = Swapping {
         held: &held,
         manifest: &read.manifest,

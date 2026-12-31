@@ -188,6 +188,7 @@ async fn an_earlier_version_that_does_not_hold_gives_way_to_the_one_it_was_to_re
 
     let said = why(undo(&ctx, last(&ctx)).await.err());
     assert!(said.contains("UNDO-3"), "{said}");
+    assert!(said.contains("did not hold on it: answers: "), "{said}");
     assert!(
         said.contains("komga 1.3.0 is on again, with its data"),
         "{said}"

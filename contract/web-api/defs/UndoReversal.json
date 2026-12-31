@@ -60,6 +60,13 @@
           "type": "null"
         }
       ]
+    },
+    "watched": {
+      "description": "What is said of each monitor the outside watcher lost to it, its history with it, or\nwould lose on a rehearsal, or why it kept one back. Absent where it lost none.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

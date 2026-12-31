@@ -136,14 +136,14 @@ fn after_tv(place: &str) -> Ctx {
     ctx
 }
 
-/// A start says what it leaves out, once.
+/// A start that names fewer forms than the one before says what it leaves out, once.
 #[tokio::test]
 async fn a_start_says_what_it_leaves_out_once() {
     let library = named(&["library"]);
-    let ctx = after_tv("waited");
+    let machine = after_tv("waited");
 
     for again in [false, true] {
-        let report = crate::app::engine::lifecycle(&ctx, &library, &Action::Up).await;
+        let report = crate::app::engine::lifecycle(&machine, &library, &Action::Up).await;
         assert_eq!(
             report.as_ref().ok().map(|report| report.narrowed.is_some()),
             Some(!again),

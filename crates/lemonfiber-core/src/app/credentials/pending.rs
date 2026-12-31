@@ -208,7 +208,11 @@ async fn tried(ctx: &Ctx, server: &MediaServer) -> Result<Reinstated, String> {
 async fn taken(ctx: &Ctx, server: &MediaServer, password: &str) -> Option<bool> {
     let source = Box::pin(server.identifying(ctx)).await?;
     source
-        .whoever(config::MEDIA_SERVER_ADMIN_USER, password, crate::PRODUCT)
+        .whoever(
+            config::MEDIA_SERVER_ADMIN_USER,
+            password,
+            config::PROVING_DEVICE,
+        )
         .await
         .ok()
         .map(|signed| signed.is_some())

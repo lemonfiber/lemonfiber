@@ -23,7 +23,7 @@ use super::{
 use crate::app::plugins::proving;
 use crate::app::putting_back::Noted;
 use crate::app::Ctx;
-use crate::config::MEDIA_SERVER_ADMIN_USER;
+use crate::config::{MEDIA_SERVER_ADMIN_USER, PROVING_DEVICE};
 use crate::model::RoleEnded;
 use crate::plugin::Installed;
 use crate::ports::service::{Failure, Member};
@@ -82,6 +82,9 @@ pub(crate) struct Stuck {
     /// told.
     #[serde(default)]
     pub(crate) is_untold: bool,
+    /// Whether they were to be removed again, and not only switched off.
+    #[serde(default)]
+    pub(crate) is_removed: bool,
 }
 
 /// Each of `stuck` with why, in words.
@@ -361,7 +364,7 @@ pub(crate) async fn kept_out(
 ///
 /// That it did not say, so switching somebody off might change an account outside the stack.
 async fn is_held_outside(plugin: &str, server: &dyn source::Fills) -> Result<bool, Unkept> {
-    let signed = server.whoever(MEDIA_SERVER_ADMIN_USER, "", crate::PRODUCT);
+    let signed = server.whoever(MEDIA_SERVER_ADMIN_USER, "", PROVING_DEVICE);
     match signed.await {
         Ok(_) => Ok(false),
         Err(Failure::Unsupported { .. }) => Ok(true),
@@ -484,6 +487,7 @@ async fn put_out(server: &dyn source::Fills, member: &Member, out: &Out) -> Resu
             why: why.to_string(),
             is_administrator: now.is_some_and(administers),
             is_untold: false,
+            is_removed: *out == Out::Removed,
         }),
     }
 }

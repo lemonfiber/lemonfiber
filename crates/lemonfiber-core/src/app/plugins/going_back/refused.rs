@@ -1,5 +1,6 @@
 //! What undoing an update of a plugin is refused with.
 
+use crate::app::engine::shortfalls;
 use crate::error::codes::undo::CANNOT_SUCCEED;
 use crate::error::{Problem, Remedy};
 use crate::journal::Change;
@@ -44,6 +45,15 @@ pub(super) fn from_source(plugin: &str) -> String {
         "Install the version you want with lemonfiber plugin update {plugin} and its source. An \
          earlier one starts on the data {plugin} has now, which it may not be able to read: \
          undo that update where it does not work"
+    )
+}
+
+/// [`from_source`] where the version before is kept still, what that costs said first.
+fn past_the_kept(plugin: &str) -> String {
+    format!(
+        "Any update of {plugin}, the one named here among them, replaces the version kept and the \
+         older data kept with it. {}",
+        from_source(plugin)
     )
 }
 
@@ -119,7 +129,11 @@ pub(super) fn unheld(
         return kept_out(change, account, shut);
     }
     let why = account.stopped.clone().unwrap_or_else(|| {
-        "a proof it declares, or a check of the stack, did not hold on it".to_owned()
+        let install = &account.install;
+        format!(
+            "a proof it declares, or a check of the stack, did not hold on it: {}",
+            shortfalls(&install.proofs, install.verified.as_ref()).join("; ")
+        )
     });
     let plugin = &account.plugin;
     let on = match account
@@ -142,7 +156,7 @@ pub(super) fn unheld(
         ),
     };
     let next = if is_lasting {
-        from_source(plugin)
+        past_the_kept(plugin)
     } else {
         "Read why it did not hold, fix that, then undo the update again".to_owned()
     };

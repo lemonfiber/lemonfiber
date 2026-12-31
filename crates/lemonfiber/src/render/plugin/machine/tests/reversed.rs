@@ -134,6 +134,7 @@ fn taking(
                 ended: Vec::new(),
                 given: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
             },
         }),
         update: None,
@@ -309,6 +310,7 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
                 ended: Vec::new(),
                 given: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
             }),
             ..install(one, false)
         })),
@@ -372,6 +374,7 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
                 ended: Vec::new(),
                 given: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
             }),
             ..install(one, false)
         })),

@@ -13,13 +13,15 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
 use super::super::super::aside::{self, Aside, Returning};
+use super::super::super::conformance::{lifted, Lifted};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
 use crate::app::engine::{came_up_within, Containers};
 use crate::app::putting_back::Noted;
 use crate::app::staying::alone::{
-    answered, files, kept_out, leading, raised, said_of, Came, Kept, Unkept,
+    answered, files, kept_out, leading, raised, said_of, Came, Kept, Stuck, Unkept,
 };
+use crate::app::staying::roles::unshut;
 use crate::app::staying::{
     holds_accounts, own_refused, own_secured, own_shut_out, Changes, Staying,
 };
@@ -49,6 +51,8 @@ pub(in crate::app::plugins) struct KeptOut {
     pub(super) untold: Option<Unsettled>,
     /// Whether the older data itself is what stood in the way, so trying again ends the same.
     pub(in crate::app::plugins) is_lasting: bool,
+    /// What was held against the version undone, lifted since the one coming back answers.
+    pub(super) lifted: Option<Lifted>,
 }
 
 /// Who may stay in the household once the data `returning` holds is back: nothing where no
@@ -198,6 +202,8 @@ pub(super) async fn withdrawn(
         aside::shutting(ctx, coming, &out.shut).map_err(|why| why.meaning)?;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Stop).await?;
     }
+    let setting = crate::app::targets::hosted(ctx, manifest).map(|server| server.setting);
+    out.lifted = Some(lifted(ctx, &would.plugin, setting));
     let removed = removed(
         ctx,
         (would, stack, held),
@@ -215,8 +221,8 @@ pub(super) async fn withdrawn(
     out.said.extend(kept.said);
     if !out.shut.is_empty() {
         let before = Containers::read(ctx).await;
-        let gone = crate::app::project::let_go(ctx, &out.shut).await;
-        gone.map_err(|why| why.summary)?;
+        let let_go = crate::app::project::let_go(ctx, &out.shut).await;
+        let_go.map_err(|why| why.summary)?;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Start).await?;
         let (shut, patience) = (&out.shut, crate::patience::RESTART);
         came_up_within(ctx, manifest, &before, shut, patience, &BTreeSet::new()).await;
@@ -257,7 +263,21 @@ async fn removed(
         Ok(answered) => answered,
         Err(silent) => secured(ctx, manifest, &would.plugin, silent).await?,
     };
-    kept_out(ctx, (would, server.as_ref(), &all), staying, &UNDONE).await
+    let kept = kept_out(ctx, (would, server.as_ref(), &all), staying, &UNDONE).await;
+    kept.map_err(|why| lasting(why, &would.plugin))
+}
+
+/// `why`, for good where nobody but administrators whom `plugin` does not switch off is left in
+/// it: its adapter comes back with the older data, so another try ends the same.
+fn lasting(why: Unkept, plugin: &str) -> Unkept {
+    let is_kept = |one: &Stuck| one.is_administrator && !one.is_removed;
+    match why {
+        Unkept::Accounts(left) if left.iter().all(is_kept) => {
+            let each = left.iter().map(|one| unshut(&one.name, plugin, &one.why));
+            Unkept::Lasting(each.collect::<Vec<_>>().join(". "))
+        }
+        why => why,
+    }
 }
 
 /// The service of `plugin` that holds the accounts with who it holds, where it told neither, for

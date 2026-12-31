@@ -7,10 +7,11 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording};
 
 use super::super::{answering, on};
-use super::keeping::{database, files_in, held, kept, root, EARLIER};
+use super::keeping::{archived, database, files_in, held, kept, root, EARLIER};
 use super::undoing::{describing, last, moved, why};
 use crate::app::putting_back::undo;
 use crate::app::Ctx;
+use crate::archive::Fault;
 
 /// What the stack's own service stored since the update.
 const STACKS: &str = "stored by the stack's own service";
@@ -82,6 +83,31 @@ async fn an_undo_that_does_not_hold_gives_the_stacks_own_service_its_data_back()
 
     assert_eq!(held(&ctx).as_deref(), Some(STACKS));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
+}
+
+/// Where the data cannot go back when the undo is turned back, the stack's own service does not
+/// start on what may be another version's.
+#[tokio::test]
+async fn the_stacks_own_service_stays_off_until_its_data_is_back() {
+    let ctx = given_back("standing-in-unreturned").await;
+    let mut ctx = archived(ctx, |vault| {
+        vault.extract = Err(Fault::new("the disk is full"));
+    });
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = runner.clone();
+
+    let said = why(undo(&ctx, last(&ctx)).await.err());
+
+    assert!(said.contains("the disk is full"), "{said}");
+    assert!(kept(&ctx).contains(&"komga.coming".to_owned()));
+    let seen = runner.seen();
+    let carries = |argv: &[String], word: &str| argv.iter().any(|one| one == word);
+    assert!(
+        !seen
+            .iter()
+            .any(|argv| carries(argv, "up") && carries(argv, "komga")),
+        "{seen:?}"
+    );
 }
 
 /// Where the stack's own service does not stop nothing else is touched, and it is started

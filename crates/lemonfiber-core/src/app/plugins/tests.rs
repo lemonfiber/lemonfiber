@@ -248,6 +248,18 @@ pub(super) fn record_of(ctx: &Ctx) -> PathBuf {
         .unwrap_or_default()
 }
 
+/// Whether `password` is recorded for the administrator of `ctx`'s media server and handed to
+/// its adapter.
+pub(in crate::app) fn recorded(ctx: &Ctx, password: &str) -> bool {
+    use crate::app::targets::{hosted, record_secret};
+    let manifest = ctx.stack.manifest().ok();
+    let server = manifest.and_then(|manifest| hosted(ctx, &manifest));
+    server.is_some_and(|server| {
+        record_secret(ctx, &server.setting, password, crate::seed::OPERATION).is_ok()
+            && server.hand_upstream(ctx, password).is_ok()
+    })
+}
+
 /// Make a record impossible to rewrite while it stays readable, answering whether
 /// that held.
 ///

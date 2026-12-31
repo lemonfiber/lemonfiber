@@ -62,3 +62,6 @@ pub(super) async fn given_again(ctx: &Ctx, up: &GivenUp) {
         ctx.narrator.say(&unrisen).await;
     }
 }
+
+#[cfg(test)]
+mod tests;

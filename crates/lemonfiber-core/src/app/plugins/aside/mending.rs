@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use futures_util::future::BoxFuture;
+use futures_util::future::{BoxFuture, OptionFuture};
 
 use crate::app::engine::{self, Claim};
 use crate::app::plugins::holding::quiet;
@@ -184,9 +184,8 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
     }
     match register.holds(&was.plugin) {
         None => {
-            if let Some(moved) = departing::gone(ctx, &was.plugin) {
-                ctx.narrator.say(&moved.because).await;
-            }
+            let moved = departing::gone(ctx, &was.plugin).map(|moved| moved.because);
+            let _ = OptionFuture::from(moved.as_ref().map(|said| ctx.narrator.say(said))).await;
             return Ok(());
         }
         Some(now) if is_same(now, to) => return completed(ctx, aside, register).await,

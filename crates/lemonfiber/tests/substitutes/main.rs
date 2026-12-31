@@ -560,9 +560,7 @@ fn a_stack_the_last_release_set_up_moves_behind_its_fences_under_this_build() {
 
 #[test]
 fn an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_it() {
-    let named = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
-    let Some((earlier, later)) = named(live::undoing::EARLIER).zip(named(live::undoing::LATER))
-    else {
+    let Some((earlier, later)) = versions(live::undoing::EARLIER, live::undoing::LATER) else {
         return;
     };
     live::undoing::run(&scratch("undo"), (&earlier, &later));
@@ -581,11 +579,22 @@ fn a_service_behind_a_fence_reaches_the_core_alone_and_only_while_the_operator_l
 #[test]
 fn an_update_of_what_holds_the_household_is_undone_behind_what_leads_there() {
     use live::undoing::household;
-    let named = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
-    let Some((earlier, later)) = named(household::EARLIER).zip(named(household::LATER)) else {
+    let Some((earlier, later)) = versions(household::EARLIER, household::LATER) else {
         return;
     };
     household::run(&scratch("undo-household"), (&earlier, &later));
+}
+
+/// Where the job checked out both versions an undo goes between, `earlier` and `later` being
+/// the variables that say so: nothing where it set neither.
+///
+/// # Panics
+///
+/// Where it set one alone.
+fn versions(earlier: &str, later: &str) -> Option<(PathBuf, PathBuf)> {
+    let [from, to] = [earlier, later].map(|variable| std::env::var_os(variable).map(PathBuf::from));
+    assert_eq!(from.is_some(), to.is_some(), "{earlier} and {later}");
+    from.zip(to)
 }
 
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.

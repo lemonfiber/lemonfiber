@@ -77,7 +77,7 @@ async fn an_undo_gives_nobody_an_administrators_role_back() {
 #[tokio::test(start_paused = true)]
 async fn somebody_whose_role_cannot_be_taken_alone_stays_off_and_is_named() {
     let (kept, unlit) = (
-        "Take the role from them on",
+        "switch the account on and take the role from them",
         "could not be switched on again",
     );
     for (name, administers, on, words, asked) in [
@@ -98,21 +98,23 @@ async fn somebody_whose_role_cannot_be_taken_alone_stays_off_and_is_named() {
     }
 }
 
-/// An answer that she is switched off is not believed: where the media server says she is on, or
-/// does not say, the undo is turned back.
+/// An answer that she is switched off is not believed: where the media server says she is on and
+/// administers it, or does not say, the undo is turned back.
 #[tokio::test(start_paused = true)]
 async fn an_account_not_read_back_as_switched_off_turns_the_undo_back() {
-    let on = [media::member("b8e4", "Bea", true)];
+    let mut on = media::member("b8e4", "Bea", true);
+    on.access.administrator = true;
+    let other = media::member("c1a2", "Carl", true);
     for (name, after, words) in [
         (
             "closed-role-lit",
-            media::answered(&on),
+            media::answered(&[on]),
             "Bea is not switched off",
         ),
         (
             "closed-role-gone",
-            media::answered(&[media::member("c", "C", true)]),
-            "Bea is not",
+            media::answered(&[other]),
+            "Bea is not switched off",
         ),
         ("closed-role-untold", media::refusing(), "could not be read"),
     ] {
@@ -125,16 +127,21 @@ async fn an_account_not_read_back_as_switched_off_turns_the_undo_back() {
     }
 }
 
-/// Somebody who cannot be switched off either turns the undo back.
-#[tokio::test(start_paused = true)]
-async fn somebody_whose_role_cannot_be_taken_at_all_turns_the_undo_back() {
-    let (ctx, _) = house("closed-role-on", true);
+/// What an undo came to for Bea as [`demoted`] has her, where the media server refuses to switch
+/// her off and says `after` that who is in it.
+async fn unshut(name: &str, after: Member) -> Option<(Result<(), String>, super::KeptOut)> {
+    let (ctx, _) = house(name, true);
     let mut own = media::member("own", "admin", true);
     own.access.administrator = true;
     let member = media::member("b8e4", "Bea", true);
     let mut bea = member.clone();
     bea.access.administrator = true;
-    let mut routes = media::household(&[own.clone(), bea], &member, &[]);
+    let mut routes = media::household(&[own.clone(), bea.clone()], &member, &[]);
+    let turns = vec![
+        media::answered(&[own.clone(), bea]),
+        media::answered(&[after]),
+    ];
+    routes.insert(0, (media::identity("household"), turns));
     routes.insert(0, (media::identity("suspend"), vec![media::refusing()]));
     let ctx = ctx.with_http(Fake::by_path_in_turn(routes));
     let staying = Staying {
@@ -142,13 +149,35 @@ async fn somebody_whose_role_cannot_be_taken_at_all_turns_the_undo_back() {
         removed: Vec::new(),
         ..Staying::default()
     };
+    keeping_out(&ctx, &staying).await
+}
 
-    let came = keeping_out(&ctx, &staying).await;
+/// Where the media server refuses to switch her off, what it says after decides: the role gone and
+/// the account on is all she was to lose, and otherwise the undo is turned back for good, saying
+/// why another try or an update of the plugin first does not help.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_to_switch_somebody_off_is_judged_by_what_is_read_back() {
+    let member = media::member("b8e4", "Bea", true);
+    let mut still = member.clone();
+    still.access.administrator = true;
 
+    let taken = unshut("closed-role-alone", member).await;
     assert!(
-        came.as_ref()
-            .is_some_and(|(came, _)| came.as_ref().is_err_and(|why| why.contains("Bea"))),
-        "{came:?}"
+        taken.as_ref().is_some_and(|(came, out)| came.is_ok()
+            && out
+                .said
+                .iter()
+                .any(|one| one.because.contains("they sign in as a member"))),
+        "{taken:?}"
+    );
+
+    let kept = unshut("closed-role-on", still).await;
+    assert!(
+        kept.as_ref().is_some_and(|(came, out)| out.is_lasting
+            && came.as_ref().is_err_and(
+                |why| why.contains("Bea administers") && why.contains("ends the same way")
+            )),
+        "{kept:?}"
     );
 }
 

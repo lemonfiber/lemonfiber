@@ -24,8 +24,8 @@ pub(crate) struct Roles {
 }
 
 impl Roles {
-    /// Who `server` says is in it now that each of `out` was kept out, each it was asked to switch
-    /// off being off.
+    /// Who `server` says is in it now that each of `out` was kept out: each it was asked to switch
+    /// off is off, or lost the role alone where that is all they were to lose.
     ///
     /// # Errors
     ///
@@ -34,26 +34,33 @@ impl Roles {
         server: &dyn source::Fills,
         out: &[(&Member, Out)],
     ) -> Result<Self, String> {
-        let shut: Vec<&Member> = out
-            .iter()
-            .filter(|(_, why)| *why != Out::Removed)
-            .map(|(member, _)| *member)
-            .collect();
-        if shut.is_empty() {
+        let shut = || out.iter().filter(|(_, why)| *why != Out::Removed);
+        if shut().next().is_none() {
             return Ok(Self { after: Vec::new() });
         }
         let after = server
             .household()
             .await
             .map_err(|why| format!("whether they are switched off could not be read: {why}"))?;
-        let is_off = |member: &&&Member| {
-            let mut now = after.iter();
-            now.any(|one| one.id == member.id && one.access.disabled)
+        let is_settled = |(member, why): &&(&Member, Out)| {
+            let mut now = after.iter().filter(|one| one.id == member.id);
+            now.any(|one| {
+                one.access.disabled || (*why == Out::Demoted && !one.access.administrator)
+            })
         };
-        match shut.iter().find(|member| !is_off(member)) {
-            Some(on) => Err(format!("{} is not switched off", on.name)),
+        let on = shut()
+            .find(|one| !is_settled(one))
+            .map(|(on, _)| on.name.clone());
+        match on {
+            Some(name) => Err(format!("{name} is not switched off")),
             None => Ok(Self { after }),
         }
+    }
+
+    /// Whether `member` is switched on.
+    fn is_on(&self, member: &Member) -> bool {
+        let mut after = self.after.iter();
+        after.any(|one| one.id == member.id && !one.access.disabled)
     }
 
     /// Whether `member`, who administered the service in the older data, does no more.
@@ -80,8 +87,8 @@ impl Roles {
         } else if !self.is_lost(member) {
             format!(
                 "their account administered {plugin} in the data that came back, and {plugin} does \
-                 not say that switching it off took that role. Take the role from them on \
-                 {plugin}'s own page before lemonfiber reissue {name}, which takes no administrator"
+                 not say that switching it off took that role. {}",
+                by_hand(plugin, name)
             )
         } else if staying.ended_role(member) {
             format!(
@@ -108,8 +115,10 @@ impl Roles {
         plugin: &str,
     ) -> (Noted, bool) {
         let name = &member.name;
-        let mut is_in = false;
-        let became = if self.is_lost(member) {
+        let mut is_in = self.is_on(member);
+        let became = if is_in {
+            member_again(plugin)
+        } else if self.is_lost(member) {
             match server.claimable(&member.id, &Allowed::default()).await {
                 Ok(()) => {
                     is_in = true;
@@ -129,9 +138,8 @@ impl Roles {
         } else {
             format!(
                 "their account is switched off: {plugin} does not say that this took the role. \
-                 Take the role from them on {plugin}'s own page, then run lemonfiber reissue \
-                 {name}, which takes no administrator, to switch the account on again, and they \
-                 choose a new password"
+                 {}. They choose a new password then",
+                by_hand(plugin, name)
             )
         };
         (ended(member, plugin, &became), is_in)
@@ -185,6 +193,28 @@ pub(crate) fn role_taken(member: &Member, plugin: &str) -> Option<Noted> {
              that came back. It lost that role, so switched on again it is a member's"
         ),
     })
+}
+
+/// What takes the role from `name`, who is switched off in `plugin` and has it still, and gives
+/// them a new way in.
+fn by_hand(plugin: &str, name: &str) -> String {
+    format!(
+        "On {plugin}'s own page, switch the account on and take the role from them, in one save \
+         where that page allows it: {plugin} may refuse to take the role while the account stays \
+         off. Then run lemonfiber reissue {name} straight away: until that is done, the password \
+         that data holds opens the account"
+    )
+}
+
+/// Why the older data of `plugin` cannot be let in: `name` administers it there, and its adapter,
+/// which comes back with that data, does not switch such an account off for `why`.
+pub(crate) fn unshut(name: &str, plugin: &str, why: &str) -> String {
+    format!(
+        "{name} administers {plugin} in the older data and must not come back that way, and \
+         {plugin}'s adapter of that version does not take that from an account ({why}). That \
+         adapter comes back with the older data, so undoing this update again ends the same way, \
+         also once {plugin} was updated"
+    )
 }
 
 #[cfg(test)]

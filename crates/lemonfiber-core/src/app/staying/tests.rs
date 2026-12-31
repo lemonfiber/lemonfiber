@@ -274,6 +274,12 @@ fn the_last_who_administers_the_server_stays() {
     off.access.disabled = true;
     let (stays, _) = last(&[&is_in], &[], &[&carl, &off, &is_in]);
     assert_eq!(stays.as_deref(), Some("carl"));
+
+    let mut shut = carl.clone();
+    shut.access.disabled = true;
+    let (stays, gone) = last(&[&is_in, &shut], &[], &[&dora, &carl, &is_in]);
+    assert_eq!(stays.as_deref(), Some("carl"));
+    assert_eq!(gone, [out("dora", Out::Gone)]);
 }
 
 /// Whoever is switched off is told the step that switches them on again, and one who
@@ -477,7 +483,17 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
     assert_eq!(among.last.map(|one| one.id.as_str()), Some("bob"));
 
     let ada = administrator("ada", "Ada");
+    let mut reset = ada.clone();
+    reset.claimed = false;
     let both = [bob, ada.clone()];
+    let staying = Staying {
+        now: Some(vec![reset, member.clone()]),
+        ..Staying::default()
+    };
+    let among = staying.among(&both, &Openings::default());
+    assert_eq!(among.last.map(|one| one.id.as_str()), Some("ada"));
+    assert_eq!(told(&staying, &both), [("bob".to_owned(), Out::Demoted)]);
+
     let now = Some(vec![ada, member]);
     let staying = Staying {
         now,
@@ -539,4 +555,32 @@ fn another_copy_adds_who_was_taken_out_since() {
     assert_eq!(since.now, staying.now);
     assert_eq!(since.removed, ["bea", "cas"]);
     assert_eq!(since.changed, Some(Changes::Untold));
+}
+
+/// Taking the role from somebody in the data of now never keeps them from being switched off in
+/// the older data, which holds it still.
+#[test]
+fn taking_a_role_now_keeps_nobody_from_being_switched_off() {
+    let bob = administrator("bob", "Bob");
+    let mut unlocked = bob.clone();
+    unlocked.claimed = false;
+    let mut shut = bob.clone();
+    shut.access.disabled = true;
+    for (now, before, after) in [
+        (bob.clone(), None, Out::Demoted),
+        (unlocked, Some(Out::Reset), Out::Reset),
+        (shut, Some(Out::Off), Out::Off),
+    ] {
+        let out = |now: Member| {
+            let staying = Staying {
+                now: Some(vec![administrator("own", "admin"), now]),
+                ..Staying::default()
+            };
+            staying.out(&bob, &Openings::default())
+        };
+        let mut member = now.clone();
+        member.access.administrator = false;
+        assert_eq!(out(now), before);
+        assert_eq!(out(member), Some(after));
+    }
 }

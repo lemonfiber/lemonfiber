@@ -329,7 +329,7 @@ pub(crate) async fn answer(
             }
             install => {
                 let why = install
-                    .map(|install| held_back(&install.proofs, install.verified.as_ref()))
+                    .map(|install| shortfalls(&install.proofs, install.verified.as_ref()))
                     .unwrap_or_default();
                 return Err(Box::new(unheld(&one.plugin, &why)));
             }
@@ -477,8 +477,9 @@ fn unheld(plugin: &str, held_back: &[String]) -> Problem {
 }
 
 /// Every proof among `proofs` that failed or could not be run, and every check `verified`
-/// says the install broke.
-fn held_back(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
+/// says was broken, what went wrong first: a sentence after `credentials.` and a colon reads
+/// as a setting, and loses its first word to what withholds one.
+pub(crate) fn shortfalls(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
     let proofs = proofs.iter().filter_map(|one| match &one.came_to {
         Some(ProofVerdict::Failed { faults }) => {
             Some(format!("{}: {}", one.proof, faults.join(", ")))
@@ -491,9 +492,9 @@ fn held_back(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String>
         .flat_map(|verified| &verified.broke)
         .map(|broke| match &broke.now.verdict {
             Verdict::Fail(why) | Verdict::Warn(why) => {
-                format!("{}: {}", broke.now.check, why.summary)
+                format!("{} ({})", why.summary, broke.now.check)
             }
-            _ => format!("{}: {}", broke.now.check, broke.now.title),
+            _ => format!("{} ({})", broke.now.title, broke.now.check),
         });
     proofs.chain(checks).collect()
 }

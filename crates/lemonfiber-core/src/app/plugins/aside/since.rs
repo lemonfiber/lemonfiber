@@ -2,8 +2,9 @@
 //! version that came on, where it is taken off again, and by the stack's own service, where an
 //! undo brings back a version that stands in its place.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use crate::app::putting_back::Left;
 use crate::app::staying::holds_accounts;
 use crate::app::Ctx;
 use crate::config::store;
@@ -12,7 +13,8 @@ use crate::plugin::{Installed, Placed};
 
 use super::{coming, copy_of, left_for, state, Aside, Returning};
 
-/// The mark of an act whose new version came on where the household reaches it.
+/// The mark of an act whose new version came on where the household reaches it. It names each
+/// service whose data since stands still, or none where that is every one.
 const CAME_ON: &str = "came-on";
 
 /// What becomes of what the version that came on stored, where the one before it is put back.
@@ -52,64 +54,139 @@ pub(in crate::app::plugins) fn taken_back(
     services.map(|placed| placed.service.clone()).collect()
 }
 
-/// Settle what the newer version of `aside`, whose containers are off, stored beneath `stack`
-/// before its older data is put back: kept where `since` says so and that version had come on,
-/// saying where, or that it could not be.
-pub(super) async fn settled(ctx: &Ctx, aside: &Aside, (stack, since): (&Path, Since)) {
-    let mark = coming(ctx, &aside.was.plugin).map(|at| at.join(CAME_ON));
-    let Some(mark) = mark.filter(|at| at.is_file()) else {
-        return;
-    };
-    if since == Since::Kept {
-        if let Some(said) = kept(ctx, aside, stack).await {
-            ctx.narrator.say(&said).await;
-        }
-    }
-    let _ = std::fs::remove_file(mark);
+/// What the version that came on stored that could not be kept, before the older data is put
+/// over it.
+pub(super) struct Unsaved {
+    /// The mark of the act, which stays while any of it stands.
+    mark: PathBuf,
+    /// Each service that holds some of it.
+    services: Vec<String>,
+    /// Why it could not be.
+    why: String,
 }
 
-/// Keep what each service whose older data comes back holds beneath `stack` now, where nothing
-/// puts it back: what is said of it, or nothing where none of them holds anything.
-async fn kept(ctx: &Ctx, aside: &Aside, stack: &Path) -> Option<String> {
-    let into = left_for(ctx, &aside.was.plugin)?;
-    let copied = copied(ctx, aside, stack, &into).await;
+/// Settle what the newer version of `aside`, whose containers are off, stored beneath `stack`
+/// before its older data is put back: kept where `since` says so and that version had come on,
+/// saying where. What could not be kept is answered, for [`Unsaved::settled`].
+pub(super) async fn settled(
+    ctx: &Ctx,
+    aside: &Aside,
+    (stack, since): (&Path, Since),
+) -> Option<Unsaved> {
+    let mark = coming(ctx, &aside.was.plugin)?.join(CAME_ON);
+    let marked = std::fs::read_to_string(&mark).ok()?;
+    if since == Since::Goes {
+        let _ = std::fs::remove_file(mark);
+        return None;
+    }
+    let mut services: Vec<String> = marked.lines().map(str::to_owned).collect();
+    if services.is_empty() {
+        services = aside.state.keys().cloned().collect();
+    }
+    match kept(ctx, aside, (stack, &services)).await {
+        Ok(said) => {
+            if let Some(said) = said {
+                ctx.narrator.say(&said).await;
+            }
+            let _ = std::fs::remove_file(mark);
+            None
+        }
+        Err(why) => Some(Unsaved {
+            mark,
+            services,
+            why: why.meaning,
+        }),
+    }
+}
+
+impl Unsaved {
+    /// Say what became of it, `unreturned` being what of the older data of `aside` could not be
+    /// put back: what that data went over is gone, and the rest stays marked for the next act
+    /// to keep.
+    pub(super) async fn settled(self, ctx: &Ctx, aside: &Aside, unreturned: &[Left]) {
+        let stands = |service: &String| unreturned.iter().any(|one| one.target == *service);
+        let (standing, gone): (Vec<_>, Vec<_>) = self.services.into_iter().partition(stands);
+        let (why, since) = (self.why, format!("{} came on", aside.to.version));
+        if !gone.is_empty() {
+            ctx.narrator
+                .say(&format!(
+                    "what {} stored since {since} could not be kept and is gone: {why}{}",
+                    gone.join(", "),
+                    accounts(aside)
+                ))
+                .await;
+        }
+        if standing.is_empty() {
+            let _ = std::fs::remove_file(self.mark);
+            return;
+        }
+        let _ = store::write(&self.mark, &standing.join("\n"));
+        ctx.narrator
+            .say(&format!(
+                "what {} stored since {since} could not be kept yet: {why}. The data from before \
+                 could not be put back over it either, so the next act on the stack tries both \
+                 again",
+                standing.join(", ")
+            ))
+            .await;
+    }
+}
+
+/// Keep what each of `services` holds beneath `stack` now, where nothing puts it back: what is
+/// said of it, or nothing where none of them holds anything.
+///
+/// # Errors
+///
+/// Where any of it could not be read or written, with nothing kept.
+async fn kept(
+    ctx: &Ctx,
+    aside: &Aside,
+    (stack, services): (&Path, &[String]),
+) -> Result<Option<String>, Box<Problem>> {
+    let into = left_for(ctx, &aside.was.plugin).ok_or_else(super::nowhere)?;
+    let copied = copied(ctx, aside, (stack, services), &into).await;
     if !matches!(copied, Ok(true)) {
         let _ = std::fs::remove_dir_all(&into);
     }
-    let becomes = match copied {
-        Ok(false) => return None,
-        Ok(true) => format!(
-            "is kept in {}, under state, where nothing puts it back: delete that directory once \
-             you need nothing in it",
-            into.display()
-        ),
-        Err(why) => format!("could not be kept and is gone: {}", why.meaning),
-    };
-    let accounts = if holds_accounts(&aside.was) {
+    Ok(copied?.then(|| {
+        format!(
+            "what {} stored since {} came on is kept in {}, under state, where nothing puts it \
+             back: delete that directory once you need nothing in it{}",
+            aside.was.plugin,
+            aside.to.version,
+            into.display(),
+            accounts(aside)
+        )
+    }))
+}
+
+/// What is said of the household the older data of `aside` brings back, where it holds accounts.
+fn accounts(aside: &Aside) -> &'static str {
+    if holds_accounts(&aside.was) {
         ". Accounts, passwords and limits are as they were before too, so somebody taken out of \
          the household in it since is in it again: look at who is"
     } else {
         ""
-    };
-    Some(format!(
-        "what {} stored since {} came on {becomes}{accounts}",
-        aside.was.plugin, aside.to.version
-    ))
+    }
 }
 
-/// Copy what each service whose older data `aside` holds keeps beneath `stack` into `into`:
-/// whether any of them held a file.
+/// Copy what each of `services` keeps beneath `stack` into `into`: whether any of them held a
+/// file.
 ///
 /// # Errors
 ///
 /// Where any of it could not be read or written.
-async fn copied(ctx: &Ctx, aside: &Aside, stack: &Path, into: &Path) -> Result<bool, Box<Problem>> {
-    lemonfiber_platform::fs::private_directory(into, true)
-        .map_err(|why| super::unwritten(into, &why))?;
+async fn copied(
+    ctx: &Ctx,
+    aside: &Aside,
+    (stack, services): (&Path, &[String]),
+    into: &Path,
+) -> Result<bool, Box<Problem>> {
+    super::made(into)?;
     let every = aside.to.services.iter().chain(&aside.was.services);
     let named = |service: &String| every.clone().find(|one| one.service == *service);
     let mut held = false;
-    for placed in aside.state.keys().filter_map(named) {
+    for placed in services.iter().filter_map(named) {
         let copy = copy_of(into, &placed.service);
         held |= !state::out(ctx, stack, placed, &copy).await?.is_empty();
     }

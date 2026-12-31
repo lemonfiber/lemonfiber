@@ -336,7 +336,12 @@ jobs:
         env:
           UNDO_EARLIER: ${{ github.workspace }}/.undo/earlier
           UNDO_LATER: ${{ github.workspace }}/.undo/later
-        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+          TEST: an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_it
+        run: |
+          set -euo pipefail
+          cargo test --locked -p lemonfiber --test substitutes -- --nocapture --exact "${TEST}" | tee "${RUNNER_TEMP}/undone"
+          grep --fixed-strings "test result: ok. 1 passed" "${RUNNER_TEMP}/undone"
+          grep --fixed-strings "The update was undone, and the undo of it too." "${RUNNER_TEMP}/undone"
       - name: What every container said, where the undo failed, anything token-like withheld
         if: failure()
         env:
@@ -471,7 +476,12 @@ jobs:
         env:
           UNDO_HOUSEHOLD_EARLIER: ${{ github.workspace }}/.undo/earlier
           UNDO_HOUSEHOLD_LATER: ${{ github.workspace }}/.undo/later
-        run: cargo test -p lemonfiber --test substitutes -- --nocapture
+          TEST: an_update_of_what_holds_the_household_is_undone_behind_what_leads_there
+        run: |
+          set -euo pipefail
+          cargo test --locked -p lemonfiber --test substitutes -- --nocapture --exact "${TEST}" | tee "${RUNNER_TEMP}/undone"
+          grep --fixed-strings "test result: ok. 1 passed" "${RUNNER_TEMP}/undone"
+          grep --fixed-strings "The update was undone, and the undo of it too." "${RUNNER_TEMP}/undone"
       - name: What every container said, where the undo failed, anything token-like withheld
         if: failure()
         env:

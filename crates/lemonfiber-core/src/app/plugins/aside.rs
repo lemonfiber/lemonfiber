@@ -105,8 +105,16 @@ pub(super) fn begun(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
         return Err(Box::new(refused::unsettled(plugin)));
     }
     let _ = std::fs::remove_dir_all(&at);
-    lemonfiber_platform::fs::private_directory(&at, true).map_err(|why| unwritten(&at, &why))?;
-    Ok(())
+    Ok(made(&at)?)
+}
+
+/// Make the directory `at`, which its owner alone may read.
+///
+/// # Errors
+///
+/// Where it could not be.
+fn made(at: &Path) -> Result<(), Failure> {
+    lemonfiber_platform::fs::private_directory(at, true).map_err(|why| unwritten(at, &why))
 }
 
 /// The moment an update that begins now is journalled under: now, or the first second after
@@ -412,8 +420,13 @@ async fn on_again(
     let unreturned = if stands {
         Vec::new()
     } else {
-        since::settled(ctx, aside, (stack, since)).await;
-        returned(ctx, aside, stack).await
+        let unsaved = since::settled(ctx, aside, (stack, since)).await;
+        let mut missing = returned(ctx, aside, stack).await;
+        if let Some(unsaved) = unsaved {
+            unsaved.settled(ctx, aside, &missing).await;
+        }
+        missing.extend(reshipped(ctx, aside));
+        missing
     };
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
@@ -482,8 +495,7 @@ fn unnamed(ctx: &Ctx, aside: &Aside, names: &Register) -> Option<Reversal> {
     })
 }
 
-/// Put back what `aside` kept of what its services keep, and of what it shipped: each that
-/// could not be, with why.
+/// Put back what `aside` kept of what its services keep: each that could not be, with why.
 async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
     let kept = coming(ctx, &aside.was.plugin).unwrap_or_default();
     let mut missing = Vec::new();
@@ -496,14 +508,18 @@ async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
             });
         }
     }
-    let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();
-    if let Err(why) = replaced(&kept.join(SHIPPED), &shipped) {
-        missing.push(Left {
-            target: aside.was.plugin.clone(),
-            because: format!("what it shipped could not be put back: {why}"),
-        });
-    }
     missing
+}
+
+/// Put back what `aside` kept of what its plugin shipped: why it could not be, where it was not.
+fn reshipped(ctx: &Ctx, aside: &Aside) -> Option<Left> {
+    let kept = coming(ctx, &aside.was.plugin).unwrap_or_default();
+    let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();
+    let back = replaced(&kept.join(SHIPPED), &shipped);
+    back.err().map(|why| Left {
+        target: aside.was.plugin.clone(),
+        because: format!("what it shipped could not be put back: {why}"),
+    })
 }
 
 /// Copy everything beneath `from` into `into`, in place of what is there.

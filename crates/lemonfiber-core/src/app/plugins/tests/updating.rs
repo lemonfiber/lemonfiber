@@ -766,6 +766,7 @@ async fn an_update_over_a_linked_directory_starts_neither_version() {
     );
 }
 
+mod coming_back;
 mod cut_off;
 mod departing;
 mod fetching;
@@ -779,3 +780,4 @@ mod secrets;
 mod standing_in;
 mod undoing;
 mod waiting;
+mod watched;

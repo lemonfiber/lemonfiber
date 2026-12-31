@@ -13,6 +13,7 @@ fn stuck(name: &str, is_untold: bool) -> Stuck {
         why: "it refused".to_owned(),
         is_administrator: true,
         is_untold,
+        is_removed: false,
     }
 }
 

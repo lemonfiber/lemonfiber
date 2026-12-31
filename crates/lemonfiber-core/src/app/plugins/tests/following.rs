@@ -9,6 +9,8 @@ use crate::plugin::running::{Ran, StepRan};
 use crate::ports::asking::Nobody;
 use crate::test_support::Typing;
 
+mod ahead;
+
 /// The proving manifest, with a captured secret declared and an install recipe that
 /// claims the library with a code the operator types, capturing the token it answers
 /// with.

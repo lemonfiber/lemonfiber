@@ -12,18 +12,18 @@ use super::{coming, left_for, root, unlaid, Aside, ABOUT};
 /// Take away the version kept of `plugin`, which is removed, and move what an act on it that
 /// was cut off kept out of the way: what is said of that, where one was.
 pub(in crate::app::plugins) fn forgotten(ctx: &Ctx, plugin: &str) -> Option<Noted> {
-    if let Some(root) = root(ctx) {
-        let _ = std::fs::remove_dir_all(root.join(plugin));
-    }
+    let _ = root(ctx).map(|root| std::fs::remove_dir_all(root.join(plugin)));
     gone(ctx, plugin)
 }
 
 /// What removing `plugin` does with what an act on it that was cut off kept, before it does.
 pub(in crate::app::plugins) fn leaving(ctx: &Ctx, plugin: &str) -> Option<Noted> {
     let kept = holding(ctx, plugin)?;
-    let becomes = "is moved out of the way, under another name in the same directory, and is not \
-                   deleted";
-    Some(said(plugin, &kept, becomes))
+    let becomes = format!(
+        "is moved from {} to another name beside it, out of the way, and is not deleted",
+        kept.display()
+    );
+    Some(said(plugin, &kept, &becomes))
 }
 
 /// Move what an act on `plugin` that was cut off kept out of the way of every later act, or
@@ -64,8 +64,8 @@ fn said(plugin: &str, at: &Path, becomes: &str) -> Noted {
     let aside = record::kept::<Option<Aside>>(Some(&at.join(ABOUT)));
     let version = aside
         .as_ref()
-        .map_or_else(|| "one version".to_owned(), |one| one.was.version.clone());
-    let accounts = if aside.is_some_and(|one| holds_accounts(&one.was)) {
+        .map_or("one version", |one| one.was.version.as_str());
+    let accounts = if aside.as_ref().is_some_and(|one| holds_accounts(&one.was)) {
         " and hold people who have left the household since"
     } else {
         ""
