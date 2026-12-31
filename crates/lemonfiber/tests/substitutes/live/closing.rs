@@ -31,7 +31,7 @@ const STARTS_WITHIN: Duration = Duration::from_secs(3 * 60);
 const CLOSED: &str = "services.guard-closed";
 
 /// The container asking from inside the guard's network.
-const ASKING: &str = "lemonfiber-arm-asking";
+pub(super) const ASKING: &str = "lemonfiber-arm-asking";
 
 /// What asks, again and again: a name nobody asked before of the engine's own resolver, a
 /// connection to this machine at `$AT` on `$PORT`, and beside those, saying each time that it
@@ -171,14 +171,14 @@ fn said_alone(up: &Ran, guard: &str) -> bool {
         .any(|said| said.contains(guard))
 }
 
-/// A container called `name` in the network of `guard`, running `script` with `handed` in its
-/// environment.
+/// A container called `name` in the network the container of `service` is in, running `script`
+/// with `handed` in its environment.
 ///
 /// # Panics
 ///
 /// Where the engine does not start it.
-fn beside(guard: &str, name: &str, handed: &[(&str, String)], script: &str) {
-    let network = format!("container:{}", container(guard));
+pub(super) fn beside(service: &str, name: &str, handed: &[(&str, String)], script: &str) {
+    let network = format!("container:{}", container(service));
     let handed: Vec<String> = handed
         .iter()
         .map(|(name, value)| format!("--env={name}={value}"))
@@ -188,6 +188,23 @@ fn beside(guard: &str, name: &str, handed: &[(&str, String)], script: &str) {
     args.extend([TOOLS, "sh", "-c", script]);
     let started = docker(&args);
     assert!(started.is_ok(), "{name}: {started:?}");
+}
+
+/// [`ASKING`] asking from the network the container of `service` is in, its names told apart by
+/// `named`, with `heard` listening at `outward`.
+///
+/// # Panics
+///
+/// Where the engine does not start it.
+pub(super) fn asking(service: &str, named: &str, (heard, outward): (&Heard, &str)) {
+    let asks = [
+        ("AT", outward.to_owned()),
+        ("PORT", heard.port().to_string()),
+        ("FAR", ROUTED.to_owned()),
+        ("NAMED", format!("{named}.{BENEATH}")),
+        ("ANSWER", ANSWERED.to_string()),
+    ];
+    beside(service, ASKING, &asks, ASKS);
 }
 
 /// `client` held to running no program of its own for as long as `guard`, which `began` to
@@ -297,14 +314,7 @@ pub(super) fn held(
     let again = docker(&["restart", "-t", "2", &container(guard)]);
     let began = Instant::now();
     assert!(again.is_ok(), "{again:?}");
-    let asks = [
-        ("AT", outward.to_owned()),
-        ("PORT", heard.port().to_string()),
-        ("FAR", ROUTED.to_owned()),
-        ("NAMED", format!("{}.{BENEATH}", named(guard))),
-        ("ANSWER", ANSWERED.to_string()),
-    ];
-    beside(guard, ASKING, &asks, ASKS);
+    asking(guard, &named(guard), (heard, outward));
     beside(
         guard,
         LOOKING,

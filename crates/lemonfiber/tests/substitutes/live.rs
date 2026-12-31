@@ -27,6 +27,7 @@ mod lying;
 mod member;
 pub mod metered;
 mod news;
+mod outage;
 mod overhearing;
 mod refusing;
 pub mod serving;

@@ -7,14 +7,17 @@
 //! to what it promises: the core reads its tunnel up, the torrent client runs in its network
 //! namespace, what the client sends outside the stack arrives through the tunnel from the
 //! guard's address in it, the doctor compares it, takes its tunnel away and puts it back,
-//! nothing leaves as the household while the guard starts, however slowly, and with the peer
-//! gone the client reaches nothing outside. Behind the one standing in, a household's request
-//! is carried to the client; last it is held back while it runs, and taking the stack down
-//! leaves no container of it.
+//! nothing leaves as the household while the guard starts, however slowly, and nothing gets
+//! out while the client sends with the guard killed or the peer gone. The bundle's own is held
+//! to sending through its tunnel alone as it is restarted, changed and put on another network.
+//! Behind the one standing in, a household's request is carried to the client; last it is held
+//! back while it runs, and taking the stack down leaves no container of it.
 
+use std::io::Read as _;
 use std::net::{IpAddr, TcpListener};
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -23,6 +26,7 @@ use lemonfiber_core::doctor::vpn::TUNNEL_UP;
 use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core};
+use super::outage::Behind;
 use super::overhearing::Resolver;
 use super::starting::substituted;
 use super::{
@@ -90,6 +94,9 @@ type Told = [(&'static str, fn(&Peer) -> String)];
 /// The setting the guard standing in does not start without: where it dials the peer.
 const ENDPOINT: &str = "endpoint";
 
+/// The setting the bundle's guard is told its address in the tunnel by.
+const ADDRESSES: &str = "addresses";
+
 /// What the guard standing in is told.
 const STANDING_IN: &Told = &[
     ("address", |_| inside()),
@@ -102,7 +109,7 @@ const STANDING_IN: &Told = &[
 const BUNDLED: &Told = &[
     ("vpn-type", |_| "wireguard".to_owned()),
     ("provider", |_| "custom".to_owned()),
-    ("addresses", |_| inside()),
+    (ADDRESSES, |_| inside()),
     ("endpoint-ip", |peer| peer.host.clone()),
     ("endpoint-port", |_| LISTENS.to_owned()),
     ("endpoint-key", |peer| peer.key.clone()),
@@ -125,10 +132,10 @@ const TUNNEL: &str = "vpn.tunnel";
 
 /// How long the core may take to read the guard's tunnel up: past the guard's own wait
 /// for the bytes it receives to grow.
-const UP_WITHIN: Duration = Duration::from_secs(5 * 60);
+pub(super) const UP_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// How long what the client sends outside may take to arrive.
-const ARRIVES_WITHIN: Duration = Duration::from_secs(60);
+pub(super) const ARRIVES_WITHIN: Duration = Duration::from_secs(60);
 
 /// An address out on the internet, which nothing here reaches, whose route is this
 /// machine's default one.
@@ -233,12 +240,14 @@ fn in_peer(script: &str) -> Result<String, String> {
 }
 
 /// A listener on every address of this machine, keeping the address each connection to
-/// it came from.
+/// it came from and how much arrived over all of them.
 pub(super) struct Heard {
     /// The port it listens on.
     port: u16,
     /// Where each connection came from.
     from: Arc<Mutex<Vec<IpAddr>>>,
+    /// How many bytes arrived.
+    arrived: Arc<AtomicUsize>,
 }
 
 impl Heard {
@@ -247,26 +256,44 @@ impl Heard {
     /// # Errors
     ///
     /// Where no port can be bound.
-    fn listening() -> Result<Self, String> {
+    pub(super) fn listening() -> Result<Self, String> {
         let listener = TcpListener::bind(("0.0.0.0", 0)).map_err(|why| why.to_string())?;
         let port = listener.local_addr().map_err(|why| why.to_string())?.port();
         let from = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&from);
+        let arrived = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&arrived);
         std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
+            for mut stream in listener.incoming().flatten() {
                 if let Ok(at) = stream.peer_addr() {
                     kept.lock()
                         .unwrap_or_else(PoisonError::into_inner)
                         .push(at.ip());
                 }
+                let counted = Arc::clone(&counted);
+                std::thread::spawn(move || {
+                    let mut read = [0; 1024];
+                    while let Ok(bytes @ 1..) = stream.read(&mut read) {
+                        counted.fetch_add(bytes, Ordering::SeqCst);
+                    }
+                });
             }
         });
-        Ok(Self { port, from })
+        Ok(Self {
+            port,
+            from,
+            arrived,
+        })
     }
 
     /// The port it listens on.
     pub(super) const fn port(&self) -> u16 {
         self.port
+    }
+
+    /// How many bytes arrived so far, over every connection.
+    pub(super) fn bytes(&self) -> usize {
+        self.arrived.load(Ordering::SeqCst)
     }
 
     /// Where every connection so far came from.
@@ -348,7 +375,7 @@ fn torrent_client() -> Option<String> {
 /// Whether the doctor, asking the guard over its contract, reads its tunnel up: it
 /// compared the tunnel's exit and reported nothing under [`TUNNEL_UP`], which it reports
 /// where the guard says its tunnel is down or cannot be asked.
-fn read_up(core: &Core) -> bool {
+pub(super) fn read_up(core: &Core) -> bool {
     let checks = strings_under(&core.run(&["doctor"], "").said, "check");
     checks.iter().any(|check| check == TUNNEL) && !checks.iter().any(|check| check == TUNNEL_UP)
 }
@@ -470,7 +497,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     ) else {
         return;
     };
-    guarded(&core, &own, &resolver);
+    guarded(&core, &own, asked.forms, &resolver);
     drop(peer);
 
     let Some(peer) = peered() else {
@@ -480,7 +507,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     let substitutions = std::slice::from_ref(&substitution);
     substituted(&core, substitutions);
     carried(root, &core, asked, &TORRENT, substitutions);
-    let guard = guarded(&core, &substitution, &resolver);
+    let guard = guarded(&core, &substitution, asked.forms, &resolver);
 
     undone(&core);
     taken_down_held_back(&core, &substitution, &guard);
@@ -497,13 +524,19 @@ fn peered() -> Option<Peer> {
     peer.ok()
 }
 
-/// The guard of `substitution`, in place in the stack of `core`, held to everything a guard
-/// promises, its peer taken down last; and its service's id.
+/// The guard of `substitution`, in place in the stack `core` started with `forms`, held to
+/// everything a guard promises, its peer taken down last; and its service's id. The bundle's own
+/// is held to it through each act that puts it in place again as well.
 ///
 /// # Panics
 ///
 /// At the first thing it does not hold to, naming it and what was said.
-fn guarded(core: &Core, substitution: &Substitution, resolver: &Resolver) -> String {
+fn guarded(
+    core: &Core,
+    substitution: &Substitution,
+    forms: &[&str],
+    resolver: &Resolver,
+) -> String {
     let guard = guard_of(substitution).unwrap_or_default();
     let client = torrent_client().unwrap_or_default();
     assert!(
@@ -514,19 +547,7 @@ fn guarded(core: &Core, substitution: &Substitution, resolver: &Resolver) -> Str
         waited(UP_WITHIN, || read_up(core)),
         "the core never read {guard}'s tunnel up"
     );
-    let inside = (
-        docker(&[
-            "inspect",
-            "-f",
-            "{{.HostConfig.NetworkMode}}",
-            &container(&client),
-        ]),
-        docker(&["inspect", "-f", "{{.Id}}", &container(&guard)]),
-    );
-    assert!(
-        matches!(&inside, (Ok(mode), Ok(id)) if *mode == format!("container:{id}")),
-        "{client} does not run in {guard}'s network namespace: {inside:?}"
-    );
+    joined(&guard, &client);
 
     let heard = Heard::listening();
     let outward = outward();
@@ -554,20 +575,41 @@ fn guarded(core: &Core, substitution: &Substitution, resolver: &Resolver) -> Str
         "the core never read {guard}'s tunnel up again"
     );
     super::closing::kept_saying(core, (&guard, &outward), closed);
-    let from = heard.sources();
 
-    let gone = Peer::gone();
-    assert!(gone.is_ok(), "taking the peer down: {gone:?}");
-    assert!(
-        !connects(&container(&client), &outward, heard.port),
-        "{client} reached {outward} with the peer gone"
-    );
-    assert_eq!(
-        heard.sources(),
-        from,
-        "{client} was heard with the peer gone"
-    );
+    let behind = Behind::watched((&guard, &client), &outward, resolver, closed);
+    if let Some(behind) = behind {
+        behind.killed(core);
+        if !substitution.chosen {
+            let changed = format!(
+                "{}{NAMESPACED}{ADDRESSES}={GUARD_ADDRESS}/{PREFIX}",
+                substitution.plugin
+            );
+            behind.put_in_place_again(core, forms.first().copied().unwrap_or_default(), &changed);
+        }
+        behind.without_its_peer(Peer::gone);
+    }
     guard
+}
+
+/// `client` held to running in the network namespace of `guard` as it runs now.
+///
+/// # Panics
+///
+/// Where it does not.
+pub(super) fn joined(guard: &str, client: &str) {
+    let inside = (
+        docker(&[
+            "inspect",
+            "-f",
+            "{{.HostConfig.NetworkMode}}",
+            &container(client),
+        ]),
+        docker(&["inspect", "-f", "{{.Id}}", &container(guard)]),
+    );
+    assert!(
+        matches!(&inside, (Ok(mode), Ok(id)) if *mode == format!("container:{id}")),
+        "{client} does not run in {guard}'s network namespace: {inside:?}"
+    );
 }
 
 /// What `client` sends to `heard` at `outward` held to arriving through the tunnel of `guard`,
@@ -576,7 +618,7 @@ fn guarded(core: &Core, substitution: &Substitution, resolver: &Resolver) -> Str
 /// # Panics
 ///
 /// Where nothing arrives, or it arrives from elsewhere.
-fn tunnelled((guard, client): (&str, &str), (heard, outward): (&Heard, &str)) {
+pub(super) fn tunnelled((guard, client): (&str, &str), (heard, outward): (&Heard, &str)) {
     assert!(
         waited(ARRIVES_WITHIN, || connects(
             &container(client),

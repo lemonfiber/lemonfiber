@@ -106,7 +106,12 @@
 # network namespace, what it sends to the machine's own address arrives through the tunnel
 # from the guard's address in it, the doctor takes the tunnel away and puts it back, nothing
 # leaves while the guard is held up at its start, where its manifest says where it reads its
-# last rules, and with the peer taken down the client reaches nothing.
+# last rules, and nothing gets out while the client sends with the guard killed, or for four
+# minutes with the peer taken down. The bundle's own is restarted alone, given another address
+# setting and put on another network by a plugin that asks the client, each while the client
+# sends, and nothing arrives but through the tunnel. A connection open before any of these does
+# not go on beside it. Both dial WireGuard: it proves nothing of
+# OpenVPN, of a provider either names, or of a forwarded port.
 #
 # An indexer source standing in is run live as a curator arm is, put in the place of the
 # source the bundle ships once the stack is first seeded, and given the indexer site as its
