@@ -205,3 +205,70 @@ async fn the_installed_plugins_name_each_answer_kept_against_one_with_when_and_w
     );
     assert!(one.at > Instant::EPOCH, "{}", one.at);
 }
+
+/// Mark each of `services` of the speaking plugin as owed `proofs` that did not hold.
+fn owed_by(ctx: &Ctx, services: &[&str], proofs: &[&str]) {
+    let mut register = crate::app::plugins::read_or_empty(ctx);
+    register.changing("komga", |one| {
+        one.owed = proofs.iter().map(|id| (*id).to_owned()).collect();
+        let marks = services.iter().map(|one| crate::test_support::a_mark(one));
+        one.mark(marks.collect());
+    });
+    assert!(crate::app::record::keep(Some(&record_of(ctx)), &register).is_ok());
+}
+
+/// An adapter that could not be stopped is asked as it runs, and what it came to then is what is
+/// said of its proof: it is not asked twice.
+#[tokio::test]
+async fn an_adapter_left_running_is_asked_as_it_runs_and_once() {
+    let ctx = kept_against("reprove-running", r#"["media.serve@1"]"#).await;
+    owed_by(&ctx, &["komga-adapter"], &["komga-adapter-speaks"]);
+
+    let consent = super::super::Consent::default();
+    let done = report(answered(&ctx, proving_again("komga", consent)).await);
+
+    let proof = done.and_then(|one| one.proof);
+    let Some(proof) = proof else {
+        unreachable!("it says what proving came to")
+    };
+    assert_eq!(proof.runs, ["komga-adapter"]);
+    assert!(proof.starts.is_empty() && proof.cleared, "{proof:?}");
+    let came = |proofs: &[crate::plugin::Proving]| {
+        let mut each = proofs.iter();
+        each.find(|one| one.proof == "komga-adapter-speaks")
+            .and_then(|one| one.came_to.clone())
+    };
+    assert!(came(&proof.first.proved).is_some());
+    assert_eq!(came(&proof.proofs), came(&proof.first.proved));
+}
+
+/// Where what runs does not hold and cannot be stopped, what is held back beside it is not started,
+/// and that is said.
+#[tokio::test]
+async fn nothing_is_started_beside_an_adapter_that_cannot_be_stopped() {
+    let mut ctx = kept_against("reprove-unstopped", r#"["media.serve@1"]"#).await;
+    owed_by(
+        &ctx,
+        &["komga", "komga-adapter"],
+        &["answers", "komga-adapter-speaks"],
+    );
+    let runner = Keyed::answering(
+        vec![("stop", Ok(engine_refused("no such container")))],
+        Ok(spoke("")),
+    );
+    ctx.seams.runner = runner.clone();
+    let ctx = ctx.with_http(Fake::always(lemonfiber_fixtures::http::Answer::reply(
+        200,
+        r#"{"speaks":["identity.source@1"],"upstream":"Komga","releases":[]}"#,
+    )));
+
+    let consent = super::super::Consent::default();
+    let done = report(answered(&ctx, proving_again("komga", consent)).await);
+
+    let proof = done.and_then(|one| one.proof);
+    let why = proof.as_ref().and_then(|one| one.unstarted.clone());
+    let why = why.unwrap_or_default();
+    assert!(why.starts_with("komga was not started"), "{proof:?}");
+    assert!(proof.is_some_and(|one| !one.cleared));
+    assert!(!runner.ran("up"));
+}

@@ -5,8 +5,8 @@ use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::Reporting;
 
 use super::{
-    incurred, is_named, left_by, loaded, rehearsed, settled, standing, told, tried, unread, wired,
-    written, Debt, DOWN, SILENT,
+    incurred, is_named, left_by, loaded, rehearsed, settled, standing, startable, told, tried,
+    unread, wired, written, Debt, DOWN, SILENT,
 };
 use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
 use crate::app::Ctx;
@@ -423,4 +423,33 @@ async fn a_pass_and_a_check_that_cannot_be_made_say_why_and_leave_it_owed() {
 
     assert_eq!(after.undone.len(), 2, "{after:?}");
     assert_eq!(after.owed.len(), 1, "{after:?}");
+}
+
+/// What is owed a service that does not run stays owed, and nothing is tried for it.
+#[tokio::test]
+async fn a_start_without_what_is_owed_tries_nothing_and_leaves_it_owed() {
+    let (ctx, _) = running(&["radarr"], &["sonarr"]);
+
+    let after = settled(&ctx).await.unwrap_or_default();
+
+    assert!(after.reconciled.is_empty() && after.unmade.is_empty());
+    assert!(after.credentials.is_empty() && after.undone.is_empty());
+    assert_eq!(owing(&ctx), (services(&["sonarr"]), services(&["sonarr"])));
+}
+
+/// A run that keeps no archives has nowhere to write down what is owed, and a stack that cannot be
+/// read has nothing that starts.
+#[test]
+fn without_archives_or_a_stack_nothing_is_owed() {
+    let (mut ctx, _) = running(&[], &[]);
+    ctx.stack = crate::stack::Source::External(std::path::Path::new("/no/such/stack"));
+    assert!(startable(&ctx).is_empty());
+
+    ctx.archives = None;
+    let debt = Debt {
+        unwired: services(&["sonarr"]),
+        ..Debt::default()
+    };
+    written(&ctx, &debt);
+    assert_eq!(loaded(&ctx).ok(), Some(Debt::default()));
 }

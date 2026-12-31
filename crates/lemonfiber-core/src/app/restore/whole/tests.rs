@@ -511,3 +511,36 @@ fn a_copy_that_cannot_take_the_device_keys_is_refused() {
         Some(CONFIG_NOT_WRITTEN)
     );
 }
+
+/// Whom a restore that was cut off while it switched had to keep out is nobody any more once
+/// everything is back, unless an earlier restore had somebody to keep out still.
+#[tokio::test(start_paused = true)]
+async fn whom_a_restore_put_back_had_to_keep_out_is_owed_only_where_an_earlier_one_stood() {
+    for stood in [false, true] {
+        let machine = Machine::staged();
+        machine.recorded(Stage::Switching, &machine.baseline());
+        let at = machine.paths.household_owed();
+        write(&at, "whom to keep out");
+        let recorded = machine.paths.restoring();
+        let mut record: serde_json::Value = read(&recorded)
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        record["household"] = serde_json::json!({
+            "at": at,
+            "owed": {
+                "plugin": "jellyfin",
+                "services": ["jellyfin"],
+                "staying": { "now": null, "removed": [], "opens": {} },
+                "at": 5,
+                "phase": "owed",
+            },
+            "stood": stood,
+        });
+        write(&recorded, &record.to_string());
+        machine.cut_off_after(1);
+
+        assert!(put_right(&machine.ctx, &acting()).await.is_ok());
+
+        assert_eq!(at.exists(), stood);
+    }
+}

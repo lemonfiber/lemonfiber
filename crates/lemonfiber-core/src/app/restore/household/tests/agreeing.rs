@@ -39,12 +39,19 @@ pub(super) async fn started(machine: &Machine, is_login: bool) {
     };
 }
 
+/// The profile the project a start wrote last holds the media server's adapter under.
+fn profile(machine: &Machine) -> Option<String> {
+    let at = crate::app::project::path(&machine.ctx)?;
+    let text = std::fs::read_to_string(at).ok()?;
+    let project = serde_norway::from_str::<serde_norway::Value>(&text).ok()?;
+    let adapter = project.get("services")?.get(media::ADAPTER)?;
+    adapter.get("profiles")?.get(0)?.as_str().map(str::to_owned)
+}
+
 /// Whether `machine` started its media server where anybody reaches it.
 pub(super) fn is_open(machine: &Machine) -> bool {
-    let starts = machine.starts().into_iter();
-    starts
-        .filter(|argv| !is_alone(argv))
-        .any(|argv| argv.iter().any(|word| word == media::ADAPTER))
+    let is_started = machine.starts().iter().any(|argv| !is_alone(argv));
+    is_started && profile(machine).is_some_and(|one| one != crate::project::WAITING)
 }
 
 /// The restore names everybody who comes back, and no start lets the household in before the

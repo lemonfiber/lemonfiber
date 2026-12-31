@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::super::all_out;
-use super::{kept, standing};
+use super::{kept, reading, standing};
 use crate::app::fixtures::{keeping_apart, FakeArchive};
 use crate::app::staying::alone::Kept;
 use crate::app::staying::Out;
@@ -74,4 +74,13 @@ fn a_name_stands_until_that_person_is_back() {
     );
     let untold = standing(&ctx, Some(&[])).and_then(|one| one.untold);
     assert_eq!(untold.as_deref(), Some("nobody said"));
+}
+
+#[test]
+fn a_run_that_keeps_no_archives_writes_down_no_name() {
+    let ctx = crate::test_support::a_context().build();
+    let at = crate::instant::Instant::from_seconds(5);
+    kept(&ctx, (&Kept::default(), at), (Vec::new(), Vec::new()), None);
+    assert_eq!(standing(&ctx, None), None);
+    assert_eq!(reading(&ctx, None), None);
 }

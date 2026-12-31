@@ -195,18 +195,20 @@ async fn asked(ctx: &Ctx, proved: &Installed, mut proof: Reproof) -> Result<Repr
         proving::Upstream::StaysAsItRuns
     };
     let count = speaking(proved).count();
+    for stated in &mut proof.proofs {
+        stated.came_to = known(first, stated);
+    }
     for (placed, stated) in speaking(proved).zip(proof.proofs.iter_mut()) {
-        stated.came_to = Some(match known(first, stated) {
-            Some(came_to) => came_to,
-            None => proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await,
-        });
+        if stated.came_to.is_none() {
+            let asked = proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await;
+            stated.came_to = Some(asked);
+        }
     }
     let reran = proof.proofs.iter_mut().skip(count);
     for (run, stated) in proved.run_proofs.iter().zip(reran) {
-        stated.came_to = Some(match known(first, stated) {
-            Some(came_to) => came_to,
-            None => rerun(ctx, proved, run).await,
-        });
+        if stated.came_to.is_none() {
+            stated.came_to = Some(rerun(ctx, proved, run).await);
+        }
     }
     let is_settled = proof.unstarted.is_none()
         && first.stopped.is_empty()

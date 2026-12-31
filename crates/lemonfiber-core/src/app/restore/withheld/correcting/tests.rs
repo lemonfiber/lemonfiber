@@ -4,7 +4,7 @@ use crate::admission::Credential;
 use crate::instant::Instant;
 use crate::keys::{Kept, Minter, Purpose, Record, Scope, Secret};
 use crate::notify::backends;
-use crate::plugin::{Installed, Register};
+use crate::plugin::{Grant, Installed, Owner, Register};
 use crate::push;
 use crate::test_support::letting::{
     a_renderer, a_renderer_let_through, letting, RENDERER, RENDERER_ADAPTER,
@@ -287,4 +287,26 @@ fn a_record_that_does_not_read_is_no_empty_one() {
             Err(Unread::Then(_))
         ));
     }
+}
+
+/// A credential of a service taken from a plugin since is named as it is approved, with no service
+/// beside it.
+#[test]
+fn a_credential_taken_from_a_plugin_since_is_named_as_it_is_approved() {
+    let grant = Grant {
+        credential: "SONARR_API_KEY".to_owned(),
+        owner: Owner::Service("sonarr".to_owned()),
+        serves: "library.curate".to_owned(),
+        asks: Some(RENDERER_ADAPTER.to_owned()),
+        at: Some(NOW),
+    };
+    let name = grant.approval(RENDERER);
+    let then = register(vec![Installed {
+        granted: vec![grant],
+        ..a_renderer()
+    }]);
+
+    let compared = told(permissions(Some(&register(vec![a_renderer()])), &then, NOW));
+
+    assert_eq!(names(&compared), [(name.as_str(), Was::Removed)]);
 }

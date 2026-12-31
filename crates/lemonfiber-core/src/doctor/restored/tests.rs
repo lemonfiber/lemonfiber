@@ -85,7 +85,10 @@ async fn a_household_not_kept_out_of_its_restored_accounts_is_a_failure() {
         "phase": "owed",
     });
     for (record, named) in [(stuck.to_string(), true), ("{".to_owned(), false)] {
-        let ctx = machine(None);
+        let env_file = crate::test_support::env_at("doctor-not-kept-out", "a-password");
+        let mut ctx = machine(None);
+        ctx.settings.env_file = Some(env_file.to_path_buf());
+        crate::test_support::media::moved_in(&ctx);
         let at = ctx
             .archives
             .as_ref()

@@ -304,3 +304,6 @@ pub(super) fn said(name: &str, out: &Out) -> KeptOut {
         why,
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -49,3 +49,6 @@ impl From<Unrighted> for Unsettled {
 pub(super) fn is_ruled(stuck: &[Stuck]) -> bool {
     stuck.iter().any(|one| one.is_administrator)
 }
+
+#[cfg(test)]
+mod tests;

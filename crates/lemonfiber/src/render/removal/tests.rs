@@ -167,4 +167,6 @@ fn a_choice_before_a_restore_lets_anybody_in_is_said_beside_a_removal() {
     assert!(said.contains("Bea is kept out"), "{said}");
     let gone = super::going(&Outcome::Removal(asked(0))).text();
     assert!(gone.contains("Removing ana"), "{gone}");
+    let copying = Outcome::Copying(lemonfiber_core::copying::Copying::default());
+    assert_eq!(super::going(&copying).text(), "");
 }

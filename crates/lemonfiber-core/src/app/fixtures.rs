@@ -67,6 +67,8 @@ pub(crate) struct FakeArchive {
     pub(crate) settings: Option<Held>,
     /// The file of keys it holds, where it holds one.
     pub(crate) keys: Option<String>,
+    /// The record of what is installed it holds, where it holds one.
+    pub(crate) installed: Option<String>,
 }
 
 /// The settings an archive holds.
@@ -110,6 +112,13 @@ impl FakeArchive {
             let _ = std::fs::write(place.staged().join(crate::keys::FILE), keys);
             beside.places.push(place);
         }
+        if let (Some(installed), Some(area)) = (&self.installed, ours) {
+            let place = Place::merged(area.target.clone());
+            let _ = std::fs::create_dir_all(place.staged());
+            let at = place.staged().join(crate::config::paths::PLUGINS);
+            let _ = std::fs::write(at, installed);
+            beside.places.push(place);
+        }
         Ok(beside)
     }
 
@@ -137,6 +146,7 @@ impl FakeArchive {
             unplaced: false,
             settings: None,
             keys: None,
+            installed: None,
             carrying: false,
         }
     }

@@ -142,3 +142,18 @@ fn a_code_to_sign_in_by_is_debugged_without_the_code_or_its_handle() {
     assert!(!debugged.contains("a-sign-in-code"));
     assert!(!debugged.contains("a-waiting-handle"));
 }
+
+/// While whoever left may be in the accounts a restore brought back still, nobody signs in on them.
+#[tokio::test]
+async fn nobody_signs_in_on_accounts_a_restore_is_not_done_with() {
+    let vault = std::sync::Arc::new(crate::app::fixtures::FakeArchive::roomy());
+    let ctx = crate::test_support::a_context().build();
+    let ctx = crate::app::fixtures::keeping_apart(ctx, &vault);
+    let at = ctx
+        .archives
+        .as_ref()
+        .map(|kept| kept.paths.household_owed());
+    assert!(at.is_some_and(|at| crate::config::store::write(&at, "{").is_ok()));
+
+    assert!(super::household::opened(&ctx).await.is_none());
+}

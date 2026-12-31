@@ -132,3 +132,10 @@ fn a_choice_that_waits_for_its_offer_is_told_apart_from_one_that_is_made() {
     );
     assert_eq!(ended(true), success());
 }
+
+/// How far a copy is, is read and never a failure.
+#[test]
+fn reading_how_far_a_copy_is_succeeds() {
+    let copying = Outcome::Copying(lemonfiber_core::copying::Copying::default());
+    assert_eq!(shown(settled(&copying)), success());
+}

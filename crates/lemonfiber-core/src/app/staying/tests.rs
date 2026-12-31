@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
 
-use super::{Openings, Out, Staying};
+use super::{last_administering, Changes, Openings, Out, Staying};
 use crate::config::Settings;
 use crate::ports::service::{Member, Untried};
 use crate::test_support::{a_context, env_at, media};
@@ -497,4 +497,46 @@ fn a_role_taken_from_somebody_since_does_not_come_back() {
         among.out.iter().map(|(_, why)| why).collect::<Vec<_>>(),
         [&Out::Demoted]
     );
+}
+
+/// Of two who have to go, the one there is the least reason to keep out stays, and one who
+/// administers the server now stays before any other.
+#[test]
+fn who_stays_as_the_last_goes_by_why_they_would_have_to_go() {
+    let (carl, dora) = (administrator("carl", "Carl"), administrator("dora", "Dora"));
+    let older = [carl.clone(), dora.clone()];
+    let untold = || Out::Untold(Untried::Locked);
+    for (worse, better) in [
+        (Out::Removed, untold()),
+        (untold(), Out::Open),
+        (Out::Open, Out::Reset),
+        (Out::Reset, Out::Gone),
+        (Out::Gone, Out::Off),
+        (Out::Gone, Out::Shut),
+        (Out::Off, Out::Demoted),
+    ] {
+        let out = [(&carl, worse), (&dora, better)];
+        let stays = last_administering(&older, &out, |_| false);
+        assert_eq!(stays.map(|one| one.id.as_str()), Some("dora"), "{out:?}");
+        let stays = last_administering(&older, &out, |one| one.id == "carl");
+        assert_eq!(stays.map(|one| one.id.as_str()), Some("carl"), "{out:?}");
+    }
+}
+
+/// Another copy of the data takes over who was in the household and adds whoever was taken out
+/// since, each once; whose password was changed since that copy nobody was asked.
+#[test]
+fn another_copy_adds_who_was_taken_out_since() {
+    let staying = Staying {
+        now: Some(vec![somebody("in", false)]),
+        removed: vec!["bea".to_owned()],
+        changed: None,
+        ..Staying::default()
+    };
+    let since = staying
+        .clone()
+        .since(vec!["bea".to_owned(), "cas".to_owned()]);
+    assert_eq!(since.now, staying.now);
+    assert_eq!(since.removed, ["bea", "cas"]);
+    assert_eq!(since.changed, Some(Changes::Untold));
 }

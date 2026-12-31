@@ -30,7 +30,7 @@ fn machine(name: &str, now: &[Member], then: &[Member]) -> Machine {
 
 /// A machine whose household, Dirk and lemonfiber's own account with it, is known on both sides, its
 /// plugin offering no try.
-fn known(name: &str) -> Machine {
+pub(super) fn known(name: &str) -> Machine {
     let mut house = Household::new();
     let mut own = media::member("own", crate::config::MEDIA_SERVER_ADMIN_USER, true);
     own.access.administrator = true;

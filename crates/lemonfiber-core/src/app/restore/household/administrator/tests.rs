@@ -256,3 +256,21 @@ async fn a_server_that_does_not_answer_is_said_to_be_silent() {
     let why = stays_stopped(&ctx).await;
     assert!(why.contains("did not answer"), "{why}");
 }
+
+/// A server that takes neither password and then says nothing of opening without one stays stopped,
+/// and so does one nothing here can ask.
+#[tokio::test(start_paused = true)]
+async fn a_server_that_goes_silent_or_cannot_be_asked_stays_stopped() {
+    let (ctx, _) = machine("admin-quiet", &[], media::taken());
+    let quiet = Fake::by_path_in_turn(vec![(
+        media::identity("whoever"),
+        vec![signs_in(false), signs_in(false), media::unavailable()],
+    )]);
+    let why = stays_stopped(&ctx.clone().with_http(quiet)).await;
+    assert!(why.contains("did not"), "{why}");
+
+    let mut unasked = ctx;
+    unasked.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::absent());
+    let why = stays_stopped(&unasked).await;
+    assert!(why.contains("did not answer"), "{why}");
+}
