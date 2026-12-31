@@ -442,12 +442,12 @@ async fn a_program_that_ends_as_this_process_is_told_to_leaves_nothing_running()
     let written = said(&mut started).await;
     let left = numbered(&written);
     assert_eq!(left.len(), 1, "{written}");
+    tokio::time::sleep(Duration::from_millis(1500)).await;
     let mark = started.leader.mark.clone();
     let told_apart = left
         .iter()
         .filter_map(|one| process(one.pid, &mark))
         .all(|one| one.marked == Marked::Carries);
-    tokio::time::sleep(Duration::from_millis(1500)).await;
 
     started.stop_where(true);
 

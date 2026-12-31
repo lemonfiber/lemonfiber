@@ -49,14 +49,15 @@ async fn the_stack_is_given_back_once_the_claim_and_every_share_of_it_are_let_go
     }
 }
 
-#[tokio::test]
-async fn an_erasing_that_is_ended_keeps_the_stack_until_what_it_removes_is_gone() {
+/// The removal of `tree` ended in the middle holds the stack until it is over, whether or not
+/// the claim lies in that tree.
+async fn erasing_ended(tree: &'static str) {
     let (ctx, files) = holding();
     let eraser = Arc::new(HeldUp::default());
     let ctx = ctx.with_eraser(Arc::clone(&eraser) as Arc<_>);
     let job = tokio::spawn(async move {
         if let Ok(claim) = claimed(&ctx, "uninstall").await {
-            let trees = vec![PathBuf::from("/data"), PathBuf::from("/more")];
+            let trees = vec![PathBuf::from(tree)];
             let _ = erased(&ctx, &claim, trees, None).await;
         }
     });
@@ -65,11 +66,20 @@ async fn an_erasing_that_is_ended_keeps_the_stack_until_what_it_removes_is_gone(
     job.abort();
     assert!(job.await.is_err_and(|why| why.is_cancelled()));
     meanwhile().await;
-    assert!(files.at(Path::new(LOCK)).is_some(), "it still removes");
+    assert!(
+        files.at(Path::new(LOCK)).is_some(),
+        "it still removes {tree}"
+    );
 
     eraser.go_on.notify_one();
     meanwhile().await;
-    assert!(files.at(Path::new(LOCK)).is_none());
+    assert!(files.at(Path::new(LOCK)).is_none(), "{tree}");
+}
+
+#[tokio::test]
+async fn an_erasing_that_is_ended_keeps_the_stack_until_what_it_removes_is_gone() {
+    erasing_ended("/data").await;
+    erasing_ended("/config").await;
 }
 
 #[tokio::test]

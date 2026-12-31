@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{claimed, dispatch, released, Command, Ctx};
+use lemonfiber_core::app::{claimed, dispatch, released, Claim, Command, Ctx};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::codes::life::UNCLAIMABLE;
 use lemonfiber_core::ports::filesystem::FileSystem;
@@ -782,4 +782,15 @@ async fn a_claim_that_names_nobody_is_taken_once_it_has_stood_for_minutes() {
         let said = heard.said().join(" / ");
         assert_eq!(said.contains("names no run"), freed, "{said}");
     }
+}
+
+#[tokio::test]
+async fn a_claim_let_go_of_where_nothing_runs_is_given_back_as_the_process_ends() {
+    let files = Arc::new(Remembering::default());
+    let claim = claimed(&ctx(&files), "up").await;
+    let elsewhere = std::thread::spawn(move || drop(claim));
+    assert!(elsewhere.join().is_ok());
+    assert!(files.at(&lockfile()).is_some());
+    Claim::all_given_back().await;
+    assert_eq!(files.at(&lockfile()), None);
 }

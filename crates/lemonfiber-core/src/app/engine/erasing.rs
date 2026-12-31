@@ -54,6 +54,9 @@ async fn went(
     Ok(())
 }
 
+/// What is said of a removal that did not come to its end.
+const BROKEN_OFF: &str = "the removal was broken off";
+
 /// Remove `path`, or everything beneath it but `leaving` where that names something, on a task
 /// that goes on to its end with a share of `claim`.
 async fn removed(
@@ -73,7 +76,6 @@ async fn removed(
         drop(share);
         removed
     });
-    removing
-        .await
-        .unwrap_or_else(|why| Err(Fault::new(why.to_string())))
+    let broken_off = Err(Fault::new(BROKEN_OFF));
+    removing.await.unwrap_or(broken_off)
 }
