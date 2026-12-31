@@ -73,6 +73,18 @@ pub(super) fn forgotten(ctx: &Ctx) -> Result<(), Box<Problem>> {
     }
 }
 
+/// That who holds each part can be forgotten, before anything is stopped for it.
+///
+/// # Errors
+///
+/// Where what records it could not be written.
+fn forgettable(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    match crate::seed::run::owning::unrestoring(ctx, None) {
+        Ok(Some(held)) => held.tried().map_err(|why| Box::new(why.problem())),
+        _ => Ok(()),
+    }
+}
+
 /// Carry out the removal this manifest describes.
 ///
 /// A tier that destroys configuration takes a backup first, and takes it here rather
@@ -113,6 +125,9 @@ async fn removed(
     tier: Tier,
     manifest: &Manifest,
 ) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
+    if tier == Tier::Configuration {
+        forgettable(ctx)?;
+    }
     let mut went = Went::default();
     let alone = backups(ctx).is_some_and(|left| left.alone);
     let rested = match tier {

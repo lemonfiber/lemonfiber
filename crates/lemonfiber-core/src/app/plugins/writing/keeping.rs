@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::plugin::Installed;
+use crate::settings::before::{Begun, Stood};
 
 use super::super::super::Ctx;
 use super::super::following::diagnosed;
@@ -31,15 +32,15 @@ pub(super) fn held_before(
     beside(ctx, (plugin, stamp, journal), &copy, &held)
 }
 
-/// Keep `would`'s record beside the secrets files until the register holds it, so putting
-/// back an install that got no further can take its containers off.
+/// Keep `would`'s record beside the secrets files until the register holds it, with what `stood`
+/// in its place, so putting back an install that got no further can take its containers off.
 ///
 /// # Errors
 ///
 /// Where there is nowhere to keep it, or it could not be written.
 pub(in crate::app::plugins) fn begun(
     ctx: &Ctx,
-    would: &Installed,
+    (would, stood): (&Installed, Option<Vec<Stood>>),
     stamp: Instant,
 ) -> Result<(), Box<Problem>> {
     let held = crate::app::targets::layout(ctx)
@@ -47,7 +48,11 @@ pub(in crate::app::plugins) fn begun(
         .ok_or(crate::config::store::Failure::Nowhere);
     let (paths, at) = held.as_ref().map_err(diagnosed)?;
     crate::settings::before::set_aside(ctx, &would.plugin).map_err(unkept(at))?;
-    let record = serde_json::to_vec(would)
+    let begun = Begun {
+        installed: would.clone(),
+        stood,
+    };
+    let record = serde_json::to_vec(&begun)
         .map_err(std::io::Error::from)
         .map_err(unkept(at))?;
     beside(ctx, (&would.plugin, stamp, &paths.journal()), at, &record)

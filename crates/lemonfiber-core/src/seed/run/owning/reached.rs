@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 
 use lemonfiber_manifest::Service;
 
-use super::opening::{every, first_come, household};
+use super::opening::{every, first_come, household, unspoken};
 use super::Ctx;
+use crate::baseline::Baseline;
 use crate::plugin::{Installed, Reached};
 use crate::ports::docker::{Container, Lifecycle, Published};
 use crate::wiring::Fillers;
@@ -33,7 +34,9 @@ impl Seen {
             addressed: fillers,
         } = every(ctx)?;
         let reached = household(&services, &installed);
-        if !first_come(&fillers).any(|(part, _)| reached.contains(part.id.as_str())) {
+        let spoken = first_come(&fillers).any(|(part, _)| reached.contains(part.id.as_str()));
+        let stack = (services.as_slice(), installed.as_slice());
+        if !spoken && unspoken(&fillers, stack, &Baseline::new()).is_empty() {
             return None;
         }
         let listed = ctx.seams.engine.list(&ctx.settings.project).await;
@@ -67,8 +70,8 @@ impl Seen {
     }
 
     /// Each of `closed` the household can reach all the same, or may: at a port of its own, at
-    /// one the proxy publishes in its place, or by a name the proxy still serves or does not say
-    /// whether it serves.
+    /// one the proxy publishes in its place, or by a name the proxy still serves, or, for one that
+    /// runs, does not say whether it serves.
     pub(super) async fn still_reached(
         &self,
         ctx: &Ctx,
@@ -84,7 +87,10 @@ impl Seen {
             .filter(|id| {
                 self.open_at(id).next().is_some()
                     || self.doorway(id).is_some_and(|door| self.opens(door))
-                    || routed.as_ref().unwrap_or(&named).contains(*id)
+                    || match &routed {
+                        Some(routed) => routed.contains(*id),
+                        None => named.contains(*id) && (self.unlisted || self.runs(id)),
+                    }
             })
             .cloned()
             .collect()
@@ -109,14 +115,18 @@ impl Seen {
     }
 
     /// The service publishing the port the household reaches the part `id` at, and that port;
-    /// nothing where it is reached by its name alone, or is one of the stack's own, which speaks
-    /// no contract that claims one.
+    /// nothing where it is reached by its name alone; for one of the stack's own, the one the proxy
+    /// publishes in its place.
     fn doorway<'a>(&'a self, id: &'a str) -> Option<(&'a str, u16)> {
         let placed = self
             .installed
             .iter()
             .flat_map(|plugin| &plugin.services)
-            .find(|placed| placed.service == id)?;
+            .find(|placed| placed.service == id);
+        let Some(placed) = placed else {
+            let own = self.services.iter().find(|service| service.id == id)?;
+            return self.proxy().zip(crate::plugin::stack_lan(own));
+        };
         let Some(Reached::Household { port, .. }) = &placed.reached else {
             return None;
         };

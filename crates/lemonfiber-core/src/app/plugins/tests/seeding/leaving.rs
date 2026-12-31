@@ -367,7 +367,11 @@ async fn interrupted(name: &str, runner: Arc<dyn crate::ports::Runner>) -> (Ctx,
     let register = crate::app::plugins::read(&ctx).unwrap_or_default();
     let record = register
         .holds("komga")
-        .and_then(|one| serde_json::to_vec(one).ok())
+        .map(|one| crate::settings::before::Begun {
+            installed: one.clone(),
+            stood: None,
+        })
+        .and_then(|one| serde_json::to_vec(&one).ok())
         .unwrap_or_default();
     let at = crate::settings::before::record_of(&ctx, "komga").unwrap_or_default();
     assert!(std::fs::write(&at, record).is_ok());
@@ -401,6 +405,45 @@ async fn an_interrupted_install_undone_takes_its_containers_off_from_the_record_
     assert!(runner.ran("rm"), "its containers were left running");
     assert!(!read(&secrets_file(&ctx)).contains(CROSSED));
     assert_eq!(kept(&ctx), Vec::<String>::new());
+}
+
+/// **An install that was cut off and is undone leaves no directory it made**, so the stack's own
+/// service of that id is not read as having run; one that was there before stays with what it
+/// holds.
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_install_undone_takes_away_only_the_directories_it_made() {
+    for ours in [true, false] {
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let name = format!("granted-interrupted-made-{ours}");
+        let (mut ctx, stamp) = interrupted(&name, runner).await;
+        ctx.seams.engine = Arc::new(crate::test_support::Reporting::of(Vec::new()));
+        let stack = super::super::stack_of(&ctx);
+        let at = crate::plugin::configuration(&stack, "komga");
+        assert!(std::fs::create_dir_all(&at).is_ok());
+        assert!(std::fs::write(at.join("database"), "accounts").is_ok());
+        let journal_at = crate::app::targets::layout(&ctx).map(|paths| paths.journal());
+        let kept = journal_at.as_deref().map(read).unwrap_or_default();
+        assert!(
+            kept.contains(&at.display().to_string()),
+            "the install made it"
+        );
+        if !ours {
+            let path = journal_at.unwrap_or_default();
+            let without = kept.replace(&at.display().to_string(), "/made/elsewhere");
+            assert!(std::fs::write(path, without).is_ok());
+        }
+
+        let mut rehearsing = ctx.clone();
+        rehearsing.dry_run = true;
+        let would = format!("{:?}", undo(&rehearsing, stamp).await);
+        assert!(would.contains("its install was cut off"), "{would}");
+        assert!(at.join("database").exists());
+
+        let undone = undo(&ctx, stamp).await;
+
+        assert!(undone.is_ok(), "{undone:?}");
+        assert_eq!(at.join("database").exists(), !ours, "{undone:?}");
+    }
 }
 
 #[tokio::test(start_paused = true)]

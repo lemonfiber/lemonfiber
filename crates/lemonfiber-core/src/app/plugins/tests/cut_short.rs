@@ -13,6 +13,7 @@ use crate::error::codes::life::{OFFLINE_INSTALL_UNANSWERED, OFFLINE_INSTALL_UNHE
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::machine::{Power, Started, Supply};
+use crate::settings::before::Begun;
 use crate::stack::compose::Action;
 use crate::test_support::Reporting;
 
@@ -21,7 +22,7 @@ use crate::test_support::Reporting;
 const PARTS: [&str; 2] = ["audiobookshelf", "seerr"];
 
 /// What installing `part` from this build records.
-fn carried(part: &str) -> Installed {
+pub(super) fn carried(part: &str) -> Installed {
     crate::test_support::adapted::installed_parts()
         .into_iter()
         .find(|one| one.plugin == part)
@@ -46,14 +47,18 @@ fn cut_short(name: &str, part: &str, serving: &Arc<Serving>) -> Ctx {
     ));
     let at = crate::settings::before::record_of(&ctx, part).unwrap_or_default();
     assert!(std::fs::create_dir_all(at.parent().unwrap_or(&at)).is_ok());
-    let record = serde_json::to_vec(&would).unwrap_or_default();
+    let begun = Begun {
+        installed: would,
+        stood: None,
+    };
+    let record = serde_json::to_vec(&begun).unwrap_or_default();
     assert!(std::fs::write(&at, record).is_ok());
     ctx
 }
 
 /// The entry of `part` in the project written as `text`: the profiles it is written under, and
 /// each port it publishes.
-fn written(text: &str, part: &str) -> (Vec<String>, Vec<String>) {
+pub(super) fn written(text: &str, part: &str) -> (Vec<String>, Vec<String>) {
     let project: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
     let entry = project
         .get("services")
@@ -83,7 +88,7 @@ fn held_back(text: &str, part: &str) -> bool {
 }
 
 /// Whether anything that ran on `serving` would start `part`.
-fn started(serving: &Serving, part: &str) -> bool {
+pub(super) fn started(serving: &Serving, part: &str) -> bool {
     serving.ran().iter().any(|argv| {
         argv.iter().any(|word| word == "up" || word == "start")
             && argv.iter().any(|word| word == part)
@@ -91,7 +96,7 @@ fn started(serving: &Serving, part: &str) -> bool {
 }
 
 /// Whether the container of `part` was stopped on `serving`.
-fn stopped(serving: &Serving, part: &str) -> bool {
+pub(super) fn stopped(serving: &Serving, part: &str) -> bool {
     let id = format!("id-{part}");
     serving
         .ran()
@@ -99,8 +104,8 @@ fn stopped(serving: &Serving, part: &str) -> bool {
         .any(|argv| argv.iter().any(|word| word == "stop") && argv.iter().any(|word| *word == id))
 }
 
-/// `part` cut off at `ctx`, whose machine comes back from a restart with nobody there.
-async fn at_login(ctx: &Ctx, part: &str) {
+/// The machine of `ctx` coming back from a restart with nobody there.
+pub(super) async fn returned(ctx: &Ctx) {
     let machine = Arc::new(lemonfiber_fixtures::machine::Booted {
         at: Some(1_000),
         power: Some(Power::Mains),
@@ -113,7 +118,12 @@ async fn at_login(ctx: &Ctx, part: &str) {
         .with_started(Arc::clone(&machine) as Arc<dyn Started>)
         .with_power(machine as Arc<dyn Supply>);
     let _ = crate::app::dispatch(Command::AtBoot, &ctx).await;
-    let project = stack_of(&ctx).join(crate::project::FILE);
+}
+
+/// `part` cut off at `ctx`, whose machine comes back from a restart with nobody there.
+async fn at_login(ctx: &Ctx, part: &str) {
+    returned(ctx).await;
+    let project = stack_of(ctx).join(crate::project::FILE);
     let text = std::fs::read_to_string(project).unwrap_or_default();
     assert!(held_back(&text, part), "{part}: {:?}", written(&text, part));
 }
@@ -252,12 +262,28 @@ fn a_record_that_cannot_be_moved_is_said() {
     assert!(kept.is_err());
     assert!(set_aside(&ctx, "seerr").is_ok());
     assert!(allow(0o500));
-    let again = kept_again(&ctx);
+    let again = kept_again(&ctx, &|_| false);
     assert!(allow(0o700));
 
     let left = crate::app::plugins::reversing::unkept(&carried("seerr"), again);
     assert!(left.is_some_and(|one| one.target == "seerr"));
     assert!(!at.exists());
-    assert!(kept_again(&ctx).is_ok());
+    assert!(kept_again(&ctx, &|_| false).is_ok());
+    assert!(at.exists());
+}
+
+/// A record set aside is not kept again while an install of its plugin that has begun is about to
+/// keep its own.
+#[test]
+fn a_record_set_aside_stays_so_while_an_install_of_its_plugin_runs() {
+    use crate::settings::before::{kept_again, record_of, set_aside};
+    let ctx = cut_short("cut-short-aside", "seerr", &watching());
+    let at = record_of(&ctx, "seerr").unwrap_or_default();
+    assert!(set_aside(&ctx, "seerr").is_ok());
+
+    assert!(kept_again(&ctx, &|plugin| plugin == "seerr").is_ok());
+    assert!(!at.exists());
+
+    assert!(kept_again(&ctx, &|_| false).is_ok());
     assert!(at.exists());
 }

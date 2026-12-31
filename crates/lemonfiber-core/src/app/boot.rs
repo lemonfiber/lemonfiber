@@ -282,6 +282,7 @@ async fn tried(
     between: Duration,
 ) -> Result<LifecycleReport, Box<Problem>> {
     let ctx = &ctx.clone().by_itself();
+    super::plugins::beginning::begun(ctx).await?;
     let waiting = super::engine::without_waiting(ctx, forms).await?;
     if let Some((started, offline)) = &waiting {
         if started.is_empty() {

@@ -67,11 +67,23 @@ pub struct Record {
 /// What lemonfiber last wrote into every service: per service, per field, the
 /// value and when. Ordered maps, so the file it serialises to is stable from one
 /// run to the next rather than reshuffled on every write.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Baseline {
     /// service → field → the value lemonfiber last wrote there.
     services: BTreeMap<String, BTreeMap<String, Record>>,
+    /// Each field recorded or forgotten since it was read, by its service, with what it records
+    /// now; nothing for one forgotten.
+    #[serde(skip)]
+    changed: BTreeMap<(String, String), Option<Record>>,
 }
+
+impl PartialEq for Baseline {
+    fn eq(&self, other: &Self) -> bool {
+        self.services == other.services
+    }
+}
+
+impl Eq for Baseline {}
 
 impl Baseline {
     /// An empty baseline — nothing written yet.
@@ -109,14 +121,32 @@ impl Baseline {
             Some(existing) if existing.value == value => existing.at,
             _ => at,
         };
-        fields.insert(
-            field.to_owned(),
-            Record {
-                value: value.to_owned(),
-                at,
-                origin,
-            },
-        );
+        let record = Record {
+            value: value.to_owned(),
+            at,
+            origin,
+        };
+        if fields.get(field) != Some(&record) {
+            let changed = (service.to_owned(), field.to_owned());
+            self.changed.insert(changed, Some(record.clone()));
+        }
+        fields.insert(field.to_owned(), record);
+    }
+
+    /// `now`, what is kept since this was read, with each field recorded or forgotten here since
+    /// recorded or forgotten in it.
+    #[must_use]
+    pub(crate) fn over(&self, mut now: Self) -> Self {
+        for ((service, field), record) in &self.changed {
+            match record {
+                Some(record) => {
+                    let fields = now.services.entry(service.clone()).or_default();
+                    fields.insert(field.clone(), record.clone());
+                }
+                None => now.forget(service, field),
+            }
+        }
+        now
     }
 
     /// The value lemonfiber last recorded for a field, or `None` where it recorded
@@ -163,8 +193,10 @@ impl Baseline {
 
     /// Drop the record of one field, where the thing it recorded is done with.
     pub fn forget(&mut self, service: &str, field: &str) {
-        if let Some(fields) = self.services.get_mut(service) {
-            fields.remove(field);
+        let fields = self.services.get_mut(service);
+        if fields.and_then(|fields| fields.remove(field)).is_some() {
+            let changed = (service.to_owned(), field.to_owned());
+            self.changed.insert(changed, None);
         }
     }
 

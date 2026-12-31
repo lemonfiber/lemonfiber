@@ -25,6 +25,10 @@ const INSTALLING: &str = "installing";
 /// another install of that plugin keeps its own.
 const EARLIER: &str = "cut-off";
 
+/// What the note of a move that was undone is named for, after its plugin's id, until an act
+/// says it.
+const UNDONE: &str = "undone";
+
 /// What a secrets file held before an install wrote it.
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Before {
@@ -32,6 +36,27 @@ struct Before {
     wrote: BTreeSet<String>,
     /// What it held.
     held: String,
+}
+
+/// What an install keeps of itself until the register holds it.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Begun {
+    /// What the register is to hold.
+    pub(crate) installed: Installed,
+    /// Each container that stood where one of its services was to stand, before it began;
+    /// nothing where the engine did not say.
+    pub(crate) stood: Option<Vec<Stood>>,
+}
+
+/// One container that stood under the id of a service before an install of it began.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Stood {
+    /// The engine's id of it.
+    pub(crate) id: String,
+    /// The service it stood for.
+    pub(crate) service: String,
+    /// Whether it ran.
+    pub(crate) ran: bool,
 }
 
 /// Where what the secrets file at `file` held is kept.
@@ -70,12 +95,21 @@ pub(crate) fn installing(ctx: &Ctx) -> std::io::Result<Vec<String>> {
     Ok(kept)
 }
 
-/// The record kept of `plugin`, being installed: nothing where none is kept.
+/// What the register is to hold of `plugin`, being installed, as [`begun`] reads it.
 ///
 /// # Errors
 ///
 /// Why one that is there could not be read.
 pub(crate) fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, String> {
+    begun(ctx, plugin).map(|begun| begun.map(|one| one.installed))
+}
+
+/// The record kept of `plugin`, being installed: nothing where none is kept.
+///
+/// # Errors
+///
+/// Why one that is there could not be read.
+pub(crate) fn begun(ctx: &Ctx, plugin: &str) -> Result<Option<Begun>, String> {
     record_of(ctx, plugin)
         .filter(|at| at.exists())
         .map(|at| read(&at).map_err(|why| format!("{} could not be read: {why}", at.display())))
@@ -219,12 +253,12 @@ pub(crate) fn set_aside(ctx: &Ctx, plugin: &str) -> std::io::Result<()> {
 }
 
 /// Keep again each record [`set_aside`], where the install it was set aside for keeps none any
-/// more: what the one before it left is still here.
+/// more, and none that is `begun` now: what the one before it left is still here.
 ///
 /// # Errors
 ///
 /// Why what is kept could not be listed, or one could not be kept again.
-pub(crate) fn kept_again(ctx: &Ctx) -> std::io::Result<()> {
+pub(crate) fn kept_again(ctx: &Ctx, begun: &dyn Fn(&str) -> bool) -> std::io::Result<()> {
     let files = super::resolved::files_of(ctx).filter(|files| files.exists());
     let Some(files) = files else {
         return Ok(());
@@ -232,11 +266,43 @@ pub(crate) fn kept_again(ctx: &Ctx) -> std::io::Result<()> {
     for name in lemonfiber_platform::fs::plain_files(&files, |_| false)? {
         let at = files.join(name);
         let record = at.with_extension(INSTALLING);
-        if named(&at, EARLIER) && !record.exists() {
+        let plugin = at.file_stem().and_then(std::ffi::OsStr::to_str);
+        if named(&at, EARLIER) && !record.exists() && !plugin.is_some_and(begun) {
             renamed(ctx, (&at, &record))?;
         }
     }
     Ok(())
+}
+
+/// Keep `note` of a move of `plugin` that was undone, until [`untold`] takes it.
+///
+/// # Errors
+///
+/// Why it could not be written.
+pub(crate) fn noted(ctx: &Ctx, plugin: &str, note: &impl serde::Serialize) -> std::io::Result<()> {
+    let at = record_of(ctx, plugin).unwrap_or_default();
+    let at = at.with_extension(UNDONE);
+    let within = crate::within::directory_of(&at);
+    let text = serde_json::to_vec(note)?;
+    let confined = &ctx.seams.confined;
+    let written = confined.replaced(&at, within, &text, Readable::Private);
+    written.map_err(faulted)
+}
+
+/// Each note kept, taken away as it is read.
+pub(crate) fn untold<T: serde::de::DeserializeOwned>(ctx: &Ctx) -> Vec<T> {
+    let files = super::resolved::files_of(ctx).unwrap_or_default();
+    let names = lemonfiber_platform::fs::plain_files(&files, |_| false).unwrap_or_default();
+    let mut kept: Vec<PathBuf> = names.into_iter().map(|name| files.join(name)).collect();
+    kept.retain(|at| named(at, UNDONE));
+    kept.sort();
+    kept.into_iter()
+        .filter_map(|at| {
+            let note = read(&at).ok();
+            let _ = ctx.seams.confined.removed(&at, &files);
+            note
+        })
+        .collect()
 }
 
 /// The file kept at `at` moved to `to`, both beside the secrets files, through no link and over
@@ -269,7 +335,6 @@ pub(crate) fn discarded(ctx: &Ctx, installed: &Installed) {
 /// Take away each file kept here that no change on the record names: what an install kept
 /// whose run is on the record no longer.
 pub(crate) fn swept(ctx: &Ctx) {
-    let _ = kept_again(ctx);
     let journal = crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok());
     let (Some(journal), Some(files)) = (journal, super::resolved::files_of(ctx)) else {

@@ -36,7 +36,7 @@ mod absent;
 pub(crate) mod beginning;
 mod bringing_back;
 mod reversing;
-pub(crate) use reversing::{left_behind, still_running};
+pub(crate) use reversing::{left_behind, still_running, without_its_directories};
 use reversing::{uninstalled, unupdated};
 pub(crate) mod cut_off;
 mod demanding;

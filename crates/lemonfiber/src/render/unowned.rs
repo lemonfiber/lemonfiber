@@ -10,7 +10,12 @@ use super::Lines;
 /// each.
 pub(super) fn unowned(unowned: &[Unowned]) -> Lines {
     let mut lines = Lines::default();
-    let closed = |one: &&Unowned| matches!(one.standing, Ownerless::Closed | Ownerless::Elsewhere);
+    let closed = |one: &&Unowned| {
+        matches!(
+            one.standing,
+            Ownerless::Closed | Ownerless::Unrecorded | Ownerless::Elsewhere
+        )
+    };
     for (heading, said) in [
         (
             "Not open to the household yet:",

@@ -32,6 +32,8 @@ pub(super) struct Reading {
     /// The plugin left without its secrets, as the register holds it or as the install that
     /// did not get so far kept it.
     pub(super) going: Option<Installed>,
+    /// Whether the register does not hold it, its install having been cut off.
+    cut_off: bool,
     /// What could not be read where that stops nothing, its plugin's containers being off.
     unread: Option<String>,
 }
@@ -56,6 +58,9 @@ pub(super) async fn read(
     (leaving, containers): (Option<&str>, Containers),
 ) -> Result<Reading, Unread> {
     let stopping = crate::app::recover::read_by(ctx, run, leaving).await;
+    let cut_off = leaving.is_some_and(|plugin| {
+        crate::app::plugins::read(ctx).is_ok_and(|register| register.holds(plugin).is_none())
+    });
     let going = match leaving {
         Some(plugin) if containers != Containers::Removed => recorded(ctx, plugin),
         _ => Ok(None),
@@ -72,6 +77,7 @@ pub(super) async fn read(
                 why,
                 remedy: Remedy::new("Restore that file from a backup, then put it back again"),
             })?,
+            cut_off,
             unread: None,
         });
     }
@@ -79,6 +85,7 @@ pub(super) async fn read(
     Ok(Reading {
         stopping: stopping.unwrap_or_default(),
         going: going.unwrap_or_default(),
+        cut_off,
         unread,
     })
 }
@@ -114,6 +121,32 @@ pub(super) fn noted(going: &Installed) -> Noted {
             going.plugin
         ),
     }
+}
+
+/// What a rehearsal says of the directories [`emptied`] takes away; nothing where it takes none.
+pub(super) fn emptying(reading: &Reading) -> Option<Noted> {
+    let going = reading.going.as_ref().filter(|_| reading.cut_off)?;
+    Some(Noted {
+        target: going.plugin.clone(),
+        because: "its install was cut off, so each directory that install made for its services \
+                  goes with what they wrote into it"
+            .to_owned(),
+    })
+}
+
+/// `back`, which put the run at `at` back, with each directory that run made for the services of
+/// the plugin `reading` found, whose install was cut off, taken away with what they wrote into
+/// it, but one a container still uses.
+pub(super) async fn emptied(
+    ctx: &Ctx,
+    reading: &Reading,
+    (at, stack): (crate::instant::Instant, &Path),
+    mut back: Reversal,
+) -> Reversal {
+    if let Some(going) = reading.going.as_ref().filter(|_| reading.cut_off) {
+        crate::app::plugins::without_its_directories(ctx, going, (stack, at), &mut back).await;
+    }
+    back
 }
 
 /// Take the containers of the plugin `reading` found off for putting back `at`, saying so

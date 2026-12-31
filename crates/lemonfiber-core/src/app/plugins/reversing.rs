@@ -33,15 +33,14 @@ pub(super) async fn uninstalled(
 
 /// Take an update's new version `would` off as [`reversing`] does, putting back first what
 /// the baseline recorded of who holds its services and those of the version it replaced,
-/// `was`: lemonfiber holds again, under `was`'s install, each of `claimed` it held under it
-/// before the update, and holds none of the others.
+/// `was`, as it was `held` under `was`'s install before the update.
 pub(super) async fn unupdated(
     ctx: &Ctx,
-    (would, was, claimed): (&Installed, &Installed, &[String]),
+    (would, was, held): (&Installed, &Installed, &crate::seed::run::owning::Under),
     stack: &Path,
     stamp: Instant,
 ) -> Reversal {
-    crate::seed::run::owning::carried_back(ctx, (would, was), claimed);
+    crate::seed::run::owning::carried_back(ctx, (would, was), held);
     reversing(ctx, would, stack, stamp).await
 }
 
@@ -75,21 +74,44 @@ pub(super) async fn reversing(
     stamp: Instant,
 ) -> Reversal {
     let off = super::proving::removed(ctx, would, stack).await;
+    let mut back = files_back(ctx, would, stack, stamp).await;
+    if !off {
+        back.left.push(still_running(&would.plugin));
+    }
+    back.left
+        .extend(super::bringing_back::brought_back(ctx, would).await);
+    back
+}
+
+/// Put back every file the install of `would` stamped `stamp` wrote, and take away the
+/// directories it made for its services; no container of theirs is taken off.
+pub(super) async fn files_back(
+    ctx: &Ctx,
+    would: &Installed,
+    stack: &Path,
+    stamp: Instant,
+) -> Reversal {
     super::super::project::picturing::cleared(ctx, would);
     let mut back = super::super::putting_back::unwound(ctx, stamp)
         .await
         .unwrap_or_else(|refused| unreversed(would, *refused));
-    if !off {
-        back.left.push(still_running(&would.plugin));
-    }
     emptied::emptied(ctx, would, stack, stamp)
         .await
         .into(&mut back);
-    let kept = crate::settings::before::kept_again(ctx);
+    let kept = crate::settings::before::kept_again(ctx, &|_| false);
     back.left.extend(unkept(would, kept));
-    back.left
-        .extend(super::bringing_back::brought_back(ctx, would).await);
     back
+}
+
+/// Take away each directory the install of `would` stamped `stamp` made for its services beneath
+/// `stack`, with what they wrote into it, and say so in `back`.
+pub(crate) async fn without_its_directories(
+    ctx: &Ctx,
+    would: &Installed,
+    (stack, stamp): (&Path, Instant),
+    back: &mut Reversal,
+) {
+    emptied::emptied(ctx, would, stack, stamp).await.into(back);
 }
 
 /// What is left standing where the record an earlier install of `would` kept, which was cut off,

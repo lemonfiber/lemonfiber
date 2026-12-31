@@ -157,13 +157,12 @@ impl Ran {
 
     /// What this machine says has run: nothing the engine holds where it cannot be asked.
     pub(crate) async fn here(ctx: &Ctx) -> Self {
-        let containers = ctx
-            .seams
-            .engine
-            .list(&ctx.settings.project)
-            .await
-            .map(|held| held.into_iter().map(|one| one.service).collect())
-            .unwrap_or_default();
+        let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+        let containers = listed
+            .unwrap_or_default()
+            .into_iter()
+            .map(|one| one.service)
+            .collect();
         Self {
             unfinished: super::cut_off::unfinished(ctx),
             ..Self::of(crate::app::project::directory(ctx), containers)

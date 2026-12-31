@@ -138,6 +138,16 @@ impl Reporting {
         }
     }
 
+    /// An engine reporting `containers`.
+    #[must_use]
+    pub fn of(containers: Vec<Container>) -> Self {
+        Self {
+            containers,
+            reachable: true,
+            ..Self::default()
+        }
+    }
+
     /// The same engine, with every container having exited with this code.
     ///
     /// A code rather than a verdict, because the engine does not say why a container

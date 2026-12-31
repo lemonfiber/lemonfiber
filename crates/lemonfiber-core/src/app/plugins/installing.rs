@@ -73,7 +73,8 @@ async fn cleared(
         .map_err(|failure| Box::new(failure.problem()))?;
     let running = cut_off::running(ctx, &would.plugin).await?;
     writing::unlinked(ctx, would, stack)?;
-    writing::begun(ctx, would, stamp)?;
+    let stood = cut_off::moving::stood(ctx, would).await;
+    writing::begun(ctx, (would, stood), stamp)?;
     Ok(running)
 }
 

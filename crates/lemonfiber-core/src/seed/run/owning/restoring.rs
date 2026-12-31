@@ -58,6 +58,19 @@ impl Replaced {
 }
 
 impl Forgetting {
+    /// Whether the baseline this forgets in can be written, by writing what it holds again.
+    ///
+    /// # Errors
+    ///
+    /// Why it could not be written.
+    pub(crate) fn tried(&self) -> Result<(), crate::config::store::Failure> {
+        let (_, Some(text)) = super::super::baseline::read_at(&self.path) else {
+            return Ok(());
+        };
+        let _hold = super::super::baseline::held(&self.path)?;
+        crate::config::store::write(&self.path, &text)
+    }
+
     /// Forget, in the baseline as it is kept now, who holds each service this names, writing it
     /// only where that changes it, and say what it wrote over where it did.
     ///
@@ -65,10 +78,17 @@ impl Forgetting {
     ///
     /// Returns why where the baseline could not be read or written.
     pub(crate) fn done(self) -> Result<Option<Replaced>, Unforgotten> {
-        let (mut baseline, text) = match super::super::baseline::read_at(&self.path) {
-            (super::super::Loaded::Fresh, _) => return Ok(None),
-            (super::super::Loaded::Formed(baseline), Some(text)) => (baseline, text),
-            _ => return Err(Unforgotten::Unread),
+        if matches!(
+            super::super::baseline::read_at(&self.path).0,
+            super::super::Loaded::Fresh
+        ) {
+            return Ok(None);
+        }
+        let _hold = super::super::baseline::held(&self.path).map_err(Unforgotten::Unwritten)?;
+        let (super::super::Loaded::Formed(mut baseline), Some(text)) =
+            super::super::baseline::read_at(&self.path)
+        else {
+            return Err(Unforgotten::Unread);
         };
         let mut services: Vec<String> = [FIELD, ELSEWHERE]
             .iter()

@@ -7,7 +7,7 @@ use std::time::Duration;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::Manifest;
 
-use super::opening::{first_come, unopened};
+use super::opening::{first_come, unopened, unspoken};
 use super::reached::Seen;
 use super::{ours, Ctx};
 use crate::model::{Ownerless, Unowned};
@@ -47,7 +47,8 @@ pub(crate) enum Asking {
 
 /// Each part of `manifest`'s and `installed`'s that belongs to whoever comes to it first and that
 /// lemonfiber does not hold for certain, as `asking` asks them, reached by the household or not:
-/// those `running` alone, where what runs is given.
+/// those `running` alone, where what runs is given. Beside them each `running` one of the stack's
+/// own that is closed since nothing records who holds it.
 pub(crate) async fn unowned(
     ctx: &Ctx,
     (manifest, installed): (&Manifest, &[Installed]),
@@ -71,10 +72,10 @@ pub(crate) async fn unowned(
             let still = reached.contains(&part.id);
             let disputed = elsewhere(&part.id);
             async move {
-                let standing = if shut && disputed {
-                    Some(Ownerless::Elsewhere)
-                } else if shut && still {
+                let standing = if shut && still {
                     Some(Ownerless::Reachable)
+                } else if shut && disputed {
+                    Some(Ownerless::Elsewhere)
                 } else if shut {
                     Some(Ownerless::Closed)
                 } else if asking == Asking::BesideTheClaimed && claimed(speaker) {
@@ -90,11 +91,20 @@ pub(crate) async fn unowned(
             }
         })
         .collect::<Vec<_>>();
-    futures_util::future::join_all(asked)
-        .await
+    let own = unspoken(&fillers, (&manifest.services, installed), &baseline)
         .into_iter()
-        .flatten()
-        .collect()
+        .filter(|service| running.is_some_and(|running| running.contains(&service.id)))
+        .filter(|service| !theirs.contains(&service.id))
+        .map(|service| {
+            let standing = if reached.contains(&service.id) {
+                Ownerless::Reachable
+            } else {
+                Ownerless::Unrecorded
+            };
+            Unowned::of(&service.id, &service.name, standing)
+        });
+    let asked = futures_util::future::join_all(asked).await;
+    asked.into_iter().flatten().chain(own).collect()
 }
 
 /// Each of `closed` that is `running` and none of `theirs`, that the household may reach all the
@@ -199,7 +209,7 @@ pub(crate) async fn unsure(ctx: &Ctx) -> Vec<Wiring> {
                     State::Refused { reason: one.why }
                 }
                 Ownerless::Reachable => State::Failed { detail: one.why },
-                Ownerless::Closed | Ownerless::Lost | Ownerless::Silent => {
+                Ownerless::Closed | Ownerless::Unrecorded | Ownerless::Lost | Ownerless::Silent => {
                     State::Skipped { reason: one.why }
                 }
             };

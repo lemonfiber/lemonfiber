@@ -1,10 +1,12 @@
 //! The parts the household reaches that stay closed to it until lemonfiber holds them.
 
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::request::intake;
+use lemonfiber_contract::speaks;
 use lemonfiber_manifest::{Bind, Manifest, Service};
 
 use super::reached::Seen;
@@ -25,6 +27,22 @@ const FIRST_COME: [(&str, u32); 2] = [
     (intake::CAPABILITY, intake::MAJOR),
 ];
 
+/// Each service a part of this build's bundle runs that belongs to whoever comes to it first, as
+/// that part's own adapter says by what it speaks.
+static BUNDLED: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
+    lemonfiber_bundled::PINNED
+        .iter()
+        .filter_map(|one| lemonfiber_plugin::Manifest::from_toml(one.copy).ok())
+        .flat_map(|manifest| manifest.services)
+        .filter(|service| {
+            FIRST_COME
+                .iter()
+                .any(|(capability, major)| speaks(&service.speaks, capability, *major))
+        })
+        .map(|speaker| speaker.fronts.unwrap_or(speaker.id))
+        .collect()
+});
+
 /// Why a part closed to the household is not closed after all.
 const STILL_REACHED: &str = "the household may still reach it, by its port or by its name";
 
@@ -37,8 +55,9 @@ const UNLISTED: &str = "the container engine does not say what runs, so whether 
 
 /// Each service of `services` and `installed` closed to the household: each it reaches that
 /// belongs to whoever comes to it first, among `fillers`, and that `baseline` does not
-/// record as [`open`], with each such part claimed against an account outside the house and the
-/// adapter handed its code, reached by the household or not.
+/// record as [`open`], and each of the stack's own that [`unspoken`] names; with each part of the
+/// first claimed against an account outside the house and the adapter handed its code, reached by
+/// the household or not.
 pub(crate) fn unopened(
     fillers: &Fillers,
     (services, installed): (&[Service], &[Installed]),
@@ -49,9 +68,34 @@ pub(crate) fn unopened(
         .filter(|(part, _)| reached.contains(part.id.as_str()))
         .filter(|(part, speaker)| !open(baseline, &part.id, speaker.installed_at))
         .map(|(part, _)| part.id.clone())
+        .chain(
+            unspoken(fillers, (services, installed), baseline)
+                .into_iter()
+                .map(|one| one.id.clone()),
+        )
         .chain(coded_unless(fillers, installed, &|part, at| {
             open(baseline, part, at)
         }))
+        .collect()
+}
+
+/// Each of the stack's own `services` the household reaches that belongs to whoever comes to it
+/// first, as [`BUNDLED`] says, that none of `installed` runs in the place of and nothing among
+/// `fillers` speaks for, and that `baseline` does not record as [`open`].
+pub(super) fn unspoken<'a>(
+    fillers: &Fillers,
+    (services, installed): (&'a [Service], &'a [Installed]),
+    baseline: &Baseline,
+) -> Vec<&'a Service> {
+    let spoken: BTreeSet<&str> = first_come(fillers)
+        .map(|(part, _)| part.id.as_str())
+        .collect();
+    services
+        .iter()
+        .filter(|service| service.bind == Some(Bind::Lan))
+        .filter(|service| !crate::project::moved_in_place(installed, &service.id))
+        .filter(|service| BUNDLED.contains(&service.id) && !spoken.contains(service.id.as_str()))
+        .filter(|service| !open(baseline, &service.id, None))
         .collect()
 }
 

@@ -108,6 +108,7 @@ pub(crate) async fn run(ctx: &Ctx, service: &str, now: bool) -> Result<RunReport
     if !due || ctx.dry_run {
         return Ok(report(service, ctx.dry_run, due, None));
     }
+    super::plugins::beginning::begun(ctx).await?;
     kept.owed = false;
     kept::write(&directory, service, &kept)?;
     let ran = ran(ctx, service, started).await;

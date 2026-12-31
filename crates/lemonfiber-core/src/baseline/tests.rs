@@ -250,3 +250,26 @@ fn owed_items_are_found_by_their_prefix_and_forgotten_once_done() {
     assert!(baseline.named("nobody", "held-key:").is_empty());
     assert_eq!(baseline.expected("seerr", "telling"), Some("on"));
 }
+
+/// What two acts read and change at once is kept of both: each writes what it recorded and forgot
+/// itself over what the other kept.
+#[test]
+fn what_another_act_kept_in_between_is_not_written_over() {
+    let at = Instant::from_seconds(1);
+    let mut first = Baseline::new();
+    first.record("seerr", "claimed", "ours", at);
+    first.record("komga", "claimed", "ours", at);
+    let text = serde_json::to_string(&first).unwrap_or_default();
+    let read = || serde_json::from_str::<Baseline>(&text).unwrap_or_default();
+    let (mut seed, mut start) = (read(), read());
+    start.record("seerr", "claimed", "not-ours", at);
+    seed.record("seerr", "claimed", "ours", at);
+    seed.record("sonarr", "root", "/data/tv", at);
+    seed.forget("komga", "claimed");
+
+    let kept = seed.over(start);
+
+    assert_eq!(kept.expected("seerr", "claimed"), Some("not-ours"));
+    assert_eq!(kept.expected("sonarr", "root"), Some("/data/tv"));
+    assert_eq!(kept.expected("komga", "claimed"), None);
+}
