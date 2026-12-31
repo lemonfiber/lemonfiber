@@ -87,6 +87,10 @@
         "null"
       ]
     },
+    "reach_unknown": {
+      "description": "Whether it could not be checked that the link's page reaches the media server, where it\nsets the password. A page known not to reach it is never handed out.",
+      "type": "boolean"
+    },
     "rehearsed": {
       "description": "Whether the account was made, or only described.\n\nA rehearsal can say the whole answer without writing any of it — the name is\nthe one asked for, the address is the stack's, and what has run out has just\nbeen read — so the only thing separating it from the real run is this.",
       "type": "boolean"
@@ -142,6 +146,7 @@
     "standing",
     "linked",
     "with_code",
+    "reach_unknown",
     "signed_out",
     "shared_before"
   ]

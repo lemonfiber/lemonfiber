@@ -119,6 +119,9 @@
     "/lemonfiber/invite.decline/v1/page": {
       "$ref": "operations/page.json"
     },
+    "/lemonfiber/invite.decline/v1/reaches": {
+      "$ref": "operations/reaches.json"
+    },
     "/lemonfiber/invite.decline/v1/refusals": {
       "$ref": "operations/refusals.json"
     }

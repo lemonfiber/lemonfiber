@@ -13,6 +13,7 @@
     "linked": "not-tried",
     "name": "bo",
     "own_account": null,
+    "reach_unknown": true,
     "rehearsed": true,
     "shared_before": false,
     "signed_out": [],

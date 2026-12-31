@@ -101,7 +101,7 @@ impl Check for KeyLeftCheck {
 /// another, so an answer to this one is none to that.
 fn reported_as(one: &Handed) -> String {
     let telling: String = one.hash.chars().take(TELLING).collect();
-    format!("{CHECK}.{}.{telling}", one.server)
+    format!("services.decline-key-left.{}.{telling}", one.server)
 }
 
 /// What the operator is told of `one`, left at its server as `why` says.

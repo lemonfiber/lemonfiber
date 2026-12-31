@@ -54,7 +54,7 @@ pub(super) async fn seed_decline_key(
     });
     let mut wirings: Vec<Wiring> = held.into_iter().collect();
     if stands && !ctx.dry_run {
-        wirings.extend(left(ctx, fillers, declining.then_some(server)).await);
+        wirings.extend(left(ctx, fillers, (server, declining)).await);
     }
     wirings
 }
@@ -208,15 +208,17 @@ async fn acted_on(
     })
 }
 
-/// Take the service's key off every media server but the one `in_use`, and answer with each
-/// where that is not known to be done, under that server's own name.
+/// Take the service's key off every media server but `server`, whose own was seen to already, and
+/// answer with each where that is not known to be done, under that server's own name. Where the
+/// stack is not `declining` any more, what was handed out at `server` counts as left too.
 async fn left(
     ctx: &Ctx,
     fillers: &crate::wiring::Fillers,
-    in_use: Option<&MediaServer>,
+    (server, declining): (&MediaServer, bool),
 ) -> Vec<Wiring> {
+    let in_use = declining.then_some(server);
     let mut wirings = Vec::new();
-    for server in crate::app::targets::declined_before(fillers, in_use) {
+    for server in crate::app::targets::declined_before(fillers, Some(server)) {
         let Some(client) = server.administering(ctx).await else {
             continue;
         };

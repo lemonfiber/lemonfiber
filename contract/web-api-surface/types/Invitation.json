@@ -72,6 +72,12 @@
       ],
       "required": false
     },
+    "reach_unknown": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "rehearsed": {
       "type": [
         "boolean"

@@ -34,13 +34,15 @@ mod request;
 mod settings;
 mod shelf;
 mod under;
+mod updating;
 mod whom;
 mod wiring;
 
 pub use under::{
     AlertCommand, Collected, ConfigAction, HostingCommand, HouseholdCommand, Kept, MigrateCommand,
-    QualityCommand, QueueCommand, SubtitlesCommand, Taken, UpdateCommand, Wished, Within,
+    QualityCommand, QueueCommand, SubtitlesCommand, Taken, Wished, Within,
 };
+pub use updating::UpdateCommand;
 
 // Re-exported rather than reached for through the module they now live in: where a
 // flag is declared is this file's business and nobody else's, and moving one would

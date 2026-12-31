@@ -178,6 +178,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `DECLINE-1` | `UNEXPLAINED` | warning | 1 | 500 | 0.17.0 | Raised when the decline service's key was used later than anything the service recorded doing with it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `DECLINE-2` | `KEY_LEFT` | warning | 1 | 500 | 0.20.0 | Raised where a key of the decline service's may still work at a media server it does not act on any more. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DEVICE` — the keys a phone proves the operator with
 
@@ -320,6 +321,7 @@ that it is a fault of the stack.
 | `INVITE-19` | `NO_CODE_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a one-time code was asked for an account a service outside the stack holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-20` | `UNDRAWN` | error | 1 | 500 | 0.20.0 | Said where this machine gives no randomness to draw a password from. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-21` | `BEFORE_KEEPING` | error | 1 | 500 | 0.20.0 | Said where the decline service's plugin cannot be told that an account is to be kept. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-22` | `OUT_OF_REACH` | error | 1 | 500 | 0.20.0 | Said where the service behind the page cannot reach the media server the account is at. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 

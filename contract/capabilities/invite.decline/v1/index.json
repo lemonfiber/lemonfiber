@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "invite.decline/v1/openapi.json",
-      "sha256": "7c90796c2f69fc27c59b0396f830c65a04e54c00ee8fe4c8d530f05e8ef7724c"
+      "sha256": "bbd1762244c4f941e68b5570baa7c2eef9746f7fad4002bd0eb87769c7cd2384"
     },
     {
       "path": "invite.decline/v1/operations/hold.json",
@@ -42,12 +42,16 @@
       "sha256": "ad3f13b3c91844fbc6f36eb74369a931ce46edaa355ec1d3f2e19c98aa871fba"
     },
     {
+      "path": "invite.decline/v1/operations/reaches.json",
+      "sha256": "2ae4852ee72995ed1dfc8570372e9e04aabd3ec73329b5590d8fdf732c6b1255"
+    },
+    {
       "path": "invite.decline/v1/holds.json",
       "sha256": "706384428a8db50194338f0191dcb2952e7bdee267be69b6edcdf1cc54935ede"
     },
     {
       "path": "invite.decline/v1/conformance.json",
-      "sha256": "9eb21d21c4c2967c92dcfb0c0479af4c0606bca335e4a6fcf3ea96ff54228656"
+      "sha256": "622f277cc6a9bfeecbc97c71a214818d5ef0959249d65724a6f2e75f997836e8"
     }
   ],
   "major": 1
