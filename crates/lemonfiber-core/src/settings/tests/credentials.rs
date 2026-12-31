@@ -155,8 +155,10 @@ fn a_line_that_differs_from_the_stored_credential_stays_and_an_equal_one_goes() 
         assert_eq!(line(&ctx, ADMIN), None);
         assert_eq!(journal(&ctx).len(), 1);
     }
+    assert!(store::set(&env(&ctx), ADMIN, &kept).is_ok());
     let read = crate::settings::legacy::overlaid(&ctx, store::read(&env(&ctx)).unwrap_or_default());
     assert_eq!(read.get("USENET_PASS"), Some(kept.as_str()));
+    assert_eq!(read.get(ADMIN), None, "a line is not what is held");
 }
 
 /// What starting on `ctx` says.
