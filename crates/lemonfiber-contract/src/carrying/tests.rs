@@ -2,79 +2,16 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::{carries_a_secret, CLEARED};
+use super::{carries_a_secret, CLEARED, HARMLESS};
 use crate::Operation;
 
-/// Each name of a field that takes text and holds no secret, whatever operation it is in.
-const HARMLESS: &[&str] = &[
-    "account",
-    "answer",
-    "app",
-    "bytes",
-    "category",
-    "certificate",
-    "channel",
-    "client",
-    "closes_by",
-    "codes",
-    "destination",
-    "device",
-    "device_id",
-    "eta",
-    "file",
-    "files",
-    "fingerprint",
-    "folder",
-    "format",
-    "genres",
-    "held_as",
-    "host",
-    "id",
-    "indexer",
-    "item",
-    "language",
-    "languages",
-    "libraries",
-    "link_directory",
-    "media_server_id",
-    "media_type",
-    "member",
-    "member_id",
-    "members",
-    "method",
-    "month",
-    "name",
-    "names",
-    "network",
-    "notices",
-    "now",
-    "number",
-    "opt_out",
-    "origin",
-    "origins",
-    "overview",
-    "part",
-    "path",
-    "pin",
-    "provider",
-    "query",
-    "reference",
-    "released",
-    "removed_in",
-    "root_folder",
-    "root_folders",
-    "route",
-    "series",
-    "shelf_id",
-    "sources",
-    "tag",
-    "term",
-    "title",
-    "title_id",
-    "tracker",
-    "version",
-    "window",
-];
+/// Each field that takes text and holds no secret in the operations named, which it may in another:
+/// its name, what it holds, and those operations.
+const HARMLESS_IN: &[(&str, &str, &[&str])] = &[(
+    "key",
+    "the name of a file",
+    &["proxy.front apply", "proxy.front routing"],
+)];
 
 /// Each operation whose whole answer is text that holds no secret, by its capability.
 const HARMLESS_WHOLE: &[(&str, &str)] = &[
@@ -89,7 +26,7 @@ const HARMLESS_WHOLE: &[(&str, &str)] = &[
 ];
 
 /// Each operation with harmless fields alone that is not cleared, by its capability, and why: an
-/// adapter reads a secret for it that is not what it signs in with.
+/// adapter reads for it what may hold a secret that is not what it signs in with.
 const HOLDING: &[(&str, &str, &str)] = &[
     (
         "owner.claim",
@@ -100,6 +37,31 @@ const HOLDING: &[(&str, &str, &str)] = &[
         "owner.claim",
         "opt_out",
         "the adapter shows an outside service the token the owner claimed with",
+    ),
+    (
+        "proxy.front",
+        "apply",
+        "a file somebody changed may hold a password, which its proxy may quote",
+    ),
+    (
+        "proxy.front",
+        "routing",
+        "a file somebody changed may hold a password, which its proxy may quote",
+    ),
+    (
+        "release.announce",
+        "filters",
+        "a filter read back holds the token it asks the adapter with",
+    ),
+    (
+        "release.announce",
+        "reload",
+        "a filter read back holds the token it asks the adapter with",
+    ),
+    (
+        "request.intake",
+        "end_sessions",
+        "the adapter reads settings the upstream keeps its keys in",
     ),
     (
         "request.intake",
@@ -115,6 +77,16 @@ const HOLDING: &[(&str, &str, &str)] = &[
         "identity.source",
         "replace_admin_password",
         "the adapter hands its upstream the password it holds",
+    ),
+    (
+        "status.watch",
+        "check_in",
+        "the adapter reads what it keeps the tokens of heartbeats in",
+    ),
+    (
+        "status.watch",
+        "retire",
+        "the adapter reads what it keeps the tokens of heartbeats in",
     ),
 ];
 
@@ -443,11 +415,21 @@ fn doubted(operation: &Operation) -> Vec<String> {
         && !HARMLESS_WHOLE.contains(&(operation.capability, operation.name));
     let mut doubted: Vec<String> = found
         .into_iter()
-        .filter(|field| !HARMLESS.contains(&field.as_str()))
+        .filter(|field| {
+            !HARMLESS.contains(&field.as_str())
+                && !is_harmless_in(field, operation.capability, operation.name)
+        })
         .collect();
     doubted.extend(is_whole.then(|| "the whole answer".to_owned()));
     doubted.extend((is_marked || !operation.secret.is_empty()).then(|| "a mark".to_owned()));
     doubted
+}
+
+fn is_harmless_in(field: &str, capability: &str, operation: &str) -> bool {
+    let asked = format!("{capability} {operation}");
+    HARMLESS_IN
+        .iter()
+        .any(|(named, _, operations)| *named == field && operations.contains(&asked.as_str()))
 }
 
 fn operations() -> Vec<Operation> {
@@ -496,8 +478,9 @@ fn every_text_an_operation_answers_is_judged_and_marked_where_it_holds_a_secret(
             let is_judged = NO_SECRET.iter().any(|(named, _, operations)| {
                 *named == field && operations.contains(&asked.as_str())
             });
-            let is_harmless =
-                HARMLESS.contains(&field.as_str()) || HARMLESS_ANSWERED.contains(&field.as_str());
+            let is_harmless = HARMLESS.contains(&field.as_str())
+                || HARMLESS_ANSWERED.contains(&field.as_str())
+                || is_harmless_in(&field, operation.capability, operation.name);
             assert!(
                 is_marked || is_judged != is_harmless,
                 "{asked} answers {field:?}: mark it as a secret where it holds one, and say in \

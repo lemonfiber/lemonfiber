@@ -24,7 +24,7 @@ async fn what_a_task_of_an_operation_presents_is_left_out_of_its_refusal() {
 
 #[tokio::test]
 async fn what_a_task_of_an_operation_says_as_its_own_is_kept() {
-    let refused = guarding::guarded("claim", async {
+    let refused = guarding::guarded("claim", b"", async {
         let said = spawned(async { guarding::own(OWN) }).await;
         Err(Refusal::new(Kind::Refused, said.unwrap_or_default()))
     });

@@ -262,15 +262,19 @@ fn header(value: &str) {
 /// Whether `words` repeat what the adapter presented since the operation began.
 fn is_repeated(words: &str) -> bool {
     PRESENTED
-        .try_with(|held| {
-            let held = held.lock().unwrap_or_else(PoisonError::into_inner);
-            !held.is_empty()
-                && (words.len() > MOST
-                    || reading::each_way(words.as_bytes())
-                        .iter()
-                        .any(|text| held.iter().any(|secret| repeats(text, secret.as_bytes()))))
-        })
+        .try_with(|held| repeats_any(words, &held.lock().unwrap_or_else(PoisonError::into_inner)))
         .unwrap_or(false)
+}
+
+/// Whether `words` repeat any of `secrets`, each in lower case.
+pub(crate) fn repeats_any(words: &str, secrets: &BTreeSet<String>) -> bool {
+    !secrets.is_empty()
+        && (words.len() > MOST
+            || reading::each_way(words.as_bytes()).iter().any(|text| {
+                secrets
+                    .iter()
+                    .any(|secret| repeats(text, secret.as_bytes()))
+            }))
 }
 
 /// Whether `text` holds [`TELLING`] characters of `secret` in a row, or a shorter one by itself,

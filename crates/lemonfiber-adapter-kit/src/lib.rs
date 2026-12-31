@@ -312,12 +312,13 @@ async fn operation(
     };
     let is_the_operators = caller == gate::Caller::Core && carries_an_act(&headers);
     let (serving, asking, sent) = (served.clone(), operation.clone(), body.to_vec());
+    let asked_with = body.clone();
     let capability = served.capability;
     let answering = async move {
         let answer = async {
             let answer = serving.dispatch(&asking, sent);
             let answer = if carries_a_secret {
-                guarding::guarded(&asking, answer).await
+                guarding::guarded(&asking, &asked_with, answer).await
             } else {
                 presented::unrepeated(&asking, answer).await
             };
