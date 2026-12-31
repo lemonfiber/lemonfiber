@@ -106,7 +106,7 @@ async fn a_container_lemonfiber_stopped_puts_nothing_in_and_a_stopped_form_s_ser
     let engine = Reporting::holding(&["sonarr", "jellyfin"], Lifecycle::Exited, Health::None);
     let ctx = machine("here-stopped", Some(&["library"]), engine.exiting(0));
     let stopped = vec!["sonarr".to_owned(), "jellyfin".to_owned()];
-    halted::after(&ctx, &Action::Stop(stopped.clone()), &stopped).await;
+    halted::after(&ctx, &Action::Stop(stopped.clone()), &stopped, Vec::new()).await;
     assert_eq!(
         among(&read(&ctx).await, &["jellyfin", "sonarr"]),
         ["jellyfin"]
