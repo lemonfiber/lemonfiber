@@ -113,6 +113,13 @@
         "$ref": "PluginSharing.json"
       }
     },
+    "standing_by": {
+      "description": "Every capability its services provide that another service goes on filling until the\noperator chooses the plugin's.",
+      "type": "array",
+      "items": {
+        "$ref": "StandingBy.json"
+      }
+    },
     "taking": {
       "description": "Every service taking a privileged shape, with what it is given, each approved\napart from the offer.",
       "type": "array",
@@ -149,6 +156,7 @@
     "changes",
     "proofs",
     "contests",
+    "standing_by",
     "asks",
     "overrides",
     "recipes_ran",

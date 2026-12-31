@@ -50,6 +50,14 @@ impl Networking {
         self.swept.iter().chain(sweep.taken()).cloned().collect()
     }
 
+    /// Every network whose going leaves what was on it tied to none: each `sweep` and this took
+    /// away, and each created again.
+    pub(crate) fn taken(&self, sweep: &super::Sweep) -> Vec<String> {
+        let mut taken = self.swept_with(sweep);
+        taken.extend(self.recreated.iter().cloned());
+        taken
+    }
+
     /// Each container `sweep` found left over, cut off where either took its network away.
     pub(crate) fn left_over(&self, sweep: &super::Sweep) -> Vec<LeftOver> {
         sweep

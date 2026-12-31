@@ -24,8 +24,8 @@ pub use takers::{
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
     TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVER_PASSWORD, TAKES_SERVICE,
     TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_START_OVER, TAKES_STREAM,
-    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
-    TAKES_WISH,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES,
+    TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -212,6 +212,10 @@ pub struct Arguments {
     /// name rather than falling to whichever removal the shape happened to default
     /// to — which on this subject would be a library gone.
     pub tier: Option<String>,
+    /// The listing of everything lemonfiber keeps, as it named itself, that is agreed to be
+    /// removed though Docker does not say whether a service still runs. An answer of its own that
+    /// no other stands for.
+    pub unseen: Option<String>,
     /// Which command this machine is being asked to keep running, or stop keeping.
     ///
     /// A word rather than a switch, for the reason `policy` is one: there is more than
@@ -381,6 +385,7 @@ impl Arguments {
             reason: Some("asked".to_owned()),
             capability: Some("indexer.search".to_owned()),
             tier: Some("stop".to_owned()),
+            unseen: Some("00000000".to_owned()),
             kept: Some("watch".to_owned()),
             down: Some("50%".to_owned()),
             up: Some("50%".to_owned()),

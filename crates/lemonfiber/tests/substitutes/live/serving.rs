@@ -1,14 +1,19 @@
 //! A media server standing in, proved through what it serves: the library the seed
 //! furnished it holds a title written there once the walkthrough has it look again, and,
 //! where it holds the household's members too, a member invited into it holds that title.
-//! One claimed against an account outside the house is installed and left unclaimed, and
+//! One serving nothing watched runs beside the one chosen, holds a title of its own and is
+//! refused in its place. One claimed against an account outside the house is installed and left unclaimed, and
 //! read as held by nobody.
 
 use std::path::Path;
 use std::time::Duration;
 
+use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_core::ports::media::TitleKind;
+use lemonfiber_core::ports::service::Library as _;
 use lemonfiber_error::codes::config::PART_UNCLAIMED;
+use lemonfiber_error::codes::wire::MEDIA_UNSERVED;
 
 use super::core::{strings_under, Core};
 use super::{
@@ -22,6 +27,18 @@ const FAILED: &str = "failed";
 /// How long a title written into a library may take to be held.
 const HELD_WITHIN: Duration = Duration::from_secs(5 * 60);
 
+/// The media servers of the bundle that serve nothing watched.
+const SHELVES: [&str; 3] = ["navidrome", "audiobookshelf", "calibre-web-automated"];
+
+/// Whether the container of `service` runs.
+fn runs(service: &str) -> bool {
+    std::process::Command::new("docker")
+        .args(["inspect", "--format", "{{.State.Running}}"])
+        .arg(super::container(service))
+        .output()
+        .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).trim() == "true")
+}
+
 /// Whether what `core` reads as held, for `whom`, names the fixture.
 fn holds(core: &Core, whom: &[&str]) -> bool {
     let mut asked = vec!["held"];
@@ -32,30 +49,39 @@ fn holds(core: &Core, whom: &[&str]) -> bool {
 }
 
 /// Run `substitution`, a media server, live through a stack this build sets up beneath
-/// `root` with `forms`, serving `media`, chosen as the identity source too where it is
-/// one, since installing it contests the stack's.
+/// `root` with `forms`, serving `media`, the household signing in through it too where it is
+/// an identity source, with no choice of its own.
 ///
 /// # Panics
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution) {
-    let identifies = providing(&substitution.plugin, IDENTIFIES).is_some();
-    let substitution = Substitution {
-        also: identifies
-            .then(|| IDENTIFIES.to_owned())
-            .into_iter()
-            .collect(),
-        ..substitution.clone()
-    };
+    let identifies = providing(&substitution.plugin, IDENTIFIES);
     let Some(core) = started(
         root,
         forms,
         NOTHING_FETCHED,
-        std::slice::from_ref(&substitution),
+        std::slice::from_ref(substitution),
     ) else {
         return;
     };
+    if let Some(service) = &identifies {
+        let signed_in = super::door::settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
+        assert_eq!(
+            signed_in.as_ref(),
+            Some(service),
+            "the household does not sign in through {}",
+            substitution.plugin
+        );
+    }
 
+    for shelf in SHELVES {
+        assert!(
+            runs(shelf),
+            "{shelf} does not run beside {}",
+            substitution.plugin
+        );
+    }
     let library = super::library(root, media);
     assert!(
         library.is_dir(),
@@ -73,20 +99,80 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
         substitution.plugin
     );
 
-    if identifies {
+    if identifies.is_some() {
         step(&core.run(&["invite", MEMBER], ""), "invite");
         assert!(
             waited_every(HELD_WITHIN, LOOKING, || holds(&core, &["--member", MEMBER])),
             "{MEMBER} never held {written:?} in {}",
             substitution.plugin
         );
-        let trees = super::trees(std::slice::from_ref(&substitution));
+        let trees = super::trees(std::slice::from_ref(substitution));
         if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
             behind.signs_in(&core, MEMBER, Some(fixture::TITLE));
         }
     }
 
     undone(&core);
+}
+
+/// Run `substitution`, a media server that serves nothing watched, live through a stack this
+/// build sets up beneath `root` with `forms`, serving `media`: it runs beside the one that
+/// fills the capability, holds a title written into its library, and is refused in the place
+/// of the other, which goes on running.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub fn beside(root: &Path, media: &str, forms: &[&str], substitution: &Substitution) {
+    let Some(core) = started(root, forms, NOTHING_FETCHED, &[]) else {
+        return;
+    };
+    let (plugin, other) = (&substitution.plugin, &substitution.stands_in_for);
+    step(&core.agreed(&["plugin", "prove", plugin]), "conformance");
+
+    let written = fixture::written(&super::library(root, media), media);
+    assert!(written.is_ok(), "{written:?}");
+    let server = super::solving::spoken(&core, plugin, &substitution.capability);
+    assert!(server.is_ok(), "{:?}", server.as_ref().err());
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
+    assert!(runtime.is_ok(), "{:?}", runtime.as_ref().err());
+    let (Ok(server), Ok(runtime)) = (server.map(serve::Adapter), runtime) else {
+        return;
+    };
+    let kinds = TitleKind::declared(&[media.to_owned()]);
+    assert!(
+        waited_every(HELD_WITHIN, LOOKING, || runtime.block_on(async {
+            let _ = server.rescan().await;
+            for kind in &kinds {
+                if server
+                    .has_item(*kind, fixture::TITLE)
+                    .await
+                    .unwrap_or(false)
+                {
+                    return true;
+                }
+            }
+            false
+        })),
+        "{plugin} never held {written:?}"
+    );
+
+    let service = super::providing(plugin, &substitution.capability);
+    assert!(service.is_some(), "{substitution:?}");
+    let Some(service) = service else {
+        return;
+    };
+    let refused = core.run(&["wiring", "fill", &substitution.capability, &service], "");
+    assert!(
+        !refused.succeeded && refused.printed.contains(&format!("\"{MEDIA_UNSERVED}\"")),
+        "{plugin} was not refused in the place of {other}:\n{}",
+        refused.printed
+    );
+    for one in [plugin, other] {
+        assert!(runs(one), "{one} does not run");
+    }
 }
 
 /// What `doctor` summarises a part nobody holds as, for the part called `name`.

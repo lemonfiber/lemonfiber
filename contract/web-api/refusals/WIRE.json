@@ -4,6 +4,11 @@
     "status": 404,
     "description": "A capability was named that no service in this stack provides."
   },
+  "WIRE-10": {
+    "name": "MEDIA_UNSERVED",
+    "status": 409,
+    "description": "Raised where a media server is chosen that would leave media the one filling media.serve serves with nothing to serve them to the household."
+  },
   "WIRE-2": {
     "name": "CANNOT_FILL",
     "status": 400,

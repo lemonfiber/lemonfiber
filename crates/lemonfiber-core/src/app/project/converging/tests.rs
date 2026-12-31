@@ -579,6 +579,7 @@ async fn a_secrets_file_named_alone_is_part_of_what_a_container_is_created_from(
 fn endpoint(network: &str, aliases: &[&str], address: Option<&str>) -> Endpoint {
     Endpoint {
         network: network.to_owned(),
+        id: format!("{network}-0"),
         address: address.map(str::to_owned),
         aliases: aliases.iter().map(|alias| (*alias).to_owned()).collect(),
     }
@@ -765,3 +766,4 @@ async fn a_service_is_outdated_where_its_running_container_is_labelled_with_anot
 }
 
 mod guarded;
+mod severed;

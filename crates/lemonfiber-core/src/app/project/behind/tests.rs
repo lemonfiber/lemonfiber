@@ -155,7 +155,8 @@ async fn a_service_left_behind_a_ready_guard_is_created_again_and_said() {
         narrator
             .said()
             .iter()
-            .any(|line| line.contains("client is started again")),
+            .any(|line| line.contains("client is started again")
+                && line.contains("it could not be asked what it is doing")),
         "{:?}",
         narrator.said()
     );
