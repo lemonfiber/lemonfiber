@@ -63,23 +63,9 @@ impl NeverLockedCheck {
             found: OnceLock::new(),
         }
     }
-}
 
-#[async_trait]
-impl Check for NeverLockedCheck {
-    fn category(&self) -> Category {
-        Category::Services
-    }
-
-    fn reports(&self) -> Option<Reported> {
-        Some(Reported {
-            check: CHECK.to_owned(),
-            service: self.server.clone(),
-            origin: Origin::Bundled,
-        })
-    }
-
-    async fn run(&self) -> Vec<Finding> {
+    /// What the doctor is told of every account, keeping what can be put right.
+    async fn looked(&self) -> Vec<Finding> {
         let verdicts = match accounts(&self.ctx).await {
             Ok((accounts, left_out)) => {
                 let server = self.server.as_deref();
@@ -103,6 +89,39 @@ impl Check for NeverLockedCheck {
                 }
             })
             .collect()
+    }
+
+    /// What came of `repair`, where it is of an account this run found.
+    async fn mended(&self, repair: &Repair) -> Attempt {
+        let account = self
+            .found
+            .get()
+            .into_iter()
+            .flat_map(|held| &held.never)
+            .find(|account| reported_as(account) == repair.check);
+        match account {
+            Some(account) => locking(&self.ctx, account).await,
+            None => stopped("nothing this check found answers to that repair, so nothing changed"),
+        }
+    }
+}
+
+#[async_trait]
+impl Check for NeverLockedCheck {
+    fn category(&self) -> Category {
+        Category::Services
+    }
+
+    fn reports(&self) -> Option<Reported> {
+        Some(Reported {
+            check: CHECK.to_owned(),
+            service: self.server.clone(),
+            origin: Origin::Bundled,
+        })
+    }
+
+    async fn run(&self) -> Vec<Finding> {
+        self.looked().await
     }
 
     fn mender(&self) -> Option<&dyn Mend> {
@@ -132,16 +151,7 @@ impl Mend for NeverLockedCheck {
     }
 
     async fn mend(&self, repair: &Repair) -> Attempt {
-        let account = self
-            .found
-            .get()
-            .into_iter()
-            .flat_map(|held| &held.never)
-            .find(|account| reported_as(account) == repair.check);
-        match account {
-            Some(account) => locking(&self.ctx, account).await,
-            None => stopped("nothing this check found answers to that repair, so nothing changed"),
-        }
+        self.mended(repair).await
     }
 }
 
