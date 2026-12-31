@@ -338,32 +338,53 @@ pub(super) fn reached(
     ask: &Asking,
     chosen: &Chosen,
 ) -> Reaches {
-    let capability = ask.capability.as_str();
-    let held = claimants(
-        manifest,
-        installed,
-        (capability, &ask.narrowed_to()),
-        trusted,
-    );
-    let (services, settled) = asked(
-        (manifest, wiring),
-        capability,
-        &held,
-        chosen,
-        (installed, trusted),
-    );
-    let (services, settled) = match ask.native.as_ref() {
-        Some(apis) => in_native(installed, &services, settled, apis),
-        None => (services, settled),
-    };
+    let held = held_for(manifest, (installed, trusted), ask);
+    let (services, settled) =
+        answering(manifest, (installed, trusted), (wiring, &held), ask, chosen);
     Reaches::Asked {
-        capability: capability.to_owned(),
+        capability: ask.capability.clone(),
         services,
         settled,
         origins: origins(&held),
         native: ask.native.clone(),
         files: ask.files.clone(),
         media_types: ask.media_types.clone(),
+    }
+}
+
+/// Everything installed that claims what `ask` asks and files the medium it narrows to.
+pub(super) fn held_for(
+    manifest: &Manifest,
+    (installed, trusted): (&[Installed], &[FirstParty]),
+    ask: &Asking,
+) -> Vec<Claimant> {
+    let narrowed_to = ask.narrowed_to();
+    claimants(
+        manifest,
+        installed,
+        (&ask.capability, &narrowed_to),
+        trusted,
+    )
+}
+
+/// Which services of `held` answer `ask` as `wiring` makes it, and how that is settled.
+pub(super) fn answering(
+    manifest: &Manifest,
+    (installed, trusted): (&[Installed], &[FirstParty]),
+    (wiring, held): (&Wiring, &[Claimant]),
+    ask: &Asking,
+    chosen: &Chosen,
+) -> (Vec<String>, Settled) {
+    let (services, settled) = asked(
+        (manifest, wiring),
+        &ask.capability,
+        held,
+        chosen,
+        (installed, trusted),
+    );
+    match ask.native.as_ref() {
+        Some(apis) => in_native(installed, &services, settled, apis),
+        None => (services, settled),
     }
 }
 
