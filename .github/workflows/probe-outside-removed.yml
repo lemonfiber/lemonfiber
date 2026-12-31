@@ -37,7 +37,7 @@ jobs:
           s = open(p).read()
           a = "    pub fronts: Option<String>,\n"
           assert s.count(a) == 1
-          s = s.replace(a, a + "    #[serde(default, skip_serializing_if = \"std::collections::BTreeMap::is_empty\")]\n    pub outside: std::collections::BTreeMap<String, String>,\n")
+          s = s.replace(a, a + "    /// Read for this run alone.\n    #[serde(default, skip_serializing_if = \"std::collections::BTreeMap::is_empty\")]\n    pub outside: std::collections::BTreeMap<String, String>,\n")
           open(p, "w").write(s)
           PY
           cargo clippy --locked --workspace --all-targets --keep-going -- -D warnings
