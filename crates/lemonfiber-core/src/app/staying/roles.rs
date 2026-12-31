@@ -91,9 +91,8 @@ impl Roles {
         } else if !self.is_lost(member) {
             format!(
                 "their account administered {plugin} in the data that came back, and {plugin} does \
-                 not say that switching it off took that role. Take the role from them on \
-                 {plugin}'s own page before lemonfiber reissue {name}, which takes nobody who is \
-                 switched off and still has it"
+                 not say that switching it off took that role. {}",
+                by_hand(plugin, name)
             )
         } else if staying.ended_role(member) {
             format!(
@@ -142,9 +141,8 @@ impl Roles {
         } else {
             format!(
                 "their account is switched off: {plugin} does not say that this took the role. \
-                 Take the role from them on {plugin}'s own page, then run lemonfiber reissue \
-                 {name}, which takes nobody who is switched off and still has it, to switch the \
-                 account on again, and they choose a new password"
+                 {}. They choose a new password then",
+                by_hand(plugin, name)
             )
         };
         Noted {
@@ -156,6 +154,16 @@ impl Roles {
             .into(),
         }
     }
+}
+
+/// What takes the role from `name`, who is switched off in `plugin` and has it still, and gives
+/// them a new way in.
+fn by_hand(plugin: &str, name: &str) -> String {
+    format!(
+        "On {plugin}'s own page, take the role from them and switch the account on, both in one \
+         save, since {plugin} may refuse the one without the other. Then run lemonfiber reissue \
+         {name} straight away: until that is done, the password that data holds opens the account"
+    )
 }
 
 /// Why the older data of `plugin` cannot be let in: `name` administers it there, and its adapter,

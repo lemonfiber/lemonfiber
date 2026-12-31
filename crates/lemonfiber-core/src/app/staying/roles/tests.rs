@@ -37,7 +37,7 @@ fn a_role_is_said_to_be_lost_only_where_the_server_says_so() {
     let (said, named) = told(true, true);
     let said = said.unwrap_or_default();
     assert!(
-        said.contains("own page before lemonfiber reissue Bob"),
+        said.contains("both in one save") && said.contains("lemonfiber reissue Bob straight away"),
         "{said}"
     );
     assert!(!named);
