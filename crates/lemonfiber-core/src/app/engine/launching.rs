@@ -249,8 +249,8 @@ fn went(ctx: &Ctx, why: &Problem, halt: &Halt) -> Problem {
 ///
 /// # Errors
 ///
-/// Where the data location is not there before it runs, and what [`first::ran_or_judged`]
-/// refuses.
+/// Where the data location is not there before it runs, where it went and the command could not
+/// be run to the end, and what [`first::ran_or_judged`] refuses.
 pub(super) async fn judged(
     ctx: &Ctx,
     (command, telling): (&[String], bool),
@@ -262,12 +262,15 @@ pub(super) async fn judged(
     } else {
         launch.tried(command).await?
     };
-    let output = first::ran_or_judged(ctx, ran, Some((before, addressed))).await?;
-    let lost = match lost {
-        Some(lost) => Some(claimed(ctx, lost, before, addressed).await),
-        None => None,
+    let Some(lost) = lost else {
+        let output = first::ran_or_judged(ctx, ran, Some((before, addressed))).await?;
+        return Ok((output, None));
     };
-    Ok((output, lost))
+    let lost = claimed(ctx, lost, before, addressed).await;
+    match ran {
+        Ok(output) => Ok((output, Some(lost))),
+        Err(_) => Err(lost),
+    }
 }
 
 /// Run `command`, which does `action` to `addressed`, `before` holding what the engine held

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{Launch, Launched, Standing, START};
+use super::{judged, Launch, Launched, Standing, START};
 use crate::app::engine::grounded::{self, once};
 use crate::app::engine::Containers;
 use crate::app::Ctx;
@@ -11,7 +11,7 @@ use crate::error::Problem;
 use crate::journal::Kind;
 use crate::ports::docker::{ExecOutput, Health, Lifecycle, Origin, Target};
 use crate::ports::filesystem::{Presence, Volume};
-use crate::ports::process::Output;
+use crate::ports::process::{Failure, Output};
 use crate::test_support::{
     a_context, a_placed, an_installed, refused, spoke, Holds as _, Reporting,
 };
@@ -141,6 +141,29 @@ async fn a_drive_back_before_the_stop_has_what_was_started_restarted() {
     assert_eq!(told(&runner), ["docker restart id-jellyfin"]);
 }
 
+/// A start judged for what it first started says the loss beside what the command came to, and
+/// in place of why it could not be run to the end.
+#[tokio::test(start_paused = true)]
+async fn a_loss_is_said_whether_or_not_the_command_could_be_run() {
+    let absent = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    for (answer, ran) in [(Ok(spoke("")), true), (Err(absent), false)] {
+        let mounts = Arc::new(Mounts::default()).mounted(DRIVE, Presence::On(9));
+        let goes = Arc::clone(&mounts);
+        let runner = Recording::answering(answer).on("up", move || goes.unmounted(DRIVE));
+        let ctx = machine("launch-judged", mounts, &Arc::new(runner), running());
+        let services = named(&["jellyfin"]);
+        let before = Containers::read(&ctx).await;
+
+        let came_to = judged(&ctx, (&up(), false), (&before, &services)).await;
+
+        assert_eq!(came_to.is_ok(), ran);
+        let lost = came_to.map_or_else(Some, |(_, lost)| lost);
+        assert!(lost.is_some_and(|one| one.summary.contains("went away while")));
+    }
+}
+
 /// An engine that does not say what runs leaves the loss said, with nothing named as stopped.
 #[tokio::test(start_paused = true)]
 async fn a_drive_that_went_is_said_where_the_engine_does_not_answer() {
@@ -172,7 +195,7 @@ async fn a_start_nobody_asked_for_names_the_command_that_starts_it_again() {
 /// where the start failed.
 #[tokio::test(start_paused = true)]
 async fn what_ran_before_and_does_not_see_the_drive_is_restarted() {
-    let went_well = || Ok::<Output, crate::ports::process::Failure>(spoke(""));
+    let went_well = || Ok::<Output, Failure>(spoke(""));
     for (inside, answer, restarted) in [
         ("2\n1\n", went_well(), true),
         ("9\n1\n", went_well(), false),
