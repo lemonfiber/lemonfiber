@@ -15,7 +15,7 @@ use lemonfiber_core::credential::{
     SHOULDER,
 };
 use lemonfiber_core::instant::Instant;
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::Lines;

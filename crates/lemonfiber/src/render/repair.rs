@@ -6,7 +6,7 @@
 use lemonfiber_core::journal::Action;
 use lemonfiber_core::repair::run::{Report, Reversal};
 use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS, IRREVERSIBLE};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::Lines;
 

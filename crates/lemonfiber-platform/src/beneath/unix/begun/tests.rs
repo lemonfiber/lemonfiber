@@ -175,6 +175,40 @@ fn root_writes_no_file_through_a_second_name_the_operator_gave_it() {
     assert_eq!(owned(&outside).map(|(uid, _, _)| uid == 0), Some(as_root));
 }
 
+/// Run by root, a file of root's that stands in the operator's directory and that this run did
+/// not make is neither opened nor given away: it may be a file of the system's whose own name has
+/// gone since. One this run made is opened again, and one of the operator's always.
+#[test]
+fn root_neither_opens_nor_gives_away_a_file_of_roots_it_did_not_make() {
+    let dir = Scratch::new("left-by-another");
+    let home = dir.path().join("home");
+    let outside = dir.path().join("outside");
+    assert!(std::fs::create_dir(&home).is_ok());
+    assert!(std::fs::write(&outside, "roots").is_ok());
+    let left = home.join("outbound.log");
+    assert!(std::fs::hard_link(&outside, &left).is_ok());
+    assert!(std::fs::remove_file(&outside).is_ok());
+    let before = owned(&left);
+    assert!(write_shared(&home.join("ours"), b"ours").is_ok());
+    assert!(std::fs::write(home.join("theirs"), "theirs").is_ok());
+    let as_root = given_to_the_operator(&home);
+    given_to_the_operator(&home.join("theirs"));
+
+    let refused = opened(&left, OWNER_FILE, true).err();
+    assert_eq!(refused.is_some(), as_root, "{refused:?}");
+    let placed = super::super::created(&left, &home, OWNER_FILE);
+    assert_eq!(placed.is_err(), as_root, "{placed:?}");
+    assert_eq!(owned(&left), before);
+
+    for name in ["ours", "theirs"] {
+        assert!(opened(&home.join(name), OWNER_FILE, true).is_ok(), "{name}");
+    }
+    assert_eq!(
+        owned(&home.join("ours")).map(|(uid, gid, _)| (uid, gid) == OPERATOR),
+        Some(as_root)
+    );
+}
+
 /// Run by root, a second name anybody could have given a file in a directory of root's that
 /// everybody writes to is refused, whether or not each keeps their own names there.
 #[test]

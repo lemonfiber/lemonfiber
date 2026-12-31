@@ -12,7 +12,7 @@ use lemonfiber_core::notify::events::Heard;
 use lemonfiber_core::screening::Untuned;
 use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::{qr, Lines};
 

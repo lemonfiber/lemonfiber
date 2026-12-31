@@ -30,7 +30,7 @@
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
-use lemonfiber_platform::fs::{self, left_by_root, owned, Owned};
+use lemonfiber_platform::fs::{self, left_by_root, owned, Left, Owned};
 use thiserror::Error;
 
 use super::env::{is_one_line, EnvFile};
@@ -112,7 +112,6 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
         .find(|one| looked.real.starts_with(&one.at));
     match roots {
         Some(left) => Failure::Roots {
-            to: (left.to.uid, left.to.gid),
             at: left.at,
             path,
             reason,
@@ -121,33 +120,41 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
     }
 }
 
-/// What gives each of `alone` back to the user and group it belongs to, and each directory of
-/// `whole` with everything in it: a command where their names can be typed, and otherwise the
-/// names to give back by hand.
-pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[PathBuf], whole: &[PathBuf]) -> Remedy {
-    let typed: Vec<String> = [("-h", alone), ("-hR", whole)]
+/// What gives each of `left` back to the user and group it belongs to, a directory that is whole
+/// with everything in it: a command where their names can be typed and no other name leads to
+/// them, and otherwise the names, with what to do.
+pub(crate) fn given_back((uid, gid): (u32, u32), left: &[&Left]) -> Remedy {
+    let named = |wanted: &dyn Fn(&Left) -> bool| -> Vec<String> {
+        left.iter()
+            .filter(|one| wanted(one))
+            .map(|one| one.at.display().to_string())
+            .collect()
+    };
+    let odd = |one: &Left| one.at.to_str().is_none();
+    let another = named(&|one| one.another);
+    let by_hand = named(&|one| !one.another && odd(one));
+    let owner = format!("{uid}:{gid}");
+    let typed: Vec<String> = [("-h", false), ("-hR", true)]
         .into_iter()
-        .filter_map(|(how, named)| {
-            let named: Vec<&str> = named.iter().filter_map(|at| at.to_str()).collect();
-            let owner = format!("{uid}:{gid}");
+        .filter_map(|(how, whole)| {
+            let named = named(&|one| !one.another && !odd(one) && one.whole == whole);
             let words: Vec<&str> = ["sudo", "chown", how, &owner]
                 .into_iter()
-                .chain(named.iter().copied())
+                .chain(named.iter().map(String::as_str))
                 .collect();
             (!named.is_empty()).then(|| crate::shell::here(&words))
         })
         .collect();
-    let by_hand: Vec<String> = alone
-        .iter()
-        .chain(whole)
-        .filter(|at| at.to_str().is_none())
-        .map(|at| at.display().to_string())
-        .collect();
-    let mut says = format!("Give them back to {uid}:{gid}.");
+    let mut says = if typed.is_empty() && by_hand.is_empty() {
+        String::new()
+    } else {
+        format!("Give them back to {owner}.")
+    };
     if !typed.is_empty() {
         says.push_str(
-            " The command is for what stood at each path when it was looked at, so look again \
-             first where somebody else can write there.",
+            " Look at what each is before you run the command: it is for what stood at each path \
+             when it was looked at, and a file lemonfiber did not make may be one of the \
+             system's.",
         );
     }
     if !by_hand.is_empty() {
@@ -157,7 +164,15 @@ pub(crate) fn given_back((uid, gid): (u32, u32), alone: &[PathBuf], whole: &[Pat
             by_hand.join(", ")
         );
     }
-    let remedy = Remedy::new(says);
+    if !another.is_empty() {
+        says = format!(
+            "{says} Another name leads to each of these too, so giving one away gives away the \
+             file at that name, which may be one of the system's, and no command is given. Look \
+             at what it is, and take the name here away where it is not lemonfiber's: {}",
+            another.join(", ")
+        );
+    }
+    let remedy = Remedy::new(says.trim_start());
     if typed.is_empty() {
         remedy
     } else {
@@ -370,8 +385,6 @@ pub enum Failure {
         reason: String,
         /// What is root's: the file, or a directory it is in.
         at: PathBuf,
-        /// The user and group it goes back to.
-        to: (u32, u32),
     },
     /// A configuration file this run has read is not there any more.
     #[error("the configuration at {path} is no longer there")]
@@ -423,11 +436,12 @@ impl Diagnose for Failure {
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
-            Self::Roots { path, reason, at, to } => Problem::new(
+            Self::Roots { path, reason, at } => Problem::new(
                 LEFT_BY_ROOT,
                 format!("Your settings at {} could not be read, because {} belongs to root", path.display(), at.display()),
-                "Nothing has been changed. The directory that is in is not root's, so it can be given back to whoever that belongs to.",
-                given_back(*to, std::slice::from_ref(at), &[]),
+                "Nothing has been changed. The directory that is in belongs to somebody else, so lemonfiber cannot tell whether it is a file of its own or one of the system's that was put there.",
+                Remedy::new(format!("Look at what {} is. Where lemonfiber run with sudo left it there, the diagnosis says how to give it back. Where it did not, take it away", at.display()))
+                    .with_detail("lemonfiber doctor"),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),

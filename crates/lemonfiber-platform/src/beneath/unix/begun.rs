@@ -7,7 +7,7 @@ use std::fs::File;
 use std::io::{self, Write as _};
 use std::path::Path;
 
-use rustix::fd::OwnedFd;
+use rustix::fd::{AsFd as _, OwnedFd};
 use rustix::fs::{
     chownat, fchown, fstat, fsync, openat, renameat, statat, unlinkat, AtFlags, FileType, Gid,
     Mode, OFlags, Stat, Uid,
@@ -15,15 +15,42 @@ use rustix::fs::{
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
-use super::owning::{inherited, noted, ROOT};
+use super::owning::{inherited, made, noted, ROOT};
 use super::reached::{entries, fresh, met, reached, OTHERS_WRITE};
 use super::unpacking::cleared;
 use super::{permitted, same};
 use crate::fs::beneath_a_root;
 use crate::fs::settled::belongs;
 
-/// Why nothing but a plain file is read or written, and root is led to none by another name.
-pub(super) const LED: &str = "it is no plain file, or another name leads to it as well";
+/// Why a file that is there is not opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unopened {
+    /// It is no plain file, or root is led to it by another name.
+    Led,
+    /// It is root's in a directory of somebody else's, and this run did not make it.
+    Roots,
+}
+
+impl Unopened {
+    /// Why, and what to do about it.
+    pub(super) const fn why(self) -> &'static str {
+        match self {
+            Self::Led => "it is no plain file, or another name leads to it as well",
+            Self::Roots => {
+                "it belongs to root, in a directory that belongs to somebody else, and this run \
+                 did not make it, so what it is cannot be told from here: look at it, and put it \
+                 back as a file of that directory's owner where it is lemonfiber's, or take it \
+                 away where it is not"
+            }
+        }
+    }
+}
+
+impl From<Unopened> for io::Error {
+    fn from(unopened: Unopened) -> Self {
+        Self::other(unopened.why())
+    }
+}
 
 /// The directory `at` is in, held open, and the name it has there.
 pub(super) fn beside(at: &Path) -> io::Result<(OwnedFd, &OsStr)> {
@@ -33,31 +60,26 @@ pub(super) fn beside(at: &Path) -> io::Result<(OwnedFd, &OsStr)> {
     Ok((here, name))
 }
 
-/// Which files another name leads to are opened all the same.
+/// Which files are opened, for what is done with them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Names {
     /// Any, where the writer is not root.
     Any,
-    /// One that belongs to whoever its directory does, where root reads it.
-    Theirs,
-    /// None, where root writes it.
-    One,
+    /// One with one name, or that belongs to whoever its directory does, where root copies it:
+    /// a service that runs as root keeps files of root's in the directory it is given.
+    Packed,
+    /// One of those, and none of root's in a directory of somebody else's, where root reads it.
+    Read,
+    /// One with one name, and none of root's in a directory of somebody else's, where root
+    /// writes it.
+    Written,
 }
 
 impl Names {
-    /// What this writer reads.
-    pub(super) fn read() -> Self {
+    /// This where the writer is root, and any otherwise.
+    pub(super) fn here(self) -> Self {
         if geteuid().is_root() {
-            Self::Theirs
-        } else {
-            Self::Any
-        }
-    }
-
-    /// What this writer writes.
-    pub(super) fn written() -> Self {
-        if geteuid().is_root() {
-            Self::One
+            self
         } else {
             Self::Any
         }
@@ -67,8 +89,8 @@ impl Names {
 /// How often a file another was put in place of between two looks is opened again.
 const AGAIN: usize = 8;
 
-/// The file `open` opens as `name` in the directory `here`, where it is a plain one and
-/// `names` allows what other names lead to it; nothing where it is not.
+/// The file `open` opens as `name` in the directory `here`, where it is a plain one that `names`
+/// allows; or why it is not opened.
 ///
 /// How many names it has is read at its own name and not from its handle: whoever put it there
 /// can take that name away once it is open, and the handle then counts one name fewer.
@@ -76,26 +98,61 @@ pub(super) fn sole(
     (here, name): (&OwnedFd, &OsStr),
     names: Names,
     open: &dyn Fn() -> rustix::io::Result<OwnedFd>,
-) -> rustix::io::Result<Option<OwnedFd>> {
+) -> rustix::io::Result<Result<OwnedFd, Unopened>> {
     for _ in 0..AGAIN {
         let file = open()?;
         let held = fstat(&file)?;
         if !regular(&held) {
-            return Ok(None);
+            return Ok(Err(Unopened::Led));
         }
         if names == Names::Any {
-            return Ok(Some(file));
+            return Ok(Ok(file));
         }
         let there = match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
             Err(Errno::NOENT) => continue,
             there => there?,
         };
-        if same(&there, &held) {
-            let led = there.st_nlink != 1 && !(names == Names::Theirs && theirs(here, &there)?);
-            return Ok((!led).then_some(file));
+        if !same(&there, &held) {
+            continue;
+        }
+        if there.st_nlink != 1 && (names == Names::Written || !theirs(here, &there)?) {
+            return Ok(Err(Unopened::Led));
+        }
+        let astray = names != Names::Packed && there.st_uid == ROOT;
+        if astray && fstat(here)?.st_uid != ROOT && !made(file.as_fd()) {
+            return Ok(Err(Unopened::Roots));
+        }
+        return Ok(Ok(file));
+    }
+    Ok(Err(Unopened::Led))
+}
+
+/// The file `name` in the directory `here`, opened with `flags` where [`sole`] opens the one
+/// that is there to be written, and made new with `mode` where nothing is.
+pub(super) fn held_or_new(
+    (here, name): (&OwnedFd, &OsStr),
+    flags: OFlags,
+    mode: u32,
+) -> rustix::io::Result<Result<OwnedFd, Unopened>> {
+    let flags = flags | OFlags::RDWR | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let open = || openat(here, name, flags, Mode::empty());
+    let mut last = Errno::EXIST;
+    for _ in 0..AGAIN {
+        match sole((here, name), Names::Written.here(), &open) {
+            Err(Errno::NOENT) => {}
+            held => {
+                if let Ok(Ok(file)) = &held {
+                    inherited(file, here)?;
+                }
+                return held;
+            }
+        }
+        match new(here, name, mode, flags) {
+            Err(why @ Errno::EXIST) => last = why,
+            made => return made.map(|file| Ok(OwnedFd::from(file))),
         }
     }
-    Ok(None)
+    Err(last)
 }
 
 /// Whether `found` belongs to whoever the directory `here` does, and, where that is root, nobody
@@ -111,10 +168,17 @@ pub(super) fn regular(found: &Stat) -> bool {
     FileType::from_raw_mode(found.st_mode) == FileType::RegularFile
 }
 
-/// The file `name` in the directory `here`, made new with `mode` and given to whoever the
-/// directory belongs to; taken away again where it cannot be.
-pub(super) fn new(here: &OwnedFd, name: &OsStr, mode: u32) -> rustix::io::Result<File> {
-    let flags = OFlags::RDWR
+/// The file `name` in the directory `here`, made new with `mode`, opened with `flags` beside those
+/// every new one is, and given to whoever the directory belongs to; taken away again where it
+/// cannot be.
+pub(super) fn new(
+    here: &OwnedFd,
+    name: &OsStr,
+    mode: u32,
+    flags: OFlags,
+) -> rustix::io::Result<File> {
+    let flags = flags
+        | OFlags::RDWR
         | OFlags::CREATE
         | OFlags::EXCL
         | OFlags::NOFOLLOW
@@ -144,7 +208,7 @@ pub(super) fn put(
     mode: u32,
 ) -> io::Result<()> {
     let _ = unlinkat(here, staging, AtFlags::empty());
-    let mut file = new(here, staging, mode)?;
+    let mut file = new(here, staging, mode, OFlags::empty())?;
     file.write_all(contents)
         .and_then(|()| file.sync_all())
         .and_then(|()| renameat(here, staging, here, name).map_err(io::Error::from))
@@ -163,7 +227,7 @@ pub(super) fn put(
 /// Where anything stands at its name, a link included, or the platform refuses.
 pub fn created(at: &Path, mode: u32) -> io::Result<File> {
     let (here, name) = beside(at)?;
-    Ok(new(&here, name, mode)?)
+    Ok(new(&here, name, mode, OFlags::empty())?)
 }
 
 /// The file `at`, opened to read and to write, each write at its end where `appending` says so;
@@ -172,7 +236,8 @@ pub fn created(at: &Path, mode: u32) -> io::Result<File> {
 /// # Errors
 ///
 /// Where a link or anything but a plain file stands at its name, where the writer is root and
-/// another name leads to it, or where the platform refuses.
+/// another name leads to it or it is root's in a directory of somebody else's, or where the
+/// platform refuses.
 pub fn opened(at: &Path, mode: u32, appending: bool) -> io::Result<File> {
     let (here, name) = beside(at)?;
     let ends = if appending {
@@ -180,12 +245,7 @@ pub fn opened(at: &Path, mode: u32, appending: bool) -> io::Result<File> {
     } else {
         OFlags::empty()
     };
-    let flags = OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK;
-    let open = || openat(&here, name, flags | OFlags::CLOEXEC | ends, permitted(mode));
-    let file = sole((&here, name), Names::written(), &open)
-        .map_err(|error| met(at, error))?
-        .ok_or_else(|| io::Error::other(LED))?;
-    inherited(&file, &here)?;
+    let file = held_or_new((&here, name), ends, mode).map_err(|error| met(at, error))??;
     Ok(File::from(file))
 }
 
@@ -287,7 +347,7 @@ fn given_whole(here: &OwnedFd, name: &OsStr, to: (Uid, Gid)) -> io::Result<()> {
             given_whole(&held, &beneath, to)?;
         }
     } else if !plain(&held)? {
-        return Err(io::Error::other(LED));
+        return Err(Unopened::Led.into());
     }
     Ok(fchown(&held, Some(to.0), Some(to.1))?)
 }

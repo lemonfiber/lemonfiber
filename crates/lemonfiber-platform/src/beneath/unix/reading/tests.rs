@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rustix::fs::{openat, Mode};
 
-use super::super::begun::{beside, sole, Names};
+use super::super::begun::{beside, sole, Names, Unopened};
 use super::{names, reading, Source, OPENING};
 use crate::beneath::Kind;
 use crate::scratch::Scratch;
@@ -81,6 +81,31 @@ fn root_reads_no_second_name_the_operator_gave_a_file_of_roots() {
     }
 }
 
+/// Run by root in a directory of the operator's, a file of root's is not read by its path,
+/// whatever became of its other names, unless this run made it; with the rest of a tree it is
+/// copied, since a service that runs as root keeps its files there.
+#[test]
+fn root_reads_no_file_of_roots_in_the_operators_directory_that_it_did_not_make() {
+    let (_dir, real) = scratch("root-reads-left");
+    let at = |name: &str| real.join(name);
+    assert!(std::fs::create_dir(at("home")).is_ok());
+    assert!(std::fs::write(at("secret"), "roots").is_ok());
+    assert!(std::fs::hard_link(at("secret"), at("home/left")).is_ok());
+    assert!(std::fs::remove_file(at("secret")).is_ok());
+    assert!(crate::fs::write_shared(&at("home/ours"), b"ours").is_ok());
+    let as_root = given(&at("home"));
+
+    let refused = reading(&at("home/left")).err().map(|why| why.to_string());
+    assert_eq!(refused.is_some(), as_root);
+    assert!(refused.is_none_or(|why| why.contains("this run did not make it")));
+    assert_eq!(held(&at("home/ours")).as_deref(), Some("ours"));
+    let Ok(Source::Directory(tree)) = Source::at(&at("home")) else {
+        unreachable!("the directory was just made");
+    };
+    assert!(tree.file(OsStr::new("left")).is_ok());
+    assert!(matches!(Source::at(&at("home/left")), Ok(Source::File(_))));
+}
+
 /// Run by root, a second name in a directory of root's that anybody may put one in is refused,
 /// and one in a directory only root can is read.
 #[test]
@@ -118,7 +143,7 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
     };
 
     assert!(std::fs::hard_link(&outside, &at).is_ok());
-    let gone = sole((&here, name), Names::One, &|| {
+    let gone = sole((&here, name), Names::Written, &|| {
         let file = open();
         let _ = std::fs::remove_file(&at);
         file
@@ -127,7 +152,7 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
 
     assert!(std::fs::write(&at, "first").is_ok());
     let first = Cell::new(true);
-    let found = sole((&here, name), Names::One, &|| {
+    let found = sole((&here, name), Names::Written, &|| {
         let file = open();
         if first.take() {
             assert!(replaced("second").is_ok());
@@ -135,18 +160,18 @@ fn a_name_taken_away_once_it_is_open_is_never_taken_for_the_only_one() {
         file
     });
     let mut got = String::new();
-    if let Ok(Some(file)) = found {
+    if let Ok(Ok(file)) = found {
         let _ = std::fs::File::from(file).read_to_string(&mut got);
     }
     assert_eq!(got, "second");
 
-    let never = sole((&here, name), Names::Theirs, &|| {
+    let never = sole((&here, name), Names::Read, &|| {
         let file = open();
         assert!(replaced("again").is_ok());
         file
     });
-    assert!(matches!(never, Ok(None)), "{never:?}");
-    assert!(sole((&here, OsStr::new("name")), Names::Any, &open).is_ok_and(|one| one.is_some()));
+    assert!(matches!(never, Ok(Err(Unopened::Led))), "{never:?}");
+    assert!(sole((&here, OsStr::new("name")), Names::Any, &open).is_ok_and(|one| one.is_ok()));
 }
 
 /// Whether `at` is there to be copied, and as a directory.

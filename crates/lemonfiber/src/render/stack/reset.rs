@@ -1,7 +1,7 @@
 //! What a full reset reverts, or would.
 
 use lemonfiber_core::model::{ResetReport, ResetStop};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::super::Lines;
 
@@ -63,6 +63,16 @@ fn reverting(report: &ResetReport) -> Lines {
         } else {
             format!("It would write {path}")
         });
+    }
+    if let Some(records) = &report.records {
+        let wrote = if report.confirmed {
+            "Wrote"
+        } else {
+            "It would write"
+        };
+        lines.put(format!(
+            "{wrote} lemonfiber's own records of it in {records}"
+        ));
     }
     lines
 }

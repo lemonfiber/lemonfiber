@@ -398,6 +398,14 @@ pub(super) fn labelled(ctx: &Ctx, directory: &Path, document: &str) -> Result<()
         .map_err(|(_, why)| why)
 }
 
+/// Whether the labels file beneath `directory` holds other labels than [`labelled`] would write
+/// there for `document`, or is not there.
+pub(super) fn unlabelled(ctx: &Ctx, directory: &Path, document: &str) -> bool {
+    let wanted = wanted(document, &overlays(ctx), directory, &ctx.settings.project);
+    let held = lemonfiber_platform::fs::text(directory.join(crate::project::LABELS));
+    held.ok().is_none_or(|held| held != labels(&wanted))
+}
+
 /// Each file the operator layers over the project that can be read, in their order.
 pub(crate) fn overlays(ctx: &Ctx) -> Vec<String> {
     ctx.settings

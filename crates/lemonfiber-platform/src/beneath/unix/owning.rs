@@ -93,12 +93,16 @@ pub(super) fn noted(held: impl AsFd) {
 /// Whether root gives `held` away on the word of `record`: this run made it, or nobody but root
 /// can change what `record` says.
 fn vouched(held: &OwnedFd, record: &Path) -> bool {
-    let made = identity(held.as_fd()).is_some_and(|found| {
+    made(held.as_fd()) || roots_alone(record)
+}
+
+/// Whether root made `held` in this run.
+pub(super) fn made(held: BorrowedFd<'_>) -> bool {
+    identity(held).is_some_and(|found| {
         MADE.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .contains(&found)
-    });
-    made || roots_alone(record)
+    })
 }
 
 /// Where files that are taken away again are made: the system's directory for them, and for

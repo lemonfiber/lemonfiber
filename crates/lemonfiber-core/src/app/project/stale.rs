@@ -25,3 +25,11 @@ pub(crate) fn unwritten(ctx: &Ctx, text: &str) -> Result<Vec<PathBuf>, Failure> 
     }
     Ok(stale)
 }
+
+/// The labels file, where a reset writing `text` as the project writes it: where it is missing or
+/// holds other labels, or where it writes one of the `secrets` files the labels are read from.
+pub(crate) fn unlabelled(ctx: &Ctx, text: &str, secrets: &[PathBuf]) -> Option<PathBuf> {
+    let directory = super::directory(ctx)?;
+    let behind = !secrets.is_empty() || super::converging::unlabelled(ctx, &directory, text);
+    behind.then(|| directory.join(crate::project::LABELS))
+}

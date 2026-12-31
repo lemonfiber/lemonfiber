@@ -7,7 +7,7 @@
 //! whether the name has moved, not an assumption that it has not.
 //!
 //! **Fetched as data.** One commit, shallow, no tags, no submodules and no hooks, into a
-//! directory made for that one install and removed when it is done — a rehearsal
+//! directory made for that one install, which nobody else can enter, and removed when it is done — a rehearsal
 //! included, so asking what an install would do leaves nothing behind, and two installs
 //! of one commit at once never share a directory. Nothing from
 //! the repository is run: the install reads its manifest and recordings and holds them
@@ -19,6 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use futures_util::StreamExt as _;
 use lemonfiber_platform::fs;
 
+use super::git::Place;
 use crate::app::Ctx;
 use crate::config::REACH_PLUGIN_SOURCE_KEY;
 use crate::error::codes::plugin::{NO_REVISION, SOURCE_OFF, UNFETCHED};
@@ -119,9 +120,14 @@ async fn resolved(
     }
     let asked = revision.unwrap_or("HEAD");
     let listing = ["ls-remote", "--", url, asked];
-    let listed = super::git::run_pinned(ctx, reached.pin(), &listing, super::git::ASKING)
-        .await
-        .map_err(|why| Box::new(unfetched(url, &why)))?;
+    let listed = super::git::run(
+        ctx,
+        (Place::Nowhere, reached.pin()),
+        &listing,
+        super::git::ASKING,
+    )
+    .await
+    .map_err(|why| Box::new(unanswered(url, &why)))?;
     listed_commit(&listed, asked).ok_or_else(|| Box::new(no_revision(url, asked)))
 }
 
@@ -154,13 +160,10 @@ async fn fetched_into(
     into: &Path,
     reached: &super::reach::Reached,
 ) -> Result<(), Box<Problem>> {
-    let at = into.display().to_string();
     let steps: [&[&str]; 4] = [
-        &["init", "--quiet", &at],
-        &["-C", &at, "remote", "add", "origin", url],
+        &["init", "--quiet"],
+        &["remote", "add", "origin", url],
         &[
-            "-C",
-            &at,
             "fetch",
             "--quiet",
             "--depth",
@@ -170,12 +173,13 @@ async fn fetched_into(
             "origin",
             commit,
         ],
-        &["-C", &at, "checkout", "--quiet", "FETCH_HEAD"],
+        &["checkout", "--quiet", "FETCH_HEAD"],
     ];
+    let place = (Place::Checkout(into), reached.pin());
     for step in steps {
-        super::git::run_pinned(ctx, reached.pin(), step, super::git::FETCHING)
+        super::git::run(ctx, place, step, super::git::FETCHING)
             .await
-            .map_err(|why| Box::new(unfetched(url, &why)))?;
+            .map_err(|why| Box::new(unanswered(url, &why)))?;
     }
     Ok(())
 }
@@ -206,6 +210,18 @@ pub(super) fn unfetched(url: &str, why: &str) -> Problem {
     )
     .in_state(State::Guided)
     .with_detail(why.to_owned())
+}
+
+/// Said where git could not reach a source, or it would not hand a revision over: what
+/// [`unfetched`] says, and what git was run without, which a repository that asks who is there
+/// needs.
+fn unanswered(url: &str, why: &str) -> Problem {
+    unfetched(url, why).or_try(Remedy::new(
+        "Where the repository is a private one: lemonfiber asks for it with no password, and reads \
+         neither this machine's git configuration nor yours, so no credential helper, key or \
+         rewritten address set there is used. Clone it with your own git, and install the plugin \
+         from that directory",
+    ))
 }
 
 /// Said where a git source holds nothing by the name given.
@@ -276,8 +292,9 @@ async fn standing(ctx: &Ctx, from: &str) -> Fetchable {
             }
         }
         Source::Git { url, .. } => {
-            match super::git::run(ctx, &["ls-remote", "--", &url, "HEAD"], super::git::ASKING).await
-            {
+            let asked = ["ls-remote", "--", &url, "HEAD"];
+            let place = (Place::Nowhere, None);
+            match super::git::run(ctx, place, &asked, super::git::ASKING).await {
                 Ok(_) => Fetchable::Reachable,
                 Err(why) => Fetchable::Unreachable { why },
             }
@@ -291,10 +308,19 @@ const CHECKOUTS: &str = "checkouts";
 /// How many checkouts this process has named, so each is named apart from every other.
 static NAMED: AtomicU64 = AtomicU64::new(0);
 
+/// What the name of each checkout root makes begins with, beside everything else in the
+/// directory they are in.
+const ROOTS: &str = "lemonfiber-checkout-";
+
 /// Where one install checks a commit out, and removes it from after: nothing where this
 /// machine has not been set up and so has no data directory.
 ///
-/// Under lemonfiber's own data directory rather than the shared temporary one, where any
+/// Root checks it out where nobody but root can enter it or change what leads to it: git reads
+/// its configuration, the filters it runs among it, from the directory it works in, and
+/// lemonfiber's data directory is the operator's. The install reads it there too, so what it
+/// checked is what it carries.
+///
+/// Anybody else's is under lemonfiber's own data directory rather than the shared temporary one, where any
 /// other user of the machine could make the directory first and hold what is fetched
 /// into it. Named for the commit, this process and the checkouts it has named before,
 /// so no two installs share one: not two runs, and not two installs of one commit that
@@ -302,13 +328,15 @@ static NAMED: AtomicU64 = AtomicU64::new(0);
 /// still reading.
 pub(super) fn checkout(ctx: &Ctx, commit: &str) -> Option<PathBuf> {
     let paths = crate::app::targets::layout(ctx)?;
+    let as_root = lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0);
+    let (within, before) = if as_root {
+        (lemonfiber_platform::beneath::temporary(), ROOTS)
+    } else {
+        (paths.data_dir().join(CHECKOUTS), "")
+    };
     let named = NAMED.fetch_add(1, Ordering::Relaxed);
-    Some(
-        paths
-            .data_dir()
-            .join(CHECKOUTS)
-            .join(format!("{commit}-{}-{named}", std::process::id())),
-    )
+    let process = std::process::id();
+    Some(within.join(format!("{before}{commit}-{process}-{named}")))
 }
 
 /// Make `into` new and empty, readable by its owner alone where the platform tracks a

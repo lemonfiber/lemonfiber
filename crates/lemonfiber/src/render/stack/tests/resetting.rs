@@ -21,10 +21,12 @@ fn a_reset_names_every_change_it_would_revert() {
         guards: Vec::new(),
         unsettled: Vec::new(),
         pending: true,
+        records: Some("/config/lemonfiber".to_owned()),
         ..ResetReport::default()
     };
     let text = reset(&report).text();
     assert!(text.contains("would revert these 2 change(s)"));
+    assert!(text.contains("It would write lemonfiber's own records of it in /config/lemonfiber"));
     assert!(text.contains("· sonarr → sabnzbd"));
     assert!(text.contains("compose.generated.yml"));
     assert!(text.contains("-yours"));
@@ -35,6 +37,9 @@ fn a_reset_names_every_change_it_would_revert() {
         ..report
     };
     assert!(reset(&done).text().contains("Reverted 2 change(s)"));
+    assert!(reset(&done)
+        .text()
+        .contains("Wrote lemonfiber's own records"));
     // Nothing to revert is not an empty list.
     let clean = ResetReport {
         rehearsed: false,

@@ -8,6 +8,8 @@ rust-version.workspace = true
 repository.workspace = true
 
 [dependencies]
+# How a plugin's manifest is read: through no link root is led by.
+lemonfiber-platform = { workspace = true }
 # The bundled stack's manifest as one text, for the names a plugin may not take.
 lemonfiber-bundled = { workspace = true }
 # The capability contracts this build speaks, which a service's `speaks` names.

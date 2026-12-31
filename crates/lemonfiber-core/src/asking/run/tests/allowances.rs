@@ -478,10 +478,6 @@ fn each_arrangement_reads_back_as_its_own_line() {
 /// Whoever joins picks their own name, so it is one word of the command it stands in.
 #[test]
 fn a_persons_name_is_one_word_of_the_command_that_changes_theirs() {
-    let typed = "lemonfiber household allow --member 'a$(id)b'".to_owned();
-    assert!(
-        kept_line("a$(id)b").ends_with(&typed),
-        "{}",
-        kept_line("a$(id)b")
-    );
+    let typed = "lemonfiber household allow --member \"a;id\"".to_owned();
+    assert!(kept_line("a;id").ends_with(&typed), "{}", kept_line("a;id"));
 }

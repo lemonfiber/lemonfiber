@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::super::carrying_out;
-use super::Reach;
+use super::{Reach, Staying, A_ROOT, NEEDED, NOT_ITS_OWN};
 use crate::config::paths::Paths;
 use crate::config::store;
 use crate::error::codes::setup::{NOT_MOVED_BACK, NOT_REMOVED, NOT_REWOUND, NOT_WITHDRAWN};
@@ -197,4 +197,82 @@ fn a_region_behind_a_link_is_not_taken_out() {
 
     assert_eq!(carried.err().map(|why| why.code), Some(NOT_WITHDRAWN));
     assert_eq!(std::fs::read_to_string(&theirs).ok(), Some(held));
+}
+
+/// On the word of a journal somebody else can write, root takes away an empty directory of
+/// lemonfiber's own that nothing else needs, and no other: each one it leaves is told with why,
+/// and what stands after it is put back all the same.
+#[test]
+fn root_takes_away_no_directory_but_an_empty_one_of_lemonfibers_own() {
+    let dir = Scratch::unmade("root-staying");
+    let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
+    let own = |name: &str| paths.data_dir().join(name);
+    let run = dir.join("run/sshd");
+    for made in [&run, &own("kept/deeper"), &own("going"), &paths.stack()] {
+        assert!(std::fs::create_dir_all(made).is_ok());
+    }
+    let delete = |at: &Path| undoing(Action::Delete { path: said(at) });
+    let told = undoing(Action::Restore {
+        key: "DATA_ROOT".to_owned(),
+        value: None,
+        wrote: "/".to_owned(),
+    });
+    let needed = delete(&own("kept/deeper/file"));
+    let undos = [
+        told,
+        delete(&run),
+        delete(&own("kept/deeper")),
+        delete(&paths.stack()),
+        delete(paths.data_dir()),
+        delete(&own("going")),
+    ];
+    let reach = Reach::of(&paths).beside_what(&[needed]).as_root();
+
+    let carried = carrying_out(&lemonfiber_adapters::Disk, &undos, &reach, Vec::new());
+
+    let staying = |at: &Path, because| Staying {
+        at: said(at),
+        because,
+    };
+    assert_eq!(
+        carried.map(|carried| carried.staying).ok(),
+        Some(vec![
+            staying(&run, NOT_ITS_OWN),
+            staying(&own("kept/deeper"), NEEDED),
+            staying(&paths.stack(), A_ROOT),
+            staying(paths.data_dir(), A_ROOT),
+        ])
+    );
+    assert!(run.is_dir() && own("kept/deeper").is_dir() && paths.stack().is_dir());
+    assert!(!own("going").exists());
+}
+
+/// A file the journal names outside lemonfiber's own directories is not opened to be told from
+/// what a reversal would write.
+#[cfg(unix)]
+#[test]
+fn a_file_outside_lemonfibers_directories_is_refused_before_it_is_read() {
+    let dir = Scratch::unmade("unread");
+    let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
+    let pipe = dir.join("pipe");
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    assert!(std::process::Command::new("mkfifo")
+        .arg(&pipe)
+        .status()
+        .is_ok_and(|ended| ended.success()));
+    let rewind = undoing(Action::Rewind {
+        path: said(&pipe),
+        previous: "before".to_owned(),
+        written: 0,
+    });
+
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &[rewind],
+        &Reach::of(&paths),
+        Vec::new(),
+    );
+
+    let detail = format!("{:?}", carried.err());
+    assert!(detail.contains("lies outside lemonfiber's own"), "{detail}");
 }

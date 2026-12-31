@@ -345,7 +345,6 @@ fn every_failure_says_something_and_offers_something() {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
             at: "/tmp/x".into(),
-            to: (1000, 1001),
         },
         Failure::NotWritten {
             path: "/tmp/x/.env".into(),
@@ -598,7 +597,7 @@ fn a_file_is_roots(meta: &std::fs::Metadata) -> Option<lemonfiber_platform::fs::
 }
 
 #[test]
-fn settings_of_roots_in_somebody_elses_directory_are_named_with_what_gives_them_back() {
+fn settings_of_roots_in_somebody_elses_directory_are_named_and_never_given_away() {
     let path = scratch("roots-own");
     assert!(crate::config::store::write(&path, "A=1\n").is_ok());
 
@@ -610,19 +609,15 @@ fn settings_of_roots_in_somebody_elses_directory_are_named_with_what_gives_them_
         a_file_is_roots,
     );
 
-    let typed: Vec<String> = roots
-        .problem()
+    let said = roots.problem();
+    let at = std::fs::canonicalize(&path).unwrap_or_default();
+    let named = at.display().to_string();
+    assert!(said.remedies.iter().any(|one| one.action.contains(&named)));
+    assert!(said
         .remedies
-        .into_iter()
-        .filter_map(|one| one.detail)
-        .collect();
-    assert_eq!(
-        typed,
-        [format!(
-            "sudo chown -h 1000:1001 {}",
-            std::fs::canonicalize(&path).unwrap_or_default().display()
-        )]
-    );
+        .iter()
+        .filter_map(|one| one.detail.as_deref())
+        .all(|typed| typed == "lemonfiber doctor"));
     assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
     assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");
 }
@@ -635,8 +630,25 @@ fn a_name_that_cannot_be_typed_is_given_back_by_hand() {
     let odd = std::path::PathBuf::from(std::ffi::OsString::from_vec(b"/srv/odd\xff".to_vec()));
     let plain = std::path::PathBuf::from("/srv/plain");
 
-    let both = super::given_back((1000, 1001), &[odd.clone(), plain], &[]);
-    let alone = super::given_back((1000, 1001), &[], &[odd]);
+    let left = |at: &std::path::Path, another| lemonfiber_platform::fs::Left {
+        at: at.to_path_buf(),
+        to: lemonfiber_platform::fs::Owned {
+            uid: 1000,
+            gid: 1001,
+            mode: 0,
+        },
+        whole: false,
+        another,
+    };
+    let (odd, plain, second) = (left(&odd, false), left(&plain, false), left(&plain, true));
+
+    let both = super::given_back((1000, 1001), &[&odd, &plain]);
+    let alone = super::given_back((1000, 1001), &[&odd]);
+    let led = super::given_back((1000, 1001), &[&second]);
+
+    assert_eq!(led.detail, None);
+    assert!(led.action.starts_with("Another name leads"), "{led:?}");
+    assert!(led.action.ends_with(": /srv/plain"), "{led:?}");
 
     assert_eq!(
         both.detail.as_deref(),

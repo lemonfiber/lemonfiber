@@ -3,7 +3,7 @@
 //! came to.
 
 use lemonfiber_core::plugin::{Mark, Stands};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::Lines;
 

@@ -167,23 +167,23 @@ pub(crate) fn recovered(
     wizard: &mut Wizard,
     applying: &Applying<'_>,
     choice: Choice,
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<crate::app::recover::Staying>, Box<Problem>> {
     let paths = applying.paths;
     let journal = crate::app::recover::journal_at(&paths.journal())
         .map_err(|failure| Box::new(failure.problem()))?;
     let reach =
         crate::app::recover::Reach::of(paths).with_data(wizard.answers().data_location.clone());
     match Recovery::of(&journal).resolve(choice) {
-        Resolution::Resume => resume(wizard, applying),
+        Resolution::Resume => resume(wizard, applying).map(|()| Vec::new()),
         Resolution::RollBack(undos) => {
-            crate::app::recover::undo(applying.confined, &undos, &reach, Vec::new())?;
-            resume(wizard, applying)
+            let staying = crate::app::recover::undo(applying.confined, &undos, &reach, Vec::new())?;
+            resume(wizard, applying).map(|()| staying)
         }
         Resolution::StartOver(undos) => {
-            crate::app::recover::undo(applying.confined, &undos, &reach, Vec::new())?;
+            let staying = crate::app::recover::undo(applying.confined, &undos, &reach, Vec::new())?;
             clear_progress(paths);
             let _ = lemonfiber_platform::fs::remove_file(paths.journal());
-            Ok(())
+            Ok(staying)
         }
     }
 }

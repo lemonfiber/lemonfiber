@@ -728,7 +728,7 @@ fn a_command_shown_keeps_an_argument_holding_a_space_whole() {
     report.command = ["docker", "compose", "-f", "/srv/my media/compose.yml", "up"]
         .map(str::to_owned)
         .to_vec();
-    report.command_line = lemonfiber_platform::shell::offered(&report.command).line;
+    report.command_line = lemonfiber_error::shell::offered(&report.command).line;
 
     let text = lifecycle(&report).text();
 

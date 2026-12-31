@@ -1,7 +1,7 @@
 //! What the plugin catalogue offers, on a terminal.
 
 use lemonfiber_core::model::{CataloguedPlugin, PluginCatalogueReport, PluginCatalogueState};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::super::Lines;
 

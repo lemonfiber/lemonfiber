@@ -3,6 +3,8 @@
 //! The journal is a file of the operator's, so what it names is their word, and root carries a
 //! reversal out as well. A path it names is therefore reached only where it lies beneath one of
 //! lemonfiber's own directories, and a directory of the data location only while it is empty.
+//! Root takes away no directory but an empty one of lemonfiber's own that nothing else the journal
+//! holds needs, since any other may be one of the system's.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -15,6 +17,25 @@ use crate::journal::{Action, Undo};
 pub(super) const OUTSIDE: &str = "the journal names it, and it lies outside lemonfiber's own \
                                   directories, where a reversal changes nothing";
 
+/// Why root leaves a directory outside lemonfiber's own ones.
+const NOT_ITS_OWN: &str = "it lies outside lemonfiber's own directories, and root takes away none \
+                           on the word of the journal: take it away yourself where it is yours";
+
+/// Why root leaves one of lemonfiber's own directories, or one that holds one.
+const A_ROOT: &str = "it is, or holds, one of the directories lemonfiber keeps everything in";
+
+/// Why root leaves a directory another change is about.
+const NEEDED: &str = "another change the journal holds still needs it";
+
+/// A directory a reversal left where it is, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Staying {
+    /// Where it is.
+    pub at: String,
+    /// Why it stays.
+    pub because: &'static str,
+}
+
 /// What a reversal may reach on the word of the journal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reach {
@@ -24,6 +45,27 @@ pub struct Reach {
     own: Vec<PathBuf>,
     /// Where the operator keeps, or kept, what the stack downloads.
     data: Vec<PathBuf>,
+    /// What the changes that are not reversed are about.
+    needed: Vec<PathBuf>,
+    /// Whether root carries it out.
+    root: bool,
+}
+
+/// Whether root runs this.
+fn by_root() -> bool {
+    lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0)
+}
+
+/// Each path on this machine that putting `undo` back writes, moves or takes away.
+fn about(undo: &Undo) -> Vec<PathBuf> {
+    match &undo.action {
+        Action::Delete { path }
+        | Action::Rewind { path, .. }
+        | Action::Withdraw { path, .. }
+        | Action::Reseed { path, .. } => vec![path.into()],
+        Action::MoveBack { from, to } => vec![from.into(), to.into()],
+        _ => Vec::new(),
+    }
 }
 
 impl Reach {
@@ -39,6 +81,8 @@ impl Reach {
                 paths.backups(),
             ],
             data: Vec::new(),
+            needed: Vec::new(),
+            root: by_root(),
         }
     }
 
@@ -53,6 +97,8 @@ impl Reach {
                 .into_iter()
                 .collect(),
             data: Vec::new(),
+            needed: Vec::new(),
+            root: by_root(),
         }
     }
 
@@ -61,6 +107,32 @@ impl Reach {
     pub(crate) fn with_project(mut self, project: Option<PathBuf>) -> Self {
         self.own.extend(project);
         self
+    }
+
+    /// The same, `standing` being what would put back each change that stays as it is.
+    #[must_use]
+    pub(crate) fn beside_what(mut self, standing: &[Undo]) -> Self {
+        self.needed.extend(standing.iter().flat_map(about));
+        self
+    }
+
+    /// The same as root has it.
+    #[cfg(test)]
+    pub(crate) const fn as_root(mut self) -> Self {
+        self.root = true;
+        self
+    }
+
+    /// Why root leaves the directory `path`; nothing where it takes it away.
+    fn staying(&self, path: &Path) -> Option<&'static str> {
+        if self.own.iter().any(|own| own.starts_with(path)) {
+            return Some(A_ROOT);
+        }
+        if !self.holds(path) {
+            return Some(NOT_ITS_OWN);
+        }
+        let needed = self.needed.iter().any(|needed| needed.starts_with(path));
+        needed.then_some(NEEDED)
     }
 
     /// The same with the data location `data`.
@@ -129,32 +201,28 @@ pub(super) fn rewind(
     written: u32,
     reach: &Reach,
 ) -> Result<Step, Fault> {
+    let not_rewound = |reason: String| Fault::NotRewound {
+        path: path.to_path_buf(),
+        reason,
+    };
+    if !reach.holds(path) {
+        return match std::fs::symlink_metadata(path) {
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Step::Done),
+            _ => Err(not_rewound(OUTSIDE.to_owned())),
+        };
+    }
     let holds = match lemonfiber_platform::fs::text(path) {
         Ok(holds) => holds,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Step::Done),
-        Err(why) => {
-            return Err(Fault::NotRewound {
-                path: path.to_path_buf(),
-                reason: why.to_string(),
-            })
-        }
+        Err(why) => return Err(not_rewound(why.to_string())),
     };
-    if !reach.holds(path) {
-        return Err(Fault::NotRewound {
-            path: path.to_path_buf(),
-            reason: OUTSIDE.to_owned(),
-        });
-    }
     if holds == previous {
         return Ok(Step::Done);
     }
     if crate::app::bounded::written(&holds) != written {
         return Ok(Step::TheirsNow(path.display().to_string()));
     }
-    store::write(path, previous).map_err(|failure| Fault::NotRewound {
-        path: path.to_path_buf(),
-        reason: failure.to_string(),
-    })?;
+    store::write(path, previous).map_err(|failure| not_rewound(failure.to_string()))?;
     if path.file_name() == Some(std::ffi::OsStr::new(crate::project::FILE)) {
         let record = crate::app::bounded::record_beside(&reach.env_file);
         let mut kept: crate::materialised::Materialised = crate::app::record::kept(Some(&record));
@@ -182,13 +250,20 @@ pub(super) fn remove(path: &Path, reach: &Reach) -> Result<Step, Fault> {
     // not carry on rather than as a file that is still there.
     let found = std::fs::symlink_metadata(path);
     let directory = found.as_ref().is_ok_and(std::fs::Metadata::is_dir);
+    let staying = reach.staying(path).filter(|_| directory && reach.root);
+    if let Some(because) = staying {
+        return Ok(Step::Staying(Staying {
+            at: path.display().to_string(),
+            because,
+        }));
+    }
     if found.is_ok() && !reach.holds(path) && !(directory && reach.leads_to_data(path)) {
         return Err(Fault::NotRemoved {
             path: path.to_path_buf(),
             reason: OUTSIDE.to_owned(),
         });
     }
-    let taken = if path.is_dir() {
+    let taken = if directory {
         lemonfiber_platform::fs::remove_directory(path)
     } else {
         lemonfiber_platform::fs::remove_file(path)

@@ -177,7 +177,7 @@ pub(super) fn service_verdict(root: &Path, owner: Ownership, uid: u32, gid: u32)
                 .with_detail(crate::shell::here(&[
                     "sudo",
                     "chown",
-                    "-R",
+                    "-hR",
                     &format!("{uid}:{gid}"),
                     &root.display().to_string(),
                 ])),

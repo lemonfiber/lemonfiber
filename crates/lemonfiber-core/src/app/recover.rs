@@ -35,7 +35,7 @@ use refusing::Fault;
 pub(crate) use carried::refused_over;
 pub use carried::Carried;
 pub use journal::{journal_at, journalled, unrecorded};
-pub use reaching::Reach;
+pub use reaching::{Reach, Staying};
 pub(crate) use reseeding::{read_by, unseedable};
 
 /// Put back the changes that live inside a service, answering with the ones left for
@@ -161,13 +161,17 @@ pub struct Reached {
 /// would not answer, where a reversal meets both. An unreachable service announces itself
 /// in every other reading of the stack; a reversal that deliberately did not write is
 /// something an operator can find out no other way.
+///
+/// A directory root leaves where it is stops nothing: each is answered with, and why.
 pub fn undo(
     confined: &dyn Confined,
     undos: &[Undo],
     reach: &Reach,
     already: Vec<String>,
-) -> Result<(), Box<Problem>> {
-    refused_over(&carrying_out(confined, undos, reach, already)?)
+) -> Result<Vec<Staying>, Box<Problem>> {
+    let carried = carrying_out(confined, undos, reach, already)?;
+    refused_over(&carried)?;
+    Ok(carried.staying)
 }
 
 /// Carry out every undo that can be, answering with what was left standing.
@@ -202,6 +206,7 @@ pub(crate) fn carrying_out(
             Step::TheirsNow(key) => carried.theirs.push(key),
             Step::StillSealed(key) => carried.unread.push(key),
             Step::StillHolding(path) => carried.still_holding.push(path),
+            Step::Staying(directory) => carried.staying.push(directory),
             Step::ToReplace(name) => carried.to_replace.push(name),
         }
     }
@@ -269,6 +274,8 @@ enum Step {
     /// The path is a directory holding something this run did not put there, so it is
     /// left exactly as it is and named.
     StillHolding(String),
+    /// The path is a directory root leaves where it is, whatever the journal says of it.
+    Staying(Staying),
     /// The secret holds something other than the change left, or its earlier value is not
     /// kept, so it is left exactly as it is and must be replaced at the terminal.
     ToReplace(String),

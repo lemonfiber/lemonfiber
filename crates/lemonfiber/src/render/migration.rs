@@ -16,7 +16,7 @@ use lemonfiber_core::model::{
 };
 
 use lemonfiber_core::reconfigure::Stance;
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::Lines;
 

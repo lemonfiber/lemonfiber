@@ -240,8 +240,7 @@ fn what_lemonfiber_can_mend_is_what_the_problem_already_said() {
 /// not, and a record that says neither is read as one not to copy.
 #[test]
 fn a_detail_with_a_word_to_type_by_hand_is_no_line_to_copy() {
-    let remedied =
-        |words: &[&str]| Remedy::new("Run it").with_detail(lemonfiber_platform::shell::here(words));
+    let remedied = |words: &[&str]| Remedy::new("Run it").with_detail(crate::shell::here(words));
 
     let whole = remedied(&["lemonfiber", "logs", "tv"]);
     assert!(!whole.by_hand);

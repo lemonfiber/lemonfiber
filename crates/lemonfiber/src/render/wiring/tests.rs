@@ -379,7 +379,7 @@ fn a_reason_is_said_and_handed_back_quoted() {
     let said = substituted(&report).text();
     assert!(said.contains(r#"because  it's "faster""#), "{said}");
     let whole = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let answer = lemonfiber_platform::shell::here(&[
+    let answer = lemonfiber_error::shell::here(&[
         "--reason",
         r#"it's "faster" at $5 \ `month`"#,
         "--offer",

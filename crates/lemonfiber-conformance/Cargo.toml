@@ -11,6 +11,8 @@ license-file = "../../LICENSE"
 publish = false
 
 [dependencies]
+# How a recording is read: through no link root is led by.
+lemonfiber-platform = { workspace = true }
 lemonfiber-contract = { workspace = true }
 lemonfiber-ports = { workspace = true }
 async-trait = { workspace = true }

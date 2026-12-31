@@ -3,7 +3,9 @@
 //!
 //! Root reads nothing that somebody else led it to. A file is opened through no link, and one
 //! that another name leads to only where it belongs to whoever its directory does, since a
-//! second name is how somebody puts a file they may not read in a directory of their own.
+//! second name is how somebody puts a file they may not read in a directory of their own. A file
+//! of root's in such a directory may be one of those whose other name has gone since, so it is
+//! opened only where this run made it, and copied with the rest of a tree.
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata};
@@ -16,7 +18,7 @@ use rustix::io::Errno;
 use rustix::process::geteuid;
 
 use super::super::{Inside, Kind};
-use super::begun::{beside, regular, sole, Names, LED};
+use super::begun::{beside, regular, sole, Names, Unopened};
 use super::reached::{entries, met, naming, reached, Way};
 use super::unpacking::listed;
 use crate::fs::beneath_a_root;
@@ -32,14 +34,15 @@ const OPENING: OFlags = OFlags::RDONLY
 ///
 /// Where it is not there or no plain file; where a link stands on the way, or at its name, that
 /// this writer follows none through; where the writer is root and another name leads to a file
-/// that is not its directory's owner's; or where the platform refuses.
+/// that is not its directory's owner's, or it is root's in a directory of somebody else's; or
+/// where the platform refuses.
 pub fn reading(at: &Path) -> io::Result<File> {
     if geteuid().is_root() || beneath_a_root(at).is_some() {
         return reading_itself(at);
     }
     let file = openat(CWD, at, OPENING, Mode::empty())?;
     if !regular(&fstat(&file)?) {
-        return Err(io::Error::other(LED));
+        return Err(Unopened::Led.into());
     }
     Ok(File::from(file))
 }
@@ -51,16 +54,17 @@ pub fn reading(at: &Path) -> io::Result<File> {
 /// Where [`reading`] refuses it, or a link stands at its name.
 pub fn reading_itself(at: &Path) -> io::Result<File> {
     let (here, name) = beside(at)?;
-    read_in(&here, name)
-        .map_err(|error| met(at, error))?
-        .ok_or_else(|| io::Error::other(LED))
+    Ok(read_in((&here, name), Names::Read).map_err(|error| met(at, error))??)
 }
 
-/// The plain file `name` in the directory `here`, opened to be read through no link; nothing
-/// where it is no plain file, or where root is led to one by a second name.
-pub(super) fn read_in(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<Option<File>> {
+/// The plain file `name` in the directory `here`, opened to be read through no link where root
+/// opens one as `names` says; or why it is not opened.
+pub(super) fn read_in(
+    (here, name): (&OwnedFd, &OsStr),
+    names: Names,
+) -> rustix::io::Result<Result<File, Unopened>> {
     let open = || openat(here, name, OPENING | OFlags::NOFOLLOW, Mode::empty());
-    Ok(sole((here, name), Names::read(), &open)?.map(File::from))
+    Ok(sole((here, name), names.here(), &open)?.map(File::from))
 }
 
 /// The names in the directory `at`, reached as one that is written in is.
@@ -97,7 +101,7 @@ impl Source {
     pub fn at(at: &Path) -> io::Result<Self> {
         if geteuid().is_root() {
             let led = Self::led(at).map_err(|error| naming(at, error, astray))?;
-            return led.ok_or_else(|| io::Error::other(format!("{}: {LED}", at.display())));
+            return led.map_err(|why| unpacked(at, why));
         }
         let found = std::fs::metadata(at)?;
         if found.is_dir() {
@@ -113,9 +117,9 @@ impl Source {
         Ok(Self::Other)
     }
 
-    /// The same for root; nothing where another name leads to a file that is not its
-    /// directory's owner's.
-    fn led(at: &Path) -> rustix::io::Result<Option<Self>> {
+    /// The same for root; or why it is not copied where another name leads to a file that is not
+    /// its directory's owner's.
+    fn led(at: &Path) -> rustix::io::Result<Result<Self, Unopened>> {
         let whole = std::path::absolute(at).map_err(|_| Errno::INVAL)?;
         let way = Way::ended(&whole)?;
         let mut left = way.left.iter();
@@ -123,19 +127,24 @@ impl Source {
             (None, _) => {
                 let held = openat(&way.here, ".", OPENING | OFlags::DIRECTORY, Mode::empty())?;
                 let at = at.to_path_buf();
-                Ok(Some(Self::Directory(Tree { held, at })))
+                Ok(Ok(Self::Directory(Tree { held, at })))
             }
             (Some(name), None) => {
                 let found = statat(&way.here, name, AtFlags::SYMLINK_NOFOLLOW)?;
                 if regular(&found) {
-                    Ok(read_in(&way.here, name)?.map(Self::File))
+                    Ok(read_in((&way.here, name), Names::Packed)?.map(Self::File))
                 } else {
-                    Ok(Some(Self::Other))
+                    Ok(Ok(Self::Other))
                 }
             }
             _ => Err(Errno::NOENT),
         }
     }
+}
+
+/// That `at` is not copied, and `why`.
+fn unpacked(at: &Path, why: Unopened) -> io::Error {
+    io::Error::other(format!("{}: {}", at.display(), why.why()))
 }
 
 /// Why root does not copy what `link` leads to, and what to do about it.
@@ -225,9 +234,9 @@ impl Tree {
     /// led to it by a second name.
     pub fn file(&self, name: &OsStr) -> io::Result<File> {
         let at = self.at.join(name);
-        read_in(&self.held, name)
+        read_in((&self.held, name), Names::Packed)
             .map_err(|error| met(&at, error))?
-            .ok_or_else(|| io::Error::other(format!("{}: {LED}", at.display())))
+            .map_err(|why| unpacked(&at, why))
     }
 }
 

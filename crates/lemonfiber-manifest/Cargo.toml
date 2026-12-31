@@ -13,6 +13,8 @@ repository.workspace = true
 testing = []
 
 [dependencies]
+# How a stack directory's files are read: through no link root is led by.
+lemonfiber-platform = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 # A schema is a JSON document, and the root's is the manifest's with one property taken out.

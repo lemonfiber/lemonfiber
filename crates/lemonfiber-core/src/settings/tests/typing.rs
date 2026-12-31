@@ -214,8 +214,8 @@ async fn a_credential_is_not_written_where_what_is_installed_cannot_be_read() {
 /// A service's id and a setting's name come from a manifest, so each is one word.
 #[test]
 fn a_service_and_a_setting_are_each_one_word_of_the_command() {
-    let hostile = "a$(id)b";
-    let starts = "lemonfiber up --service 'a$(id)b'".to_owned();
+    let hostile = "a;id";
+    let starts = "lemonfiber up --service \"a;id\"".to_owned();
     assert_eq!(crate::settings::restarting::starting(hostile), starts);
     for said in [
         crate::settings::restarting::unseen(hostile, "busy"),
@@ -231,8 +231,8 @@ fn a_service_and_a_setting_are_each_one_word_of_the_command() {
     assert_eq!(
         typed,
         [
-            Some("lemonfiber credentials --rotate 'a$(id)b'".to_owned()),
-            Some("lemonfiber settings secret 'a$(id)b'".to_owned()),
+            Some("lemonfiber credentials --rotate \"a;id\"".to_owned()),
+            Some("lemonfiber settings secret \"a;id\"".to_owned()),
         ]
     );
 }

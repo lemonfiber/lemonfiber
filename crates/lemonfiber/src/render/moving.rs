@@ -4,7 +4,7 @@ use lemonfiber_core::app::plugins::MoveOffered;
 use lemonfiber_core::app::InstallOffered;
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::update::run::Moved;
-use lemonfiber_platform::shell::{word, words};
+use lemonfiber_error::shell::{word, words};
 use lemonfiber_words::text::plain;
 
 use super::Lines;

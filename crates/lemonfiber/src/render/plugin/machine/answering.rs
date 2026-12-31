@@ -10,7 +10,7 @@
 //! second wall, not the first.
 
 use lemonfiber_core::plugin::{Installed, Offered, On, Recipe, Sharing, Taking, GIVING};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;

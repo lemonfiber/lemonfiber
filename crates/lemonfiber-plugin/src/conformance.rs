@@ -121,7 +121,7 @@ fn unread(
 /// The manifest of the plugin whose source is at `root`, or why it could not be read.
 fn manifest(root: &Path) -> std::io::Result<Manifest> {
     let at = root.join(lemonfiber_bundle::MANIFEST);
-    std::fs::read_to_string(&at)
+    lemonfiber_platform::fs::text(&at)
         .map_err(|unread| unread.to_string())
         .and_then(|text| Manifest::from_toml(&text).map_err(|unread| unread.to_string()))
         .map_err(|why| std::io::Error::other(format!("{} could not be read: {why}", at.display())))

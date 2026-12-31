@@ -231,3 +231,27 @@ fn a_grant_that_cannot_be_read_is_never_said_forgotten() {
     assert!(std::fs::create_dir(&kept).is_ok());
     assert!(!forgotten(&ctx, "a7f3"));
 }
+
+/// The grants are one of lemonfiber's own files: a link or a pipe at their name is neither read
+/// nor waited on, and the member is said to be kept still.
+#[cfg(unix)]
+#[test]
+fn a_link_or_a_pipe_in_place_of_the_grants_is_never_read() {
+    let dir_scratch = Scratch::new("grants-led");
+    let dir = dir_scratch.to_path_buf();
+    let outside = dir.join("outside");
+    assert!(std::fs::write(&outside, "{}").is_ok());
+    let home = dir.join("home");
+    assert!(std::fs::create_dir(&home).is_ok());
+    let kept = home.join("grants.json");
+    lemonfiber_platform::fs::settle_root(&home);
+    let mut ctx = a_context().holding(dir_scratch).build();
+    ctx.settings.env_file = Some(home.join(".env"));
+
+    assert!(std::os::unix::fs::symlink(&outside, &kept).is_ok());
+    assert!(!forgotten(&ctx, "a7f3"));
+    assert!(std::fs::remove_file(&kept).is_ok());
+    let piped = std::process::Command::new("mkfifo").arg(&kept).status();
+    assert!(piped.is_ok_and(|ended| ended.success()));
+    assert!(!forgotten(&ctx, "a7f3"));
+}

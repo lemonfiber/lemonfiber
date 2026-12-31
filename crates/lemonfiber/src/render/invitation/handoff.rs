@@ -14,7 +14,7 @@
 use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
 use lemonfiber_core::model::{Handoff, HandoffRemedy, HandoffState};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::{offered, Offered};
+use lemonfiber_error::shell::{offered, Offered};
 
 use super::super::{qr, Lines};
 

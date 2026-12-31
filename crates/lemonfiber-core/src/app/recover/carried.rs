@@ -1,7 +1,7 @@
 //! What a reversal came to, kept apart from whether it is worth refusing over.
 
 use super::refusing::{left_holding, needs_service, not_opened, not_put_back, to_replace};
-use super::Undo;
+use super::{Staying, Undo};
 use crate::error::Problem;
 
 /// What a reversal came to, refused over the first change it left standing.
@@ -57,6 +57,8 @@ pub struct Carried {
     /// document with it, or, once the operating system refuses, would stop the whole
     /// reversal over a directory whose only fault is that somebody else is using it.
     pub still_holding: Vec<String>,
+    /// Directories root left where they are, whatever the journal says of them.
+    pub staying: Vec<Staying>,
     /// Secrets that must be replaced at the terminal: what they hold is not what the change
     /// left, or the earlier value is not kept.
     pub to_replace: Vec<String>,

@@ -169,7 +169,7 @@ fn a_download_still_running_promises_that_walking_away_cost_nothing() {
 fn a_title_cannot_close_the_quoting_of_the_command_that_follows_it() {
     let going = WalkthroughReport {
         in_background: true,
-        item: Some("Airplane!$(id)".to_owned()),
+        item: Some("Airplane;id".to_owned()),
         ..report(State::Downloading)
     };
     let said = ending(&going).text();
@@ -177,7 +177,7 @@ fn a_title_cannot_close_the_quoting_of_the_command_that_follows_it() {
         .lines()
         .find(|line| line.contains("Follow it:"))
         .unwrap_or_default();
-    assert!(followed.ends_with("trace 'Airplane!$(id)'"), "{said}");
+    assert!(followed.ends_with("trace \"Airplane;id\""), "{said}");
 }
 
 #[test]

@@ -39,7 +39,7 @@ pub(crate) struct Starting<'a> {
 
 impl Starting<'_> {
     /// The directory they are in.
-    fn at(&self) -> PathBuf {
+    pub(super) fn at(&self) -> PathBuf {
         self.root.join(CONFIGURATION_TREE).join(self.service)
     }
 }
@@ -55,32 +55,6 @@ pub(crate) fn digest(starting: Option<Starting<'_>>) -> Result<String, String> {
         lines.push('\n');
     }
     Ok(format!("sha256:{}", hex(lines.as_bytes())))
-}
-
-/// Keep a copy of a service's starting files beneath `root`, where they are found as
-/// [`Starting`] finds a plugin's own, in place of any copy kept there before.
-pub(crate) fn keep(from: Starting<'_>, root: &Path) -> Result<(), String> {
-    let files = held(Some(from))?;
-    let into = Starting {
-        root,
-        service: from.service,
-    }
-    .at();
-    let _ = std::fs::remove_dir_all(&into);
-    fs::shared_directory(&into)
-        .and_then(|()| {
-            files
-                .iter()
-                .try_for_each(|(path, bytes)| put(&into.join(path), bytes))
-        })
-        .map_err(|why| unmade(&into, &why))
-}
-
-/// `bytes` written at `at`, its directory made where it is not there.
-fn put(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    at.parent()
-        .map_or(Ok(()), fs::shared_directory)
-        .and_then(|()| fs::write_shared(at, bytes))
 }
 
 /// The SHA-256 of `bytes`, in lower-case hexadecimal.
@@ -422,7 +396,7 @@ impl Drop for Throwaway {
 }
 
 /// Why a copy could not be made.
-fn unmade(at: &Path, why: &std::io::Error) -> String {
+pub(super) fn unmade(at: &Path, why: &std::io::Error) -> String {
     format!(
         "the throwaway copy of the starting files could not be made at {}: {why}",
         at.display()

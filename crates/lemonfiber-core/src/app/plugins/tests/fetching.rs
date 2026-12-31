@@ -13,6 +13,14 @@ const TAGGED: &str = "2222222222222222222222222222222222222222";
 
 pub(super) use lemonfiber_fixtures::git::Remote as Serving;
 
+#[cfg(unix)]
+mod led;
+
+/// Whether root runs this.
+fn as_root() -> bool {
+    lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0)
+}
+
 /// A context whose runner is `serving`.
 pub(super) fn served(name: &str, serving: &Arc<Serving>) -> Ctx {
     let mut ctx = ctx(name);
@@ -162,6 +170,29 @@ async fn a_commit_that_will_not_be_fetched_is_refused_and_leaves_nothing() {
         "PLUGIN-16"
     );
     assert!(serving.left_nothing());
+}
+
+/// A source that will not answer is refused with what git was run without, since a private one
+/// answers nobody it does not know.
+#[tokio::test]
+async fn a_source_that_will_not_answer_is_told_what_lemonfiber_does_not_read() {
+    let serving = Arc::new(Serving::unlisted(
+        "fatal: could not read Username",
+        MANIFEST,
+    ));
+    let ctx = served("git-private", &serving);
+
+    let refused = from_git(&ctx, "https://example.org/plugin-komga").await;
+
+    let Err(problem) = refused else {
+        unreachable!("a source that does not answer installs nothing");
+    };
+    let said = format!("{:?}", problem.remedies);
+    assert!(
+        said.contains("neither this machine's git configuration nor yours"),
+        "{said}"
+    );
+    assert!(said.contains("Clone it with your own git"), "{said}");
 }
 
 /// A git that cannot be run at all is a source that could not be fetched.
@@ -360,20 +391,23 @@ async fn two_installs_of_one_commit_at_once_never_share_a_checkout() {
     assert!(serving.left_nothing());
 }
 
-/// A checkout is made under lemonfiber's own data directory rather than the temporary
-/// directory every user of the machine shares.
+/// A checkout is made where nobody else can change it: under lemonfiber's own data directory,
+/// and by root, whose is the operator's to change, in a directory of root's.
 #[test]
-fn a_checkout_is_made_under_lemonfibers_own_data_directory() {
+fn a_checkout_is_made_where_nobody_else_can_change_it() {
     let ctx = ctx("git-where");
     let data = crate::app::targets::layout(&ctx).map(|paths| paths.data_dir().to_path_buf());
 
     let at = super::super::fetching::checkout(&ctx, HEAD);
 
-    assert!(
-        at.as_ref()
-            .zip(data.as_ref())
-            .is_some_and(|(at, data)| at.starts_with(data.join("checkouts"))),
-        "{at:?} under {data:?}"
+    let within = if as_root() {
+        Some(lemonfiber_platform::beneath::temporary())
+    } else {
+        data.map(|data| data.join("checkouts"))
+    };
+    assert_eq!(
+        at.as_deref().and_then(std::path::Path::parent),
+        within.as_deref()
     );
 }
 

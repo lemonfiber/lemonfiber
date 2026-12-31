@@ -118,3 +118,53 @@ fn a_picture_the_plugin_ships_is_kept_under_a_name_of_its_own_and_goes_with_it()
     assert!(named(&ctx).is_empty());
     assert!(super::pictures(&a_context().build(), &installed).is_empty());
 }
+
+/// The place to keep them is lemonfiber's own directory, and a link in it leads nowhere: nothing
+/// is taken away or written where one leads, whoever installs.
+#[cfg(unix)]
+#[test]
+fn a_link_where_they_are_kept_takes_nothing_away_where_it_leads() {
+    use std::os::unix::fs::{chown, lchown, symlink, MetadataExt as _};
+    let dir = Scratch::unmade("kept-led");
+    let at = |name: &str| dir.join(name);
+    for made in [
+        "home",
+        "source/config/qualitysync",
+        "lib/qualitysync",
+        "theirs/quality",
+    ] {
+        assert!(std::fs::create_dir_all(at(made)).is_ok());
+    }
+    assert!(std::fs::write(at("source/config/qualitysync/a.yml"), "a").is_ok());
+    assert!(std::fs::write(at("lib/qualitysync/state"), "the system's").is_ok());
+    assert!(symlink(at("lib"), at("theirs/quality/config")).is_ok());
+    assert!(symlink(at("theirs"), at("home/plugin-starting")).is_ok());
+    if std::fs::metadata(at("home")).is_ok_and(|found| found.uid() == 0) {
+        for theirs in ["home", "theirs", "theirs/quality"] {
+            assert!(chown(at(theirs), Some(1000), Some(1001)).is_ok());
+        }
+        for link in ["home/plugin-starting", "theirs/quality/config"] {
+            assert!(lchown(at(link), Some(1000), Some(1001)).is_ok());
+        }
+    }
+    lemonfiber_platform::fs::settle_root(&at("home"));
+    let ctx = a_context()
+        .settings(Settings {
+            env_file: Some(at("home/.env")),
+            ..Settings::default()
+        })
+        .build();
+    let Some(installed) = installed() else {
+        unreachable!("the manifest of these tests reads");
+    };
+
+    kept(&ctx, &installed, &at("source"));
+
+    assert_eq!(
+        std::fs::read_to_string(at("lib/qualitysync/state"))
+            .ok()
+            .as_deref(),
+        Some("the system's")
+    );
+    assert!(!at("lib/qualitysync/a.yml").exists());
+}

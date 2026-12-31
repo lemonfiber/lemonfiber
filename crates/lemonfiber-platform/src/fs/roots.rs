@@ -4,7 +4,7 @@ use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
 use super::settled::as_far;
-use super::Owned;
+use super::{numbered, Owned};
 
 /// Something of root's in a directory of somebody else's.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +16,8 @@ pub struct Left {
     /// Whether it is a directory with nothing but root's own beneath it, so that it can be
     /// given back with everything in it.
     pub whole: bool,
+    /// Whether another name leads to it as well: giving it away gives away what stands there.
+    pub another: bool,
 }
 
 /// What looking for root's files came to.
@@ -49,7 +51,8 @@ struct Search<'a> {
 /// itself, or a directory above it, each with whoever the directory it is in belongs to, as
 /// `whose` reads an owner; and what could not be looked into. Each of `apart`, and what is on
 /// another volume, is left out, and a directory it stands in is never [`Left::whole`]; nor is
-/// one that could not be looked into, or one above `at`. `at` is looked at where it is, and no link beneath it is followed.
+/// one that could not be looked into, one above `at`, or one with a file another name leads to.
+/// `at` is looked at where it is, and no link beneath it is followed.
 #[must_use]
 pub fn left_by_root(at: &Path, apart: &[PathBuf], whose: fn(&Metadata) -> Option<Owned>) -> Looked {
     let real = as_far(at);
@@ -95,6 +98,7 @@ impl Search<'_> {
                     at: way.to_path_buf(),
                     to,
                     whole: false,
+                    another: false,
                 }),
                 None => heir = Some(own),
             }
@@ -111,7 +115,8 @@ impl Search<'_> {
         let roots = own.uid == 0;
         let heir = if roots { above } else { Some(own) };
         let before = self.found.len();
-        let mut whole = roots;
+        let another = roots && !meta.is_dir() && numbered(here, &meta).links != 1;
+        let mut whole = roots && !another;
         if meta.is_dir() {
             let entries = std::fs::read_dir(here).and_then(Iterator::collect::<Result<Vec<_>, _>>);
             if entries.is_err() {
@@ -131,6 +136,7 @@ impl Search<'_> {
                 at: here.to_path_buf(),
                 to,
                 whole: whole && meta.is_dir(),
+                another,
             });
         }
         whole

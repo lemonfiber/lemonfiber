@@ -11,7 +11,7 @@ use lemonfiber_core::model::{
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::trace::{Confidence, Coverage, Outcome as TraceOutcome, HISTORY_HORIZON};
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::here;
+use lemonfiber_error::shell::here;
 
 use super::Lines;
 

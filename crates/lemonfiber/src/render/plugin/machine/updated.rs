@@ -7,7 +7,7 @@
 //! cannot describe the same work in different words.
 
 use lemonfiber_core::plugin::{Placeholding, Reshipping, Restored, Update};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::super::super::Lines;
 

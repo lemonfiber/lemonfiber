@@ -28,7 +28,7 @@ pub use begun::{
     created as begun, directory, emptied, given_over, opened, renamed, taken_away, unlinked,
     written,
 };
-use begun::{new, put, sole, Names, LED};
+use begun::{held_or_new, new, put, Names, Unopened};
 pub use owning::{handed, rooted, temporary};
 use owning::{inherited, own};
 pub(crate) use reached::led;
@@ -60,23 +60,19 @@ pub fn make(path: &Path, within: &Path) -> Result<(), Refusal> {
 /// [`Refusal::Escaped`] where a link stands at its name or it names no file; the
 /// platform's words where a step or the open is refused otherwise.
 ///
-/// Where the writer is root, a file of root's in a directory of somebody else's is given to
-/// them.
+/// Where the writer is root, what it makes in a directory of somebody else's is given to them,
+/// and a file of root's that is there already is refused unless this run made it.
 pub fn created(path: &Path, within: &Path, mode: u32) -> Result<File, Refusal> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(Refusal::Escaped);
     };
     let here = opened_made(parent, within)?;
-    let flags =
-        OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let open = || openat(&here, name, flags, permitted(mode));
-    sole((&here, name), Names::written(), &open)
-        .and_then(|file| file.ok_or(Errno::LOOP))
-        .and_then(|file| inherited(&file, &here).map(|()| File::from(file)))
-        .map_err(|error| match error {
-            Errno::LOOP => Refusal::Escaped,
-            error => Refusal::Said(error.to_string()),
-        })
+    match held_or_new((&here, name), OFlags::empty(), mode) {
+        Ok(Ok(file)) => Ok(File::from(file)),
+        Ok(Err(Unopened::Led)) | Err(Errno::LOOP) => Err(Refusal::Escaped),
+        Ok(Err(why)) => Err(Refusal::Said(format!("{}: {}", path.display(), why.why()))),
+        Err(error) => Err(Refusal::Said(error.to_string())),
+    }
 }
 
 /// The directory `path`, made with every directory missing above it as [`make`] makes
@@ -247,8 +243,8 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
 ///
 /// # Errors
 ///
-/// Where a step is a link, it is not a plain file, root is led to it by a second name, it
-/// cannot be read, or it is larger than `limit`.
+/// Where a step is a link, it is not a plain file, root is led to it by a second name or it is
+/// root's in a directory of somebody else's, it cannot be read, or it is larger than `limit`.
 pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, Refusal> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(unread(path, "it names no file"));
@@ -256,9 +252,9 @@ pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, 
     let Some(here) = walked(parent, within, Kept::SHARED, false)? else {
         return Ok(None);
     };
-    let file = match read_in(&here, name) {
-        Ok(Some(file)) => file,
-        Ok(None) => return Err(unread(path, LED)),
+    let file = match read_in((&here, name), Names::Read) {
+        Ok(Ok(file)) => file,
+        Ok(Err(why)) => return Err(unread(path, why.why())),
         Err(Errno::NOENT) => return Ok(None),
         Err(error) => return Err(unread(path, &linked(error))),
     };
@@ -370,7 +366,7 @@ pub fn unpacked_file(
 ) -> Result<(), Refusal> {
     let names = [above, &[last]].concat();
     let here = unpacked_walk(root, above, PERMISSION_BITS)?;
-    new(&here, last, mode)
+    new(&here, last, mode, OFlags::empty())
         .map_err(std::io::Error::from)
         .and_then(|mut made| made.write_all(contents))
         .map_err(|error| unpacked(root, &names, &error.to_string()))

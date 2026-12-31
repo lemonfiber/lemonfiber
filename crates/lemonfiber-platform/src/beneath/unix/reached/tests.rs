@@ -5,7 +5,7 @@ use std::path::Path;
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
-use super::{entries, fresh, led, or_looked, reached, trusted};
+use super::{entries, fresh, led, or_looked, reached, trusted, unmade, LEFT_AFTER};
 use crate::scratch::Scratch;
 
 /// The user and group a directory is given to where root runs these.
@@ -201,4 +201,39 @@ fn a_volume_that_cannot_refuse_is_looked_at_first() {
     let mut left = entries(&here).unwrap_or_default();
     left.sort();
     assert_eq!(left, ["free", "stands"].map(OsString::from));
+}
+
+/// An empty directory a stopped run left under the name it is made by is taken away once it is
+/// old, and neither one just made, nor one that holds something, nor any other is.
+#[test]
+fn what_a_stopped_run_was_making_is_taken_away_once_it_is_old() {
+    let dir = Scratch::new("stopped");
+    let here = reached(dir.path(), None);
+    let here = here.unwrap_or_else(|why| unreachable!("the directory was just made: {why}"));
+    let old = std::time::SystemTime::now() - LEFT_AFTER * 2;
+    for (name, held, aged) in [
+        (".lemonfiber-making-old", false, true),
+        (".lemonfiber-making-new", false, false),
+        (".lemonfiber-making-held", true, true),
+        ("other", false, true),
+    ] {
+        let at = dir.path().join(name);
+        assert!(std::fs::create_dir(&at).is_ok());
+        if held {
+            assert!(std::fs::write(at.join("held"), "").is_ok());
+        }
+        if aged {
+            let changed = std::fs::File::open(&at).and_then(|at| at.set_modified(old));
+            assert!(changed.is_ok(), "{changed:?}");
+        }
+    }
+
+    assert!(unmade(&here).is_ok());
+
+    let mut left = entries(&here).unwrap_or_default();
+    left.sort();
+    assert_eq!(
+        left,
+        [".lemonfiber-making-held", ".lemonfiber-making-new", "other"].map(OsString::from)
+    );
 }

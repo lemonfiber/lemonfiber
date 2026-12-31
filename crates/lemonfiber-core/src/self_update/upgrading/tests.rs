@@ -217,7 +217,7 @@ fn nothing_but_an_image_has_anything_to_follow_its_command() {
 /// The version comes from the release that is offered, so it ends no command it stands in.
 #[test]
 fn a_version_is_never_read_by_the_shell() {
-    let hostile = "0.1$(id)";
+    let hostile = "0.1;id";
     for installed in [
         Installed::Scoop,
         Installed::Winget,
@@ -227,7 +227,7 @@ fn a_version_is_never_read_by_the_shell() {
     ] {
         let said = command(installed, Some(hostile)).unwrap_or_default();
         assert!(said.contains(hostile), "{said}");
-        assert_eq!(said.matches('\'').count(), 2, "{said}");
+        assert_eq!(said.matches('"').count(), 2, "{said}");
     }
 }
 

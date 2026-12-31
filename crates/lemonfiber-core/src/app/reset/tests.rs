@@ -314,16 +314,17 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
     assert_eq!(standing_back, [None, None]);
 }
 
-/// A project that is missing, one lemonfiber wrote that has fallen behind, and the profiles beside
-/// it are no edit to revert and are written all the same, so the reading names each, waits for a
+/// A project that is missing, one lemonfiber wrote that has fallen behind, and the profiles and
+/// the labels beside it are no edit to revert and are written all the same, so the reading names each, waits for a
 /// yes, and the reset that answers it names and writes the same files.
 #[tokio::test]
-async fn a_reading_names_the_project_and_the_profiles_a_reset_writes() {
+async fn a_reading_names_the_project_the_profiles_and_the_labels_a_reset_writes() {
     let (into, env) = scratch("project-writes");
     let _ = confirmed(&carried(&into, &env)).await;
     let project = into.join(crate::project::FILE);
     let profiles = into.join(".env");
-    for path in [&project, &profiles] {
+    let labels = into.join(crate::project::LABELS);
+    for path in [&project, &profiles, &labels] {
         let named = path.display().to_string();
         let held = std::fs::read_to_string(path).unwrap_or_default();
         assert!(std::fs::remove_file(path).is_ok(), "{named}");
@@ -333,6 +334,10 @@ async fn a_reading_names_the_project_and_the_profiles_a_reset_writes() {
         assert!(read.writes.contains(&named), "{named}: {:?}", read.writes);
         assert!(read.reverted.is_empty(), "{:?}", read.reverted);
         assert!(read.pending && !path.exists(), "{named}");
+        assert_eq!(
+            read.records,
+            env.parent().map(|at| at.display().to_string())
+        );
         let done = reset(&carried(&into, &env), Some(read.offer)).await;
         assert_eq!(done.map(|done| done.writes).ok(), Some(read.writes));
         assert_eq!(std::fs::read_to_string(path).ok(), Some(held), "{named}");
@@ -362,6 +367,7 @@ async fn a_reading_names_each_secrets_file_a_reset_writes() {
     let _ = confirmed(&carried(&into, &env)).await;
     let before = reset(&carried(&into, &env), None).await.unwrap_or_default();
     assert!(before.writes.is_empty(), "{before:?}");
+    assert_eq!(before.records, None);
     let ctx = carried(&into, &env);
     let file = crate::app::targets::layout(&ctx)
         .map(|paths| paths.secrets_files())

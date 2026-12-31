@@ -27,6 +27,7 @@ fn found(named: &[(&str, u32, bool)]) -> BTreeMap<PathBuf, Left> {
                 at: at.clone(),
                 to: somebody(*uid),
                 whole: *whole,
+                another: false,
             };
             (at, left)
         })
@@ -67,6 +68,34 @@ fn what_is_roots_is_named_with_the_command_that_gives_each_back_to_its_own() {
             "lemonfiber doctor",
         ]
     );
+}
+
+/// A file another name leads to is named with the rest and stands in no command.
+#[test]
+fn a_file_another_name_leads_to_is_named_and_given_no_command() {
+    let mut found = found(&[
+        ("/home/a/.env", 1000, false),
+        ("/home/a/profile", 1000, false),
+    ]);
+    if let Some(second) = found.get_mut(std::path::Path::new("/home/a/profile")) {
+        second.another = true;
+    }
+
+    let said = verdict(&found, &BTreeSet::new());
+
+    let typed = typed(&said);
+    assert_eq!(
+        typed.first().map(String::as_str),
+        Some("sudo chown -h 1000:1000 /home/a/.env")
+    );
+    assert!(
+        typed.iter().all(|one| !one.contains("profile")),
+        "{typed:?}"
+    );
+    assert!(matches!(&said, Verdict::Fail(problem) if problem
+        .remedies
+        .iter()
+        .any(|one| one.action.contains("Another name leads") && one.action.contains("/home/a/profile"))));
 }
 
 /// Root for a directory nobody may write in, nobody known for a link, and somebody else for

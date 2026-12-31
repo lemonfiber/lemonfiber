@@ -149,6 +149,40 @@ fn a_directory_of_roots_above_the_one_looked_at_is_named() {
     assert!(looked.unread.is_empty());
 }
 
+/// A file of root's that another name leads to is told apart, and keeps each directory it is in
+/// from being given back with everything in it.
+#[cfg(unix)]
+#[test]
+fn a_file_of_roots_with_another_name_is_told_apart_and_given_back_with_nothing() {
+    let dir = Scratch::new("left-second");
+    let home = real(&dir).join("home");
+    let outside = real(&dir).join("outside");
+    made(&home, &[("own/deep/one", "root"), ("alone", "root")]);
+    assert!(write_shared(&outside, b"root").is_ok());
+    assert!(std::fs::hard_link(&outside, home.join("own/deep/second")).is_ok());
+    let theirs = ["own/deep", "own"];
+    roots(&home, &theirs, true);
+
+    let found = left_by_root(&home, &[], marked).left;
+
+    roots(&home, &theirs, false);
+    let told: Vec<(PathBuf, bool, bool)> = found
+        .iter()
+        .filter_map(|one| Some((one.at.strip_prefix(&home).ok()?, one.whole, one.another)))
+        .map(|(at, whole, another)| (at.to_path_buf(), whole, another))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("alone".into(), false, false),
+            ("own".into(), false, false),
+            ("own/deep".into(), false, false),
+            ("own/deep/one".into(), false, false),
+            ("own/deep/second".into(), false, true),
+        ]
+    );
+}
+
 /// A directory that cannot be looked into is said, unless it is root's and named already.
 #[cfg(unix)]
 #[test]

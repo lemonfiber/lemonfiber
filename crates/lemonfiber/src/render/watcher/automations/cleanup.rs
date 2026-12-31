@@ -3,7 +3,7 @@
 use lemonfiber_core::model::{
     Cleaned, CleanupCandidate, CleanupPlan, CleanupReport, CleanupRule, CleanupState,
 };
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 use lemonfiber_words::bytes::humanize;
 
 use super::proved_by;

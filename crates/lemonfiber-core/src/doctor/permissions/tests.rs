@@ -10,10 +10,12 @@ fn two() -> Vec<Guarded> {
         Guarded {
             what: "the settings file".to_owned(),
             at: PathBuf::from("/somewhere/lemonfiber/.env"),
+            elsewhere: false,
         },
         Guarded {
             what: "the web interface's password".to_owned(),
             at: PathBuf::from("/somewhere/lemonfiber/admission.json"),
+            elsewhere: false,
         },
     ]
 }
@@ -138,4 +140,55 @@ fn each_file_within_a_guarded_directory_is_guarded_too() {
 
     assert!(at.contains(&files), "{at:?}");
     assert!(at.contains(&files.join("gluetun.env")), "{at:?}");
+}
+
+/// A link and a second name lead to a file elsewhere, which may be one everybody has to read:
+/// each is named, and stands in no command.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_guarded_name_that_leads_elsewhere_is_named_and_closed_by_no_command() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("permissions-led");
+    let paths = Paths::rooted(&scratch.path().join("config"), &scratch.path().join("data"));
+    let files = paths.secrets_files();
+    let outside = scratch.path().join("outside");
+    assert!(std::fs::create_dir_all(&files).is_ok());
+    assert!(std::fs::write(&outside, "everybody's").is_ok());
+    assert!(std::fs::write(files.join("own.env"), "ours").is_ok());
+    assert!(std::os::unix::fs::symlink(&outside, files.join("link.env")).is_ok());
+    assert!(std::fs::hard_link(&outside, files.join("name.env")).is_ok());
+
+    let guarded = guarded(&paths);
+    let elsewhere = |name: &str| {
+        let named = guarded.iter().find(|one| one.at.ends_with(name));
+        named.map(|one| one.elsewhere)
+    };
+    assert_eq!(elsewhere("own.env"), Some(false));
+    assert_eq!(elsewhere("link.env"), Some(true));
+    assert_eq!(elsewhere("name.env"), Some(true));
+
+    let open = Files::owning(vec![
+        ("own.env", 0o644),
+        ("link.env", 0o644),
+        ("name.env", 0o644),
+    ]);
+    let findings = PermissionsCheck::new(open, guarded).run().await;
+    let Some(crate::doctor::Verdict::Warn(problem)) = findings.first().map(|one| &one.verdict)
+    else {
+        unreachable!("open files are a warning, not {findings:?}");
+    };
+    let typed: Vec<&str> = problem
+        .remedies
+        .iter()
+        .filter_map(|one| one.detail.as_deref())
+        .collect();
+    assert!(
+        matches!(typed.as_slice(), [one] if one.starts_with("chmod") && one.contains("own.env")
+            && !one.contains("link.env") && !one.contains("name.env")),
+        "{typed:?}"
+    );
+    let said = format!("{:?}", problem.remedies);
+    assert!(
+        said.contains("link.env") && said.contains("name.env"),
+        "{said}"
+    );
 }

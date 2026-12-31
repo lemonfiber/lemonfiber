@@ -1900,6 +1900,7 @@ version = "0.19.2"
 dependencies = [
  "async-trait",
  "lemonfiber-contract",
+ "lemonfiber-platform",
  "lemonfiber-ports",
  "schemars",
  "serde",
@@ -2021,6 +2022,7 @@ name = "lemonfiber-manifest"
 version = "0.19.2"
 dependencies = [
  "lemonfiber-bundled",
+ "lemonfiber-platform",
  "schemars",
  "serde",
  "serde_json",
@@ -2086,6 +2088,7 @@ dependencies = [
  "lemonfiber-conformance",
  "lemonfiber-contract",
  "lemonfiber-manifest",
+ "lemonfiber-platform",
  "regex",
  "schemars",
  "serde",

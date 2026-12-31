@@ -154,7 +154,10 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
             if !ctx.dry_run {
                 let stamp = ctx.stamp();
                 let applying = applying(ctx, &paths, stamp, guard.as_ref());
-                super::recovered(&mut wizard, &applying, choice)?;
+                for one in super::recovered(&mut wizard, &applying, choice)? {
+                    let said = format!("{} stays: {}", one.at, one.because);
+                    ctx.narrator.say(&said).await;
+                }
                 // Starting over forgot the answers, so the walk is back at its
                 // beginning — and a report still reading them off the wizard in hand
                 // would describe a run that no longer exists anywhere.

@@ -298,5 +298,5 @@ fn a_name_no_line_can_carry_is_told_to_be_typed_by_hand() {
     .text();
 
     assert!(said.contains("To invite them: lemonfiber invite"), "{said}");
-    assert!(lemonfiber_platform::shell::is_by_hand(&said), "{said}");
+    assert!(lemonfiber_error::shell::is_by_hand(&said), "{said}");
 }

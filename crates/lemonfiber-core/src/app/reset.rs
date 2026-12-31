@@ -40,6 +40,7 @@ pub(crate) async fn reset(
     read.offer = offer(&read);
     let Some(answered) = agreement else {
         read.pending = read.would_change();
+        read.records = records(ctx).filter(|_| read.pending);
         return Ok(read);
     };
     let moved = crate::agreement::differs(&answered, &read.offer, &OFFERED);
@@ -54,8 +55,15 @@ pub(crate) async fn reset(
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         watched: crate::seed::run::lost(None, guards.iter()),
         guards,
+        records: records(ctx).filter(|_| read.would_change()),
         ..done
     })
+}
+
+/// Where lemonfiber keeps its own records, which every reset that changes something writes.
+fn records(ctx: &Ctx) -> Option<String> {
+    let kept = super::targets::beside_env(ctx, crate::config::paths::MATERIALISED)?;
+    Some(kept.parent()?.display().to_string())
 }
 
 /// The offer `read`, a reading of a reset, makes: each edit it reverts, each connection it
@@ -169,18 +177,19 @@ async fn reading(
         super::project::Pass::Preview
     };
     writes.extend(super::project::unwritten(ctx, &project.text).map_err(refused)?);
-    reverted.extend(super::project::materialised(ctx, &project.text, pass).map_err(refused)?);
-    writes.extend(
-        super::project::secrets_unwritten(ctx, &manifest, register.installed()).map_err(unkept)?,
-    );
-    let writes = writes
-        .into_iter()
-        .map(|path| path.display().to_string())
-        .collect();
+    let secrets =
+        super::project::secrets_unwritten(ctx, &manifest, register.installed()).map_err(unkept)?;
+    writes.extend(super::project::unlabelled(ctx, &project.text, &secrets));
+    writes.extend(secrets);
     if confirm {
         super::project::overlaid(ctx)?;
         super::project::secrets_written(ctx, &manifest, register.installed()).map_err(unkept)?;
     }
+    reverted.extend(super::project::materialised(ctx, &project.text, pass).map_err(refused)?);
+    let writes = writes
+        .into_iter()
+        .map(|path| path.display().to_string())
+        .collect();
 
     // The connections a drifted service value reverts — the download-client categories the
     // operator changed. Read-only unless confirmed, so a preview lists them without writing.

@@ -15,6 +15,7 @@ use std::ffi::OsStr;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use lemonfiber_platform::fs;
 use serde::Deserialize;
 use toml::{Table, Value};
 
@@ -135,7 +136,7 @@ pub fn assemble(root: &str, services: &BTreeMap<String, String>) -> Result<Strin
 /// [`assemble`] refuses.
 pub fn read(stack: &Path) -> Result<String, Failure> {
     let at = stack.join(ROOT);
-    let root = std::fs::read_to_string(&at).map_err(|why| Failure::unreadable(&at, &why))?;
+    let root = fs::text(&at).map_err(|why| Failure::unreadable(&at, &why))?;
     let files = service_files(&stack.join(SERVICES))?;
     let secrets = declaring_secrets(&files);
     if !secrets.is_empty() {
@@ -170,21 +171,18 @@ fn declaring_secrets(files: &BTreeMap<String, String>) -> Vec<Violation> {
 /// Every `.toml` file in `directory`, by name, with its text. Nothing else there is
 /// read: a stray `.DS_Store` is not a service file, and need not be text.
 fn service_files(directory: &Path) -> Result<BTreeMap<String, String>, Failure> {
-    let entries = match std::fs::read_dir(directory) {
+    let entries = match fs::listing(directory) {
         Ok(entries) => entries,
         Err(why) if why.kind() == ErrorKind::NotFound => return Ok(BTreeMap::new()),
         Err(why) => return Err(Failure::unreadable(directory, &why)),
     };
     let mut files = BTreeMap::new();
-    // An entry the directory cannot list is left out, and the `include` entry that
-    // names it is then refused as naming no file, which says where to look.
-    for path in entries.flatten().map(|entry| entry.path()) {
+    for path in entries.into_iter().map(|entry| entry.path()) {
         let name = path.file_name().and_then(OsStr::to_str).unwrap_or_default();
         if !name.ends_with(EXTENSION) || !path.is_file() {
             continue;
         }
-        let text =
-            std::fs::read_to_string(&path).map_err(|why| Failure::unreadable(&path, &why))?;
+        let text = fs::text(&path).map_err(|why| Failure::unreadable(&path, &why))?;
         files.insert(name.to_owned(), text);
     }
     Ok(files)

@@ -87,11 +87,9 @@ fn verdict(found: &BTreeMap<PathBuf, Left>, unread: &BTreeSet<PathBuf>) -> Verdi
             }
         };
     }
-    let mut to: BTreeMap<(u32, u32), (Vec<PathBuf>, Vec<PathBuf>)> = BTreeMap::new();
+    let mut to: BTreeMap<(u32, u32), Vec<&Left>> = BTreeMap::new();
     for left in found.values() {
-        let (alone, whole) = to.entry((left.to.uid, left.to.gid)).or_default();
-        let named = if left.whole { whole } else { alone };
-        named.push(left.at.clone());
+        to.entry((left.to.uid, left.to.gid)).or_default().push(left);
     }
     let mut problem = Problem::declared(
         LEFT_BY_ROOT,
@@ -103,8 +101,8 @@ fn verdict(found: &BTreeMap<PathBuf, Left>, unread: &BTreeSet<PathBuf>) -> Verdi
             listed(unread)
         ));
     }
-    for (owner, (alone, whole)) in &to {
-        problem = problem.or_try(crate::config::store::given_back(*owner, alone, whole));
+    for (owner, left) in &to {
+        problem = problem.or_try(crate::config::store::given_back(*owner, left));
     }
     Verdict::Fail(
         problem.or_try(

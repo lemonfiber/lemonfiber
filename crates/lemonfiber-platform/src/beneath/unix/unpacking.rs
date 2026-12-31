@@ -91,7 +91,7 @@ impl Unpacking {
     pub fn file(&self, above: &[&OsStr], last: &OsStr, mode: u32) -> io::Result<File> {
         let here = self.reach(above)?;
         let _ = unlinkat(&here, last, AtFlags::empty());
-        Ok(new(&here, last, mode)?)
+        Ok(new(&here, last, mode, OFlags::empty())?)
     }
 
     fn reach(&self, names: &[&OsStr]) -> io::Result<OwnedFd> {

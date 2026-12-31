@@ -15,7 +15,6 @@ pub mod awake;
 pub mod beneath;
 pub mod fs;
 pub mod host;
-pub mod shell;
 
 #[cfg(test)]
 mod scratch;

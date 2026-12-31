@@ -146,10 +146,7 @@ impl Lines {
     /// `line`, then the command `words` as whoever reads it types it, a word left to type by
     /// hand on a line of its own.
     pub(crate) fn offer(&mut self, line: &str, words: &[&str]) {
-        self.block(&format!(
-            "{line}{}",
-            lemonfiber_platform::shell::here(words)
-        ));
+        self.block(&format!("{line}{}", lemonfiber_error::shell::here(words)));
     }
 
     /// The command `line` is, or `words`, where no line of them is safe to paste.
@@ -157,7 +154,7 @@ impl Lines {
         match line {
             Some(line) => self.put(format!("  {line}")),
             None if words.is_empty() => {}
-            None => self.block(&format!("  {}", lemonfiber_platform::shell::here(words))),
+            None => self.block(&format!("  {}", lemonfiber_error::shell::here(words))),
         }
     }
 

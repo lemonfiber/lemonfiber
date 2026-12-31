@@ -231,7 +231,7 @@ pub fn read(root: &Path, named: &str) -> Result<Recording, Unrunnable> {
             "{named} leads outside the plugin's own source"
         )));
     };
-    let text = std::fs::read_to_string(root.join(inside))
+    let text = lemonfiber_platform::fs::text(root.join(inside))
         .map_err(|unreadable| Unrunnable(format!("{named} could not be read: {unreadable}")))?;
     serde_json::from_str(&text)
         .map_err(|unreadable| Unrunnable(format!("{named} is not a recording: {unreadable}")))

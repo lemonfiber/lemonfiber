@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_core::wiring::{Contest, StandingBy};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::super::super::Lines;
 

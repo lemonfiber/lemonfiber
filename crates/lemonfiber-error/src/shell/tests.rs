@@ -1,8 +1,13 @@
+use lemonfiber_platform::host::{HostOs, HOST_OS};
+
 use super::{
-    at, here, in_order, is_by_hand, is_unfinished, offer, posix, powershell, reading, settle, word,
-    words, Shell, ANY, LEFT_OUT, POSIX, WINDOWS,
+    at, here, in_order, is_by_hand, is_unfinished, offer, posix, reading, removing, settle, word,
+    words, Shell, Untyped, ANY, POSIX, WINDOWS,
 };
-use crate::host::HostOs;
+use crate::problem::Remedy;
+use crate::withheld::REDACTED;
+
+mod read_back;
 
 /// A value of each kind a shell reads something in, ahead of what it would run.
 const HOSTILE: [&str; 9] = [
@@ -14,7 +19,7 @@ const UNTYPED: &str = "no form";
 
 /// How `value` is written for `shells`.
 fn typed(value: &str, shells: &[Shell]) -> String {
-    super::typed(value, shells).unwrap_or_else(|| UNTYPED.to_owned())
+    super::typed(value, shells).unwrap_or_else(|_| UNTYPED.to_owned())
 }
 
 /// The line `words` are for `shells`.
@@ -41,26 +46,27 @@ fn a_posix_shell_is_handed_each_value_whole() {
             r#""a;id""#,
             r#""a|id""#,
             r#""a&id""#,
-            "\"a\nid\"",
+            UNTYPED,
             r"'a'\\''\''; id'",
         ]
     );
 }
 
-/// `PowerShell` alone takes any of them, a quote written twice between single ones.
+/// `PowerShell` is handed only what double quotes hold: between single ones the other shell of
+/// Windows hands the quotes on.
 #[test]
-fn powershell_is_handed_each_value_whole() {
+fn powershell_is_handed_only_what_double_quotes_hold() {
     assert_eq!(
         written(&[Shell::PowerShell]),
         [
             r#""a' b""#,
-            r#"'a" b'"#,
-            "'a$(id)'",
-            "'a`id`'",
+            UNTYPED,
+            UNTYPED,
+            UNTYPED,
             r#""a;id""#,
             r#""a|id""#,
             r#""a&id""#,
-            "\"a\nid\"",
+            UNTYPED,
             r#""a\'; id""#,
         ]
     );
@@ -96,8 +102,8 @@ fn a_windows_line_is_safe_in_both_of_its_shells() {
         [
             r#""a' b""#,
             UNTYPED,
-            "'a$(id)'",
-            "'a`id`'",
+            UNTYPED,
+            UNTYPED,
             r#""a;id""#,
             r#""a|id""#,
             r#""a&id""#,
@@ -109,20 +115,19 @@ fn a_windows_line_is_safe_in_both_of_its_shells() {
     assert_eq!(typed("100% legal", WINDOWS), UNTYPED);
 }
 
-/// Single quotes mean nothing to the command prompt, which ends a word at a space inside them
-/// all the same: a name holding what only they would keep as text, and a letter that ends a
-/// word, is left for whoever types the line, so that no name adds a flag of its own.
+/// Single quotes mean nothing to the command prompt, which hands them on as part of the word: a
+/// name holding what only they would keep as text is left for whoever types the line, so that no
+/// name adds a flag of its own and none is another name.
 #[test]
 fn no_name_adds_a_flag_where_the_command_prompt_may_read_it() {
     let torrent = r"x --config-dir=C:\evil$";
     for shells in [WINDOWS, ANY] {
-        for name in [torrent, "a $(id)", "a`b,c", "a$b;c", "a$b=c", "=$b"] {
+        for name in [torrent, "a $(id)", "a`b,c", "a$b;c", "a$b=c", "=$b", "a$"] {
             assert_eq!(typed(name, shells), UNTYPED, "{name}");
         }
         let line = offer(&["lemonfiber", "stop-seeding", torrent], shells);
         assert_eq!((line.line, line.by_hand), (None, vec![torrent.to_owned()]));
     }
-    assert_eq!(typed(torrent, &[Shell::PowerShell]), format!("'{torrent}'"));
 }
 
 /// A line whose reader is not known holds only what every shell reads alike.
@@ -133,8 +138,8 @@ fn a_line_for_an_unknown_machine_is_safe_in_every_shell() {
         [
             r#""a' b""#,
             UNTYPED,
-            "'a$(id)'",
-            "'a`id`'",
+            UNTYPED,
+            UNTYPED,
             r#""a;id""#,
             r#""a|id""#,
             r#""a&id""#,
@@ -167,12 +172,13 @@ fn a_word_with_no_safe_form_is_shown_beside_the_command() {
     assert!(is_by_hand(&said));
 
     let twice = offer(&["a\nb", "c\u{3}d"], ANY);
-    assert_eq!(twice.by_hand, ["a\nb", "c\u{3}d"]);
+    assert_eq!(twice.by_hand, [r"a\nb", r"c\u{3}d"]);
     assert_eq!(
         twice.said().lines().skip(1).collect::<Vec<_>>(),
         [
             r"    a\nb",
-            "then by hand, as one word, the text on the next line, which is no part of a command",
+            "then by hand, as one word, the text on the next line, which is no part of a command \
+             and holds letters that are not drawn, each written there by its number",
             r"    c\u{3}d",
         ]
     );
@@ -189,7 +195,9 @@ fn a_safe_command_is_a_line() {
     assert!(offered.by_hand.is_empty());
     assert_eq!(offered.clone().said(), r#"lemonfiber trace "two words""#);
     assert!(!is_by_hand(&offered.said()));
-    assert!(is_by_hand(LEFT_OUT));
+    for why in [Untyped::Read, Untyped::Unseen, Untyped::Withheld] {
+        assert!(is_by_hand(why.left_out()), "{why:?}");
+    }
 }
 
 /// A command with a value to fill in is not one to copy as it is, and one without is.
@@ -198,7 +206,7 @@ fn a_command_with_a_value_to_fill_in_is_unfinished() {
     for said in [
         "lemonfiber logs <service>",
         "lemonfiber settings set tz=<value>",
-        LEFT_OUT,
+        Untyped::Read.left_out(),
     ] {
         assert!(is_unfinished(said), "{said}");
     }
@@ -248,17 +256,13 @@ fn a_path_that_is_no_text_is_never_part_of_a_line() {
     assert!(is_by_hand(&offered.said()));
 }
 
-/// `PowerShell` ends a word at a curly single quote as at a straight one, and reads a curly
-/// double quote as a straight one.
+/// `PowerShell` reads a curly double quote as a straight one, and ends a word at it.
 #[test]
 fn a_curly_quote_ends_no_word_for_powershell() {
-    for quote in ['\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}'] {
-        assert_eq!(
-            powershell(&format!("a{quote}b")),
-            format!("'a{quote}{quote}b'")
-        );
+    for quote in ['\u{201c}', '\u{201d}', '\u{201e}'] {
+        assert_eq!(typed(&format!("a {quote}id"), WINDOWS), UNTYPED);
     }
-    assert_eq!(typed("\u{201d}id", WINDOWS), "'\u{201d}id'");
+    assert_eq!(typed("a \u{2019}id", WINDOWS), "\"a \u{2019}id\"");
 }
 
 /// Between single quotes `fish` reads a backslash, so it stands outside them.
@@ -275,11 +279,17 @@ fn a_plain_word_is_typed_without_quotes() {
         for plain in ["tv", "render@jellyfin", "/srv/media", "https://host:80/a=b"] {
             assert_eq!(typed(plain, shells), plain);
         }
-        for other in ["", "two words", "@splatted", "=command", "a,b", "~/media"] {
+        for other in ["two words", "@splatted", "=command", "a,b", "~/media"] {
             assert_eq!(typed(other, shells), format!("\"{other}\""));
         }
     }
     assert_eq!(typed(r"C:\media", WINDOWS), r"C:\media");
+    assert_eq!(typed("", POSIX), "\"\"");
+    assert_eq!(typed("", WINDOWS), UNTYPED);
+    for split in ["-a.b", "-a:b"] {
+        assert_eq!(typed(split, POSIX), split);
+        assert_eq!(typed(split, WINDOWS), format!("\"{split}\""));
+    }
 }
 
 /// A command is copied as the words it runs: one holding a space stays one, and the rest are
@@ -320,9 +330,9 @@ fn the_shells_follow_from_the_machine_and_the_container() {
 fn what_the_run_settled_is_what_a_line_is_written_for() {
     settle(true);
     settle(false);
-    let settled = at(crate::host::HOST_OS, Some(true));
+    let settled = at(HOST_OS, Some(true));
     assert_eq!(reading(), settled);
-    for said in ["tv", "two words", "a$(id)", "a;id", "a | b", ""] {
+    for said in ["tv", "two words", "a;id", "a | b"] {
         assert_eq!(word(said), typed(said, settled));
         assert_eq!(here(&["run", said]), format!("run {}", word(said)));
         assert_eq!(
@@ -330,7 +340,7 @@ fn what_the_run_settled_is_what_a_line_is_written_for() {
             format!("run {}", words(&[said, "tv"]))
         );
     }
-    assert_eq!(word("a\u{3}b"), LEFT_OUT);
+    assert_eq!(word("a\u{3}b"), Untyped::Unseen.left_out());
 }
 
 /// A path of Windows stands as it is on a Windows machine, and between quotes where it holds a
@@ -356,5 +366,69 @@ fn a_word_a_windows_shell_reads_something_in_is_never_left_bare() {
     assert_eq!(typed("%NAME%", POSIX), "\"%NAME%\"");
     for shells in [WINDOWS, ANY] {
         assert_eq!(typed("%NAME%", shells), UNTYPED);
+    }
+}
+
+/// What a remedy says of the command `words`, and whether it is one to type by hand.
+fn remedied(words: &[&str], shells: &[Shell]) -> (String, bool) {
+    let remedy = Remedy::new("Run it").with_detail(offer(words, shells).said());
+    (remedy.detail.unwrap_or_default(), remedy.by_hand)
+}
+
+/// A name that reads as a secret is in no command, since withholding it takes the quote after
+/// it with it: what stands after it would then run.
+#[test]
+fn a_name_that_reads_as_a_secret_is_in_no_command() {
+    for shells in [POSIX, WINDOWS, ANY] {
+        for name in [
+            "! TOKEN=b",
+            "TOKEN=b",
+            "/Users/op/tv=hd/.env",
+            "x api_key: y",
+            "x_key:",
+        ] {
+            let (said, by_hand) = remedied(&["chown", "501:20", name, "a (id)"], shells);
+
+            assert!(by_hand && is_by_hand(&said), "{name}");
+            assert!(said.contains("reads as a secret"), "{name}");
+            assert!(!said.contains(&format!("\"{name}\"")), "{name}");
+        }
+    }
+    let (said, by_hand) = remedied(&["rm", "a  b", REDACTED], POSIX);
+    assert!(by_hand && said.contains("\"a  b\""), "{said}");
+    let (said, _) = remedied(&["chown", "/Users/op/tv=hd"], POSIX);
+    assert!(!said.contains("tv=hd"));
+}
+
+/// A letter that is not drawn is never part of a line, and is told by its number.
+#[test]
+fn a_letter_nobody_sees_is_in_no_command() {
+    for hidden in [
+        '\u{200b}', '\u{ad}', '\u{202e}', '\u{2066}', '\u{feff}', '\u{85}',
+    ] {
+        let name = format!("/srv/a{hidden}b");
+        for shells in [POSIX, WINDOWS, ANY] {
+            let offered = offer(&["rm", "-rf", &name], shells);
+            assert_eq!(offered.line, None, "{hidden:?}");
+            let said = offered.said();
+            assert!(!said.contains(hidden), "{said}");
+            assert!(
+                said.contains(&hidden.escape_default().to_string()),
+                "{said}"
+            );
+        }
+    }
+}
+
+/// On Windows a path is taken away as the path it is, and never as a pattern of others.
+#[test]
+fn a_path_with_brackets_takes_away_no_other() {
+    let windows = removing(HostOs::Windows, r"C:\data\[ab]");
+    assert_eq!(
+        line(&windows, WINDOWS),
+        r#"Remove-Item -LiteralPath "C:\data\[ab]" -Recurse -Force"#
+    );
+    for host in [HostOs::Linux, HostOs::MacOs, HostOs::Other] {
+        assert_eq!(removing(host, "/srv/a b"), ["rm", "-rf", "/srv/a b"]);
     }
 }

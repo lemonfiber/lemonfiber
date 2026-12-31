@@ -60,7 +60,7 @@ pub(crate) fn kept(report: &Stored) -> Lines {
             Some(agreement) => format!(
                 "Nothing was removed. Start Docker and add --confirm to remove it. To remove it \
                  all the same, add --unseen {}: what goes is lost for good.",
-                lemonfiber_platform::shell::word(agreement)
+                lemonfiber_error::shell::word(agreement)
             ),
             None => "Nothing was removed. Add --confirm to remove it.".to_owned(),
         });

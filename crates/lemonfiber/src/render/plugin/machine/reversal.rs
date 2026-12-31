@@ -2,7 +2,7 @@
 
 use lemonfiber_core::app::putting_back::Reversal;
 use lemonfiber_core::journal::{Action, Undo};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::super::super::Lines;
 

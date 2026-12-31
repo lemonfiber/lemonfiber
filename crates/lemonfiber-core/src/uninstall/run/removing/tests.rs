@@ -212,8 +212,10 @@ fn no_instruction_for_lemonfibers_own_files_asks_for_administrative_rights() {
 
 #[test]
 fn windows_is_given_a_windows_command_and_the_rest_are_not() {
-    assert!(by_hand(Environment::Windows, Path::new("/a")).starts_with("Remove-Item"));
-    assert!(by_hand(Environment::MacOs, Path::new("/a")).starts_with("rm -rf"));
+    assert!(by_hand(Environment::Windows, Path::new("/a"))
+        .starts_with("As the account that owns it: Remove-Item -LiteralPath "));
+    assert!(by_hand(Environment::MacOs, Path::new("/a"))
+        .starts_with("As the account that owns it: rm -rf"));
 }
 
 /// A stop that did not work names what still runs.

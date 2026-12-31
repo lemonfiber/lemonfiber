@@ -26,7 +26,7 @@ use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
 use crate::error::{Problem, Remedy, State};
 use crate::model::StillGoing;
-use crate::platform::Environment;
+use crate::platform::{Environment, HostOs};
 use crate::stack::compose::Action;
 use crate::uninstall::{Backups, Left, Manifest, Removal, Sort, Tier};
 
@@ -433,17 +433,14 @@ fn but_for(at: &Path, kept: Option<&Path>) -> String {
 /// escalating would paper over rather than fix.
 fn by_hand(environment: Environment, at: &Path) -> String {
     let at = at.display().to_string();
-    let offered = match environment {
-        Environment::Windows => crate::shell::offered(&["Remove-Item", "-Recurse", "-Force", &at]),
-        Environment::MacOs
-        | Environment::LinuxNative
-        | Environment::LinuxDesktop
-        | Environment::Unsupported => crate::shell::offered(&["rm", "-rf", &at]),
+    let host = match environment {
+        Environment::Windows => HostOs::Windows,
+        Environment::MacOs => HostOs::MacOs,
+        Environment::LinuxNative | Environment::LinuxDesktop => HostOs::Linux,
+        Environment::Unsupported => HostOs::Other,
     };
-    match offered.line {
-        Some(line) => format!("{line} — as the account that owns it"),
-        None => format!("As the account that owns it: {}", offered.said()),
-    }
+    let offered = crate::shell::offered(&crate::shell::removing(host, &at));
+    format!("As the account that owns it: {}", offered.said())
 }
 
 #[cfg(test)]

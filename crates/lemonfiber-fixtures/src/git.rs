@@ -126,7 +126,7 @@ impl Remote {
         self.asked()
             .iter()
             .filter_map(|one| match one.as_slice() {
-                [init, quiet, at] if init == "init" && quiet == "--quiet" => Some(at.into()),
+                [_, at, init, ..] if init == "init" => Some(at.into()),
                 _ => None,
             })
             .collect()
@@ -196,7 +196,7 @@ impl Remote {
                 Ok(listed) => spoke(listed),
                 Err(why) => refused(why),
             },
-            ["init", "--quiet", at] => {
+            ["-C", at, "init", ..] => {
                 let _ = std::fs::create_dir_all(at);
                 spoke("")
             }
@@ -255,7 +255,8 @@ fn filled(fake: &Remote, argv: &[String]) {
     }
 }
 
-/// What git was asked, without `git` and the `-c` pairs every command carries.
+/// What git was asked, without `git` and the `-c` pairs every command carries, nor where it runs
+/// where that is in no repository.
 #[must_use]
 pub fn asked_of(argv: &[String]) -> Vec<String> {
     let mut rest = argv.get(1..).unwrap_or_default();
@@ -264,6 +265,11 @@ pub fn asked_of(argv: &[String]) -> Vec<String> {
             break;
         }
         rest = after;
+    }
+    if let [_, _, nowhere, after @ ..] = rest {
+        if nowhere.starts_with("--git-dir=") {
+            rest = after;
+        }
     }
     rest.to_vec()
 }

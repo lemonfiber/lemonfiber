@@ -13,7 +13,7 @@
 
 use lemonfiber_core::config::OFFLINE_KEY;
 use lemonfiber_core::outbound::{Elsewhere, Leaving, OnBehalf, Outbound, NOTHING_CONFIGURED};
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::Lines;
 

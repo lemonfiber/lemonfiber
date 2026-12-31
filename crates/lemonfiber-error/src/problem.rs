@@ -154,7 +154,7 @@ impl Remedy {
     /// rule that holds until somebody is in a hurry.
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         let detail = detail.into();
-        self.by_hand = lemonfiber_platform::shell::is_unfinished(&detail);
+        self.by_hand = crate::shell::is_unfinished(&detail);
         self.detail = Some(crate::withheld::withheld_text(&detail));
         self
     }

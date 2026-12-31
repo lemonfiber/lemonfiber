@@ -144,7 +144,7 @@ codes! {
     }
     /// Raised where a file or directory of root's stands in a directory of lemonfiber's own
     /// that belongs to somebody else.
-    LEFT_BY_ROOT = "CONFIG-13" {
+    LEFT_BY_ROOT = "CONFIG-15" {
         severity: Error,
         status: 500,
         since: "0.20.0",
@@ -157,7 +157,7 @@ codes! {
         household: fault,
     }
     /// Raised where the settings name 0 as the user or the group the services run as.
-    SERVICES_AS_ROOT = "CONFIG-14" {
+    SERVICES_AS_ROOT = "CONFIG-16" {
         severity: Error,
         status: 500,
         since: "0.20.0",

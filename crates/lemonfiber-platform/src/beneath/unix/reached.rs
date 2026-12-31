@@ -7,9 +7,11 @@
 
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
+use std::fs::File;
 use std::io;
 use std::os::unix::ffi::OsStringExt as _;
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{
@@ -294,12 +296,37 @@ pub(super) fn fresh(here: &OwnedFd, name: &OsStr, mode: u32) -> rustix::io::Resu
         noted(&held);
         return Ok(held);
     }
-    let making = unguessed(".lemonfiber-making-");
+    unmade(here)?;
+    let making = unguessed(MAKING);
     mkdirat(here, &making, permitted(mode))?;
     let placed = given(here, &making).and_then(|held| named(here, &making, name).map(|()| held));
     placed.inspect_err(|_| {
         let _ = unlinkat(here, &making, AtFlags::REMOVEDIR);
     })
+}
+
+/// What the name of a directory begins with until it is given away and put at its own.
+const MAKING: &str = ".lemonfiber-making-";
+
+/// How long after it was made such a directory is one a stopped run left.
+const LEFT_AFTER: Duration = Duration::from_secs(60 * 60);
+
+/// Take away each empty directory that a run stopped before it was put at its name left in the one
+/// `here` holds.
+fn unmade(here: &OwnedFd) -> rustix::io::Result<()> {
+    let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    for name in entries(here)? {
+        let age = || {
+            let held = openat(here, &name, opening | OFlags::NOFOLLOW, Mode::empty()).ok()?;
+            let made = File::from(held).metadata().ok()?.modified().ok()?;
+            made.elapsed().ok()
+        };
+        let ours = name.to_string_lossy().starts_with(MAKING);
+        if ours && age().is_some_and(|age| age > LEFT_AFTER) {
+            let _ = unlinkat(here, &name, AtFlags::REMOVEDIR);
+        }
+    }
+    Ok(())
 }
 
 /// The empty directory `making` in the one `here` holds, given to whoever that one belongs to.

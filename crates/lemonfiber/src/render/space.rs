@@ -14,7 +14,7 @@ use lemonfiber_core::space::{
     Candidate, Consumption, Freshness, Letting, Reckoning, Reclaimed, Standing, Volume,
 };
 use lemonfiber_core::PRODUCT;
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 use lemonfiber_words::bytes::humanize;
 
 use super::Lines;

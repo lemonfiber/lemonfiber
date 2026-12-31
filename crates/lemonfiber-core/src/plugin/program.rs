@@ -1,6 +1,7 @@
 //! A proof that runs the image's own program: the container it runs in, settled from the
 //! record of the service it proves, and what the run came to.
 
+mod keeping;
 mod throwaway;
 
 use std::path::Path;
@@ -19,9 +20,10 @@ use crate::config::{DEFAULT_ZONE, ZONE_KEY};
 use crate::ports::program::{Bound, Ended, Joined, Program, Run, Unran};
 use crate::project::entry::{configuration, DROPPED, KEPT, OPERATOR_FALLBACK, PROCESSES, SECURITY};
 
+pub(crate) use keeping::keep;
 pub(crate) use throwaway::{
-    digest as starting_digest, held as shipped, keep, shipped_at, sourced, tree, unlinked,
-    Starting, Throwaway, MOST_BYTES,
+    digest as starting_digest, held as shipped, shipped_at, sourced, tree, unlinked, Starting,
+    Throwaway, MOST_BYTES,
 };
 
 /// The most of a run's standard output that is read.

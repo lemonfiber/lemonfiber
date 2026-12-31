@@ -6,7 +6,6 @@
 //! to read as one piece rather than as asides in the middle of writing one.
 
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -310,7 +309,7 @@ pub(super) fn holds(source: &Path, left_out: &[PathBuf]) -> std::io::Result<Foun
 
 /// `error`, met opening `dir`, naming it and whose it is.
 fn shut(dir: &Path, error: &std::io::Error) -> std::io::Error {
-    let whose = fs::metadata(dir)
+    let whose = std::fs::metadata(dir)
         .ok()
         .and_then(|meta| lemonfiber_platform::fs::owned(&meta))
         .map(|owned| {

@@ -568,3 +568,27 @@ fn an_assembled_text_s_service_may_declare_the_secrets_it_holds() {
         .unwrap_or_default();
     assert_eq!(held, ["api-key"]);
 }
+
+/// A file of a stack directory of lemonfiber's own that is a link leads nowhere: what it leads
+/// to is not read, and no line of it stands in the refusal.
+#[cfg(unix)]
+#[test]
+fn a_stack_file_that_is_a_link_is_refused_with_nothing_of_what_it_leads_to() {
+    let dir = stack_dir(
+        "led",
+        &[("stack.toml", ROOT.as_bytes()), ("outside", b"held back\n")],
+    );
+    let (stack, outside) = (dir.join("stack"), dir.join("outside"));
+    assert!(std::fs::create_dir_all(stack.join("services")).is_ok());
+    assert!(std::fs::copy(dir.join("stack.toml"), stack.join("stack.toml")).is_ok());
+    let led = stack.join("services/x.toml");
+    assert!(std::os::unix::fs::symlink(&outside, &led).is_ok());
+    lemonfiber_platform::fs::settle_root(&stack);
+
+    let refused = read(&stack);
+
+    assert!(refused.is_err());
+    let said = format!("{refused:?}");
+    assert!(!said.contains("held") && said.contains("x.toml"), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

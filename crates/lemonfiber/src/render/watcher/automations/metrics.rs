@@ -4,7 +4,7 @@ use lemonfiber_core::model::{
     MetricsDashboard, MetricsDashboardStanding, MetricsRenderer, MetricsReport, MetricsState,
     MetricsTarget, TargetState,
 };
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 use lemonfiber_words::bytes::humanize;
 
 use super::proved_by;

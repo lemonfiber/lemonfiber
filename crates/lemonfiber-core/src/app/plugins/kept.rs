@@ -21,18 +21,21 @@ pub(crate) fn root(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
 
 /// Keep a copy of the plugin's manifest, of the pictures it ships and of the starting files
 /// of every service `installed` runs a proof of or whose files name a secret, from the
-/// plugin's source at `source`, in place of any kept before.
+/// plugin's source at `source`, in place of any kept before; nothing where those cannot be taken
+/// away or their directory not be made.
 pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
     let Some(into) = root(ctx, &installed.plugin) else {
         return;
     };
-    let _ = lemonfiber_platform::fs::remove_whole(&into);
-    if lemonfiber_platform::fs::shared_directory(&into).is_ok() {
-        let _ = lemonfiber_platform::fs::bytes(source.join(MANIFEST)).and_then(|manifest| {
-            lemonfiber_platform::fs::write_shared(&into.join(MANIFEST), &manifest)
-        });
-        pictures_kept(ctx, source, &into.join(PICTURES));
+    let made = lemonfiber_platform::fs::remove_whole(&into)
+        .and_then(|()| lemonfiber_platform::fs::shared_directory(&into));
+    if made.is_err() {
+        return;
     }
+    let _ = lemonfiber_platform::fs::bytes(source.join(MANIFEST)).and_then(|manifest| {
+        lemonfiber_platform::fs::write_shared(&into.join(MANIFEST), &manifest)
+    });
+    pictures_kept(ctx, source, &into.join(PICTURES));
     for service in proved(installed, source) {
         let _ = keep(
             Starting {

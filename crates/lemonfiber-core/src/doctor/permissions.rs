@@ -18,7 +18,7 @@
 //!
 //! See `.docs/architecture/module-layout.md`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -42,6 +42,8 @@ pub struct Guarded {
     pub what: String,
     /// Where it is.
     pub at: PathBuf,
+    /// Whether it leads to a file elsewhere: it is a link, or another name leads to it too.
+    pub elsewhere: bool,
 }
 
 /// One guarded file found open, with the mode it was found at.
@@ -53,6 +55,8 @@ struct Open {
     at: PathBuf,
     /// The permission bits it was found carrying.
     mode: u32,
+    /// Whether it leads to a file elsewhere.
+    elsewhere: bool,
 }
 
 impl Open {
@@ -86,12 +90,22 @@ pub fn guarded(paths: &Paths) -> Vec<Guarded> {
                 .map(|file| file.path())
                 .filter(|file| file.is_file())
                 .collect();
-            std::iter::once(at).chain(within).map(|at| Guarded {
+            let led = std::fs::symlink_metadata(&at).is_ok_and(|found| found.is_symlink());
+            std::iter::once(at).chain(within).map(move |at| Guarded {
                 what: entry.what.to_owned(),
+                elsewhere: led || leads_elsewhere(&at),
                 at,
             })
         })
         .collect()
+}
+
+/// Whether what stands at `at` is a link, or a plain file that another name leads to as well.
+fn leads_elsewhere(at: &Path) -> bool {
+    std::fs::symlink_metadata(at).is_ok_and(|found| {
+        found.is_symlink()
+            || (found.is_file() && lemonfiber_platform::fs::numbered(at, &found).links > 1)
+    })
 }
 
 /// Proves that nothing but its owner can read the files holding credentials.
@@ -128,6 +142,7 @@ impl PermissionsCheck {
                     what: one.what.clone(),
                     at: one.at.clone(),
                     mode: ownership.mode,
+                    elsewhere: one.elsewhere,
                 });
             }
         }
@@ -176,22 +191,37 @@ fn verdict(read: usize, open: &[Open]) -> Verdict {
 /// The finding for files anyone with an account on this machine could read.
 fn exposed(open: &[Open]) -> Problem {
     let each: Vec<String> = open.iter().map(Open::said).collect();
-    let tighten: Vec<String> = open.iter().map(Open::tighten).collect();
-    Problem::new(
+    let (led, own): (Vec<&Open>, Vec<&Open>) = open.iter().partition(|one| one.elsewhere);
+    let tighten: Vec<String> = own.into_iter().map(Open::tighten).collect();
+    let led: Vec<String> = led.iter().map(|one| one.at.display().to_string()).collect();
+    let closed = (!tighten.is_empty()).then(|| {
+        Remedy::new("Take the permissions back to their owner").with_detail(tighten.join("\n"))
+    });
+    let replaced = (!led.is_empty()).then(|| {
+        Remedy::new(format!(
+            "These lead to a file elsewhere, a link or another name of it, which may be one of the \
+             system's that others have to read, so no command is given. Look at what each leads \
+             to, and put a file of its own in its place: {}",
+            led.join(", ")
+        ))
+    });
+    let mut problem = Problem::declared(
         CREDENTIALS_EXPOSED,
         format!(
             "{} file{} holding credentials can be read by others on this machine",
             open.len(),
             crate::plural::s(open.len())
         ),
-        "Anyone with their own account on this machine can read the credential in it. That is \
-         the one thing owner-only permissions protect against, and it is not protecting it. \
-         lemonfiber writes these files owner-only, so something else has widened them — a \
-         restore from an archive that carried no permissions, a copy made under a permissive \
-         umask, or a recursive change aimed at something else.",
-        Remedy::new("Take the permissions back to their owner").with_detail(tighten.join("\n")),
     )
-    .with_detail(each.join("; "))
+    .with_detail(each.join("; "));
+    "Anyone with their own account on this machine can read the credential in it. That is \
+     the one thing owner-only permissions protect against, and it is not protecting it. \
+     lemonfiber writes these files owner-only, so something else has widened them — a \
+     restore from an archive that carried no permissions, a copy made under a permissive \
+     umask, or a recursive change aimed at something else."
+        .clone_into(&mut problem.meaning);
+    problem.remedies = closed.into_iter().chain(replaced).collect();
+    problem
 }
 
 #[cfg(test)]

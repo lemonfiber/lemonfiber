@@ -4,7 +4,7 @@ use lemonfiber_core::model::{
     AskableKindsReport, AskableReport, AskedReport, Stands, TitleKind, TitleUnit,
 };
 
-use lemonfiber_platform::shell::word;
+use lemonfiber_error::shell::word;
 
 use super::Lines;
 

@@ -109,7 +109,7 @@ fn held(ctx: &Ctx, member: &str, signed_in_as: Option<&str>) -> Date {
 /// Forget `member`'s grant and every device id kept with it, where they left the
 /// household; whether nothing of it is kept any more.
 pub(crate) fn forgotten(ctx: &Ctx, member: &str) -> bool {
-    let text = crate::app::targets::beside_env(ctx, KEPT).map(std::fs::read_to_string);
+    let text = crate::app::targets::beside_env(ctx, KEPT).map(lemonfiber_platform::fs::text);
     let mut kept: Kept = match text {
         None => return true,
         Some(Err(why)) => return why.kind() == std::io::ErrorKind::NotFound,

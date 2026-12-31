@@ -52,7 +52,7 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
     // because this is where the one answer for the run already lives: everything
     // below reads it off the settings rather than asking the environment again.
     crate::render::host::settle(&settings);
-    lemonfiber_platform::shell::settle(settings.container.is_some());
+    lemonfiber_error::shell::settle(settings.container.is_some());
     if let Some(data) = &settings.data_root {
         lemonfiber_platform::fs::settle_root(data);
     }
@@ -308,7 +308,7 @@ pub(crate) fn whole(words: &[&str]) -> String {
         .chain(flags.iter().map(String::as_str))
         .chain(words.iter().copied())
         .collect();
-    lemonfiber_platform::shell::here(&whole)
+    lemonfiber_error::shell::here(&whole)
 }
 
 pub(crate) fn here() -> Option<Paths> {

@@ -354,12 +354,14 @@ async fn carried_out(
             returned.failed.iter().all(|(copy, _)| copy != kept)
         })
         .collect();
-    let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
+    let others = crate::rollback::everything(changes, &|change| !run.contains(&change));
+    let standing: Vec<Undo> = others.into_iter().map(Change::undo).collect();
+    let put = put_back(ctx, (paths, stack), run, (&undos, &standing), leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
     leaving::settled(ctx, &reading, off, &returned, reversal)
 }
 
-/// `undos` carried out, newest first, and `run` recorded as put back: what went back and
+/// `undos` carried out beside what `standing` would put back, newest first, and `run` recorded as put back: what went back and
 /// what did not, and each service whose secrets file was written.
 ///
 /// # Errors
@@ -369,7 +371,7 @@ async fn put_back(
     ctx: &Ctx,
     (paths, stack): (&crate::config::paths::Paths, &std::path::Path),
     run: &[&Change],
-    undos: &[Undo],
+    (undos, standing): (&[Undo], &[Undo]),
     leaving: Option<&str>,
 ) -> Result<(Reversal, Vec<String>), Box<Problem>> {
     let manifest = ctx
@@ -396,7 +398,9 @@ async fn put_back(
     let carried = super::recover::carrying_out(
         ctx.seams.confined.as_ref(),
         &left,
-        &super::recover::Reach::of(paths).with_project(super::project::directory(ctx)),
+        &super::recover::Reach::of(paths)
+            .with_project(super::project::directory(ctx))
+            .beside_what(standing),
         Vec::new(),
     )?;
     let readers = super::recover::reheld(ctx, &carried, leaving)?;
@@ -515,5 +519,9 @@ fn standing_after(unreached: &[String], carried: &super::recover::Carried) -> Ve
             because: because.to_owned(),
         })
     })
+    .chain(carried.staying.iter().map(|one| Left {
+        target: one.at.clone(),
+        because: one.because.to_owned(),
+    }))
     .collect()
 }
