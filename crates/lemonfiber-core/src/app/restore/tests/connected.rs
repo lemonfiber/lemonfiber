@@ -43,6 +43,7 @@ fn holding(named: &str, here: Option<&str>, extract: Result<(), Fault>) -> Ctx {
         None => std::fs::remove_file(&at),
     };
     assert!(left.is_ok());
+    assert_eq!(crate::connecting::run::ended(&ctx), here.is_some());
     let vault = Arc::new(FakeArchive {
         putting: vec![(at, stood)],
         extract,
@@ -52,6 +53,7 @@ fn holding(named: &str, here: Option<&str>, extract: Result<(), Fault>) -> Ctx {
         paths: Paths::at(&dir, &dir),
         vault,
     })
+    .holding(dir)
 }
 
 /// Whether the connection of `ctx` stands as one that is left; nothing where none is recorded.
