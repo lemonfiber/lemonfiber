@@ -113,6 +113,16 @@ impl Core {
         }
     }
 
+    /// The lemonfiber at `program`, keeping everything where this one does.
+    #[must_use]
+    pub fn followed_by(&self, program: &Path) -> Self {
+        Self {
+            program: program.to_owned(),
+            config: self.config.clone(),
+            data: self.data.clone(),
+        }
+    }
+
     /// Run it with `args` and `--json`, typing `typed` where it asks.
     #[must_use]
     pub fn run(&self, args: &[&str], typed: &str) -> Ran {

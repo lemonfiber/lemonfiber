@@ -26,6 +26,9 @@ const RULING: &str = "rosa";
 /// The setting the password of lemonfiber's own account on the media server is held under.
 const OWN: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
 
+/// Where the build is that pins a newer copy of the media server's plugin than this one does.
+const NEWER: &str = "ROLE_NEWER";
+
 /// How often the start after the update of the media server's plugin is held to letting them in.
 const TURNS: u32 = 4;
 
@@ -260,10 +263,13 @@ fn role_taken(core: &Core, behind: &Behind, backup: &str) {
         why.contains(RULING) && why.contains("must not come back that way"),
         "{why}"
     );
-    assert!(
-        remedy.contains("where only this computer reaches it"),
-        "{remedy}"
-    );
+    let newer = std::env::var(NEWER).ok();
+    let told = if newer.is_some() {
+        "where only this computer reaches it"
+    } else {
+        "lemonfiber plugin update jellyfin jellyfin"
+    };
+    assert!(remedy.contains(told), "{remedy}");
     behind.is_shut();
     let shut = |when: &str| {
         let held = containers().unwrap_or_default();
@@ -276,6 +282,8 @@ fn role_taken(core: &Core, behind: &Behind, backup: &str) {
     };
     shut("after the restore");
 
+    let followed = newer.map(|newer| core.followed_by(Path::new(&newer)));
+    let core = followed.as_ref().unwrap_or(core);
     let update = core.approved(&["plugin", "update", SERVER, SERVER]);
     println!("{}", update.printed);
     step(&update, "the update of the plugin");
