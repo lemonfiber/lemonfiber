@@ -52,19 +52,19 @@ fn asked(one: &AskedOf) -> String {
     let Some(least) = one.asked else {
         return format!("this build does not know it, it declares {declared}");
     };
-    let mut said = format!("asks at least minor {least}, it declares {declared}");
-    if !one.without.is_empty() {
-        let without: Vec<String> = one
-            .without
-            .iter()
-            .map(|one| match &one.field {
-                Some(field) => format!("{field} of {} (minor {})", one.operation, one.from),
-                None => format!("{} (minor {})", one.operation, one.from),
-            })
-            .collect();
-        said.push_str(&format!("; does without {}", without.join(", ")));
+    let said = format!("asks at least minor {least}, it declares {declared}");
+    if one.without.is_empty() {
+        return said;
     }
-    said
+    let without: Vec<String> = one
+        .without
+        .iter()
+        .map(|one| match &one.field {
+            Some(field) => format!("{field} of {} (minor {})", one.operation, one.from),
+            None => format!("{} (minor {})", one.operation, one.from),
+        })
+        .collect();
+    format!("{said}; does without {}", without.join(", "))
 }
 
 /// What one case's recording came to, in a few words.

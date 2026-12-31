@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::super::Ctx;
 use super::handing;
+use crate::app::needing::{updated, TEXT_IDS};
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratorId, Failure, SubtitledItem};
 use crate::wiring::{Address, Filler, Fillers};
@@ -156,10 +157,14 @@ pub(super) async fn forget_gone(
                 .cloned()
                 .unwrap_or_default();
             let (mut library, due) = settled(&before, holds, now, settle);
-            for id in due
+            let (due, untold): (Vec<_>, Vec<_>) = due
                 .into_iter()
-                .filter(|id| super::takes(watching.asker, id))
-            {
+                .partition(|id| super::takes(watching.asker, id));
+            if !untold.is_empty() {
+                let why = TEXT_IDS.before_said(name);
+                said.push(still_held(watching.asker, &curator.name, &untold, &why));
+            }
+            for id in due {
                 match finder
                     .forget(SubtitledItem {
                         which: *which,
@@ -172,7 +177,11 @@ pub(super) async fn forget_gone(
                         library.missed.remove(&id);
                         said.push(forgot(name, &curator.name, &id));
                     }
-                    Err(Failure::Unsupported { .. }) => break,
+                    Err(Failure::Unsupported { .. }) => {
+                        let why = format!("{name} cannot be told to forget one");
+                        said.push(still_held(watching.asker, &curator.name, &[id], &why));
+                        break;
+                    }
                     Err(failure) => said.push(unforgotten(name, &curator.name, &id, &failure)),
                 }
             }
@@ -221,6 +230,20 @@ async fn holding(
 /// as, of the finder `finder`.
 fn forgot(finder: &str, curator: &str, id: &CuratorId) -> String {
     format!("{finder} removed the subtitles of item {id}, which {curator} no longer holds")
+}
+
+/// That the finder `asker` still holds the subtitles of each of `ids`, which `curator` no
+/// longer holds, because `why`, and what takes them out.
+fn still_held(asker: super::Cleared<'_>, curator: &str, ids: &[CuratorId], why: &str) -> String {
+    let ids: Vec<&str> = ids.iter().map(CuratorId::as_str).collect();
+    format!(
+        "{} still holds the subtitles of item {}, which {curator} no longer holds: {why}. \
+         Update its plugin with {}, or remove them in {} itself",
+        asker.name,
+        ids.join(", "),
+        updated(asker.answering()),
+        asker.name
+    )
 }
 
 /// What a forget `finder` failed with `failure` is said as.

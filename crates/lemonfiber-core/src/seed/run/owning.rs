@@ -30,6 +30,7 @@ use lemonfiber_contract::capabilities::owner::claim;
 
 use super::restarting::Restarting;
 use super::Ctx;
+use crate::app::needing::{updated, OPTING};
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
@@ -81,7 +82,7 @@ pub(crate) struct Claimable<'f> {
 
 /// Whether `speaker` declares a minor of `owner.claim` that holds `opt_out`.
 pub(crate) fn opts(speaker: &Filler) -> bool {
-    crate::app::needing::OPTING.met_by(speaker)
+    OPTING.met_by(speaker)
 }
 
 /// Every part here claimed over `owner.claim` that the operator's choices leave in its
@@ -234,12 +235,30 @@ async fn one(
 
 /// `wiring`, warning, where it is a part just claimed whose speaker declares `opt_out`, of
 /// each opt-out `asked` answers its account does not hold, or that it could not be asked;
-/// as it is anywhere else, and where every one is held or the part keeps none.
+/// as it is anywhere else, and where every one is held or the part keeps none. One whose
+/// accounts a host outside the stack holds and whose speaker does not declare it is warned of too.
 async fn opted(claimable: Claimable<'_>, mut wiring: Wiring, asked: &claim::Adapter) -> Wiring {
-    if wiring.state != State::Wired || !opts(claimable.speaker) {
+    if wiring.state != State::Wired {
         return wiring;
     }
     let name = claimable.part.name.as_str();
+    if !opts(claimable.speaker) {
+        if claimable.speaker.accounts_at.is_some() {
+            wiring.escalate(
+                format!(
+                    "{}, so it could not be asked to opt its outside account out of what that \
+                     shares",
+                    OPTING.before_said(name)
+                ),
+                format!(
+                    "run {}, then lemonfiber doctor, or turn the opt-out on in the outside \
+                     account's privacy settings",
+                    updated(claimable.speaker)
+                ),
+            );
+        }
+        return wiring;
+    }
     let breakage = match asked.opt_out().await {
         Ok(unheld) => unheld
             .iter()

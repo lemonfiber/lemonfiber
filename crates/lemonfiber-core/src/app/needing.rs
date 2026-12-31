@@ -216,6 +216,14 @@ impl Needed {
             .is_some_and(|minor| minor < self.from)
     }
 
+    /// That a service called `name` speaks its contract at a minor from before it.
+    pub(crate) fn before_said(&self, name: &str) -> String {
+        format!(
+            "{name} speaks {} below minor {}",
+            self.capability, self.from
+        )
+    }
+
     /// Whether the service `fillers` asks over its contract declares a minor reaching it.
     pub(crate) fn met_among(&self, fillers: &Fillers) -> bool {
         self.reached_at(crate::app::targets::declared(
@@ -224,6 +232,14 @@ impl Needed {
             self.major,
         ))
     }
+}
+
+/// What brings `filler` to a later minor: the update of the plugin that brought it.
+pub(crate) fn updated(filler: &Filler) -> String {
+    format!(
+        "lemonfiber plugin update {}",
+        filler.brought_by().unwrap_or(&filler.id)
+    )
 }
 
 impl Command {

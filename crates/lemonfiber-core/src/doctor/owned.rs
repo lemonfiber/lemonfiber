@@ -47,6 +47,8 @@ pub struct Part {
     /// Whether it is asked to opt its account out, speaking `owner.claim` at a minor that
     /// declares `opt_out`.
     pub opts: bool,
+    /// Whether a host outside the stack holds the account it is claimed through.
+    pub outside: bool,
 }
 
 /// Reports who holds every part that belongs to whoever claims it first.
@@ -93,7 +95,8 @@ async fn ran(check: &OwnedCheck) -> Vec<Finding> {
             Some(owner) => Some(owner.owner().await),
             None => None,
         };
-        let opts = part.opts && matches!(held, Some(Ok(Owner::Ours)));
+        let ours = matches!(held, Some(Ok(Owner::Ours)));
+        let opts = part.opts && ours;
         findings.push(
             Finding::in_category(
                 Category::Config,
@@ -105,6 +108,9 @@ async fn ran(check: &OwnedCheck) -> Vec<Finding> {
         );
         if let Some(owner) = owner.as_deref().filter(|_| opts) {
             findings.extend(sharing(part, owner.opt_out().await));
+        }
+        if ours && !part.opts && part.outside {
+            findings.push(unasked(part));
         }
     }
     findings
@@ -148,6 +154,28 @@ fn sharing(part: &Part, answered: Result<Vec<Unheld>, Failure>) -> Vec<Finding> 
             },
         )],
     }
+}
+
+/// That `part`, held by lemonfiber through an outside account, was not asked to opt that
+/// account out, since its plugin cannot be asked.
+fn unasked(part: &Part) -> Finding {
+    let name = part.name.as_str();
+    Finding::in_category(
+        Category::Config,
+        &format!("{SHARING}{}", part.id),
+        &format!("What {name}'s account shares"),
+        Verdict::Unverified {
+            reason: format!(
+                "{name}'s plugin is from before it could be asked to opt its account out, so \
+                 what that account shares is not known"
+            ),
+            remedy: Remedy::new(format!(
+                "Update {name}'s plugin and run the diagnosis again, or read the privacy \
+                 settings of the account {name} is claimed through"
+            )),
+        },
+    )
+    .about(&part.id)
 }
 
 /// The opt-out `unheld` that `name`'s account does not hold, as the problem reported, with

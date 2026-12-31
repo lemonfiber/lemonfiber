@@ -19,6 +19,7 @@ use lemonfiber_sidecar::TokenHash;
 
 use super::Ctx;
 use crate::app::invite::declining;
+use crate::app::needing::{updated, LINKS, TOLD_WHOSE};
 use crate::app::targets::MediaServer;
 use crate::app_keys::DECLINE_APP;
 use crate::ports::service::{ActedOn, AppKeys, Declining, Failure, LocksOf};
@@ -123,8 +124,33 @@ pub(super) async fn seed_decline_key(
         State::Wired | State::AlreadyWired if !ctx.dry_run => left(ctx, fillers, server).await,
         _ => None,
     };
-    let state = left.unwrap_or(state);
-    Some(settled(server, state))
+    let mut wiring = settled(server, left.unwrap_or(state));
+    if let Some((breakage, remedy)) = filler.and_then(untold) {
+        wiring.escalate(breakage, remedy);
+    }
+    Some(wiring)
+}
+
+/// What `filler`, the decline service, is not told because it speaks its contract at a minor
+/// from before that, and what brings it to one that takes it.
+pub(super) fn untold(filler: &crate::wiring::Filler) -> Option<(String, String)> {
+    let (need, what) = if declining::from_before_links(filler) {
+        (
+            LINKS,
+            "which media server it acts on, and no invitation can be made with it",
+        )
+    } else if declining::from_before_whose(filler) {
+        (TOLD_WHOSE, "whose locks it may take over")
+    } else {
+        return None;
+    };
+    Some((
+        format!(
+            "{}, so it is not told {what}",
+            need.before_said(&filler.name)
+        ),
+        format!("run {}, then run lemonfiber seed", updated(filler)),
+    ))
 }
 
 /// The decline service, with everything it is handed beside a key.

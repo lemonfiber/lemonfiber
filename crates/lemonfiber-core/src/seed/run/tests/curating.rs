@@ -381,6 +381,18 @@ async fn a_curator_from_before_completed_folders_is_handed_none() {
 
     let completed = completed_folders(&report);
     assert_eq!(completed.len(), 4, "{completed:?}");
+    let untold: Vec<_> = report
+        .wirings
+        .iter()
+        .filter(|one| one.connection.starts_with("the completed folder into "))
+        .map(|one| &one.state)
+        .collect();
+    assert!(
+        matches!(untold.as_slice(), [crate::seed::State::Unmatched { reason }]
+            if reason.contains("library.curate below minor 10")
+                && reason.contains("lemonfiber plugin update ")),
+        "{untold:?}"
+    );
 }
 
 #[tokio::test]

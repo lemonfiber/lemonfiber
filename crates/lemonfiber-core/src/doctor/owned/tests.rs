@@ -35,6 +35,7 @@ async fn verdicts(parts: Vec<Asked>) -> Vec<Verdict> {
                         secrets: vec!["CLAIMER_PASSWORD".to_owned()],
                         accounts: None,
                         opts: false,
+                        outside: false,
                     },
                     match answer {
                         Asked::Holding(owner) => Some(owning::Part::answering(Some(owner))),
@@ -105,6 +106,7 @@ async fn theirs(accounts: Option<Accounts>) -> Option<Problem> {
         secrets: Vec::new(),
         accounts,
         opts: false,
+        outside: false,
     };
     let owner = Arc::new(owning::Part::answering(Some(Owner::Theirs))) as Arc<dyn Ownership>;
     OwnedCheck::new(vec![(part, Some(owner))])
@@ -203,6 +205,7 @@ async fn a_part_answering_with_no_answer_while_it_starts_is_unverified_never_any
             secrets: Vec::new(),
             accounts: None,
             opts: false,
+            outside: false,
         },
         Some(Arc::new(owning::Part::garbled("502 Bad Gateway")) as Arc<dyn Ownership>),
     )])
@@ -229,6 +232,7 @@ async fn opting(part: owning::Part) -> Vec<(String, Verdict)> {
             secrets: Vec::new(),
             accounts: None,
             opts: true,
+            outside: false,
         },
         Some(Arc::new(part) as Arc<dyn Ownership>),
     )])
@@ -298,6 +302,7 @@ async fn only_a_part_lemonfiber_holds_at_a_minor_declaring_it_is_asked_to_opt_ou
             secrets: Vec::new(),
             accounts: None,
             opts: false,
+            outside: false,
         },
         Some(Arc::clone(&part) as Arc<dyn Ownership>),
     )])
@@ -321,4 +326,39 @@ async fn a_part_keeping_no_opt_out_says_so_and_one_not_answering_is_unverified()
             if reason.contains("could not be asked to opt its account out")),
         "{found:?}"
     );
+}
+
+/// A part held through an outside account by a plugin that cannot be asked to opt it out is
+/// said to share what nobody knows, and asked nothing.
+#[tokio::test]
+async fn an_outside_account_nobody_can_be_asked_to_opt_out_is_said_to_be_unknown() {
+    for (holder, outside, findings) in [
+        (Owner::Ours, true, 2),
+        (Owner::Ours, false, 1),
+        (Owner::Theirs, true, 1),
+    ] {
+        let part = Arc::new(owning::Part::answering(Some(holder)));
+        let found = OwnedCheck::new(vec![(
+            Part {
+                id: "plex".to_owned(),
+                name: "Plex".to_owned(),
+                secrets: Vec::new(),
+                accounts: None,
+                opts: false,
+                outside,
+            },
+            Some(Arc::clone(&part) as Arc<dyn Ownership>),
+        )])
+        .run()
+        .await;
+
+        assert_eq!(found.len(), findings, "{holder:?}: {found:?}");
+        assert_eq!(part.opt_outs(), 0);
+        let unknown = found.iter().any(|one| {
+            one.check == "config.claimed.sharing.plex"
+                && matches!(&one.verdict, Verdict::Unverified { reason, .. }
+                    if reason.contains("is not known"))
+        });
+        assert_eq!(unknown, findings == 2, "{found:?}");
+    }
 }

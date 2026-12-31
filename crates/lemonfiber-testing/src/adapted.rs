@@ -28,30 +28,15 @@ pub const PORT: u16 = 8080;
 /// The key every adapter is asked with.
 pub const KEY: &str = "the-adapter-key";
 
-/// Each contract the core asks for more of than a pinned plugin may declare yet, at the least
-/// minor beside what the core's own table asks of it, so a test meets the contract as the
-/// core speaks it.
+/// The least minor of each contract the core asks for more of than a pinned plugin may
+/// declare yet, so a test meets the contract as the core speaks it.
 const AT_LEAST: [(&str, u32, u32); 5] = [
-    ("identity.source", 1, 0),
-    ("invite.decline", 1, 0),
-    (
-        "library.curate",
-        1,
-        lemonfiber_core::ports::service::TEXT_IDS,
-    ),
-    ("request.intake", 1, 0),
-    ("subtitles.fetch", 1, 0),
+    ("identity.source", 1, 3),
+    ("invite.decline", 1, 2),
+    ("library.curate", 1, 11),
+    ("request.intake", 1, 4),
+    ("subtitles.fetch", 1, 2),
 ];
-
-/// The highest minor anything the core asks of `capability` at `major` came at, and no less
-/// than `least`.
-fn asked_of(capability: &str, major: u32, least: u32) -> u32 {
-    lemonfiber_core::app::needing::NEEDED
-        .iter()
-        .filter(|needed| needed.capability == capability && needed.major == major)
-        .map(|needed| needed.from)
-        .fold(least, u32::max)
-}
 
 /// A first-party plugin whose adapter stands in front of a service moved out of the
 /// stack.
@@ -67,7 +52,7 @@ pub struct Adapted {
 
 impl Adapted {
     /// The plugin as the bundle pins it, recorded as installed from its embedded tree, each
-    /// contract in [`AT_LEAST`] declared at no less than the minor asked of it.
+    /// contract in [`AT_LEAST`] declared at no less than the minor named there.
     #[must_use]
     pub fn installed(self) -> Option<Installed> {
         let mut installed = lemonfiber_bundled::PINNED
@@ -75,8 +60,7 @@ impl Adapted {
             .find(|one| one.first_party.plugin == self.plugin)
             .and_then(recorded)?;
         for placed in &mut installed.services {
-            for (capability, major, least) in AT_LEAST {
-                let minor = asked_of(capability, major, least);
+            for (capability, major, minor) in AT_LEAST {
                 let declared =
                     lemonfiber_contract::declared_minor(&placed.speaks, capability, major);
                 if declared.is_some_and(|declared| declared < minor) {

@@ -342,12 +342,11 @@ fn before_keeping(filler: &crate::wiring::Filler) -> Problem {
 
 /// The update of the plugin that brought `filler`, and then this again.
 fn updated(filler: &crate::wiring::Filler) -> Remedy {
-    let plugin = filler.brought_by().unwrap_or(&filler.id);
     Remedy::new(format!(
         "Update {}'s plugin, then run this again",
         filler.name
     ))
-    .with_detail(format!("lemonfiber plugin update {plugin}"))
+    .with_detail(crate::app::needing::updated(filler))
 }
 
 /// Said where the plugin that brought `filler` is from before personal links.

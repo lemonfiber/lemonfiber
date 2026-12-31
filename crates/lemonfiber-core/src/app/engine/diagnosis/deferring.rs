@@ -402,6 +402,7 @@ pub(super) fn owned(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Defe
                             secrets: claimable.speaker.upstream_settings(),
                             accounts: claimable.part.accounts.clone(),
                             opts: crate::seed::run::owning::opts(claimable.speaker),
+                            outside: claimable.speaker.accounts_at.is_some(),
                         },
                         asked.map(|asked| Arc::new(asked) as Arc<dyn Ownership>),
                     )

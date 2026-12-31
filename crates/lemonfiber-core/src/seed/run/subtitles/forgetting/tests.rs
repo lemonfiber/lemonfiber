@@ -39,6 +39,22 @@ async fn passes(ctx: &Ctx, http: &Arc<Fake>, hours: &[u64]) {
     }
 }
 
+/// `ctx`, and what it says from here on.
+fn heard_by(mut ctx: Ctx) -> (Ctx, Arc<lemonfiber_fixtures::heard::Heard>) {
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    ctx.narrator = heard.clone();
+    (ctx, heard)
+}
+
+/// Each line `heard` holds that says the finder still holds what a curator does not.
+fn still_held(heard: &lemonfiber_fixtures::heard::Heard) -> Vec<String> {
+    heard
+        .said()
+        .into_iter()
+        .filter(|one| one.contains("still holds the subtitles of item"))
+        .collect()
+}
+
 fn forgotten(http: &Fake) -> Vec<SubtitledItem> {
     asked_at(&http.requests(), operation("forget"))
         .into_iter()
@@ -203,8 +219,18 @@ async fn an_item_its_curator_files_by_text_is_not_forgotten_through_an_older_fin
         vec![taken()],
     );
 
+    let (ctx, heard) = heard_by(ctx);
+
     passes(&ctx, &http, &[1, 2, 3, 4]).await;
 
+    let still: Vec<String> = still_held(&heard);
+    assert!(
+        !still.is_empty()
+            && still.iter().all(|one| one.contains("item 5f0c3b8e,")
+                && one.contains("subtitles.fetch below minor 3")
+                && one.contains("lemonfiber plugin update ")),
+        "{still:?}"
+    );
     assert_eq!(
         forgotten(&http),
         [SubtitledItem {
@@ -282,9 +308,16 @@ async fn a_finder_that_cannot_forget_is_asked_once_a_read() {
         vec![unsupported()],
     );
 
+    let (ctx, heard) = heard_by(ctx);
+
     passes(&ctx, &http, &[1, 2, 3]).await;
 
     assert_eq!(forgotten(&http).len(), 1, "{:?}", forgotten(&http));
+    let still = still_held(&heard);
+    assert!(
+        matches!(still.as_slice(), [one] if one.contains("cannot be told to forget one")),
+        "{still:?}"
+    );
 }
 
 #[tokio::test]

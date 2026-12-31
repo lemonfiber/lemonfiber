@@ -12,6 +12,7 @@ use super::{
     category_for, escalate_broken_roots, skipped, wanted_roots, Ctx, Path, DATA_ROOT,
     SCHEMA_VERSION_FIELD,
 };
+use crate::app::needing::{updated, COMPLETED};
 use crate::app::targets::{spoken, Spoken};
 use crate::ports::service::{Client as _, DownloadClient, RootFolder};
 use crate::wiring::{Filler, Fillers};
@@ -50,7 +51,7 @@ impl<'a> Curator<'a> {
     /// Whether it is handed the folder its downloads complete into: where the service asked
     /// for it declares `library.curate` at the minor that carries one.
     pub(crate) fn takes_completed(self) -> bool {
-        crate::app::needing::COMPLETED.met_by(self.answering)
+        COMPLETED.met_by(self.answering)
     }
 
     /// The curator over `library.curate`, through the service asked for it: nothing where
@@ -243,12 +244,30 @@ pub(super) async fn seed_curator(
             )
             .await,
         );
+        wirings.extend(untold_folder(curator));
     }
     Seeded {
         wirings,
         records,
         let_go: taken.let_go,
     }
+}
+
+/// That `curator` is not told the folder its downloads complete into, where it takes none.
+fn untold_folder(curator: Curator<'_>) -> Option<crate::seed::Wiring> {
+    if curator.takes_completed() {
+        return None;
+    }
+    let reason = format!(
+        "{}, so it is not told the folder its downloads complete into; run {} once its \
+         plugin takes one, then run lemonfiber seed",
+        COMPLETED.before_said(curator.name()),
+        updated(curator.answering)
+    );
+    Some(crate::seed::Wiring::settled(
+        format!("the completed folder into {}", curator.name()),
+        crate::seed::State::Unmatched { reason },
+    ))
 }
 
 /// Each root folder and download client of a curator that cannot be asked yet, skipped
