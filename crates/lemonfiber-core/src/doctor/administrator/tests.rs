@@ -98,6 +98,14 @@ impl Machine {
         }
     }
 
+    /// How often its adapter was asked for `operation`, each of which signs in once where its
+    /// password is wrong.
+    fn asked(&self, operation: &'static str) -> usize {
+        let path = media::identity(operation);
+        let asked = self.http.requests();
+        asked.iter().filter(|one| one.url.contains(path)).count()
+    }
+
     /// The one finding over it.
     async fn found(&self, on_record: OnRecord) -> Finding {
         found(self.administrator(on_record).await).await
@@ -188,69 +196,67 @@ async fn the_password_held_is_proven_by_asking_as_the_administrator() {
 }
 
 /// **A request refused while the media server takes the password is not a refused password**:
-/// the household is asked for again, once more after that, and what it says then counts.
+/// the household is asked for once more, and what it says then counts.
 #[tokio::test(start_paused = true)]
 async fn a_session_another_sign_in_ended_is_not_a_refused_password() {
-    let refused = || media::refused(Kind::Unauthorised);
-    let once = vec![refused(), Answer::reply(200, "[]")];
-    let twice = vec![refused(), refused(), Answer::reply(200, "[]")];
-    let silent = vec![refused(), media::refused(Kind::Unavailable)];
+    let ended = |then| vec![media::refused(Kind::Unauthorised), then];
+    let answering = Machine::answering("administrator-ended", ended(Answer::reply(200, "[]")));
+    let silent = Machine::answering(
+        "administrator-ended-silent",
+        ended(media::refused(Kind::Unavailable)),
+    );
 
-    for (tag, answers, proven) in [
-        ("administrator-ended-once", once, true),
-        ("administrator-ended-twice", twice, true),
-        ("administrator-ended-silent", silent, false),
+    let proven = answering.found(OnRecord::Nothing).await;
+    let unproven = silent.found(OnRecord::Nothing).await;
+
+    assert!(matches!(proven.verdict, Verdict::Pass { .. }), "{proven:?}");
+    assert!(!last_refused(&answering.ctx, &answering.server.setting));
+    assert!(
+        matches!(unproven.verdict, Verdict::Unverified { .. }),
+        "{unproven:?}"
+    );
+}
+
+/// **A wrong password costs one sign-in more than the refused one**, whether lemonfiber holds
+/// it or its adapter alone, since a media server locks an account over too many of them.
+#[tokio::test(start_paused = true)]
+async fn a_wrong_password_is_tried_once_more_and_no_oftener() {
+    for (tag, signing, by_itself, by_the_adapter) in [
+        ("administrator-both-wrong", UNSIGNED, 1, 1),
+        ("administrator-adapter-wrong", SIGNED, 1, 2),
     ] {
-        let machine = Machine::answering(tag, answers);
+        let machine = Machine::signing(
+            tag,
+            vec![media::refused(Kind::Unauthorised)],
+            vec![Answer::reply(200, signing)],
+        );
 
-        let found = machine.found(OnRecord::Nothing).await;
+        let fails = machine.found(OnRecord::Nothing).await;
 
-        assert_eq!(
-            matches!(found.verdict, Verdict::Pass { .. }),
-            proven,
-            "{found:?}"
-        );
-        assert_eq!(
-            matches!(found.verdict, Verdict::Unverified { .. }),
-            !proven,
-            "{found:?}"
-        );
-        assert_eq!(
-            last_refused(&machine.ctx, &machine.server.setting),
-            !proven,
-            "{tag}"
-        );
+        assert!(names_the_way_back(&machine, &fails), "{fails:?}");
+        assert_eq!(machine.asked("whoever"), by_itself, "{tag}");
+        assert_eq!(machine.asked("household"), by_the_adapter, "{tag}");
     }
 }
 
-/// A sign-in the media server does not answer leaves the password unproven, and one it
-/// refuses fails without the household asked for again.
+/// A sign-in the media server does not answer leaves the password unproven, and is not made
+/// again.
 #[tokio::test]
-async fn a_refused_request_goes_by_what_the_sign_in_says() {
-    let refused = || vec![media::refused(Kind::Unauthorised)];
-    let unsaid = Machine::signing(
+async fn a_sign_in_left_unanswered_proves_nothing() {
+    let machine = Machine::signing(
         "administrator-sign-in-unsaid",
-        refused(),
+        vec![media::refused(Kind::Unauthorised)],
         vec![media::refused(Kind::Unavailable)],
     );
-    let wrong = Machine::signing(
-        "administrator-sign-in-refused",
-        refused(),
-        vec![Answer::reply(200, UNSIGNED)],
-    );
 
-    let unproven = unsaid.found(OnRecord::Nothing).await;
-    let fails = wrong.found(OnRecord::Nothing).await;
+    let unproven = machine.found(OnRecord::Nothing).await;
 
     assert!(
         matches!(unproven.verdict, Verdict::Unverified { .. }),
         "{unproven:?}"
     );
-    assert!(names_the_way_back(&wrong, &fails), "{fails:?}");
-    let asked = wrong.http.requests();
-    let household = media::identity("household");
-    let times = asked.iter().filter(|one| one.url.contains(household));
-    assert_eq!(times.count(), 1, "{asked:?}");
+    assert_eq!(machine.asked("whoever"), 1);
+    assert_eq!(machine.asked("household"), 1);
 }
 
 /// **A refusal is kept with the password it is about**, until the server takes that

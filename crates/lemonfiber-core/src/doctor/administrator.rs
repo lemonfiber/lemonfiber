@@ -190,12 +190,14 @@ async fn verdict(administrator: &Administrator) -> Verdict {
     }
 }
 
-/// How long a sign-in that ended the adapter's session is given to finish before the
-/// adapter is asked once more.
+/// How long the sign-ins that may have ended the adapter's session are given to finish before
+/// the adapter is asked again.
 const SETTLING: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What the password comes to where a request made with it was refused: the password itself
-/// is tried, and the household is asked for again only where the media server takes it.
+/// is tried, and the household is asked for once more only where the media server takes it.
+/// Whichever of the two holds a wrong one, lemonfiber or its adapter, one sign-in more than
+/// the refused one is made with it.
 ///
 /// A media server may end the session a request is made in when the same account signs in
 /// again, and refuses that request as it refuses a wrong password.
@@ -205,11 +207,8 @@ async fn confirmed(administrator: &Administrator, asked: &dyn source::Fills) -> 
         Ok(false) => return Verdict::Fail(refused(administrator)),
         Err(_) => return unproven(administrator),
     }
-    let mut answered = asked.household().await;
-    if matches!(answered, Err(Failure::Unauthorised { .. })) {
-        tokio::time::sleep(SETTLING).await;
-        answered = asked.household().await;
-    }
+    tokio::time::sleep(SETTLING).await;
+    let answered = asked.household().await;
     answers(administrator, &answered)
 }
 
