@@ -270,6 +270,23 @@ async fn a_part_owing_a_proof_that_is_somebody_elses_is_stopped_though_that_proo
     }
 }
 
+/// **A part that ran already is stopped with its adapter** where the start reached that adapter
+/// alone and the part is somebody else's.
+#[tokio::test(start_paused = true)]
+async fn a_part_that_ran_already_is_stopped_with_the_adapter_that_says_it_is_somebody_elses() {
+    let (ctx, runner) = running_uncoded("claim-owing-ran", "theirs").await;
+    let mut baseline = crate::baseline::Baseline::new();
+    let field = crate::seed::run::owning::ELSEWHERE;
+    baseline.record("komga", field, "somebody-else", ctx.stamp());
+    crate::seed::run::save_baseline(&ctx, &baseline);
+
+    let owing = crate::app::plugins::owing::asked(&ctx, &["komga-adapter".to_owned()]).await;
+
+    assert!(runner.ran("stop"), "{owing:?}");
+    assert_eq!(owing.stopped, ["komga-adapter", "komga"], "{owing:?}");
+    assert!(!crate::settings::run::uncoded(&ctx).is_empty());
+}
+
 /// What entering a new code at `ctx` comes to, the adapter answering `owner` in turn to who holds
 /// the part, and whether anything was stopped.
 async fn entering(

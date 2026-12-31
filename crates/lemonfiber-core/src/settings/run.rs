@@ -250,20 +250,16 @@ fn recoded(ctx: &Ctx, installed: &[Installed], want: &mut crate::model::Wanted) 
     else {
         return;
     };
-    let Some(stack) = crate::app::project::directory(ctx) else {
-        return;
-    };
+    let stack = crate::app::project::directory(ctx);
     let freed = installed.iter().find_map(|one| {
         one.declared.secrets.iter().find_map(|declared| {
             let part = one.services.iter().find(|placed| {
                 placed.service == declared.of && *secret == super::named(&one.plugin, &declared.id)
             })?;
-            crate::plugin::Accounts::of(one, part, &stack)?.recoded(part.called())
+            crate::plugin::Accounts::of(one, part, stack.as_deref()?)?.recoded(part.called())
         })
     });
-    if let Some(freed) = freed {
-        *shown = format!("{shown}: {freed}");
-    }
+    shown.extend(freed.map(|freed| format!(": {freed}")));
 }
 
 pub(crate) async fn crossed(ctx: &Ctx, setting: &str) -> Vec<Propagation> {
