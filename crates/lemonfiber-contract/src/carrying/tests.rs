@@ -2,90 +2,136 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::{carries_a_secret, CARRYING};
+use super::{carries_a_secret, CLEARED};
+use crate::Operation;
 
-/// Each name of a field that takes text and holds no secret, whatever operation is asked with it.
-const ORDINARY: &[&str] = &[
-    "after",
+/// Each name of a field that takes text and holds no secret, whatever operation it is in.
+const HARMLESS: &[&str] = &[
+    "account",
+    "answer",
     "app",
-    "carried",
+    "bytes",
     "category",
     "certificate",
     "channel",
+    "client",
     "closes_by",
     "codes",
+    "destination",
     "device",
-    "direct",
+    "device_id",
+    "eta",
     "file",
     "files",
+    "fingerprint",
     "folder",
+    "format",
+    "genres",
     "held_as",
     "host",
     "id",
+    "indexer",
+    "item",
     "language",
+    "languages",
     "libraries",
+    "link_directory",
     "media_server_id",
     "media_type",
     "member",
+    "member_id",
     "members",
+    "method",
     "month",
     "name",
     "names",
+    "network",
     "notices",
     "now",
+    "number",
+    "opt_out",
     "origin",
     "origins",
+    "overview",
+    "part",
     "path",
     "pin",
-    "protocol",
     "provider",
-    "proxy",
+    "query",
     "reference",
-    "region",
+    "released",
+    "removed_in",
     "root_folder",
+    "root_folders",
+    "route",
+    "series",
+    "shelf_id",
+    "sources",
     "tag",
     "term",
     "title",
+    "title_id",
+    "tracker",
+    "version",
+    "window",
 ];
 
-/// Each field that holds no secret in one operation and might by its name, by the capability,
-/// the operation, the field and what it holds there.
-const PLAIN: &[(&str, &str, &str, &str)] = &[
+/// Each operation whose whole answer is text that holds no secret, by its capability.
+const HARMLESS_WHOLE: &[(&str, &str)] = &[
+    ("books.curate", "files"),
+    ("identity.source", "country"),
+    ("invite.decline", "page"),
+    ("media.serve", "allowed_origins"),
+    ("media.serve", "known_proxies"),
+    ("music.curate", "files"),
+    ("owner.claim", "claimed_by"),
+    ("request.intake", "member_for"),
+];
+
+/// Each operation with harmless fields alone that is not cleared, by its capability, and why.
+const HOLDING: &[(&str, &str, &str)] = &[
     (
-        "indexer.search",
-        "add_proxy",
-        "url",
-        "a service on the stack's own network",
+        "owner.claim",
+        "claim",
+        "the adapter hands its upstream the password it holds",
     ),
     (
-        "indexer.search",
-        "test_application",
-        "base_url",
-        "a service on the stack's own network",
+        "identity.source",
+        "replace_admin_password",
+        "the adapter hands its upstream the password it holds",
     ),
-    (
-        "media.serve",
-        "trust_only",
-        "address",
-        "the address of a proxy, without a scheme",
-    ),
-    (
-        "proxy.front",
-        "apply",
-        "key",
-        "the file a certificate's key is in",
-    ),
+];
+
+/// What a field of an answer holding a secret is called.
+const NAMED: &[&str] = &[
+    "api_key",
+    "code",
+    "credential",
+    "key",
+    "pass",
+    "password",
+    "rekey",
+    "rest",
+    "secret",
+    "token",
+    "tokens",
+];
+
+/// Each field of an answer called so that holds no secret, by the capability, the operation, the
+/// field and what it holds.
+const NO_SECRET: &[(&str, &str, &str, &str)] = &[
+    ("invite.decline", "claims", "token", "a digest"),
+    ("invite.decline", "held", "key", "a digest"),
+    ("invite.decline", "lapses", "token", "a digest"),
+    ("invite.decline", "refusals", "token", "a digest"),
+    ("request.gate", "admitted", "credential", "a digest"),
+    ("request.gate", "admitted", "tokens", "a digest of each"),
+    ("stream.guard", "guarding", "pass", "an address"),
+    ("stream.guard", "tried", "key", "a digest"),
 ];
 
 /// The mark of a field that holds a secret.
 const MARK: &str = "x-lemonfiber-secret";
-
-fn is_plain(capability: &str, operation: &str, field: &str) -> bool {
-    ORDINARY.contains(&field)
-        || PLAIN
-            .iter()
-            .any(|(of, asked, named, _)| (*of, *asked, *named) == (capability, operation, field))
-}
 
 /// Whether what `schema`, a part of `root`, describes may hold text of its own.
 fn takes_text(schema: &Value, root: &Value, within: &mut Vec<String>) -> bool {
@@ -150,31 +196,71 @@ fn fields(schema: &Value, root: &Value, found: &mut BTreeSet<String>) -> bool {
     }
 }
 
+/// What is not harmless in what `operation` is asked with and answers.
+fn doubted(operation: &Operation) -> Vec<String> {
+    let (asked, answered) = (operation.asked.as_value(), operation.answered.as_value());
+    let mut found = BTreeSet::new();
+    let is_marked = fields(asked, asked, &mut found) | fields(answered, answered, &mut found);
+    let is_whole = answered.get("properties").is_none()
+        && takes_text(answered, answered, &mut Vec::new())
+        && !HARMLESS_WHOLE.contains(&(operation.capability, operation.name));
+    let mut doubted: Vec<String> = found
+        .into_iter()
+        .filter(|field| !HARMLESS.contains(&field.as_str()))
+        .collect();
+    doubted.extend(is_whole.then(|| "the whole answer".to_owned()));
+    doubted.extend((is_marked || !operation.secret.is_empty()).then(|| "a mark".to_owned()));
+    doubted
+}
+
+fn operations() -> Vec<Operation> {
+    crate::capabilities::all()
+        .into_iter()
+        .flat_map(|capability| capability.operations)
+        .collect()
+}
+
 #[test]
-fn every_operation_a_secret_can_cross_in_is_named() {
-    for capability in crate::capabilities::all() {
-        for operation in &capability.operations {
-            if carries_a_secret(capability.name, operation.name) {
-                continue;
-            }
-            let asked = operation.asked.as_value();
-            let mut found = BTreeSet::new();
-            let is_marked = fields(asked, asked, &mut found);
-            assert!(
-                !is_marked && operation.secret.is_empty(),
-                "{} {} is marked as holding a secret",
-                capability.name,
-                operation.name
-            );
-            let unjudged: Vec<&String> = found
+fn an_operation_is_cleared_where_every_text_in_it_is_harmless_and_nowhere_else() {
+    for operation in operations() {
+        let (capability, name) = (operation.capability, operation.name);
+        let doubted = doubted(&operation);
+        let holds = HOLDING
+            .iter()
+            .any(|(of, one, _)| (*of, *one) == (capability, name));
+        assert_eq!(
+            carries_a_secret(capability, name),
+            holds || !doubted.is_empty(),
+            "{capability} {name} holds {doubted:?}: a field nobody has judged goes in HARMLESS where \
+             it holds no secret in any operation, and an operation in CLEARED where all of its are"
+        );
+    }
+}
+
+#[test]
+fn an_operation_nobody_knows_is_taken_to_carry_a_secret() {
+    assert!(carries_a_secret("library.curate", "made_tomorrow"));
+    assert!(carries_a_secret("made.tomorrow", "transfers"));
+}
+
+#[test]
+fn a_secret_an_operation_answers_is_marked_where_it_is() {
+    for operation in operations() {
+        let answered = operation.answered.as_value();
+        let mut found = BTreeSet::new();
+        fields(answered, answered, &mut found);
+        for field in found.iter().filter(|field| NAMED.contains(&field.as_str())) {
+            let is_marked = operation
+                .secret
                 .iter()
-                .filter(|field| !is_plain(capability.name, operation.name, field))
-                .collect();
+                .any(|place| place.rsplit('/').next() == Some(field));
+            let holds_none = NO_SECRET.iter().any(|(of, one, named, _)| {
+                (*of, *one, *named) == (operation.capability, operation.name, field)
+            });
             assert!(
-                unjudged.is_empty(),
-                "{} {} is asked with {unjudged:?}: name the operation in CARRYING where one may \
-                 hold a secret, and the field in ORDINARY or PLAIN where none does",
-                capability.name,
+                is_marked != holds_none,
+                "{} {} answers {field:?}, marked: {is_marked}",
+                operation.capability,
                 operation.name
             );
         }
@@ -211,21 +297,13 @@ fn a_field_that_may_hold_anything_or_is_marked_is_found() {
 }
 
 #[test]
-fn each_one_is_an_operation_a_contract_declares_and_is_named_once() {
-    let declared: BTreeSet<(&str, &str)> = crate::capabilities::all()
-        .into_iter()
-        .flat_map(|capability| {
-            let name = capability.name;
-            capability
-                .operations
-                .into_iter()
-                .map(move |operation| (name, operation.name))
-        })
+fn each_one_cleared_is_an_operation_a_contract_declares_and_is_named_once() {
+    let all = operations();
+    let declared: BTreeSet<(&str, &str)> = all
+        .iter()
+        .map(|operation| (operation.capability, operation.name))
         .collect();
-    let named: BTreeSet<(&str, &str)> = CARRYING.iter().copied().collect();
-    assert_eq!(named.len(), CARRYING.len());
+    let named: BTreeSet<(&str, &str)> = CLEARED.iter().copied().collect();
+    assert_eq!(named.len(), CLEARED.len());
     assert_eq!(named.difference(&declared).next(), None);
-    let plain: BTreeSet<(&str, &str)> = PLAIN.iter().map(|(of, asked, ..)| (*of, *asked)).collect();
-    assert_eq!(plain.difference(&declared).next(), None);
-    assert_eq!(plain.intersection(&named).next(), None);
 }

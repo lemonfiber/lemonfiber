@@ -5,6 +5,9 @@ use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
 use axum::Router;
 use lemonfiber_contract::adapter::{about_path, ready_path, About};
+use lemonfiber_contract::carrying::carries_a_secret;
+use lemonfiber_contract::wire::{Kind, UNREPEATED};
+use lemonfiber_contract::Refusal;
 use tower::ServiceExt as _;
 
 mod offering;
@@ -37,14 +40,38 @@ pub fn request(method: &str, path: &str, key: Option<&str>, body: &str) -> Reque
 }
 
 /// What `router` answers `request`: its status, and its body read whole.
+///
+/// # Panics
+///
+/// Where the adapter refuses an operation a secret may cross in with a sentence it did not say is
+/// its own, which nobody is shown then: [`crate::guarding`] says how it does.
 pub async fn answered(router: Router, request: Request<Body>) -> (StatusCode, Vec<u8>) {
+    let path = request.uri().path().to_owned();
     let Ok(response) = router.oneshot(request).await;
     let status = response.status();
     let body = to_bytes(response.into_body(), usize::MAX)
         .await
         .map(|bytes| bytes.to_vec())
         .unwrap_or_default();
+    assert!(
+        !lost_its_reason(&path, &body),
+        "{path} is refused for a reason that is left out: say it as the adapter's own, as with \
+         `Endpoint::refused_itself`"
+    );
     (status, body)
+}
+
+/// Whether `body` refuses the operation at `path`, one a secret may cross in, and the adapter's
+/// sentence was left out of it.
+fn lost_its_reason(path: &str, body: &[u8]) -> bool {
+    let mut parts = path.trim_start_matches("/lemonfiber/").split('/');
+    let (Some(capability), Some(_), Some(operation)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    carries_a_secret(capability, operation)
+        && serde_json::from_slice::<Refusal>(body)
+            .is_ok_and(|refusal| refusal.detail == UNREPEATED && refusal.kind != Kind::NotAsked)
 }
 
 /// What `router` answers `method` at `path`, under `key` where there is one, carrying

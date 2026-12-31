@@ -2,34 +2,45 @@
 //!
 //! The upstream may repeat what it was sent, escaped, encoded or cut short, so nothing is looked
 //! for in what it said: whatever is not known to be the adapter's own is left out. An adapter
-//! says why in a sentence written into it ([`own`]), and nothing else gets out by itself.
+//! says why in a sentence written into it ([`own`]), and nothing else gets out by itself. That a
+//! reason was left out is in the adapter's log, by its operation and never with the reason.
 
 use std::collections::HashSet;
 use std::future::Future;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use lemonfiber_contract::wire::{Answer, Kind, UNREPEATED};
 use lemonfiber_contract::Refusal;
 use lemonfiber_ports::service::Failure;
 
+/// How many reasons were left out since the adapter started.
+static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
+
 tokio::task_local! {
     /// What the adapter said in its own words since the operation began.
     static SAID: Mutex<HashSet<String>>;
 }
 
-/// `answering`, for `operation`, which a secret crosses in: a refusal of it holds nothing but the
-/// adapter's own words.
+/// `answering`, for `operation` of `capability`, which a secret may cross in: a refusal of it holds
+/// nothing but the adapter's own words. One a reason was left out of is noted in the log.
 pub(crate) async fn guarded(
+    capability: &str,
     operation: &str,
     answering: impl Future<Output = Result<Answer, Refusal>>,
 ) -> Result<Answer, Refusal> {
     SAID.scope(Mutex::default(), async {
         answering.await.map_err(|refusal| {
-            if is_own(&refusal) {
-                refusal.in_its_own_words()
+            let refusal = if is_own(&refusal) {
+                refusal
             } else {
-                refusal.without_its_words(operation).in_its_own_words()
+                refusal.without_its_words(operation)
+            };
+            if refusal.detail.contains(UNREPEATED) {
+                let count = LEFT_OUT.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+                eprintln!("{}", left_out(capability, operation, count));
             }
+            refusal.in_its_own_words()
         })
     })
     .await
@@ -64,7 +75,12 @@ pub(crate) async fn unquoted<T>(
     .await
 }
 
-/// Whether a secret crosses in what is under way.
+/// What the log says where a reason was left out, the `count`th since the adapter started.
+fn left_out(capability: &str, operation: &str, count: u64) -> String {
+    format!("a reason was left out at {capability} {operation} ({count} since the adapter started)")
+}
+
+/// Whether a secret may cross in what is under way.
 pub(crate) fn is_guarded() -> bool {
     SAID.try_with(|_| ()).is_ok()
 }
@@ -83,6 +99,25 @@ pub(crate) fn said(words: String) -> String {
             .insert(words.clone())
     });
     words
+}
+
+/// Why `failure` came about, as a sentence that goes on may say it: words of the adapter's own, or
+/// that they are left out. Of an operation no secret crosses in, whatever it holds.
+pub(crate) fn reason(failure: &Failure) -> String {
+    match failure {
+        Failure::Refused { detail, .. }
+        | Failure::Unsupported { detail, .. }
+        | Failure::Disallowed { detail, .. } => {
+            if is_guarded() && !was_said(detail) {
+                UNREPEATED.to_owned()
+            } else {
+                detail.clone()
+            }
+        }
+        Failure::Unavailable { .. } | Failure::Unauthorised { .. } | Failure::Remembered { .. } => {
+            failure.to_string()
+        }
+    }
 }
 
 fn is_own(refusal: &Refusal) -> bool {

@@ -35,7 +35,7 @@ crate::contract! {
                 },
             };
             /// The table it serves.
-            fn routing() -> Routing where asks = Asked {};
+            fn routing() -> Routing where secret = &["/tls/files/key"], asks = Asked {};
             /// Read the table applied.
             fn reload() -> Applied where asks = Asked {};
         }

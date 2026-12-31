@@ -1,4 +1,7 @@
 use axum::http::StatusCode;
+use lemonfiber_contract::capabilities::subtitles::fetch;
+use lemonfiber_contract::wire::Kind;
+use lemonfiber_contract::{Refusal, Served};
 
 use super::{answered, answers_under_its_key_alone, asked, request, KEY};
 use crate::tests::{about, statement};
@@ -55,4 +58,25 @@ async fn a_request_carries_its_key_and_its_answer_is_read_whole() {
 #[should_panic(expected = "makes no request")]
 fn what_makes_no_request_is_caught() {
     let _ = request("NOT A METHOD", "/", None, "");
+}
+
+async fn refused(operation: &str, detail: String) {
+    let served = Served::new(fetch::CAPABILITY, fetch::MAJOR, move |_, _| {
+        let refusal = Refusal::new(Kind::Refused, detail.clone());
+        Box::pin(async move { Err(refusal) })
+    });
+    let router = Kit::new(KEY, statement()).serving(served).router();
+    let path = format!("/lemonfiber/{}/v1/{operation}", fetch::CAPABILITY);
+    asked(router, "POST", &path, Some(KEY), "{}").await;
+}
+
+#[tokio::test]
+#[should_panic(expected = "is refused for a reason that is left out")]
+async fn a_sentence_that_is_lost_where_a_secret_may_cross_is_caught() {
+    refused("watch", "the folder is not there".to_owned()).await;
+}
+
+#[tokio::test]
+async fn a_sentence_that_is_kept_is_not() {
+    refused("watching", "the folder is not there".to_owned()).await;
 }

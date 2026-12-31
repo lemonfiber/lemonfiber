@@ -1,6 +1,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
-use lemonfiber_contract::carrying::CARRYING;
+use lemonfiber_contract::capabilities;
+use lemonfiber_contract::carrying::carries_a_secret;
 use lemonfiber_contract::wire::{Kind, UNREPEATED};
 use lemonfiber_contract::{Refusal, Served};
 use lemonfiber_fixtures::http::{Answer, Fake};
@@ -10,7 +11,7 @@ use lemonfiber_ports::service::Failure;
 use serde::Deserialize;
 use tower::ServiceExt as _;
 
-use super::{guarded, own, unquoted};
+use super::{guarded, left_out, own, unquoted};
 use crate::endpoint::{describe, form_encoded, Endpoint};
 use crate::tests::{statement, KEY};
 use crate::Kit;
@@ -80,7 +81,14 @@ async fn no_operation_carrying_a_secret_repeats_what_its_upstream_said() {
     let word = a_password();
     let encoded = form_encoded(&[("password", &word)]);
     let cut: String = word.chars().take(word.chars().count() / 2).collect();
-    for (capability, operation) in CARRYING {
+    let carrying: Vec<(&str, &str)> = capabilities::all()
+        .into_iter()
+        .flat_map(|capability| capability.operations)
+        .map(|operation| (operation.capability, operation.name))
+        .filter(|(capability, operation)| carries_a_secret(capability, operation))
+        .collect();
+    assert!(carrying.contains(&("download.usenet", "set_provider")));
+    for (capability, operation) in carrying {
         for failing in FAILING {
             for said in [&word, &encoded, &cut] {
                 let (status, answer) = answered(capability, operation, said, failing).await;
@@ -143,12 +151,15 @@ async fn a_sentence_of_the_adapter_s_own_is_kept() {
 
 #[tokio::test]
 async fn a_failure_that_quotes_nothing_is_kept_as_it_is() {
-    let kept = guarded("claim", async { Err(Refusal::unknown_operation("claim")) }).await;
+    let kept = guarded("owner.claim", "claim", async {
+        Err(Refusal::unknown_operation("claim"))
+    })
+    .await;
     assert_eq!(
         kept.err(),
         Some(Refusal::unknown_operation("claim").in_its_own_words())
     );
-    let quoting = guarded("claim", async {
+    let quoting = guarded("owner.claim", "claim", async {
         Err(Refusal::new(Kind::NotAsked, "invalid type: \"word\""))
     });
     assert_eq!(
@@ -217,4 +228,88 @@ async fn what_goes_to_the_adapter_s_log_quotes_no_upstream() {
     }
     let kept = unquoted(async { Err::<(), Failure>(endpoint().refused_itself(LOCKED)) }).await;
     assert!(matches!(kept, Err(Failure::Refused { detail, .. }) if detail == LOCKED));
+}
+
+#[test]
+fn a_reason_left_out_is_noted_by_its_operation() {
+    assert_eq!(
+        left_out("owner.claim", "claim", 3),
+        "a reason was left out at owner.claim claim (3 since the adapter started)"
+    );
+}
+
+#[tokio::test]
+async fn a_sentence_that_goes_on_with_a_failure_keeps_its_own_reasons_and_no_upstream_s() {
+    let word = a_password();
+    let quoting: [fn(&str) -> Failure; 3] = [
+        |asked| endpoint().refused_after("nothing was changed", &endpoint().refused(asked)),
+        |asked| {
+            let deeper = endpoint().refused_after("the reset failed", &endpoint().refused(asked));
+            endpoint().refused_after("nothing was changed", &deeper)
+        },
+        |asked| {
+            let deeper =
+                endpoint().refused_after("the reset failed", &endpoint().refusal(&replied(asked)));
+            endpoint().refused_after("nothing was changed", &deeper)
+        },
+    ];
+    for failing in quoting {
+        let (_, answer) = answered("identity.source", "reset", &word, failing).await;
+        assert!(!answer.contains(&word), "{answer}");
+        assert!(
+            answer.contains("nothing was changed") && answer.contains(UNREPEATED),
+            "{answer}"
+        );
+    }
+    let (_, own) = answered("identity.source", "reset", &word, |_| {
+        let deeper = endpoint().refused_after(
+            "the reset failed",
+            &endpoint().refused_itself("the account is locked"),
+        );
+        endpoint().refused_after("nothing was changed", &deeper)
+    })
+    .await;
+    assert!(
+        own.contains("nothing was changed: the reset failed: the account is locked"),
+        "{own}"
+    );
+    let (_, worded) = answered("identity.source", "reset", &word, |_| {
+        endpoint().refused_after("nothing was changed", &endpoint().unauthorised())
+    })
+    .await;
+    assert!(
+        worded.contains("nothing was changed: upstream rejected the credential"),
+        "{worded}"
+    );
+}
+
+#[tokio::test]
+async fn an_error_on_the_adapter_s_own_machine_is_told_by_its_kind() {
+    let (_, answer) = answered("identity.source", "invite", "", |_| {
+        let why = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "/config/a-name");
+        endpoint().refused_by_the_machine("the note could not be kept", &why)
+    })
+    .await;
+    assert!(
+        answer.contains("the note could not be kept: permission denied"),
+        "{answer}"
+    );
+    assert!(!answer.contains("a-name"), "{answer}");
+}
+
+#[tokio::test]
+async fn a_sentence_of_several_parts_written_into_the_adapter_is_kept() {
+    let (_, answer) = answered("identity.source", "invite", "", |_| {
+        endpoint().refused_in_parts(&["another ", "Upstream", " answers here"])
+    })
+    .await;
+    assert!(answer.contains("another Upstream answers here"), "{answer}");
+}
+
+#[test]
+fn a_sentence_outside_any_guard_goes_on_with_whatever_the_failure_holds() {
+    let failure = endpoint().refused_after("it stopped", &endpoint().refused("the queue is gone"));
+    assert!(
+        matches!(failure, Failure::Refused { detail, .. } if detail == "it stopped: the queue is gone")
+    );
 }

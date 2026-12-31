@@ -10,7 +10,7 @@ use lemonfiber_contract::wire::UNREPEATED;
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::Failure;
 
-use crate::guarding::{is_guarded, own, said};
+use crate::guarding::{is_guarded, own, reason, said};
 use crate::signing::Held;
 
 /// The most of an upstream's own words a refusal carries.
@@ -137,6 +137,26 @@ impl Endpoint {
     #[must_use]
     pub fn refused_itself(&self, why: &'static str) -> Failure {
         self.refused(&own(why))
+    }
+
+    /// A refusal for the sentence `parts` make together, each written into the adapter.
+    #[must_use]
+    pub fn refused_in_parts(&self, parts: &[&'static str]) -> Failure {
+        self.refused(&said(parts.concat()))
+    }
+
+    /// A refusal of `what` because of `why`, a failure met on the way: its reason where the
+    /// adapter said it as its own or lemonfiber words it, and that it is left out otherwise.
+    #[must_use]
+    pub fn refused_after(&self, what: &'static str, why: &Failure) -> Failure {
+        self.refused(&said(format!("{what}: {}", reason(why))))
+    }
+
+    /// A refusal of `what` because of `why`, an error on the adapter's own machine, by its kind
+    /// alone.
+    #[must_use]
+    pub fn refused_by_the_machine(&self, what: &'static str, why: &std::io::Error) -> Failure {
+        self.refused(&said(format!("{what}: {}", why.kind())))
     }
 
     /// A refusal of `what`, for the first of the reasons `known` that `answered`, what the

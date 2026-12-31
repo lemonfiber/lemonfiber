@@ -229,7 +229,7 @@ crate::contract! {
         }
         impl Feeding {
             /// Each enabled indexer's torznab feed, on the stack's network.
-            fn feeds() -> Vec<TorznabFeed> where since = 2, asks = Asked {};
+            fn feeds() -> Vec<TorznabFeed> where since = 2, secret = &["/*/api_key"], asks = Asked {};
         }
         impl AddsIndexers {
             /// Add an indexer under its tag as its protocol holds it, or bring the one it

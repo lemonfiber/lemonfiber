@@ -152,7 +152,7 @@ crate::contract! {
             /// Withdraw an account.
             fn withdraw(str id: &str) -> () where asks = Asked { id: invited() };
             /// A code the outside service holding the accounts issues for a device to sign in by.
-            fn sign_in_by_code(str device: &str) -> SignInCode where since = 1, asks = Asked {
+            fn sign_in_by_code(str device: &str) -> SignInCode where since = 1, secret = &["/code", "/id"], asks = Asked {
                 device: device("sign_in_by_code"),
             };
             /// The member an approved code proved.

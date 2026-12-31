@@ -77,3 +77,29 @@ fn a_credential_is_written_out_only_where_a_named_place_holds_one_not_redacted()
     );
     assert_eq!(written_out(&[], &json!({"api_key": "k3y"})), None);
 }
+
+#[test]
+fn a_place_in_each_of_a_list_is_written_redacted_in_every_one_of_them() {
+    let answer = json!([
+        {"name": "one", "api_key": "k3y"},
+        {"name": "two", "api_key": ""},
+        {"name": "three", "api_key": "an0ther"},
+    ]);
+    let places = ["/*/api_key"];
+    assert_eq!(issued(&places, &answer), ["k3y", "", "an0ther"]);
+    assert_eq!(written_out(&places, &answer), Some("/*/api_key"));
+    let written = redacted(&places, answer);
+    assert_eq!(
+        written,
+        json!([
+            {"name": "one", "api_key": "<redacted>"},
+            {"name": "two", "api_key": ""},
+            {"name": "three", "api_key": "<redacted>"},
+        ])
+    );
+    assert_eq!(written_out(&places, &written), None);
+    assert_eq!(
+        redacted(&places, json!({"detail": "none"})),
+        json!({"detail": "none"})
+    );
+}
