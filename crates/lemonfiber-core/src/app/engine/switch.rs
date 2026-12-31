@@ -60,9 +60,13 @@ pub(crate) async fn switch(
     // Recorded under its own name rather than under either of the two Compose
     // invocations it runs, because a run waiting behind it is shown that word and
     // "down" would be half of what is in the way.
+    let asked = super::coding::asked(ctx, forms, &Action::Up).await;
     let claim = lock::claimed(ctx, SWITCH).await?;
-    let outcome = answered(ctx, forms, agreed).await;
+    let mut outcome = answered(ctx, forms, agreed).await;
     lock::released(claim).await;
+    if let Ok(report) = &mut outcome {
+        asked.after(ctx, (forms, &Action::Up), report).await;
+    }
     outcome
 }
 
@@ -97,7 +101,6 @@ async fn answered(
     if !ctx.dry_run && installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
-    super::before_start::coded(ctx, forms, &Action::Up, &mut installed).await;
     let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     if !ctx.dry_run {

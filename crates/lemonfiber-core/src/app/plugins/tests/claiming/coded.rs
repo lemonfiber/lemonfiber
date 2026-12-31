@@ -639,3 +639,58 @@ async fn an_install_of_a_part_claimed_with_a_code_asks_for_it_at_a_keyboard() {
         );
     }
 }
+
+/// Somebody at a keyboard who types nothing, and notes whether the stack is held while they are
+/// asked.
+struct Noticing {
+    /// What a run that holds the stack keeps there for as long as it does.
+    held_at: std::path::PathBuf,
+    /// Whether it was held, for each question.
+    held: std::sync::Mutex<Vec<bool>>,
+}
+
+impl crate::ports::asking::Asking for Noticing {
+    fn present(&self) -> bool {
+        true
+    }
+
+    fn ask(&self, question: &str) -> String {
+        self.secret(question)
+    }
+
+    fn secret(&self, _question: &str) -> String {
+        if let Ok(mut held) = self.held.lock() {
+            held.push(self.held_at.exists());
+        }
+        String::new()
+    }
+}
+
+/// **No act holds the stack while it asks for a code**: neither a start of the part that waits for
+/// it, a start of everything, nor a switch, and none asks for it twice.
+#[tokio::test(start_paused = true)]
+async fn no_act_holds_the_stack_while_it_asks_for_a_code() {
+    use crate::stack::compose::Action;
+    for act in ["a-start", "an-up", "a-switch"] {
+        let (ctx, _) = running_uncoded(&format!("claim-uncoded-asked-{act}"), "open").await;
+        let beside = ctx.settings.env_file.clone().unwrap_or_default();
+        let asking = Arc::new(Noticing {
+            held_at: beside.with_file_name(crate::app::engine::LOCKFILE),
+            held: std::sync::Mutex::new(Vec::new()),
+        });
+        let ctx = ctx.with_asking(asking.clone());
+
+        let came = match act {
+            "a-start" => {
+                let named = Action::Start(vec!["komga".to_owned()]);
+                crate::app::engine::lifecycle(&ctx, &[], &named).await
+            }
+            "an-up" => crate::app::engine::lifecycle(&ctx, &[], &Action::Up).await,
+            _ => crate::app::engine::switch(&ctx, &["books".to_owned()], None).await,
+        };
+
+        let held = asking.held.lock().map(|held| held.clone());
+        assert_eq!(held.unwrap_or_default(), [false], "{act}: {came:?}");
+        assert!(!asking.held_at.exists(), "{act}");
+    }
+}

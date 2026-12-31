@@ -9,7 +9,6 @@ use super::{installing, keeps_running, readied, starts, unheld, Readied};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::LifecycleReport;
-use crate::settings::run::Awaited;
 use crate::stack::compose::Action;
 
 /// Each install that was cut off stopped, then what `action` installs before it starts,
@@ -56,34 +55,7 @@ pub(super) async fn installed(
     if installed.services.is_empty() {
         unheld::refused(ctx, forms, action, &[]).await?;
     }
-    coded(ctx, forms, action, &mut installed).await;
     Ok(ControlFlow::Continue(installed))
-}
-
-/// Each code a part that `action` over `forms` holds waits for asked of the operator, but those
-/// of what `installed` holds, whose install asked them; each that could not be entered said with
-/// what the installs left.
-pub(super) async fn coded(ctx: &Ctx, forms: &[String], action: &Action, installed: &mut Brought) {
-    let services = &installed.services;
-    let among = |one: &Awaited| {
-        let held = match action {
-            Action::Start(named) if !named.is_empty() => {
-                one.services.iter().any(|service| named.contains(service))
-            }
-            _ => {
-                let joins = &one.installed.forms;
-                forms.is_empty()
-                    || joins.is_empty()
-                    || joins.iter().any(|form| forms.contains(form))
-            }
-        };
-        held && !one
-            .services
-            .iter()
-            .any(|service| services.contains(service))
-    };
-    let unsettled = crate::app::plugins::uncoded::asked(ctx, &among).await;
-    installed.unsettled.extend(unsettled);
 }
 
 /// What a start would run into and does before it runs: each host port it wants that something

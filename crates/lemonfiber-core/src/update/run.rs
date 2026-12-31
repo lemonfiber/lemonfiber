@@ -352,10 +352,15 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         Vec::new()
     };
+    let brought = |one: &crate::settings::run::Awaited| {
+        let mut taken = moved.iter().filter(|plugin| plugin.taken);
+        taken.any(|plugin| plugin.plugin == one.installed.plugin)
+    };
+    let unentered = crate::app::plugins::uncoded::asked(ctx, &brought).await;
     let ports = Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
     let mut unsettled =
         crate::seed::run::left(report.unsettled.clone(), guards.iter().chain(&moved));
-    unsettled.extend(ports);
+    unsettled.extend(ports.into_iter().chain(unentered));
     let reading = !asked.confirm || ctx.dry_run;
     let watched = moving::unwatched(&moving_in, reading, guards.iter().chain(&moved));
     let left_stopped = if ctx.dry_run || report.halted.is_some() {
