@@ -1,0 +1,47 @@
+name: probe-every-offered
+on:
+  push:
+    branches: [probe/every-offered]
+concurrency:
+  group: probe-every-offered
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  offered:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy
+        run: cargo clippy -p lemonfiber -p lemonfiber-core --all-targets --keep-going --locked -- -D warnings
+      - name: The watcher's tests
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber-core --lib --locked watching
+      - name: The architecture tests
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber --test architecture --locked
+      - name: Every offered plugin, installed and taken off again
+        if: "!cancelled()"
+        env:
+          SUBSTITUTES_OFFERED: 'true'
+        run: cargo test -p lemonfiber --test substitutes --locked -- --nocapture
+      - name: What every container said, where one could not be installed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
