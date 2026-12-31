@@ -212,47 +212,23 @@ fn an_operation_publishes_how_long_its_answer_is_awaited() {
 /// and an operation whose answer holds none publishes nothing about it.
 #[test]
 fn an_operation_publishes_where_its_answer_holds_a_credential() {
-    let mut secret = Vec::new();
-    for capability in crate::capabilities::all() {
-        for operation in &capability.operations {
-            if let Some(pointers) = path_item(operation)
-                .get("post")
-                .and_then(|post| post.get("x-lemonfiber-secret"))
-            {
-                secret.push((
-                    crate::spoken(capability.name, capability.major),
-                    operation.name,
-                    pointers.clone(),
-                ));
-            }
-        }
+    let mut published = 0;
+    for operation in crate::capabilities::all()
+        .into_iter()
+        .flat_map(|capability| capability.operations)
+    {
+        let places = path_item(&operation)
+            .pointer("/post/x-lemonfiber-secret")
+            .cloned();
+        let declared = (!operation.secret.is_empty()).then(|| serde_json::json!(operation.secret));
+        assert_eq!(
+            places, declared,
+            "{} {}",
+            operation.capability, operation.name
+        );
+        published += usize::from(declared.is_some());
     }
-    assert_eq!(
-        secret,
-        vec![
-            (
-                "indexer.source@1".to_owned(),
-                "torznab",
-                serde_json::json!(["/api_key"])
-            ),
-            (
-                "identity.source@1".to_owned(),
-                "whoever",
-                serde_json::json!(["/token"])
-            ),
-            (
-                "identity.source@1".to_owned(),
-                "signed_by_code",
-                serde_json::json!(["/token"])
-            ),
-            (
-                "media.serve@1".to_owned(),
-                "signed_in",
-                serde_json::json!([""])
-            ),
-            ("media.serve@1".to_owned(), "mint", serde_json::json!([""])),
-        ]
-    );
+    assert!(published > 0);
 }
 
 /// Only an operation answering when what it applied is in force publishes that it may

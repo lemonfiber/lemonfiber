@@ -151,15 +151,12 @@ async fn a_sentence_of_the_adapter_s_own_is_kept() {
 
 #[tokio::test]
 async fn a_failure_that_quotes_nothing_is_kept_as_it_is() {
-    let kept = guarded("owner.claim", "claim", async {
-        Err(Refusal::unknown_operation("claim"))
-    })
-    .await;
+    let kept = guarded("claim", async { Err(Refusal::unknown_operation("claim")) }).await;
     assert_eq!(
         kept.err(),
         Some(Refusal::unknown_operation("claim").in_its_own_words())
     );
-    let quoting = guarded("owner.claim", "claim", async {
+    let quoting = guarded("claim", async {
         Err(Refusal::new(Kind::NotAsked, "invalid type: \"word\""))
     });
     assert_eq!(

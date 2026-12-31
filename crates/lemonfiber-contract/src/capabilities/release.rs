@@ -71,7 +71,7 @@ crate::contract! {
                 },
             };
             /// The most recent real line a filter matched.
-            fn last_matched() -> Option<AnnounceLastMatched> where asks = Asked {};
+            fn last_matched() -> Option<AnnounceLastMatched> where secret = &["/line"], asks = Asked {};
             /// Deliver to the destinations given, and no other.
             fn use_destinations(refer given: &AnnounceDestinations as AnnounceDestinations) -> Handed where asks = Asked { given: destinations() };
         }

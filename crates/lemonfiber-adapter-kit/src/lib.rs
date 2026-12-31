@@ -18,17 +18,21 @@ mod gate;
 pub mod guarding;
 pub mod members;
 pub mod picture;
+mod presented;
 pub mod recounting;
 pub mod running;
 pub mod settings;
 pub mod shared;
 pub mod signing;
+mod spawning;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod underway;
 pub mod web;
 
+pub use presented::presented;
 pub use running::run;
+pub use spawning::spawned;
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -164,7 +168,8 @@ pub fn key_in(configuration: &Path) -> std::io::Result<String> {
 /// directory: each of its parts by name.
 ///
 /// Read again on each call, because the core rewrites it when it rotates or moves that
-/// credential and the adapter never does.
+/// credential and the adapter never does. Each part but the account's name is left out of a
+/// refusal of the operation under way.
 ///
 /// # Errors
 ///
@@ -179,7 +184,10 @@ pub fn upstream_in(configuration: &Path) -> std::io::Result<BTreeMap<String, Str
     if written.len() as u64 > UPSTREAM_MOST {
         return Err(unreadable(UNREAD_TOO_LARGE));
     }
-    serde_json::from_slice(&written).map_err(|_| unreadable(UNREAD_NOT_STRINGS))
+    let parts: BTreeMap<String, String> =
+        serde_json::from_slice(&written).map_err(|_| unreadable(UNREAD_NOT_STRINGS))?;
+    presented::credential(&parts);
+    Ok(parts)
 }
 
 /// The most an upstream's credential may hold, in bytes.
@@ -308,11 +316,12 @@ async fn operation(
     let answering = async move {
         let answer = async {
             let answer = serving.dispatch(&asking, sent);
-            if carries_a_secret {
-                guarding::guarded(capability, &asking, answer).await
+            let answer = if carries_a_secret {
+                guarding::guarded(&asking, answer).await
             } else {
-                answer.await
-            }
+                presented::unrepeated(&asking, answer).await
+            };
+            answer.map_err(|refusal| guarding::noted(capability, &asking, refusal))
         };
         if is_the_operators {
             signing::for_the_operator(answer).await

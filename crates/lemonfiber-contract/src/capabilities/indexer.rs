@@ -284,7 +284,7 @@ crate::contract! {
     pub mod proxy = "indexer.proxy" @ 1 {
         impl Solving {
             /// The page at `url`, fetched past whatever challenge stands in front of it.
-            fn solve(str url: &str) -> Solved where largest = PAGE_ANSWER, deadline = SOLVE_DEADLINE, refused = INWARD, asks = Asked {
+            fn solve(str url: &str) -> Solved where largest = PAGE_ANSWER, deadline = SOLVE_DEADLINE, secret = &["/cookies/*/value"], refused = INWARD, asks = Asked {
                 url: format!("http://{SITE_HOST}:{SITE_PORT}/"),
             };
             /// Whether it answers.

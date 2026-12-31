@@ -88,8 +88,24 @@ const HARMLESS_WHOLE: &[(&str, &str)] = &[
     ("request.intake", "member_for"),
 ];
 
-/// Each operation with harmless fields alone that is not cleared, by its capability, and why.
+/// Each operation with harmless fields alone that is not cleared, by its capability, and why: an
+/// adapter reads a secret for it that is not what it signs in with.
 const HOLDING: &[(&str, &str, &str)] = &[
+    (
+        "owner.claim",
+        "claimed_by",
+        "the adapter shows an outside service the token the owner claimed with",
+    ),
+    (
+        "owner.claim",
+        "opt_out",
+        "the adapter shows an outside service the token the owner claimed with",
+    ),
+    (
+        "request.intake",
+        "tell",
+        "the adapter writes back settings the upstream keeps its key in",
+    ),
     (
         "owner.claim",
         "claim",
@@ -102,32 +118,249 @@ const HOLDING: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// What a field of an answer holding a secret is called.
-const NAMED: &[&str] = &[
-    "api_key",
-    "code",
-    "credential",
-    "key",
-    "pass",
-    "password",
-    "rekey",
-    "rest",
-    "secret",
-    "token",
-    "tokens",
+/// Each name of a field that is answered as text and holds no secret, whatever operation it is in.
+const HARMLESS_ANSWERED: &[&str] = &[
+    "application",
+    "approve_at",
+    "backdrop",
+    "base",
+    "besides",
+    "by",
+    "carried",
+    "certification",
+    "completed",
+    "cover",
+    "daily",
+    "description",
+    "difference",
+    "domain",
+    "download_id",
+    "exempt",
+    "expires_on",
+    "field",
+    "filter",
+    "formats",
+    "hosts",
+    "icon",
+    "known_at",
+    "missing",
+    "native",
+    "next",
+    "on",
+    "parameter",
+    "parameters",
+    "pattern",
+    "playlist",
+    "poster",
+    "profile",
+    "protocol",
+    "queued",
+    "refused",
+    "schemes",
+    "shape",
+    "sound",
+    "source",
+    "space",
+    "state",
+    "status",
+    "stream",
+    "tags",
+    "user_agent",
+    "uuid",
+    "watches",
 ];
 
-/// Each field of an answer called so that holds no secret, by the capability, the operation, the
-/// field and what it holds.
-const NO_SECRET: &[(&str, &str, &str, &str)] = &[
-    ("invite.decline", "claims", "token", "a digest"),
-    ("invite.decline", "held", "key", "a digest"),
-    ("invite.decline", "lapses", "token", "a digest"),
-    ("invite.decline", "refusals", "token", "a digest"),
-    ("request.gate", "admitted", "credential", "a digest"),
-    ("request.gate", "admitted", "tokens", "a digest of each"),
-    ("stream.guard", "guarding", "pass", "an address"),
-    ("stream.guard", "tried", "key", "a digest"),
+/// Each field of an answer that holds no secret where it is and may elsewhere: its name, what it
+/// holds, and the operations it does in.
+const NO_SECRET: &[(&str, &str, &[&str])] = &[
+    ("accounts", "an id of each", &["invite.decline held"]),
+    (
+        "adapter",
+        "an address without an account",
+        &["stream.guard guarding"],
+    ),
+    (
+        "address",
+        "an address without an account",
+        &["invite.decline held", "request.gate admitted"],
+    ),
+    (
+        "base_url",
+        "an address without an account",
+        &["indexer.search applications"],
+    ),
+    (
+        "check",
+        "an address answered without a key",
+        &["dashboard.show panels"],
+    ),
+    ("credential", "a digest", &["request.gate admitted"]),
+    (
+        "detail",
+        "what a service says of a client it holds",
+        &["library.curate test_download_clients"],
+    ),
+    (
+        "direct",
+        "a path that names a live stream",
+        &["media.serve tune"],
+    ),
+    (
+        "direct",
+        "the names of hosts",
+        &["request.intake route_out"],
+    ),
+    ("from", "the address of a client", &["stream.guard tried"]),
+    (
+        "header",
+        "the name of a header",
+        &["media.serve declared", "stream.guard guarding"],
+    ),
+    (
+        "headers",
+        "the names of headers",
+        &["media.serve declared", "stream.guard guarding"],
+    ),
+    ("kept_out", "a digest of each", &["stream.guard guarding"]),
+    (
+        "key",
+        "a digest",
+        &["invite.decline held", "stream.guard tried"],
+    ),
+    (
+        "link",
+        "an address a browser is sent to",
+        &["dashboard.show panels"],
+    ),
+    ("link", "the path of a file", &["torrent.crossseed matches"]),
+    (
+        "message",
+        "what a service says of a download",
+        &["library.curate queue"],
+    ),
+    ("page", "a name", &["dashboard.show panels"]),
+    (
+        "page",
+        "a page fetched without an account",
+        &["indexer.proxy solve"],
+    ),
+    ("pass", "an address", &["stream.guard guarding"]),
+    (
+        "pins",
+        "a digest of each",
+        &["invite.decline held", "request.gate admitted"],
+    ),
+    (
+        "proxy",
+        "an address without an account",
+        &["request.intake route_out", "stream.guard guarding"],
+    ),
+    (
+        "pushbullet",
+        "the place of what is marked",
+        &["request.intake reachable"],
+    ),
+    (
+        "pushover",
+        "the place of what is marked",
+        &["request.intake reachable"],
+    ),
+    (
+        "release",
+        "a name or a digest",
+        &[
+            "library.curate downloading",
+            "library.curate stuck_items",
+            "release.announce held",
+        ],
+    ),
+    (
+        "session",
+        "an id no request is let in by",
+        &["media.serve sessions"],
+    ),
+    (
+        "token",
+        "a digest",
+        &[
+            "invite.decline claims",
+            "invite.decline lapses",
+            "invite.decline refusals",
+        ],
+    ),
+    ("tokens", "a digest of each", &["request.gate admitted"]),
+    (
+        "transcoded",
+        "a path that names a live stream",
+        &["media.serve tune"],
+    ),
+    (
+        "trouble",
+        "what a provider says of an account",
+        &["download.usenet accounts"],
+    ),
+    (
+        "upstream",
+        "an address without an account",
+        &["stream.guard guarding"],
+    ),
+    (
+        "url",
+        "an address without an account",
+        &[
+            "dashboard.show panels",
+            "indexer.pull aggregators",
+            "indexer.search aggregators",
+            "indexer.search feeds",
+            "indexer.search proxies",
+            "indexer.source torznab",
+        ],
+    ),
+    (
+        "url",
+        "the address of a page fetched without an account",
+        &["indexer.proxy solve"],
+    ),
+    (
+        "username",
+        "the name of an account",
+        &[
+            "download.usenet accounts",
+            "media.serve account",
+            "request.gate admitted",
+        ],
+    ),
+    (
+        "value",
+        "the category of a download",
+        &["library.curate download_clients"],
+    ),
+    (
+        "value",
+        "how a header is written",
+        &["media.serve declared", "stream.guard guarding"],
+    ),
+    (
+        "why",
+        "a reason in words",
+        &[
+            "identity.source opens_without_password",
+            "quality.sync intended",
+            "release.announce destinations",
+            "release.announce held",
+            "release.announce replay",
+            "request.intake follow_arrivals",
+            "status.watch provision",
+            "status.watch provision_all",
+            "status.watch reachable",
+            "subtitles.fetch fetch",
+            "subtitles.fetch flag",
+            "subtitles.fetch providers",
+            "torrent.crossseed credentials",
+            "torrent.crossseed matches",
+            "torrent.crossseed pass",
+        ],
+    ),
 ];
 
 /// The mark of a field that holds a secret.
@@ -244,27 +477,43 @@ fn an_operation_nobody_knows_is_taken_to_carry_a_secret() {
 }
 
 #[test]
-fn a_secret_an_operation_answers_is_marked_where_it_is() {
+fn every_text_an_operation_answers_is_judged_and_marked_where_it_holds_a_secret() {
+    let mut judged = BTreeSet::new();
     for operation in operations() {
         let answered = operation.answered.as_value();
+        let asked = format!("{} {}", operation.capability, operation.name);
         let mut found = BTreeSet::new();
         fields(answered, answered, &mut found);
-        for field in found.iter().filter(|field| NAMED.contains(&field.as_str())) {
+        for field in found {
             let is_marked = operation
                 .secret
                 .iter()
-                .any(|place| place.rsplit('/').next() == Some(field));
-            let holds_none = NO_SECRET.iter().any(|(of, one, named, _)| {
-                (*of, *one, *named) == (operation.capability, operation.name, field)
+                .any(|place| place.rsplit('/').next() == Some(field.as_str()));
+            let is_judged = NO_SECRET.iter().any(|(named, _, operations)| {
+                *named == field && operations.contains(&asked.as_str())
             });
+            let is_harmless =
+                HARMLESS.contains(&field.as_str()) || HARMLESS_ANSWERED.contains(&field.as_str());
             assert!(
-                is_marked != holds_none,
-                "{} {} answers {field:?}, marked: {is_marked}",
-                operation.capability,
-                operation.name
+                is_marked || is_judged != is_harmless,
+                "{asked} answers {field:?}: mark it as a secret where it holds one, and say in \
+                 NO_SECRET what it holds where it holds none"
             );
+            assert!(!(is_marked && is_judged), "{asked} {field:?} is both");
+            if is_judged {
+                judged.insert((field, asked.clone()));
+            }
         }
     }
+    let named: usize = NO_SECRET
+        .iter()
+        .map(|(_, _, operations)| operations.len())
+        .sum();
+    assert_eq!(
+        judged.len(),
+        named,
+        "NO_SECRET names a field no operation answers"
+    );
 }
 
 #[test]

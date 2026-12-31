@@ -11,6 +11,7 @@ use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::Failure;
 
 use crate::guarding::{is_guarded, own, reason, said};
+use crate::presented;
 use crate::signing::Held;
 
 /// The most of an upstream's own words a refusal carries.
@@ -55,12 +56,14 @@ impl Endpoint {
         format!("{}{path}", self.base.trim_end_matches('/'))
     }
 
-    /// Send a request, a transport failure read as the service not answering.
+    /// Send a request, a transport failure read as the service not answering. What it presents in
+    /// its headers and its address is left out of a refusal of the operation under way.
     ///
     /// # Errors
     ///
     /// [`Failure::Unavailable`] where nothing answered.
     pub async fn send(&self, request: &Request) -> Result<Response, Failure> {
+        presented::request(request);
         self.http
             .send(request)
             .await

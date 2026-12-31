@@ -22,10 +22,10 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
-mod acting;
+pub(crate) mod acting;
 mod session;
 
-pub(crate) use acting::for_the_operator;
+pub(crate) use acting::{continued, for_the_operator};
 pub use session::Session;
 
 /// How many sign-ins an upstream lets through within a time, good ones counted too.

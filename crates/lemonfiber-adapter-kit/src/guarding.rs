@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use lemonfiber_contract::wire::{Answer, Kind, UNREPEATED};
 use lemonfiber_contract::Refusal;
@@ -19,38 +19,53 @@ static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
 
 tokio::task_local! {
     /// What the adapter said in its own words since the operation began.
-    static SAID: Mutex<HashSet<String>>;
+    static SAID: Arc<Mutex<HashSet<String>>>;
 }
 
 /// `answering`, for `operation` of `capability`, which a secret may cross in: a refusal of it holds
-/// nothing but the adapter's own words. One a reason was left out of is noted in the log.
+/// nothing but the adapter's own words.
 pub(crate) async fn guarded(
-    capability: &str,
     operation: &str,
     answering: impl Future<Output = Result<Answer, Refusal>>,
 ) -> Result<Answer, Refusal> {
-    SAID.scope(Mutex::default(), async {
+    SAID.scope(Arc::default(), async {
         answering.await.map_err(|refusal| {
             let refusal = if is_own(&refusal) {
                 refusal
             } else {
                 refusal.without_its_words(operation)
             };
-            if refusal.detail.contains(UNREPEATED) {
-                let count = LEFT_OUT.fetch_add(1, Ordering::Relaxed).saturating_add(1);
-                eprintln!("{}", left_out(capability, operation, count));
-            }
             refusal.in_its_own_words()
         })
     })
     .await
 }
 
+/// `work`, which says what it says in the adapter's own words for the operation under way.
+pub(crate) fn continued<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let said = SAID.try_with(Arc::clone).ok();
+    async move {
+        match said {
+            Some(said) => SAID.scope(said, work).await,
+            None => work.await,
+        }
+    }
+}
+
+/// `refusal` of `operation` as it is, noted in the adapter's log where a reason was left out of it.
+pub(crate) fn noted(capability: &str, operation: &str, refusal: Refusal) -> Refusal {
+    if refusal.detail.contains(UNREPEATED) {
+        let count = LEFT_OUT.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        eprintln!("{}", left_out(capability, operation, count));
+    }
+    refusal
+}
+
 /// What `asking` comes to, its failure naming nothing the upstream said, for the adapter's log.
 pub(crate) async fn unquoted<T>(
     asking: impl Future<Output = Result<T, Failure>>,
 ) -> Result<T, Failure> {
-    SAID.scope(Mutex::default(), async {
+    SAID.scope(Arc::default(), async {
         asking.await.map_err(|failure| match failure {
             Failure::Refused { service, detail } if !was_said(&detail) => Failure::Refused {
                 service,
