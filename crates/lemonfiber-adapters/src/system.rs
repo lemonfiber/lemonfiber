@@ -69,7 +69,8 @@ pub(crate) fn booted() -> u64 {
     System::boot_time().unwrap_or_default()
 }
 
-/// Every process on this machine that has not ended, and whether it carries `mark`; nothing
+/// Every process on this machine that has not ended, and whether it carries what begins with
+/// `mark`; nothing
 /// where the machine does not say, which a list without this process is too.
 pub(crate) fn processes(mark: &str) -> Option<Vec<Listed>> {
     let listed = read(ProcessesToUpdate::All, mark);
@@ -123,12 +124,17 @@ fn listed(process: &Process, mark: &str) -> Listed {
         user: process.user_id().map(|user| format!("{user:?}")),
         marked: if environment.is_empty() {
             Marked::Unread
-        } else if environment.iter().any(|one| one == OsStr::new(mark)) {
+        } else if environment.iter().any(|one| begins(one, mark)) {
             Marked::Carries
         } else {
             Marked::Without
         },
     }
+}
+
+/// Whether `variable` begins with `mark`, which an empty one begins nothing.
+fn begins(variable: &OsStr, mark: &str) -> bool {
+    !mark.is_empty() && variable.as_encoded_bytes().starts_with(mark.as_bytes())
 }
 
 #[cfg(test)]

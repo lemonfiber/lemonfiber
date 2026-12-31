@@ -103,3 +103,16 @@ async fn only_what_is_never_stopped_is_run_by_one_that_runs_nothing_else() {
     assert!(Apart.run(&[]).await.is_err());
     assert!(Apart.run_apart(&[]).await.is_ok());
 }
+
+#[tokio::test]
+async fn what_a_run_that_is_gone_left_is_found_and_runs_until_it_is_said_to_have_ended() {
+    let traced = Traced {
+        running: vec![process(1)],
+        every: true,
+    };
+    let runner = Leaving::tracing(traced.clone());
+    assert_eq!(runner.started_by(7, 0).await, traced);
+    assert!(left_under(&runner).is_empty());
+    assert_eq!(runner.standing(&traced.running).await, traced.running);
+    assert_eq!(Apart.started_by(7, 0).await, Traced::default());
+}

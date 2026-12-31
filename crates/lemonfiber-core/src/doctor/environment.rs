@@ -31,6 +31,18 @@ use crate::ports::Runner;
 /// supports, and an older one is refused here rather than at the first `up`.
 const MINIMUM_COMPOSE: (u32, u32, u32) = (2, 20, 0);
 
+/// What the check of the engine is called.
+const ENGINE: &str = "Docker engine";
+
+/// What the check of the version it speaks is called.
+const API: &str = "Docker API version";
+
+/// What the check of the Compose plugin is called.
+const COMPOSE: &str = "Docker Compose";
+
+/// What the checks of the ground the stack runs on are called.
+pub(crate) const TITLES: [&str; 3] = [ENGINE, API, COMPOSE];
+
 /// Whether the machine has an engine to run the stack, and a Compose new enough
 /// to drive it.
 pub struct EnvironmentCheck {
@@ -158,13 +170,9 @@ async fn ran(check: &EnvironmentCheck) -> Vec<Finding> {
     let api = api_verdict(&engine);
 
     vec![
-        finding(
-            "environment.engine",
-            "Docker engine",
-            engine_verdict(engine),
-        ),
-        finding("environment.api", "Docker API version", api),
-        finding("environment.compose", "Docker Compose", compose),
+        finding("environment.engine", ENGINE, engine_verdict(engine)),
+        finding("environment.api", API, api),
+        finding("environment.compose", COMPOSE, compose),
     ]
 }
 

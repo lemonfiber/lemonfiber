@@ -127,6 +127,8 @@ fn ends_by(name: &str, number: i32) {
     }));
     assert_eq!(ended.and_then(|status| status.signal()), Some(number));
     assert!(!lock.exists(), "the stack is held by nobody");
+    let said = std::fs::read_to_string(root.join("said")).unwrap_or_default();
+    assert!(said.contains("Press Ctrl-C again"), "{said}");
     std::thread::sleep(GOES_ON + Duration::from_secs(1));
     assert!(!went_on.exists(), "what the run started went on after it");
 }

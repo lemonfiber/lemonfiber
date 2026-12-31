@@ -3,10 +3,23 @@
 use std::path::Path;
 
 use crate::app::Ctx;
-use crate::ports::process::Survivor;
+use crate::ports::process::{Survivor, Traced};
 
 /// What a line naming one begins with.
 const LEFT: &str = "left";
+
+/// The program that keeps a connection open for the next command after the one that opened it
+/// has ended, which changes nothing by itself.
+const CONNECTION: &str = "ssh";
+
+/// Those of `traced` that can change the stack, which is any but a connection kept open.
+pub(super) fn working(traced: &Traced) -> Vec<Survivor> {
+    let running = traced.running.iter();
+    running
+        .filter(|one| one.name != CONNECTION)
+        .cloned()
+        .collect()
+}
 
 /// `written`, a claim, naming each of `left` after what it says already.
 pub(super) fn naming(written: &str, left: &[Survivor]) -> String {

@@ -616,5 +616,9 @@ fn the_first_page_says_that_titles_are_shown_where_filenames_are() {
 fn both_first_pages_say_that_a_name_of_few_letters_can_stay() {
     for said in [super::UNREPLACED, super::UNREPLACED_SHOWING] {
         assert!(said.contains("a name of fewer than four letters"), "{said}");
+        assert!(
+            said.contains("or one that lemonfiber, its services or the system of this machine use"),
+            "{said}"
+        );
     }
 }

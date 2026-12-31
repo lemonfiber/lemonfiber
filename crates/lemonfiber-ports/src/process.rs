@@ -105,6 +105,15 @@ pub struct Survivor {
     pub booted: u64,
 }
 
+/// What still runs of everything a lemonfiber that is gone had started.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Traced {
+    /// Each process found to.
+    pub running: Vec<Survivor>,
+    /// Whether nothing else can, since every process there is could be looked at.
+    pub every: bool,
+}
+
 /// What may still run of the programs of one operation that were stopped, noted as each one
 /// is.
 #[derive(Debug, Clone, Default)]
@@ -241,6 +250,15 @@ pub trait Runner: Send + Sync {
     async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
         let _ = these;
         Vec::new()
+    }
+
+    /// What still runs of everything the lemonfiber that had the number `run` started from the
+    /// second `since` on.
+    ///
+    /// The default found nothing and looked nowhere.
+    async fn started_by(&self, run: u32, since: u64) -> Traced {
+        let _ = (run, since);
+        Traced::default()
     }
 }
 

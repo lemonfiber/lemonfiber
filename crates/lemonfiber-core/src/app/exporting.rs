@@ -38,7 +38,7 @@ pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Bo
         Exporting::Selected(selecting) => (selected(ctx, &selecting).await?, kept(ctx)?),
     };
     let marks = Marks::new(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(markless()))?;
-    let known = knowing::known(ctx).await;
+    let known = knowing::known(ctx, Vec::new()).await;
     let unread: Vec<String> = known.unread().collect();
     let marks = marks.knowing(known.names());
     let terms = Terms::default();

@@ -7,15 +7,20 @@
 use std::future::Future;
 use std::io::IsTerminal as _;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lemonfiber_core::app::Claim;
 use lemonfiber_platform::ending::{Ending, Listening};
 use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::oneshot::{channel, Sender};
 
-/// How long what a run was doing is given to be stopped once it was told to end.
+/// How long what a run was doing is given to end once the run is over, and how long giving back
+/// the stack may then take.
 const LET_GO: Duration = Duration::from_secs(10);
+
+/// How soon after the first a second signal is still the same one: a terminal and a program
+/// that passes it on both send it.
+const AT_ONCE: Duration = Duration::from_millis(500);
 
 /// Do `work` and answer the code it ends with, or, where this process is told to end
 /// meanwhile, stop everything it started, give back the stack and end as it was told to.
@@ -39,17 +44,20 @@ pub(crate) fn unless_told(work: impl Future<Output = ExitCode>) -> ExitCode {
         }
     });
     Claim::owed_on(runtime.handle());
-    match ended {
-        Ok(_) => drop(runtime),
-        Err(_) => runtime.shutdown_timeout(LET_GO),
-    }
+    runtime.shutdown_timeout(LET_GO);
     if let Ok(closing) = Builder::new_current_thread().enable_all().build() {
-        closing.block_on(Claim::all_given_back());
+        let given_back = async { tokio::time::timeout(LET_GO, Claim::all_given_back()).await };
+        let _in_time = closing.block_on(given_back);
+        closing.shutdown_background();
     }
-    ended.unwrap_or_else(|ending: Ending| {
-        ending.take();
-        ExitCode::from(ending.code())
-    })
+    match ended {
+        Ok(_) if crate::say::lost() => ExitCode::from(crate::exit::FAILURE),
+        Ok(code) => code,
+        Err(ending) => {
+            ending.take();
+            ExitCode::from(ending.code())
+        }
+    }
 }
 
 /// Listen, on a thread of its own, for this process being told to end, which the work on
@@ -79,14 +87,35 @@ async fn heard(mut listening: Listening, working: &Handle, tell: Sender<Ending>)
         at_once(ending);
     }
     Claim::owed_on(working);
+    let began = Instant::now();
     let _ = tell.send(ending);
+    announced(ending);
     loop {
         let again = listening.told().await;
-        if again.insists() {
+        if again.insists() && began.elapsed() >= AT_ONCE {
             at_once(again);
         }
     }
 }
+
+/// Say what happens now that this process was told to end, on a thread of its own, since a
+/// terminal that is held still takes nothing. Nothing is said to a program reading along.
+fn announced(ending: Ending) {
+    if crate::say::for_a_parser() {
+        return;
+    }
+    let said = if ending.insists() { STOPPING } else { CLOSED };
+    let _ = std::thread::Builder::new().spawn(|| crate::say::complained(said));
+}
+
+/// What is said on being told to end.
+const STOPPING: &str = "Stopping: waiting for what this started to end, then giving the stack \
+                        back, a few seconds at most for each. Press Ctrl-C again to end at once; \
+                        what this started may then go on.";
+
+/// What is said where the terminal went away, for whoever reads where the errors were sent.
+const CLOSED: &str = "The terminal was closed. Stopping what this started and giving the stack \
+                      back.";
 
 /// End this process as it was told to.
 fn at_once(ending: Ending) -> ! {

@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use lemonfiber_ports::process::{Emitted, Failure, Output, Progress, Runner, Stopped, Survivor};
+use lemonfiber_ports::process::{
+    Emitted, Failure, Output, Progress, Runner, Stopped, Survivor, Traced,
+};
 use tokio::sync::mpsc::channel;
 
 use crate::support::spoke;
@@ -14,6 +16,8 @@ use crate::support::spoke;
 pub struct Leaving {
     left: Mutex<Vec<Survivor>>,
     noted: AtomicBool,
+    /// What it finds that a run which is gone left running.
+    traced: Traced,
 }
 
 impl Leaving {
@@ -23,6 +27,18 @@ impl Leaving {
         Self {
             left: Mutex::new(left.to_vec()),
             noted: AtomicBool::new(false),
+            traced: Traced::default(),
+        }
+    }
+
+    /// One that finds `traced` of a run that is gone, all of it running until
+    /// [`Self::all_ended`].
+    #[must_use]
+    pub fn tracing(traced: Traced) -> Self {
+        Self {
+            left: Mutex::new(traced.running.clone()),
+            noted: AtomicBool::new(true),
+            traced,
         }
     }
 
@@ -60,6 +76,10 @@ impl Runner for Leaving {
         let left = self.left();
         let still = these.iter().filter(|one| left.contains(one));
         still.cloned().collect()
+    }
+
+    async fn started_by(&self, _run: u32, _since: u64) -> Traced {
+        self.traced.clone()
     }
 }
 

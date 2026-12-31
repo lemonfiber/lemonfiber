@@ -6,7 +6,7 @@ use lemonfiber_fixtures::ports::{Chance, Renamed, STAMPED};
 use lemonfiber_fixtures::stack::LIBRARY;
 use serde_json::{json, Value};
 
-use super::{known, Known, ANSWERS_WITHIN};
+use super::{Known, ANSWERS_WITHIN};
 use crate::app::Ctx;
 use crate::bundle::run::{collect, Wanted};
 use crate::bundle::{Contents, Filenames};
@@ -25,6 +25,7 @@ use crate::stored::every;
 use crate::test_support::{a_context, media, moved_household, nowhere, Reporting};
 
 mod addresses;
+mod ours;
 
 /// A record of the layout a household's names are read from, what writes one holding names,
 /// and each name it then holds with what it is replaced by.
@@ -457,6 +458,11 @@ fn answering() -> Answer {
         media::member("m9", "Ilse", false),
     ];
     Answer::reply(200, crate::test_support::json(&members))
+}
+
+/// What is known where no check was run.
+async fn known(ctx: &Ctx) -> Known {
+    super::known(ctx, Vec::new()).await
 }
 
 /// What `text` reads as with what is `known` replaced.

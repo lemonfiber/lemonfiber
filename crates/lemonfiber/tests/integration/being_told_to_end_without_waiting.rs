@@ -108,10 +108,23 @@ fn closed_on(root: &Path, before: &str, sent: &str) -> Option<u32> {
     number(root, "ended")
 }
 
+/// Have the program that machine's `docker` starts say something all the while, so that a run
+/// is printing when its terminal goes away.
+fn talks_on(root: &Path) -> bool {
+    let docker = root.join("bin/docker");
+    let quiet = std::fs::read_to_string(&docker).unwrap_or_default();
+    let talking = quiet.replace(
+        "\nwait;;",
+        "\n(while :; do echo pulled a layer; sleep 0.01; done) &\nwait;;",
+    );
+    talking != quiet && std::fs::write(&docker, talking).is_ok()
+}
+
 /// A pull whose terminal is closed, what it says sent as `sent` has it, leaves nothing of what it
 /// started, holds the stack no more and ends by the hangup.
 fn cleans_up(named: &str, sent: &str) {
     let root = machine(named);
+    assert!(talks_on(&root));
     let ended = closed_on(&root, "", sent);
     assert_eq!(ended, Some(129), "{}", all(&root));
     let shell = held(&root, "shell-said");
@@ -140,21 +153,56 @@ fn a_run_started_to_outlive_its_terminal_goes_on_once_that_is_closed() {
     assert!(!claim(&root).exists(), "the stack is held by nobody");
 }
 
-/// The next operation on that machine takes the stack and says what may still run.
-fn next_one_says_so(root: &Path) {
+/// What the next operation on that machine says, which takes the stack.
+fn next_one_takes_it(root: &Path) -> String {
     let next = pulling(root);
     assert!(next.is_ok(), "{next:?}");
-    let Ok(mut next) = next else { return };
+    let Ok(mut next) = next else {
+        return String::new();
+    };
     assert!(in_time(|| next.try_wait().is_ok_and(|over| over.is_some())));
     let said = held(root, "said");
     assert!(said.contains("taking the stack"), "{said}");
-    assert!(said.contains(MAY_GO_ON), "{said}");
+    said
+}
+
+/// A run that is killed stops nothing. The next one names what it left and waits for it, or
+/// says that something may still run where this machine does not let every process be looked at.
+#[test]
+fn what_a_run_that_was_killed_left_is_named_or_said_to_go_on() {
+    let root = machine("killed");
+    let run = pulling(&root);
+    assert!(run.is_ok(), "{run:?}");
+    let Ok(mut run) = run else { return };
+    assert!(in_time(|| number(&root, "begun").is_some()));
+    assert!(run.kill().is_ok() && run.wait().is_ok());
+    assert!(claim(&root).exists(), "nothing was cleaned up");
+
+    let said = next_one_takes_it(&root);
+
+    let named = said.contains("may still run of it: ") && said.contains("(process ");
+    assert!(named || said.contains(MAY_GO_ON), "{said}");
+}
+
+/// A signal a wrapper passes on beside the terminal's own is one signal.
+#[test]
+fn a_signal_that_comes_twice_at_once_cuts_no_clean_up_off() {
+    let root = machine("twice-at-once");
+    let run = pulling(&root);
+    assert!(run.is_ok(), "{run:?}");
+    let Ok(mut run) = run else { return };
+    assert!(in_time(|| number(&root, "begun").is_some()));
+    let both = format!("kill -TERM {0}; sleep 0.05; kill -TERM {0}", run.id());
+    let sent = Command::new("/bin/sh").args(["-c", &both]).status();
+    assert!(sent.is_ok());
+    assert!(in_time(|| run.try_wait().is_ok_and(|over| over.is_some())));
+    assert!(!claim(&root).exists(), "the stack is held by nobody");
 }
 
 /// The clean-up is held up where it gives the stack back, by a claim that cannot be read to its
 /// end, which is put back as it stood once the run is over.
 #[test]
-fn a_run_told_a_second_time_ends_at_once_and_the_next_one_says_what_may_still_run() {
+fn a_run_told_a_second_time_ends_at_once_and_the_next_one_takes_the_stack() {
     let root = machine("told-twice");
     let run = pulling(&root);
     assert!(run.is_ok(), "{run:?}");
@@ -186,13 +234,13 @@ fn a_run_told_a_second_time_ends_at_once_and_the_next_one_says_what_may_still_ru
     assert!(std::fs::remove_file(claim(&root)).is_ok());
     assert!(std::fs::write(claim(&root), stood).is_ok());
 
-    next_one_says_so(&root);
+    next_one_takes_it(&root);
 }
 
 /// The claim is written in the name of the run that asks, as one that held the stack while it
 /// asked would have left it.
 #[test]
-fn a_run_told_to_end_while_it_asks_ends_at_once_and_the_next_one_says_what_may_still_run() {
+fn a_run_told_to_end_while_it_asks_ends_at_once_and_the_next_one_takes_the_stack() {
     let root = machine("asking");
     let asks = ["settings", "secret", "wireguard:private-key"];
     let terminal = in_a_terminal(&root, "", &asks, TO_THE_TERMINAL);
@@ -223,5 +271,5 @@ fn a_run_told_to_end_while_it_asks_ends_at_once_and_the_next_one_says_what_may_s
     let _ = terminal.kill();
     let _ = terminal.wait();
 
-    next_one_says_so(&root);
+    next_one_takes_it(&root);
 }

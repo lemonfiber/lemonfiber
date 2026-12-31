@@ -149,3 +149,26 @@ fn both_ends_of_the_funnel_take_a_line() {
     emitted("{\"and\":\"a document nobody reads\"}");
     refused("{\"nor\":\"this one\"}");
 }
+
+/// A stream that takes nothing, for the reason it holds.
+struct Refusing(std::io::ErrorKind);
+
+impl std::io::Write for Refusing {
+    fn write(&mut self, _text: &[u8]) -> std::io::Result<usize> {
+        Err(self.0.into())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(self.0.into())
+    }
+}
+
+#[test]
+fn a_write_that_fails_ends_nothing_and_only_a_file_that_misses_something_is_noted() {
+    use std::io::ErrorKind::{BrokenPipe, Other, StorageFull};
+    super::put(&mut Refusing(Other), true, "a line\n");
+    super::put(&mut Refusing(BrokenPipe), false, "a line\n");
+    assert!(!super::lost());
+    assert!(!super::missed(true, StorageFull));
+    assert!(super::missed(false, StorageFull));
+}

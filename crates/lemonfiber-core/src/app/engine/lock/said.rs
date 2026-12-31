@@ -8,11 +8,11 @@ use crate::app::Ctx;
 use crate::error::codes::life::ALREADY_WORKING;
 use crate::error::{Problem, Remedy};
 use crate::plural::s;
-use crate::ports::process::Survivor;
+use crate::ports::process::{Survivor, Traced};
 
-/// What is said when the stack is taken from a run that has gone: also that what it had started
-/// may go on, which that run did not live to stop, unless this machine has `restarted` since.
-pub(super) fn abandoned(held: &Holder, restarted: bool) -> String {
+/// What is said when the stack is taken from a run that has gone, `traced` being what still runs
+/// of what it had started and did not live to stop.
+pub(super) fn abandoned(held: &Holder, traced: &Traced) -> String {
     let started = held
         .since
         .and_then(|since| UNIX_EPOCH.checked_add(Duration::from_secs(since)))
@@ -22,12 +22,38 @@ pub(super) fn abandoned(held: &Holder, restarted: bool) -> String {
     format!(
         "the operation that held the stack{}{started} is no longer running — taking the stack{}",
         about(&held.doing),
-        if restarted { "" } else { MAY_GO_ON }
+        going_on(traced)
     )
 }
 
-/// What is said of the programs a run that has gone had started.
-const MAY_GO_ON: &str = ". What it had started may still run";
+/// What is said of the programs a run that has gone had started, after that the stack is taken:
+/// nothing where none of them runs.
+fn going_on(traced: &Traced) -> String {
+    if !traced.running.is_empty() {
+        return format!(
+            ". It left this running, which does not change the stack: {}",
+            left::listed(&traced.running)
+        );
+    }
+    if traced.every {
+        return String::new();
+    }
+    MAY_GO_ON.to_owned()
+}
+
+/// What is said of them where not every process could be looked at.
+const MAY_GO_ON: &str = ". What it had started may still run, and not every process here lets \
+                         itself be looked at: if the stack changes by itself, look for a docker \
+                         or git nobody started in what ps -A lists, and end it";
+
+/// What is said of `left`, which could not be ended and which the claim names.
+pub(super) fn waited_for(left: &[Survivor]) -> String {
+    format!(
+        "this could not be ended and may still run: {}. The next operation waits for it, and \
+         lemonfiber status names it for as long as it runs",
+        left::listed(left)
+    )
+}
 
 /// What is said to an operator who has just been put in a queue.
 ///

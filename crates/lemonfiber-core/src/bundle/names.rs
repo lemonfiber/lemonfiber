@@ -163,7 +163,7 @@ impl Known {
         let alike = held.to_lowercase() == self.written.to_lowercase();
         let whole = self.whole(text, &core);
         let named = !self.plain
-            || (self.signed && alike && whole.is_some())
+            || (self.signed && held == self.written && whole.is_some())
             || shown::as_a_name(
                 self.kind,
                 &self.written,

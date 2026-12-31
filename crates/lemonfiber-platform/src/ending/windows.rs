@@ -60,7 +60,7 @@ impl Listening {
 
     /// The next one that arrives.
     pub async fn told(&mut self) -> Ending {
-        std::future::poll_fn(|context| {
+        let ending = std::future::poll_fn(|context| {
             let interrupted = self
                 .interrupt
                 .as_mut()
@@ -85,6 +85,8 @@ impl Listening {
             }
             Poll::Pending
         })
-        .await
+        .await;
+        super::note();
+        ending
     }
 }

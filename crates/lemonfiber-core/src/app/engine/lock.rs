@@ -66,12 +66,12 @@ use tokio::runtime::Handle;
 use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
-use crate::ports::process::{Stopped, Survivor};
+use crate::ports::process::{Stopped, Survivor, Traced};
 
 pub(crate) mod left;
 mod owed;
 mod said;
-use owed::{ending, Held};
+use owed::Held;
 use said::{abandoned, beside, counted, meanwhile, refusal};
 
 /// What the claim is called, beside the settings it belongs to.
@@ -110,12 +110,12 @@ const TOOK_IT: &str = "the other operation finished — taking the stack now";
 /// Holds nothing where there was nothing to claim, so a caller does the same thing
 /// either way rather than remembering which case it is in.
 ///
-/// Given back when it is dropped as well as when it is released. Work that is
-/// ended before it finishes — a browser releasing the job it was handed — never
-/// reaches the line that releases it, and a claim held by this server's own process
-/// is never taken as abandoned, so without this every later operation would wait
+/// Given back when it and every [`Share`] of it are dropped as well as when it is
+/// released. Work that is ended before it finishes — a browser releasing the job it was
+/// handed — never reaches the line that releases it, and a claim held by this server's own
+/// process is never taken as abandoned, so without this every later operation would wait
 /// out its whole turn and be refused until the server restarted.
-pub struct Claim(Option<Held>);
+pub struct Claim(Option<Arc<Held>>);
 
 impl Claim {
     /// `ctx` as the operation that holds this claim works with it: what may still run of a
@@ -130,6 +130,14 @@ impl Claim {
         working
     }
 
+    /// A share of it.
+    #[must_use]
+    pub fn share(&self) -> Share {
+        Share {
+            _held: self.0.clone(),
+        }
+    }
+
     /// Have every claim let go of on `runtime` be owed from now on, since that runtime ends
     /// and cuts off whatever would give one back there.
     pub fn owed_on(runtime: &Handle) {
@@ -142,16 +150,12 @@ impl Claim {
     }
 }
 
-impl Drop for Claim {
-    /// Dropping cannot wait, so the removal is handed to the runtime the work was
-    /// running on. Outside a runtime, and on one that is ending, there is nothing to hand it
-    /// to, and the claim is owed until [`Claim::all_given_back`] is asked for.
-    fn drop(&mut self) {
-        let runtime = Handle::try_current().ok().filter(|_| !ending());
-        if let (Some(held), Some(runtime)) = (self.0.take(), runtime) {
-            runtime.spawn(async move { held.given_back().await });
-        }
-    }
+/// A part of a claim, for work of the operation that goes on where the operation itself was
+/// ended, as writing files on a thread of its own does: the stack is given back once the claim
+/// and every share of it are let go of.
+#[derive(Clone)]
+pub struct Share {
+    _held: Option<Arc<Held>>,
 }
 
 /// Claim the stack for this operation, waiting for whatever has it to finish.
@@ -220,7 +224,7 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             if !waited.is_zero() && !taken {
                 ctx.narrator.say(TOOK_IT).await;
             }
-            return Ok(Claim(Some(Held {
+            return Ok(Claim(Some(Arc::new(Held {
                 path: path.to_path_buf(),
                 written,
                 filesystem: Arc::clone(&ctx.seams.filesystem),
@@ -228,7 +232,8 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
                 stopped: Stopped::default(),
                 narrator: Arc::clone(&ctx.narrator),
                 given: false,
-            })));
+                again: false,
+            }))));
         }
         // Checked after the attempt rather than before it, so the last look before
         // the bound is a real attempt at the claim rather than a sleep followed by a
@@ -315,6 +320,9 @@ fn removed_meanwhile(waited: Duration) -> Problem {
 /// have taken the stack, and its claim is not this one's to remove. A claim this
 /// process wrote is never asked about: it is another client of this server, still going.
 ///
+/// A run that has gone may have left programs it started, which can go on changing the stack:
+/// the claim is made to name each one found, and is waited on like any that names some.
+///
 /// A claim that names what may still run of an operation that was stopped is taken once none
 /// of it does, whoever wrote it, this process too.
 ///
@@ -341,10 +349,29 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
     if ctx.seams.filesystem.read(path).await.as_deref() != Some(read.as_str()) {
         return Ok(false);
     }
+    let traced = left_by(ctx, pid, held.since).await;
+    let working = left::working(&traced);
+    if !working.is_empty() {
+        let naming = left::naming(&read, &working);
+        ctx.seams.filesystem.write(path, &naming).await;
+        return Ok(false);
+    }
     taken_away(ctx, path).await?;
-    let restarted = restarted_since(ctx, held.since).await;
-    ctx.narrator.say(&abandoned(&held, restarted)).await;
+    ctx.narrator.say(&abandoned(&held, &traced)).await;
     Ok(true)
+}
+
+/// What still runs of everything the run that had the number `pid` started since it took the
+/// stack at `since`: nothing where this machine has started after that.
+async fn left_by(ctx: &Ctx, pid: u32, since: Option<u64>) -> Traced {
+    if restarted_since(ctx, since).await {
+        return Traced {
+            running: Vec::new(),
+            every: true,
+        };
+    }
+    let since = since.unwrap_or_default();
+    ctx.seams.runner.started_by(pid, since).await
 }
 
 /// Whether this machine says it started after the moment `since`, so that nothing of then runs.
@@ -407,9 +434,10 @@ const NOBODYS: &str =
 ///
 /// Best effort and deliberately silent: this runs on the way out of an operation that
 /// may already be reporting something worse, and a claim that could not be cleaned up
-/// is a `--force` away rather than a second failure to read.
+/// is a `--force` away rather than a second failure to read. Where a [`Share`] of the claim is
+/// still held, the stack is given back as the last one is let go of.
 pub async fn released(mut claim: Claim) {
-    if let Some(held) = claim.0.take() {
+    if let Some(held) = claim.0.take().and_then(Arc::into_inner) {
         held.given_back().await;
     }
 }

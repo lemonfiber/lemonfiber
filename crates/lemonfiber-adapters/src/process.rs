@@ -20,7 +20,7 @@ use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::task::JoinHandle;
 
 use lemonfiber_ports::process::{
-    Emitted, Emitting, Failure, Output, Progress, Runner, Stopped, Survivor,
+    Emitted, Emitting, Failure, Output, Progress, Runner, Stopped, Survivor, Traced,
 };
 
 mod tree;
@@ -67,6 +67,10 @@ impl Runner for Local {
     async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
         tree::standing(these)
     }
+
+    async fn started_by(&self, run: u32, since: u64) -> Traced {
+        tree::started_by(run, since)
+    }
 }
 
 /// Runs the programs of one operation, which notes what may still run of those it stopped.
@@ -96,6 +100,10 @@ impl Runner for Under {
 
     async fn standing(&self, these: &[Survivor]) -> Vec<Survivor> {
         Local.standing(these).await
+    }
+
+    async fn started_by(&self, run: u32, since: u64) -> Traced {
+        Local.started_by(run, since).await
     }
 }
 

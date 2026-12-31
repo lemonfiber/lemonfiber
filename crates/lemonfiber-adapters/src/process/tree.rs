@@ -9,16 +9,18 @@ use std::io;
 use std::process::ExitStatus;
 use std::time::Duration;
 
+use lemonfiber_platform::ending;
 use lemonfiber_platform::together::{told, Held, Told};
 use lemonfiber_ports::digest::hex;
-use lemonfiber_ports::process::{Stopped, Survivor};
+use lemonfiber_ports::process::{Stopped, Survivor, Traced};
 use lemonfiber_ports::random::Random as _;
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::runtime::{Handle, RuntimeFlavor};
 
 use crate::system::{booted, process, processes, Listed, Marked};
 
-/// The variable that carries the mark.
+/// The variable that carries the mark: the number of the lemonfiber that started the program,
+/// and a value of the program's own.
 pub(super) const MARK: &str = "LEMONFIBER_STARTED";
 
 /// How many random bytes a mark is made of.
@@ -104,12 +106,19 @@ impl Running {
 
     /// Stop the program and everything it started, and note what may still run. One that
     /// ended by itself is let go of with what it left running; one that a signal ended did
-    /// not.
+    /// not, nor did one that ended once this process was told to end, which whoever is at the
+    /// keyboard told it too.
     pub(super) fn stop(&mut self) {
+        self.stop_where(ending::told());
+    }
+
+    /// Stop it, where this process was `told` to end or not.
+    fn stop_where(&mut self, told: bool) {
         let Some(mut held) = self.held.take() else {
             return;
         };
-        if held.over().is_some_and(|status| status.code().is_some()) {
+        let coded = held.over().is_some_and(|status| status.code().is_some());
+        if coded && !told {
             held.let_run();
             return;
         }
@@ -136,9 +145,41 @@ fn blocking<T>(work: impl FnOnce() -> T) -> T {
     }
 }
 
-/// A value no other program was given, where the machine draws one.
+/// The number of this process and a value no other program was given, where the machine draws
+/// one.
 fn drawn() -> Option<String> {
-    crate::Os.bytes(MARKED_BY).as_deref().map(hex)
+    let own = crate::Os.bytes(MARKED_BY).as_deref().map(hex)?;
+    Some(format!("{}.{own}", std::process::id()))
+}
+
+/// What still runs of everything the lemonfiber numbered `run` started from the second `since`
+/// on.
+pub(super) fn started_by(run: u32, since: u64) -> Traced {
+    let listing = processes(&format!("{MARK}={run}."));
+    listing.map_or_else(Traced::default, |listing| {
+        traced(&listing, since, us().as_deref())
+    })
+}
+
+/// Those of `listing` that carry its mark, run as the user `us` and started from the second
+/// `since` on; whether they are all rests on every other one of that user's having been read.
+fn traced(listing: &[Listed], since: u64, us: Option<&str>) -> Traced {
+    let booted = booted();
+    let of = |marked: Marked| {
+        listing.iter().filter(move |one| {
+            one.marked == marked
+                && us.is_some()
+                && one.user.as_deref() == us
+                && one.started + SLACK >= since
+        })
+    };
+    Traced {
+        running: of(Marked::Carries)
+            .filter(|one| one.pid != std::process::id())
+            .map(|one| survivor(one, booted))
+            .collect(),
+        every: Held::WHOLE || (us.is_some() && of(Marked::Unread).next().is_none()),
+    }
 }
 
 /// Whether two readings of a start are of one start.

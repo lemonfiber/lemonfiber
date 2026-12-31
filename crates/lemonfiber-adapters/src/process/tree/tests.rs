@@ -379,3 +379,79 @@ fn a_process_whose_number_belongs_to_another_does_not_stand() {
         .collect();
     assert!(standing(&another).is_empty());
 }
+
+/// The numbers found of a run that is gone, of `listing` from the second 50 on, and whether they
+/// are all.
+fn left_by(listing: &[Listed], us: Option<&str>) -> (Vec<u32>, bool) {
+    let traced = traced(listing, 50, us);
+    let found = traced.running.iter().map(|one| one.pid).collect();
+    (found, traced.every)
+}
+
+#[test]
+fn what_a_run_that_is_gone_left_is_what_carries_its_mark_as_this_user_since_it_began() {
+    let mut listing = vec![
+        one(7, 1, 60, ME, Marked::Carries),
+        one(8, 1, 60, "root", Marked::Carries),
+        one(9, 1, 40, ME, Marked::Carries),
+        one(10, 1, 40, ME, Marked::Unread),
+        one(11, 1, 60, "root", Marked::Unread),
+        one(12, 1, 60, ME, Marked::Without),
+        one(std::process::id(), 1, 60, ME, Marked::Carries),
+    ];
+    assert_eq!(left_by(&listing, Some(ME)), (vec![7], true));
+    assert_eq!(left_by(&listing, None), (Vec::new(), Held::WHOLE));
+    listing.push(one(13, 1, 60, ME, Marked::Unread));
+    assert_eq!(left_by(&listing, Some(ME)), (vec![7], Held::WHOLE));
+    assert_eq!(left_by(&[], Some(ME)), (Vec::new(), Held::WHOLE));
+}
+
+#[tokio::test]
+async fn what_this_run_started_is_found_by_the_number_of_this_run() {
+    let started = running("echo ready; read held").await;
+    assert!(started.is_some());
+    let Some(mut started) = started else { return };
+    let _ready = said(&mut started).await;
+    let us = std::process::id();
+    let readable = carrying(&started.leader) > 0;
+
+    let under = Local.under(&Stopped::default());
+    let found = match &under {
+        Some(under) => under.started_by(us, started.leader.started).await,
+        None => Traced::default(),
+    };
+    let has = |found: &Traced| {
+        found
+            .running
+            .iter()
+            .any(|one| one.pid == started.leader.pid)
+    };
+    assert_eq!(has(&found), readable, "{found:?}");
+    let other = Local.started_by(u32::MAX - 1, 0).await;
+    assert!(other.running.is_empty(), "{other:?}");
+    started.stop();
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_ends_as_this_process_is_told_to_leaves_nothing_running() {
+    let script = "sleep 300 >/dev/null 2>&1 & echo $!; sleep 1; exit 130";
+    let started = running(script).await;
+    assert!(started.is_some());
+    let Some(mut started) = started else { return };
+    let written = said(&mut started).await;
+    let left = numbered(&written);
+    assert_eq!(left.len(), 1, "{written}");
+    let mark = started.leader.mark.clone();
+    let told_apart = left
+        .iter()
+        .filter_map(|one| process(one.pid, &mark))
+        .all(|one| one.marked == Marked::Carries);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+
+    started.stop_where(true);
+
+    let after = Local.standing(&left).await;
+    ended(&left);
+    assert_eq!(after.is_empty(), told_apart, "{after:?}");
+}

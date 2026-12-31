@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::machine::{Booted, Living};
 use lemonfiber_fixtures::remembering::Remembering;
 use lemonfiber_fixtures::stopping::Leaving;
 
@@ -234,32 +233,5 @@ async fn a_claim_let_go_of_on_a_runtime_that_ends_is_owed_even_where_it_was_bein
     assert!(files.at(&lock).is_none());
 }
 
-/// Whether what the run had started may still run is said, on a machine that says it started
-/// `at`, where the stack is taken from a run that is gone and held it since the second 1000.
-async fn said_to_go_on(at: Option<u64>) -> bool {
-    let (ctx, _runner) = machine(&[]);
-    let heard = Arc::new(Heard::default());
-    let ctx = ctx
-        .with_narrator(Arc::clone(&heard) as Arc<_>)
-        .with_running(Living::saying(&[Some(false)]))
-        .with_started(Arc::new(Booted { at, power: None }));
-    let theirs = format!("{}\n1000\nup", std::process::id().wrapping_add(1));
-    let lock = PathBuf::from("/config/lifecycle.lock");
-    ctx.seams.filesystem.write(&lock, &theirs).await;
-
-    assert!(claimed(&ctx, "down").await.is_ok());
-
-    let said = heard.said().join(" / ");
-    assert!(said.contains("taking the stack"), "{said}");
-    said.contains("What it had started may still run")
-}
-
-/// A run that was killed stopped nothing, so whoever takes its stack is told; a machine that
-/// restarted since runs nothing of it any more.
-#[tokio::test]
-async fn what_a_run_that_has_gone_had_started_is_said_to_go_on_unless_the_machine_restarted() {
-    assert!(said_to_go_on(Some(999)).await);
-    assert!(said_to_go_on(Some(1_000)).await);
-    assert!(said_to_go_on(None).await, "a machine that does not say");
-    assert!(!said_to_go_on(Some(1_001)).await);
-}
+mod gone;
+mod shared;

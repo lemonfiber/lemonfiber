@@ -117,7 +117,16 @@ impl Wanted {
 /// post in public.
 pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Contents> {
     let marks = Marks::new(ctx.seams.random.as_ref())?;
-    let known = knowing::known(ctx).await;
+    let diagnosed = Box::pin(crate::app::engine::diagnose(
+        ctx,
+        &crate::doctor::Narrowing::Suite,
+        false,
+    ))
+    .await;
+    let titles = diagnosed
+        .as_ref()
+        .map(|report| knowing::checks_of(&report.findings));
+    let known = knowing::known(ctx, titles.unwrap_or_default()).await;
     let mut missing: Vec<String> = known.unread().collect();
     let marks = &marks.knowing(known.names());
     let terms = wanted.terms();
@@ -131,7 +140,7 @@ pub async fn collect(ctx: &Ctx, lemonfiber: &str, wanted: &Wanted) -> Option<Con
         UNKNOWN.to_owned()
     };
 
-    match crate::app::engine::diagnose(ctx, &crate::doctor::Narrowing::Suite, false).await {
+    match diagnosed {
         Err(problem) => missing.push(format!("the diagnosis could not run — {}", problem.summary)),
         // A finding is a sentence, not a setting: the provider checks quote a download
         // client's own words back, and those arrive with the provider's hostname in them

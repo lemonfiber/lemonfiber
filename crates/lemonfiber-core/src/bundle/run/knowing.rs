@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::net::IpAddr;
+use std::path::Path;
 use std::time::Duration;
 
 use lemonfiber_contract::capabilities::identity::source;
@@ -50,6 +51,10 @@ type Held = Result<Vec<(Kind, String)>, String>;
 #[derive(Debug, Default)]
 pub(crate) struct Known {
     values: Vec<(Kind, String)>,
+    /// What lemonfiber and its services are called.
+    services: Vec<String>,
+    /// Every name of the services, the settings, the checks and the platform, which is no
+    /// household's.
     ours: Vec<String>,
     /// What could not be read and why, as a first page says it.
     unread: BTreeSet<String>,
@@ -81,11 +86,19 @@ impl Known {
     }
 }
 
-/// What this machine and its media server know the household by.
-pub(crate) async fn known(ctx: &Ctx) -> Known {
+/// What this machine and its media server know the household by, where `titles` are what the
+/// checks that were run are called.
+pub(crate) async fn known(ctx: &Ctx, titles: Vec<String>) -> Known {
     let mut known = Known::default();
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    known.ours = ours(ctx, manifest.as_ref());
+    known.services = ours(ctx, manifest.as_ref());
+    known.ours = [
+        known.services.clone(),
+        titles,
+        named_here(),
+        platforms(ctx).await,
+    ]
+    .concat();
     match members(ctx, manifest.as_ref()).await {
         Ok(members) => known.values.extend(members),
         Err(why) => {
@@ -157,7 +170,7 @@ fn recorded(known: &mut Known, paths: Option<&Paths>) {
     for (kinds, read) in RECORDS {
         known.take(kinds, read(paths));
     }
-    let alerted = alerted_at(paths, &known.ours);
+    let alerted = alerted_at(paths, &known.services);
     known.take(&[Kind::Address], alerted);
 }
 
@@ -178,6 +191,51 @@ fn ours(ctx: &Ctx, manifest: Option<&Manifest>) -> Vec<String> {
         .chain(plugins)
         .chain([crate::PRODUCT.to_owned(), ctx.settings.project.clone()])
         .collect()
+}
+
+/// What lemonfiber calls its settings and its checks.
+fn named_here() -> Vec<String> {
+    let settings = crate::config::SETTINGS.iter().copied();
+    let shown = crate::config::display::SHOWN.iter().map(|(key, _)| *key);
+    let checks = crate::doctor::BUNDLED_CHECKS.iter().copied();
+    let ground = crate::doctor::environment::TITLES;
+    let names = settings.chain(shown).chain(checks).chain(ground);
+    names.map(str::to_owned).collect()
+}
+
+/// The titles in `findings` of lemonfiber's own checks. One of a check there are several of is
+/// left out, since it names an account, a series or a service.
+pub(crate) fn checks_of(findings: &[crate::doctor::Finding]) -> Vec<String> {
+    let own = findings
+        .iter()
+        .filter(|found| crate::doctor::BUNDLED_CHECKS.contains(&found.check.as_str()));
+    own.map(|found| found.title.clone()).collect()
+}
+
+/// Where a Linux machine says which system it runs, and the fields that name it.
+const RELEASE: (&str, [&str; 3]) = ("/etc/os-release", ["NAME=", "ID=", "ID_LIKE="]);
+
+/// Where a Unix machine lists its accounts, and below which number they are the system's own.
+const ACCOUNTS: (&str, u32) = ("/etc/passwd", 100);
+
+/// What this machine's system calls itself and its own accounts.
+async fn platforms(ctx: &Ctx) -> Vec<String> {
+    let (release, fields) = RELEASE;
+    let (accounts, people) = ACCOUNTS;
+    let files = &ctx.seams.filesystem;
+    let release = files.read(Path::new(release)).await.unwrap_or_default();
+    let accounts = files.read(Path::new(accounts)).await.unwrap_or_default();
+    let systems = release.lines().filter_map(|line| {
+        let named = fields.iter().find_map(|field| line.strip_prefix(field));
+        named.map(str::to_owned)
+    });
+    let own = accounts.lines().filter_map(|line| {
+        let mut parts = line.split(':');
+        let name = parts.next()?;
+        let number: u32 = parts.nth(1)?.parse().ok()?;
+        (number < people).then(|| name.to_owned())
+    });
+    systems.chain(own).collect()
 }
 
 /// Everybody the media server holds an account for, invited or signed in, or why it named
