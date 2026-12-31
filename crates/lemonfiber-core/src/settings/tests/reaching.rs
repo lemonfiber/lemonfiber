@@ -427,48 +427,20 @@ fn stack_of(machine: &Machine) -> std::path::PathBuf {
 #[tokio::test]
 async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     let machine = machine("entered", Reporting::absent());
-    let mut holder = crate::test_support::a_placed("holder", &[], None);
-    holder.fields.env.insert(
-        "WG".to_owned(),
-        Value::Secret(SecretOf {
-            secret: "wireguard-key".to_owned(),
-            within: None,
-        }),
-    );
-    registered(
-        &machine,
-        crate::test_support::an_installed("gluetun", vec![holder]),
-    );
-    let file = machine.env.with_file_name("env").join("holder.env");
+    registered(&machine, crate::test_support::a_trusted_crossing_reader());
+    crate::test_support::recorded_as(&machine.env, CROSSING, "recorded-key");
+    let file = machine.env.with_file_name("env").join("reader.env");
     let holds = |value: &str| {
-        std::fs::read_to_string(&file).is_ok_and(|text| text == format!("WG={value}\n"))
+        std::fs::read_to_string(&file).is_ok_and(|text| text == format!("SONARR_KEY={value}\n"))
     };
     let entered = |value: &'static str| {
-        crate::app::configuring::set(
-            &machine.ctx,
-            crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, value),
-        )
+        crate::app::configuring::set(&machine.ctx, crate::app::Setting::to(CROSSING, value))
     };
-
-    let secrets = crate::settings::secrets_at(&machine.ctx).unwrap_or_default();
-    let recipe = [crate::settings::Keeping {
-        name: "gluetun:wireguard-key",
-        value: "recipe-key",
-        from: crate::settings::Source::Recipe,
-        at: 1,
-    }];
-    assert!(crate::settings::kept(
-        &secrets,
-        &recipe,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
 
     let rehearsing = machine.ctx.clone().rehearsing();
     let rehearsed = crate::app::configuring::set(
         &rehearsing,
-        crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, "entered-key"),
+        crate::app::Setting::to(CROSSING, "entered-key"),
     )
     .await;
     assert!(
@@ -477,7 +449,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
             .ok()
             .and_then(|report| report.consequence.as_deref())
             .is_some_and(|said| said.contains("what runs could not be read")
-                && said.contains("lemonfiber up --service holder")),
+                && said.contains("lemonfiber up --service reader")),
         "{rehearsed:?}"
     );
 
@@ -486,7 +458,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
         answered.as_ref().is_ok_and(|report| report
             .consumers
             .iter()
-            .any(|one| one.consumer == "holder"
+            .any(|one| one.consumer == "reader"
                 && matches!(&one.reach, Reach::Failed { detail }
                     if detail.contains("it may still run on the old value")))),
         "{answered:?}"
@@ -500,7 +472,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     let undone = crate::app::putting_back::undo(&machine.ctx, Some(last)).await;
 
     assert!(undone.is_ok(), "{undone:?}");
-    assert!(holds("recipe-key"));
+    assert!(holds("recorded-key"));
 }
 
 /// A crossing key an undo puts back is written into every file that reads it, so no reader

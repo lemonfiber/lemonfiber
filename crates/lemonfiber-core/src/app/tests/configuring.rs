@@ -107,16 +107,12 @@ async fn a_lifecycle_command_with_a_config_file_reports_no_edits_for_an_external
 async fn showing_settings_withholds_credentials() {
     let path = config_scratch("secrets");
     let ctx = with_config(&path);
-    for (key, value) in [
-        ("DATA_ROOT", "/srv/media"),
-        ("WIREGUARD_PRIVATE_KEY", "abc123"),
-    ] {
-        let _ = dispatch(
-            Command::ConfigSet(Setting::to(key, value).agreed(true)),
-            &ctx,
-        )
-        .await;
-    }
+    let _ = dispatch(
+        Command::ConfigSet(Setting::to("DATA_ROOT", "/srv/media").agreed(true)),
+        &ctx,
+    )
+    .await;
+    crate::test_support::recorded_as(&path, "WIREGUARD_PRIVATE_KEY", "abc123");
 
     let shown = settings_of(dispatch(Command::ConfigShow, &ctx).await).unwrap_or_default();
     assert_eq!(
@@ -141,13 +137,40 @@ async fn a_secret_whose_change_cannot_be_journalled_is_refused() {
     let _ = std::fs::create_dir_all(path.with_file_name(crate::config::paths::JOURNAL));
 
     let refused = dispatch(
-        Command::ConfigSet(Setting::to("WIREGUARD_PRIVATE_KEY", "abc123").agreed(true)),
+        Command::ConfigSet(Setting::to("SONARR_API_KEY", "abc123").agreed(true)),
         &ctx,
     )
     .await;
 
     assert!(refused.is_err());
     assert!(!std::fs::read_to_string(&*path).is_ok_and(|held| held.contains("abc123")));
+    let _ = std::fs::remove_dir_all(path.parent().unwrap_or(std::path::Path::new("/")));
+}
+
+/// A VPN key is not a line of the configuration: it is entered by its name, where it is tried
+/// first, and what was typed is not repeated.
+#[tokio::test]
+async fn a_vpn_key_is_refused_naming_the_command_that_tries_it() {
+    let path = config_scratch("vpn-key");
+    let ctx = with_config(&path);
+
+    let refused = dispatch(
+        Command::ConfigSet(Setting::to("WIREGUARD_PRIVATE_KEY", "abc123").agreed(true)),
+        &ctx,
+    )
+    .await
+    .err();
+
+    let said = format!("{refused:?}");
+    assert!(
+        said.contains("lemonfiber settings secret gluetun:wireguard-key"),
+        "{said}"
+    );
+    assert!(!said.contains("abc123"), "{said}");
+    assert!(crate::settings::Stores::of(&ctx)
+        .secrets
+        .value("gluetun:wireguard-key")
+        .is_none());
     let _ = std::fs::remove_dir_all(path.parent().unwrap_or(std::path::Path::new("/")));
 }
 

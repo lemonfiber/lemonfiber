@@ -490,12 +490,10 @@ async fn a_secret_is_listed_without_its_value_and_never_written_here() {
         assert!(refused
             .err()
             .is_some_and(|problem| problem.summary.contains(':')
-                && problem
-                    .remedies
-                    .iter()
-                    .any(|remedy| remedy.detail.as_deref().is_some_and(
-                        |detail| detail.starts_with("lemonfiber credentials --rotate")
-                    ))));
+                && problem.remedies.iter().any(|remedy| remedy
+                    .detail
+                    .as_deref()
+                    .is_some_and(|detail| detail.starts_with("lemonfiber settings secret")))));
     }
     let listed = crate::settings::run::settings(&machine.ctx, &crate::app::Settling::Read).await;
     let text = format!("{listed:?}");

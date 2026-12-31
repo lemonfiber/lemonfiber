@@ -109,7 +109,7 @@ fn proton_trap() -> Problem {
          never arrives. It cannot be fixed at runtime.",
         Remedy::new(
             "Regenerate the ProtonVPN WireGuard credentials with NAT-PMP enabled and a P2P server, \
-             then replace WIREGUARD_PRIVATE_KEY",
+             then enter the new key with lemonfiber settings secret",
         )
         .with_detail("account.protonvpn.com → Downloads → WireGuard: enable NAT-PMP, pick a P2P server"),
     )

@@ -77,7 +77,13 @@ pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>>
     Err(Box::new(unknown(name)))
 }
 
+/// Refuse `key` where it is not the configuration's to take: a setting `settings set` writes,
+/// and, on a write, a service's secret, which is entered by its name and tried where it can be.
 pub(crate) fn config_takes(key: &str, writing: bool) -> Result<(), Box<Problem>> {
+    let entered = legacy::keyed(key).filter(|row| row.secret && super::is_named(row.name));
+    if let Some(row) = entered.filter(|_| writing) {
+        return Err(Box::new(secret(row.name)));
+    }
     match setting_of(key) {
         Some(name) if writing || own::is_core(key) => {
             Err(Box::new(taken(name, "lemonfiber settings set", "=")))

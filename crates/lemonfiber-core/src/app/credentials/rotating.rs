@@ -121,12 +121,19 @@ pub(super) fn would_rotate(held: &Held, how: &str) -> Rotation {
 /// somewhere else" is not an instruction. What the operator needs is the name of the
 /// place and the command that takes the new value afterwards.
 fn elsewhere(setting: &str) -> String {
+    if let Some(name) = crate::settings::legacy::held_as(setting)
+        .or_else(|| Some(setting.to_owned()))
+        .filter(|name| crate::settings::is_named(name))
+    {
+        return format!(
+            "A replacement for this one comes from where it was issued, which for a VPN login is your \
+             provider's own account page, and not from here. Change it there, then enter it with \
+             lemonfiber settings secret {name}. A VPN login is tried first and replaces the one \
+             held only where the tunnel opens with it. Until then the existing credential is \
+             untouched and still in force."
+        );
+    }
     let (place, afterwards, then) = match setting {
-        crate::credential::VPN_PRIVATE_KEY => (
-            "your VPN provider's own account page, where a new key is generated",
-            "lemonfiber settings secret gluetun:wireguard-key",
-            "",
-        ),
         config::INDEXER_APIKEY_KEY => (
             "your indexer's own account page, which is where the key was issued",
             "lemonfiber config set INDEXER_APIKEY",
