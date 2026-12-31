@@ -188,7 +188,7 @@ fn never_answering(env: &Path) {
 async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() {
     for from_the_start in [false, true] {
         let mut ctx = watching(Ok(spoke("")), Some("/data"));
-        ctx.seams.engine = Arc::new(super::nothing_running());
+        ctx.seams.engine = Arc::new(super::a_service_running());
         let (held, mut ctx) = rereading(ctx, "watch-never-answers", never_answering);
         let env = kept(&held).env_file();
         ctx.settings.env_file = from_the_start.then(|| env.clone());

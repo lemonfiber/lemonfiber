@@ -17,22 +17,20 @@ fn moving(before: &[Presence], after: &[Presence]) -> Drive {
 }
 
 /// The reason a watch over `/data` ended, where the settings name `named` from its first wake
-/// on and a container runs over `mounted`.
+/// on and a container of the library runs over `mounted`.
 async fn ended(name: &str, named: &str, mounted: &str, drives: &Drive) -> Option<String> {
-    ended_over(name, named, (mounted, Lifecycle::Running), drives).await
+    ended_over(name, named, over(mounted, Lifecycle::Running), drives).await
 }
 
-/// The same, with the container over `mounted` in `lifecycle`.
-async fn ended_over(
-    name: &str,
-    named: &str,
-    (mounted, lifecycle): (&str, Lifecycle),
-    drives: &Drive,
-) -> Option<String> {
+/// An engine with a container of the library over `mounted` in `lifecycle`.
+fn over(mounted: &str, lifecycle: Lifecycle) -> Reporting {
+    Reporting::holding(&["jellyfin"], lifecycle, Health::Healthy).mounting(&[(mounted, "/data")])
+}
+
+/// The same as [`ended`], over the containers of `engine`.
+async fn ended_over(name: &str, named: &str, engine: Reporting, drives: &Drive) -> Option<String> {
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
-    ctx.seams.engine = Arc::new(
-        Reporting::holding(&["sonarr"], lifecycle, Health::Healthy).mounting(&[(mounted, "/data")]),
-    );
+    ctx.seams.engine = Arc::new(engine);
     let (_held, ctx) = rereading(ctx, name, |env| {
         assert!(std::fs::write(env, named).is_ok());
     });
@@ -113,7 +111,7 @@ async fn a_location_only_a_stopped_container_is_over_is_let_go_of() {
         &[Presence::On(9), Presence::On(9), Presence::On(5)],
         &[Presence::On(4), Presence::On(4), Presence::Gone],
     );
-    let still = ("/data", Lifecycle::Exited);
+    let still = over("/data", Lifecycle::Exited).alongside(over("/moved", Lifecycle::Running));
     let reason = ended_over("watch-still", "DATA_ROOT=/moved\n", still, &drives).await;
     assert!(reason.is_some_and(|why| why.contains("no longer present")));
 }
@@ -142,7 +140,7 @@ async fn a_location_left_since_the_last_wake_is_no_loss() {
         coming: Asking::new(),
     };
 
-    assert!(matches!(guarding.look(&ctx).await, Look::Holding));
+    assert!(matches!(guarding.look(&ctx, None).await, Look::Holding));
     assert!(!guarding.guards(Some(Path::new("/data"))));
     assert!(guarding.guards(Some(Path::new("/moved"))));
 }
@@ -163,9 +161,9 @@ async fn a_silent_drive_is_the_one_the_settings_name_or_one_from_before() {
             ],
             coming: Asking::new(),
         };
-        assert!(matches!(guarding.look(&ctx).await, Look::Holding));
+        assert!(matches!(guarding.look(&ctx, None).await, Look::Holding));
         assert!(
-            matches!(guarding.look(&ctx).await, Look::Silent { named: here } if here == named),
+            matches!(guarding.look(&ctx, None).await, Look::Silent { named: here } if here == named),
             "{named}"
         );
     }

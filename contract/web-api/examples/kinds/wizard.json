@@ -4,6 +4,7 @@
     "asks": false,
     "at": "welcome",
     "background": [],
+    "consequences": null,
     "disk": null,
     "guard": [
       {

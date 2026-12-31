@@ -163,10 +163,7 @@ impl<'a> Held<'a> {
     /// `running` as those of a service the forms come to, or every one where what they come
     /// to was never read, and the others.
     fn guarded(&self, running: Vec<Container>) -> (Vec<Container>, Vec<Container>) {
-        let services = self.last.services.as_ref();
-        running
-            .into_iter()
-            .partition(|one| services.is_none_or(|services| services.contains(&one.service)))
+        parted(self.last.services.as_deref(), running)
     }
 
     async fn brought_down(&self) -> bool {
@@ -182,6 +179,23 @@ impl<'a> Held<'a> {
     pub(super) fn services(&self) -> Option<Vec<String>> {
         self.last.services.clone()
     }
+}
+
+/// `running` as those of `services`, or every one where they are not known, and the others.
+fn parted(
+    services: Option<&[String]>,
+    running: Vec<Container>,
+) -> (Vec<Container>, Vec<Container>) {
+    running
+        .into_iter()
+        .partition(|one| services.is_none_or(|services| services.contains(&one.service)))
+}
+
+/// Whether none of `services` runs, nor anything else of the project over `lost`, or nothing
+/// where the engine does not say.
+pub(super) async fn idle(ctx: &Ctx, services: Option<&[String]>, lost: &Path) -> Option<bool> {
+    let (theirs, beside) = parted(services, running(ctx).await?);
+    Some(theirs.is_empty() && !beside.iter().any(|one| lies_on(one, lost)))
 }
 
 /// Each running container of the project, or nothing where the engine does not say.

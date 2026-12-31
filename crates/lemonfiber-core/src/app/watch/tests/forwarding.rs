@@ -15,7 +15,9 @@ async fn a_watch_asks_the_guard_once_a_minute_while_the_volume_holds() {
     let env = env_without_password("watch-forwarding");
     let ctx = guard::keyed(
         a_context()
-            .engine(std::sync::Arc::new(guard::running()))
+            .engine(std::sync::Arc::new(
+                guard::running().alongside(super::over_the_location()),
+            ))
             .clock(Following::started())
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),

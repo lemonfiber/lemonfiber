@@ -18,6 +18,17 @@
         "$ref": "BackgroundJob.json"
       }
     },
+    "consequences": {
+      "description": "What each answer to the question the walk is at means, where a no leaves something out:\nabsent at every other step.",
+      "anyOf": [
+        {
+          "$ref": "Consequences.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "disk": {
       "description": "The disk the data location is on, where one was just given and at the review.",
       "anyOf": [

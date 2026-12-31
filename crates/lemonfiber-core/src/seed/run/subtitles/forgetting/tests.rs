@@ -8,12 +8,14 @@ use lemonfiber_fixtures::ports::Stopped;
 use super::super::testing::{items, stack, television_at, unwatching};
 use super::{forget_settled, settled, Library};
 use crate::app::Ctx;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::Presence;
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratorId, FoundItem, SubtitledItem};
 use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{self, operation, unsupported, watching_at};
+use crate::test_support::Reporting;
 
 const HOUR: u64 = crate::instant::HOUR;
 
@@ -189,6 +191,9 @@ async fn a_guard_that_runs_on_forgets_what_is_gone() {
     ctx = ctx.with_http(http.clone());
     ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
     ctx.settings.data_root = Some("/data".into());
+    let over = Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+        .mounting(&[("/data", "/data")]);
+    ctx.seams.engine = Arc::new(over.over(ctx.seams.engine.clone()));
     let mut looks = vec![Presence::On(9); 5];
     looks.push(Presence::Gone);
     let every = std::time::Duration::from_secs(HOUR);

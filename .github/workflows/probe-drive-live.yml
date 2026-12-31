@@ -60,9 +60,12 @@ jobs:
           timeout 1500 "$HOME/bin/cured" setup --yes --protocols none --library docker --data-location $library \
             --household false --notifications problems --autostart true --watch false < /dev/null > "$RUNNER_TEMP/setup" 2>&1
           echo "exit $?"; tail -30 "$RUNNER_TEMP/setup"
+          offer=$(grep -o 'lemonfiber up tv --offer [0-9a-f]*' "$RUNNER_TEMP/setup" | head -1 | awk '{print $NF}')
+          echo "the offer is $offer"
+          timeout 1800 "$HOME/bin/cured" up tv --offer "$offer" < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"; tail -30 "$RUNNER_TEMP/said"
           docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
           over
-          [ -n "$(over)" ] || fails "nothing runs over the drive after setup"
+          [ -n "$(over)" ] || { fails "nothing runs over the drive after setup"; exit 1; }
 
           for one in uncured cured; do
             echo "== $one: the drive goes while up starts the stack"
@@ -135,7 +138,11 @@ jobs:
           [ -z "$(beneath)" ] || fails "something was written beneath at the end"
           echo "== the guard ends when it stops the stack, and the next start asked for starts it again"
           state() { systemctl --user is-active lemonfiber-watch.service; }
+          docker ps -q | xargs -r docker stop > /dev/null
           there; "$HOME/bin/cured" hosting install watch | head -3; sleep 5
+          sudo umount -l $drive; sleep 20
+          [ "$(state)" = active ] || fails "the guard ended though nothing ran over the drive: $(state)"
+          tail -3 "$HOME/.local/share/lemonfiber/hosted/watch.log"; there; sleep 8
           "$HOME/bin/cured" up tv < /dev/null > /dev/null 2>&1
           [ "$(state)" = active ] || fails "the guard does not run: $(state)"
           sudo umount -l $drive
