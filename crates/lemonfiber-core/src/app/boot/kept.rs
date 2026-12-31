@@ -38,12 +38,16 @@ pub(super) struct Acted {
 }
 
 /// The restart at which the guard stopped what ran over a data location that was gone, where
-/// nobody started anything since. A record of its own, since the guard and the start at boot
+/// nobody started anything since, and whether it ended by itself. A record of its own, since the guard and the start at boot
 /// write at the same moment.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Guarded {
     #[serde(default)]
     at: Option<u64>,
+    /// Whether the guard this machine keeps running ended by itself, and none began and nobody
+    /// installed or removed it since.
+    #[serde(default)]
+    ended: bool,
 }
 
 /// Why a run started nothing, against the restart it came after.
@@ -77,22 +81,39 @@ pub(super) async fn acted(ctx: &Ctx) {
 /// nothing where this machine does not say when it started.
 pub(super) async fn guarded(ctx: &Ctx) {
     let at = ctx.started.at().await;
-    super::super::record::keep_beside(ctx, GUARDED, &Guarded { at });
+    guarding(ctx, |record| record.at = at);
 }
 
 /// Whether the guard stopped the stack at this restart and nobody started it since.
 pub(super) async fn was_left_stopped(ctx: &Ctx) -> bool {
-    let Guarded { at } = super::super::record::beside(ctx, GUARDED);
+    let Guarded { at, .. } = super::super::record::beside(ctx, GUARDED);
     at.is_some() && ctx.started.at().await == at
 }
 
-/// Forget that the guard stopped the stack, since somebody starts it now; whether it had.
+/// Forget that the guard stopped the stack, since somebody starts it now; whether the guard
+/// this machine keeps running ended by itself.
 pub(super) fn taken_up(ctx: &Ctx) -> bool {
     let guarded: Guarded = super::super::record::beside(ctx, GUARDED);
-    if guarded.at.is_some() {
+    if guarded != Guarded::default() {
         super::super::record::keep_beside(ctx, GUARDED, &Guarded::default());
     }
-    guarded.at.is_some()
+    guarded.ended
+}
+
+/// Write down whether the guard this machine keeps running `ended` by itself; nothing where
+/// that is what is kept.
+pub(super) fn guard_ended(ctx: &Ctx, ended: bool) {
+    let guarded: Guarded = super::super::record::beside(ctx, GUARDED);
+    if guarded.ended != ended {
+        guarding(ctx, |record| record.ended = ended);
+    }
+}
+
+/// Change the guard's record as kept and write it back.
+fn guarding(ctx: &Ctx, change: impl FnOnce(&mut Guarded)) {
+    let mut record: Guarded = super::super::record::beside(ctx, GUARDED);
+    change(&mut record);
+    super::super::record::keep_beside(ctx, GUARDED, &record);
 }
 
 /// Keep what a run that reached the stack came to: `report` where the start answered one,

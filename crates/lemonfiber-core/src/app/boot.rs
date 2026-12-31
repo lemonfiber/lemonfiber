@@ -107,7 +107,7 @@ mod kept;
 mod reaching;
 mod telling;
 
-pub(crate) use drive::{guard_stops, left_stopped};
+pub(crate) use drive::{guard_ended, guard_settled, guard_stops, left_stopped};
 use drive::{over_a_missing_drive, Drive};
 use filing::{failed, observed, raised, told, NOTHING_CAME_BACK, TUNNEL_UNPROVEN};
 pub(crate) use kept::booted;

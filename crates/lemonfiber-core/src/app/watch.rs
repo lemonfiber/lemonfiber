@@ -317,6 +317,7 @@ pub async fn supervise(
         };
     }
 
+    super::boot::guard_settled(ctx);
     let volume: &dyn Volume = if ctx.settings.docker.is_remote() {
         &Elsewhere
     } else {
@@ -346,8 +347,10 @@ pub async fn supervise(
     Ok(ended(ctx, held.forms(), describe_loss(&loss), halt).await)
 }
 
-/// A watch over `forms` that ended for `reason`, and what stopping them came to.
+/// A watch over `forms` that ended for `reason`, once that is written down, and what stopping
+/// them came to.
 async fn ended(ctx: &Ctx, forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
+    recording::ended(ctx).await;
     SupervisionReport {
         rehearsed: false,
         forms: forms.to_vec(),

@@ -193,7 +193,11 @@ pub(crate) async fn over_a_plugin(
     installed: &Installed,
     starting: impl Fn(&String) -> bool,
 ) -> Result<(), Box<Problem>> {
-    if (installed.services.iter()).any(|placed| placed.takes_data && starting(&placed.service)) {
+    let overlaid = overlaid(ctx);
+    let mounts = |placed: &crate::plugin::Placed| {
+        placed.takes_data || overlaid.iter().any(|(one, _)| *one == placed.service)
+    };
+    if (installed.services.iter()).any(|placed| mounts(placed) && starting(&placed.service)) {
         once(ctx).await
     } else {
         Ok(())
@@ -205,18 +209,39 @@ fn mounted_by(ctx: &Ctx, services: &[String]) -> bool {
     !mounting(ctx, services).is_empty()
 }
 
-/// Each of `services` that mounts the data location, as an installed plugin or the stack
-/// declares it. One neither declares is taken to.
+/// Each of `services` that mounts the data location or anything beneath it, as an installed
+/// plugin or the stack declares it and as the operator's overlay has it. One neither declares is
+/// taken to.
 pub(crate) fn mounting(ctx: &Ctx, services: &[String]) -> Vec<String> {
-    let declared = declared(ctx);
-    let mounts = |id: &&String| declared(id.as_str()).unwrap_or(true);
+    let (declared, overlaid) = (declared(ctx), overlaid(ctx));
+    let mounts = |id: &&String| {
+        overlaid.iter().any(|(one, _)| one == *id) || declared(id.as_str()).unwrap_or(true)
+    };
     services.iter().filter(mounts).cloned().collect()
 }
 
 /// Whether an installed plugin or the stack declares `service` and has it mount the data
-/// location.
-pub(crate) fn declared_mounting(ctx: &Ctx, service: &str) -> bool {
-    declared(ctx)(service).unwrap_or(false)
+/// location at `target`, or the operator's overlay has it mount that or anything beneath it
+/// there.
+pub(crate) fn given(ctx: &Ctx, service: &str, target: &Path) -> bool {
+    let library = target == Path::new(crate::project::entry::LIBRARY_TARGET);
+    (library && declared(ctx)(service).unwrap_or(false))
+        || overlaid(ctx)
+            .iter()
+            .any(|(one, at)| one == service && at == target)
+}
+
+/// Each service the operator's overlay has mount the data location or anything beneath it, with
+/// where that lands inside it.
+pub(crate) fn overlaid(ctx: &Ctx) -> Vec<(String, std::path::PathBuf)> {
+    let env = ctx.settings.env_file.as_deref();
+    let Some((root, over)) = location(ctx).zip(crate::overlay::written(env)) else {
+        return Vec::new();
+    };
+    let text = std::fs::read_to_string(over).unwrap_or_default();
+    let settings = env.and_then(|env| crate::config::store::read(env).ok());
+    let set = |name: &str| settings.as_ref()?.get(name).map(str::to_owned);
+    crate::project::overlay::over(&text, root, &set)
 }
 
 /// Whether a service mounts the data location, as an installed plugin or the stack declares

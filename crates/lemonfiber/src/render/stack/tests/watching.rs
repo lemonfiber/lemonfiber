@@ -55,7 +55,7 @@ fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
         "{text}"
     );
     assert!(
-        text.contains("this starts it: lemonfiber hosting install watch"),
+        text.contains("this does too: lemonfiber hosting install watch"),
         "{text}"
     );
     assert!(text.contains("no longer running: sonarr, radarr"), "{text}");
