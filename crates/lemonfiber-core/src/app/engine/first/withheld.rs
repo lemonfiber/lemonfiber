@@ -73,15 +73,16 @@ pub(crate) fn longest_first(mut values: Vec<String>) -> Vec<String> {
     values
 }
 
-/// `text` with each of `held` withheld, the longest first; withheld whole where nothing
-/// says what is held.
+/// `text` with each of `held` withheld, the longest first, and the secret of every
+/// invitation's address in it; withheld whole where nothing says what is held.
 pub(crate) fn text(held: Option<&[String]>, text: &str) -> String {
     held.map_or_else(
         || WITHHELD.to_owned(),
         |held| {
-            held.iter().fold(text.to_owned(), |text, value| {
+            let shown = held.iter().fold(text.to_owned(), |text, value| {
                 text.replace(value.as_str(), WITHHELD)
-            })
+            });
+            crate::error::withheld::without_invitations(&shown, WITHHELD)
         },
     )
 }

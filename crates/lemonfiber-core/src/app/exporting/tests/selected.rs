@@ -159,3 +159,30 @@ fn every_severity_is_named_by_the_word_a_surface_shows_and_nothing_else() {
     assert_eq!(Level::named("ERROR"), None);
     assert_eq!(Level::named("err"), None);
 }
+
+#[tokio::test]
+async fn a_selection_is_written_without_the_secret_of_an_invitation() {
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy).saying_at(
+        "jellyfin",
+        "2026-08-21T19:00:01.000000000Z",
+        "GET /invitation/Ab-c_9dE-f_3Gh-i_4Jk 200",
+    );
+    let (mut ctx, files) = saying(true);
+    ctx.seams.engine = Arc::new(engine);
+    let everything = Command::Surface(Surfacing::Export(Exporting::Selected(Selecting {
+        forms: Vec::new(),
+        services: vec!["jellyfin".to_owned()],
+        tail: 20,
+        least: None,
+        text: None,
+    })));
+
+    assert!(dispatch(everything, &ctx).await.is_ok());
+
+    let written = files.at(&kept_at(&ctx)).unwrap_or_default();
+    assert!(!written.contains("Ab-c_9dE-f_3Gh-i_4Jk"), "{written}");
+    assert!(
+        written.contains("jellyfin | GET /invitation/("),
+        "{written}"
+    );
+}

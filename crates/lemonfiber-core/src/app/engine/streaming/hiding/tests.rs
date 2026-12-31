@@ -52,6 +52,20 @@ fn a_secret_stored_while_a_log_is_read_is_hidden_from_the_next_line() {
     );
 }
 
+/// **The secret of an invitation's address is hidden from every line**, though the store holds
+/// none.
+#[test]
+fn an_invitations_secret_is_hidden_from_a_line_the_store_knows_nothing_of() {
+    let (_dir, ctx) = keeping("hiding-invitation");
+    let mut hiding = Hiding::new();
+    assert_eq!(hiding.renewed(&ctx), None);
+
+    assert_eq!(
+        hiding.shown("failed [192.0.2.7:4312 - /invitation/Ab-c_9dE-f_3/password]: nil"),
+        "failed [192.0.2.7:4312 - /invitation/<withheld>/password]: nil"
+    );
+}
+
 /// **A reader is told once that the lines are withheld**, each of them whole, for as long as
 /// the store cannot be read, and reads on once it can.
 #[test]

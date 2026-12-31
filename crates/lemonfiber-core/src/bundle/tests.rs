@@ -80,6 +80,17 @@ fn a_key_riding_in_a_log_line_loses_the_query_and_keeps_the_address() {
     );
 }
 
+/// The address of an invitation's page is a secret no name announces and no shape gives away.
+#[test]
+fn an_invitations_secret_does_not_ride_out_in_a_log_line() {
+    let line = "caddy | failed [192.0.2.7:4312 - /invitation/Ab-c_9dE-f_3Gh-i_4Jk]: nil";
+    let said = prose(line, &marks(salt()), &Terms::default());
+
+    assert!(!said.contains("Ab-c_9dE-f_3Gh-i_4Jk"), "{said}");
+    assert!(said.contains("/invitation/("), "{said}");
+    assert!(said.contains("caddy | failed"), "{said}");
+}
+
 /// A key with nothing in front of it to name it is still a key. The allow-list has
 /// nothing to work from in free text, so the rule reads values rather than names.
 #[test]

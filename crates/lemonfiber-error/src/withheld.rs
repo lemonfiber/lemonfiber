@@ -30,6 +30,10 @@
 //! read as a setting here and as a sentence at `/api/config`. A rule each call site
 //! decides for itself is a rule most of them will decide differently.
 
+mod links;
+
+pub use links::without_invitations;
+
 /// The words that name a credential itself: a setting called by one is secret, and a
 /// path segment after one is the credential it names.
 const KEY_MARKERS: &[&str] = &[
@@ -283,10 +287,11 @@ fn reads_as_setting(name: &str, value: &str) -> bool {
 /// The door for text no allow-list can answer for: the technical detail under an error,
 /// a condition, a log line quoted back. A terminal, its scrollback and any bug report
 /// pasted out of it are all the same place as far as a key is concerned — somewhere it
-/// now has to be rotated from.
+/// now has to be rotated from. The secret of an invitation's address goes as well.
 #[must_use]
 pub fn withheld(line: &str) -> String {
-    withheld_by(line, &|name| !is_secret(name))
+    let shown = withheld_by(line, &|name| !is_secret(name));
+    without_invitations(&shown, REDACTED)
 }
 
 /// One line as it is safe to show: a setting whose name is not vouched for keeps its
