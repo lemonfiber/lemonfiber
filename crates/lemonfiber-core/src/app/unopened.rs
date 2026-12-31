@@ -15,7 +15,7 @@ use crate::config::store::everything_of_roots;
 use crate::doctor::left_by_root::{giving_back, LeftByRootCheck};
 use crate::doctor::{examine, Check, Narrowing, Verdict};
 use crate::error::codes::config::LEFT_BY_ROOT;
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Problem, State};
 
 /// How long a file has to stay out of reach to be taken for one that is: another run gives what
 /// it makes to its owner a moment after it made it.

@@ -225,9 +225,9 @@ async fn whoever_is_shut_out_is_told_what_gives_it_back() {
     let paths = Paths::rooted(&at.join("config"), &at.join("data"));
     let ctx = rereading(ctx(&paths, &Arc::new(Heard::default())), &paths);
     let shut = std::fs::read_dir(paths.config_dir()).is_err();
-    let given = if shut { "/config" } else { "/config/.env" };
+    let ending = if shut { "/config" } else { "/config/.env" };
     let gives = |typed: &[String]| {
-        let named = typed.iter().filter(|one| one.ends_with(given));
+        let named = typed.iter().filter(|one| one.ends_with(ending));
         named
             .filter(|one| one.starts_with("sudo chown -h "))
             .count()
@@ -237,14 +237,14 @@ async fn whoever_is_shut_out_is_told_what_gives_it_back() {
     let unread = ctx.as_it_stands(true).await.err();
 
     for problem in [stopped, unread] {
-        let problem = problem.unwrap_or_else(|| unreachable!("nothing stopped at {given}"));
+        let problem = problem.unwrap_or_else(|| unreachable!("nothing stopped at {ending}"));
         assert_eq!(problem.code, LEFT_BY_ROOT);
         assert_eq!(gives(&typed(&problem)), 1, "{problem:?}");
     }
     let commands = told(&ctx).await;
     assert_eq!(gives(&commands), 1, "{commands:?}");
-    let given = commands.into_iter().find(|one| one.ends_with(given));
-    assert!(std::fs::write(at.join("typed"), given.unwrap_or_default()).is_ok());
+    let shown = commands.into_iter().find(|one| one.ends_with(ending));
+    assert!(std::fs::write(at.join("typed"), shown.unwrap_or_default()).is_ok());
 }
 
 /// A settings file of root's, and a configuration directory of root's nobody else may enter, are
