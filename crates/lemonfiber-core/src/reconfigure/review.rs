@@ -32,8 +32,8 @@ pub enum Stance {
     /// confirm, and the file is not touched — a write of the same value would move
     /// the file's own timestamp and read afterwards as an edit somebody made.
     Unchanged,
-    /// Staged and not applied: nothing has been written. Either it is consequential
-    /// and nobody has said yes to it yet, or it was rehearsed.
+    /// Staged and not applied: nothing has been written. Either nobody has said a yes
+    /// that covers it yet, or it was rehearsed.
     ///
     /// The default, because nothing having happened yet is what every act starts as,
     /// and a report built and not filled in should say that rather than claim it acted.
@@ -94,6 +94,11 @@ pub struct Review {
     /// something unstated.
     #[serde(default)]
     pub findings: Findings,
+    /// What agrees to this change as it is reviewed here: sent back, it is the yes to the
+    /// change, to each service it stops or restarts and to each download it interrupts, and
+    /// to nothing the review does not tell. Only while the change is pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<String>,
 }
 
 impl Review {
@@ -106,7 +111,7 @@ impl Review {
     pub fn proposed(key: &str, held: Option<&str>, wanted: &str, consent: &Consent) -> Self {
         let stance = if held == Some(wanted) {
             Stance::Unchanged
-        } else if consent.rehearsing || (consequential(key) && !consent.settled) {
+        } else if consent.rehearsing || !consent.yes.covers(key) {
             Stance::Pending
         } else {
             Stance::Applied
@@ -122,6 +127,7 @@ impl Review {
             refusal: None,
             proof: None,
             findings: Findings::default(),
+            offer: None,
         }
     }
 
@@ -170,6 +176,33 @@ impl Review {
     }
 }
 
+/// How far whoever asked for a change has said yes to it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Yes {
+    /// Nothing was said, which asks for the review and writes nothing.
+    #[default]
+    Unsaid,
+    /// The change was typed as a command, which is the yes to one that is not consequential.
+    Typed,
+    /// What the change costs was agreed to.
+    Agreed,
+    /// The offer a review carried was sent back, which is the yes to that review alone.
+    Offer(String),
+}
+
+impl Yes {
+    /// Whether this is all the yes a change to `key` needs to be written, before anything
+    /// is read: never an offer, which is held against the review it was read in.
+    #[must_use]
+    pub fn covers(&self, key: &str) -> bool {
+        match self {
+            Self::Unsaid | Self::Offer(_) => false,
+            Self::Typed => !consequential(key),
+            Self::Agreed => true,
+        }
+    }
+}
+
 /// What the operator has said about this particular change.
 ///
 /// Two answers rather than one flag, because they are different things: whether this
@@ -178,8 +211,8 @@ impl Review {
 /// staged for the second, and collapsing them would make a rehearsal that carried a
 /// yes look like a change that had been applied.
 pub struct Consent {
-    /// Whether the operator has explicitly agreed to what this change costs.
-    pub settled: bool,
+    /// How far the operator has said yes to this change.
+    pub yes: Yes,
     /// Whether this run only reports what it would do.
     pub rehearsing: bool,
 }

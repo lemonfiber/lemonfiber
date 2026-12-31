@@ -129,7 +129,7 @@ async fn a_proposal_over_an_edited_setting_comes_back_turned_away() {
         Some("/mnt/theirs"),
         "/srv/new",
         &crate::reconfigure::Consent {
-            settled: true,
+            yes: crate::reconfigure::Yes::Agreed,
             rehearsing: false,
         },
     );
@@ -153,7 +153,7 @@ async fn a_proposal_nothing_stands_in_front_of_comes_back_as_it_went_in() {
         Some("/srv/old"),
         "/srv/new",
         &crate::reconfigure::Consent {
-            settled: true,
+            yes: crate::reconfigure::Yes::Agreed,
             rehearsing: false,
         },
     );

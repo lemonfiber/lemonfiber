@@ -314,7 +314,7 @@ async fn a_crossing_key_set_by_hand_rewrites_every_file_that_reads_it() {
 
     let set = crate::app::configuring::set(
         &machine.ctx,
-        crate::app::Setting::to(CROSSING, "set-by-hand"),
+        crate::app::Setting::to(CROSSING, "set-by-hand").typed(),
     )
     .await;
 
@@ -445,7 +445,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     let entered = |value: &'static str| {
         crate::app::configuring::set(
             &machine.ctx,
-            crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, value),
+            crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, value).typed(),
         )
     };
 
@@ -467,7 +467,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     let rehearsing = machine.ctx.clone().rehearsing();
     let rehearsed = crate::app::configuring::set(
         &rehearsing,
-        crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, "entered-key"),
+        crate::app::Setting::to(crate::credential::VPN_PRIVATE_KEY, "entered-key").typed(),
     )
     .await;
     assert!(
@@ -560,7 +560,7 @@ async fn a_crossing_key_set_by_hand_that_cannot_reach_its_reader_is_refused() {
 
     let set = crate::app::configuring::set(
         &machine.ctx,
-        crate::app::Setting::to(CROSSING, "set-by-hand"),
+        crate::app::Setting::to(CROSSING, "set-by-hand").typed(),
     )
     .await;
 
@@ -655,4 +655,97 @@ async fn a_service_credential_typed_by_hand_is_not_put_back_where_what_runs_cann
         "{refused:?}"
     );
     assert_eq!(crossing_of(&machine).as_deref(), Some("typed"));
+}
+
+/// What changing [`CROSSING`] to `value` over the web, with `offer`, was reviewed as.
+async fn reviewed(
+    machine: &Machine,
+    value: &str,
+    offer: Option<String>,
+) -> Option<crate::reconfigure::Review> {
+    crate::app::configuring::set(
+        &machine.ctx,
+        crate::app::Setting::to(CROSSING, value).offered(offer),
+    )
+    .await
+    .ok()
+    .and_then(|report| report.review)
+}
+
+/// The review of a credential names each running service that reads it, and its offer covers
+/// them: where another one runs by the time it is sent back, nothing is written and the
+/// review comes anew.
+#[tokio::test]
+async fn an_offer_no_longer_fits_once_another_service_would_be_restarted() {
+    let (mut machine, [reader]) = crossed("offered", running(&[]));
+    registered(&machine, reader);
+
+    let quiet = reviewed(&machine, "typed", None).await;
+    let first = quiet.as_ref().and_then(|review| review.offer.clone());
+    assert!(first.is_some(), "{quiet:?}");
+    assert!(quiet.is_some_and(|review| review.findings.restarts.is_empty()));
+
+    machine.ctx.seams.engine = Arc::new(running(&["reader"]));
+    let anew = reviewed(&machine, "typed", first.clone()).await;
+    let second = anew.as_ref().and_then(|review| review.offer.clone());
+    assert!(second.is_some() && second != first, "{anew:?}");
+    assert!(
+        anew.as_ref().is_some_and(
+            |review| review.stance == crate::reconfigure::Stance::Pending
+                && review.findings.restarts == ["reader"]
+        ),
+        "{anew:?}"
+    );
+    assert_eq!(crossing_of(&machine).as_deref(), Some("replacement-key"));
+
+    let applied = reviewed(&machine, "typed", second).await;
+    assert!(
+        applied
+            .as_ref()
+            .is_some_and(crate::reconfigure::Review::writes),
+        "{applied:?}"
+    );
+    assert_eq!(crossing_of(&machine).as_deref(), Some("typed"));
+}
+
+/// The offer covers the value entered and the one it replaces.
+#[tokio::test]
+async fn an_offer_for_one_value_agrees_to_no_other() {
+    let (machine, _) = crossed("offered-value", running(&[]));
+
+    let first = reviewed(&machine, "typed", None)
+        .await
+        .and_then(|review| review.offer);
+    assert!(first.is_some());
+    let other = reviewed(&machine, "another", first.clone()).await;
+    assert!(
+        other
+            .as_ref()
+            .is_some_and(|review| !review.writes() && review.offer != first),
+        "{other:?}"
+    );
+
+    crate::test_support::recorded_as(&machine.env, CROSSING, "changed-since");
+    let since = reviewed(&machine, "typed", first).await;
+    assert!(since.is_some_and(|review| !review.writes()));
+    assert_eq!(crossing_of(&machine).as_deref(), Some("changed-since"));
+}
+
+/// A credential the secret store alone holds is reviewed as one that is replaced, withheld,
+/// and the one it already holds as nothing to do.
+#[tokio::test]
+async fn a_credential_kept_in_the_secret_store_is_reviewed_as_replaced() {
+    let (machine, _) = crossed("replaced", running(&[]));
+
+    let review = reviewed(&machine, "typed", None).await;
+    assert_eq!(
+        review.and_then(|review| review.change.from).as_deref(),
+        Some(store::REDACTED)
+    );
+
+    let same = reviewed(&machine, "replacement-key", None).await;
+    assert_eq!(
+        same.map(|review| review.stance),
+        Some(crate::reconfigure::Stance::Unchanged)
+    );
 }

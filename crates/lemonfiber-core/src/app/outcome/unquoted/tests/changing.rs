@@ -111,7 +111,7 @@ fn a_setting_or_a_secret_reaches_a_key_without_the_lines_it_quotes() {
 #[test]
 fn a_value_that_did_not_reach_its_readers_reaches_a_key_without_the_lines_it_quotes() {
     let consent = Consent {
-        settled: true,
+        yes: crate::reconfigure::Yes::Agreed,
         rehearsing: false,
     };
     let review = Review::proposed("PUID", None, "1000", &consent).blocked(why());

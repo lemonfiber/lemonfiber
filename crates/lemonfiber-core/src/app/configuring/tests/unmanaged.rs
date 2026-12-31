@@ -154,7 +154,7 @@ async fn a_change_to_the_declarations_answers_the_list_as_it_stands_after_it() {
         Setting {
             key: crate::config::UNMANAGED_KEY.to_owned(),
             value: "DATA_ROOT=the disks are mine".to_owned(),
-            confirmed: false,
+            yes: crate::reconfigure::Yes::Typed,
             waiting: Waiting::Never,
         },
     )

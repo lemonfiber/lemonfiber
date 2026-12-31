@@ -256,7 +256,7 @@ fn a_setting_refused_by_name_is_a_validation_failure_and_one_a_reader_missed_a_f
     };
     let report = |review| reaching(review, Vec::new());
     let consent = Consent {
-        settled: true,
+        yes: lemonfiber_core::reconfigure::Yes::Agreed,
         rehearsing: false,
     };
     let proposed = || Review::proposed("medusa:thetvdb-lookup", None, "tvmaze", &consent);

@@ -127,6 +127,22 @@ pub fn parted(parts: &[&[&str]]) -> String {
     )
 }
 
+/// Whether `answered` agrees to `standing`, each an offer [`joined`] from one part over what
+/// has to be as it was read and one part for each thing agreed to be interrupted.
+///
+/// What has to be as it was read is the same in both, and nothing stands to be interrupted
+/// that was not agreed to. What was agreed to and is over by now takes nothing from the yes.
+#[must_use]
+pub fn covers(answered: &str, standing: &str) -> bool {
+    let (read, interrupted) = answered.split_once(BETWEEN).unwrap_or((answered, ""));
+    let (stands, would) = standing.split_once(BETWEEN).unwrap_or((standing, ""));
+    let agreed: Vec<&str> = interrupted.split(BETWEEN).collect();
+    read == stands
+        && would
+            .split(BETWEEN)
+            .all(|one| one.is_empty() || agreed.contains(&one))
+}
+
 /// Which parts of an offer differ between the one answered and the one standing,
 /// named by `names`, in the order the parts were built.
 ///

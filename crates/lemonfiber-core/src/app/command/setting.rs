@@ -11,6 +11,7 @@
 //! word, and so are the two `wait`s.
 
 use super::Waiting;
+use crate::reconfigure::Yes;
 
 /// One setting changed, and what the operator said about going ahead with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,14 +20,14 @@ pub struct Setting {
     pub key: String,
     /// What to change it to.
     pub value: String,
-    /// Whether the operator has agreed to what the change costs.
+    /// How far the operator has said yes to the change.
     ///
-    /// Answers three things, and they are one decision: a change setup catalogued as
-    /// consequential is not applied without it, a replacement credential no service
+    /// Having agreed answers three things, and they are one decision: a change setup
+    /// catalogued as consequential is not applied without it, a replacement credential no service
     /// could be reached to prove is not stored without it, and a change found to be
     /// about to overwrite a hand-edit or interrupt a download is not carried out
     /// without it.
-    pub confirmed: bool,
+    pub yes: Yes,
     /// Whether to let anything still coming down finish first.
     ///
     /// The offer a reduction makes rather than a way past it, and the wait is inside
@@ -35,21 +36,39 @@ pub struct Setting {
 }
 
 impl Setting {
-    /// One setting changed with nothing said about it, which is the plain run.
+    /// One setting changed with nothing said about it, which is answered with its review.
     #[must_use]
     pub fn to(key: &str, value: &str) -> Self {
         Self {
             key: key.to_owned(),
             value: value.to_owned(),
-            confirmed: false,
+            yes: Yes::Unsaid,
             waiting: Waiting::Never,
         }
     }
 
-    /// The same, having agreed to what the change costs.
+    /// The same, typed as a command.
     #[must_use]
-    pub const fn agreed(mut self, confirmed: bool) -> Self {
-        self.confirmed = confirmed;
+    pub fn typed(mut self) -> Self {
+        self.yes = Yes::Typed;
+        self
+    }
+
+    /// The same, having agreed to what the change costs where `confirmed`.
+    #[must_use]
+    pub fn agreed(mut self, confirmed: bool) -> Self {
+        if confirmed {
+            self.yes = Yes::Agreed;
+        }
+        self
+    }
+
+    /// The same, sending back the `offer` its review carried, where there is one.
+    #[must_use]
+    pub fn offered(mut self, offer: Option<String>) -> Self {
+        if let Some(offer) = offer {
+            self.yes = Yes::Offer(offer);
+        }
         self
     }
 

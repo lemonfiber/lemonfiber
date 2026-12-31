@@ -82,6 +82,14 @@ impl Refused {
             Self::Unrecognised { argument, offered } => {
                 format!("The {argument} given is not one this stack knows: {offered}")
             }
+            Self::Unwanted { action, argument }
+                if argument == "confirm" && super::TAKES_CONSENT.contains(&action.as_str()) =>
+            {
+                format!(
+                    "The action {action} takes no confirm. Its yes is the `offer` that its \
+                     review carries, sent back. Nothing was done."
+                )
+            }
             Self::Unwanted { action, argument } => format!(
                 "The action {action} takes no {argument}. It is refused rather \
                  than dropped, because dropping it would carry out a different \

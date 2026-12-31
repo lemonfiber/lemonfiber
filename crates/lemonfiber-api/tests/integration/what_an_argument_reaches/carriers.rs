@@ -16,6 +16,7 @@ use lemonfiber_core::app::{Inviting, LettingGo, Reissuing};
 use lemonfiber_core::bundle::run::Wanted;
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
+use lemonfiber_core::reconfigure::Yes;
 use lemonfiber_core::repair::run::Consent;
 use lemonfiber_core::update::run::Underway;
 
@@ -149,10 +150,7 @@ fn carries_preset(command: &Command) -> bool {
 fn carries_agreement(command: &Command) -> bool {
     matches!(
         command,
-        Command::ConfigSet(Setting {
-            confirmed: true,
-            ..
-        }) | Command::Quality(QualityAction::Set { confirm: true, .. })
+        Command::Quality(QualityAction::Set { confirm: true, .. })
             | Command::QualityUpgrade { confirm: true }
             | Command::Forget { confirm: true, .. }
             | Command::Invite(Inviting { confirm: true, .. })
@@ -237,7 +235,11 @@ fn carries_offer(command: &Command) -> bool {
         // all: the offer's own name is the agreement, so an offer dropped here is a
         // removal nobody could ask for — and one silently kept would be a removal
         // nobody read the cost or the list of.
-        Command::StopSeeding(LettingGo {
+        Command::ConfigSet(Setting {
+            yes: Yes::Offer(named),
+            ..
+        })
+        | Command::StopSeeding(LettingGo {
             agreement: Some(named),
             ..
         })

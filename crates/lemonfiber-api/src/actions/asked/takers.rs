@@ -122,13 +122,6 @@ pub const TAKES_FORMS: &[&str] = &[
 /// a download in flight finish, which is answered by waiting rather than by
 /// agreeing, and a machine-readable run is never asked it at all.
 ///
-/// Changing a setting is a fork on the changes that cost something and not on the
-/// rest. Unconfirmed it is the review — the difference between what the setting holds
-/// and what it would hold — and for a decision setup catalogued as consequential that
-/// review is all it is; for a cheap one the change is simply made, because a
-/// confirmation invented for a setting whose cost is nothing teaches an operator to
-/// dismiss the ones that mean something.
-///
 /// Choosing for music is inside `quality-set` and drops the agreement, because
 /// picking an audio format is not a choice this host has to transcode for. The
 /// command line drops it there too.
@@ -141,7 +134,6 @@ pub const TAKES_FORMS: &[&str] = &[
 /// one of them: it stops what it named, and its yes is the offer that named it — see
 /// [`TAKES_CONSENT`].
 pub const TAKES_AGREEMENT: &[&str] = &[
-    "config-set",
     "forget",
     "invite",
     "migrate-adopt",
@@ -195,8 +187,15 @@ pub const TAKES_AGREEMENT: &[&str] = &[
 /// An undo takes one where the run it names deletes files, which its rehearsal says, and is
 /// refused without it there.
 ///
+/// Changing one setting of the configuration takes one for every setting, whatever the
+/// change costs: without it the review is the answer, naming each service the change stops
+/// or restarts, and nothing is written. One given for a review that no longer stands is
+/// answered with the review anew. The command line is where typing the command is itself the
+/// yes to a change that costs nothing.
+///
 /// Everywhere else the reply is the answer.
 pub const TAKES_CONSENT: &[&str] = &[
+    "config-set",
     "up",
     "switch",
     "remove",

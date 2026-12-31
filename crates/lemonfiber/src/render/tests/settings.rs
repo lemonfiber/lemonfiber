@@ -56,6 +56,7 @@ fn proposal(stance: Stance) -> Review {
             .then(|| "the replacement could not be proven".into()),
         proof: None,
         findings: Findings::default(),
+        offer: None,
     }
 }
 

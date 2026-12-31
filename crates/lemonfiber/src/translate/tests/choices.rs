@@ -77,7 +77,7 @@ fn each_configuration_action_becomes_its_own_command() {
             confirm: false,
             wait: false
         }),
-        Command::ConfigSet(Setting::to("DATA_ROOT", "/srv"))
+        Command::ConfigSet(Setting::to("DATA_ROOT", "/srv").typed())
     );
     // The agreement carried through rather than acted on here: a change staged
     // for want of one is what the core answers with, not something a translation
@@ -101,7 +101,9 @@ fn each_configuration_action_becomes_its_own_command() {
             wait: true
         }),
         Command::ConfigSet(
-            Setting::to("LEMONFIBER_TORRENT", "off").waiting(Waiting::ForTheDownloads)
+            Setting::to("LEMONFIBER_TORRENT", "off")
+                .typed()
+                .waiting(Waiting::ForTheDownloads)
         )
     );
     assert_eq!(configuration(ConfigAction::Show), Command::ConfigShow);

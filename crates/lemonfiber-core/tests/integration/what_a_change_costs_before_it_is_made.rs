@@ -53,7 +53,7 @@ fn reaching(env_file: PathBuf, answer: Answer) -> Ctx {
 
 /// What a change to one setting came to.
 async fn changing(ctx: &Ctx, key: &str, value: &str, confirmed: bool) -> Option<ConfigReport> {
-    let asked = Command::ConfigSet(Setting::to(key, value).agreed(confirmed));
+    let asked = Command::ConfigSet(Setting::to(key, value).typed().agreed(confirmed));
     match dispatch(asked, ctx).await {
         Ok(Outcome::Config(report)) => Some(report),
         _ => None,
@@ -117,7 +117,7 @@ async fn the_same_change_confirmed_is_the_one_that_lands() {
 #[tokio::test]
 async fn a_staged_change_serialises_with_its_difference_and_where_it_stands() {
     let path = env_at("envelope", "DATA_ROOT=/srv/old\n");
-    let asked = Command::ConfigSet(Setting::to(DATA_ROOT_KEY, "/srv/new"));
+    let asked = Command::ConfigSet(Setting::to(DATA_ROOT_KEY, "/srv/new").typed());
     let json = dispatch(asked, &ctx(path.to_path_buf()))
         .await
         .ok()

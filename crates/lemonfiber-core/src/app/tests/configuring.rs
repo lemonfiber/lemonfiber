@@ -196,7 +196,7 @@ async fn settings_that_cannot_be_saved_reach_the_operator() {
     let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500));
 
     let ctx = with_config(&dir.join(".env"));
-    let refusal = dispatch(Command::ConfigSet(Setting::to("TZ", "UTC")), &ctx)
+    let refusal = dispatch(Command::ConfigSet(Setting::to("TZ", "UTC").typed()), &ctx)
         .await
         .err()
         .map(|problem| problem.code);

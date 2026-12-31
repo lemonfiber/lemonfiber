@@ -3,10 +3,10 @@
 use super::{
     changing, env_at, held, over, reaching, refusal, stance, Said, AGREED, TORRENT, UNSAID, USENET,
 };
-use lemonfiber_core::app::{dispatch, Command, Ctx, Setting, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Setting, Waiting};
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
-use lemonfiber_core::reconfigure::Stance;
+use lemonfiber_core::reconfigure::{Review, Stance};
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_testing::{torrent, usenet};
 use std::path::PathBuf;
@@ -344,4 +344,181 @@ async fn switching_on_what_is_already_on_opens_nothing_and_keeps_nothing() {
     let review = changing(&ctx, USENET, "on", AGREED).await;
 
     assert!(review.is_some_and(|review| !review.findings.any()));
+}
+
+/// A change asked for with `offer`, waiting for what is still coming down, or nothing where
+/// it was still waiting after an hour.
+async fn waiting_on(ctx: &Ctx, offer: Option<String>) -> Option<Review> {
+    let change = Setting::to(TORRENT, "off")
+        .offered(offer)
+        .waiting(Waiting::ForTheDownloads);
+    let hour = std::time::Duration::from_secs(60 * 60);
+    let answered = tokio::time::timeout(hour, dispatch(Command::ConfigSet(change), ctx)).await;
+    match answered {
+        Ok(Ok(Outcome::Config(report))) => report.review,
+        _ => None,
+    }
+}
+
+/// A review names what is still coming down and waits for none of it, with no offer and with
+/// one that does not fit; the offer that stands waits, and writes nothing while it does.
+#[tokio::test(start_paused = true)]
+async fn only_the_offer_that_stands_waits_for_what_is_coming_down() {
+    let from = PathBuf::from("/srv/media");
+    let env = env_at("offered-wait", &from);
+    let ctx = running_both(downloading(over(
+        env.to_path_buf(),
+        &from,
+        Protocols::both(),
+        usenet::beside_torrents(&[torrent::carrying()], &[]),
+        Vec::new(),
+    )));
+
+    let mut offer = None;
+    for asked in [None, Some("00000000".to_owned())] {
+        let review = waiting_on(&ctx, asked).await;
+        assert_eq!(stance(review.as_ref()), Some(Stance::Pending), "{review:?}");
+        assert!(
+            review.as_ref().is_some_and(
+                |review| review.findings.active.len() == 1 && !review.findings.stops.is_empty()
+            ),
+            "{review:?}"
+        );
+        offer = review.and_then(|review| review.offer);
+    }
+    assert!(offer.is_some());
+
+    assert_eq!(waiting_on(&ctx, offer).await, None);
+    assert_eq!(held(&env, TORRENT), None);
+}
+
+/// Whoever changes the setting by hand while a wait goes on, as soon as the wait says what it
+/// waits for.
+struct Meanwhile(PathBuf);
+
+#[async_trait::async_trait]
+impl lemonfiber_core::ports::narration::Narrator for Meanwhile {
+    async fn say(&self, said: &str) {
+        if said.starts_with("waiting for 1 download") {
+            let _ = lemonfiber_core::config::store::set(&self.0, TORRENT, "on");
+        }
+    }
+}
+
+/// A stack whose torrent client answers each of `turns` in turn, the last repeating, with the
+/// settings file it reads.
+fn taking_turns(
+    name: &str,
+    turns: Vec<Vec<lemonfiber_core::ports::service::Download>>,
+) -> (lemonfiber_fixtures::scratch::Scratch, Ctx) {
+    let from = PathBuf::from("/srv/media");
+    let env = env_at(name, &from);
+    let answers = turns
+        .iter()
+        .map(|downloads| torrent::transfers(downloads).1)
+        .collect();
+    let http = lemonfiber_fixtures::http::Fake::by_path_in_turn(vec![
+        (torrent::operation("transfers"), answers),
+        (
+            usenet::operation("transfers"),
+            vec![usenet::transfers(&[]).1],
+        ),
+    ]);
+    let stack = over(
+        env.to_path_buf(),
+        &from,
+        Protocols::both(),
+        http,
+        Vec::new(),
+    );
+    (env, running_both(downloading(stack)))
+}
+
+/// Dropping torrents, asked for with `offer`, or nothing where it went wrong.
+async fn dropping(ctx: &Ctx, offer: Option<String>, waiting: Waiting) -> Option<Review> {
+    let change = Setting::to(TORRENT, "off").offered(offer).waiting(waiting);
+    match dispatch(Command::ConfigSet(change), ctx).await {
+        Ok(Outcome::Config(report)) => report.review,
+        _ => None,
+    }
+}
+
+/// A download that finished since the review takes nothing from the yes, waited for or not.
+#[tokio::test(start_paused = true)]
+async fn an_offer_still_fits_once_what_it_interrupts_has_finished() {
+    let coming = || vec![torrent::carrying()];
+    let done = || vec![torrent::finished()];
+    for (name, turns, waiting) in [
+        ("offered-done", vec![coming(), done()], Waiting::Never),
+        (
+            "offered-waited",
+            vec![coming(), coming(), coming(), done()],
+            Waiting::ForTheDownloads,
+        ),
+    ] {
+        let (env, ctx) = taking_turns(name, turns);
+        let review = dropping(&ctx, None, Waiting::Never).await;
+        let named = review.as_ref().map(|review| review.findings.active.len());
+        assert_eq!(named, Some(1), "{name}: {review:?}");
+
+        let applied = dropping(&ctx, review.and_then(|review| review.offer), waiting).await;
+
+        assert_eq!(
+            stance(applied.as_ref()),
+            Some(Stance::Applied),
+            "{applied:?}"
+        );
+        assert_eq!(held(&env, TORRENT).as_deref(), Some("off"), "{name}");
+    }
+}
+
+/// A download that started since the review was not agreed to, so nothing is written and the
+/// review names it.
+#[tokio::test]
+async fn an_offer_does_not_fit_a_download_that_started_since() {
+    let another = lemonfiber_core::ports::service::Download {
+        name: "Another.iso".to_owned(),
+        ..torrent::carrying()
+    };
+    let (env, ctx) = taking_turns(
+        "offered-new",
+        vec![
+            vec![torrent::carrying()],
+            vec![torrent::carrying(), another],
+        ],
+    );
+    let first = dropping(&ctx, None, Waiting::Never).await;
+    let offer = first.and_then(|review| review.offer);
+    assert!(offer.is_some());
+
+    let anew = dropping(&ctx, offer, Waiting::Never).await;
+
+    assert_eq!(stance(anew.as_ref()), Some(Stance::Pending), "{anew:?}");
+    assert_eq!(anew.map(|review| review.findings.active.len()), Some(2));
+    assert_eq!(held(&env, TORRENT), None);
+}
+
+/// A setting changed by hand while the downloads were waited for is read again: the offer
+/// was given for what it held before, so nothing is written over it.
+#[tokio::test(start_paused = true)]
+async fn a_setting_changed_during_the_wait_is_not_written_over() {
+    let coming = || vec![torrent::carrying()];
+    let (env, ctx) = taking_turns(
+        "offered-changed",
+        vec![coming(), coming(), coming(), vec![torrent::finished()]],
+    );
+    let ctx = ctx.with_narrator(Arc::new(Meanwhile(env.to_path_buf())));
+    let first = dropping(&ctx, None, Waiting::Never).await;
+    let offer = first.and_then(|review| review.offer);
+    assert!(offer.is_some());
+
+    let anew = dropping(&ctx, offer.clone(), Waiting::ForTheDownloads).await;
+
+    assert_eq!(stance(anew.as_ref()), Some(Stance::Pending), "{anew:?}");
+    assert!(
+        anew.is_some_and(|review| review.change.from.as_deref() == Some("on")
+            && review.offer.is_some()
+            && review.offer != offer)
+    );
+    assert_eq!(held(&env, TORRENT).as_deref(), Some("on"));
 }

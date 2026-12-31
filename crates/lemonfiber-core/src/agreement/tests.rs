@@ -128,3 +128,34 @@ fn an_offer_joined_from_named_parts_reads_back_part_by_part() {
         ["checked"]
     );
 }
+
+/// What was agreed to and is over takes nothing from the yes; anything new, and anything read
+/// otherwise, is not agreed to.
+#[test]
+fn an_offer_covers_no_more_than_it_was_read_with() {
+    let offer = |read: &str, interrupted: &[&str]| {
+        let parts: Vec<String> = std::iter::once(read)
+            .chain(interrupted.iter().copied())
+            .map(|word| super::over(&[word]))
+            .collect();
+        super::joined(&parts)
+    };
+    let answered = offer("a change", &["one", "another"]);
+
+    for left in [&["one", "another"][..], &["another", "one"], &["one"], &[]] {
+        assert!(
+            super::covers(&answered, &offer("a change", left)),
+            "{left:?}"
+        );
+    }
+    assert!(!super::covers(
+        &answered,
+        &offer("a change", &["one", "a new one"])
+    ));
+    assert!(!super::covers(
+        &answered,
+        &offer("another change", &["one"])
+    ));
+    assert!(!super::covers(&offer("a change", &[]), &answered));
+    assert!(!super::covers("", &answered));
+}
