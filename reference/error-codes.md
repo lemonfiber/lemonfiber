@@ -318,6 +318,7 @@ that it is a fault of the stack.
 | `INVITE-19` | `NO_CODE_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a one-time code was asked for an account a service outside the stack holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-20` | `UNDRAWN` | error | 1 | 500 | 0.20.0 | Said where this machine gives no randomness to draw a password from. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-21` | `BEFORE_KEEPING` | error | 1 | 500 | 0.20.0 | Said where the decline service's plugin cannot be told that an account is to be kept. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-22` | `ELSEWHERE` | error | 1 | 500 | 0.20.0 | Said where the page an invitation is answered on is served at a path of its plugin's own. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
