@@ -43,6 +43,7 @@ pub mod appetite;
 pub mod apply;
 pub mod archives;
 pub(crate) mod arrangement;
+pub(crate) mod at_work;
 pub mod authoring;
 pub(crate) mod beside;
 pub(crate) mod boot;
