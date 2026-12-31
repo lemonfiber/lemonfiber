@@ -64,7 +64,10 @@ async fn a_plugin_that_carries_personal_links_keeps_none_from_being_made() {
 
         let made = home.invite().await;
 
-        assert!(made.is_ok_and(|made| made.entry.link.is_some()), "{spoken}");
+        assert!(
+            made.is_ok_and(|made| made.entry.link.is_some() && made.entry.reach_unknown),
+            "{spoken}: nothing tells whether the page reaches the media server, and that is said"
+        );
         let handed = home
             .http
             .requests()
@@ -167,7 +170,7 @@ async fn a_page_is_handed_out_once_its_service_says_it_reaches_the_media_server(
 
     let made = home.invite().await;
 
-    assert!(made.is_ok_and(|made| made.entry.link.is_some()));
+    assert!(made.is_ok_and(|made| made.entry.link.is_some() && !made.entry.reach_unknown));
 
     let home = Home::of("unsaid", Lifecycle::Running, saying(media::refusing()), &[]);
     let home = home.speaking(DECLINE, "invite.decline@1.3");

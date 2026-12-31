@@ -173,6 +173,7 @@ impl Renewing<'_> {
         if rehearsed {
             let entry = InvitationEntry {
                 with_code: asked.with_code,
+                reach_unknown: page.reach_unknown,
                 signed_out: would_sign_out(ctx, manifest, asked.lost),
                 ..InvitationEntry::default()
             };

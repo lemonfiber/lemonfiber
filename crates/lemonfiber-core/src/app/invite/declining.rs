@@ -187,6 +187,8 @@ pub(super) struct Page {
     address: String,
     /// Whether what is typed on it is encrypted on its way.
     pub(super) encrypted: bool,
+    /// Whether it could not be checked that the service reaches the media server.
+    pub(super) reach_unknown: bool,
 }
 
 impl Page {
@@ -237,12 +239,13 @@ pub(super) async fn page(
     if !path.starts_with('/') || !path.contains(TOKEN) {
         return Err(unserved());
     }
-    reaching::asked(ctx, &fillers, (filler, declining.as_ref())).await?;
+    let reach_unknown = reaching::asked(ctx, &fillers, (filler, declining.as_ref())).await?;
     if let Some(named) = under_the_households_name(ctx, &filler.id).await {
         return Ok(Page {
             declining,
             address: format!("{named}{path}"),
             encrypted: true,
+            reach_unknown,
         });
     }
     let port = filler.published.ok_or_else(unserved)?;
@@ -255,6 +258,7 @@ pub(super) async fn page(
         declining,
         address: format!("{base}{path}"),
         encrypted: false,
+        reach_unknown,
     })
 }
 

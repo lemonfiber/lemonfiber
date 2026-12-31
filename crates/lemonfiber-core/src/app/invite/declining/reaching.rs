@@ -14,31 +14,33 @@ use crate::wiring::{Filler, Fillers};
 /// The minor of `invite.decline` the service says from whether it reaches its media server.
 const SAID_FROM: u32 = 3;
 
-/// Refuse where `filler`, the service `declining` asks, cannot reach the media server.
+/// Refuse where `filler`, the service `declining` asks, cannot reach the media server, and answer
+/// whether that could not be checked.
 ///
 /// # Errors
 ///
 /// Where it says that it cannot, does not say, or shares no network with that server. Where an
-/// older one is asked and the engine does not tell, nothing is refused.
+/// older one is asked and the engine does not tell, nothing is refused and that is answered.
 pub(super) async fn asked(
     ctx: &Ctx,
     fillers: &Fillers,
     (filler, declining): (&Filler, &dyn Declining),
-) -> Result<(), Box<Problem>> {
+) -> Result<bool, Box<Problem>> {
     let Some(server) = MediaServer::of(fillers) else {
-        return Ok(());
+        return Ok(true);
     };
     let reaching = if super::from_before(filler, SAID_FROM) {
         match shared(ctx, &filler.id, server.id()).await {
             Some(false) => Reaching::Silent,
-            Some(true) | None => Reaching::Answered,
+            Some(true) => Reaching::Answered,
+            None => return Ok(true),
         }
     } else {
         let said = declining.reaches().await;
         said.map_err(|_| Box::new(super::unanswered(filler)))?
     };
     let why = match reaching {
-        Reaching::Answered => return Ok(()),
+        Reaching::Answered => return Ok(false),
         Reaching::Silent => format!("{} does not answer it", server.name()),
         Reaching::Refused => format!("{} does not take the key it holds", server.name()),
         Reaching::Unheld => format!("it was handed no key of {} yet", server.name()),

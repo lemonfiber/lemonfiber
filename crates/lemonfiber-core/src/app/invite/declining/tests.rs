@@ -403,6 +403,7 @@ async fn handed_over(tag: &str, household: lemonfiber_fixtures::http::Answer) ->
         declining: service.clone(),
         address: String::new(),
         encrypted: false,
+        reach_unknown: false,
     };
 
     let handed = super::handed_over(&ctx, server.as_ref(), &page, &member("9", "ana", false)).await;

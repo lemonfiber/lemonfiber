@@ -12,6 +12,10 @@ use super::Lines;
 const UNENCRYPTED: &str = "  What they type there is not encrypted: anybody listening in on your \
     home network could read it.";
 
+/// Said where it could not be checked that the link's page can do its work.
+const UNCHECKED: &str = "  It could not be checked whether that page reaches the media server. If \
+    choosing a password fails there, run: lemonfiber seed";
+
 /// What is said first of somebody the media server is shared with, who accepts with an account
 /// they have outside the stack.
 pub(super) fn shared(report: &Invitation) -> String {
@@ -36,13 +40,15 @@ pub(super) fn shared_before(report: &Invitation) -> String {
 
 /// The personal link, with what is worth knowing of it.
 pub(super) fn link(lines: &mut Lines, entry: &InvitationEntry) {
-    let Some(link) = &entry.link else {
-        return;
-    };
-    lines.put(format!("  {link}"));
-    lines.put("  It works once. Whoever opens it first can choose the password.".to_owned());
-    if entry.encrypted == Some(false) {
-        lines.put(UNENCRYPTED.to_owned());
+    if let Some(link) = &entry.link {
+        lines.put(format!("  {link}"));
+        lines.put("  It works once. Whoever opens it first can choose the password.".to_owned());
+        if entry.encrypted == Some(false) {
+            lines.put(UNENCRYPTED.to_owned());
+        }
+    }
+    if entry.reach_unknown {
+        lines.put(UNCHECKED.to_owned());
     }
 }
 

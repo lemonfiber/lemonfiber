@@ -35,6 +35,26 @@ fn a_link_whose_page_is_not_encrypted_says_so() {
     assert_eq!(shown(|lines| link(lines, &InvitationEntry::default())), "");
 }
 
+/// Said with a link and on a rehearsal, which has none yet.
+#[test]
+fn a_page_that_could_not_be_checked_says_so() {
+    for given in [
+        Some("http://house.local:5056/invitation/a".to_owned()),
+        None,
+    ] {
+        let entry = |reach_unknown| InvitationEntry {
+            link: given.clone(),
+            reach_unknown,
+            ..InvitationEntry::default()
+        };
+        let unknown = shown(|lines| link(lines, &entry(true)));
+        assert!(unknown.contains("could not be checked"), "{unknown}");
+        assert!(unknown.contains("lemonfiber seed"), "{unknown}");
+        let known = shown(|lines| link(lines, &entry(false)));
+        assert!(!known.contains("could not be checked"), "{known}");
+    }
+}
+
 #[test]
 fn a_one_time_code_is_shown_in_two_groups_and_a_rehearsal_shows_none() {
     let given = InvitationEntry {

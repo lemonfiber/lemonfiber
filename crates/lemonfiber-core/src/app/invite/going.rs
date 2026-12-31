@@ -62,7 +62,11 @@ impl Going {
                 shared_before,
                 ..
             } => sharing::entry(host.clone(), *shared_before),
-            Self::Joined(_) | Self::Offered { .. } => InvitationEntry::default(),
+            Self::Offered { page, .. } => InvitationEntry {
+                reach_unknown: page.reach_unknown,
+                ..InvitationEntry::default()
+            },
+            Self::Joined(_) => InvitationEntry::default(),
         }
     }
 }

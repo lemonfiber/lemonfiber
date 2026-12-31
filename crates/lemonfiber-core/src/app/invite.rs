@@ -231,6 +231,7 @@ fn entered((page, drawn): (&Page, &Drawn), secret: &Secret) -> InvitationEntry {
         with_code: code.is_some(),
         code,
         encrypted: Some(page.encrypted),
+        reach_unknown: page.reach_unknown,
         signed_out: Vec::new(),
         own_account: None,
         shared_before: false,
