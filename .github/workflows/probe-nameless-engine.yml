@@ -44,3 +44,23 @@ jobs:
           sudo ls -lanR into; mv into settled && sudo ls settled && echo "renamed by the runner"
           echo "== a container of an image that declares volumes, made and removed"; b=$(docker volume ls -q | wc -l); c=$(docker create probe-declares); docker rm -f $c; echo "$b before, $(docker volume ls -q | wc -l) after"
           echo "== nobody's"; docker volume ls -f dangling=true --format '{{.Name}} {{.Labels}}'
+      - name: What Compose does with a volume without a name when it creates a container again
+        if: "!cancelled()"
+        run: |
+          set -uo pipefail
+          docker compose version
+          mkdir -p r && cd r
+          vols() { docker inspect "$1" --format '{{range .Mounts}}{{.Type}} {{.Name}}{{.Source}} {{.Destination}}{{println}}{{end}}'; }
+          project() { printf 'services:\n  host:\n    image: probe-declares\n    labels: {v: "%s"}\n  c:\n    image: probe-declares\n    labels: {v: "%s"}\n    network_mode: "service:host"\n    volumes: [%s]\n' "$1" "$1" "$2" > compose.yml; }
+          project 1 ''; docker compose -p r up --detach 2>&1 | tail -3
+          docker exec r-c-1 sh -c 'echo book > /lib-a/a.epub'; echo "== before"; vols r-c-1
+          project 2 ''; echo "== created again, both named"; docker compose -p r up --no-start --no-deps --force-recreate -- host c; echo "code $?"
+          docker ps -a --format '{{.Names}} {{.Status}}'; vols r-c-1
+          docker compose -p r up --detach --no-recreate -- host c 2>&1 | tail -3; docker exec r-c-1 cat /lib-a/a.epub; docker inspect r-c-1 --format '{{index .Config.Labels "v"}}'
+          echo "== created again with a directory in the place of one"; mkdir -p lib; project 3 '"./lib:/lib-a"'; docker compose -p r up --no-start --no-deps --force-recreate -- host c; echo "code $?"; vols r-c-1
+          echo "== the host removed, what is inside it created again alone"; docker compose -p r rm --stop --force host; docker compose -p r up --no-start --no-deps --force-recreate -- c; echo "code $?"
+          docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
+          echo "== left out of a start"
+          printf 'services:\n  a:\n    image: probe-declares\n  b:\n    image: probe-declares\n    depends_on: [a]\n' > compose.yml
+          docker compose -p r up --detach --scale=a=0 --no-recreate -- a b; echo "code $?"; docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
+          docker compose -p r up --detach --scale=a=0 --no-recreate; echo "code $?"; docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
