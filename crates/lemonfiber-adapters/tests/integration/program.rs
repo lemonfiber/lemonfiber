@@ -347,7 +347,7 @@ async fn the_machine_a_run_is_made_on_is_told_as_the_engine_reports_it() {
         (500, None),
     ] {
         let reply = fake::Reply::Body(status, said.to_owned());
-        let mut engine = fake::engine("program-machine", vec![("/info", reply)]);
+        let engine = fake::engine("program-machine", vec![("/info", reply)]);
 
         let machine = Daemon::at(&engine.socket).machine().await;
 
