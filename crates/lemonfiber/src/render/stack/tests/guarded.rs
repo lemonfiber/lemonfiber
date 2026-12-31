@@ -37,6 +37,7 @@ fn status_keeps_saying_a_guard_held_by_the_waiting_program_alone() {
         filtered: Vec::new(),
         waiting: Vec::new(),
         marked: Vec::new(),
+        nonconforming: Vec::new(),
         condition: lemonfiber_core::docker::Condition::Active,
         services: Vec::new(),
         undeclared: Vec::new(),

@@ -9,6 +9,7 @@ use crate::docker::{Service, State};
 use crate::error::codes::stack::GUARD_UNCLOSED;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::closure::resolve;
+use crate::stack::compose::Action;
 use crate::test_support::egress;
 
 /// The service `id` in `state`, needing `needs`.
@@ -88,7 +89,8 @@ async fn a_start_whose_guard_did_not_run_its_last_rules_fails_on_that() {
         restarts: Vec::new(),
     };
     let mut report = unstarted("up", plan, nothing);
-    let reached = (&named(&["client"])[..], &Containers::default());
+    let addressed = named(&["client"]);
+    let reached = (&Action::Up, &addressed[..], &Containers::default());
 
     let settled = settled_into(&ctx, &manifest, &mut report, reached).await;
 
