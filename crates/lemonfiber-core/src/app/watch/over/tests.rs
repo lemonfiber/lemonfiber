@@ -538,3 +538,27 @@ fn the_command_that_starts_it_again_names_the_forms_or_none() {
     assert_eq!(starts_again(&forms), "lemonfiber up tv movies");
     assert_eq!(starts_again(&[]), "lemonfiber up");
 }
+
+/// A service at a path nothing here knows is over the location the settings name, and over no
+/// other: one guarded from before a move has nothing of it.
+#[tokio::test(start_paused = true)]
+async fn a_library_at_a_path_nothing_here_knows_is_over_no_location_from_before_a_move() {
+    let mut machine = machine("over-moved-from", &[], spoke(""), None);
+    machine.ctx.seams.engine = Arc::new(
+        Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+            .mounting(&[("/vm/drives/d/Media", "/data")]),
+    );
+    let mounts = Arc::new(Mounts::default());
+    machine.ctx.seams.volume = mounts.mounted("/", Presence::Gone);
+    let gone = Drive::settling(vec![Presence::Gone]);
+
+    for (root, over) in [("/data", true), ("/before", false)] {
+        let mine = Some(vec!["jellyfin".to_owned()]);
+        let theirs = Over::services(&machine.ctx, Path::new(root), mine, recording::WATCH);
+        let ended = theirs.stop(&gone, Duration::from_secs(2)).await;
+        assert!(
+            matches!(&ended, Ended::Stopped(halt) if halt.found_nothing() != over),
+            "{root}"
+        );
+    }
+}

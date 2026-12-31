@@ -213,6 +213,35 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
 
 /// `ctx` with every service of its plugins mounting a data location that is not there.
 pub(crate) fn drive_gone(ctx: &mut crate::app::Ctx) {
+    over_a_drive(ctx);
+    let gone = vec![crate::ports::filesystem::Presence::Gone];
+    ctx.seams.volume = std::sync::Arc::new(lemonfiber_fixtures::mounted::Drive::settling(gone));
+}
+
+/// `ctx` with its data on a drive every installed plugin mounts, there until its engine is told
+/// to do `what` and gone from then on; what its engine is told.
+pub(crate) fn drive_going(
+    ctx: &mut crate::app::Ctx,
+    what: &str,
+) -> std::sync::Arc<lemonfiber_fixtures::support::Recording> {
+    use crate::ports::filesystem::Presence;
+    use lemonfiber_fixtures::support::{spoke, Recording};
+
+    over_a_drive(ctx);
+    let mounts = std::sync::Arc::new(lemonfiber_fixtures::mounted::Mounts::default());
+    let goes = mounts.mounted(DRIVE, Presence::On(9));
+    let going = move || drop(goes.mounted(DRIVE, Presence::Gone));
+    let runner = std::sync::Arc::new(Recording::answering(Ok(spoke(""))).on(what, going));
+    ctx.seams.runner = runner.clone();
+    ctx.seams.volume = mounts;
+    runner
+}
+
+/// Where the drive of [`drive_gone`] and [`drive_going`] is.
+const DRIVE: &str = "/Volumes/media";
+
+/// Name [`DRIVE`] as the data location of `ctx`, which every installed plugin mounts.
+fn over_a_drive(ctx: &mut crate::app::Ctx) {
     let mut register = crate::plugin::Register::empty();
     for mut one in crate::app::plugins::read_or_empty(ctx).installed().to_vec() {
         for placed in &mut one.services {
@@ -222,9 +251,7 @@ pub(crate) fn drive_gone(ctx: &mut crate::app::Ctx) {
     }
     let kept = crate::app::plugins::kept_at(ctx);
     let _ = crate::app::record::keep(kept.as_deref(), &register);
-    ctx.settings.data_root = Some(std::path::PathBuf::from("/Volumes/media"));
-    let gone = vec![crate::ports::filesystem::Presence::Gone];
-    ctx.seams.volume = std::sync::Arc::new(lemonfiber_fixtures::mounted::Drive::settling(gone));
+    ctx.settings.data_root = Some(std::path::PathBuf::from(DRIVE));
 }
 
 /// Whether `state` is a connection left as it is because the data location is not there.

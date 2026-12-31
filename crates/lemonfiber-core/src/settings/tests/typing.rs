@@ -234,3 +234,22 @@ async fn a_credential_is_not_written_where_what_is_installed_cannot_be_read() {
     assert!(refused.is_err(), "{refused:?}");
     assert_eq!(stored(&machine).as_deref(), Some(HELD));
 }
+
+/// What a changed setting starts again over a drive that goes meanwhile is said not to run, with
+/// why.
+#[tokio::test(start_paused = true)]
+async fn a_reader_whose_drive_goes_as_it_starts_again_is_said_with_why() {
+    let mut machine = reading("drive-going", false);
+    let runner = crate::test_support::drive_going(&mut machine.ctx, "up");
+    let services = ["reader".to_owned()];
+
+    let started = crate::settings::restarting::restarted(&machine.ctx, &services);
+    let why = Box::pin(started).await;
+
+    assert!(runner.ran("up"));
+    assert!(
+        why.as_ref()
+            .is_some_and(|why| why.contains("went away while services were starting")),
+        "{why:?}"
+    );
+}

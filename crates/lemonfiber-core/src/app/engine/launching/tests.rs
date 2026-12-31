@@ -270,3 +270,43 @@ async fn what_was_stopped_stands_in_the_history() {
     assert!(kept.iter().any(|one| one.operation == START
         && matches!(&one.kind, Kind::Ran { service, running: false } if service == "jellyfin")));
 }
+
+/// Start `services` as somebody watching the start does.
+async fn watched(ctx: &Ctx, services: &[String]) -> Result<(), Box<Problem>> {
+    let start = crate::app::engine::start_progress(ctx, &[], services, None);
+    let (mut progress, before) = Box::pin(start).await?;
+    while progress.recv().await.is_some() {}
+    let ended = crate::app::engine::started(ctx, &[], services, (Some(0), &before));
+    Box::pin(ended).await.map(drop)
+}
+
+/// Every act that starts one service by its name answers that the drive went meanwhile, and not
+/// that the service was started.
+#[tokio::test(start_paused = true)]
+async fn every_act_that_starts_one_service_says_the_drive_went() {
+    for act in ["alone", "parted", "watched"] {
+        let (mounts, runner) = going_at("up");
+        let mut ctx = machine("launch-act", mounts, &runner, running());
+        ctx.stack = crate::test_support::unguarded_stack();
+        let services = named(&["jellyfin"]);
+        let stack = ctx.settings.stack_dir.clone().unwrap_or_default();
+
+        let said = match act {
+            "alone" => {
+                let started = crate::app::engine::started_alone(&ctx, &services);
+                Box::pin(started).await.err().map(|one| one.summary)
+            }
+            "parted" => {
+                let started = crate::app::engine::ran(&ctx, &stack, "jellyfin", true);
+                Box::pin(started).await.err()
+            }
+            _ => watched(&ctx, &services).await.err().map(|one| one.summary),
+        };
+
+        assert!(
+            said.as_ref()
+                .is_some_and(|said| said.contains("went away while services were starting")),
+            "{act}: {said:?}"
+        );
+    }
+}

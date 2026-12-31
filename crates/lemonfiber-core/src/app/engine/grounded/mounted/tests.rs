@@ -158,3 +158,19 @@ async fn a_mount_is_kept_from_before_a_start_only_where_it_went() {
         assert_eq!(paths.data_mount().exists(), kept, "{name}");
     }
 }
+
+/// The folder a drive left behind is not kept as where the location is mounted, whatever came up
+/// over it.
+#[tokio::test]
+async fn a_start_over_the_folder_left_behind_keeps_where_the_drive_was() {
+    let mounts = Arc::new(Mounts::default()).mounted("/Volumes/Media", Presence::On(7));
+    let (_held, _paths, ctx) = machine("kept-over-the-folder", LIBRARY, &mounts);
+    kept(&ctx).await;
+    mounts.unmounted("/Volumes/Media");
+
+    kept(&ctx).await;
+
+    assert!(starting(&ctx).await.is_err());
+    let _ = mounts.mounted("/Volumes/Media", Presence::On(7));
+    assert!(starting(&ctx).await.is_ok());
+}

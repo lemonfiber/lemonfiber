@@ -27,8 +27,8 @@ pub(crate) use unwritable::Unwritable;
 
 mod recording;
 pub(crate) use recording::{
-    a_plugin_act, aged, drive_gone, env_at, env_without_password, filed, given_secret, held_secret,
-    left_for_the_drive, recorded_as, settings_recorded, started_whole, woke,
+    a_plugin_act, aged, drive_going, drive_gone, env_at, env_without_password, filed, given_secret,
+    held_secret, left_for_the_drive, recorded_as, settings_recorded, started_whole, woke,
 };
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]

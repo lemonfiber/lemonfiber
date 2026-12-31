@@ -184,3 +184,24 @@ async fn a_drive_that_does_not_answer_is_not_lost_until_it_says_so() {
     assert!(began.elapsed() >= Duration::from_secs(60));
     assert_eq!(drive.looked(), 2);
 }
+
+/// Nor is one whose services all run over the location that took its place.
+#[tokio::test]
+async fn a_location_whose_services_moved_on_is_no_loss() {
+    let mut ctx = watching(Ok(spoke("")), Some("/moved"));
+    ctx.seams.engine = Arc::new(over("/moved", Lifecycle::Running));
+    let drives = moving(&[Presence::Gone], &[Presence::On(4)]);
+    let mut guarding = Guarding {
+        drives: &drives,
+        guarded: vec![
+            Guarded::new("/data".into(), 9),
+            Guarded::new("/moved".into(), 4),
+        ],
+        coming: Asking::new(),
+    };
+
+    let services = Some(vec!["jellyfin".to_owned()]);
+    assert!(matches!(guarding.look(&ctx, services).await, Look::Holding));
+    assert!(!guarding.guards(Some(Path::new("/data"))));
+    assert!(guarding.guards(Some(Path::new("/moved"))));
+}

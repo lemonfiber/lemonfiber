@@ -156,3 +156,28 @@ async fn a_folder_left_behind_does_not_count_as_the_drive_being_back() {
     assert!(report.is_some_and(|one| one.services == ["jellyfin"]));
     assert!(stopped(&runner));
 }
+
+/// A guard that finds nothing running at the stop does not hold the next boot back; one that
+/// stopped something does.
+#[tokio::test(start_paused = true)]
+async fn a_stop_that_finds_nothing_running_holds_no_boot_back() {
+    use lemonfiber_fixtures::scratch::Scratch;
+
+    for (engine, held_back) in [(nothing_running(), false), (over_the_location(), true)] {
+        let (mut ctx, _runner, _heard) = over(engine);
+        let dir = Scratch::new("watch-nothing-left");
+        ctx.settings.env_file = Some(dir.join(".env"));
+        let ctx = ctx.with_started(Arc::new(lemonfiber_fixtures::machine::Booted {
+            at: Some(1_000),
+            power: None,
+        }));
+        let forms = ["library".to_owned()];
+        let mut held = crate::app::watch::held::Held::of(&ctx, &forms).await;
+
+        let halt = held.stop(std::path::Path::new("/data")).await;
+
+        assert_eq!(halt.services.is_empty(), !held_back);
+        let boot = crate::app::boot::left_stopped(&ctx.clone().by_itself()).await;
+        assert_eq!(boot.is_err(), held_back);
+    }
+}

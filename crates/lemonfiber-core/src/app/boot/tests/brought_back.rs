@@ -468,19 +468,26 @@ async fn a_guard_that_cannot_be_started_again_is_said_with_the_command() {
     let manager = Hosting::with(Manager::Systemd);
     let running = Hosting::installed("watch", Standing::Running);
     let (ctx, heard) = hosting_a_guard("boot-guard-refused", &manager, Some(running));
-    ends_by_itself(&ctx, &manager).await;
-    let stopped = Hosting::installed("watch", Standing::Stopped);
-    manager.refuse_next("it is masked", stopped);
+    let stopped = || Hosting::installed("watch", Standing::Stopped);
+    for (refused, why) in [(true, "it is masked"), (false, "it did not start")] {
+        ends_by_itself(&ctx, &manager).await;
+        if refused {
+            manager.refuse_next(why, stopped());
+        } else {
+            manager.start_nothing();
+        }
 
-    assert!(
-        super::super::left_stopped(&ctx).await.is_ok(),
-        "the start goes on"
-    );
+        assert!(
+            super::super::left_stopped(&ctx).await.is_ok(),
+            "the start goes on"
+        );
 
-    let said = heard.said();
-    assert!(
-        matches!(said.as_slice(), [one] if one.contains("could not be started again")
-            && one.ends_with("this starts it: lemonfiber hosting install watch")),
-        "{said:?}"
-    );
+        let said = heard.said().pop().unwrap_or_default();
+        assert!(
+            said.contains("could not be started again")
+                && said.contains(why)
+                && said.ends_with("this starts it: lemonfiber hosting install watch"),
+            "{said}"
+        );
+    }
 }

@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
-use super::{held_apart, one, readied, steps};
+use super::{held_apart, one, readied, steps, whole};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::migration::version::Jump;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::Presence;
+use crate::stack::compose::Action;
 use crate::test_support::{a_context, spoke, Holds as _, Reporting};
 use crate::update::{Change, Ending};
 use lemonfiber_fixtures::mounted::Mounts;
@@ -103,5 +104,27 @@ async fn a_service_is_moved_only_over_a_drive_that_is_there_at_its_own_start() {
             .iter()
             .any(|argv| argv.join(" ") == "docker stop id-sonarr");
         assert_eq!(stopped, !before, "{name}");
+    }
+}
+
+/// The stack is put back as it was only over a drive that is there, and not said to be where
+/// the drive went meanwhile.
+#[tokio::test(start_paused = true)]
+async fn the_stack_is_put_back_only_over_a_drive_that_stays() {
+    for (name, before) in [("putting-back-away", true), ("putting-back-went", false)] {
+        let (ctx, mounts, runner) = machine(name, "up");
+        crate::app::engine::grounded::mounted::kept(&ctx).await;
+        if before {
+            mounts.unmounted("/Volumes/Media");
+        }
+
+        let start = Action::Start(vec!["sonarr".to_owned()]);
+        let refused = Box::pin(whole(&ctx, &start)).await.err();
+
+        assert!(
+            refused.is_some_and(|one| one.summary.contains("/Volumes/Media")),
+            "{name}"
+        );
+        assert_eq!(started(&runner), !before, "{name}");
     }
 }

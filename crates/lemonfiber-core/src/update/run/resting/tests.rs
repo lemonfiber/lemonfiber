@@ -262,3 +262,23 @@ async fn a_refused_backup_starts_the_stack_again_and_says_what_the_engine_would_
         "{said:?}"
     );
 }
+
+/// One started again over a drive that goes meanwhile is said to be left stopped, with why.
+#[tokio::test(start_paused = true)]
+async fn a_container_whose_drive_goes_as_it_starts_again_is_said_to_be_left_stopped() {
+    let mut ctx = machine(&Arc::new(Recording::answering(Ok(spoke("")))));
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+    let held = parked(&ctx, &manifest).await;
+    let runner = crate::test_support::drive_going(&mut ctx, "start");
+
+    let down = unparked(&ctx, &held).await;
+
+    assert!(asked(&runner).iter().flatten().any(|word| word == "start"));
+    assert!(
+        matches!(down.as_slice(), [one] if one.why.contains("is left stopped: ")
+            && one.why.contains("went away while services were starting")),
+        "{down:?}"
+    );
+}

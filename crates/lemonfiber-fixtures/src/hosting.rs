@@ -39,6 +39,8 @@ pub struct Hosting {
     stuck: Mutex<BTreeMap<String, String>>,
     /// Why what is installed cannot be read, where it cannot.
     unread: Mutex<Option<String>>,
+    /// Whether what it is given stays stopped.
+    idle: AtomicBool,
 }
 
 impl Hosting {
@@ -67,6 +69,7 @@ impl Hosting {
             falls_over: AtomicBool::new(false),
             stuck: Mutex::new(BTreeMap::new()),
             unread: Mutex::new(None),
+            idle: AtomicBool::new(false),
         })
     }
 
@@ -111,6 +114,11 @@ impl Hosting {
         if let Ok(mut replacing) = self.replacing.lock() {
             *replacing = Some((reason.to_owned(), held));
         }
+    }
+
+    /// Leaves everything it is given from now on installed and stopped.
+    pub fn start_nothing(&self) {
+        self.idle.store(true, Ordering::SeqCst);
     }
 
     /// A machine whose platform lemonfiber does not configure.
@@ -254,11 +262,16 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
     }
     crate::noted(&hosting.placed, hosted.clone());
     let definition = definition(&hosted.name);
+    let started = !hosting.idle.load(Ordering::SeqCst);
     if let Ok(mut held) = hosting.held.lock() {
         held.insert(
             hosted.name.clone(),
             Held {
-                standing: Standing::Running,
+                standing: if started {
+                    Standing::Running
+                } else {
+                    Standing::Stopped
+                },
                 definition: Some(definition.clone()),
                 program: Some(Program {
                     at: hosted.program.clone(),
@@ -272,7 +285,7 @@ fn placed(hosting: &Hosting, hosted: &Hosted) -> Result<Placed, Failure> {
     }
     Ok(Placed {
         definition,
-        started: true,
+        started,
     })
 }
 

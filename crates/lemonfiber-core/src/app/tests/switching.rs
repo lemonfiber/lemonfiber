@@ -347,3 +347,37 @@ async fn a_switch_publishes_what_it_moved_under_the_names_a_script_reads() {
         "{json:?}"
     );
 }
+
+/// A switch whose drive goes while the new forms start answers that, and not that they run.
+#[tokio::test(start_paused = true)]
+async fn a_switch_whose_drive_goes_while_it_starts_says_so() {
+    let settings = Settings {
+        protocols: crate::config::Protocols::both(),
+        ..Settings::default()
+    };
+    let mut ctx = a_context()
+        .engine(Arc::new(Reporting::holding(
+            &lemonfiber_fixtures::stack::LIBRARY,
+            Lifecycle::Running,
+            Health::Healthy,
+        )))
+        .settings(settings)
+        .build();
+    let _runner = crate::test_support::drive_going(&mut ctx, "up");
+
+    let refused = dispatch(
+        Command::Switch {
+            forms: vec!["library".to_owned()],
+            offer: None,
+        },
+        &ctx,
+    )
+    .await
+    .err();
+
+    let said = refused.map(|one| one.summary).unwrap_or_default();
+    assert!(
+        said.contains("went away while services were starting"),
+        "{said}"
+    );
+}
