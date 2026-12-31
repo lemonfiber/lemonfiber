@@ -471,6 +471,20 @@
       },
       {
         "category": "services",
+        "check": "services.never-locked",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "jellyfin",
+        "service_name": "Jellyfin",
+        "title": "Accounts the media server never locks",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "there is no media server to ask who is in the household"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.waiting",
         "onset": 1893456000,
         "origin": {
