@@ -682,3 +682,61 @@ async fn a_new_key_that_is_not_revoked_again_is_said_to_open_the_media_server() 
         "{rotation:?}"
     );
 }
+
+/// Nothing is made or replaced while another run changes the media server's keys, and the key
+/// a replacement took away is remembered with the new one.
+#[tokio::test(start_paused = true)]
+async fn a_rotation_waits_its_turn_and_remembers_the_key_it_replaced() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, gate) = scene(
+        "gate-rotate-turn",
+        (true, CURATOR_KEY),
+        gate(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let turn = crate::app::keeping_out::turn::turn(&ctx).await;
+    assert!(turn.is_ok());
+
+    let refused = rotated(&ctx, &listed, &at).await;
+    assert!(
+        unproven(&refused.settled).is_some_and(|said| said.contains("another run")),
+        "{refused:?}"
+    );
+    assert!(!minted(&http));
+    assert_eq!(gate.routes(), routes("old"));
+
+    drop(turn);
+    let landed = rotated(&ctx, &listed, &at).await;
+    assert!(
+        matches!(landed.settled, Settled::Replaced { .. }),
+        "{landed:?}"
+    );
+    let mut both = vec![sha256("old"), sha256("fresh")];
+    both.sort_unstable();
+    assert_eq!(crate::app::keeping_out::made::kept(&ctx).hashes(), both);
+}
+
+/// A key that cannot be remembered is not replaced.
+#[tokio::test]
+async fn a_rotation_that_cannot_remember_the_key_makes_none() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, gate) = scene(
+        "gate-rotate-unremembered",
+        (true, CURATOR_KEY),
+        gate(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::MADE_KEYS);
+    assert!(record.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("could not remember")),
+        "{rotation:?}"
+    );
+    assert!(!minted(&http));
+    assert_eq!(gate.routes(), routes("old"));
+}

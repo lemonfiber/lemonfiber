@@ -323,6 +323,8 @@ pub(crate) async fn settled_into(
     crate::autostart::run::stood(ctx, action);
     let monitored = crate::seed::run::remonitored(ctx).await;
     report.watched = crate::seed::run::joined(report.watched.take(), monitored);
+    let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
+    report.unsettled.extend(unguarded);
     let pass = super::super::forwarding::after_start(ctx, manifest).await;
     report.forwarding = pass
         .as_ref()

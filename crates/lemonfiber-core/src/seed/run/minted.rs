@@ -6,6 +6,8 @@
 //! is handed over is the service's own step.
 
 use super::Ctx;
+use crate::app::keeping_out::{self, remembered, turn::Turn, New};
+use crate::app::targets::MediaServer;
 use crate::app_keys::{unrevoked, withdrawn, OPEN};
 use crate::ports::service::AppKeys;
 use crate::seed::{State, Wiring};
@@ -26,6 +28,24 @@ pub(super) async fn mint(client: &dyn AppKeys, app: &str) -> Result<String, Stat
     Err(State::Failed {
         detail: withdrawn(client, &key, why).await,
     })
+}
+
+/// Remember the key `new` and have the stream guard keep it out in the turn `turn`, saying
+/// aloud what is to be said of a guard that is told nothing.
+///
+/// # Errors
+///
+/// Why the key may be handed to nobody.
+pub(super) async fn kept_out(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    new: &New<'_>,
+    turn: &Turn,
+) -> Result<(), String> {
+    for said in Box::pin(keeping_out::kept_out(ctx, fillers, new, turn)).await? {
+        ctx.narrator.say(&said).await;
+    }
+    Ok(())
 }
 
 /// `state`, which kept `key` from being handed to anybody, once the key is taken back: the
@@ -68,12 +88,12 @@ pub(super) fn count(app: &str, keys: usize) -> String {
     }
 }
 
-/// The stack no longer runs the service whose keys are filed under `app`: revoke
+/// Nothing holds the keys filed under `app` at `server` any more: remember and revoke
 /// every one, reported as `connection`. Nothing where none is filed.
 pub(super) async fn retired(
     ctx: &Ctx,
     client: &dyn AppKeys,
-    app: &str,
+    (server, app): (&MediaServer, &str),
     connection: &str,
     filed: &[String],
 ) -> Option<Wiring> {
@@ -85,6 +105,8 @@ pub(super) async fn retired(
             yours: Some(count(app, filed.len())),
             ours: Some(count(app, 0)),
         }
+    } else if let Err(detail) = remembered(ctx, server, app, filed) {
+        State::Failed { detail }
     } else {
         revoking(client, filed).await
     };

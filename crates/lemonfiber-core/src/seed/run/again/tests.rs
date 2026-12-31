@@ -327,3 +327,19 @@ fn a_key_left_open_is_reported_as_the_later_pass_found_it() {
         vec![one("key", State::Wired), failed]
     );
 }
+
+/// An envelope handed over while a media server did not list its keys is reported as a later
+/// pass, which found it answering, left it.
+#[test]
+fn a_key_list_unread_at_first_is_reported_as_a_later_pass_found_it() {
+    let envelope = |state| one("The stream guard's envelope", state);
+    let unread = envelope(State::Skipped {
+        reason: super::super::enveloping::UNLISTED.to_owned(),
+    });
+    let first = passed(vec![unread, silent("Bazarr into Radarr")]);
+    let later = passed(vec![envelope(State::Wired)]);
+    assert_eq!(
+        retried(first, &later).wirings,
+        vec![envelope(State::Wired), silent("Bazarr into Radarr")]
+    );
+}

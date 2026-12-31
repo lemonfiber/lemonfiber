@@ -211,7 +211,8 @@ pub(crate) fn rehearsed(ctx: &Ctx, installed: &Installed, acting: bool) -> Optio
 
 /// Ask every proof of the service it names, now that there is one to ask, once an egress
 /// guard among its services is asked to hold its control credential: what that came to,
-/// where it was more than held at once. Each adapter is asked first, and performs its
+/// where it was more than held at once, and why a stream guard among them was not handed what
+/// it enforces, where it was not. Each adapter is asked first, and performs its
 /// upstream's first run, so a proof meets the service its recording was taken from.
 ///
 /// The stated list and the manifest's own proofs are one list read twice — the first
@@ -229,14 +230,14 @@ pub(crate) async fn asked(
     stack: &Path,
     source: &Path,
     stated: &mut [Proving],
-) -> Option<String> {
+) -> (Option<String>, Option<crate::model::Unsettled>) {
     let deadline = ctx.seams.clock.now() + ctx.patience;
     let unheld = owed::unheld(installed, held);
     let secured = crate::seed::run::securing_installed(ctx, &unheld, deadline)
         .await
         .as_ref()
         .map(crate::seed::run::Secured::said);
-    let _ = crate::seed::run::guarding_installed(ctx, &unheld, deadline).await;
+    let unguarded = crate::seed::run::unguarded(ctx, &unheld, deadline).await;
     // Where each of this plugin's services answers, read through the one answer every
     // caller that asks a plugin's service reads: a second way of composing an address
     // is a second port to be wrong about.
@@ -282,7 +283,7 @@ pub(crate) async fn asked(
             },
         });
     }
-    secured
+    (secured, unguarded)
 }
 
 /// What asking an adapter what it speaks came to, as [`conforming`] answers it, and what

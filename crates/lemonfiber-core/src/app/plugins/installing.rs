@@ -186,7 +186,9 @@ pub(super) async fn install(
         proving::started(ctx, &would, stack, (stamp, &networking.displaced), &waiting).await?;
         let source = crate::plugin::root(path);
         let asking = (&would, waiting.as_slice());
-        secured = proving::asked(ctx, &read.manifest, asking, stack, &source, &mut stated).await;
+        let unguarded;
+        (secured, unguarded) =
+            proving::asked(ctx, &read.manifest, asking, stack, &source, &mut stated).await;
         against = Some(proving::AGAINST);
 
         // The stack is asked only where the plugin's own proofs held. A run that has
@@ -224,6 +226,7 @@ pub(super) async fn install(
             super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
             let manifests = (&read.manifest, &stack_manifest);
             took = took_up(ctx, manifests, &would, (stack, path), ran).await?;
+            took.followed.unsettled.extend(unguarded);
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }

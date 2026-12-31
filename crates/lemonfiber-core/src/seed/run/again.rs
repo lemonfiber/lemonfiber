@@ -67,8 +67,14 @@ pub(super) fn unanswered(wiring: &Wiring) -> bool {
     matches!(&wiring.state, State::Skipped { reason } if reason == NOT_ANSWERING)
 }
 
-/// What `first` found, each connection it found not answering or with a key left open as
-/// `later` found it, each part whose holder it could not check as `later` found it where
+/// Whether `wiring` says a media server did not list its keys, which a later pass may since
+/// have had it do.
+fn unlisted(wiring: &Wiring) -> bool {
+    matches!(&wiring.state, State::Skipped { reason } if reason == super::enveloping::UNLISTED)
+}
+
+/// What `first` found, each connection it found not answering, with a key left open or with a
+/// key list unread as `later` found it, each part whose holder it could not check as `later` found it where
 /// `later` answered, each thing `later` took away, and each part a stop of either stopped and
 /// each service it left running.
 pub(super) fn retried(first: Report, later: &Report) -> Report {
@@ -81,7 +87,8 @@ pub(super) fn retried(first: Report, later: &Report) -> Report {
         .into_iter()
         .map(|wiring| {
             let unsure = super::owning::said_unchecked(&wiring);
-            if !unanswered(&wiring) && !unsure && !super::minted::left_open(&wiring) {
+            let left = super::minted::left_open(&wiring) || unlisted(&wiring);
+            if !unanswered(&wiring) && !unsure && !left {
                 return wiring;
             }
             later

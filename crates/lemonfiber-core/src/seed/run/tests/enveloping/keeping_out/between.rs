@@ -103,11 +103,13 @@ async fn told(
     let _ = std::fs::create_dir_all(key.parent().unwrap_or(&key));
     let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
     let fillers = between(&project, chosen, linked);
-    let jellyfin = fillers
-        .service(media::ADAPTER)
-        .and_then(|one| crate::app::targets::MediaServer::at(&fillers, one));
-    if let (Some(server), Some(env)) = (jellyfin, ctx.settings.env_file.as_deref()) {
-        crate::test_support::recorded_as(env, &server.setting, "held");
+    for server in fillers
+        .services()
+        .filter_map(|one| crate::app::targets::MediaServer::at(&fillers, one))
+    {
+        if let Some(env) = ctx.settings.env_file.as_deref() {
+            crate::test_support::recorded_as(env, &server.setting, "held");
+        }
     }
 
     let wirings = seed_envelope(
@@ -142,7 +144,7 @@ async fn the_keys_of_the_server_watched_from_and_of_the_one_signed_in_through_ar
 
     let filed = [lists("one"), lists("two")].concat();
     let (handed, state) = told("between-both", (APART, false), filed, Some(&held)).await;
-    assert_eq!(handed, vec![named(&["one", "two"])]);
+    assert_eq!(handed, vec![named(&["one", "two", "before"])]);
     assert_eq!(state, Some(State::Wired));
 
     let filed = [lists("one"), vec![media::unavailable()]].concat();
@@ -154,25 +156,22 @@ async fn the_keys_of_the_server_watched_from_and_of_the_one_signed_in_through_ar
     );
 }
 
-/// The household moved to another server, and the one it left does not say what it holds: the
-/// keys there stay kept out, for when it is chosen again.
+/// The household moved to another server, which stopped the one it left: a key once made there
+/// stays kept out whether that one lists it or not, and it is not waited for, though the
+/// decline service is linked to it by name.
 #[tokio::test]
-async fn a_key_stays_kept_out_until_the_server_it_is_at_lists_it_no_more() {
+async fn a_key_stays_kept_out_for_good_and_a_server_left_is_not_waited_for() {
     let held = holding("between-left-first").await;
     for (name, linked) in [("between-declined", true), ("between-passed-over", false)] {
         let unlisted = [lists("two"), vec![media::unavailable()]].concat();
         let (handed, state) = told(name, (MOVED, linked), unlisted, Some(&held)).await;
         assert_eq!(handed, vec![named(&["two", "before"])], "{name}");
-        assert_eq!(
-            matches!(state, Some(State::Skipped { .. })),
-            linked,
-            "{name}: {state:?}"
-        );
+        assert_eq!(state, Some(State::Wired), "{name}");
 
         let gone = [lists("two"), lists("one")].concat();
         let name = format!("{name}-listed");
         let (handed, state) = told(&name, (MOVED, linked), gone, Some(&held)).await;
-        assert_eq!(handed, vec![named(&["one", "two"])], "{name}");
+        assert_eq!(handed, vec![named(&["one", "two", "before"])], "{name}");
         assert_eq!(state, Some(State::Wired), "{name}");
     }
 }

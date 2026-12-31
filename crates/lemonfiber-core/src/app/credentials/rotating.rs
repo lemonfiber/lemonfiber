@@ -233,6 +233,14 @@ pub(super) fn unproven(held: &Held, detail: &str) -> Rotation {
     )
 }
 
+/// What a replacement that landed says: `landed`, then each of `notes`.
+pub(super) fn landed(landed: &str, notes: &[String]) -> String {
+    std::iter::once(landed)
+        .chain(notes.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(". ")
+}
+
 /// `held` replaced as `landed` says, once every key `filed` before it is revoked. One the
 /// media server did not revoke opens it still, so the replacement is not said to be whole.
 pub(super) async fn finished(

@@ -91,11 +91,11 @@ pub(crate) use baseline::{load_baseline, save_baseline, written_baseline, Loaded
 use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
-pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
+pub(crate) use following::unguarded;
 pub(crate) use following::{
-    aloud, guard_in_force, guarded_anew, left, lost, lost_aloud, moved_aloud, or_aloud,
-    reinstalled, rerouted, reshown, rewatched, Followed,
+    aloud, guard_in_force, guarded_after_a_restore, guarded_anew, left, lost, lost_aloud,
+    moved_aloud, or_aloud, reinstalled, rerouted, reshown, rewatched, Followed,
 };
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
@@ -438,6 +438,7 @@ async fn seed_media_server(
 
     // The request gate's routes, with the same session.
     wirings.extend(Box::pin(gate::seed_gate_routes(ctx, services, fillers, server)).await);
+    wirings.extend(Box::pin(gate::seed_former_keys(ctx, fillers, server)).await);
 
     // A replacement of the media server's internal certificate taken as far as the holders
     // handed its SHA-256 just above let it go.

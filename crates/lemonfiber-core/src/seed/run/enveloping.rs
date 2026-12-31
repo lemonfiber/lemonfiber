@@ -11,7 +11,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::stream::guard;
 
 use super::Ctx;
-use crate::app::keeping_out;
+use crate::app::keeping_out::{self, made, turn::turn};
 use crate::app::targets::{spoken, Spoken};
 use crate::pass::{File, PATH, PORT, SERVICE};
 use crate::ports::filesystem::Readable;
@@ -29,46 +29,59 @@ const UNANSWERED: &str = "the stream guard does not answer over its contract yet
 
 /// Why the guard's envelope is not said to be whole while a media server's key list cannot
 /// be read.
-const UNLISTED: &str = "a media server lemonfiber makes keys at did not list them, so the guard \
+pub(super) const UNLISTED: &str =
+    "a media server lemonfiber makes keys at did not list them, so the guard \
                         refuses each one listed and each one it was told of before, and whether \
                         that is every one is not known; run lemonfiber seed once it answers";
 
 /// What the report calls the pass service's live-stream paths.
 pub(super) const LIVE: &str = "The pass service's live-stream paths";
 
+/// What the report calls the keys the guard is told of no more.
+const LET_GO: &str = "The oldest media server keys at the stream guard";
+
 /// Apply the stream guard the envelope it enforces where it speaks the contract, and write
 /// the pass service the media server's live-stream paths where it runs, each said as a
 /// connection of its own: one passing nothing where the media server is `kept_off` the
-/// household. Where several guard and none is chosen, that none was handed it; and beside the
-/// one in force, each other one that still enforces an envelope.
+/// household. Where several guard and none is chosen, that none was handed it; beside the one
+/// in force, each other one that still enforces an envelope; and each one the operator
+/// declared unmanaged, with the keys it is not told of.
 pub(super) async fn seed_envelope(
     ctx: &Ctx,
     fillers: &Fillers,
     project: Option<&Path>,
     kept_off: &BTreeSet<String>,
 ) -> Vec<Wiring> {
+    let theirs = Box::pin(keeping_out::theirs(ctx, fillers)).await;
+    let theirs = theirs.into_iter().map(|one| {
+        let reason = one.said;
+        settled(&at(&one.name), State::Unmatched { reason })
+    });
     let Some((guarding, _)) = fillers.filling(guard::CAPABILITY) else {
         let undecided = keeping_out::undecided(fillers);
         return undecided
             .map(|detail| settled(ENVELOPE, State::Failed { detail }))
             .into_iter()
+            .chain(theirs)
             .collect();
     };
     let mut wirings = Box::pin(envelope_through(ctx, fillers, guarding, project, kept_off)).await;
     let others = Box::pin(keeping_out::beside(ctx, fillers)).await;
     wirings.extend(others.into_iter().map(|one| {
         let reason = format!(
-            "{}. Remove it, or choose it with lemonfiber wiring fill {} {}",
+            "{}. Remove it, or choose it with {}",
             keeping_out::untold(one),
-            guard::CAPABILITY,
-            one.id
+            keeping_out::choose(one)
         );
-        settled(
-            &format!("{ENVELOPE}, at {}", one.name),
-            State::Unmatched { reason },
-        )
+        settled(&at(&one.name), State::Unmatched { reason })
     }));
+    wirings.extend(theirs);
     wirings
+}
+
+/// What the report calls the envelope of a guard named `name` beside the one in force.
+fn at(name: &str) -> String {
+    format!("{ENVELOPE}, at {name}")
 }
 
 /// Apply `guarding` the envelope it enforces where it speaks the contract, and write the
@@ -106,22 +119,46 @@ async fn envelope_through(
     }
     if let Some(guard) = guard {
         let envelope = enveloped(fillers, served, declared);
-        let state = match guard.guarding().await {
-            Ok(held) => {
-                let fitted = keeping_out::fitted(ctx, fillers, guarding, held.as_ref(), envelope);
-                let (envelope, whole) = Box::pin(fitted).await;
-                match applied(ctx, &guard, held, envelope).await {
-                    State::Wired | State::AlreadyWired if !whole => State::Skipped {
-                        reason: UNLISTED.to_owned(),
-                    },
-                    state => state,
-                }
-            }
-            Err(failure) => crate::seed::unreached(&failure),
-        };
+        let (state, let_go) = handed(ctx, (fillers, guarding), &guard, envelope).await;
         wirings.push(settled(ENVELOPE, state));
+        wirings.extend(let_go.map(|reason| settled(LET_GO, State::Unmatched { reason })));
     }
     wirings
+}
+
+/// How handing `guard`, which `guarding` is, `envelope` came out, in one turn from reading
+/// what it enforces and what the media servers list until it answers; and what is said of
+/// older keys it is told of no more.
+async fn handed(
+    ctx: &Ctx,
+    (fillers, guarding): (&Fillers, &Filler),
+    guard: &dyn Guarding,
+    envelope: Guarded,
+) -> (State, Option<String>) {
+    let turn = match turn(ctx).await {
+        Ok(turn) => turn,
+        Err(reason) => return (State::Skipped { reason }, None),
+    };
+    let held = match guard.guarding().await {
+        Ok(held) => held,
+        Err(failure) => return (crate::seed::unreached(&failure), None),
+    };
+    let fitting = keeping_out::fitted(ctx, (fillers, guarding), held.as_ref(), envelope, &turn);
+    let fitted = Box::pin(fitting).await;
+    let state = match applied(ctx, guard, held, fitted.envelope).await {
+        State::Wired | State::AlreadyWired if !fitted.whole => State::Skipped {
+            reason: UNLISTED.to_owned(),
+        },
+        state @ (State::Wired | State::AlreadyWired) => match fitted.forgotten {
+            Some(detail) => State::Failed { detail },
+            None => {
+                made::handed(ctx);
+                state
+            }
+        },
+        state => state,
+    };
+    (state, fitted.let_go)
 }
 
 /// `declared` passing nothing: no byte path, no live stream and no question, and every path
@@ -145,13 +182,15 @@ pub(super) const POLL: Duration = Duration::from_millis(500);
 /// How applying the stream guard among `installed`'s services the envelope it enforces came
 /// out, the plugin taken as installed beside every other the register holds, asked again
 /// while the guard does not answer over its contract until `until`; nothing where none of
-/// its services fills `stream.guard` or the stack cannot be read.
-pub(crate) async fn guarding_installed(
+/// its services fills `stream.guard`, no media server stands behind it or the stack cannot be
+/// read.
+pub(super) async fn guarding_installed(
     ctx: &Ctx,
     installed: &crate::plugin::Installed,
     until: SystemTime,
 ) -> Option<State> {
     let (fillers, every) = super::every_beside(ctx, installed)?;
+    fillers.filling(serve::CAPABILITY)?;
     let (baseline, _) = super::load_baseline(ctx).starting();
     let kept_off = super::owning::kept_off(&fillers, &every, &baseline);
     let guarding = fillers.services().find(|one| {

@@ -323,6 +323,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::halted,
     },
     Entry {
+        accessor: "made_keys",
+        what: "the keys lemonfiber made at a media server for its own services",
+        why: "The SHA-256 of each, never the key, with the server and the service it was made \
+              for, so the stream guard goes on refusing one that a restored backup makes valid \
+              again.",
+        secret: false,
+        at: Paths::made_keys,
+    },
+    Entry {
         accessor: "unconnected",
         what: "how many connections between the services the last wiring left to be made",
         why: "A start says how many are left and which command makes them, until a wiring \

@@ -601,3 +601,77 @@ async fn a_new_key_that_is_not_revoked_again_is_said_to_open_the_media_server() 
         "{rotation:?}"
     );
 }
+
+/// Nothing is made or replaced while another run changes the media server's keys, and the key
+/// a replacement took away is remembered with the new one.
+#[tokio::test(start_paused = true)]
+async fn a_rotation_waits_its_turn_and_remembers_the_key_it_replaced() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, decline) = scene(
+        "decline-rotate-turn",
+        true,
+        decline(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let turn = crate::app::keeping_out::turn::turn(&ctx).await;
+    assert!(turn.is_ok());
+
+    let refused = rotated(&ctx, &listed, &at).await;
+    assert!(
+        unproven(&refused.settled).is_some_and(|said| said.contains("another run")),
+        "{refused:?}"
+    );
+    assert!(!minted(&http));
+    assert_eq!(decline.key().as_deref(), Some("old"));
+
+    drop(turn);
+    let landed = rotated(&ctx, &listed, &at).await;
+    assert!(
+        matches!(landed.settled, Settled::Replaced { .. }),
+        "{landed:?}"
+    );
+    let mut both = vec![
+        crate::ports::digest::sha256("old"),
+        crate::ports::digest::sha256("fresh"),
+    ];
+    both.sort_unstable();
+    assert_eq!(crate::app::keeping_out::made::kept(&ctx).hashes(), both);
+}
+
+/// A guard the operator declared unmanaged stops no rotation, which says it was not told and
+/// which key it lets through.
+#[tokio::test]
+async fn a_rotation_past_an_unmanaged_guard_lands_and_names_the_key_to_refuse() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, _held) = scene(
+        "decline-rotate-unmanaged",
+        true,
+        decline(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let installed: Vec<_> = crate::test_support::media::moved()
+        .into_iter()
+        .chain([
+            a_contracted_decline(),
+            crate::test_support::a_stream_guard(1),
+        ])
+        .collect();
+    let fillers =
+        crate::test_support::stack_fillers(stack(true), &installed, Some(&at), &trusted())
+            .leaving([crate::test_support::STREAM_GUARD.to_owned()].into());
+
+    let rotation = rotate(&ctx, &listed, &fillers).await;
+
+    let said = format!("{rotation:?}");
+    assert!(
+        matches!(rotation.settled, Settled::Replaced { .. }),
+        "{said}"
+    );
+    assert!(said.contains("unmanaged"), "{said}");
+    assert!(
+        said.contains(&crate::ports::digest::sha256("fresh")),
+        "{said}"
+    );
+}

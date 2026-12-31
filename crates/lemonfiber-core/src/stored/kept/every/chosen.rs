@@ -232,8 +232,9 @@ pub(super) const CHOSEN: &[Entry] = &[
         accessor: "run_locks",
         what: "which services run on a schedule are kept from running",
         why: "Held while such a service runs, so it never runs twice at once, and while its files \
-              are copied or replaced, so no run writes them meanwhile. Each says which operation \
-              holds it. A backup leaves them out.",
+              are copied or replaced, so no run writes them meanwhile, each saying which \
+              operation holds it; and one that lets a single run at a time change the media \
+              server's keys. A backup leaves them out.",
         secret: false,
         at: Paths::run_locks,
     },

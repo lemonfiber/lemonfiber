@@ -19,8 +19,9 @@ use std::sync::Arc;
 use lemonfiber_manifest::Service;
 
 use super::declining::{NO_ADMINISTRATOR, UNTAKEN};
-use super::rotating::{finished, said, unproven, would_rotate};
+use super::rotating::{finished, landed, said, unproven, would_rotate};
 use crate::app::gating;
+use crate::app::keeping_out::{kept_out, remembered, turn::turn, New};
 use crate::app::targets::MediaServer;
 use crate::app::Ctx;
 use crate::app_keys::{withdrawn, GATE_APP};
@@ -136,7 +137,14 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         return unproven(held, UNASKED);
     };
     let admitted = gate.admitted().await.unwrap_or_default();
+    let turn = match turn(ctx).await {
+        Ok(turn) => turn,
+        Err(why) => return unproven(held, &why),
+    };
     let filed = client.filed_as(GATE_APP).await.unwrap_or_default();
+    if let Err(why) = remembered(ctx, &server, GATE_APP, &filed) {
+        return unproven(held, &why);
+    }
     let Some(old) = crate::seed::run::gate::held(&admitted, &filed) else {
         return unproven(held, UNREPLACEABLE);
     };
@@ -148,10 +156,18 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         Ok(minted) => minted,
         Err(failure) => return unproven(held, &said(&failure)),
     };
-    if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, &minted).await {
-        let said = withdrawn(client.as_ref(), &minted, &why).await;
-        return unproven(held, &said);
-    }
+    let new = New {
+        app: GATE_APP,
+        server: &server,
+        key: &minted,
+    };
+    let notes = match Box::pin(kept_out(ctx, fillers, &new, &turn)).await {
+        Ok(notes) => notes,
+        Err(why) => {
+            let said = withdrawn(client.as_ref(), &minted, &why).await;
+            return unproven(held, &said);
+        }
+    };
     let after = presenting(&before, &minted);
     let handed = minted.split_whitespace().count() == 1 && gate.admit(&after).await.is_ok();
     if !handed {
@@ -166,7 +182,8 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         let why = put_back(&gate, client.as_ref(), &before, &old, (&minted, UNTAKEN)).await;
         return unproven(held, &why);
     }
-    finished(client.as_ref(), &filed, (held, LANDED), CONSUMER).await
+    let landed = landed(LANDED, &notes);
+    finished(client.as_ref(), &filed, (held, &landed), CONSUMER).await
 }
 
 /// The gate, where it can be asked over its contract and may be handed a key `server`

@@ -122,4 +122,18 @@ codes! {
             audiobooks or podcasts runs beside the one chosen and needs no choice.",
         household: fault,
     }
+    /// Raised where a choice changes what a stream guard enforces while several could be it
+    /// and none is chosen.
+    UNGUARDED = "WIRE-11" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The media server chosen, for watching or for signing in, is part of what the \
+            guard in front of it enforces. Several services could be that guard and none is \
+            chosen, so none would be told of the change. Nothing was changed; the message names \
+            each.",
+        remedy: "Choose the guard with the command the message gives, then make this choice \
+            again.",
+        household: fault,
+    }
 }

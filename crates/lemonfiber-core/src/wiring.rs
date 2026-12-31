@@ -25,7 +25,7 @@ use serde::Serialize;
 use crate::error::codes::plugin::UNRECORDED;
 use crate::error::codes::wire::{
     ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, MEDIA_UNSERVED, NOTHING_ASKS,
-    NO_SUCH_FILLER, UNREASONABLE, VPN_DECLINED,
+    NO_SUCH_FILLER, UNGUARDED, UNREASONABLE, VPN_DECLINED,
 };
 use crate::error::Code;
 use crate::instant::Instant;
@@ -74,7 +74,7 @@ pub const UNREAD: [&[Code]; 2] = [&crate::stack::FAILURES, &[UNRECORDED]];
 /// an answer to a moved reading is.
 ///
 /// Listed so a client can name each one and read its status before it meets it.
-pub const REFUSED: [Code; 9] = [
+pub const REFUSED: [Code; 10] = [
     NO_SUCH_FILLER,
     CANNOT_FILL,
     ALREADY_FILLS,
@@ -84,6 +84,7 @@ pub const REFUSED: [Code; 9] = [
     VPN_DECLINED,
     MEDIA_SHARED,
     MEDIA_UNSERVED,
+    UNGUARDED,
 ];
 
 /// The setting holding which service the operator chose to fill a capability.

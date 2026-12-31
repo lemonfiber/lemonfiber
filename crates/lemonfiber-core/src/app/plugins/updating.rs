@@ -174,8 +174,11 @@ pub(crate) async fn update(
         // Recorded last, and only here: until this lands every reader of the record
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
-        Came::Held => match recorded(ctx, &held, &was, &coming, &mut account).await {
-            Ok(done) => return claimed(ctx, &coming, account, done, offer).await,
+        Came::Held(unguarded) => match recorded(ctx, &held, &was, &coming, &mut account).await {
+            Ok((after, mut followed)) => {
+                followed.unsettled.extend(unguarded);
+                return claimed(ctx, &coming, account, (after, followed), offer).await;
+            }
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
@@ -337,8 +340,9 @@ struct Coming<'a> {
 
 /// How putting the new version on ended.
 enum Came {
-    /// Its proofs held and the stack's checks broke nothing.
-    Held,
+    /// Its proofs held and the stack's checks broke nothing, with why a stream guard among its
+    /// services was not handed what it enforces, where it was not.
+    Held(Option<crate::model::Unsettled>),
     /// A proof or a check did not hold. Why is in the install's own account.
     NotHeld,
     /// Something stopped it before its proofs could be asked, and this is what.
@@ -386,7 +390,8 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
         return Came::Stopped(why);
     }
-    install.secured = proving::asked(
+    let unguarded;
+    (install.secured, unguarded) = proving::asked(
         ctx,
         coming.manifest,
         (coming.would, coming.waiting),
@@ -422,7 +427,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     {
         Ok(ran) => {
             install.recipes_ran = ran;
-            Came::Held
+            Came::Held(unguarded)
         }
         Err(unfollowed) => Came::Unfollowed(unfollowed),
     }

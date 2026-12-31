@@ -9,6 +9,7 @@ use lemonfiber_contract::capabilities::stream::guard;
 
 use super::{enveloping, fronting, gate, showing, watching, Ctx};
 use crate::app::engine::Containers;
+use crate::app::keeping_out::made;
 use crate::app::plugins::conformance;
 use crate::error::{Problem, Remedy};
 use crate::model::Unsettled;
@@ -111,7 +112,41 @@ pub(crate) async fn guarded_anew(ctx: &Ctx, before: Option<&str>) -> Option<Unse
         return None;
     }
     let until = ctx.seams.clock.now() + ctx.patience;
-    let state = Box::pin(enveloping::guarding_in_force(ctx, until)).await?;
+    unhanded(Box::pin(enveloping::guarding_in_force(ctx, until)).await?)
+}
+
+/// Hand the stream guard in force what it enforces, where a restore put something back since
+/// it last was: why it did not come through, where it did not. A guard that does not run lets
+/// nobody in and is handed it by the start that starts it.
+pub(crate) async fn guarded_after_a_restore(ctx: &Ctx) -> Option<Unsettled> {
+    if ctx.dry_run || !made::kept(ctx).owed {
+        return None;
+    }
+    if let Some(guard) = guard_in_force(ctx) {
+        if !Containers::read(ctx).await.living().contains(&guard) {
+            return None;
+        }
+    }
+    let until = ctx.seams.clock.now() + ctx.patience;
+    let Some(state) = Box::pin(enveloping::guarding_in_force(ctx, until)).await else {
+        made::handed(ctx);
+        return None;
+    };
+    unhanded(state)
+}
+
+/// Hand the stream guard among `installed`'s services what it enforces, asked again until
+/// `until`: why it did not come through, where it did not.
+pub(crate) async fn unguarded(
+    ctx: &Ctx,
+    installed: &crate::plugin::Installed,
+    until: std::time::SystemTime,
+) -> Option<Unsettled> {
+    unhanded(Box::pin(enveloping::guarding_installed(ctx, installed, until)).await?)
+}
+
+/// Why the guard was not handed what it enforces, which came to `state`; nothing where it was.
+fn unhanded(state: State) -> Option<Unsettled> {
     let (why, remedy) = outstanding(state)?;
     Some(Unsettled {
         step: enveloping::ENVELOPE.to_owned(),

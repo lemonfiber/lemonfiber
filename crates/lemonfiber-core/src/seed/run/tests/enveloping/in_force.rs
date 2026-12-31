@@ -8,6 +8,9 @@ use crate::model::SubstitutionReport;
 /// Another plugin's guard.
 const ANOTHER: &str = "another-guard";
 
+/// The key [`ANOTHER`] is asked with, which tells it from [`GUARD`].
+const KEY_OF_ANOTHER: &str = "another-key";
+
 /// A household with a media server and two guards installed, the guards answering what they
 /// enforce as `held` in turn, with the other one chosen.
 fn house(name: &str, held: &[Answer]) -> (Ctx, Arc<Fake>) {
@@ -18,10 +21,7 @@ fn house(name: &str, held: &[Answer]) -> (Ctx, Arc<Fake>) {
                 &lemonfiber_fixtures::declaring::enforceable(),
             )],
         ),
-        (
-            media::serve("filed_as"),
-            vec![media::answered(&Vec::<String>::new())],
-        ),
+        (media::serve("filed_as"), vec![media::answered(&["one"])]),
         (guarding(), held.to_vec()),
         (guard(), vec![Answer::reply(204, "")]),
     ]);
@@ -48,7 +48,7 @@ fn house(name: &str, held: &[Answer]) -> (Ctx, Arc<Fake>) {
     for (service, key) in [
         (media::ADAPTER, media::KEY),
         (GUARD, crate::test_support::CONTRACTED_KEY),
-        (ANOTHER, crate::test_support::CONTRACTED_KEY),
+        (ANOTHER, KEY_OF_ANOTHER),
     ] {
         let at = crate::plugin::key_file(&directory, service);
         let _ = std::fs::create_dir_all(at.parent().unwrap_or(&at));
@@ -71,6 +71,32 @@ fn house(name: &str, held: &[Answer]) -> (Ctx, Arc<Fake>) {
     let chosen = format!("stream.guard={ANOTHER}");
     assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &chosen).is_ok());
     (ctx, http)
+}
+
+/// Whom each envelope was handed to, as the key it was handed with, and the keys it names.
+fn handed(http: &Fake) -> Vec<(&'static str, Vec<String>)> {
+    http.requests()
+        .iter()
+        .filter(|request| request.url.ends_with(guard()))
+        .zip(envelopes(http))
+        .map(|(request, sent)| {
+            let with = |key: &str| request.headers.iter().any(|(_, value)| value.contains(key));
+            let whom = if with(KEY_OF_ANOTHER) {
+                ANOTHER
+            } else if with(crate::test_support::CONTRACTED_KEY) {
+                GUARD
+            } else {
+                "nobody"
+            };
+            let sent = serde_json::from_value::<crate::ports::service::Guarded>(sent);
+            (whom, sent.map(|sent| sent.kept_out).unwrap_or_default())
+        })
+        .collect()
+}
+
+/// The one key the media server of [`house`] lists, as an envelope names it.
+fn listed() -> Vec<String> {
+    vec![crate::ports::digest::sha256("one")]
 }
 
 /// [`GUARD`] chosen, over the offer its reading made.
@@ -110,7 +136,11 @@ async fn undone(ctx: &Ctx) -> crate::app::putting_back::Reversal {
 
 #[tokio::test]
 async fn a_guard_chosen_or_brought_back_by_an_undo_is_handed_what_it_enforces() {
-    let (ctx, http) = house("in-force-handed", &[Answer::reply(200, "null")]);
+    let enforcing = crate::ports::service::Guarded {
+        kept_out: listed(),
+        ..lemonfiber_fixtures::upstream::stream::guarded()
+    };
+    let (ctx, http) = house("in-force-handed", &[media::answered(&enforcing)]);
 
     let made = choosing(&ctx).await;
     assert!(made.applied);
@@ -118,14 +148,15 @@ async fn a_guard_chosen_or_brought_back_by_an_undo_is_handed_what_it_enforces() 
         made.unsettled.iter().all(|one| one.step != ENVELOPE),
         "{made:?}"
     );
-    assert_eq!(envelopes(&http).len(), 1);
+    assert_eq!(handed(&http), vec![(GUARD, listed())]);
 
     let back = undone(&ctx).await;
     assert!(
         back.left.iter().all(|one| one.target != ENVELOPE),
         "{back:?}"
     );
-    assert_eq!(envelopes(&http).len(), 2);
+    let minor_0 = (ANOTHER, Vec::new());
+    assert_eq!(handed(&http), vec![(GUARD, listed()), minor_0]);
 }
 
 #[tokio::test]
@@ -186,6 +217,208 @@ async fn another_guard_that_still_enforces_is_named_by_a_seed() {
                 if reason.contains("told of no change")
                     && reason.contains(&format!("wiring fill stream.guard {GUARD}")))),
             "{named:?}"
+        );
+    }
+}
+
+/// Neither guard chosen any more.
+fn unchosen(ctx: &Ctx) {
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, "").is_ok());
+}
+
+/// Removing one of two guards with none chosen puts the other in force, which is handed what
+/// it enforces by the removal.
+#[tokio::test]
+async fn a_guard_a_removal_puts_in_force_is_handed_what_it_enforces() {
+    let enforcing = crate::ports::service::Guarded {
+        kept_out: listed(),
+        ..lemonfiber_fixtures::upstream::stream::guarded()
+    };
+    let (ctx, http) = house("in-force-removed", &[media::answered(&enforcing)]);
+    unchosen(&ctx);
+    assert_eq!(crate::seed::run::guard_in_force(&ctx), None);
+
+    let mut consent = crate::app::plugins::Consent::default();
+    let mut removed = None;
+    for _ in 0..2 {
+        let asked = crate::app::plugins::Asked::Remove {
+            plugin: "another".to_owned(),
+            consent: consent.clone(),
+        };
+        let came = crate::app::plugins::plugins(&ctx, &asked).await;
+        let Ok(came) = came else {
+            unreachable!("the removal is read and made: {came:?}");
+        };
+        consent.agreement.clone_from(&came.agreement);
+        removed = Some(came);
+    }
+
+    assert!(
+        removed
+            .as_ref()
+            .is_some_and(|came| came.removal.as_ref().is_some_and(|one| one.removed)
+                && came.unsettled.iter().all(|one| one.step != ENVELOPE)),
+        "{removed:?}"
+    );
+    assert_eq!(handed(&http), vec![(GUARD, listed())]);
+}
+
+/// What a guard enforces changes with the media server watched from or signed in through, so
+/// that choice is refused while two guard and none is chosen, naming both and how to choose.
+#[tokio::test]
+async fn a_media_server_is_not_chosen_while_no_guard_is() {
+    let (ctx, http) = house("in-force-undecided", &[Answer::reply(200, "null")]);
+    unchosen(&ctx);
+    let mut register = crate::app::plugins::read(&ctx).unwrap_or_default();
+    assert!(register
+        .record(crate::test_support::a_contracted_media_server(None))
+        .is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+
+    for capability in ["media.serve", "identity.source"] {
+        let filling = Filling {
+            capability: capability.to_owned(),
+            service: crate::test_support::MEDIA_ADAPTER.to_owned(),
+            reason: None,
+            agreement: None,
+        };
+        let read = crate::wiring::run::wiring(&ctx, &Linking::Fill(filling)).await;
+        let refused = read.err().map(|why| (why.code, format!("{why:?}")));
+        assert!(
+            refused.as_ref().is_some_and(|(code, said)| *code
+                == crate::error::codes::wire::UNGUARDED
+                && said.contains(GUARD)
+                && said.contains(ANOTHER)
+                && said.contains("lemonfiber wiring fill stream.guard ")),
+            "{capability}: {refused:?}"
+        );
+    }
+    assert!(envelopes(&http).is_empty());
+}
+
+/// Take in that a restore put something back in the configuration of `ctx`.
+fn restored(ctx: &Ctx) {
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let config = env.parent().map(std::path::Path::to_path_buf);
+    let before = crate::app::keeping_out::made::Record::default();
+    assert!(
+        crate::app::keeping_out::made::after_a_restore(&config.unwrap_or_default(), before).is_ok()
+    );
+}
+
+/// The first start after a restore hands the guard what it enforces, the old keys among it,
+/// and none after that does.
+#[tokio::test]
+async fn the_first_start_after_a_restore_hands_the_guard_every_key_remembered() {
+    let mut both = vec![listed(), vec![crate::ports::digest::sha256("revoked")]].concat();
+    both.sort_unstable();
+    let enforcing = crate::ports::service::Guarded {
+        kept_out: both.clone(),
+        ..lemonfiber_fixtures::upstream::stream::guarded()
+    };
+    let answers = [
+        Answer::reply(200, "null"),
+        media::answered(&enforcing),
+        media::answered(&enforcing),
+    ];
+    let (ctx, http) = house("in-force-restored", &answers);
+    assert!(crate::config::store::set(
+        &ctx.settings.env_file.clone().unwrap_or_default(),
+        crate::wiring::FILLS_KEY,
+        &format!("stream.guard={GUARD}")
+    )
+    .is_ok());
+    assert_eq!(crate::seed::run::guarded_after_a_restore(&ctx).await, None);
+    assert!(envelopes(&http).is_empty(), "no restore, nothing owed");
+    let revoked = crate::ports::digest::sha256("revoked");
+    assert!(crate::app::keeping_out::made::changed(&ctx, |record| record
+        .kept_already(std::slice::from_ref(&revoked)))
+    .is_ok());
+    restored(&ctx);
+
+    for _ in 0..2 {
+        let manifest = ctx.stack.checked_manifest(ctx.today());
+        let Ok(manifest) = manifest else {
+            unreachable!("the stack reads: {manifest:?}");
+        };
+        let report = crate::app::engine::lifecycle(
+            &ctx.clone().rehearsing(),
+            &[],
+            &crate::stack::compose::Action::Up,
+        )
+        .await;
+        let Ok(mut report) = report else {
+            unreachable!("a start is rehearsed: {report:?}");
+        };
+        let before = crate::app::engine::Containers::default();
+        let action = crate::stack::compose::Action::Up;
+        let settled =
+            crate::app::engine::settled_into(&ctx, &manifest, &mut report, (&action, &[], &before))
+                .await;
+        assert!(settled.is_ok(), "{settled:?}");
+        assert!(
+            report.unsettled.iter().all(|one| one.step != ENVELOPE),
+            "{report:?}"
+        );
+    }
+
+    assert_eq!(handed(&http), vec![(GUARD, both)]);
+}
+
+/// A guard that does not answer after a restore is said, and is owed it still at the start
+/// after that; one that does not run lets nobody in and is left for the start that starts it.
+#[tokio::test]
+async fn a_guard_not_answering_after_a_restore_is_said_and_owed_still() {
+    let (mut ctx, http) = house("in-force-restored-silent", &[media::unavailable()]);
+    restored(&ctx);
+
+    let left = crate::seed::run::guarded_after_a_restore(&ctx).await;
+    assert!(
+        left.as_ref()
+            .is_some_and(|one| one.step == ENVELOPE
+                && one.remedy.detail.as_deref() == Some("lemonfiber seed")),
+        "{left:?}"
+    );
+    assert!(crate::app::keeping_out::made::kept(&ctx).owed);
+
+    ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(&[]));
+    let asked = http.requests().len();
+    assert_eq!(crate::seed::run::guarded_after_a_restore(&ctx).await, None);
+    assert_eq!(http.requests().len(), asked);
+    assert!(crate::app::keeping_out::made::kept(&ctx).owed);
+}
+
+/// With no guard in force there is none to hand anything, and nothing stays owed.
+#[tokio::test]
+async fn a_restore_without_a_guard_leaves_nothing_owed() {
+    let (ctx, _) = house("in-force-restored-none", &[Answer::reply(200, "null")]);
+    unchosen(&ctx);
+    restored(&ctx);
+    assert_eq!(crate::seed::run::guarded_after_a_restore(&ctx).await, None);
+    assert!(!crate::app::keeping_out::made::kept(&ctx).owed);
+}
+
+/// A guard an install starts that was not handed what it enforces is said by the install.
+#[tokio::test]
+async fn a_guard_an_install_leaves_without_what_it_enforces_is_said() {
+    for (name, answer, said) in [
+        ("in-force-installed", Answer::reply(200, "null"), false),
+        ("in-force-installed-silent", media::unavailable(), true),
+    ] {
+        let (ctx, _) = house(name, &[answer]);
+        let guard = crate::test_support::contracted(
+            "guarding",
+            GUARD,
+            lemonfiber_contract::capabilities::stream::guard::CAPABILITY,
+        );
+        let until = ctx.seams.clock.now();
+        let unguarded = crate::seed::run::unguarded(&ctx, &guard, until).await;
+        assert_eq!(
+            unguarded.is_some_and(|one| one.step == ENVELOPE),
+            said,
+            "{name}"
         );
     }
 }

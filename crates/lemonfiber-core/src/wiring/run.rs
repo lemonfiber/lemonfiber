@@ -10,6 +10,7 @@
 
 mod bringing;
 mod unasked;
+mod unguarded;
 mod unserved;
 
 use lemonfiber_contract::capabilities::{identity::source, media::serve};
@@ -104,7 +105,8 @@ const OFFERED: [&str; 6] = [
 /// Returns the [`Problem`] for a reason that cannot be recorded, a stack that cannot be
 /// read, a service this stack does not have, one that cannot do the thing, a capability
 /// nothing asks for, one the named service already fills, an agreement naming a
-/// reading that has since moved, or a settings file that could not be written.
+/// reading that has since moved, one that changes what several guards of the media
+/// server's streams enforce with none of them chosen, or a settings file that could not be written.
 async fn substituting(
     ctx: &Ctx,
     filling: &crate::app::Filling,
@@ -148,6 +150,7 @@ async fn chosen_for(
     )
     .map_err(|refused| Box::new(problem(ctx, &refused, (&manifest, installed.installed()))))?;
     substitution.why = reason.map(str::to_owned);
+    unguarded::refused(ctx, &manifest, &filling.capability)?;
 
     let unvetted = crate::overlay::unvetted(ctx);
     let chosen = held.recorded(&substitution.setting);

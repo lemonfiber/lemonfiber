@@ -114,6 +114,8 @@ pub(crate) const EXPIRING: &str = "expiring.json";
 pub(crate) const OUTBOX: &str = "outbox.json";
 /// Which containers lemonfiber stopped itself.
 pub(crate) const HALTED: &str = "halted.json";
+/// The keys lemonfiber made at a media server for its own services, by their SHA-256.
+pub(crate) const MADE_KEYS: &str = "media-server-keys.json";
 /// How many connections the last wiring of the stack left to be made.
 pub(crate) const UNCONNECTED: &str = "unconnected.json";
 /// The public halves of the keys a phone proves the operator with.
@@ -335,6 +337,12 @@ impl Paths {
     #[must_use]
     pub fn halted(&self) -> PathBuf {
         self.config.join(HALTED)
+    }
+
+    /// The keys lemonfiber made at a media server for its own services, by their SHA-256.
+    #[must_use]
+    pub fn made_keys(&self) -> PathBuf {
+        self.config.join(MADE_KEYS)
     }
 
     /// How many connections the last wiring of the stack left to be made.

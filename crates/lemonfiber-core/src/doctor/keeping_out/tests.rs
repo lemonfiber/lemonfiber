@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::guarded::Kept;
 
-use super::{holder, Beside, Guard, GuardedKeysCheck, BESIDE, TRIED, UNREFUSED};
+use super::{
+    holder, Beside, Contested, Guard, GuardedKeysCheck, Key, BESIDE, SHUT, TRIED, UNREFUSED,
+};
 use crate::app_keys::{DECLINE_APP, GATE_APP};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::Problem;
@@ -29,16 +31,26 @@ fn guard(answering: Kept) -> Guard {
         keeps: true,
         service: Some(Arc::new(answering)),
         keys: vec![
-            (holder(DECLINE_APP), sha256("decline")),
-            (holder(GATE_APP), sha256("gate")),
+            key(DECLINE_APP, "decline", None),
+            key(GATE_APP, "gate", None),
+            key(GATE_APP, "former", Some("jellyfin")),
         ],
         whole: true,
         beside: Vec::new(),
     }
 }
 
+/// The key `key` made for `app`, at `former` where its service uses another server now.
+fn key(app: &str, key: &str, former: Option<&str>) -> Key {
+    Key {
+        holder: holder(app),
+        hash: sha256(key),
+        former: former.map(str::to_owned),
+    }
+}
+
 fn both() -> Vec<String> {
-    vec![sha256("decline"), sha256("gate")]
+    vec![sha256("decline"), sha256("gate"), sha256("former")]
 }
 
 fn tried(key: &str, times: u64) -> Tried {
@@ -52,7 +64,7 @@ fn tried(key: &str, times: u64) -> Tried {
 }
 
 async fn verdicts(guard: Option<Guard>) -> Vec<Verdict> {
-    let check = GuardedKeysCheck::new(Ok(guard));
+    let check = GuardedKeysCheck::new(Ok(guard), Vec::new());
     assert_eq!(check.category(), Category::Services);
     let found = check.run().await;
     assert!(found.iter().all(|one| one.check == "services.guarded-keys"));
@@ -73,13 +85,14 @@ fn said(problem: &Problem) -> String {
     format!("{problem:?}")
 }
 
-/// A guard holding nothing yet lets nobody in, with a key or without.
+/// A guard holding nothing yet lets nobody in, with a key or without, which shuts the
+/// household out.
 #[tokio::test]
-async fn a_guard_that_holds_nothing_yet_refuses_each() {
+async fn a_guard_that_holds_nothing_yet_is_said_to_let_nobody_in() {
     let found = verdicts(Some(guard(Kept::default()))).await;
     assert!(
-        matches!(found.as_slice(), [Verdict::Pass { note: Some(note) }]
-            if note.contains("refuses each")),
+        matches!(found.as_slice(), [Verdict::Warn(one)] if one.code == SHUT
+            && said(one).contains("lets nobody in") && said(one).contains("lemonfiber seed")),
         "{found:?}"
     );
 }
@@ -169,7 +182,7 @@ async fn each_try_names_the_service_the_address_and_the_command_that_replaces_th
 
 #[tokio::test]
 async fn a_key_the_guard_answers_it_does_not_refuse_is_named_by_its_service() {
-    let refused = vec![sha256("decline")];
+    let refused = vec![sha256("decline"), sha256("former")];
     let verdicts = verdicts(Some(guard(refusing(refused, Vec::new())))).await;
     let warned = warned(&verdicts);
     let [one] = warned.as_slice() else {
@@ -204,11 +217,17 @@ async fn a_guard_or_a_key_list_that_cannot_be_read_is_unverified() {
 #[tokio::test]
 async fn several_guards_and_none_chosen_is_unverified_saying_how_to_choose() {
     let why = "door and another each guard, choose one".to_owned();
-    let found = GuardedKeysCheck::new(Err(why.clone())).run().await;
+    let contested = Contested {
+        said: why.clone(),
+        choosing: "lemonfiber wiring fill stream.guard door".to_owned(),
+    };
+    let found = GuardedKeysCheck::new(Err(contested), Vec::new())
+        .run()
+        .await;
     assert!(
         matches!(found.as_slice(), [one] if matches!(&one.verdict,
             Verdict::Unverified { reason, remedy } if *reason == why
-                && remedy.detail.as_deref() == Some("lemonfiber wiring fill"))),
+                && remedy.detail.as_deref() == Some("lemonfiber wiring fill stream.guard door"))),
         "{found:?}"
     );
 }
@@ -219,7 +238,10 @@ async fn several_guards_and_none_chosen_is_unverified_saying_how_to_choose() {
 async fn a_key_is_judged_though_another_servers_list_cannot_be_read() {
     let found = verdicts(Some(Guard {
         whole: false,
-        ..guard(refusing(vec![sha256("decline")], Vec::new()))
+        ..guard(refusing(
+            vec![sha256("decline"), sha256("former")],
+            Vec::new(),
+        ))
     }))
     .await;
     assert!(
@@ -236,6 +258,7 @@ async fn another_guard_that_still_enforces_is_warned_of_with_what_takes_it_away(
             beside: vec![Beside {
                 said: "Another still enforces".to_owned(),
                 plugin: plugin.clone(),
+                choosing: "lemonfiber wiring fill stream.guard another".to_owned(),
             }],
             ..guard(refusing(both(), Vec::new()))
         }))
@@ -244,7 +267,66 @@ async fn another_guard_that_still_enforces_is_warned_of_with_what_takes_it_away(
             matches!(found.as_slice(), [Verdict::Pass { .. }, Verdict::Warn(one)]
                 if one.code == BESIDE
                     && said(one).contains("Another still enforces")
+                    && said(one).contains("lemonfiber wiring fill stream.guard another")
                     && said(one).contains("lemonfiber plugin remove another") == plugin.is_some()),
+            "{found:?}"
+        );
+    }
+}
+
+/// A try with a key its service left at a former server names that server and the seed that
+/// revokes it there, and no command that replaces another key.
+#[tokio::test]
+async fn a_try_with_a_key_at_a_former_server_names_that_server_and_what_revokes_it() {
+    let found = verdicts(Some(guard(refusing(both(), vec![tried("former", 1)])))).await;
+    let warned = warned(&found);
+    let [one] = warned.as_slice() else {
+        unreachable!("one warning: {found:?}");
+    };
+    assert_eq!(one.code, TRIED);
+    for word in ["former key at jellyfin", "lemonfiber seed"] {
+        assert!(said(one).contains(word), "{word}: {one:?}");
+    }
+    assert!(!said(one).contains("--rotate"), "{one:?}");
+}
+
+/// While a media server does not list its keys, a try with one that is not known may be with
+/// one in use, so both are named to replace.
+#[tokio::test]
+async fn a_try_with_a_key_that_could_not_be_read_names_how_to_replace_both() {
+    let found = verdicts(Some(Guard {
+        whole: false,
+        ..guard(refusing(both(), vec![tried("older", 1), tried("gate", 1)]))
+    }))
+    .await;
+    let warned = warned(&found);
+    let [unknown, gate] = warned.as_slice() else {
+        unreachable!("two warnings: {found:?}");
+    };
+    assert!(said(unknown).contains("could not be read"), "{unknown:?}");
+    assert!(!said(unknown).contains("no longer"), "{unknown:?}");
+    for app in [DECLINE_APP, GATE_APP] {
+        let rotate = crate::plugin::rotate_command(holder(app).credential);
+        assert!(said(unknown).contains(&rotate), "{rotate}: {unknown:?}");
+    }
+    assert!(said(gate).contains("the request gate's media server key"));
+}
+
+/// What is said of a guard the operator declared unmanaged stands beside the one in force and
+/// alone, with no command that would not tell it.
+#[tokio::test]
+async fn an_unmanaged_guard_is_said_with_what_its_operator_can_do() {
+    let theirs = || vec!["you declared theirs unmanaged".to_owned()];
+    for guard in [None, Some(guard(refusing(both(), Vec::new())))] {
+        let beside = usize::from(guard.is_some());
+        let found = GuardedKeysCheck::new(Ok(guard), theirs()).run().await;
+        assert_eq!(found.len(), beside + 1, "{found:?}");
+        assert!(
+            matches!(found.last().map(|one| &one.verdict),
+                Some(Verdict::Unverified { reason, remedy })
+                    if reason.contains("theirs unmanaged")
+                        && remedy.action.contains("SHA-256")
+                        && remedy.detail.is_none()),
             "{found:?}"
         );
     }

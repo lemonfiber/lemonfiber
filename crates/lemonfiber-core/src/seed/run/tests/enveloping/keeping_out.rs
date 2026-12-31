@@ -2,6 +2,45 @@
 //! and to none that does not.
 
 use super::*;
+use crate::app::keeping_out::{filed, kept_out, turn::turn, New};
+use crate::app::targets::MediaServer;
+use crate::app_keys::DECLINE_APP;
+
+/// The moved media server, as a key is made at it.
+fn server(project: &std::path::Path) -> MediaServer {
+    let fillers = at_minor(project, 1);
+    let at = fillers
+        .service(media::ADAPTER)
+        .and_then(|one| MediaServer::at(&fillers, one));
+    let Some(server) = at else {
+        unreachable!("the moved media server is one keys are made at");
+    };
+    server
+}
+
+/// The administrator of the moved media server recorded, as a server lemonfiber set up has it.
+fn administered(ctx: &Ctx, project: &std::path::Path) {
+    if let Some(env) = ctx.settings.env_file.as_deref() {
+        crate::test_support::recorded_as(env, &server(project).setting, "held");
+    }
+}
+
+/// What handing out `key`, just made for the decline service, came to with the guards of
+/// `fillers`.
+async fn made(
+    ctx: &Ctx,
+    project: &std::path::Path,
+    fillers: &crate::wiring::Fillers,
+    key: &str,
+) -> Result<Vec<String>, String> {
+    let new = New {
+        app: DECLINE_APP,
+        server: &server(project),
+        key,
+    };
+    let turn = turn(ctx).await?;
+    Box::pin(kept_out(ctx, fillers, &new, &turn)).await
+}
 
 /// Where the media server is asked for every key filed under a name.
 fn filed_as() -> &'static str {
@@ -52,6 +91,7 @@ async fn handed(
     minor: u32,
 ) -> (Vec<crate::ports::service::Guarded>, Option<State>) {
     let (ctx, project) = machine(name, Arc::clone(http), false);
+    administered(&ctx, &project);
     let wirings = seed_envelope(
         &ctx,
         &at_minor(&project, minor),
@@ -178,13 +218,13 @@ async fn a_new_key_is_named_to_the_guard_of_the_fillers_given_and_to_one_at_mino
 
     let unguarded = crate::test_support::stack_fillers(Vec::new(), &[], Some(&project), &[]);
     for fillers in [unguarded, at_minor(&project, 0)] {
-        let told = crate::app::keeping_out::kept_out(&ctx, &fillers, "two").await;
-        assert_eq!(told, Ok(()));
+        let told = made(&ctx, &project, &fillers, "two").await;
+        assert_eq!(told, Ok(Vec::new()));
     }
     assert!(http.requests().is_empty());
 
-    let told = crate::app::keeping_out::kept_out(&ctx, &at_minor(&project, 1), "two").await;
-    assert_eq!(told, Ok(()));
+    let told = made(&ctx, &project, &at_minor(&project, 1), "two").await;
+    assert_eq!(told, Ok(Vec::new()));
     let mut keys = vec![
         crate::ports::digest::sha256("one"),
         crate::ports::digest::sha256("two"),
@@ -197,7 +237,7 @@ async fn a_new_key_is_named_to_the_guard_of_the_fillers_given_and_to_one_at_mino
     assert_eq!(named, vec![serde_json::json!(keys)]);
 
     let _ = std::fs::remove_file(crate::plugin::key_file(&project, GUARD));
-    let untold = crate::app::keeping_out::kept_out(&ctx, &at_minor(&project, 1), "three").await;
+    let untold = made(&ctx, &project, &at_minor(&project, 1), "three").await;
     assert!(
         untold.is_err_and(|why| why.contains("does not answer")),
         "a guard not answering stops the change"
@@ -224,23 +264,18 @@ fn two(project: &std::path::Path, minor: u32) -> crate::wiring::Fillers {
 async fn with_two_guards_and_none_chosen_no_key_is_handed_out_and_neither_is_asked() {
     let http = listing(Some("one"), &[Answer::reply(200, "null")]);
     let (ctx, project) = machine("key-two-guards", Arc::clone(&http), false);
-    let why = crate::app::keeping_out::kept_out(&ctx, &two(&project, 1), "two")
+    let why = made(&ctx, &project, &two(&project, 1), "two")
         .await
         .err()
         .unwrap_or_default();
     for said in [
         "could not be told to refuse the new key",
         "stream-guard and another-guard",
-        "choose one with lemonfiber wiring fill",
+        "lemonfiber wiring fill stream.guard stream-guard",
     ] {
         assert!(why.contains(said), "{said}: {why}");
     }
     assert!(http.requests().is_empty());
-
-    let theirs = two(&project, 1).leaving(std::collections::BTreeSet::from([
-        "another-guard".to_owned()
-    ]));
-    assert_eq!(crate::app::keeping_out::undecided(&theirs), None);
 }
 
 #[tokio::test]
@@ -268,7 +303,7 @@ async fn a_guard_not_read_back_after_taking_a_new_key_stops_the_key() {
     let http = listing(Some("one"), &[media::answered(&held), media::unavailable()]);
     let (ctx, project) = machine("key-unread", Arc::clone(&http), false);
 
-    let untold = crate::app::keeping_out::kept_out(&ctx, &at_minor(&project, 1), "two").await;
+    let untold = made(&ctx, &project, &at_minor(&project, 1), "two").await;
 
     assert!(
         untold
@@ -287,16 +322,17 @@ async fn a_guard_not_read_back_after_taking_a_new_key_stops_the_key() {
 async fn a_media_server_that_cannot_be_asked_leaves_its_keys_unknown() {
     let http = listing(Some("one"), &[Answer::reply(200, "null")]);
     let (ctx, project) = machine("keys-unasked", Arc::clone(&http), false);
+    administered(&ctx, &project);
     let fillers = at_minor(&project, 1);
-    let read = Box::pin(crate::app::keeping_out::filed(&ctx, &fillers)).await;
-    assert!(read.whole && read.everywhere && !read.keys.is_empty());
+    let read = Box::pin(filed(&ctx, &fillers)).await;
+    assert!(read.whole && !read.listings.is_empty());
 
     let _ = std::fs::remove_file(crate::plugin::key_file(&project, media::ADAPTER));
     let before = http.requests().len();
-    let unread = Box::pin(crate::app::keeping_out::filed(&ctx, &fillers)).await;
+    let unread = Box::pin(filed(&ctx, &fillers)).await;
 
-    assert!(unread.keys.is_empty());
-    assert!(!unread.whole && !unread.everywhere);
+    assert!(unread.listings.is_empty());
+    assert!(!unread.whole);
     assert_eq!(http.requests().len(), before);
 }
 
@@ -379,8 +415,8 @@ async fn a_guard_the_stack_chose_is_handed_every_change_with_another_beside_it()
             Some("one"),
             &[media::answered(&held), media::answered(&beside_two(&held))],
         );
-        let (ctx, _) = machine(&format!("{name}-key"), Arc::clone(&keys), false);
-        let told = crate::app::keeping_out::kept_out(&ctx, &fillers, "two").await;
+        let (ctx, project) = machine(&format!("{name}-key"), Arc::clone(&keys), false);
+        let told = made(&ctx, &project, &fillers, "two").await;
         assert!(told.is_ok(), "{name}: {told:?}");
         assert_eq!(envelopes(&keys).len(), 1, "{name}");
         asked.push((
@@ -395,3 +431,4 @@ async fn a_guard_the_stack_chose_is_handed_every_change_with_another_beside_it()
 }
 
 mod between;
+mod lasting;

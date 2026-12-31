@@ -97,7 +97,9 @@ async fn answered(
         super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
     }
     let mut report = Box::pin(moving(ctx, forms, &installed.services)).await?;
+    let unguarded = std::mem::take(&mut report.unsettled);
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    report.unsettled.extend(unguarded);
     if !ctx.dry_run {
         let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
         report.watched = crate::seed::run::joined(earlier, report.watched.take());

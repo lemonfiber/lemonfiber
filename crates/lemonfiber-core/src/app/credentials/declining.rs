@@ -17,8 +17,9 @@ use std::sync::Arc;
 use lemonfiber_manifest::Service;
 use lemonfiber_sidecar::TokenHash;
 
-use super::rotating::{finished, said, unproven, would_rotate};
+use super::rotating::{finished, landed, said, unproven, would_rotate};
 use crate::app::invite::declining;
+use crate::app::keeping_out::{kept_out, remembered, turn::turn, New};
 use crate::app::Ctx;
 use crate::app_keys::{withdrawn, DECLINE_APP};
 use crate::credential::{Held, Origin, Rotation, State};
@@ -132,7 +133,14 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         return unproven(held, UNASKED);
     };
     let holding = decline.held().await.ok().flatten();
+    let turn = match turn(ctx).await {
+        Ok(turn) => turn,
+        Err(why) => return unproven(held, &why),
+    };
     let filed = client.filed_as(DECLINE_APP).await.unwrap_or_default();
+    if let Err(why) = remembered(ctx, &server, DECLINE_APP, &filed) {
+        return unproven(held, &why);
+    }
     let Some((old, KeyHeld { pins, .. })) = holding.and_then(|holding| {
         crate::seed::run::decline::named_by(&filed, &holding.key).map(|old| (old, holding))
     }) else {
@@ -147,10 +155,18 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         let said = withdrawn(client.as_ref(), &minted, UNWRITTEN).await;
         return unproven(held, &said);
     }
-    if let Err(why) = crate::app::keeping_out::kept_out(ctx, fillers, key).await {
-        let said = withdrawn(client.as_ref(), &minted, &why).await;
-        return unproven(held, &said);
-    }
+    let new = New {
+        app: DECLINE_APP,
+        server: &server,
+        key,
+    };
+    let notes = match Box::pin(kept_out(ctx, fillers, &new, &turn)).await {
+        Ok(notes) => notes,
+        Err(why) => {
+            let said = withdrawn(client.as_ref(), &minted, &why).await;
+            return unproven(held, &said);
+        }
+    };
     let fingerprint = TokenHash::of(key);
     if decline.hold(&minted, &pins, None).await.is_err() {
         let why = put_back(
@@ -170,7 +186,8 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         let why = put_back(&decline, client.as_ref(), (&old, &pins), (&minted, UNTAKEN)).await;
         return unproven(held, &why);
     }
-    finished(client.as_ref(), &filed, (held, LANDED), CONSUMER).await
+    let landed = landed(LANDED, &notes);
+    finished(client.as_ref(), &filed, (held, &landed), CONSUMER).await
 }
 
 /// The decline service under `project`, where it can be asked and may be handed a key

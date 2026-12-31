@@ -18,6 +18,8 @@ use lemonfiber_sidecar::TokenHash;
 
 use super::Ctx;
 use crate::app::invite::declining;
+use crate::app::keeping_out::turn::{turn, Turn};
+use crate::app::keeping_out::{remembered, New};
 use crate::app::targets::MediaServer;
 use crate::app_keys::{withdrawn, DECLINE_APP};
 use crate::ports::service::{AppKeys, Declining};
@@ -46,6 +48,10 @@ pub(super) async fn seed_decline_key(
             .is_some_and(|identity| identity.id() == server.id() && identity.would_mint(ctx));
         return (declining && minting).then(|| would_mint(server));
     };
+    let turn = match turn(ctx).await {
+        Ok(turn) => turn,
+        Err(reason) => return Some(settled(server, State::Skipped { reason })),
+    };
     let filed = client.filed_as(DECLINE_APP).await;
     // A stack that does not run the service asked for nothing here: a key list that
     // could not be read is left for the next run to retire from, not reported.
@@ -53,7 +59,7 @@ pub(super) async fn seed_decline_key(
         return super::minted::retired(
             ctx,
             client.as_ref(),
-            DECLINE_APP,
+            (server, DECLINE_APP),
             &connection(server),
             &filed.ok()?,
         )
@@ -63,6 +69,9 @@ pub(super) async fn seed_decline_key(
         Ok(filed) => filed,
         Err(failure) => return Some(settled(server, crate::seed::unreached(&failure))),
     };
+    if let Err(detail) = remembered(ctx, server, DECLINE_APP, &filed) {
+        return Some(settled(server, State::Failed { detail }));
+    }
     if !declining::may_hold(fillers, &server.filler) {
         return Some(settled(
             server,
@@ -99,8 +108,8 @@ pub(super) async fn seed_decline_key(
         None if ctx.dry_run => return Some(would_mint(server)),
         None => {
             minted(
-                (ctx, fillers),
-                client.as_ref(),
+                (ctx, fillers, &turn),
+                (server, client.as_ref()),
                 &filed,
                 decline.as_ref(),
                 &pins,
@@ -157,8 +166,8 @@ async fn kept(ctx: &Ctx, client: &dyn AppKeys, filed: &[String], key: &str) -> S
 /// A key the guard could not be told of, or the service would not take, is revoked again at
 /// once: one nothing holds is not left on the server for the next run to find.
 async fn minted(
-    (ctx, fillers): (&Ctx, &crate::wiring::Fillers),
-    client: &dyn AppKeys,
+    (ctx, fillers, turn): (&Ctx, &crate::wiring::Fillers, &Turn),
+    (server, client): (&MediaServer, &dyn AppKeys),
     filed: &[String],
     decline: &dyn Declining,
     pins: &[String],
@@ -167,7 +176,12 @@ async fn minted(
         Ok(key) => key,
         Err(state) => return state,
     };
-    if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
+    let new = New {
+        app: DECLINE_APP,
+        server,
+        key: &key,
+    };
+    if let Err(detail) = super::minted::kept_out(ctx, fillers, &new, turn).await {
         let detail = withdrawn(client, &key, &detail).await;
         return State::Failed { detail };
     }

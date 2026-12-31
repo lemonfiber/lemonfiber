@@ -705,3 +705,24 @@ async fn a_replacement_reaches_the_decline_service_before_the_old_pin_is_withdra
         State::WouldWire { ours: Some(ours), .. } if ours.contains("the decline service is handed")
     )));
 }
+
+/// No key is made while another run changes the media server's keys.
+#[tokio::test(start_paused = true)]
+async fn no_key_is_made_while_another_run_changes_them() {
+    let http = serving(&[], "fresh", true);
+    let (ctx, at, decline) = decline_ctx("decline-key-turn", true, None, http.clone());
+    let held = crate::app::keeping_out::turn::turn(&ctx).await;
+    assert!(held.is_ok());
+
+    let (state, _) = seeded(&ctx, &http, true, &at).await;
+    assert!(
+        matches!(&state, Some(State::Skipped { reason }) if reason.contains("another run")),
+        "{state:?}"
+    );
+    assert!(!minted_on(&http));
+
+    drop(held);
+    let (state, _) = seeded(&ctx, &http, true, &at).await;
+    assert_eq!(state, Some(State::Wired));
+    assert_eq!(decline.key().as_deref(), Some("fresh"));
+}

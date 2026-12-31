@@ -82,8 +82,8 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         waiting,
         marked,
         nonconforming: crate::app::plugins::nonconforming(ctx),
-        undecided: crate::app::keeping_out::undecided(&crate::app::targets::fillers_here(
-            ctx, &manifest,
+        undecided: crate::app::keeping_out::undecided(&crate::app::targets::managed_fillers(
+            ctx, &manifest, None,
         )),
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)

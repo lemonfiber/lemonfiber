@@ -240,7 +240,8 @@ pub(crate) fn routed(ctx: &Ctx) -> Result<String, Unrouted> {
     if fillers.filling(front::CAPABILITY).is_none() {
         return Err(Unrouted::Proxy);
     }
-    if let Some(why) = crate::app::keeping_out::undecided(&fillers) {
+    let managed = crate::app::targets::managed_fillers(ctx, &manifest, None);
+    if let Some(why) = crate::app::keeping_out::undecided(&managed) {
         return Err(Unrouted::Contested(why));
     }
     let label = fillers

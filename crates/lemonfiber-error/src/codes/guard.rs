@@ -39,4 +39,14 @@ codes! {
             lemonfiber wiring fill.",
         household: fault,
     }
+    /// Raised when the stream guard holds nothing to enforce.
+    SHUT = "GUARD-4" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The guard in front of the media server was handed nothing to enforce yet, or \
+            lost it, and lets nobody in until it is.",
+        remedy: "Run lemonfiber seed, which hands it over.",
+        household: fault,
+    }
 }

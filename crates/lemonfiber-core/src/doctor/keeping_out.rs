@@ -11,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
-use crate::error::codes::guard::{BESIDE, TRIED, UNREFUSED};
+use crate::error::codes::guard::{BESIDE, SHUT, TRIED, UNREFUSED};
 use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::ports::service::{Guarding, Tried};
 
@@ -34,6 +34,26 @@ pub struct Holder {
     pub credential: &'static str,
 }
 
+/// A key lemonfiber made at a media server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Key {
+    /// Whom it was made for.
+    pub holder: Holder,
+    /// Its SHA-256.
+    pub hash: String,
+    /// The media server it is at, where its service uses another one now.
+    pub former: Option<String>,
+}
+
+/// Several services that could each be the stream guard, none of them chosen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contested {
+    /// Which they are.
+    pub said: String,
+    /// The command that chooses one.
+    pub choosing: String,
+}
+
 /// The stream guard, and the keys it is to refuse.
 pub struct Guard {
     /// The plugin that brought it.
@@ -42,8 +62,9 @@ pub struct Guard {
     pub keeps: bool,
     /// The guard as the core asks it, absent where it cannot be asked.
     pub service: Option<Arc<dyn Guarding>>,
-    /// Each key a media server here lists, by its SHA-256 and whom it was made for.
-    pub keys: Vec<(Holder, String)>,
+    /// Each key a media server here lists, or listed when it was last read where it does not
+    /// answer now.
+    pub keys: Vec<Key>,
     /// Whether every media server a key can be at listed what it holds.
     pub whole: bool,
     /// Each other guard here that still enforces what it was once handed.
@@ -57,19 +78,23 @@ pub struct Beside {
     pub said: String,
     /// The plugin that brought it.
     pub plugin: Option<String>,
+    /// The command that chooses it.
+    pub choosing: String,
 }
 
 /// Reports a key the stream guard does not refuse, and each try to use one through it.
 pub struct GuardedKeysCheck {
     /// The guard, absent where the stack runs none, or why none of several is asked.
-    guard: Result<Option<Guard>, String>,
+    guard: Result<Option<Guard>, Contested>,
+    /// What is said of each guard the operator declared unmanaged, which is told of no key.
+    theirs: Vec<String>,
 }
 
 impl GuardedKeysCheck {
     /// A check over the guard given, or over why none of several is asked.
     #[must_use]
-    pub const fn new(guard: Result<Option<Guard>, String>) -> Self {
-        Self { guard }
+    pub const fn new(guard: Result<Option<Guard>, Contested>, theirs: Vec<String>) -> Self {
+        Self { guard, theirs }
     }
 }
 
@@ -80,7 +105,7 @@ impl Check for GuardedKeysCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        ran(&self.guard)
+        ran(&self.guard, &self.theirs)
             .await
             .into_iter()
             .map(|verdict| Finding::in_category(Category::Services, CHECK, TITLE, verdict))
@@ -89,26 +114,31 @@ impl Check for GuardedKeysCheck {
 }
 
 /// What the guard refuses, and who tried it.
-async fn ran(guard: &Result<Option<Guard>, String>) -> Vec<Verdict> {
-    let guard = match guard {
-        Ok(guard) => guard,
-        Err(why) => {
-            return vec![Verdict::Unverified {
-                reason: why.clone(),
-                remedy: Remedy::new("Choose which one guards the media server's streams")
-                    .with_detail("lemonfiber wiring fill"),
-            }]
+async fn ran(guard: &Result<Option<Guard>, Contested>, theirs: &[String]) -> Vec<Verdict> {
+    let mut said = match guard {
+        Ok(Some(guard)) => {
+            let beside = guard.beside.iter().map(|one| Verdict::Warn(beside(one)));
+            asked(guard).await.into_iter().chain(beside).collect()
         }
-    };
-    let Some(guard) = guard else {
-        return vec![Verdict::Skipped {
-            reason: "this stack has no stream guard, so nothing stands in front of its media \
-                     server to refuse a key"
+        Ok(None) if theirs.is_empty() => vec![Verdict::Skipped {
+            reason: "this stack has no stream guard that lemonfiber manages, so it has none to \
+                     tell of a key"
                 .to_owned(),
-        }];
+        }],
+        Ok(None) => Vec::new(),
+        Err(contested) => vec![Verdict::Unverified {
+            reason: contested.said.clone(),
+            remedy: Remedy::new("Choose which one guards the media server's streams")
+                .with_detail(contested.choosing.clone()),
+        }],
     };
-    let mut said = asked(guard).await;
-    said.extend(guard.beside.iter().map(|one| Verdict::Warn(beside(one))));
+    said.extend(theirs.iter().map(|one| Verdict::Unverified {
+        reason: one.clone(),
+        remedy: Remedy::new(
+            "Have that guard refuse each request that carries a key with one of these SHA-256, or \
+             take it out of what you declared unmanaged",
+        ),
+    }));
     said
 }
 
@@ -129,14 +159,16 @@ async fn asked(guard: &Guard) -> Vec<Verdict> {
     let keys = guard.keys.as_slice();
     let mut said: Vec<Verdict> = tried
         .iter()
-        .map(|one| Verdict::Warn(attempted(one, keys)))
+        .map(|one| Verdict::Warn(attempted(one, keys, guard.whole)))
         .collect();
     if let Some(held) = held {
         said.extend(
             keys.iter()
-                .filter(|(_, key)| !held.kept_out.contains(key))
-                .map(|(holder, _)| Verdict::Warn(unrefused(holder))),
+                .filter(|key| !held.kept_out.contains(&key.hash))
+                .map(|key| Verdict::Warn(unrefused(&key.holder))),
         );
+    } else {
+        said.push(Verdict::Warn(shut()));
     }
     if !guard.whole {
         said.push(Verdict::Unverified {
@@ -156,6 +188,16 @@ async fn asked(guard: &Guard) -> Vec<Verdict> {
         });
     }
     said
+}
+
+/// A guard that was handed nothing to enforce.
+fn shut() -> Problem {
+    Problem::new(
+        SHUT,
+        "the stream guard holds nothing to enforce yet, so it lets nobody in",
+        "The household cannot reach the media server through it, and no key works there either",
+        Remedy::new("Hand it what it enforces").with_detail("lemonfiber seed"),
+    )
 }
 
 /// The guard cannot be asked, for `why`.
@@ -185,7 +227,8 @@ fn unkeeping(plugin: Option<&str>) -> Problem {
 
 /// Another guard that nothing is told of any more.
 fn beside(one: &Beside) -> Problem {
-    let remedy = Remedy::new("Remove it, or choose it with lemonfiber wiring fill");
+    let action = format!("Remove it, or choose it with {}", one.choosing);
+    let remedy = Remedy::new(action);
     Problem::new(
         BESIDE,
         one.said.clone(),
@@ -212,16 +255,18 @@ fn unrefused(holder: &Holder) -> Problem {
     )
 }
 
-/// The tries `tried` tells of, naming whose key it is among `keys`.
-fn attempted(tried: &Tried, keys: &[(Holder, String)]) -> Problem {
-    let holder = keys
-        .iter()
-        .find(|(_, key)| *key == tried.key)
-        .map(|(holder, _)| holder);
-    let whose = holder.map_or_else(
-        || "a media server key lemonfiber no longer finds there".to_owned(),
-        |holder| format!("{}'s media server key", holder.name),
-    );
+/// The tries `tried` tells of, naming whose key it is among `keys`, which are `whole` where
+/// every media server in use listed what it holds.
+fn attempted(tried: &Tried, keys: &[Key], whole: bool) -> Problem {
+    let key = keys.iter().find(|key| key.hash == tried.key);
+    let whose = match key {
+        Some(key) => match &key.former {
+            Some(server) => format!("{}'s former key at {server}", key.holder.name),
+            None => format!("{}'s media server key", key.holder.name),
+        },
+        None if whole => "a media server key lemonfiber no longer finds there".to_owned(),
+        None => "one of lemonfiber's own media server keys, whose could not be read,".to_owned(),
+    };
     let often = match tried.times {
         1 => format!("once, at {}", instant(tried.last)),
         times => format!(
@@ -234,24 +279,44 @@ fn attempted(tried: &Tried, keys: &[(Holder, String)]) -> Problem {
         "The stream guard refused each. Nothing in the house uses that key there, so somebody \
          holds a copy of it; {UNSEEN}"
     );
-    let remedy = holder.map_or_else(
-        || {
-            Remedy::new(
-                "That key opens nothing here once the media server no longer lists it; find out \
-                 what runs at that address",
-            )
-        },
-        |holder| {
-            Remedy::new("Replace the key, and find out what runs at that address")
-                .with_detail(crate::plugin::rotate_command(holder.credential))
-        },
-    );
     Problem::new(
         TRIED,
         format!("{whose} was tried from {} {often}", tried.from),
         detail,
-        remedy,
+        replacing(key, whole),
     )
+}
+
+/// What to do about a try with `key`, or with one that is not known.
+fn replacing(key: Option<&Key>, whole: bool) -> Remedy {
+    let rotate = crate::plugin::rotate_command;
+    match key {
+        Some(Key {
+            former: Some(server),
+            ..
+        }) => Remedy::new(format!(
+            "Have it revoked at {server}, which has to answer for that, and find out what runs at \
+             that address"
+        ))
+        .with_detail("lemonfiber seed"),
+        Some(key) => Remedy::new("Replace the key, and find out what runs at that address")
+            .with_detail(rotate(key.holder.credential)),
+        None if whole => Remedy::new(
+            "That key opens nothing here once the media server no longer lists it; find out \
+             what runs at that address",
+        ),
+        None => Remedy::new(
+            "A media server did not list its keys, so replace both once it answers, and find out \
+             what runs at that address",
+        )
+        .with_detail(
+            crate::app_keys::MINTED_FOR
+                .iter()
+                .map(|app| rotate(holder(app).credential))
+                .collect::<Vec<_>>()
+                .join("; "),
+        ),
+    }
 }
 
 /// `at`, in seconds since the Unix epoch, as a report writes a moment.

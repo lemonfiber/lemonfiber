@@ -19,12 +19,16 @@ use std::sync::Arc;
 use lemonfiber_contract::capabilities::media::serve;
 
 mod following;
+mod former;
 
 pub(super) use following::regate;
+pub(super) use former::seed_former_keys;
 
 use super::minted;
 use super::Ctx;
 use crate::app::gating;
+use crate::app::keeping_out::turn::{turn, Turn};
+use crate::app::keeping_out::{remembered, New};
 use crate::app::targets::{MediaServer, Pairing};
 use crate::app_keys::{withdrawn, GATE_APP};
 use crate::ports::service::{Admitted, AppKeys, Gated, Gating, PlexLink, Target};
@@ -45,35 +49,20 @@ pub(super) async fn seed_gate_routes(
     let Some(server) = server else {
         return curators_alone(ctx, services, fillers).await;
     };
+    let turn = match turn(ctx).await {
+        Ok(turn) => turn,
+        Err(reason) => return vec![settled(State::Skipped { reason })],
+    };
     match server.gated() {
         Some(pairing) if gating::may_hold(fillers, server.filler.holder()) => {
-            with_the_media_server(ctx, services, fillers, (server, pairing)).await
+            with_the_media_server(ctx, services, fillers, (server, pairing, &turn)).await
         }
         _ => {
             let mut wirings = curators_alone(ctx, services, fillers).await;
             let gating = gating::runs(services, fillers);
-            wirings.extend(withheld(ctx, server, gating).await);
+            wirings.extend(former::withheld(ctx, server, gating).await);
             wirings
         }
-    }
-}
-
-/// Every key filed under the gate's name in `server`, revoked: no gate routes the server,
-/// or the one filling `request.gate` may not be handed its credentials, so nothing holds
-/// them. Where the server does not list them, that is said beside a gate that runs.
-async fn withheld(ctx: &Ctx, server: &MediaServer, gating: bool) -> Option<Wiring> {
-    let client = server.administering(ctx).await?;
-    match client.filed_as(GATE_APP).await {
-        Ok(filed) => minted::retired(ctx, client.as_ref(), GATE_APP, CONNECTION, &filed).await,
-        Err(failure) => gating.then(|| {
-            settled(State::Failed {
-                detail: format!(
-                    "{} did not list the keys filed as {GATE_APP}: {failure}. One left there \
-                     opens it until lemonfiber seed revokes it",
-                    server.name()
-                ),
-            })
-        }),
     }
 }
 
@@ -141,7 +130,7 @@ async fn with_the_media_server(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
     fillers: &crate::wiring::Fillers,
-    (server, pairing): (&MediaServer, &Pairing),
+    (server, pairing, turn): (&MediaServer, &Pairing, &Turn),
 ) -> Vec<Wiring> {
     let gating = gating::runs(services, fillers);
     // Minted with the administrator's session, which lemonfiber holds only on a server
@@ -166,7 +155,7 @@ async fn with_the_media_server(
         let Ok(filed) = filed else {
             return Vec::new();
         };
-        return minted::retired(ctx, client, GATE_APP, CONNECTION, &filed)
+        return minted::retired(ctx, client, (server, GATE_APP), CONNECTION, &filed)
             .await
             .into_iter()
             .collect();
@@ -175,6 +164,9 @@ async fn with_the_media_server(
         Ok(filed) => filed,
         Err(failure) => return vec![settled(crate::seed::unreached(&failure))],
     };
+    if let Err(detail) = remembered(ctx, server, GATE_APP, &filed) {
+        return vec![settled(State::Failed { detail })];
+    }
     let Some(internal) = client
         .declared()
         .await
@@ -224,7 +216,7 @@ async fn with_the_media_server(
         },
         None => match minted_into(
             ctx,
-            fillers,
+            (fillers, turn),
             (client, gate.as_ref()),
             &curators,
             routed,
@@ -244,14 +236,19 @@ async fn with_the_media_server(
 /// again where either could not be done.
 async fn minted_into(
     ctx: &Ctx,
-    fillers: &crate::wiring::Fillers,
+    (fillers, turn): (&crate::wiring::Fillers, &Turn),
     (client, gate): (&dyn serve::Fills, &dyn Gating),
     curators: &[Gated],
     routed: &Routed<'_>,
     admitted: &[Admitted],
 ) -> Result<(), State> {
     let key = minted::mint(client, GATE_APP).await?;
-    if let Err(detail) = crate::app::keeping_out::kept_out(ctx, fillers, &key).await {
+    let new = New {
+        app: GATE_APP,
+        server: routed.server,
+        key: &key,
+    };
+    if let Err(detail) = minted::kept_out(ctx, fillers, &new, turn).await {
         let detail = withdrawn(client, &key, &detail).await;
         return Err(State::Failed { detail });
     }

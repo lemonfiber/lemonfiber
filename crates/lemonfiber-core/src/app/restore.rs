@@ -26,6 +26,7 @@ use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
 use crate::error::{Diagnose as _, Problem};
 
+use super::keeping_out::made;
 use super::{engine, quiesced, Ctx};
 
 mod consent;
@@ -194,8 +195,9 @@ pub async fn run(
     })
 }
 
-/// The archive at `path` put back with the stack held, and every device key revoked once
-/// anything was overwritten.
+/// The archive at `path` put back with the stack held; and once anything was overwritten,
+/// every device key revoked, and every media server key lemonfiber made remembered still, for
+/// the next start to hand the stream guard.
 async fn put_back(
     ctx: &Ctx,
     claim: &engine::Claim,
@@ -205,16 +207,19 @@ async fn put_back(
 ) -> Result<Report, Box<Problem>> {
     let _rested = super::scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
+    let made = made::before_a_restore(archives.paths.config_dir());
     let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),
         landed => landed,
     };
+    let remembered = made::after_a_restore(archives.paths.config_dir(), made);
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
     if report.scope == Scope::WholeStack {
         spared::settled(&archives.paths.backups());
     }
     revoked?;
+    remembered?;
     Ok(report)
 }
 

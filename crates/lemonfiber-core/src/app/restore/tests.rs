@@ -737,6 +737,7 @@ fn pixel_stands(device_keys: &Path) -> bool {
 
 mod claimed;
 mod device_keys;
+mod made_keys;
 
 /// A restore onto a machine with no data location of its own takes the archive's, says which
 /// and whether it is there, and writes no other over it, whether or not a re-point is

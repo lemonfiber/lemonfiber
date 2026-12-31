@@ -13,6 +13,10 @@ use lemonfiber_ports::service::{
 
 use super::PROXY;
 
+/// The most keys a guard keeps out: how many the core names at most, and a guard looks for at
+/// least.
+pub const KEPT_OUT_MOST: usize = 256;
+
 /// The shape of an item's id, and of a token, in the conformance cases' declaration.
 const HEX: &str = "^[0-9a-f]{32}$";
 
