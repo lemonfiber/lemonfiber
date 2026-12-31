@@ -5,7 +5,7 @@ use lemonfiber_fixtures::erasing::HeldUp;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::remembering::Remembering;
 
-use super::{claimed, machine, over, process, released, ENDS};
+use super::{claimed, machine, over, process, released, Claim, ENDS};
 use crate::app::engine::erased;
 use crate::app::Ctx;
 
@@ -91,8 +91,10 @@ async fn a_claim_with_nothing_in_it_is_left_to_whoever_is_writing_it() {
     let claim = claimed(&ctx, "up").await;
     assert!(claim.is_ok());
     let Ok(claim) = claim else { return };
+    let elsewhere = std::thread::spawn(move || drop(claim));
+    assert!(elsewhere.join().is_ok());
     files.put(Path::new(LOCK), "");
-    released(claim).await;
+    Claim::all_given_back().await;
     assert_eq!(files.at(Path::new(LOCK)).as_deref(), Some(""));
 }
 

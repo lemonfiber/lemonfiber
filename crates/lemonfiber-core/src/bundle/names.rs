@@ -114,7 +114,7 @@ impl Known {
             _ => 0..form.len(),
         };
         let part = |range: Range<usize>| form.get(range).unwrap_or_default();
-        let between = found
+        let between: Vec<String> = found
             .iter()
             .zip(found.iter().skip(1))
             .map(|(before, after)| part(before.to..after.from).to_owned())
@@ -130,7 +130,8 @@ impl Known {
                 .chars()
                 .all(|one| one.is_ascii() || within(&PUNCTUATION, one))
         } else {
-            !(kind == Kind::Address && located(form)) && plain(&words, ordinary)
+            !(kind == Kind::Address && located(form))
+                && (plain(&words, ordinary) || contracted(&words, &between, ordinary))
         };
         Self {
             kind,
@@ -438,6 +439,20 @@ fn plain(words: &[String], ordinary: &BTreeSet<&str>) -> bool {
         || words.iter().all(|word| {
             ordinary.contains(word.as_str()) || word.chars().all(|one| one.is_ascii_digit())
         })
+}
+
+/// What a word is shortened to after an apostrophe, as in `it's` and `you'll`, but for the `t`
+/// of `don't`, which follows nothing else.
+const SHORTENED: [&str; 6] = ["d", "ll", "m", "re", "s", "ve"];
+
+/// Whether these `words`, with what stands `between` them, are one word a sentence shortens.
+fn contracted(words: &[String], between: &[String], ordinary: &BTreeSet<&str>) -> bool {
+    let ([whole, rest], [joint]) = (words, between) else {
+        return false;
+    };
+    matches!(joint.as_str(), "'" | "’")
+        && (rest == "t"
+            || (SHORTENED.contains(&rest.as_str()) && ordinary.contains(whole.as_str())))
 }
 
 #[cfg(test)]

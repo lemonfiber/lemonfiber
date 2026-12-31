@@ -160,9 +160,8 @@ fn put(stream: &mut dyn Write, at_a_terminal: bool, text: &str) {
     let written = stream
         .write_all(text.as_bytes())
         .and_then(|()| stream.flush());
-    if written.is_err_and(|why| missed(at_a_terminal, why.kind())) {
-        LOST.store(true, Ordering::Release);
-    }
+    let missed = written.is_err_and(|why| missed(at_a_terminal, why.kind()));
+    LOST.fetch_or(missed, Ordering::Release);
 }
 
 /// Whether a write that failed for `why` left something out that somebody may still read.
@@ -170,11 +169,16 @@ const fn missed(at_a_terminal: bool, why: ErrorKind) -> bool {
     !at_a_terminal && !matches!(why, ErrorKind::BrokenPipe)
 }
 
+/// What `latch` holds, which is `now` where it held nothing.
+fn settled(latch: &OnceLock<bool>, now: impl FnOnce() -> bool) -> bool {
+    *latch.get_or_init(now)
+}
+
 /// Put `text` on standard output.
 fn out(text: &str) {
     let stream = std::io::stdout();
     let [at, _] = &AT_TERMINALS;
-    let at = *at.get_or_init(|| stream.is_terminal());
+    let at = settled(at, || stream.is_terminal());
     put(&mut stream.lock(), at, text);
 }
 
@@ -182,7 +186,7 @@ fn out(text: &str) {
 fn aside(text: &str) {
     let stream = std::io::stderr();
     let [_, at] = &AT_TERMINALS;
-    let at = *at.get_or_init(|| stream.is_terminal());
+    let at = settled(at, || stream.is_terminal());
     put(&mut stream.lock(), at, text);
 }
 

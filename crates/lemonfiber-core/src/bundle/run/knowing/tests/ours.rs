@@ -89,16 +89,3 @@ fn only_a_check_there_is_one_of_gives_the_words_of_its_title() {
     ];
     assert_eq!(checks_of(&findings), ["Docker engine"]);
 }
-
-#[tokio::test]
-async fn a_title_of_one_ordinary_word_with_a_sign_is_found_as_it_is_written_and_not_in_a_sentence()
-{
-    let names = crate::bundle::names::Names::of(
-        &[(crate::bundle::names::Kind::Title, "Don't".to_owned())],
-        &[],
-    );
-    let read = |text| names.replaced(text, crate::bundle::Filenames::Replaced);
-    assert_eq!(read("Don't was added"), "<title-1> was added");
-    let sentence = "services that don't answer";
-    assert_eq!(read(sentence), sentence);
-}

@@ -85,8 +85,8 @@ impl Drop for Held {
 impl Held {
     /// Remove the claim, where it is still the one this operation wrote. One cut short after
     /// it was written, as by a disk that filled up, still is; one with nothing in it may be
-    /// another run's that is just being written. Where something of what was
-    /// stopped may still run, the claim stays and names it.
+    /// another run's that is just being written, where this was begun before. Where something
+    /// of what was stopped may still run, the claim stays and names it.
     ///
     /// Still owed where the runtime is ending, which can cut off a read or a write and have
     /// it answer as though nothing were there.
@@ -98,7 +98,9 @@ impl Held {
     /// Remove the claim, or have it name what may still run.
     async fn let_go(&self) {
         let standing = self.filesystem.read(&self.path).await;
-        let ours = |standing: String| !standing.is_empty() && self.written.starts_with(&standing);
+        let ours = |standing: String| {
+            !(self.again && standing.is_empty()) && self.written.starts_with(&standing)
+        };
         if !standing.is_some_and(ours) {
             return;
         }

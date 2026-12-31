@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io;
 use std::process::ExitStatus;
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use lemonfiber_platform::ending;
@@ -156,8 +155,7 @@ fn drawn() -> Option<String> {
 
 /// When this process started, or nothing of it where the machine does not say.
 fn begun() -> u64 {
-    static BEGUN: OnceLock<u64> = OnceLock::new();
-    *BEGUN.get_or_init(|| process(std::process::id(), "").map_or(0, |own| own.started))
+    process(std::process::id(), "").map_or(0, |own| own.started)
 }
 
 /// What still runs of everything the lemonfiber numbered `run` started from the second `since`
@@ -182,9 +180,11 @@ fn of_run(variable: &OsStr, run: u32, since: u64) -> bool {
 }
 
 /// Those of `listing` that carry its mark, run as the user `us` and started from the second
-/// `since` on; whether they are all rests on every other one of that user's having been read.
+/// `since` on; whether they are all rests on every other one of that user's having been
+/// read, and on there being a list at all.
 fn traced(listing: &[Listed], since: u64, us: Option<&str>) -> Traced {
     let booted = booted();
+    let looked = us.is_some() && !listing.is_empty();
     let of = |marked: Marked| {
         listing.iter().filter(move |one| {
             one.marked == marked
@@ -198,7 +198,7 @@ fn traced(listing: &[Listed], since: u64, us: Option<&str>) -> Traced {
             .filter(|one| one.pid != std::process::id())
             .map(|one| survivor(one, booted))
             .collect(),
-        every: Held::WHOLE || (us.is_some() && of(Marked::Unread).next().is_none()),
+        every: Held::WHOLE || (looked && of(Marked::Unread).next().is_none()),
     }
 }
 

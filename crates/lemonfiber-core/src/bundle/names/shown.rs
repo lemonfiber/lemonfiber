@@ -122,7 +122,7 @@ fn labelled(before: &str, held: &str) -> bool {
 }
 
 /// Whether what is `held` is several words joined as a name is and a sentence is not:
-/// without a space, or each capital where the name has it.
+/// by a sign that is no space and no apostrophe, or each capital where the name has it.
 fn written_as_one(written: &str, held: &str) -> bool {
     let several = held.contains(|one: char| !one.is_alphanumeric());
     let capitals = written
@@ -132,7 +132,8 @@ fn written_as_one(written: &str, held: &str) -> bool {
     let unspaced = held.contains(char::is_alphabetic) && !held.contains([' ', '-', '/']);
     let letters =
         |text: &str| -> String { text.chars().filter(|one| one.is_alphanumeric()).collect() };
-    several && (unspaced || (capitals > 1 && letters(held) == letters(written)))
+    let joined = held.contains(|one: char| !one.is_alphanumeric() && !matches!(one, '\'' | '’'));
+    (joined && unspaced) || (several && capitals > 1 && letters(held) == letters(written))
 }
 
 /// Whether the word after a title is its year, and not a date, or says which episode it is.

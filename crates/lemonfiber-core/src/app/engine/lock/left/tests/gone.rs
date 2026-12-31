@@ -97,3 +97,13 @@ async fn a_connection_a_run_that_has_gone_left_open_is_named_and_not_waited_for(
         "{said}"
     );
 }
+
+#[tokio::test]
+async fn nothing_of_a_run_that_has_gone_is_waited_for_once_the_machine_restarted() {
+    let traced = Traced {
+        running: vec![process(41, "docker")],
+        every: false,
+    };
+    let said = said_of(Some(1_001), traced).await;
+    assert!(said.ends_with("taking the stack"), "{said}");
+}

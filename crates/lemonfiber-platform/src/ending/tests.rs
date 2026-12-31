@@ -3,8 +3,12 @@ use rustix::process::{getpid, kill_process, Signal};
 use super::unix::ignored;
 use super::{told, Ending, Listening};
 
+/// Held by each test that sends this process a signal, which every listener in it hears.
+static SENDS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn each_signal_that_tells_this_process_to_end_is_heard() {
+    let _alone = SENDS.lock().await;
     let mut listening = Listening::begun(true);
     for (sent, number, code) in [
         (Signal::INT, libc::SIGINT, 130),
@@ -39,6 +43,7 @@ async fn hears(listening: &mut Listening, sent: Signal) -> bool {
 
 #[tokio::test]
 async fn what_this_process_was_started_to_ignore_is_not_listened_for() {
+    let _alone = SENDS.lock().await;
     let _handled = Listening::but(None, true);
     let hangup = Some(1 << (libc::SIGHUP - 1));
     let mut outlives = Listening::but(hangup, true);

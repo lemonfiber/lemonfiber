@@ -5,7 +5,6 @@
 //! ending `script`. A shell runs it there and passes the hangup on, as the one an operator types
 //! into does, and writes down how it ended.
 
-use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -53,10 +52,10 @@ fn in_a_terminal(root: &Path, before: &str, args: &[&str], sent: &str) -> std::i
     let words = std::iter::once(asked.get_program()).chain(asked.get_args());
     let command: Vec<String> = words.map(|word| quoted(&word.to_string_lossy())).collect();
     let written = format!(
-        "trap 'kill -s HUP \"$(cat pid)\"' HUP\n\
+        "trap 'kill -s HUP \"$(cat pid)\"' HUP\nexec 4<&0\n\
          (\ntrap : HUP\nexec 3>&2 2>shell-said\n\
          /bin/sh -c 'echo $$ > pid; exec \"$@\"' sh {before} {command} {sent}\n\
-         echo $? > ended\n) <&0 &\n\
+         echo $? > ended\n) <&4 &\n\
          while [ ! -e ended ]; do wait; done\n",
         command = command.join(" "),
     );
@@ -68,9 +67,9 @@ fn in_a_terminal(root: &Path, before: &str, args: &[&str], sent: &str) -> std::i
         .is_ok_and(|said| said.status.success());
     let mut terminal = Command::new("script");
     if takes_a_command {
-        terminal.args(["-qec", "/bin/sh run.sh", "/dev/null"]);
+        terminal.args(["-qec", "/bin/bash run.sh", "/dev/null"]);
     } else {
-        terminal.args(["-q", "/dev/null", "/bin/sh", "run.sh"]);
+        terminal.args(["-q", "/dev/null", "/bin/bash", "run.sh"]);
     }
     terminal.env_clear();
     for (name, value) in asked.get_envs() {
@@ -204,33 +203,42 @@ fn a_signal_that_comes_twice_at_once_cuts_no_clean_up_off() {
 #[test]
 fn a_run_told_a_second_time_ends_at_once_and_the_next_one_takes_the_stack() {
     let root = machine("told-twice");
-    let run = pulling(&root);
-    assert!(run.is_ok(), "{run:?}");
-    let Ok(mut run) = run else { return };
-    assert!(in_time(|| number(&root, "begun").is_some()));
+    let terminal = in_a_terminal(&root, "", &["pull", "tv"], TO_THE_TERMINAL);
+    assert!(terminal.is_ok(), "{terminal:?}");
+    let Ok(mut terminal) = terminal else { return };
+    assert!(
+        in_time(|| number(&root, "begun").is_some()),
+        "{}",
+        all(&root)
+    );
+    let run = number(&root, "pid").unwrap_or_default();
     let stood = std::fs::read_to_string(claim(&root)).unwrap_or_default();
-    assert!(stood.starts_with(&run.id().to_string()), "{stood}");
+    assert!(stood.starts_with(&run.to_string()), "{stood}");
     assert!(std::fs::remove_file(claim(&root)).is_ok());
     let unending = Command::new("mkfifo").arg(claim(&root)).status();
     assert!(unending.is_ok_and(|made| made.success()));
 
-    assert!(told(run.id(), "TERM"));
+    assert!(told(run, "TERM"));
     let started = number(&root, "begun").unwrap_or_default();
     assert!(in_time(|| !told(started, "0")), "what it started was ended");
-    std::thread::sleep(Duration::from_secs(12));
-    assert!(told(run.id(), "HUP"), "a hangup is not a second time");
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(told(run, "HUP"), "a hangup is not a second time");
     std::thread::sleep(Duration::from_secs(1));
-    assert!(run.try_wait().is_ok_and(|over| over.is_none()));
+    assert!(number(&root, "ended").is_none(), "{}", all(&root));
 
     let again = Instant::now();
-    assert!(told(run.id(), "TERM"));
-    let mut ended = None;
-    assert!(in_time(|| {
-        ended = run.try_wait().ok().flatten();
-        ended.is_some()
-    }));
+    assert!(told(run, "TERM"));
+    assert!(
+        in_time(|| number(&root, "ended").is_some()),
+        "{}",
+        all(&root)
+    );
     assert!(again.elapsed() < AT_ONCE, "{:?}", again.elapsed());
-    assert_eq!(ended.and_then(|status| status.signal()), Some(15));
+    assert_eq!(number(&root, "ended"), Some(143), "{}", all(&root));
+    let shell = held(&root, "shell-said");
+    assert!(shell.contains("Terminated"), "ended by the signal: {shell}");
+    let _ = terminal.kill();
+    let _ = terminal.wait();
     assert!(std::fs::remove_file(claim(&root)).is_ok());
     assert!(std::fs::write(claim(&root), stood).is_ok());
 
@@ -257,7 +265,7 @@ fn a_run_told_to_end_while_it_asks_ends_at_once_and_the_next_one_takes_the_stack
     assert!(std::fs::write(&kept, format!("{pid}\n{since}\npull")).is_ok());
 
     let began = Instant::now();
-    assert!(told(pid, "TERM"));
+    assert!(told(pid, "TERM"), "{}", all(&root));
     assert!(
         in_time(|| number(&root, "ended").is_some()),
         "{}",

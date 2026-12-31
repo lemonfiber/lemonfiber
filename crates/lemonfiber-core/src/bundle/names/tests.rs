@@ -668,3 +668,26 @@ fn a_name_that_stands_inside_a_longer_one_read_another_way_leaves_nothing_of_it(
         &[(r"HUIS\bert and huis", "<member-1> and <member-2>")],
     );
 }
+
+#[test]
+fn a_title_of_one_ordinary_word_with_a_sign_is_found_as_it_is_written_and_not_in_a_sentence() {
+    for (title, sentence) in [
+        ("Don't", "services that don't answer"),
+        ("It's", "it's not running"),
+        ("You’ll", "you’ll need a key"),
+    ] {
+        let known = [(Kind::Title, title.to_owned())];
+        let names = Names::of(&known, &[]);
+        let read = |text: &str| names.replaced(text, Filenames::Replaced);
+        assert_eq!(read(&format!("{title} was added")), "<title-1> was added");
+        assert_eq!(read(sentence), sentence);
+    }
+    let known = [(Kind::Title, "It's You".to_owned())];
+    let names = Names::of(&known, &[]);
+    let read = names.replaced("grabbed it's.you.1080p", Filenames::Replaced);
+    assert_eq!(read, "grabbed <title-1>.1080p");
+    let known = [(Kind::Title, "Howl's".to_owned())];
+    let names = Names::of(&known, &[]);
+    let read = names.replaced("a copy of howl's", Filenames::Replaced);
+    assert_eq!(read, "a copy of <title-1>", "howl is no ordinary word");
+}

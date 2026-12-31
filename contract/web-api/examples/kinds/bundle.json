@@ -1,7 +1,7 @@
 {
   "api_version": 1,
   "data": {
-    "bytes": 7148,
+    "bytes": 7222,
     "contents": {
       "missing": [
         "Jellyfin cannot be asked who its members are until it runs as a plugin, so their names can still be in it. Running lemonfiber update stack moves it",

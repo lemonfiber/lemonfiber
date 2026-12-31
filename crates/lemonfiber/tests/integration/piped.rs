@@ -198,3 +198,31 @@ fn a_run_nobody_is_watching_says_where_to_go_rather_than_taking_the_screen() {
         "it took the screen instead: {instructions:?}"
     );
 }
+
+/// Where a machine has one, a file that takes nothing, as one on a full disk does.
+const FULL: &str = "/dev/full";
+
+/// An answer that was sent to a file and did not fit there ends the run with a failure, since
+/// whoever reads that file finds nothing in it.
+#[test]
+fn an_answer_that_does_not_fit_in_its_file_ends_the_run_with_a_failure() {
+    let home = machine("full");
+    let ends = |file: std::fs::File| {
+        let ran = std::process::Command::new(BINARY)
+            .arg("version")
+            .env_clear()
+            .env("PATH", "")
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path().join("config"))
+            .env("XDG_DATA_HOME", home.path().join("data"))
+            .current_dir(home.path())
+            .stdout(file)
+            .status();
+        ran.ok().and_then(|status| status.code())
+    };
+    let kept = std::fs::File::create(home.path().join("kept"));
+    assert_eq!(kept.ok().map(&ends), Some(Some(0)));
+    if let Ok(full) = std::fs::OpenOptions::new().write(true).open(FULL) {
+        assert_eq!(ends(full), Some(1));
+    }
+}
