@@ -446,7 +446,7 @@ fn a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it() {
     let Some(asked) = asked else {
         return;
     };
-    live::run(&scratch(&arm), asked, &live::USENET, &[]);
+    live::curated(&scratch(&arm), asked, &curator.plugin);
 }
 
 #[test]

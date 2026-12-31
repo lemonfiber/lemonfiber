@@ -25,6 +25,7 @@ mod member;
 pub mod metered;
 mod news;
 mod refusing;
+mod replacing;
 pub mod serving;
 mod site;
 pub mod solving;
@@ -606,6 +607,22 @@ fn undone(core: &Core) {
     if let Some(stamp) = stamp {
         step(&core.agreed(&["undo", &stamp.to_string()]), "undo");
     }
+}
+
+/// Run `asked` live through a stack this build sets up beneath `root`, downloading over
+/// Usenet, with the bundle's own `curator`; the run is undone, and then each secret
+/// [`replacing`] names is replaced.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub fn curated(root: &std::path::Path, asked: &Asked, curator: &str) {
+    let Some(core) = started(root, asked.forms, USENET.protocol, &[]) else {
+        return;
+    };
+    carried(root, &core, asked, &USENET, &[]);
+    undone(&core);
+    replacing::settled(&core, curator, asked.forms);
 }
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading as

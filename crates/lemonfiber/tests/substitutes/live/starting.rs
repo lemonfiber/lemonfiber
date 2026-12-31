@@ -36,7 +36,7 @@ const TRACKER_PORT: u16 = 6969;
 
 /// Whether `forms` hold the profile the stack runs Trackarr in, as the stack this build
 /// embeds declares both.
-fn runs_trackarr(forms: &[&str]) -> bool {
+pub(super) fn runs_trackarr(forms: &[&str]) -> bool {
     let stack: toml::Table = toml::from_str(lemonfiber_bundled::STACK).unwrap_or_default();
     let listed = |table: &str| {
         stack
