@@ -461,9 +461,8 @@ async fn worked(
     report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
     report.still_going = super::scheduled::still_going(ctx, forms, action, &addressed).await;
-    if action == &Action::Down && output.succeeded() {
-        cleared(ctx, &manifest).await;
-    }
+    let taken_down = action == &Action::Down && output.succeeded();
+    cleared(ctx, &manifest, taken_down).await;
 
     // What the operator has just asked for, written down before anything is waited
     // on. A start whose services never settle has still started them, and a boot
@@ -532,10 +531,13 @@ pub(crate) fn resolved(
     Ok((manifest, plan))
 }
 
-/// Take away what a teardown of the stack `manifest` declares leaves: the containers the project
-/// as written does not hold, and its networks.
-async fn cleared(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) {
-    if let Ok(topology) = super::project::topology(ctx, manifest) {
+/// Take away what a teardown of the stack `manifest` declares leaves, where it was `taken_down`:
+/// the containers the project as written does not hold, and its networks.
+async fn cleared(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, taken_down: bool) {
+    let topology = taken_down
+        .then(|| super::project::topology(ctx, manifest).ok())
+        .flatten();
+    if let Some(topology) = topology {
         super::project::unwritten_taken_down(ctx, &topology).await;
         super::project::networks_taken_down(ctx, &topology).await;
     }

@@ -103,7 +103,7 @@ const CARRIED: [(At, At, &str); 17] = [
 const WORKED: At = ("app/engine.rs", "worked");
 
 /// Each function building one that starts nothing with it, with why.
-const STARTING_NOTHING: [(At, &str); 9] = [
+const STARTING_NOTHING: [(At, &str); 11] = [
     (
         ("app/engine/accompanied.rs", "carried"),
         "widens the act it is handed, which its caller carries out",
@@ -119,6 +119,14 @@ const STARTING_NOTHING: [(At, &str); 9] = [
     (
         ("app/engine/holding.rs", "leaving_held"),
         "narrows the act it is handed, which its caller carries out",
+    ),
+    (
+        ("app/engine/grounded.rs", "over_in_time"),
+        "asks whether the data location is there for one",
+    ),
+    (
+        ("app/engine/switch.rs", "brought_up"),
+        "says what the start `moving` carried out came to",
     ),
     (
         ("app/engine/switch.rs", "answered"),
