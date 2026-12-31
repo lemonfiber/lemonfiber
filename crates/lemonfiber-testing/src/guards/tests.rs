@@ -53,6 +53,7 @@ fn invitations() -> Invitations {
             lapses: 2,
             sealed: "c2VhbGVk".to_owned(),
             code: false,
+            keep: false,
         }],
         least: None,
     }

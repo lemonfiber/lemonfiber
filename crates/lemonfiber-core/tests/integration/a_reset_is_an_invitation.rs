@@ -77,7 +77,8 @@ fn wrote_down(env: &std::path::Path, offers: &[(&str, Instant)]) {
     let record: serde_json::Map<String, serde_json::Value> = offers
         .iter()
         .map(|(id, at)| {
-            let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+            let offer =
+                serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400), "made": true});
             ((*id).to_owned(), offer)
         })
         .collect();

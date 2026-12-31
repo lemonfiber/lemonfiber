@@ -104,7 +104,7 @@ fn made_long_ago(id: &str) -> Vec<Recorded> {
 /// Write down beside `env` that account `id` was offered at `at`, for two days.
 fn wrote_down(env: &std::path::Path, id: &str, at: Instant) {
     let record = serde_json::json!({
-        id: {"offered": at, "lapses": at.later(48 * 3_600)}
+        id: {"offered": at, "lapses": at.later(48 * 3_600), "made": true}
     });
     let _ = std::fs::write(
         env.with_file_name("invitations.json"),

@@ -43,6 +43,7 @@ fn offer(secret: Option<&str>) -> Offer {
         sealed: secret.map(|_| sealed()),
         code: false,
         unfinished: secret.is_none(),
+        made: true,
     }
 }
 

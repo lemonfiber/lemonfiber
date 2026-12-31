@@ -357,6 +357,7 @@ async fn a_service_that_is_behind_is_named_by_the_plugin_that_brought_it() {
     let server = ActedOn {
         native: "native".to_owned(),
         address: "https://media:8920".to_owned(),
+        locks: None,
     };
 
     let refused = adapter.hold("k", &[], Some(server)).await;
@@ -378,6 +379,7 @@ async fn a_service_is_asked_at_the_minors_its_manifest_declares() {
         Some(ActedOn {
             native: "native".to_owned(),
             address: "https://media:8920".to_owned(),
+            locks: None,
         })
     };
     for (spoken, sent) in [("invite.decline@1", false), ("invite.decline@1.1", true)] {

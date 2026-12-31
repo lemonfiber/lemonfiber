@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::refused::{
     choose_first, claimed_already, no_session, not_open, not_the_password, not_waiting,
-    short_choice, signs_in_by_password, too_many_codes, unanswered, unheard,
+    reset_unfinished, short_choice, signs_in_by_password, too_many_codes, unanswered, unheard,
 };
 use super::Caller;
 use super::REFUSALS;
@@ -24,6 +24,7 @@ fn every() -> Vec<Problem> {
         *claimed_already(),
         *choose_first(),
         *unanswered(),
+        *reset_unfinished(),
     ]
     .into()
 }

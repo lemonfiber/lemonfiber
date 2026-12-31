@@ -247,6 +247,17 @@ codes! {
         remedy: "Invite them without a code. They accept with the account they have there.",
         household: fault,
     }
+    /// Said where the decline service's plugin cannot be told that an account is to be kept.
+    BEFORE_KEEPING = "INVITE-21" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The plugin that answers invitations cannot be told that an account was there \
+            before its invitation, and would remove it where nobody takes that up. Nothing was \
+            made or reset.",
+        remedy: "Update the plugin with lemonfiber plugin update, naming it, then run this again.",
+        household: fault,
+    }
     /// Said where this machine gives no randomness to draw a password from.
     UNDRAWN = "INVITE-20" {
         severity: Error,

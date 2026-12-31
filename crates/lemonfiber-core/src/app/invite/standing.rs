@@ -91,9 +91,9 @@ pub(crate) async fn held(
 /// What the sweep did, account by account.
 #[derive(Debug, Default)]
 pub(crate) struct Taken {
-    /// The offers nobody took up, removed.
+    /// The accounts made for an offer nobody took up, removed.
     pub(crate) withdrawn: Vec<String>,
-    /// The accounts somebody had been in, switched off and kept.
+    /// The accounts somebody had been in or that were there before, switched off and kept.
     pub(crate) suspended: Vec<String>,
     /// The ones that ran out and are still there: the media server would not take them back,
     /// or would not say how they stand now.

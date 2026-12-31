@@ -92,7 +92,7 @@ async fn readied(
     allowed: Option<&Allowed>,
     (page, drawn): (&Page, &Drawn),
 ) -> Result<Secret, Box<crate::error::Problem>> {
-    let began = offering::begun(ctx, held, member, offering::unrecorded)?;
+    let began = offering::begun(ctx, held, (member, true), offering::unrecorded)?;
     offering::guarded(server, member, allowed, true).await?;
     let secret = handing::finished(ctx, server, member, began, drawn).await?;
     declining::handed_over(ctx, server, page, member)

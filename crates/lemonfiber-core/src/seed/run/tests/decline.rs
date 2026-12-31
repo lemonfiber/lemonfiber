@@ -750,3 +750,43 @@ async fn a_service_from_before_links_is_handed_its_key_alone() {
         "an older service was told of a server"
     );
 }
+
+/// Which server a decline service declaring `spoken` was told it acts on.
+async fn told_as(tag: &str, spoken: &str) -> Option<crate::ports::service::ActedOn> {
+    let mut declared = lemonfiber_fixtures::declaring::enforceable();
+    declared.ports.internal_tls = Some(8920);
+    let http = Fake::by_path(vec![
+        (media::serve("filed_as"), media::answered(&["kept"])),
+        (media::serve("declared"), media::answered(&declared)),
+    ]);
+    let (ctx, at, decline) = decline_ctx(tag, true, Some("kept"), http.clone());
+    let mut speaking = a_contracted_decline();
+    for placed in &mut speaking.services {
+        placed.speaks = vec![spoken.to_owned()];
+    }
+    let installed: Vec<_> = media::moved().into_iter().chain([speaking]).collect();
+    let trusted = super::beside_the_bundle(&DECLINE_TRUSTED);
+    let fillers = super::fillers_trusting(stack(true), &installed, &at, &trusted);
+
+    let (state, _) = seeded_over(&ctx, &http, true, &fillers).await;
+
+    assert!(
+        matches!(state, Some(State::Wired | State::AlreadyWired)),
+        "{state:?}"
+    );
+    let told = crate::ports::service::Declining::held(decline.as_ref()).await;
+    told.ok().flatten().and_then(|held| held.server)
+}
+
+/// On a media server of the stack a decline service may take over everybody's locks, and is told
+/// so where it knows to be.
+#[tokio::test]
+async fn a_service_is_told_it_may_take_over_everybodys_locks() {
+    let told = told_as("decline-locks", "invite.decline@1.2").await;
+    assert_eq!(
+        told.and_then(|server| server.locks),
+        Some(crate::ports::service::LocksOf::Everybody)
+    );
+    let older = told_as("decline-locks-older", "invite.decline@1.1").await;
+    assert!(older.is_some_and(|server| server.locks.is_none()));
+}

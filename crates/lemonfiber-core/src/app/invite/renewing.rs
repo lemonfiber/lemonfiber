@@ -13,6 +13,7 @@ use super::offering;
 use super::standing::Held;
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::invitation::SECONDS_TO_CLAIM;
 use crate::ports::service::{Allowed, Declining, LockStanding, Member};
 
 /// `member`'s account, holding what was `drawn` for it in place of any password it had, and
@@ -42,17 +43,18 @@ pub(super) async fn renewed(
     crate::accesses::noted(ctx, member, &mut |access| {
         reset_before = access.reset.replace(now);
     })?;
-    let began = offering::begun(ctx, held, member, super::refusals::would_not_renew)?;
+    let began = offering::begun(ctx, held, (member, false), super::refusals::would_not_renew)?;
     if handed_over(ctx, server, page, member).await.is_none() {
         offering::as_it_was(ctx, member, held.offers.get(&member.id));
         let _ = crate::accesses::noted(ctx, member, &mut |access| access.reset = reset_before);
         return Err(Box::new(super::declining::not_reached(&member.name)));
     }
     lifted(server, Some(page.service()), member).await;
+    let until = began.later(SECONDS_TO_CLAIM);
     server
         .reset(&member.id, drawn.password(), false)
         .await
-        .map_err(|_| Box::new(super::reissuing::would_not_reissue(&member.name)))?;
+        .map_err(|_| Box::new(super::reissuing::would_not_reissue(&member.name, until)))?;
     offering::guarded(server, member, allowed, false).await?;
     let secret = handing::finished(ctx, server, member, began, drawn).await?;
     handed_over(ctx, server, page, member)

@@ -14,11 +14,14 @@
 //! account holds a password nobody was told, so having one says nothing. What says it is the
 //! record of claims and what the media server remembers of passwords changed since.
 //!
-//! **What running out costs depends on whose account it is.** An offer nobody ever took
-//! up is an account with nothing on it, and it is removed. An account somebody has been
-//! in — reset, and not claimed again in time — holds what they watched, and removing it
-//! would take that with it; so it is switched off instead, and kept for a reissue to
-//! switch back on.
+//! **What running out costs depends on whose account it is.** An account this program made for
+//! an invitation nobody ever took up has nothing on it, and it is removed. An account somebody has
+//! been in holds what they watched, and one that was there before its offer is somebody else's to
+//! remove; so either is switched off instead, and kept for a reissue to switch back on. An offer
+//! that does not say who made its account is one of an account that was there.
+//!
+//! A share with an account held outside the stack goes with its offer, whoever made it: that
+//! account stays where it is held.
 
 use std::collections::BTreeMap;
 
@@ -135,6 +138,18 @@ impl Offers {
             && account.last_seen.is_none()
             && account.last_signed_in.is_none()
     }
+
+    /// Whether offering an account to the one there as `already`, or to a new one, has the service
+    /// that answers invitations hold any it may not remove.
+    #[must_use]
+    pub(crate) fn keeps(&self, already: Option<&Member>) -> bool {
+        let made = |id: &String| self.out.get(id).is_some_and(|offer| offer.made);
+        already.is_some_and(|member| !made(&member.id))
+            || self
+                .out
+                .values()
+                .any(|offer| offer.sealed.is_some() && !offer.made)
+    }
 }
 
 /// Every offer on record, none where there is no record.
@@ -171,10 +186,15 @@ pub(crate) struct Offer {
     /// whatever the media server records of a password moving.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) unfinished: bool,
+    /// Whether this program made its account, for this invitation or for an earlier one still on
+    /// record. Where a record does not say, it did not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) made: bool,
 }
 
 impl Offer {
-    /// An offer begun at `at`, whose account may not hold the password it is offered with yet.
+    /// An offer begun at `at`, whose account may not hold the password it is offered with yet,
+    /// and was there already.
     #[must_use]
     pub(crate) fn begun(at: Instant) -> Self {
         Self {
@@ -184,6 +204,7 @@ impl Offer {
             sealed: None,
             code: false,
             unfinished: true,
+            made: false,
         }
     }
 }
@@ -196,8 +217,9 @@ pub struct Offered {
     pub member: Member,
     /// When this program offered it, absent where no invitation of its own is out for it.
     pub at: Option<Instant>,
-    /// Whether anything says that somebody has ever been in it.
-    pub been_in: bool,
+    /// Whether it is switched off and kept, rather than removed, where the offer runs out:
+    /// somebody has been in it, or it was there before.
+    pub kept: bool,
 }
 
 /// The accounts of `judged` nobody took up, each with the offer it stands under, and those
@@ -214,18 +236,20 @@ pub(crate) fn offered(judged: &Judged, offers: &Offers) -> Vec<Offered> {
         .iter()
         .filter(|member| !member.access.disabled && !member.access.administrator)
         .filter_map(|member| {
+            let offer = offers.get(&member.id);
             let at = match judged.stands.get(&member.id)? {
-                Stand::Out => offers.get(&member.id).map(|offer| offer.offered),
+                Stand::Out => offer.map(|offer| offer.offered),
                 Stand::Open => None,
                 Stand::Code | Stand::Unsure | Stand::Pending | Stand::Theirs(_) => return None,
             };
-            let kept = judged.held.of(&member.id);
-            let recorded =
-                kept.is_some_and(|kept| kept.chosen.is_some() || kept.code_used.is_some());
+            let access = judged.held.of(&member.id);
+            let used = access.is_some_and(|one| one.chosen.is_some() || one.code_used.is_some());
+            let been_in = used || member.last_seen.is_some() || member.last_signed_in.is_some();
+            let ours = judged.outside.is_some() || offer.is_some_and(|offer| offer.made);
             Some(Offered {
                 member: member.clone(),
                 at,
-                been_in: recorded || member.last_seen.is_some() || member.last_signed_in.is_some(),
+                kept: been_in || !ours,
             })
         })
         .collect()
@@ -234,9 +258,9 @@ pub(crate) fn offered(judged: &Judged, offers: &Offers) -> Vec<Offered> {
 /// The invitations that have run out, and what becomes of each.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Spent {
-    /// Offers nobody ever took up, which are removed.
+    /// Offers nobody ever took up on accounts this program made, which are removed.
     pub(crate) withdrawn: Vec<Offered>,
-    /// Accounts somebody has been in, which are switched off and kept.
+    /// Accounts somebody has been in or that were there before, which are switched off and kept.
     pub(crate) suspended: Vec<Offered>,
 }
 
@@ -255,7 +279,7 @@ pub(crate) fn run_out(offered: &[Offered], cutoff: Instant) -> Spent {
         if invitation.at.is_none_or(|at| at >= cutoff) {
             continue;
         }
-        if invitation.been_in {
+        if invitation.kept {
             spent.suspended.push(invitation.clone());
         } else {
             spent.withdrawn.push(invitation.clone());

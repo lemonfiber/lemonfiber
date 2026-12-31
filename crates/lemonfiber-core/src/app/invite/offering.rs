@@ -21,13 +21,16 @@ use super::standing::Held;
 /// where the household was read: a media server that did not answer has closed nothing. A
 /// record this program cannot read is not one it writes over.
 ///
+/// `made` says that this run made the account. One that was there stays what an offer still on
+/// record says of it.
+///
 /// # Errors
 ///
 /// What `refused` says of the account's name, where it cannot be written down.
 pub(super) fn begun(
     ctx: &Ctx,
     held: &Held,
-    member: &Member,
+    (member, made): (&Member, bool),
     refused: fn(&str) -> Problem,
 ) -> Result<Instant, Box<Problem>> {
     let now = ctx.stamp();
@@ -40,7 +43,12 @@ pub(super) fn begun(
             closed(offers, seen, now);
         }
         offers.making.remove(&member.name.to_lowercase());
-        offers.insert(member.id.clone(), Offer::begun(now));
+        let before = offers.get(&member.id).is_some_and(|before| before.made);
+        let offer = Offer {
+            made: made || before,
+            ..Offer::begun(now)
+        };
+        offers.insert(member.id.clone(), offer);
     })
     .map(|()| now)
     .map_err(|_| Box::new(refused(&member.name)))

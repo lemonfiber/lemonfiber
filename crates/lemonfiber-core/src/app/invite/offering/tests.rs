@@ -27,6 +27,7 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
         sealed: None,
         code: false,
         unfinished: false,
+        made: true,
     }
 }
 
@@ -74,7 +75,7 @@ fn offering(
         offers: offered_to(&ctx, before),
     };
 
-    assert!(begun(&ctx, &held, &account("4", false), unrecorded).is_ok());
+    assert!(begun(&ctx, &held, (&account("4", false), true), unrecorded).is_ok());
 
     on_record(&ctx)
 }
@@ -120,7 +121,7 @@ fn an_account_being_made_is_on_record_before_it_exists() {
 
     assert!(making(&ctx, "Somebody-4", true).is_ok());
     assert!(read().making.contains_key("somebody-4"));
-    assert!(begun(&ctx, &held, &account("4", false), unrecorded).is_ok());
+    assert!(begun(&ctx, &held, (&account("4", false), true), unrecorded).is_ok());
 
     let offers = read();
     assert!(offers.making.is_empty());
@@ -130,4 +131,26 @@ fn an_account_being_made_is_on_record_before_it_exists() {
 
     assert!(making(&ctx, "ed", true).is_ok() && making(&ctx, "Ed", false).is_ok());
     assert!(read().making.is_empty());
+}
+
+/// Who made an account is what an offer still on record of it says, whatever another offer on it
+/// says since, and one of which nothing is on record was there.
+#[test]
+fn who_made_an_account_stays_as_it_was_said() {
+    for (tag, before, made) in [("ours", &["4"][..], true), ("theirs", &[], false)] {
+        let scratch = Scratch::named(&format!("offering-again-{tag}"));
+        let ctx = keeping_in(&scratch);
+        crate::app::record::keep_beside(&ctx, RECORD, &offered_to(&ctx, before));
+        let held = Held {
+            household: None,
+            spent: Spent::default(),
+            offers: offered_to(&ctx, before),
+        };
+
+        assert!(begun(&ctx, &held, (&account("4", false), false), unrecorded).is_ok());
+
+        let offers = crate::invitation::on_record(&ctx).unwrap_or_default();
+        assert_eq!(offers.get("4").map(|one| one.made), Some(made), "{tag}");
+        assert_eq!(offers.keeps(Some(&account("4", false))), !made, "{tag}");
+    }
 }

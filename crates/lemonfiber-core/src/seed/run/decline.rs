@@ -21,7 +21,7 @@ use super::Ctx;
 use crate::app::invite::declining;
 use crate::app::targets::MediaServer;
 use crate::app_keys::DECLINE_APP;
-use crate::ports::service::{ActedOn, AppKeys, Declining, Failure};
+use crate::ports::service::{ActedOn, AppKeys, Declining, Failure, LocksOf};
 use crate::seed::{State, Wiring};
 
 /// What the report calls this connection, for the media server `server`.
@@ -90,13 +90,15 @@ pub(super) async fn seed_decline_key(
         Ok(pins) => pins,
         Err(detail) => return Some(settled(server, State::Failed { detail })),
     };
-    let older = fillers
+    let filler = fillers
         .filling(contract::CAPABILITY)
-        .is_some_and(|(filler, _)| declining::from_before_links(filler));
-    let acts_on = if older {
+        .map(|(filler, _)| filler);
+    let acts_on = if filler.is_some_and(declining::from_before_links) {
         None
     } else {
-        acted_on(server, client.as_ref()).await
+        let locks =
+            (!filler.is_some_and(declining::from_before_whose)).then_some(LocksOf::Everybody);
+        acted_on(server, client.as_ref(), locks).await
     };
     let held = decline.held().await.ok().flatten();
     let pinned = held
@@ -145,16 +147,19 @@ impl Handing<'_> {
 }
 
 /// `server` as the decline service is told of it: the API it answers in and the address of its
-/// internal TLS port, where it names both.
+/// internal TLS port, where it names both, with whose `locks` it may take over there where it can
+/// be told.
 async fn acted_on(
     server: &MediaServer,
     client: &dyn lemonfiber_contract::capabilities::media::serve::Fills,
+    locks: Option<LocksOf>,
 ) -> Option<ActedOn> {
     let pairing = server.pairing.as_ref()?;
     let port = client.declared().await.ok()?.ports.internal_tls?;
     Some(ActedOn {
         native: pairing.protocol.0.clone(),
         address: pairing.at.encrypted_at(port),
+        locks,
     })
 }
 

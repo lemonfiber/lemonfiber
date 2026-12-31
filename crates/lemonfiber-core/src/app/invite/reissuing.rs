@@ -169,7 +169,7 @@ impl Renewing<'_> {
         } = *self;
         let reachable = super::sendable(ctx, port).await?;
         let name = member.name.clone();
-        let page = super::served(ctx, manifest).await?;
+        let page = super::served(ctx, manifest, held.offers.keeps(Some(member))).await?;
         if rehearsed {
             let entry = InvitationEntry {
                 with_code: asked.with_code,
@@ -280,7 +280,7 @@ fn here(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, revoked: bool) -> V
 /// `Reset` rather than `Made`, because what the person needs to hear is different: nobody
 /// is being invited, and the news is that the password they had has stopped working. The
 /// window is the offer's: at the end of it the account is switched off, and kept for another
-/// reset rather than removed.
+/// reset, save one lemonfiber made that nobody was ever in, which is removed.
 fn renewed(
     name: String,
     reachable: crate::door::Address,

@@ -27,12 +27,27 @@ pub(crate) const SERVICE: &str = "decline";
 /// is told which media server it acts on.
 const LINKS_FROM: u32 = 1;
 
+/// The minor of `invite.decline` the service is told from which accounts were there before an
+/// invitation, and removes none of those, and whose locks it may take over.
+const TOLD_WHOSE_FROM: u32 = 2;
+
 /// Whether `filler`, the decline service, speaks a contract from before personal links. One not
 /// asked over that contract is not told apart here.
 pub(crate) fn from_before_links(filler: &crate::wiring::Filler) -> bool {
+    from_before(filler, LINKS_FROM)
+}
+
+/// Whether `filler`, the decline service, speaks a contract from before it is told which accounts
+/// to keep and whose locks it may take over.
+pub(crate) fn from_before_whose(filler: &crate::wiring::Filler) -> bool {
+    from_before(filler, TOLD_WHOSE_FROM)
+}
+
+/// Whether `filler`, the decline service, speaks its contract at a minor below `minor`.
+fn from_before(filler: &crate::wiring::Filler, minor: u32) -> bool {
     filler
         .declares(decline::CAPABILITY, decline::MAJOR)
-        .is_some_and(|minor| minor < LINKS_FROM)
+        .is_some_and(|declared| declared < minor)
 }
 
 /// How long the page's own address may take to answer over HTTPS.
@@ -65,6 +80,7 @@ pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations 
                     lapses: offer.lapses.seconds(),
                     sealed: offer.sealed.clone()?,
                     code: offer.code,
+                    keep: !offer.made,
                 })
             })
             .collect(),
@@ -194,18 +210,23 @@ const TOKEN: &str = "{token}";
 ///
 /// # Errors
 ///
-/// Where nothing serves such a page, where what does cannot be asked or speaks a contract from
-/// before it, where it has no address the household could arrive at, and where that address
-/// only sends a browser on to another.
+/// Where nothing serves such a page, where what does cannot be asked, speaks a contract from
+/// before it, or `keeps` an account and speaks one from before it is told of those, where it has
+/// no address the household could arrive at, and where that address only sends a browser on to
+/// another.
 pub(super) async fn page(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
+    keeps: bool,
 ) -> Result<Page, Box<Problem>> {
     let fillers = crate::app::targets::fillers_here(ctx, manifest);
     let unserved = || Box::new(unanswerable());
     let (filler, _) = fillers.filling(decline::CAPABILITY).ok_or_else(unserved)?;
     if from_before_links(filler) {
         return Err(Box::new(before_links(filler)));
+    }
+    if keeps && from_before_whose(filler) {
+        return Err(Box::new(before_keeping(filler)));
     }
     let silent = || Box::new(unanswered(filler));
     let declining = asked(ctx, &fillers).await.ok_or_else(silent)?;
@@ -318,10 +339,34 @@ fn unanswerable() -> Problem {
     )
 }
 
+/// Said where the plugin that brought `filler` cannot be told that an account is to be kept.
+fn before_keeping(filler: &crate::wiring::Filler) -> Problem {
+    let name = &filler.name;
+    Problem::new(
+        codes::invite::BEFORE_KEEPING,
+        format!(
+            "{name}'s plugin cannot be told which accounts to keep, so nothing was made or reset \
+             with it"
+        ),
+        "An account that was there before its invitation is switched off where nobody takes that \
+         up, and never removed. This version of the plugin would remove it",
+        updated(filler),
+    )
+}
+
+/// The update of the plugin that brought `filler`, and then this again.
+fn updated(filler: &crate::wiring::Filler) -> Remedy {
+    let plugin = filler.brought_by().unwrap_or(&filler.id);
+    Remedy::new(format!(
+        "Update {}'s plugin, then run this again",
+        filler.name
+    ))
+    .with_detail(format!("lemonfiber plugin update {plugin}"))
+}
+
 /// Said where the plugin that brought `filler` is from before personal links.
 pub(super) fn before_links(filler: &crate::wiring::Filler) -> Problem {
     let name = &filler.name;
-    let plugin = filler.brought_by().unwrap_or(&filler.id);
     Problem::new(
         codes::invite::BEFORE_LINKS,
         format!(
@@ -329,8 +374,7 @@ pub(super) fn before_links(filler: &crate::wiring::Filler) -> Problem {
         ),
         "An invited account starts with a password nobody is told, and this version of the \
          plugin cannot give or carry one",
-        Remedy::new(format!("Update {name}'s plugin, then run this again"))
-            .with_detail(format!("lemonfiber plugin update {plugin}")),
+        updated(filler),
     )
 }
 

@@ -9,7 +9,7 @@ use super::{signed_in, Offered};
 use crate::app::admitting::{Admitted, AtHand};
 use crate::app::members::Stands;
 use crate::app::Ctx;
-use crate::error::codes::admit::{CHOOSE_FIRST, NOT_THE_PASSWORD, UNCONFIRMED};
+use crate::error::codes::admit::{CHOOSE_FIRST, NOT_THE_PASSWORD, RESET_UNFINISHED, UNCONFIRMED};
 use crate::error::Problem;
 use crate::ports::service::Household;
 use crate::test_support::{a_context, a_password};
@@ -60,12 +60,31 @@ async fn a_one_time_code_opens_no_session() {
     );
 }
 
+/// A password that still works after a reset that was not finished opens nothing here, and is not
+/// called a one-time code: whoever typed it is sent to whoever finishes the reset.
+#[tokio::test]
+async fn a_password_from_before_an_unfinished_reset_is_no_one_time_code() {
+    let refused = at_the_door(Some("a7f3"), Stands::Unfinished).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|refused| refused.code),
+        Some(RESET_UNFINISHED)
+    );
+    let said = refused.map(|refused| format!("{} {}", refused.summary, refused.meaning));
+    assert!(said.is_some_and(|said| !said.contains("code")));
+}
+
 /// Whoever does not hold the account's password is answered the same whether the name is
 /// nobody's, somebody's, or somebody's who was only invited.
 #[tokio::test]
 async fn a_wrong_password_says_nothing_of_who_was_invited() {
     let nobody = at_the_door(None, Stands::In).await.err();
-    for stands in [Stands::OnlyInvited, Stands::RanOut, Stands::NotKnown] {
+    for stands in [
+        Stands::OnlyInvited,
+        Stands::Unfinished,
+        Stands::RanOut,
+        Stands::NotKnown,
+    ] {
         assert_eq!(at_the_door(None, stands).await.err(), nobody);
     }
     assert_eq!(nobody.map(|refused| refused.code), Some(NOT_THE_PASSWORD));

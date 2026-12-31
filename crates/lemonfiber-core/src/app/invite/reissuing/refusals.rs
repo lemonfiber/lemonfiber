@@ -3,6 +3,7 @@
 use crate::app::remove::becomes;
 use crate::commands::{reissue, remove};
 use crate::error::{codes, Problem, Remedy};
+use crate::instant::Instant;
 use crate::ports::service::{Member, TakenOut};
 
 /// Said where the media server will not say who holds an account.
@@ -51,12 +52,18 @@ pub(super) fn at_the_terminal(name: &str) -> Problem {
 
 /// Said where the media server would not finish `name`'s reset.
 ///
-/// How far it came is not known here, so nothing is claimed of the password they had.
-pub(in crate::app::invite) fn would_not_reissue(name: &str) -> Problem {
+/// How far it came is not known here, so nothing is claimed of the password they had. The offer it
+/// began stands, so the account is taken back at `until` like any other.
+pub(in crate::app::invite) fn would_not_reissue(name: &str, until: Instant) -> Problem {
     Problem::new(
         codes::reissue::WOULD_NOT_REISSUE,
         format!("the media server did not finish resetting {name}'s password"),
-        "The password they had may have stopped working, and nobody was told another one",
+        format!(
+            "The password they had may have stopped working, and nobody was told another one. \
+             Unless this is finished by {}, lemonfiber takes the account back, and then no \
+             password opens it",
+            until.said()
+        ),
         Remedy::new("Check the media server is running, then run this again, which finishes it")
             .with_detail(reissue(name)),
     )

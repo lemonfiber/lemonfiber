@@ -7,7 +7,8 @@
 //! which media server it acts on, takes a chosen password, and answers who claimed an
 //! invitation, which one-time code was used and which accounts the media server locked. From
 //! minor `2` it acts on invitations handed over without how the media server tells a claimed
-//! account.
+//! account, is told which accounts were there before an invitation and removes none of those, and
+//! is told whose locks for wrong passwords it may take over.
 
 use lemonfiber_ports::service::{
     ActedOn, Claimed, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld,
@@ -60,6 +61,7 @@ crate::contract! {
                         lapses: LAPSES,
                         sealed: SEALED.to_owned(),
                         code: false,
+                        keep: false,
                     }],
                     least: None,
                 },

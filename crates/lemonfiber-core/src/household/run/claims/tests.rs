@@ -49,6 +49,7 @@ fn told(stand: Stand, access: Access, tells: bool, until: Option<u64>) -> Member
         sealed: None,
         code: false,
         unfinished: false,
+        made: true,
     });
     entry(&ana(tells), &judged(stand, access), offer.as_ref(), day(5))
 }

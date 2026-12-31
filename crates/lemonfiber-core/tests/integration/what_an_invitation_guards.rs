@@ -221,7 +221,7 @@ fn inviting(name: &str, allowance: Allowance) -> Command {
 fn our_offers(directory: &std::path::Path) {
     let january = Instant::from_seconds(1_767_517_200);
     let yesterday = moment(-DAY + 10 * HOUR);
-    let offer = |at: Instant| serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+    let offer = |at: Instant| serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400), "made": true});
     let record = serde_json::json!({
         "7": offer(january), "5": offer(january), "11": offer(yesterday)
     });

@@ -33,6 +33,9 @@ pub enum Stands {
     /// They were invited and nobody chose a password yet, so what they proved is a one-time
     /// code.
     OnlyInvited,
+    /// A new way in to their account was begun and not finished, so what they proved is a
+    /// password it had before.
+    Unfinished,
     /// They were invited, and the invitation ran out before anybody took it up.
     RanOut,
     /// It could not be told.
@@ -60,7 +63,7 @@ pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
         return Stands::In;
     };
     if offer.unfinished && super::targets::accounts_outside(ctx).is_none() {
-        return Stands::OnlyInvited;
+        return Stands::Unfinished;
     }
     let stands = if chose_with(ctx, offer).await {
         Stands::In

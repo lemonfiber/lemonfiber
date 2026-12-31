@@ -91,6 +91,7 @@ fn offered(tag: &str, lapses_in: i64) -> Ctx {
             sealed: None,
             code: false,
             unfinished: false,
+            made: true,
         },
     )]
     .into_iter()
@@ -235,7 +236,7 @@ async fn an_offer_that_was_cut_off_opens_nothing() {
     })
     .is_ok());
 
-    assert_eq!(stands(&context, "a7f3").await, Stands::OnlyInvited);
+    assert_eq!(stands(&context, "a7f3").await, Stands::Unfinished);
     assert_eq!(on_record(&context), offers, "the offer was closed on it");
 }
 

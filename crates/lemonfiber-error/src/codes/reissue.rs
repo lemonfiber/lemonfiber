@@ -37,7 +37,8 @@ codes! {
         status: 500,
         since: "0.11.0",
         meaning: "The media server did not finish resetting that password. The one they had may \
-            have stopped working, and nobody was told another one.",
+            have stopped working, and nobody was told another one. The message says when \
+            lemonfiber takes the account back unless the reset is finished first.",
         remedy: "Check the media server is running, then run this again, which finishes it.",
         household: fault,
     }

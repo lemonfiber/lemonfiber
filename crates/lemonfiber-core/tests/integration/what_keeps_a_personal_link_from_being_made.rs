@@ -73,6 +73,45 @@ async fn a_plugin_that_carries_personal_links_keeps_none_from_being_made() {
     }
 }
 
+/// A decline service that cannot be told to keep an account would remove one lemonfiber did not
+/// make, so none is reset with it, nor anybody else invited beside one, and the command that
+/// updates its plugin is named.
+#[tokio::test]
+async fn a_plugin_that_cannot_keep_an_account_resets_none_lemonfiber_did_not_make() {
+    let updating = format!("lemonfiber plugin update {}", DECLINE.plugin);
+    let home = Home::new("unkept", Lifecycle::Running, Vec::new());
+    let home = home.speaking(DECLINE, "invite.decline@1.1");
+
+    let refused = home.reset(false, false).await;
+
+    assert!(
+        refused.as_ref().is_err_and(|problem| problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.detail.as_ref() == Some(&updating))),
+        "{refused:?}"
+    );
+    assert_eq!(code(refused), "INVITE-21");
+    assert!(home.changed().is_empty() && !home.offered());
+
+    let home = Home::new("kept-beside", Lifecycle::Running, Vec::new());
+    assert!(home.reset(false, false).await.is_ok());
+    let home = home.speaking(DECLINE, "invite.decline@1.1");
+    let bo = home
+        .run(Command::Invite(Inviting {
+            name: "bo".to_owned(),
+            allowance: Allowance::default(),
+            confirm: true,
+            with_code: false,
+        }))
+        .await;
+    assert_eq!(
+        bo.err().map(|problem| problem.code.as_str().to_owned()),
+        Some("INVITE-21".to_owned())
+    );
+    assert_eq!(times(&home, "invite"), 0);
+}
+
 /// Without randomness there is no password nobody could guess, so nobody is offered anything.
 #[tokio::test]
 async fn a_machine_without_randomness_offers_nothing() {
