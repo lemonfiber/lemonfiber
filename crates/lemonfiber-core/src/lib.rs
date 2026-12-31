@@ -86,6 +86,7 @@ pub mod frontend;
 pub mod generated;
 pub(crate) use lemonfiber_words::glossary;
 pub mod health;
+pub mod held;
 pub mod household;
 pub mod invitation;
 pub mod journal;

@@ -2,9 +2,9 @@ use std::fs::{File, OpenOptions};
 use std::path::PathBuf;
 
 use super::{
-    changed, directory, numbered, owned, owner_only, plain_files, private_directory, same_file,
-    set_mode, set_mode_at, sync_directory, unfollowed_unwaiting, volume, write_owner_only,
-    OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE,
+    changed, directory, is_mount_point, numbered, owned, owner_only, plain_files,
+    private_directory, same_file, set_mode, set_mode_at, sync_directory, unfollowed_unwaiting,
+    volume, write_owner_only, OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE,
 };
 use crate::scratch::Scratch;
 
@@ -421,4 +421,13 @@ fn a_link_at_the_staging_name_is_never_created_through() {
         !nowhere.exists(),
         "a dangling link made nothing where it pointed"
     );
+}
+
+#[test]
+fn a_directory_something_is_mounted_at_is_told_from_one_of_its_volume() {
+    let dir = Scratch::new("mounted");
+
+    assert!(!is_mount_point(dir.path()));
+    assert!(!is_mount_point(&dir.path().join("nothing")));
+    assert_eq!(is_mount_point(std::path::Path::new("/dev")), cfg!(unix));
 }

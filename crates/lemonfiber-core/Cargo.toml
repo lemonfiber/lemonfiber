@@ -61,6 +61,8 @@ serde_norway = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 chacha20poly1305 = { workspace = true }
+# The archive a service's own directories are handed over in, read and written entry by entry.
+tar = { workspace = true }
 
 [dev-dependencies]
 lemonfiber-error = { workspace = true, features = ["testing"] }

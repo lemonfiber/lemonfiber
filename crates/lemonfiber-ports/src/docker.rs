@@ -23,6 +23,7 @@ mod destination;
 mod held;
 mod locations;
 mod target;
+mod trees;
 
 pub use destination::Destination;
 pub use held::{
@@ -31,6 +32,7 @@ pub use held::{
 };
 pub use locations::{Locations, Mount, Presence};
 pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
+pub use trees::{Giving, Owner, Taking, Trees, Unmoved, TREES};
 
 /// What a container is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
