@@ -152,7 +152,8 @@ pub struct Invitation {
     /// Counted from when it was *offered*, which for an account whose password was
     /// taken off is the moment of the reset rather than when the account was made.
     /// What happens at the end depends on the account: one lemonfiber made that nobody has
-    /// been in is removed, and any other is switched off and kept.
+    /// been in is removed, where the media server tells that nobody chose a password, and any
+    /// other is switched off and kept.
     pub hours: i64,
     /// Invitations nobody claimed in time, removed on the way past.
     ///
