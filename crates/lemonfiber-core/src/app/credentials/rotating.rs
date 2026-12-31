@@ -194,6 +194,12 @@ async fn administrator(ctx: &Ctx, held: &Held, fillers: &crate::wiring::Fillers)
                 .into(),
             },
         ),
+        Err(Replacing::Closed(detail)) => Rotation::stopped(
+            &held.name,
+            Settled::Refused {
+                detail: detail.into(),
+            },
+        ),
         Err(Replacing::Unproven(detail)) => unproven(held, &detail),
         Err(Replacing::Unkept(detail)) => {
             Rotation::stopped(&held.name, Settled::ReplacedUnproven { detail })
@@ -213,6 +219,8 @@ pub(crate) enum Replaced {
 pub(crate) enum Replacing {
     /// The media server refused the password lemonfiber holds.
     Refused,
+    /// The account is locked or switched off, so nothing was replaced; what opens it, in words.
+    Closed(String),
     /// Nothing usable answered, or there was nothing to replace with; why, in words.
     Unproven(String),
     /// The media server took the replacement and it could not be moved into place; why, in

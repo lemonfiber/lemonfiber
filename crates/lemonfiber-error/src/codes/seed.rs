@@ -62,4 +62,15 @@ codes! {
         remedy: "Update the plugin with lemonfiber plugin update, naming it, then try again.",
         household: fault,
     }
+    /// Raised when the account a service is signed in to with is locked or switched off.
+    SERVICE_CLOSED = "SEED-7" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The account a service was asked with is locked after too many wrong passwords, \
+            or somebody switched it off. That says nothing against the password, and nothing was \
+            changed.",
+        remedy: "Open the account in the service itself, as the message says, then try again.",
+        household: fault,
+    }
 }

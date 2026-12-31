@@ -62,6 +62,7 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.opens_without_password("off").await),
         format!("{:?}", source.opens_without_password("directory").await),
         format!("{:?}", source.lock_after("a7f3", 5).await),
+        format!("{:?}", source.never_lock("a7f3").await),
     ]
 }
 
@@ -80,7 +81,8 @@ async fn an_identity_source_answers_and_is_told_through_its_contract_as_it_is_in
             "allow",
             "claimable",
             "suspend",
-            "lock"
+            "lock",
+            "never"
         ]
     );
 }
@@ -92,7 +94,7 @@ fn the_invited_account_is_asked_about_before_it_is_switched_off_or_gone() {
     let source = source::capability();
     let at = |name: &str| source.operations.iter().position(|one| one.name == name);
 
-    for asked in ["opens_without_password", "lock_after"] {
+    for asked in ["opens_without_password", "lock_after", "never_lock"] {
         for over in ["suspend", "withdraw"] {
             assert!(
                 at("claimable") < at(asked) && at(asked) < at(over),

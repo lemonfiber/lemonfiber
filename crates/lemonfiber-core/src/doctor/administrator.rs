@@ -26,7 +26,7 @@ use crate::app::targets::{last_refused, recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
 use crate::error::{Problem, Remedy, State};
-use crate::ports::service::Failure;
+use crate::ports::service::{Diagnose as _, Failure};
 use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
 
 /// The media server's administrator, as lemonfiber holds the password of it.
@@ -184,7 +184,7 @@ async fn verdict(administrator: &Administrator) -> Verdict {
         match held_is_taken(administrator, asked.as_ref()).await {
             Ok(true) => {}
             Ok(false) => return Verdict::Fail(refused(administrator)),
-            Err(_) => return unproven(administrator),
+            Err(failure) => return unsaid(administrator, &failure),
         }
     }
     match asked.household().await {
@@ -193,7 +193,16 @@ async fn verdict(administrator: &Administrator) -> Verdict {
             Verdict::Pass { note: None }
         }
         Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
-        Err(_) => unproven(administrator),
+        Err(failure) => unsaid(administrator, &failure),
+    }
+}
+
+/// What `failure`, which says nothing of the password held, comes to: an account that is closed
+/// is a fault of its own, and anything else leaves the password unproven.
+fn unsaid(administrator: &Administrator, failure: &Failure) -> Verdict {
+    match failure {
+        Failure::Closed { .. } => Verdict::Fail(failure.problem()),
+        _ => unproven(administrator),
     }
 }
 

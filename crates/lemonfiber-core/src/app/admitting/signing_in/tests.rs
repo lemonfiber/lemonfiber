@@ -35,6 +35,14 @@ impl AtHand for Standing {
 /// server takes the pair for `known` and that account stands as `stands`.
 async fn at_the_door(known: Option<&str>, stands: Stands) -> Result<Admitted, Box<Problem>> {
     let household = known.map_or_else(Recognising::knowing_nobody, Recognising::knowing);
+    at_the_door_of(household, stands).await
+}
+
+/// The same, at a media server that answers as `household` does.
+async fn at_the_door_of(
+    household: Arc<Recognising>,
+    stands: Stands,
+) -> Result<Admitted, Box<Problem>> {
     let ctx = a_context()
         .build()
         .with_random(Arc::new(Chance::cycling()))
@@ -92,6 +100,19 @@ async fn a_wrong_password_says_nothing_of_who_was_invited() {
         at_the_door(Some("a7f3"), Stands::RanOut).await.err(),
         at_the_door(None, Stands::In).await.err()
     );
+}
+
+/// An account that is locked or switched off is no more told of than one nobody has, so nobody
+/// learns at the door that it exists.
+#[tokio::test]
+async fn a_closed_account_is_answered_as_a_wrong_password_is() {
+    let household = Recognising::knowing("a7f3");
+    household.close();
+
+    let closed = at_the_door_of(household, Stands::In).await.err();
+
+    assert!(closed.is_some());
+    assert_eq!(closed, at_the_door(None, Stands::In).await.err());
 }
 
 /// Where nothing says whether the password is one of their own, nobody is let in on it.

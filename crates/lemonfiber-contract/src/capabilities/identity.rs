@@ -139,6 +139,10 @@ crate::contract! {
                 id: invited(),
                 wrong: 5,
             };
+            /// Have an account that administers the server never locked for wrong passwords, and
+            /// forget those counted, in one write. An account that does not administer it is
+            /// refused, and one that is locked or switched off stays so.
+            fn never_lock(str id: &str) -> () where since = 5, asks = Asked { id: invited() };
             /// Switch an account off. One that administers the service loses that role with it; the
             /// only one that does is refused and stays as it is. From minor 2 its count of wrong
             /// passwords is put at none, also where it is off already.

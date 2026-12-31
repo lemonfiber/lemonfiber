@@ -439,6 +439,29 @@ async fn a_replacement_the_adapter_refuses_leaves_the_password_in_force() {
     assert_eq!(over.sent.len(), 1);
 }
 
+/// An account that is locked or switched off says nothing of the password, so the one in force
+/// stays, the replacement it never got is forgotten, and what opens the account is said.
+#[tokio::test]
+async fn a_replacement_a_closed_account_never_got_is_forgotten_and_blames_no_password() {
+    let over = rotated_answering(
+        "closed-over-contract",
+        false,
+        true,
+        crate::test_support::media::closed("Switch it on under Users"),
+    )
+    .await;
+
+    assert!(matches!(
+        &over.rotated,
+        Err(super::Replacing::Closed(said))
+            if said.contains("switched off") && said.contains("Switch it on under Users")
+    ));
+    assert!(over.recorded.is_empty(), "the password in force moved");
+    assert!(over.pending.is_empty(), "a password it never got was kept");
+    assert!(over.handed.is_empty());
+    assert_eq!(over.sent.len(), 1);
+}
+
 /// A server that could not say whether it took the replacement leaves the password in
 /// force as it was and keeps the replacement it was sent under the pending setting,
 /// which is written before the adapter is asked.

@@ -54,6 +54,15 @@ pub(crate) async fn replace_admin_password(
             forgotten(ctx, setting);
             Err(Replacing::Refused)
         }
+        Err(Failure::Closed { service, closed }) => {
+            forgotten(ctx, setting);
+            Err(Replacing::Closed(format!(
+                "The account lemonfiber signs in with at {service} {}, so nothing was replaced: \
+                 the password lemonfiber holds is the one it was before. {}",
+                closed.by.said(),
+                closed.opening(&service).action
+            )))
+        }
         Err(failure) => {
             kept(ctx, setting, &replacement);
             Err(Replacing::Unproven(said(&failure)))

@@ -20,7 +20,7 @@ use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
 pub use super::adapted::{
-    answered, holding_keys, refused, refusing, taken, unavailable, KEY, PORT,
+    answered, closed, holding_keys, refused, refusing, taken, unavailable, KEY, PORT,
 };
 use super::adapted::{asked_at, path_of, running as running_all, Adapted};
 use super::guards::DECLINE;

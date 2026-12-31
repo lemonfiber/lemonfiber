@@ -2,13 +2,13 @@
 //!
 //! A refusal is a problem document whose `type` is one the contract declares, so the core
 //! turns it into its own answer by that word alone and never by reading the prose an
-//! adapter wrote beside it. The five types are the five ways a port already fails
+//! adapter wrote beside it. Six types are the six ways a port already fails
 //! ([`Failure`]), plus three that only a contract can: a call nobody declared, one whose body
 //! did not read, and an operation added after the adapter was built.
 
 use std::any::Any;
 
-use lemonfiber_ports::service::Failure;
+use lemonfiber_ports::service::{Closed, Failure};
 use serde::{Deserialize, Serialize};
 
 pub use lemonfiber_ports::http::{JSON, PROBLEM};
@@ -21,6 +21,10 @@ pub enum Kind {
     Unavailable,
     /// The upstream refused the credential the adapter holds for it.
     Unauthorised,
+    /// The upstream answered that the account asked about, or the one the adapter signs in with,
+    /// is locked or switched off. Answered by a filler of `identity.source` alone, and never
+    /// where the upstream refused the password.
+    Closed,
     /// The upstream answered in a way the adapter did not expect.
     Refused,
     /// The upstream speaks a release the adapter does not support, or cannot perform the
@@ -44,7 +48,7 @@ impl Kind {
     pub const fn status(self) -> u16 {
         match self {
             Self::Unavailable => 503,
-            Self::Unauthorised => 502,
+            Self::Unauthorised | Self::Closed => 502,
             Self::Refused | Self::Unsupported | Self::NotKnown => 500,
             Self::UnknownOperation => 404,
             Self::NotAsked | Self::Disallowed => 400,
@@ -61,6 +65,9 @@ pub struct Refusal {
     pub kind: Kind,
     /// What the adapter said, for a person reading a log. Never decided on.
     pub detail: String,
+    /// What closed the account and what opens it: given with `closed`, and with nothing else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<Closed>,
 }
 
 impl Refusal {
@@ -70,6 +77,7 @@ impl Refusal {
         Self {
             kind,
             detail: detail.into(),
+            closed: None,
         }
     }
 
@@ -111,6 +119,10 @@ impl Refusal {
                 detail,
             },
             Kind::Disallowed => Failure::Disallowed { service, detail },
+            Kind::Closed => match self.closed.clone() {
+                Some(closed) => Failure::Closed { service, closed },
+                None => Failure::Refused { service, detail },
+            },
             Kind::Refused | Kind::UnknownOperation | Kind::NotAsked => {
                 Failure::Refused { service, detail }
             }
@@ -128,6 +140,10 @@ impl From<&Failure> for Refusal {
                 Kind::Unauthorised,
                 format!("{service} rejected the credential"),
             ),
+            Failure::Closed { closed, .. } => Self {
+                closed: Some(closed.clone()),
+                ..Self::new(Kind::Closed, failure.to_string())
+            },
             Failure::Refused { detail, .. } => Self::new(Kind::Refused, detail.clone()),
             Failure::Unsupported { detail, .. } => Self::new(Kind::Unsupported, detail.clone()),
             Failure::Disallowed { detail, .. } => Self::new(Kind::Disallowed, detail.clone()),
