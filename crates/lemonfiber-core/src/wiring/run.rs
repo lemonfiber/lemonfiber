@@ -139,14 +139,7 @@ async fn substituting(
         (&held, &chosen),
     );
     let signing_in = signing_in(ctx, &manifest, &installed, (&filling.capability, &chosen));
-    let running = crate::settings::restarting::listed(ctx).await;
-    let restarts = crate::app::plugins::chosen_again(
-        ctx,
-        (&manifest, installed.installed()),
-        &chosen,
-        (stopping(&substitution, &running), &substitution.starts),
-    )
-    .await;
+    let restarts = started_again(ctx, (&manifest, &installed), &chosen, &substitution).await;
     let standing = offer(&substitution, signing_in.as_deref(), &restarts);
     let created_again = crate::app::project::loose(ctx, &substitution.starts, &[]).await;
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
@@ -216,6 +209,19 @@ async fn substituting(
 
     let unran = carried_out(ctx, &stack, &substitution).await;
     Ok(reading(true, unran, taken(ctx, &manifest).await))
+}
+
+/// Each running service that choosing as `chosen` does stops and starts again beside those
+/// `substitution` names.
+async fn started_again(
+    ctx: &Ctx,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &crate::plugin::Register),
+    chosen: &super::Chosen,
+    substitution: &crate::wiring::Substitution,
+) -> Vec<String> {
+    let running = crate::settings::restarting::listed(ctx).await;
+    let parts = (stopping(substitution, &running), &*substitution.starts);
+    crate::app::plugins::chosen_again(ctx, (manifest, installed.installed()), chosen, parts).await
 }
 
 /// What `chosen`, a choice for `capability`, would mean for who signs in and who can be
