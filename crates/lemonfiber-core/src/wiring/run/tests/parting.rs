@@ -252,7 +252,7 @@ fn severed(ctx: &mut crate::app::Ctx) {
 
 /// Chosen back, a part whose network went while it was stopped is created again before it
 /// starts, and the reading names it.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_part_chosen_back_after_its_network_went_is_created_again_first() {
     let (mut ctx, runner) = engine("parted-back", 0);
     let there = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;

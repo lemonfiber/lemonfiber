@@ -64,7 +64,7 @@ async fn both_choices_are_one_entry_in_the_journal_and_one_undo_takes_both_back(
     assert_eq!(recorded(&at), None);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_stacks_server_chosen_back_is_signed_in_through_again() {
     let (ctx, _) = beside("signing-back");
     let there = agreed(&ctx, fill("media.serve", "server")).await;
@@ -104,7 +104,7 @@ async fn a_reading_names_what_goes_along_and_writes_nothing() {
     assert!(journal(&ctx).is_empty());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn what_was_said_of_the_choice_that_goes_along_goes_with_the_choice_it_was_for() {
     let (ctx, at) = beside("signing-said");
     let said = |capability: &str, service: &str, reason: &str| Filling {

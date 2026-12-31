@@ -7,13 +7,14 @@
 //! through the adapter in front of it until it says it answers.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use futures_util::future::join_all;
 
 use super::super::Ctx;
 use super::launching::Footing;
 use crate::model::Unran;
-use crate::patience::Patience;
+use crate::patience::{Patience, STILL};
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
 use crate::seed::run::Followed;
@@ -178,6 +179,35 @@ const fn alive(lifecycle: Lifecycle) -> bool {
     )
 }
 
+/// Whether `service` stands still among `held`: every container of it ended, or there is none.
+/// One that was created waits for the service it depends on, and is not.
+pub(super) fn still(held: &[Container], service: &str) -> bool {
+    held.iter().filter(|one| one.service == service).all(|one| {
+        matches!(
+            one.lifecycle,
+            Lifecycle::Exited | Lifecycle::Dead | Lifecycle::Removing
+        )
+    })
+}
+
+/// Whether `service` did among `held` what it is there for: one of those `ending`, which ended
+/// well.
+pub(super) fn done(held: &[Container], service: &str, ending: &BTreeSet<String>) -> bool {
+    ending.contains(service)
+        && of(held, service)
+            .is_some_and(|one| one.lifecycle == Lifecycle::Exited && one.exit == Some(0))
+}
+
+/// Each service of the project as written, with the operator's overlays over it, that does one
+/// thing and ends.
+pub(super) fn ending(ctx: &Ctx) -> BTreeSet<String> {
+    let documents: Vec<String> = crate::app::project::held(ctx)
+        .into_iter()
+        .chain(crate::app::project::overlays(ctx))
+        .collect();
+    crate::project::ending(&documents)
+}
+
 /// Wait for every service whose container is another than `before` held to answer, asked
 /// through the adapter in front of it or the one it is, as [`came_up_within`] does.
 pub(crate) async fn answered(
@@ -191,8 +221,9 @@ pub(crate) async fn answered(
 
 /// Each of `started`, and each service whose container is another than `before` held, but those
 /// that run on a schedule and exit and those of `halted`, waited on side by side within the
-/// bound `ctx` is held to: until the engine reads it healthy, or running where it declares no
-/// probe, and then until the adapter in front of it, or the one it is, says its upstream
+/// bound `ctx` is held to, the command that brings them up having run to its end: until the engine
+/// reads it healthy, or running where it declares no probe, or as having done the one thing it is
+/// there for, or it stood still for as long as [`STILL`] is, and then until the adapter in front of it, or the one it is, says its upstream
 /// answers; each that did not, with why.
 pub(crate) async fn came_up_within(
     ctx: &Ctx,
@@ -222,14 +253,23 @@ pub(crate) async fn came_up_within(
         let (_, services) = behind.entry(at).or_insert((speaker, Vec::new()));
         services.push(service.as_str());
     }
+    let ending = &ending(ctx);
     let waits = behind
         .into_values()
-        .map(|(speaker, services)| came_up(ctx, speaker, services));
+        .map(|(speaker, services)| came_up(ctx, speaker, (services, ending)));
     let (unhealthy, silent): (Vec<_>, Vec<_>) = join_all(waits).await.into_iter().unzip();
     let mut unran: Vec<Unran> = unhealthy.into_iter().flatten().collect();
     unran.sort_by(|one, other| one.service.cmp(&other.service));
     unran.extend(silent.into_iter().flatten());
     unran
+}
+
+/// How the services of one wait stand.
+struct Stood {
+    /// The project's containers, where the engine says.
+    held: Option<Vec<Container>>,
+    /// Whether those not up stood still for long enough that nothing is expected of them.
+    over: bool,
 }
 
 /// Each of `services`, which `speaker` speaks for, that is not healthy in time, with why, and
@@ -238,22 +278,45 @@ pub(crate) async fn came_up_within(
 async fn came_up(
     ctx: &Ctx,
     speaker: Option<&Filler>,
-    services: Vec<&str>,
+    (services, ending): (Vec<&str>, &BTreeSet<String>),
 ) -> (Vec<Unran>, Option<Unran>) {
-    let listing = || async { ctx.seams.engine.list(&ctx.settings.project).await.ok() };
-    let settled = |held: &Option<Vec<Container>>| unhealthy(&services, held.as_deref()).is_empty();
+    let looks = AtomicU32::new(0);
+    let listing = || async {
+        let held = ctx.seams.engine.list(&ctx.settings.project).await.ok();
+        let standing = held.as_deref().is_some_and(|held| {
+            let down = unhealthy(&services, Some(held), ending);
+            down.iter().all(|one| still(held, one))
+        });
+        let over = if standing {
+            looks.fetch_add(1, Ordering::SeqCst) >= STILL.asks
+        } else {
+            looks.store(0, Ordering::SeqCst);
+            false
+        };
+        Stood { held, over }
+    };
+    let down = |held: Option<&[Container]>| unhealthy(&services, held, ending);
+    let settled = |stood: &Stood| stood.over || down(stood.held.as_deref()).is_empty();
     let patience = Patience::within(ctx.left());
-    let held = (ctx.until(patience, None, listing, settled).await).flatten();
-    let down = unhealthy(&services, held.as_deref());
+    let stood = ctx.until(patience, None, listing, settled).await;
+    let (held, over) = stood.map_or((None, false), |stood| (stood.held, stood.over));
+    let down = down(held.as_deref());
     let mut unran = Vec::new();
     for service in &down {
+        let standing = super::settling::standing(ctx, service).await;
         unran.push(Unran {
             service: (*service).to_owned(),
-            because: format!(
-                "it did not become healthy within {} seconds{}",
-                ctx.whole().as_secs(),
-                super::settling::standing(ctx, service).await
-            ),
+            because: if over {
+                format!(
+                    "it does not run, and nothing started it again in {} seconds{standing}",
+                    STILL.longest().as_secs()
+                )
+            } else {
+                format!(
+                    "it did not become healthy within {} seconds{standing}",
+                    ctx.whole().as_secs()
+                )
+            },
         });
     }
     let runs = |speaker: &str| {
@@ -300,12 +363,23 @@ pub(crate) fn every_filler(
     )
 }
 
-/// Each of `services` that is not healthy among `held`, every one of them where the engine did
-/// not say what it holds.
-fn unhealthy<'s>(services: &[&'s str], held: Option<&[Container]>) -> Vec<&'s str> {
-    let of = |service: &str| held?.iter().find(|one| one.service == service);
+/// Each of `services` that is neither healthy among `held` nor done, as one of those `ending`
+/// may be, every one of them where the engine did not say what it holds.
+fn unhealthy<'s>(
+    services: &[&'s str],
+    held: Option<&[Container]>,
+    ending: &BTreeSet<String>,
+) -> Vec<&'s str> {
+    let held = held.unwrap_or_default();
     let services = services.iter().copied();
-    services.filter(|service| !healthy(of(service))).collect()
+    services
+        .filter(|service| !healthy(of(held, service)) && !done(held, service, ending))
+        .collect()
+}
+
+/// The container of `service` among `held`.
+pub(super) fn of<'c>(held: &'c [Container], service: &str) -> Option<&'c Container> {
+    held.iter().find(|one| one.service == service)
 }
 
 /// Why `speaker` did not say its upstream answers in time, or nothing where it did.

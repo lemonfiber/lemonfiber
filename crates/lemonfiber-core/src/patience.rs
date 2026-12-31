@@ -25,6 +25,18 @@ pub(crate) const RESTART: Patience = Patience {
     asks: 40,
 };
 
+/// A container that ended, or that is not there, before nothing is expected of it any more.
+///
+/// Longer than any engine leaves one it starts again by itself so: read in their sources, Docker
+/// 28.0 says of such a container that it is restarting from the moment it ended, and Podman 5.3
+/// has it down as ended for as long as it takes to set up its network and start it, without a
+/// pause of its own. Compose 2.32 creates the container that replaces another before it stops
+/// that one, so a service it is making anew has one throughout.
+pub(crate) const STILL: Patience = Patience {
+    between: RESTART.between,
+    asks: 5,
+};
+
 /// A media server reading one item afresh in the background.
 pub(crate) const REFRESH: Patience = Patience {
     between: Duration::from_secs(3),

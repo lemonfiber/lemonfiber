@@ -6151,11 +6151,11 @@
           },
           "restarting": {
             "$ref": "#/components/schemas/TakesAway",
-            "description": "Restarting services."
+            "description": "Restarting services, counted as `starting` is."
           },
           "starting": {
             "$ref": "#/components/schemas/TakesAway",
-            "description": "Bringing services up, whether a whole form or named services inside one."
+            "description": "Bringing services up, whether a whole form or named services inside one, counted from\nwhen their containers are started: fetching images comes before it."
           },
           "stopping": {
             "$ref": "#/components/schemas/TakesAway",
@@ -6167,7 +6167,7 @@
           },
           "switching": {
             "$ref": "#/components/schemas/TakesAway",
-            "description": "Changing the running set, which stops whatever falls outside the new one."
+            "description": "Changing the running set, which stops whatever falls outside the new one, counted as\n`starting` is."
           }
         },
         "required": [

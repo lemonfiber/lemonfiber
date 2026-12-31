@@ -10,12 +10,13 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::super::Ctx;
-use super::recreated::Containers;
+use super::recreated::{self, Containers};
 use super::waiting;
 use crate::docker::{condition, survey_beside, unsettled, Service};
 use crate::error::Problem;
 use crate::error::{Diagnose, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};
+use crate::patience::STILL;
 use crate::ports::docker::{LogLine, LogQuery};
 use crate::stack::compose::Action;
 
@@ -39,7 +40,9 @@ const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 /// silence exactly where they have most reason to think the command has hung.
 ///
 /// A service the start did not address that has no container, or a stopped one, is not waited
-/// for: nothing is going to start it. Nor is one of `held`, held back until the operator gives
+/// for: nothing is going to start it. One it did address that has none, or one that ended, is
+/// waited for no longer than [`STILL`] is, and one that did the one thing it is there for is not
+/// waited for at all. Nor is one of `held`, held back until the operator gives
 /// what it needs to start, which the start does not start.
 async fn settle(
     ctx: &Ctx,
@@ -52,6 +55,8 @@ async fn settle(
     // narration on its own interval rather than on the poll's.
     let mut spoken = 0;
     let beside = crate::app::plugins::read_beside(ctx, manifest);
+    let ending = recreated::ending(ctx);
+    let mut still = None;
 
     loop {
         let containers = ctx
@@ -82,6 +87,7 @@ async fn settle(
             })
             .filter(|service| !held.iter().any(|one| one.service == service.id))
             .filter(|service| !halted.contains(&service.id))
+            .filter(|service| !recreated::done(&containers, &service.id, &ending))
             .map(|service| service.id.clone())
             .collect();
         if waiting.is_empty() {
@@ -91,7 +97,11 @@ async fn settle(
         // Checked after the survey rather than before it, so a patience of zero
         // still reports what it saw rather than reporting nothing at all.
         let now = ctx.seams.clock.now();
-        if now >= deadline {
+        let standing = |service: &String| recreated::still(&containers, service);
+        still = (waiting.iter().all(standing)).then(|| still.unwrap_or(now));
+        let stood = |since| now.duration_since(since).unwrap_or_default() >= STILL.longest();
+        let over = still.is_some_and(stood);
+        if over || now >= deadline {
             crate::autostart::run::fell_short(ctx, &waiting);
             let gone: Vec<String> = services
                 .iter()
@@ -311,7 +321,7 @@ pub(crate) async fn settled_into(
         Ok(settled) => settled,
         Err(problem) => return Err(super::first::carried(problem, &first)),
     };
-    super::recreated::answered(ctx, manifest, before, &halted).await;
+    recreated::answered(ctx, manifest, before, &halted).await;
     report.first = first;
     report.condition = Some(condition(&settled));
     report.services = settled;

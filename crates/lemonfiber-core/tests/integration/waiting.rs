@@ -26,12 +26,13 @@ const PATIENCE: Duration = Duration::from_secs(180);
 
 /// A context whose stack answers this way, waiting the budget a real start waits.
 fn ctx(health: Health) -> Ctx {
+    over(Reporting::holding(&LIBRARY, Lifecycle::Running, health))
+}
+
+/// The same, over `engine`.
+fn over(engine: Reporting) -> Ctx {
     lemonfiber_testing::a_context()
-        .engine(Arc::new(Reporting::holding(
-            &LIBRARY,
-            Lifecycle::Running,
-            health,
-        )))
+        .engine(Arc::new(engine))
         .clock(Following::started())
         .filesystem(Files::empty())
         // Faked so a start's port pre-flight never reaches a real daemon: what else is
@@ -142,8 +143,8 @@ async fn a_start_that_settles_at_once_says_nothing() {
 /// A rehearsal waits for nothing, so it has nothing to say about waiting. It stops
 /// before the single irreversible step, and the wait is on the far side of it.
 ///
-/// It is not silent, and that is deliberate elsewhere: a rehearsal states what the
-/// real run would take away, because what it would cost is the one question the flag
+/// It is not silent, and that is deliberate elsewhere: a rehearsal states how long the
+/// real run may take, because what it would cost is the one question the flag
 /// exists to answer. So the claim here is about the wait rather than about the
 /// narrator being empty — asserting emptiness would make this test fail the day any
 /// other sentence is added, whatever it said.
@@ -167,7 +168,7 @@ async fn a_rehearsal_waits_for_nothing_and_says_nothing_about_waiting() {
     let said = heard.said();
     assert!(
         said.iter()
-            .all(|line| line.starts_with("this takes services")),
+            .all(|line| line.starts_with("images this machine does not have yet")),
         "a rehearsal narrated a wait it never did: {said:?}"
     );
 }
@@ -188,4 +189,62 @@ async fn a_wait_nobody_is_listening_to_ends_the_same_way() {
     .await;
 
     assert!(refused.is_err(), "the stack never settled");
+}
+
+/// A start whose service ended, or has no container, says so without waiting its budget out:
+/// nothing brings that service up any more. One that is paused is waited for.
+#[tokio::test(start_paused = true)]
+async fn a_service_nothing_brings_up_any_more_ends_the_wait() {
+    for (lifecycle, waited) in [
+        (Some(Lifecycle::Exited), Duration::from_secs(15)),
+        (None, Duration::from_secs(15)),
+        (Some(Lifecycle::Paused), PATIENCE),
+    ] {
+        let held: &[&str] = if lifecycle.is_some() { &LIBRARY } else { &[] };
+        let engine =
+            Reporting::holding(held, lifecycle.unwrap_or(Lifecycle::Running), Health::None);
+        let ctx = over(engine);
+        let began = tokio::time::Instant::now();
+
+        let refused = started(
+            &ctx,
+            &named(&["library"]),
+            &[],
+            (Some(0), &Containers::default()),
+        )
+        .await
+        .err();
+
+        assert_eq!(
+            refused.map(|problem| problem.code),
+            Some(lemonfiber_core::error::codes::life::NEVER_SETTLED),
+            "{lifecycle:?}"
+        );
+        assert_eq!(began.elapsed(), waited, "{lifecycle:?}");
+    }
+}
+
+/// A start whose services the operator's overlay has do one thing and end is done once they
+/// ended well.
+#[tokio::test(start_paused = true)]
+async fn services_that_end_well_as_they_are_meant_to_end_the_wait_at_once() {
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Exited, Health::None).exiting(0);
+    let mut ctx = over(engine);
+    let held = lemonfiber_fixtures::scratch::Scratch::new("waiting-ended-well");
+    let overlay = held.join("overlay.yml");
+    let once = LIBRARY.map(|service| format!("  {service}:\n    restart: \"no\"\n"));
+    assert!(std::fs::write(&overlay, format!("services:\n{}", once.concat())).is_ok());
+    ctx.settings.overlays = vec![overlay];
+    let began = tokio::time::Instant::now();
+
+    let ended = started(
+        &ctx,
+        &named(&["library"]),
+        &[],
+        (Some(0), &Containers::default()),
+    )
+    .await;
+
+    assert!(ended.is_ok(), "{ended:?}");
+    assert_eq!(began.elapsed(), Duration::ZERO);
 }

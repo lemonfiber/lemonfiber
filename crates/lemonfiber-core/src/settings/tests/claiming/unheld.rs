@@ -13,12 +13,7 @@ use crate::stack::compose::Action;
 
 /// The answering plugin, its service needing nothing of the operator to start.
 pub(super) fn needing_nothing() -> String {
-    without_its_key(PLUGIN)
-}
-
-/// `plugin`, no service of it needing the key.
-pub(super) fn without_its_key(plugin: &str) -> String {
-    let plugin = plugin
+    let plugin = PLUGIN
         .replace("[service.env]\nPRIVATE_KEY = { secret = \"private-key\" }\n", "")
         .replace(
             "[[secret]]\nid            = \"private-key\"\nof            = \"answering\"\nwhy           = \"Opens what it answers\"\nrecorded_with = \"minted\"\n",

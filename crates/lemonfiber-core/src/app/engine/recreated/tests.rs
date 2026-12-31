@@ -296,6 +296,102 @@ async fn an_adapter_whose_upstream_did_not_come_up_is_named_and_not_waited_on() 
             == "it was not asked whether its upstream answers, since jellyfin did not come up"),
         "{unran:?}"
     );
-    assert_eq!(began.elapsed(), crate::patience::RESTART.longest());
+    assert_eq!(began.elapsed(), crate::patience::STILL.longest());
     assert_eq!(readied(&http), 0);
+}
+
+/// A service with no container, or whose container ended, is named once it stood still for long
+/// enough. One created and waiting for what it depends on, one the engine is starting again and
+/// one that is paused are waited on for as long as any other.
+#[tokio::test(start_paused = true)]
+async fn a_service_nothing_brings_up_any_more_is_not_waited_on() {
+    let longest = crate::patience::RESTART.longest();
+    let still = crate::patience::STILL.longest();
+    for (standing, waited, said) in [
+        (None, still, "it has no container"),
+        (Some(Lifecycle::Exited), still, "its container is exited"),
+        (Some(Lifecycle::Dead), still, "its container is dead"),
+        (
+            Some(Lifecycle::Created),
+            longest,
+            "its container is created",
+        ),
+        (Some(Lifecycle::Paused), longest, "its container is paused"),
+        (
+            Some(Lifecycle::Restarting),
+            longest,
+            "its container is restarting",
+        ),
+    ] {
+        let held: &[&str] = if standing.is_some() { &["bazarr"] } else { &[] };
+        let lifecycle = standing.unwrap_or(Lifecycle::Running);
+        let engine = Reporting::holding(held, lifecycle, Health::None);
+        let mut ctx = machine("started-over", Fake::by_path(Vec::new()), engine);
+        ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+        let began = tokio::time::Instant::now();
+
+        let unran = brought(&ctx, &["bazarr"]).await;
+
+        assert_eq!(named(&unran), ["bazarr"], "{standing:?}");
+        assert!(why(&unran).contains(said), "{unran:?}");
+        let over = why(&unran)
+            .starts_with("it does not run, and nothing started it again in 15 seconds; ");
+        assert_eq!(
+            (began.elapsed(), over),
+            (waited, waited == still),
+            "{standing:?}"
+        );
+    }
+}
+
+/// One whose container is there again before it stood still for that long came up.
+#[tokio::test(start_paused = true)]
+async fn a_service_whose_container_comes_back_in_time_came_up() {
+    let runs = Reporting::holding(&["bazarr"], Lifecycle::Running, Health::Healthy);
+    let none = Reporting::holding(&[], Lifecycle::Running, Health::Healthy);
+    let engine = none.over(std::sync::Arc::new(runs.waking_after(7)));
+    let ctx = machine("started-late", Fake::by_path(Vec::new()), engine);
+    let began = tokio::time::Instant::now();
+
+    assert_eq!(brought(&ctx, &["bazarr"]).await, Vec::new());
+
+    assert_eq!(began.elapsed(), crate::patience::STILL.longest());
+}
+
+/// While a container is made anew beside the one it replaces, the service has one that was
+/// created and is waited on, whatever became of the other.
+#[tokio::test(start_paused = true)]
+async fn a_service_being_made_anew_is_waited_on_beside_the_container_that_ended() {
+    let of = |lifecycle| Reporting::holding(&["bazarr"], lifecycle, Health::None);
+    let engine = of(Lifecycle::Exited).alongside(of(Lifecycle::Created));
+    let ctx = machine("started-beside", Fake::by_path(Vec::new()), engine);
+    let began = tokio::time::Instant::now();
+
+    assert_eq!(named(&brought(&ctx, &["bazarr"]).await), ["bazarr"]);
+
+    assert_eq!(began.elapsed(), crate::patience::RESTART.longest());
+}
+
+/// A service the operator's overlay has do one thing and end came up once it ended well. One
+/// that ended badly did not, and nor did one that is there to go on running.
+#[tokio::test(start_paused = true)]
+async fn a_service_that_does_one_thing_and_ends_well_came_up() {
+    for (service, exit, up) in [("tidy", 0, true), ("tidy", 1, false), ("bazarr", 0, false)] {
+        let engine = Reporting::holding(&[service], Lifecycle::Exited, Health::None).exiting(exit);
+        let mut ctx = machine("started-done", Fake::by_path(Vec::new()), engine);
+        let env = ctx.settings.env_file.clone().unwrap_or_default();
+        let overlay = crate::overlay::at(&env);
+        let written = "services:\n  tidy:\n    image: tidy:1\n  bazarr:\n    \
+                       restart: unless-stopped\n";
+        assert!(std::fs::write(&overlay, written).is_ok());
+        ctx.settings.overlays = vec![overlay];
+
+        let unran = brought(&ctx, &[service]).await;
+
+        assert_eq!(
+            unran.is_empty(),
+            up,
+            "{service} ended with {exit}: {unran:?}"
+        );
+    }
 }

@@ -9,6 +9,7 @@ mod answering;
 pub(crate) mod belonging;
 pub(crate) mod document;
 mod egressing;
+mod ending;
 pub mod entry;
 mod fencing;
 mod fronting;
@@ -23,6 +24,7 @@ mod proxying;
 mod reading;
 mod restarted;
 
+pub(crate) use ending::ending;
 pub use hosted::closed;
 pub use reading::Reading;
 pub(crate) use restarted::unmet;
