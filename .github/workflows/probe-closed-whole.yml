@@ -18,13 +18,19 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
-          components: rustfmt
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Format
         run: cargo fmt --all --check
-      - name: Every target of every crate compiles
+      - name: Every target of every crate compiles, with nothing for clippy to say
         if: "!cancelled()"
-        run: cargo check --workspace --all-targets --locked --keep-going
+        run: |
+          set -uo pipefail
+          failed=0
+          cargo clippy --workspace --all-targets --locked --keep-going 2>&1 | tee "$RUNNER_TEMP/said" || failed=1
+          said=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/said" | grep -E '^warning' || true)
+          test -z "$said" || failed=1
+          exit "$failed"
   generated:
     needs: check
     runs-on: ubuntu-latest

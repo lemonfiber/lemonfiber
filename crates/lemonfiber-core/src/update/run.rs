@@ -326,11 +326,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         None
     };
-    let guards = if asked.confirm {
-        crate::app::plugins::guarding::taken(ctx, &manifest).await
-    } else {
-        crate::app::plugins::guarding::rehearsed(ctx, &manifest).await
-    };
+    let guards = moving::guards(ctx, &manifest, asked.confirm).await;
     let report = if asked.confirm {
         let bringing = moving::updates(&moving_in, &asked.approved);
         let applied = Box::pin(staging::apply(

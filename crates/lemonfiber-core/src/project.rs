@@ -134,15 +134,7 @@ pub fn generated(
         reading.setting,
     );
     let topology = inputs.topology();
-    let owing = held::owing(installed, &topology);
-    let unfinished = held::unfinished(manifest, installed, reading);
-    let waiting = held::waiting(
-        manifest,
-        installed,
-        reading,
-        &topology,
-        (&owing, &unfinished),
-    );
+    let held = held::Held::of(manifest, installed, reading, &topology);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);
@@ -180,7 +172,7 @@ pub fn generated(
             None => unit,
         })
         .map(|unit| beside(unit, reading.moved))
-        .map(|unit| waiting_for(unit, &waiting))
+        .map(|unit| waiting_for(unit, &held.waiting))
         .map(|unit| replaced_by(unit, &replaced))
         .map(|unit| fencing.held_back(unit))
         .map(|unit| egressing.held_back(unit))
@@ -228,9 +220,9 @@ pub fn generated(
         unfenced: fencing.unfenced(&replaced),
         unegressed: egressing.unegressed(),
         unrendered,
-        owing: owing.into_iter().map(|one| one.service).collect(),
-        unfinished,
-        waiting,
+        owing: held.owing,
+        unfinished: held.unfinished,
+        waiting: held.waiting,
     }
 }
 

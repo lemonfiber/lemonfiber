@@ -279,6 +279,16 @@ pub(super) fn unwatched<'a>(
     crate::seed::run::lost(would, moved)
 }
 
+/// What moving lemonfiber's own guards against `manifest` came to: taken where `confirmed`,
+/// and read otherwise.
+pub(super) async fn guards(ctx: &Ctx, manifest: &Manifest, confirmed: bool) -> Vec<Moved> {
+    if confirmed {
+        crate::app::plugins::guarding::taken(ctx, manifest).await
+    } else {
+        crate::app::plugins::guarding::rehearsed(ctx, manifest).await
+    }
+}
+
 /// Take every move `read` holds, each answering its own install's offer and every
 /// approval it lists where `approved` gives each, and otherwise left on offer naming
 /// those it was not given, and say what the outside watcher lost to each. Each after the first is read again, since what an install or an
