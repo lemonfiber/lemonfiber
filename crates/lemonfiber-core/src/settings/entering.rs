@@ -16,13 +16,14 @@ use crate::error::codes::setting::{
 use crate::error::{Diagnose, Problem, Remedy};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::model::{Reader, SecretEntered, SecretFrom, SettingsReport, Wanted};
-use crate::plugin::{Holding, Installed, GIVING};
+use crate::model::{Reader, SecretEntered, SecretFrom, SettingsReport, Waiting, Wanted};
+use crate::plugin::{Holding, Installed, Register, GIVING};
 
 use super::changing::{released, REFUSING};
 use super::readers;
 use super::recorded::Recorded;
 use super::secrets::Replacing;
+use super::trying::{Proof, Tried};
 use super::{listing, restarting, Keeping, Resolved, Source};
 
 /// What holds a declared secret's value, where the operator does not.
@@ -34,23 +35,49 @@ pub(super) enum Holder {
     Recipe,
 }
 
-/// Enter `value` as `secret`, where an installed service reads it, only the operator holds
-/// it, and either it holds no value and a service waits for it or an adapter runs without it,
-/// or it can be tried, which it then is before anything is written: kept in
-/// the secret store, journalled by the fingerprints of what it replaces and of itself, every
-/// file reading it written again, and every running service reading it restarted with
-/// every service it releases. A rehearsal says what it would come to and keeps nothing.
+/// The entry of a secret as it was read, with nothing of it written.
+struct Weighed {
+    manifest: Manifest,
+    register: Register,
+    /// Every reference to the secret.
+    reading: Vec<Reader>,
+    /// The settings and secrets as they stand.
+    resolved: Resolved,
+    /// Every service held back now.
+    before: Vec<Waiting>,
+    /// What proves the secret, where it can be tried.
+    proof: Option<Proof>,
+}
+
+/// Try `value` as `secret`, where it can be: the wait that needs nothing held. Nothing where
+/// nothing tries it, and on a rehearsal.
 ///
 /// # Errors
 ///
-/// The refusal naming the secret and why, where it is not one to enter or the value is not
-/// one to hold; or where the stack, the store, the journal or a file cannot be read or
-/// written.
-pub(super) async fn entered(
+/// The refusal of the entry, or of a value that did not hold.
+pub(super) async fn tried(
     ctx: &Ctx,
     secret: &str,
     value: &Entered,
-) -> Result<SettingsReport, Box<Problem>> {
+) -> Result<Option<Tried>, Box<Problem>> {
+    if ctx.dry_run {
+        return Ok(None);
+    }
+    match weighed(ctx, secret, value)?.proof {
+        Some(proof) => proof
+            .tried(ctx, &BTreeMap::from([(secret, value)]))
+            .await
+            .map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Whether `value` may be entered as `secret`, read from `ctx` with nothing written.
+///
+/// # Errors
+///
+/// The refusal naming the secret and why, or where the stack cannot be read.
+fn weighed(ctx: &Ctx, secret: &str, value: &Entered) -> Result<Weighed, Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -64,6 +91,7 @@ pub(super) async fn entered(
     let Some(reading) = readers.secrets.get(secret) else {
         return Err(Box::new(no_such(secret)));
     };
+    let reading = reading.clone();
     let resolved = Resolved::of(ctx, Some(&manifest), installed);
     let read = listing::secrets(ctx, &readers, Some(&manifest), installed, &resolved)
         .into_iter()
@@ -77,14 +105,51 @@ pub(super) async fn entered(
     let proof = super::trying::proven_by(ctx, (&manifest, installed), &resolved, secret);
     let before = super::run::waiting(ctx, &manifest, installed);
     if proof.is_none() {
-        let wanted = waited_for(&before, secret) || offered(installed, secret, reading);
+        let wanted = waited_for(&before, secret) || offered(installed, secret, &reading);
         only_missing(secret, read.is_some_and(|one| one.held), wanted)?;
     }
     writable(secret, value)?;
+    Ok(Weighed {
+        reading,
+        resolved,
+        before,
+        proof,
+        manifest,
+        register,
+    })
+}
+
+/// Enter `value` as `secret`, where an installed service reads it, only the operator holds
+/// it, and either it holds no value and a service waits for it or an adapter runs without it,
+/// or it can be tried and `tried` tried it with what is in force now: kept in
+/// the secret store, journalled by the fingerprints of what it replaces and of itself, every
+/// file reading it written again, and every running service reading it restarted with
+/// every service it releases. A rehearsal says what it would come to and keeps nothing.
+///
+/// # Errors
+///
+/// The refusal naming the secret and why, where it is not one to enter or the value is not
+/// one to hold; or where the stack, the store, the journal or a file cannot be read or
+/// written.
+pub(super) async fn carried_out(
+    ctx: &Ctx,
+    secret: &str,
+    value: &Entered,
+    tried: Option<&Tried>,
+) -> Result<SettingsReport, Box<Problem>> {
+    let Weighed {
+        manifest,
+        register,
+        reading,
+        resolved,
+        before,
+        proof,
+    } = weighed(ctx, secret, value)?;
+    let installed = register.installed();
     let given = BTreeMap::from([(secret, value)]);
     let tried = match &proof {
         Some(proof) if ctx.dry_run => Some(proof.said(ctx, &[secret])),
-        Some(proof) => Some(proof.tried(ctx, &given).await?),
+        Some(proof) => Some(proof.holds(ctx, &given, tried)?),
         None => None,
     };
     let after = super::run::waiting_after(ctx, &manifest, installed, &BTreeMap::new(), &[secret]);

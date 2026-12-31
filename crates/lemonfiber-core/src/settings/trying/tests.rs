@@ -9,7 +9,7 @@ use crate::error::codes::setting::HALF_A_LOGIN;
 use crate::error::Problem;
 use crate::model::SettingsReport;
 use crate::ports::program::{Joined, Ran, Unran};
-use crate::settings::entering::entered;
+use crate::settings::run::entered;
 use crate::test_support::{
     a_context, env_without_password, given_secret, guard, settings_recorded,
 };
@@ -193,6 +193,30 @@ async fn lacks_a_device(environment: crate::platform::Environment, loads: bool) 
     assert!(said.contains("/dev/net/tun"), "{said}");
     assert_eq!(said.contains("modprobe tun"), loads, "{said}");
     assert_eq!(kept(&ctx), None);
+}
+
+/// A login is kept only with what it was tried with: where a setting of the guard moved while it
+/// was tried, or nothing tried it, it is refused and nothing of it is kept.
+#[tokio::test]
+async fn a_login_is_kept_only_with_what_it_was_tried_with() {
+    use crate::error::codes::setting::SETTINGS_MOVED;
+    use crate::settings::entering::{carried_out, tried};
+    let (ctx, _) = dialling("moved", Proving::exited(0, "taken\n"));
+    let value = Entered::new(VALUE.to_owned());
+    let held = tried(&ctx, SECRET, &value).await.ok().flatten();
+    assert!(held.is_some());
+
+    settings_recorded(&ctx, &[("gluetun:countries", "Belgium")]);
+    for tried in [held.as_ref(), None] {
+        let refused = carried_out(&ctx, SECRET, &value, tried).await.err();
+        assert_eq!(refused.map(|one| one.code), Some(SETTINGS_MOVED));
+    }
+    assert_eq!(kept(&ctx), None);
+
+    let held = tried(&ctx, SECRET, &value).await.ok().flatten();
+    let made = carried_out(&ctx, SECRET, &value, held.as_ref()).await;
+    assert!(made.is_ok(), "{made:?}");
+    assert_eq!(kept(&ctx).as_deref(), Some(VALUE));
 }
 
 #[tokio::test]

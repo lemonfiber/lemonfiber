@@ -174,7 +174,7 @@ fn answering(claimed: &[&str], owner: &[&str]) -> Arc<Fake> {
 
 /// What entering the key on `machine` answers.
 async fn entered(machine: &Machine) -> Result<SettingsReport, Box<Problem>> {
-    super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned())).await
+    super::super::run::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned())).await
 }
 
 /// Each claim entering the key on `machine` reported, as its state.

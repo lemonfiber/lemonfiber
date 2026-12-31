@@ -87,7 +87,7 @@ fn owed(machine: &Machine) -> Vec<String> {
 /// What the entering of the key reported of the owed proofs: each with what it came to,
 /// and what it stopped again.
 async fn entered(machine: &Machine) -> Option<(Vec<(String, Option<Verdict>)>, Vec<String>)> {
-    super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
+    super::super::run::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
         .await
         .ok()
         .and_then(|report| report.entered)
@@ -165,7 +165,7 @@ async fn owed_proofs_that_held_where_the_record_cannot_be_kept_are_said_unsettle
     assert!(std::fs::create_dir_all(record.with_file_name(staging).join("held")).is_ok());
 
     let unasked =
-        super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
+        super::super::run::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
             .await
             .ok()
             .and_then(|report| report.entered)
@@ -270,7 +270,7 @@ pub(super) fn unstoppable(name: &str, stop: Result<Output, Failure>) -> (Machine
 
 /// What entering the key on `machine` reported it could not stop, and why.
 async fn unstopped(machine: &Machine) -> Option<(Vec<String>, Vec<Unstopped>)> {
-    super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
+    super::super::run::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
         .await
         .ok()
         .and_then(|report| report.entered)

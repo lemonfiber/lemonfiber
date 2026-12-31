@@ -39,7 +39,7 @@ fn refused(marks: &[Mark], stands: fn(&Stands) -> bool) -> bool {
 
 /// What entering the key on `machine` said it could not settle, where it said anything.
 async fn entered(machine: &Machine) -> Option<String> {
-    super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
+    super::super::run::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
         .await
         .ok()
         .and_then(|report| report.entered)

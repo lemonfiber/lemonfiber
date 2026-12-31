@@ -12,7 +12,8 @@ use crate::error::codes::setting::{
 };
 use crate::error::Problem;
 use crate::model::{SettingChange, SettingsReport};
-use crate::settings::changing::{changed, Asked};
+use crate::settings::changing::Asked;
+use crate::settings::run::changed;
 use crate::settings::trying::tests::dialling;
 use crate::settings::Stores;
 use crate::test_support::{given_secret, guard, settings_recorded};
@@ -179,6 +180,52 @@ async fn one_undo_puts_all_of_it_back_and_a_login_that_fails_moves_none_of_it() 
         assert_eq!(problem.map(|one| one.code), Some(code));
         assert_eq!(holds(&ctx), both("mullvad", HELD));
     }
+}
+
+/// A provider and its key are kept only with what the key was tried with.
+#[tokio::test]
+async fn a_change_whose_login_was_tried_with_other_settings_is_refused_whole() {
+    use crate::error::codes::setting::SETTINGS_MOVED;
+    use crate::settings::changing::{carried_out, tried};
+    let (ctx, _) = signed_in("retried", "taken");
+    let value = Entered::new(VALUE.to_owned());
+    let offer = change(asking(&ctx, &[(PROVIDER, "ivpn")], &[(KEY, None)], None).await)
+        .map(|change| change.agreement);
+    let asked = Asked {
+        changing: BTreeMap::from([(PROVIDER, Some("ivpn"))]),
+        secrets: BTreeMap::from([(KEY, Some(&value))]),
+        agreement: offer.as_deref(),
+    };
+    let held = tried(&ctx, &asked).await.ok().flatten();
+    assert!(held.is_some());
+
+    settings_recorded(&ctx, &[("gluetun:countries", "Belgium")]);
+    let refused = carried_out(&ctx, &asked, held.as_ref()).await.err();
+
+    assert_eq!(refused.map(|one| one.code), Some(SETTINGS_MOVED));
+    assert_eq!(holds(&ctx), both("mullvad", HELD));
+}
+
+/// An answer to another offer than the one standing tries nothing.
+#[tokio::test]
+async fn an_answer_to_an_offer_that_moved_is_refused_before_the_login_is_tried() {
+    use crate::error::codes::setting::SETTINGS_MOVED;
+    let (ctx, program) = signed_in("stale", "taken");
+
+    let stale = asking(
+        &ctx,
+        &[(PROVIDER, "ivpn")],
+        &[(KEY, Some(VALUE))],
+        Some("0-0-0-0-0-0-0"),
+    )
+    .await;
+
+    assert_eq!(stale.err().map(|one| one.code), Some(SETTINGS_MOVED));
+    let alone = asking(&ctx, &[], &[(KEY, Some(VALUE))], Some("0")).await;
+    assert!(alone.err().is_some_and(|one| one
+        .summary
+        .ends_with(&format!("a different reading of {KEY}"))));
+    assert_eq!(tries(&program), 0);
 }
 
 /// Cut off between the two stores, every reading answers the whole of the act, and the next

@@ -109,7 +109,10 @@ pub(crate) async fn signing_in(ctx: &Ctx, taken: &Guarded) -> Result<Option<Stri
         .changed(&changing)
         .entering(&names);
     match trying::login(ctx, (&manifest, register.installed()), &resolved) {
-        Some(proof) => proof.tried(ctx, &given).await.map(Some),
+        Some(proof) => proof
+            .tried(ctx, &given)
+            .await
+            .map(|tried| Some(tried.said())),
         None => Ok(None),
     }
 }

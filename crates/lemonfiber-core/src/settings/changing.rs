@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
 
-use futures_util::future::OptionFuture;
-
 use crate::app::plugins::writing;
 use crate::app::{Ctx, Entered};
 use crate::config::paths::SETTINGS;
 use crate::device_keys::run::makers_changed;
-use crate::error::codes::setting::{ALREADY_HOLDS, OWNER_SET_UP, SETTINGS_MOVED};
-use crate::error::{Diagnose, Problem, Remedy, State};
+use crate::error::codes::setting::SETTINGS_MOVED;
+use crate::error::{Diagnose, Problem};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::model::{
@@ -18,9 +16,10 @@ use crate::seed::run::Followed;
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;
+use super::refusing::{already, offer_moved, owner_set_up, set_up};
 use super::secrets::Replacing;
-use super::trying::Given;
-use super::{fences, following, legacy, login, own, restarting};
+use super::trying::{Given, Proof, Tried};
+use super::{fences, following, legacy, login, own, restarting, Resolved};
 
 pub(super) const REFUSING: writing::Refusing = writing::Refusing {
     moved: SETTINGS_MOVED,
@@ -44,7 +43,96 @@ pub(super) struct Asked<'a> {
     pub(super) agreement: Option<&'a str>,
 }
 
-pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsReport, Box<Problem>> {
+/// A change as it was read, with nothing of it written.
+struct Weighed<'a> {
+    manifest: lemonfiber_manifest::Manifest,
+    register: Register,
+    /// What of what was asked for moves anything.
+    changing: BTreeMap<&'a str, Option<&'a str>>,
+    /// The settings and secrets as the change leaves them.
+    after: Resolved,
+    overwrites: Vec<writing::Overwrite>,
+    change: SettingChange,
+    /// What proves the login given with it, where one is.
+    proof: Option<Proof>,
+}
+
+/// Try the login `asked` gives, where it answers the offer standing now: the wait that needs
+/// nothing held. Nothing where it gives none, only reads, or answers another offer, which
+/// [`carried_out`] says.
+///
+/// # Errors
+///
+/// The refusal of the change, or of a login that did not hold.
+pub(super) async fn tried(ctx: &Ctx, asked: &Asked<'_>) -> Result<Option<Tried>, Box<Problem>> {
+    let trying = !asked.secrets.is_empty() && !ctx.dry_run;
+    let Some(answered) = asked.agreement.filter(|_| trying) else {
+        return Ok(None);
+    };
+    let weighed = weighed(ctx, asked).await?;
+    let stands =
+        crate::agreement::differs(answered, &weighed.change.agreement, &OFFERED).is_empty();
+    match weighed.proof.filter(|_| stands) {
+        Some(proof) => proof.tried(ctx, &login::given(asked)?).await.map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Read what `asked` would come to now, and write it where it answers that offer: everything it
+/// writes is read here, from `ctx`, and a login it gives is kept only where `tried` tried it
+/// with what is in force now.
+///
+/// # Errors
+///
+/// The refusal of the change, or where a store, the journal or a file cannot be read or
+/// written.
+pub(super) async fn carried_out(
+    ctx: &Ctx,
+    asked: &Asked<'_>,
+    tried: Option<&Tried>,
+) -> Result<SettingsReport, Box<Problem>> {
+    let Weighed {
+        manifest,
+        register,
+        changing,
+        after,
+        overwrites,
+        mut change,
+        proof,
+    } = weighed(ctx, asked).await?;
+    let Some(answered) = asked.agreement else {
+        return Ok(only_read(ctx, &manifest, &register, change).await);
+    };
+    let moved = crate::agreement::differs(answered, &change.agreement, &OFFERED);
+    if !moved.is_empty() {
+        return Err(Box::new(offer_moved(&moved, &change)));
+    }
+    if ctx.dry_run {
+        return Ok(only_read(ctx, &manifest, &register, change).await);
+    }
+    let given = login::given(asked)?;
+    if let Some(proof) = &proof {
+        change.tried = Some(proof.holds(ctx, &given, tried)?);
+    }
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let overwrites =
+        writing::answered(ctx, &manifest, &register, &chosen, after, overwrites).await?;
+    let followed = written(ctx, &mut change, (&changing, &given), &overwrites).await?;
+    let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
+    Ok(SettingsReport {
+        unsettled: crate::seed::run::left(followed.unsettled, guards.iter()),
+        watched: crate::seed::run::lost(followed.watched, guards.iter()),
+        guards,
+        ..super::listing::report(ctx, &manifest, register.installed(), Some(change))
+    })
+}
+
+/// What `asked` would come to, read from `ctx` with nothing written.
+///
+/// # Errors
+///
+/// The refusal of a change that may not be made, or where the stack cannot be read.
+async fn weighed<'a>(ctx: &Ctx, asked: &Asked<'a>) -> Result<Weighed<'a>, Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -102,7 +190,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         starts,
         deferred,
         applied: false,
-        agreement: standing.clone(),
+        agreement: standing,
         unrestarted: unread,
         proved: Vec::new(),
         stopped: Vec::new(),
@@ -113,29 +201,14 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         claimed: Vec::new(),
     };
     following::rehearsed(ctx, &mut change).await;
-    let Some(answered) = asked.agreement else {
-        return Ok(only_read(ctx, &manifest, &register, change).await);
-    };
-    let moved = crate::agreement::differs(answered, &standing, &OFFERED);
-    if !moved.is_empty() {
-        return Err(Box::new(offer_moved(&changing, &moved, &change)));
-    }
-    if ctx.dry_run {
-        return Ok(only_read(ctx, &manifest, &register, change).await);
-    }
-    let given = login::given(asked)?;
-    if let Some(proof) = &proof {
-        change.tried = Some(proof.tried(ctx, &given).await?);
-    }
-    let overwrites =
-        writing::answered(ctx, &manifest, &register, &chosen, after, overwrites).await?;
-    let followed = written(ctx, &mut change, (&changing, &given), &overwrites).await?;
-    let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
-    Ok(SettingsReport {
-        unsettled: crate::seed::run::left(followed.unsettled, guards.iter()),
-        watched: crate::seed::run::lost(followed.watched, guards.iter()),
-        guards,
-        ..super::listing::report(ctx, &manifest, installed, Some(change))
+    Ok(Weighed {
+        changing,
+        after,
+        overwrites,
+        change,
+        proof,
+        manifest,
+        register,
     })
 }
 
@@ -361,32 +434,6 @@ fn regenerating(
     regenerates
 }
 
-/// Whether the request service says it is already set up; not where there is none or it
-/// cannot be asked, since one that never answered was never set up by lemonfiber.
-async fn set_up(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> bool {
-    let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    let asked = crate::app::targets::request_service(&fillers)
-        .map(|asked| crate::app::targets::requests_as_owner(ctx, asked));
-    let requests = OptionFuture::from(asked).await.flatten();
-    let initialized = OptionFuture::from(requests.as_ref().map(|one| one.initialized())).await;
-    initialized.is_some_and(|answer| answer.unwrap_or(false))
-}
-
-/// The refusal of entering or leaving `owner` for a request service already set up.
-fn owner_set_up() -> Problem {
-    Problem::new(
-        OWNER_SET_UP,
-        format!(
-            "{} cannot enter or leave owner for a request service already set up",
-            crate::plex_link::SETTING
-        ),
-        "The request service keeps the Plex account it was set up with as its owner, and \
-         lemonfiber never sets it up again, so nothing was changed.",
-        Remedy::new("Keep the mode, or move between managed and fronted, which share an owner"),
-    )
-    .in_state(State::Guided)
-}
-
 /// Each service of `installed` a proof its plugin owes is asked of, among `regenerates` and
 /// waiting for nothing in `waiting`: the act changing what it reads starts it and asks
 /// those proofs again.
@@ -471,52 +518,6 @@ fn offer(
         &defaults,
         secrets,
     ])
-}
-
-/// The names of `changing`'s settings, as one phrase.
-fn listed(changing: &BTreeMap<&str, Option<&str>>) -> String {
-    changing.keys().copied().collect::<Vec<_>>().join(" and ")
-}
-
-fn already(asked: &BTreeMap<&str, Option<&str>>) -> Problem {
-    let settings = listed(asked);
-    let holds = if asked.len() > 1 { "hold" } else { "holds" };
-    let summary = if asked.values().any(Option::is_some) {
-        format!("{settings} already {holds} that")
-    } else {
-        format!("{settings} {holds} no value of yours to take away")
-    };
-    Problem::new(
-        ALREADY_HOLDS,
-        summary,
-        "Nothing was changed, and nothing needed to be.",
-        Remedy::new("See what each setting holds").with_detail("lemonfiber settings"),
-    )
-    .in_state(State::Guided)
-}
-
-fn offer_moved(
-    changing: &BTreeMap<&str, Option<&str>>,
-    moved: &[&str],
-    standing: &SettingChange,
-) -> Problem {
-    let setting = listed(changing);
-    let refusal = Problem::new(
-        SETTINGS_MOVED,
-        format!("That change was agreed to against a different reading of {setting}"),
-        format!(
-            "Since it was read, {} changed, so nothing was changed. Agreeing to it now would \
-             be agreeing to something nobody saw.",
-            moved.join(" and ")
-        ),
-        Remedy::new("Read the change again, and answer the name it prints")
-            .with_detail(format!("the offer standing now is {}", standing.agreement)),
-    )
-    .in_state(State::Guided);
-    match &standing.unrestarted {
-        Some(unread) => refusal.with_detail(unread),
-        None => refusal,
-    }
 }
 
 #[cfg(test)]

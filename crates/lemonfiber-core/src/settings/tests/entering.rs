@@ -97,7 +97,7 @@ async fn entered(
     secret: &str,
     value: &str,
 ) -> Result<SettingsReport, Box<Problem>> {
-    super::super::entering::entered(&machine.ctx, secret, &Entered::new(value.to_owned())).await
+    super::super::run::entered(&machine.ctx, secret, &Entered::new(value.to_owned())).await
 }
 
 /// What the secret store on `machine` holds as `secret`.
@@ -180,7 +180,7 @@ async fn a_rehearsal_says_what_entering_would_come_to_and_keeps_nothing() {
     let machine = tunnelled("rehearsed");
     let rehearsing = machine.ctx.clone().rehearsing();
     let report =
-        super::super::entering::entered(&rehearsing, SECRET, &Entered::new(VALUE.to_owned())).await;
+        super::super::run::entered(&rehearsing, SECRET, &Entered::new(VALUE.to_owned())).await;
     let entering = report.ok().and_then(|report| report.entered);
     assert_eq!(
         entering.map(|one| (one.held, one.starts)),
@@ -195,7 +195,7 @@ async fn a_secret_entered_where_what_runs_cannot_be_read_names_each_reader() {
     let machine = tunnelled_over("unread", Reporting::absent());
     let rehearsing = machine.ctx.clone().rehearsing();
     let secret = Entered::new(VALUE.to_owned());
-    let rehearsed = super::super::entering::entered(&rehearsing, SECRET, &secret).await;
+    let rehearsed = super::super::run::entered(&rehearsing, SECRET, &secret).await;
     let made = entered(&machine, SECRET, VALUE).await;
     for (report, held) in [(rehearsed, false), (made, true)] {
         let entering = report.ok().and_then(|report| report.entered);

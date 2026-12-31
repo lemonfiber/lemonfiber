@@ -6,7 +6,8 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::{Recording, Reporting};
 use lemonfiber_plugin::Manifest;
 
-use super::super::changing::{changed, Asked, REFUSING};
+use super::super::changing::{Asked, REFUSING};
+use super::super::run::changed;
 use crate::app::Ctx;
 use crate::config::paths::SETTINGS;
 use crate::error::Problem;

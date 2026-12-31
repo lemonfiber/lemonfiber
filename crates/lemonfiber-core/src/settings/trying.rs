@@ -16,7 +16,7 @@ use lemonfiber_manifest::Manifest;
 use crate::app::engine::registry::one_off;
 use crate::app::{Ctx, Entered};
 use crate::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
-use crate::error::codes::setting::HALF_A_LOGIN;
+use crate::error::codes::setting::{HALF_A_LOGIN, SETTINGS_MOVED};
 use crate::error::{Code, Problem, Remedy, State};
 use crate::fence::trying::{arguments, handed, read, CameTo, OPENS_WITHIN};
 use crate::fence::{WAITING, WAITING_IN};
@@ -57,6 +57,17 @@ pub(super) struct Dialling {
     secrets: Vec<Variable>,
     /// Each of them it does not start without.
     needed: Vec<String>,
+}
+
+/// A login that held when it was tried: what it was seen to do, and everything it was tried
+/// with, which is kept in memory alone.
+pub(super) struct Tried {
+    /// What it was seen to do.
+    said: String,
+    /// The image it was tried in.
+    image: String,
+    /// Every variable the guard was started with, its secrets among them.
+    settings: BTreeMap<String, String>,
 }
 
 /// Every value given in one act, by the secret it is given for.
@@ -156,16 +167,53 @@ impl Proof {
     ///
     /// Its refusal, where it did not hold, where nothing answered, or where it could not be
     /// tried.
-    pub(super) async fn tried(&self, ctx: &Ctx, given: &Given<'_>) -> Result<String, Box<Problem>> {
+    pub(super) async fn tried(&self, ctx: &Ctx, given: &Given<'_>) -> Result<Tried, Box<Problem>> {
         let Self::Tunnel(dialling) = self;
-        dialling.tried(ctx, given).await
+        let settings = dialling.settings(ctx, given)?;
+        Ok(Tried {
+            said: dialling.tried(ctx, given, &settings).await?,
+            image: dialling.alone.image.clone(),
+            settings,
+        })
+    }
+
+    /// What `tried` was seen to do, where it tried exactly what keeping `given` would have the
+    /// guard started with now.
+    ///
+    /// # Errors
+    ///
+    /// The refusal where anything it was tried with has moved since, or where nothing was
+    /// tried.
+    pub(super) fn holds(
+        &self,
+        ctx: &Ctx,
+        given: &Given<'_>,
+        tried: Option<&Tried>,
+    ) -> Result<String, Box<Problem>> {
+        let Self::Tunnel(dialling) = self;
+        let settings = dialling.settings(ctx, given)?;
+        tried
+            .filter(|tried| tried.image == dialling.alone.image && tried.settings == settings)
+            .map(Tried::said)
+            .ok_or_else(|| Box::new(outdated()))
+    }
+}
+
+impl Tried {
+    /// What it was seen to do.
+    pub(super) fn said(&self) -> String {
+        self.said.clone()
     }
 }
 
 impl Dialling {
-    /// Open the tunnel with `given`.
-    async fn tried(&self, ctx: &Ctx, given: &Given<'_>) -> Result<String, Box<Problem>> {
-        let settings = self.settings(ctx, given)?;
+    /// Open the tunnel with `given`, the guard started with `settings`.
+    async fn tried(
+        &self,
+        ctx: &Ctx,
+        given: &Given<'_>,
+        settings: &BTreeMap<String, String>,
+    ) -> Result<String, Box<Problem>> {
         let secret = &given.keys().copied().collect::<Vec<_>>().join(" and ");
         if let Some(fetches) = fetching::said(ctx, &self.alone.image).await {
             ctx.narrator.say(&fetches).await;
@@ -177,7 +225,7 @@ impl Dialling {
             ))
             .await;
         let run = self
-            .run(ctx, &settings)
+            .run(ctx, settings)
             .await
             .map_err(|why| Box::new(untried(secret, &why)))?;
         let ran = one_off(ctx.seams.program.as_ref(), ctx.fetching(), &run)
@@ -366,6 +414,15 @@ fn unopened(secret: &str, why: &str) -> Problem {
          the one that does not answer",
     ))
     .with_detail(why.to_owned())
+}
+
+/// What a login was tried with is not what it would be kept with any more.
+fn outdated() -> Problem {
+    refusal(
+        SETTINGS_MOVED,
+        "The VPN settings changed while your login was being tried".to_owned(),
+        Remedy::new("Enter it again, so it is tried with the settings as they are now"),
+    )
 }
 
 /// What was entered as `secret` could not be tried, for the reason `why`.

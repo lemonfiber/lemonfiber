@@ -1,11 +1,11 @@
-use crate::app::{Ctx, Outcome, Settling};
+use crate::app::{Ctx, Entered, Outcome, Settling};
 use crate::credential::{Propagation, Reach};
 use crate::error::{Diagnose, Problem};
 use crate::model::SettingsReport;
 use crate::plugin::{Holding, Installed};
 
 use super::changing::{self, Asked};
-use super::{restarting, Resolved};
+use super::{entering, restarting, Resolved};
 
 pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box<Problem>> {
     let asked = match asked {
@@ -26,9 +26,7 @@ pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box
             agreement: agreement.as_deref(),
         },
         Settling::Secret { secret, value } => {
-            return super::entering::entered(ctx, secret, value)
-                .await
-                .map(Outcome::Settings);
+            return entered(ctx, secret, value).await.map(Outcome::Settings);
         }
         Settling::Clear {
             settings,
@@ -42,7 +40,31 @@ pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box
             agreement: agreement.as_deref(),
         },
     };
-    changing::changed(ctx, &asked).await.map(Outcome::Settings)
+    changed(ctx, &asked).await.map(Outcome::Settings)
+}
+
+/// Make the change `asked`: a login it gives tried first, and then everything read and written.
+///
+/// # Errors
+///
+/// As [`changing::tried`] and [`changing::carried_out`].
+pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsReport, Box<Problem>> {
+    let tried = changing::tried(ctx, asked).await?;
+    changing::carried_out(ctx, asked, tried.as_ref()).await
+}
+
+/// Enter `value` as `secret`: tried first where it can be, and then everything read and written.
+///
+/// # Errors
+///
+/// As [`entering::tried`] and [`entering::carried_out`].
+pub(super) async fn entered(
+    ctx: &Ctx,
+    secret: &str,
+    value: &Entered,
+) -> Result<SettingsReport, Box<Problem>> {
+    let tried = entering::tried(ctx, secret, value).await?;
+    entering::carried_out(ctx, secret, value, tried.as_ref()).await
 }
 
 /// Every setting and secret the services read, as `lemonfiber settings` lists them.
