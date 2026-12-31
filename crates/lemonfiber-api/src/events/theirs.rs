@@ -121,12 +121,12 @@ impl Theirs {
                 .said
                 .insert(rendered.kind(), rendered.said().to_owned());
             if joined || previous.as_deref() != Some(rendered.said()) {
-                MemberCall {
+                let told = MemberCall {
                     operation: &format!("{} {}", Method::GET, reading.read()),
                     met,
                 }
-                .observed(&self.ctx);
-                said.push(rendered);
+                .told(&self.ctx);
+                said.push(if told { rendered } else { rendered.untold() });
             }
         }
         said

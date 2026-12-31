@@ -17,6 +17,17 @@ pub const FAULT: &str = "This isn't working right now, and whoever runs the hous
 /// How a sentence says the operator has been told, in every sentence that does.
 pub const TOLD: &str = "whoever runs the house has been told";
 
+/// How a sentence says instead that the operator has yet to be told, where nothing could tell
+/// them.
+pub const UNTOLD: &str = "whoever runs the house doesn't know yet, so please tell them";
+
+/// `said`, each sentence in it that says the operator has been told asking the member to tell
+/// them instead.
+#[must_use]
+pub fn untold(said: &str) -> String {
+    said.replace(TOLD, UNTOLD)
+}
+
 /// What a household member is told to do about a fault of the stack.
 pub const FAULT_REMEDY: &str = "Try again a little later.";
 

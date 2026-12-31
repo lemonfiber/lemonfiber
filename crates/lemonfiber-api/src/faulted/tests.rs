@@ -11,7 +11,7 @@ use lemonfiber_error::household::Words;
 use lemonfiber_error::{Code, Problem, Remedy};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{heard, named, operation, Operation};
+use super::{checked, heard, named, operation, Operation};
 use crate::actions::{ACTION, OFFERED};
 use crate::routing::Serves;
 use crate::spoken::{for_audience, refused, Audience};
@@ -136,6 +136,25 @@ fn a_member_refused_for_what_they_asked_raises_nothing() {
     );
 
     assert!(conditions::load(&ctx).is_empty());
+}
+
+/// A fault told over a store that cannot be kept, or by a call no route named, is told to nobody.
+#[test]
+fn a_fault_nothing_could_tell_of_is_said_not_to_be_told() {
+    let ctx = ctx_at("faulted-untold");
+    let met = || refusal(DOOR_UNREADY, Audience::Household);
+    assert!(heard(&ctx, Audience::Household, &met()));
+    let mut unrouted = met();
+    unrouted.extensions_mut().remove::<Operation>();
+    assert!(!heard(&ctx, Audience::Household, &unrouted));
+
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let store = env.with_file_name("conditions.json");
+    assert!(std::fs::remove_file(&store).is_ok() && std::fs::create_dir(&store).is_ok());
+
+    assert!(!heard(&ctx, Audience::Household, &met()));
+    assert!(!checked(&ctx, &crate::admission::Knocking::Unconfirmed));
+    assert!(heard(&ctx, Audience::Operator, &met()));
 }
 
 #[test]

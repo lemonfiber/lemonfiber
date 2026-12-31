@@ -141,3 +141,33 @@ fn a_rehearsal_raises_nothing() {
 
     assert!(load(&ctx).is_empty());
 }
+
+/// The operator is told only where the condition can be kept and an alert can be gathered: over a
+/// store or settings that cannot be read, and in a rehearsal, nobody is, and a call that met
+/// nothing owes nobody anything.
+#[test]
+fn nobody_is_said_to_be_told_where_nothing_can_tell_them() {
+    let call = |met| MemberCall {
+        operation: TITLE,
+        met,
+    };
+    let ctx = ctx_at("member-fault-untold");
+    assert!(call(Some(DOOR_UNREADY)).told(&ctx));
+    assert!(call(Some(DOOR_UNREADY)).told(&ctx));
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+
+    for closed in ["conditions.json", ".env", "settings.json", "secrets.json"] {
+        let at = env.with_file_name(closed);
+        let _ = std::fs::remove_file(&at);
+        assert!(std::fs::create_dir_all(&at).is_ok());
+
+        assert!(!call(Some(DOOR_UNREADY)).told(&ctx), "{closed}");
+        assert!(call(None).told(&ctx), "{closed}");
+
+        assert!(std::fs::remove_dir(&at).is_ok());
+    }
+    assert!(call(Some(DOOR_UNREADY)).told(&ctx));
+    let rehearsed = ctx.rehearsing();
+    assert!(!call(Some(DOOR_UNREADY)).told(&rehearsed));
+    assert!(call(None).told(&rehearsed));
+}

@@ -3,6 +3,8 @@
 //! cleared by their next call of it that succeeds.
 
 use crate::condition::Fault;
+use crate::config::paths::{SECRETS, SETTINGS};
+use crate::config::store;
 use crate::error::{Code, Remedy, Severity};
 
 use super::Ctx;
@@ -39,8 +41,16 @@ impl MemberCall<'_> {
     /// cleared where it succeeded, and written only where that changed what the store
     /// holds.
     pub fn observed(&self, ctx: &Ctx) {
+        let _ = self.told(ctx);
+    }
+
+    /// Put this call into the conditions as [`Self::observed`] does; whether the operator is told
+    /// of the fault it met by it, and so where it met none. They are where the condition is kept
+    /// and the settings the alerts are gathered with can be read.
+    #[must_use]
+    pub fn told(&self, ctx: &Ctx) -> bool {
         if ctx.dry_run {
-            return;
+            return self.met.is_none();
         }
         let operation = self.operation;
         let fault = self.met.map(|code| {
@@ -55,10 +65,22 @@ impl MemberCall<'_> {
         let mut conditions = super::conditions::load(ctx);
         let found = conditions.clone();
         conditions.observe(&check(operation), fault.as_ref(), ctx.stamp());
-        if conditions != found {
-            super::conditions::save(ctx, &conditions);
-        }
+        let kept = conditions == found || super::conditions::saved(ctx, &conditions);
+        self.met.is_none() || (kept && gathered(ctx))
     }
+}
+
+/// Whether what an alert is gathered with can be read: a gather that cannot tells nobody.
+fn gathered(ctx: &Ctx) -> bool {
+    ctx.settings.env_file.as_deref().is_some_and(|env| {
+        [
+            env.to_path_buf(),
+            env.with_file_name(SETTINGS),
+            env.with_file_name(SECRETS),
+        ]
+        .iter()
+        .all(|at| store::text(at).is_ok())
+    })
 }
 
 #[cfg(test)]

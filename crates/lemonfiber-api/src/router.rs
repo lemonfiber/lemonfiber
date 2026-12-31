@@ -29,7 +29,7 @@ use crate::read::kept::Kept;
 use crate::refusal::Refusal;
 use crate::routing::{Commanding, Rehearsable, Route, Serves};
 use crate::serve::admitted;
-use crate::spoken::{for_audience, Audience};
+use crate::spoken::{for_audience, true_to, Audience};
 
 /// What every handler is given.
 ///
@@ -254,9 +254,9 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     // media server coming back is all it takes for somebody it could not vouch for.
     let at_the_door = for_the_stack || DOORS.contains(&request.uri().path());
     if !at_the_door {
-        crate::faulted::checked(&serving.ctx, &knocking);
+        let told = crate::faulted::checked(&serving.ctx, &knocking);
         if let Some(refused) = refused(&knocking) {
-            return refused;
+            return true_to(told, refused).await;
         }
     }
     let caller = match knocking {
@@ -288,8 +288,8 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
                 }
             }
             let answered = for_audience(audience, next.run(request).await);
-            crate::faulted::heard(&serving.ctx, audience, &answered);
-            answered
+            let told = crate::faulted::heard(&serving.ctx, audience, &answered);
+            true_to(told, answered).await
         }
         Err(refusal) if wake.is_some() => waking::cleared(refusal.answered()),
         Err(refusal) => refusal.answered(),

@@ -270,6 +270,13 @@ impl Rendered {
         self
     }
 
+    /// The same event, asking the member to tell the operator where it says that they were told.
+    #[must_use]
+    pub(crate) fn untold(mut self) -> Self {
+        self.said = lemonfiber_error::household::untold(&self.said);
+        self
+    }
+
     /// Render one line for the stream as an event of one kind, said by the work a job names.
     #[must_use]
     pub fn line(event: EventKind, line: &str, job: Option<&str>) -> Option<Self> {

@@ -39,7 +39,12 @@ pub fn save(ctx: &Ctx, conditions: &Conditions) {
     // Best effort on the way out, unlike the records an operator decided: a
     // refresh that could not write its history is one the next refresh starts
     // afresh from, which is a worse picture rather than a wrong claim.
-    let _ = super::record::keep(path(ctx).as_deref(), &conditions.over(load(ctx)));
+    let _ = saved(ctx, conditions);
+}
+
+/// Write what this run changed as [`save`] does; whether it was written.
+pub(crate) fn saved(ctx: &Ctx, conditions: &Conditions) -> bool {
+    super::record::keep(path(ctx).as_deref(), &conditions.over(load(ctx))).is_ok()
 }
 
 /// Fold what this run found into the store, and answer with it.

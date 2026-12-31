@@ -9,6 +9,8 @@
 //! chosen. A refusal carries its problem on the response, so the guard every route sits
 //! behind words it for a member whichever route raised it.
 
+use axum::body::{to_bytes, Body};
+use axum::http::header::CONTENT_LENGTH;
 use axum::http::StatusCode;
 use axum::response::Response;
 use lemonfiber_core::app::Outcome;
@@ -115,6 +117,19 @@ pub(crate) fn for_audience(audience: Audience, mut response: Response) -> Respon
     }
     response.extensions_mut().insert(Refused(spoken));
     response
+}
+
+/// `response` as a member may be answered with it: as it is where the operator is `told` of what it
+/// says they were, and otherwise asking the member to tell them.
+pub(crate) async fn true_to(told: bool, response: Response) -> Response {
+    if told {
+        return response;
+    }
+    let (mut parts, body) = response.into_parts();
+    parts.headers.remove(CONTENT_LENGTH);
+    let said = to_bytes(body, usize::MAX).await.unwrap_or_default();
+    let said = household::untold(&String::from_utf8_lossy(&said));
+    Response::from_parts(parts, Body::from(said))
 }
 
 #[cfg(test)]

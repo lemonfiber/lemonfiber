@@ -216,6 +216,33 @@ async fn a_stack_that_cannot_be_read_is_said_as_each_reading_unread() {
     }
 }
 
+/// Where nothing could tell the operator of what stopped their readings, a member is asked to.
+#[tokio::test(start_paused = true)]
+async fn a_member_is_asked_to_tell_the_operator_where_nothing_could() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("theirs-untold");
+    let closed = scratch.path().join("conditions.json");
+    assert!(std::fs::create_dir_all(&closed).is_ok());
+    let settings = lemonfiber_core::config::Settings {
+        env_file: Some(scratch.path().join(".env")),
+        ..lemonfiber_core::config::Settings::default()
+    };
+    let unreadable = lemonfiber_testing::a_context()
+        .settings(settings)
+        .holding(scratch)
+        .over(lemonfiber_testing::nowhere())
+        .build();
+    let Some(theirs) = Theirs::for_member(Arc::new(unreadable), &a_member()) else {
+        unreachable!("a member's caller has a member's stream")
+    };
+    let said = theirs.gather(true).await;
+    assert_eq!(said.len(), 3);
+    for one in said {
+        let said = one.said();
+        assert!(said.contains(lemonfiber_error::household::UNTOLD), "{said}");
+        assert!(!said.contains(lemonfiber_error::household::TOLD), "{said}");
+    }
+}
+
 #[test]
 fn every_reading_a_member_stream_makes_is_a_poll() {
     for reading in [Reading::Household, Reading::Held, Reading::Playing] {

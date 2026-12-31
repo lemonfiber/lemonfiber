@@ -672,3 +672,32 @@ async fn a_use_is_written_down_and_the_secret_is_not() {
     let kept = fs::read_to_string(&keys.kept).unwrap_or_default();
     assert!(!kept.contains(keys.read.as_str()));
 }
+
+/// A member who could not be checked hears that whoever runs the house was told where they were,
+/// and is asked to tell them where nothing could be kept to tell them by.
+#[tokio::test]
+async fn a_member_hears_the_operator_was_told_only_where_they_were() {
+    use lemonfiber_error::household::{TOLD, UNTOLD};
+    let keys = keeping_keys("member-dark-untold");
+    let store = keys.kept.with_file_name("conditions.json");
+    for (kept, says, never) in [(true, TOLD, UNTOLD), (false, UNTOLD, TOLD)] {
+        if !kept {
+            let _ = std::fs::remove_file(&store);
+            assert!(std::fs::create_dir(&store).is_ok());
+        }
+        let household = Recognising::knowing("a7f3");
+        household.go_dark();
+        let (router, _) = surface_with(&keys, household);
+        let refused = presented(
+            router,
+            "GET",
+            "/api/requests",
+            keys.member.as_str(),
+            Some((HERE, false)),
+        )
+        .await;
+        assert_eq!(code(&refused), "ADMIT-7", "{}", refused.body);
+        let body = &refused.body;
+        assert!(body.contains(says) && !body.contains(never), "{body}");
+    }
+}

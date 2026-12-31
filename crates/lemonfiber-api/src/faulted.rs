@@ -51,34 +51,36 @@ pub(crate) fn operation(method: &Method, routed: &str, path: &str) -> Operation 
 const CHECKED: &str = "session";
 
 /// What the check of who `knocking` is says of the stack: a member who could not be checked
-/// raising it, and one who was clearing it.
-pub(crate) fn checked(ctx: &Ctx, knocking: &Knocking) {
+/// raising it, and one who was clearing it. Whether what it says of the operator being told is so.
+pub(crate) fn checked(ctx: &Ctx, knocking: &Knocking) -> bool {
     let met = match knocking {
         Knocking::Unconfirmed => Some(UNCONFIRMED),
         Knocking::Known(caller) if caller.member().is_some() => None,
-        Knocking::Known(_) | Knocking::Nobody | Knocking::Held(_) | Knocking::Exposed => return,
+        Knocking::Known(_) | Knocking::Nobody | Knocking::Held(_) | Knocking::Exposed => {
+            return true;
+        }
     };
     MemberCall {
         operation: CHECKED,
         met,
     }
-    .observed(ctx);
+    .told(ctx)
 }
 
 /// What `response`, answered to `audience`, says of the stack: a fault it told a household
 /// member of raised for its operation, whatever status it was answered at, and their call
-/// of it that succeeded and told them of none clearing it.
-pub(crate) fn heard(ctx: &Ctx, audience: Audience, response: &Response) {
+/// of it that succeeded and told them of none clearing it. Whether what it says of the operator
+/// being told is so.
+pub(crate) fn heard(ctx: &Ctx, audience: Audience, response: &Response) -> bool {
     if audience != Audience::Household {
-        return;
+        return true;
     }
-    let Some(Operation(operation)) = response.extensions().get::<Operation>() else {
-        return;
-    };
     let met = response.extensions().get::<Met>().map(|Met(code)| *code);
-    if met.is_some() || response.status().is_success() {
-        MemberCall { operation, met }.observed(ctx);
-    }
+    let Some(Operation(operation)) = response.extensions().get::<Operation>() else {
+        return met.is_none();
+    };
+    let says = met.is_some() || response.status().is_success();
+    !says || MemberCall { operation, met }.told(ctx)
 }
 
 #[cfg(test)]

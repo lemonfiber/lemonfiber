@@ -114,3 +114,15 @@ fn a_sentence_that_says_the_operator_was_told_tells_them() {
     }
     assert!(FAULT.contains(TOLD));
 }
+
+/// Where nothing could tell the operator, no sentence says that they were told: each that would
+/// have asks the member to.
+#[test]
+fn a_sentence_whose_promise_was_not_kept_asks_the_member_to_tell_them() {
+    for declared in every_declared() {
+        let words = Words::of(declared.code());
+        let said = super::untold(words.said);
+        assert!(!said.contains(TOLD), "{said}");
+        assert_eq!(said.contains(super::UNTOLD), words.told, "{said}");
+    }
+}
