@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 
 use super::Failure;
+use crate::Instant;
 
 /// What a route reaches.
 #[derive(
@@ -194,6 +195,42 @@ pub struct GateRecord {
     pub lost: u64,
 }
 
+/// The most characters of a server's own version a gate answers.
+pub const LONGEST_VERSION: usize = 64;
+
+/// A route the gate forwards nothing on, because its media server runs a version the route
+/// does not support.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct HeldBack {
+    /// The path segment it answers under.
+    pub route: String,
+    /// The version the server said it runs, without control characters and of at most
+    /// [`LONGEST_VERSION`] characters.
+    pub version: String,
+    /// Whether the server said more than `version` holds.
+    pub cut: bool,
+    /// When the gate first found it so.
+    pub since: Instant,
+}
+
+impl HeldBack {
+    /// `route`, held back `since` its server said it runs `said`.
+    #[must_use]
+    pub fn of(route: &str, said: &str, since: Instant) -> Self {
+        let mut plain = said.chars().filter(|character| !character.is_control());
+        let version = plain.by_ref().take(LONGEST_VERSION).collect();
+        Self {
+            route: route.to_owned(),
+            version,
+            cut: plain.next().is_some(),
+            since,
+        }
+    }
+}
+
 /// A request gate, told every route it admits.
 #[async_trait]
 pub trait Gating: Send + Sync {
@@ -225,6 +262,13 @@ pub trait Gating: Send + Sync {
     ///
     /// Returns [`Failure`] where it is unreachable or answers unreadably.
     async fn record(&self, after: u64) -> Result<GateRecord, Failure>;
+
+    /// Every route it forwards nothing on now because of its media server's version.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn held_back(&self) -> Result<Vec<HeldBack>, Failure>;
 }
 
 #[cfg(test)]
