@@ -20,8 +20,8 @@ pub(crate) enum Reinstated {
     },
     /// The server takes none that is kept, so nothing was changed.
     Neither,
-    /// The server did not say which it takes, so nothing was changed.
-    Unsaid,
+    /// The server did not say which it takes, for this reason, so nothing was changed.
+    Unsaid(String),
 }
 
 /// The password in force and the one before it where one is kept, neither ever said.
@@ -61,7 +61,7 @@ pub(crate) async fn reinstated(
         earlier: replaced_secret(ctx, setting),
     };
     let opened = match signed(client, &held.in_force).await {
-        Err(_) => return Ok(Reinstated::Unsaid),
+        Err(failure) => return Ok(Reinstated::Unsaid(held.withheld(&failure))),
         Ok(Some(_)) => {
             server.hand_upstream(ctx, &held.in_force)?;
             None
@@ -71,7 +71,7 @@ pub(crate) async fn reinstated(
                 return Ok(Reinstated::Neither);
             };
             match signed(client, earlier).await {
-                Err(_) => return Ok(Reinstated::Unsaid),
+                Err(failure) => return Ok(Reinstated::Unsaid(held.withheld(&failure))),
                 Ok(None) => return Ok(Reinstated::Neither),
                 Ok(Some(opened)) => {
                     set(ctx, server, client, (&held, earlier.as_str())).await?;

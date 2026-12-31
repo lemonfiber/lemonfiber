@@ -255,6 +255,14 @@ async fn a_server_that_does_not_answer_is_said_to_be_silent() {
     let ctx = ctx.with_http(Fake::always(media::unavailable()));
     let why = stays_stopped(&ctx).await;
     assert!(why.contains("did not answer"), "{why}");
+
+    let (ctx, _) = machine("admin-refusing", &[], media::taken());
+    let refusing = Fake::by_path_in_turn(vec![(
+        media::identity("whoever"),
+        vec![media::unavailable()],
+    )]);
+    let why = stays_stopped(&ctx.with_http(refusing)).await;
+    assert!(why.contains("did not answer: "), "{why}");
 }
 
 /// A server that takes neither password and then says nothing of opening without one stays stopped,

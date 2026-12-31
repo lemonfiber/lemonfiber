@@ -13,6 +13,7 @@
 //! at the start of the next command, before anything signs in with either.
 
 use super::reinstating::{reinstated, Reinstated};
+use crate::app::staying::UNANSWERED;
 use crate::app::targets::{
     forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
 };
@@ -165,7 +166,7 @@ const LOCKED: std::time::Duration = std::time::Duration::from_secs(65);
 pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), String> {
     let name = server.name();
     let mut came = tried(ctx, server).await?;
-    if came == Reinstated::Unsaid {
+    if matches!(came, Reinstated::Unsaid(_)) {
         ctx.narrator
             .say(&format!(
                 "{name} did not say which password it takes. It may have locked the account \
@@ -188,7 +189,7 @@ pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), Stri
             "{name} takes neither the password lemonfiber holds nor the one before it, so \
              nothing was changed"
         )),
-        Reinstated::Unsaid => Err(format!(
+        Reinstated::Unsaid(_) => Err(format!(
             "{name} did not say which password it takes, so nothing was changed"
         )),
     }
@@ -198,7 +199,7 @@ pub(crate) async fn returned(ctx: &Ctx, server: &MediaServer) -> Result<(), Stri
 async fn tried(ctx: &Ctx, server: &MediaServer) -> Result<Reinstated, String> {
     match Box::pin(server.identifying(ctx)).await {
         Some(client) => reinstated(ctx, server, client.as_ref()).await,
-        None => Ok(Reinstated::Unsaid),
+        None => Ok(Reinstated::Unsaid(UNANSWERED.to_owned())),
     }
 }
 

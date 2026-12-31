@@ -11,6 +11,8 @@
 //! The server's adapter signs in with what lemonfiber wrote down for it, so it is handed an
 //! empty password for this alone, and the one held again whatever came of it.
 
+use std::sync::Arc;
+
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
@@ -18,7 +20,7 @@ use crate::app::targets::{hosted, identity, MediaServer};
 use crate::app::Ctx;
 use crate::config::store::{withheld_text, REDACTED};
 use crate::config::MEDIA_SERVER_ADMIN_USER;
-use crate::ports::service::Failure;
+use crate::ports::service::{Failure, Member};
 use crate::secret::{generate, NO_RANDOMNESS_FOR_PASSWORD};
 
 /// The password of an account that has none.
@@ -26,6 +28,29 @@ const NONE: &str = "";
 
 /// What is said of a server that says nothing of the passwords it takes.
 const SILENT: &str = "the service that holds the accounts did not say which password it takes";
+
+/// What is said of a server that could not be asked over its contract.
+pub(crate) const UNANSWERED: &str = "the service that holds the accounts did not answer";
+
+/// What is said of a server that answered `failure` in place of what it was asked.
+fn unanswered(failure: &Failure) -> String {
+    format!("{UNANSWERED}: {}", withheld_text(&failure.to_string()))
+}
+
+/// The service that holds the accounts, with who it holds, where it answers now.
+///
+/// # Errors
+///
+/// What it answered instead, in the operator's words.
+pub(crate) async fn household(
+    ctx: &Ctx,
+    manifest: &Manifest,
+) -> Result<(Arc<dyn source::Fills>, Vec<Member>), String> {
+    let server = identity(ctx, manifest).await;
+    let server = server.ok_or_else(|| UNANSWERED.to_owned())?;
+    let all = server.household().await.map_err(|why| unanswered(&why))?;
+    Ok((server, all))
+}
 
 /// What giving lemonfiber's own account its password came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

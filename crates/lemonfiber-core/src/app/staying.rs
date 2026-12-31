@@ -2,8 +2,6 @@
 //! what the service holding the accounts said while it still ran, and whoever lemonfiber
 //! noted as removed.
 
-use std::sync::Arc;
-
 use lemonfiber_contract::capabilities::{identity::source, owner::claim};
 use lemonfiber_manifest::Manifest;
 use serde::{Deserialize, Serialize};
@@ -16,7 +14,8 @@ use crate::ports::service::{Member, Untried};
 pub(crate) use older::{Changes, Older};
 pub(crate) use opening::{is_offered, untold, Openings};
 pub(crate) use own::{
-    given_where_none, held_or_made, own_refused, own_secured, own_shut_out, withheld, Unsecured,
+    given_where_none, held_or_made, household, own_refused, own_secured, own_shut_out, withheld,
+    Unsecured, UNANSWERED,
 };
 use roles::role_lost;
 
@@ -99,6 +98,7 @@ impl Staying {
     pub(crate) async fn asked(ctx: &Ctx, manifest: &Manifest, removed: Vec<String>) -> Self {
         let now = household(ctx, manifest)
             .await
+            .ok()
             .map(|(_, all)| all)
             .filter(|all| all.iter().any(|one| one.access.administrator));
         Self {
@@ -527,16 +527,6 @@ pub(crate) fn left_on(member: &Member, plugin: &str, came: &str) -> Noted {
              administer {plugin}, then switch it off there"
         ),
     }
-}
-
-/// The service that holds the accounts, with who it holds, where it answers now.
-pub(crate) async fn household(
-    ctx: &Ctx,
-    manifest: &Manifest,
-) -> Option<(Arc<dyn source::Fills>, Vec<Member>)> {
-    let server = super::targets::identity(ctx, manifest).await?;
-    let all = server.household().await.ok()?;
-    Some((server, all))
 }
 
 #[cfg(test)]

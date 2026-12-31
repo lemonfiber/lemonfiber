@@ -220,18 +220,24 @@ pub(crate) async fn raised(
     up
 }
 
-/// The service that holds the accounts with who it holds, once it answers.
+/// The service that holds the accounts with who it holds, once it answers, asked for as long as a
+/// start waits.
 ///
 /// # Errors
 ///
-/// That it did not answer.
+/// What it last answered instead.
 pub(crate) async fn answered(
     ctx: &Ctx,
     manifest: &Manifest,
 ) -> Result<(Arc<dyn source::Fills>, Vec<Member>), String> {
-    answering(ctx, manifest)
-        .await
-        .ok_or_else(|| "the service that holds the accounts did not answer".to_owned())
+    let asked = tokio::time::Instant::now();
+    loop {
+        let answered = household(ctx, manifest).await;
+        if answered.is_ok() || asked.elapsed() >= ctx.patience {
+            return answered;
+        }
+        tokio::time::sleep(POLL).await;
+    }
 }
 
 /// Start `would` from `files`, each written at a place of its own beneath `stack`.
@@ -505,22 +511,4 @@ fn set_up_anew(plugin: &str, noted: bool, came: &Came) -> Result<Noted, String> 
             came.since
         ),
     })
-}
-
-/// The service that holds the accounts, once it answers, with who it holds; nothing where it
-/// did not within the time a start waits.
-async fn answering(
-    ctx: &Ctx,
-    manifest: &Manifest,
-) -> Option<(Arc<dyn source::Fills>, Vec<Member>)> {
-    let asked = tokio::time::Instant::now();
-    loop {
-        if let Some(answered) = household(ctx, manifest).await {
-            return Some(answered);
-        }
-        if asked.elapsed() >= ctx.patience {
-            return None;
-        }
-        tokio::time::sleep(POLL).await;
-    }
 }

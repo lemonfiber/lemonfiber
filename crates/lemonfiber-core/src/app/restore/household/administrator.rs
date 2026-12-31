@@ -20,7 +20,7 @@ use lemonfiber_manifest::Manifest;
 use tokio::time::Instant;
 
 use crate::app::credentials::reinstating::{reinstated, Reinstated};
-use crate::app::staying::{given_where_none, held_or_made, withheld, Unsecured};
+use crate::app::staying::{given_where_none, held_or_made, withheld, Unsecured, UNANSWERED};
 use crate::app::targets::{hosted, MediaServer};
 use crate::app::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
@@ -31,9 +31,6 @@ const POLL: Duration = Duration::from_millis(500);
 /// How long a server that closes its administrator's account over wrong passwords is waited for
 /// before it is asked again, since it may say no to the right one until then.
 const CLOSED: Duration = Duration::from_secs(65);
-
-/// What is said of a server that says nothing of the passwords it takes.
-const SILENT: &str = "the service that holds the accounts did not answer";
 
 /// Why the password in force is not on the media server a restore brought back.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,7 +101,7 @@ pub(super) async fn righted(ctx: &Ctx, manifest: &Manifest) -> Result<Option<Str
 /// that time, or what stopped it after it had answered, in the operator's words.
 async fn answering(ctx: &Ctx, server: &MediaServer) -> Result<Found, String> {
     let asked = Instant::now();
-    let mut why = SILENT.to_owned();
+    let mut why = UNANSWERED.to_owned();
     loop {
         if let Some(client) = Box::pin(server.identifying(ctx)).await {
             if matches!(client.startup_completed().await, Ok(false)) {
@@ -120,9 +117,9 @@ async fn answering(ctx: &Ctx, server: &MediaServer) -> Result<Found, String> {
                     }
                 }
             } else {
-                let found = reinstated(ctx, server, client.as_ref()).await?;
-                if found != Reinstated::Unsaid {
-                    return Ok(Found::Told(client, found));
+                match reinstated(ctx, server, client.as_ref()).await? {
+                    Reinstated::Unsaid(said) => why = format!("{UNANSWERED}: {said}"),
+                    found => return Ok(Found::Told(client, found)),
                 }
             }
         }
