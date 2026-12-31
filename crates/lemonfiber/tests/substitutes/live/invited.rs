@@ -4,7 +4,7 @@
 use super::core::{strings_under, Ran};
 use super::http;
 
-/// What the page says once a password is set.
+/// What the page is headed once a password is set.
 const SET: &str = "Your password is set";
 
 /// The personal link `invited`, what an `invite` answered, hands out.
@@ -22,8 +22,8 @@ pub(super) fn link(invited: &Ran) -> String {
 ///
 /// # Panics
 ///
-/// Where the link opens no page for them, or the page sets no password, naming neither the
-/// link nor the password.
+/// Where the link opens no page for them, or the page sets no password, with what it is headed
+/// then, naming neither the link nor the password.
 pub(super) fn chosen(link: &str, member: &str) -> String {
     let opened = placed(link);
     assert!(opened.is_some(), "the link names no address and page");
@@ -36,10 +36,16 @@ pub(super) fn chosen(link: &str, member: &str) -> String {
     assert!(theirs, "the link opens no page for {member}");
     let password = lemonfiber_fixtures::passwords::a_password();
     let form = format!("password={password}&again={password}");
-    let set = http::posted_at(at, &format!("{page}/password"), &form);
-    let set = set.is_ok_and(|set| set.status == 200 && set.body.contains(SET));
-    assert!(set, "the page sets no password for {member}");
+    let answered = http::posted_at(at, &format!("{page}/password"), &form);
+    let body = answered.map(|answered| answered.body).unwrap_or_default();
+    assert_eq!(headed(&body), Some(SET), "choosing a password for {member}");
     password
+}
+
+/// What `page` is headed.
+fn headed(page: &str) -> Option<&str> {
+    let (_, after) = page.split_once("<h1>")?;
+    after.split_once("</h1>").map(|(heading, _)| heading)
 }
 
 /// The address and port `link` is answered at, and the path of its page.
@@ -57,4 +63,13 @@ fn a_link_is_opened_at_the_address_port_and_page_it_names() {
         Some((("172.17.0.1", 5056), "/invitation/a"))
     );
     assert_eq!(placed("http://172.17.0.1/invitation/a"), None);
+}
+
+#[test]
+fn a_page_is_headed_by_its_first_heading() {
+    assert_eq!(
+        headed("<main><h1>Your invitation</h1><p>a</p>"),
+        Some("Your invitation")
+    );
+    assert_eq!(headed("no page"), None);
 }
