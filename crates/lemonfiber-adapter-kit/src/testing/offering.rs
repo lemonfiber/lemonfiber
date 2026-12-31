@@ -72,7 +72,17 @@ fn misstated(spoken: &Spoken) -> Vec<String> {
         .unshown
         .iter()
         .filter_map(|one| astray("unshown", one, spoken.offers(&one.operation)));
-    withheld.chain(unshown).collect()
+    let ahead = spoken.ahead.iter().filter_map(|one| {
+        let is_newer = spoken.operations.contains(one) && one.since > spoken.minor;
+        (!is_newer).then(|| {
+            format!(
+                "{}/{} is said to be answered ahead, and is no operation above the minor it declares",
+                spoken.contract(),
+                one.operation
+            )
+        })
+    });
+    withheld.chain(unshown).chain(ahead).collect()
 }
 
 /// Whether `served` answers `operation` of `capability` in any case, or in any of `examples`.
@@ -111,6 +121,9 @@ fn departing(spoken: &Spoken, operation: &Named, answers: bool) -> Option<String
     let name = format!("{}/{}", spoken.contract(), operation.operation);
     if spoken.offers(operation) {
         (!answers).then(|| format!("{name} is offered, and refused in every case it was asked"))
+    } else if spoken.ahead.contains(operation) {
+        (!answers)
+            .then(|| format!("{name} is said to be answered ahead, and refused in every case"))
     } else if !answers {
         None
     } else if spoken.withholds(operation.operation).is_some() {

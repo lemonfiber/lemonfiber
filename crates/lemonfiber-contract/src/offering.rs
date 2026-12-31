@@ -47,6 +47,8 @@ pub struct Spoken {
     pub withheld: &'static [Reasoned],
     /// Each operation it offers that every recording of answers as refused.
     pub unshown: &'static [Reasoned],
+    /// Each operation above the minor it declares that it answers already.
+    pub ahead: &'static [Named],
 }
 
 /// What a service offers of one contract.
@@ -80,6 +82,14 @@ impl Spoken {
         self
     }
 
+    /// The same contract, answering each operation `ahead` names before the minor it declares
+    /// holds it: for a service recorded from the image published before the minor is raised.
+    #[must_use]
+    pub const fn answering_ahead(mut self, ahead: &'static [Named]) -> Self {
+        self.ahead = ahead;
+        self
+    }
+
     /// The contract, as `capability@major`.
     #[must_use]
     pub fn contract(&self) -> String {
@@ -101,6 +111,15 @@ impl Spoken {
     #[must_use]
     pub fn withholds(&self, operation: &str) -> Option<&'static str> {
         reason(self.withheld, operation)
+    }
+
+    /// Whether `operation` came to the contract at a minor above the one it declares, and it
+    /// does not say that it answers it already.
+    #[must_use]
+    pub fn predates(&self, operation: &str) -> bool {
+        self.operations.iter().any(|one| {
+            one.operation == operation && one.since > self.minor && !self.ahead.contains(one)
+        })
     }
 
     /// Whether it offers `operation`: one at or below the minor it declares that it does not
