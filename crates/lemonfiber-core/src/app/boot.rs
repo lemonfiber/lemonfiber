@@ -152,7 +152,7 @@ async fn waited(
     tries: u32,
     between: Duration,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    match over_a_missing_drive(ctx, (looks, again)).await {
+    match Box::pin(over_a_missing_drive(ctx, (looks, again))).await {
         Drive::Settled => {}
         Drive::Unasked(missing) => {
             told(ctx, &missing);
@@ -183,7 +183,7 @@ async fn waited(
         return Ok(engine_never_came(ctx).await);
     }
 
-    let outcome = tried(ctx, &forms, (looks, again), (tries, between)).await;
+    let outcome = Box::pin(tried(ctx, &forms, (looks, again), (tries, between))).await;
     kept::acted(ctx).await;
     match outcome {
         Err(problem) => Err(failed(ctx, problem).await),
