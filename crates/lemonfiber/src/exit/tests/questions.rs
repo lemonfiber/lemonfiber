@@ -508,6 +508,7 @@ fn asking_where_something_is_is_never_a_failure_whatever_the_answer() {
             marked: Vec::new(),
             nonconforming: Vec::new(),
             undecided: None,
+            closed: None,
         }),
     ] {
         assert_eq!(format!("{:?}", settled(&outcome)), success());

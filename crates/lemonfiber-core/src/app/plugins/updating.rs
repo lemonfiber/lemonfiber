@@ -174,11 +174,8 @@ pub(crate) async fn update(
         // Recorded last, and only here: until this lands every reader of the record
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
-        Came::Held(unguarded) => match recorded(ctx, &held, &was, &coming, &mut account).await {
-            Ok((after, mut followed)) => {
-                followed.unsettled.extend(unguarded);
-                return claimed(ctx, &coming, account, (after, followed), offer).await;
-            }
+        Came::Held(left) => match recorded(ctx, &held, &was, (&coming, left), &mut account).await {
+            Ok(done) => return claimed(ctx, &coming, account, done, offer).await,
             Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new

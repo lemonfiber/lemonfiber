@@ -60,7 +60,7 @@ pub(super) async fn seed_envelope(
     let Some((guarding, _)) = fillers.filling(guard::CAPABILITY) else {
         let undecided = keeping_out::undecided(fillers);
         return undecided
-            .map(|detail| settled(ENVELOPE, State::Failed { detail }))
+            .map(|one| settled(ENVELOPE, State::Failed { detail: one.said }))
             .into_iter()
             .chain(theirs)
             .collect();
@@ -149,13 +149,14 @@ async fn handed(
         State::Wired | State::AlreadyWired if !fitted.whole => State::Skipped {
             reason: UNLISTED.to_owned(),
         },
-        state @ (State::Wired | State::AlreadyWired) => match fitted.forgotten {
-            Some(detail) => State::Failed { detail },
-            None => {
+        state @ (State::Wired | State::AlreadyWired) => {
+            if let Some(detail) = fitted.forgotten {
+                State::Failed { detail }
+            } else {
                 made::handed(ctx);
                 state
             }
-        },
+        }
         state => state,
     };
     (state, fitted.let_go)

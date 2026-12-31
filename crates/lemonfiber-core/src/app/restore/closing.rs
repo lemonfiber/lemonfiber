@@ -54,7 +54,8 @@ fn restored(scope: &Scope, placed: &Placed) -> bool {
 }
 
 /// What is to be said of the guard `one` once what it rebuilds beneath `grounds` was taken
-/// away, or left where it is `theirs`: nothing where it names nothing it rebuilds.
+/// away, or left where it is `theirs`: nothing of one that is not and names nothing it
+/// rebuilds.
 fn held(ctx: &Ctx, grounds: &Grounds, one: &Placed, theirs: bool) -> Option<String> {
     let within = grounds.services();
     let there: Vec<_> = one
@@ -66,14 +67,20 @@ fn held(ctx: &Ctx, grounds: &Grounds, one: &Placed, theirs: bool) -> Option<Stri
         .filter(|at| ctx.seams.confined.lies(at, &within) == Lying::Plain)
         .collect();
     let name = &one.service;
-    if one.fields.rebuilt.is_empty() || (theirs && !there.is_empty()) {
-        return None;
-    }
     if theirs {
+        let nothing = if there.is_empty() && !one.fields.rebuilt.is_empty() {
+            ". The backup held nothing for it to enforce, so it lets nobody in until you hand it \
+             that"
+        } else {
+            ""
+        };
         return Some(format!(
-            "The backup held nothing for {name} to enforce, and you declared it unmanaged, so \
-             lemonfiber hands it nothing: it lets nobody in until you do"
+            "You declared {name} unmanaged, so lemonfiber left it as the backup held it and \
+             hands it nothing{nothing}"
         ));
+    }
+    if one.fields.rebuilt.is_empty() {
+        return None;
     }
     let left = there.iter().find(|at| std::fs::remove_file(at).is_err());
     Some(left.map_or_else(

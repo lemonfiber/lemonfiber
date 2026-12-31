@@ -422,3 +422,42 @@ async fn a_guard_an_install_leaves_without_what_it_enforces_is_said() {
         );
     }
 }
+
+/// `status` says that nobody gets in and what ends it from a restore until the guard holds
+/// something again, and asks the guard nothing where nothing was restored.
+#[tokio::test]
+async fn the_status_says_nobody_gets_in_while_a_restored_guard_holds_nothing() {
+    let holding = media::answered(&lemonfiber_fixtures::upstream::stream::guarded());
+    let (ctx, http) = house("in-force-closed", &[Answer::reply(200, "null"), holding]);
+    let closed = || async {
+        let report = crate::app::engine::status(&ctx, &[]).await;
+        let Ok(report) = report else {
+            unreachable!("the status is read: {report:?}");
+        };
+        report.closed
+    };
+    assert_eq!(closed().await, None);
+    assert!(!http.asked_for(guarding()));
+
+    restored(&ctx);
+    let said = closed().await.unwrap_or_default();
+    assert!(
+        said.contains("lets nobody in") && said.contains("lemonfiber seed"),
+        "{said}"
+    );
+    assert_eq!(closed().await, None, "it holds something again");
+}
+
+/// A guard that cannot be asked is not said to be closed.
+#[tokio::test]
+async fn the_status_says_nothing_of_a_restored_guard_that_cannot_be_asked() {
+    let (ctx, _) = house("in-force-closed-unasked", &[Answer::reply(200, "null")]);
+    restored(&ctx);
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    assert!(std::fs::remove_file(crate::plugin::key_file(&directory, ANOTHER)).is_ok());
+    let report = crate::app::engine::status(&ctx, &[]).await;
+    assert!(
+        report.as_ref().is_ok_and(|report| report.closed.is_none()),
+        "{report:?}"
+    );
+}

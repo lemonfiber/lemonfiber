@@ -205,6 +205,11 @@ pub struct StatusReport {
     /// be and none is chosen, naming each and how to choose; absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undecided: Option<String>,
+    /// Why the guard of the media server's streams lets nobody in, where a restore put it back
+    /// and nothing has handed it what it enforces since, with the command that does; absent
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<String>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

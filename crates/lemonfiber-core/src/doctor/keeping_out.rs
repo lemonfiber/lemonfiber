@@ -259,7 +259,7 @@ fn unrefused(holder: &Holder) -> Problem {
 /// every media server in use listed what it holds.
 fn attempted(tried: &Tried, keys: &[Key], whole: bool) -> Problem {
     let key = keys.iter().find(|key| key.hash == tried.key);
-    let whose = match key {
+    let holding = match key {
         Some(key) => match &key.former {
             Some(server) => format!("{}'s former key at {server}", key.holder.name),
             None => format!("{}'s media server key", key.holder.name),
@@ -281,7 +281,7 @@ fn attempted(tried: &Tried, keys: &[Key], whole: bool) -> Problem {
     );
     Problem::new(
         TRIED,
-        format!("{whose} was tried from {} {often}", tried.from),
+        format!("{holding} was tried from {} {often}", tried.from),
         detail,
         replacing(key, whole),
     )

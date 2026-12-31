@@ -493,11 +493,29 @@ async fn guarded_findings(
 async fn findings_over(
     name: &str,
     minor: u32,
+    chosen: (Option<String>, bool),
+    refused: &[&str],
+    beside: (
+        Vec<crate::plugin::Installed>,
+        Vec<lemonfiber_fixtures::http::Answer>,
+    ),
+) -> Vec<crate::doctor::Finding> {
+    findings_with(name, minor, chosen, refused, beside, (&|_| (), Vec::new())).await
+}
+
+/// [`findings_over`] with `changing` done to the machine first and the guard answering `tries`.
+async fn findings_with(
+    name: &str,
+    minor: u32,
     (choice, keyed): (Option<String>, bool),
     refused: &[&str],
     (others, filed): (
         Vec<crate::plugin::Installed>,
         Vec<lemonfiber_fixtures::http::Answer>,
+    ),
+    (changing, tries): (
+        &dyn Fn(&mut crate::app::Ctx),
+        Vec<crate::ports::service::Tried>,
     ),
 ) -> Vec<crate::doctor::Finding> {
     use crate::test_support::{media, STREAM_GUARD};
@@ -519,10 +537,7 @@ async fn findings_over(
         .with_http(lemonfiber_fixtures::http::Fake::by_path_in_turn(vec![
             (media::serve("filed_as"), filed),
             (asked("guarding"), vec![media::answered(&Some(enforced))]),
-            (
-                asked("tried"),
-                vec![media::answered(&Vec::<crate::ports::service::Tried>::new())],
-            ),
+            (asked("tried"), vec![media::answered(&tries)]),
         ]));
     let beside: Vec<String> = others
         .iter()
@@ -538,6 +553,7 @@ async fn findings_over(
     );
     let env = crate::test_support::env_without_password(name);
     ctx.settings.env_file = Some(env.to_path_buf());
+    changing(&mut ctx);
     if let Some(choice) = choice {
         assert!(crate::config::store::set(&env, crate::wiring::FILLS_KEY, &choice).is_ok());
     }
@@ -684,6 +700,88 @@ async fn the_guarded_keys_check_names_another_guard_that_still_enforces() {
                 if problem.code == crate::error::codes::guard::BESIDE
                     && format!("{problem:?}").contains("lemonfiber plugin remove another"))),
             "{minor}: {findings:?}"
+        );
+    }
+}
+
+/// The guard declared unmanaged and the media server listing one key: the check names it for
+/// its operator to refuse and asks the guard nothing.
+#[tokio::test]
+async fn the_guarded_keys_check_names_what_an_unmanaged_guard_is_to_refuse() {
+    use crate::doctor::Verdict;
+    let settings = |ctx: &mut crate::app::Ctx| {
+        ctx.settings.unmanaged = vec![(
+            crate::test_support::STREAM_GUARD.to_owned(),
+            "mine".to_owned(),
+        )];
+    };
+    let filed = vec![crate::test_support::media::answered(&["one"])];
+    let found = findings_with(
+        "deferring-guard-theirs",
+        1,
+        (None, true),
+        &["one"],
+        (Vec::new(), filed),
+        (&settings, Vec::new()),
+    )
+    .await;
+    assert!(
+        matches!(found.as_slice(), [one] if matches!(&one.verdict,
+            Verdict::Unverified { reason, remedy }
+                if reason.contains(&crate::ports::digest::sha256("one"))
+                    && reason.contains("unmanaged")
+                    && remedy.detail.is_none())),
+        "{found:?}"
+    );
+}
+
+/// A key the request gate left at the server signed in through before is told from its own,
+/// and one a server listed when it was last read is known while it does not answer.
+#[tokio::test]
+async fn the_guarded_keys_check_knows_a_former_key_and_one_a_silent_server_listed_before() {
+    use crate::doctor::Verdict;
+    use crate::test_support::media::{answered, unavailable};
+    let choice = "identity.source=media-adapter,media.serve=jellyfin-adapter,\
+                  stream.guard=stream-guard";
+    let none = || answered(&Vec::<String>::new());
+    for (name, first) in [
+        ("deferring-former-listed", vec![none(), answered(&["left"])]),
+        ("deferring-former-silent", vec![unavailable()]),
+    ] {
+        let remembering = |ctx: &mut crate::app::Ctx| {
+            let made = crate::app::keeping_out::made::changed(ctx, |record| {
+                record.made(
+                    crate::app_keys::GATE_APP,
+                    "jellyfin",
+                    &crate::ports::digest::sha256("left"),
+                );
+            });
+            assert!(made.is_ok(), "{made:?}");
+        };
+        let others = vec![crate::test_support::a_contracted_media_server(None)];
+        let tried = crate::ports::service::Tried {
+            key: crate::ports::digest::sha256("left"),
+            from: "192.168.1.7".to_owned(),
+            first: 1,
+            last: 1,
+            times: 1,
+        };
+        let found = findings_with(
+            name,
+            1,
+            (Some(choice.to_owned()), true),
+            &["left"],
+            (others, [first, vec![none(), none()]].concat()),
+            (&remembering, vec![tried]),
+        )
+        .await;
+        assert!(
+            found
+                .iter()
+                .any(|one| matches!(&one.verdict, Verdict::Warn(problem)
+                if problem.code == crate::error::codes::guard::TRIED
+                    && format!("{problem:?}").contains("former key at jellyfin"))),
+            "{name}: {found:?}"
         );
     }
 }

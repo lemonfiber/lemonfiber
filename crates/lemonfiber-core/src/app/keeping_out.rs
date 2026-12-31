@@ -18,6 +18,7 @@ use turn::Turn;
 use super::targets::{declined_server, spoken, MediaServer, Spoken};
 use super::Ctx;
 use crate::app_keys::MINTED_FOR;
+use crate::doctor::keeping_out::Contested;
 use crate::ports::digest::sha256;
 use crate::ports::service::{Failure, Guarded, Guarding};
 use crate::wiring::{Filler, Fillers};
@@ -40,33 +41,27 @@ pub(crate) fn keeps(guarding: &Filler) -> bool {
         .is_some_and(|minor| minor >= MINOR)
 }
 
-/// The command that chooses the one stream guard, where several could be it and none is
-/// chosen: nothing where one is, where none is here, and where one of them is the operator's
-/// own to run.
-pub(crate) fn choosing(fillers: &Fillers) -> Option<String> {
-    let first = fillers.contesting(guard::CAPABILITY).into_iter().next()?;
-    guards_unmanaged(fillers)
-        .next()
-        .is_none()
-        .then(|| choose(first))
-}
-
 /// The command that chooses `one` as the stream guard.
 pub(crate) fn choose(one: &Filler) -> String {
     format!("lemonfiber wiring fill {} {}", guard::CAPABILITY, one.id)
 }
 
 /// Why no stream guard is told anything while several could be and none is chosen, naming
-/// each and the command that chooses the first; nothing where [`choosing`] answers nothing.
-pub(crate) fn undecided(fillers: &Fillers) -> Option<String> {
-    let choosing = choosing(fillers)?;
+/// each, with the command that chooses the first: nothing where one is, where none is here,
+/// and where one of them is the operator's own to run.
+pub(crate) fn undecided(fillers: &Fillers) -> Option<Contested> {
     let contesting = fillers.contesting(guard::CAPABILITY);
+    let choosing = choose(contesting.first()?);
+    if guards_unmanaged(fillers).next().is_some() {
+        return None;
+    }
     let named: Vec<&str> = contesting.iter().map(|one| one.id.as_str()).collect();
-    Some(format!(
+    let said = format!(
         "{} each guard the media server's streams and none is chosen; choose one of them, as \
          with {choosing}",
         named.join(" and ")
-    ))
+    );
+    Some(Contested { said, choosing })
 }
 
 /// Each stream guard the operator declared unmanaged.
@@ -144,8 +139,8 @@ pub(crate) async fn kept_out(
             };
             record = told(&guard::Adapter(adapter), record, &key, &remembering).await?;
         }
-    } else if let Some(why) = undecided(fillers) {
-        return Err(format!("{UNTOLD}: {why}"));
+    } else if let Some(contested) = undecided(fillers) {
+        return Err(format!("{UNTOLD}: {}", contested.said));
     }
     Ok(guards_unmanaged(fillers)
         .map(|one| unowned(one, &[(new.app, key.clone())]))
@@ -353,6 +348,27 @@ fn unowned(one: &Filler, keys: &[(&'static str, String)]) -> String {
         one.name,
         keys.join("; ")
     )
+}
+
+/// Why the guard in force lets nobody in, where a restore put something back since it was last
+/// handed what it enforces and it answers holding nothing, with the command that hands it
+/// over; nothing otherwise. No guard is asked but after a restore.
+pub(crate) async fn closed(ctx: &Ctx, fillers: &Fillers) -> Option<String> {
+    let (guarding, _) = fillers
+        .filling(guard::CAPABILITY)
+        .filter(|_| made::kept(ctx).owed)?;
+    let asked = Box::pin(spoken(ctx, guarding, guard::CAPABILITY, guard::MAJOR)).await;
+    let Spoken::Over(adapter) = asked else {
+        return None;
+    };
+    let held = guard::Adapter(adapter).guarding().await;
+    matches!(held, Ok(None)).then(|| {
+        format!(
+            "{} holds nothing to enforce since a restore, so it lets nobody in until it is \
+             handed that: lemonfiber seed",
+            guarding.name
+        )
+    })
 }
 
 /// Each guard here beside the one in force that answers enforcing an envelope, which nothing

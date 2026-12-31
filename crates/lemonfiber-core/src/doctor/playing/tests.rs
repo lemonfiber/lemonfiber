@@ -10,7 +10,10 @@ fn every() -> [Lacking; 7] {
         Lacking::Route(Unrouted::Unread),
         Lacking::Route(Unrouted::Proxy),
         Lacking::Route(Unrouted::Guard),
-        Lacking::Route(Unrouted::Contested("one and two each guard".to_owned())),
+        Lacking::Route(Unrouted::Contested(crate::doctor::keeping_out::Contested {
+            said: "one and two each guard".to_owned(),
+            choosing: "lemonfiber wiring fill stream.guard one".to_owned(),
+        })),
         Lacking::Route(Unrouted::Domain),
         Lacking::Pass,
         Lacking::Answer,

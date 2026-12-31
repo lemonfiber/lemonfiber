@@ -105,13 +105,17 @@ async fn a_guard_declared_unmanaged_keeps_what_the_backup_held() {
     let (ctx, grounds, heard) = machine("closing-theirs", &[ENVELOPE], true, true);
     closed(&ctx, &grounds, &Scope::WholeStack).await;
     assert!(envelope(&grounds).exists());
-    assert!(heard.said().is_empty(), "{:?}", heard.said());
+    let said = heard.said().join("\n");
+    assert!(
+        said.contains("left it as the backup held it") && !said.contains("lets nobody in"),
+        "{said}"
+    );
 
     let (ctx, grounds, heard) = machine("closing-theirs-empty", &[ENVELOPE], true, false);
     closed(&ctx, &grounds, &Scope::WholeStack).await;
     let said = heard.said().join("\n");
     assert!(
-        said.contains("you declared it unmanaged") && said.contains("lets nobody in"),
+        said.contains("left it as the backup held it") && said.contains("lets nobody in"),
         "{said}"
     );
 }

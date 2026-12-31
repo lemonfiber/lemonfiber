@@ -100,6 +100,10 @@ async fn answered(
     let unguarded = std::mem::take(&mut report.unsettled);
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     report.unsettled.extend(unguarded);
+    if report.unsettled.is_empty() {
+        let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
+        report.unsettled.extend(unguarded);
+    }
     if !ctx.dry_run {
         let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
         report.watched = crate::seed::run::joined(earlier, report.watched.take());
@@ -280,8 +284,6 @@ async fn moving(
     crate::app::scheduled::started(ctx, &Action::Up, &report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
-        let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
-        report.unsettled.extend(unguarded);
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
     }

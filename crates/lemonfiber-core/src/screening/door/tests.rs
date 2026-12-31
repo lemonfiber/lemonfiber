@@ -469,7 +469,7 @@ fn with_two_guards_and_none_chosen_a_browser_is_told_which_and_to_choose_one() {
         .is_ok());
     assert!(std::fs::write(register_of(&two), register.to_json().unwrap_or_default()).is_ok());
     let said = match super::routed(&two) {
-        Err(super::Unrouted::Contested(said)) => said,
+        Err(super::Unrouted::Contested(one)) => one.said,
         _ => String::new(),
     };
     assert!(said.contains("door and stream-guard"), "{said}");

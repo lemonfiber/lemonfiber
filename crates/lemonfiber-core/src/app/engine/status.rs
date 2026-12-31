@@ -75,6 +75,9 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         &scheduled,
     );
 
+    let project =
+        crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let managed = crate::app::targets::managed_fillers(ctx, &manifest, project.as_deref());
     Ok(StatusReport {
         forms: forms.to_vec(),
         active_forms,
@@ -82,9 +85,8 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         waiting,
         marked,
         nonconforming: crate::app::plugins::nonconforming(ctx),
-        undecided: crate::app::keeping_out::undecided(&crate::app::targets::managed_fillers(
-            ctx, &manifest, None,
-        )),
+        undecided: crate::app::keeping_out::undecided(&managed).map(|one| one.said),
+        closed: Box::pin(crate::app::keeping_out::closed(ctx, &managed)).await,
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)
             .into_iter()

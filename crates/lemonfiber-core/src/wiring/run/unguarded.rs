@@ -24,19 +24,17 @@ pub(super) fn refused(
         return Ok(());
     }
     let fillers = crate::app::targets::managed_fillers(ctx, manifest, None);
-    let Some((why, choosing)) =
-        keeping_out::undecided(&fillers).zip(keeping_out::choosing(&fillers))
-    else {
+    let Some(contested) = keeping_out::undecided(&fillers) else {
         return Ok(());
     };
     Err(Box::new(Problem::new(
         UNGUARDED,
-        why,
+        contested.said,
         format!(
             "Nothing was changed. Another service for {capability} changes what a stream guard \
              enforces, and each of these would go on enforcing what it was last handed."
         ),
         Remedy::new("Choose which one guards the media server's streams, then choose this again")
-            .with_detail(choosing),
+            .with_detail(contested.choosing),
     )))
 }

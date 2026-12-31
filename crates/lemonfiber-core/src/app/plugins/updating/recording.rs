@@ -8,12 +8,12 @@ use crate::seed::run::Followed;
 /// Record the new version in place of the one it replaced, and put the front door in
 /// step with what the update wrote and withdrew. Answers the record as it stands after with
 /// what the steps after it came to, or the update stopped by why it could not
-/// be written.
+/// be written; `unguarded` is why its guard was not handed what it enforces, where it was not.
 pub(super) async fn recorded(
     ctx: &Ctx,
     held: &Register,
     was: &Installed,
-    coming: &Coming<'_>,
+    (coming, unguarded): (&Coming<'_>, Option<crate::model::Unsettled>),
     account: &mut Update,
 ) -> Result<(Register, Followed), Came> {
     let would = coming.would;
@@ -52,7 +52,8 @@ pub(super) async fn recorded(
     super::super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
     super::super::kept::kept(ctx, would, coming.source);
     let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let mut followed = crate::seed::run::reinstalled(ctx).await;
+    followed.unsettled.extend(unguarded);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
     Ok((after, followed))

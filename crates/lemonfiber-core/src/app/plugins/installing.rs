@@ -152,7 +152,7 @@ pub(super) async fn install(
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
     let (mut against, mut checked, mut secured, mut put_back) = (None, None, None, None);
-    let (mut recorded, mut took) = (false, TookUp::default());
+    let (mut recorded, mut took, mut unguarded) = (false, TookUp::default(), None);
 
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
@@ -186,7 +186,6 @@ pub(super) async fn install(
         proving::started(ctx, &would, stack, (stamp, &networking.displaced), &waiting).await?;
         let source = crate::plugin::root(path);
         let asking = (&would, waiting.as_slice());
-        let unguarded;
         (secured, unguarded) =
             proving::asked(ctx, &read.manifest, asking, stack, &source, &mut stated).await;
         against = Some(proving::AGAINST);
@@ -225,8 +224,7 @@ pub(super) async fn install(
             recorded = true;
             super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
             let manifests = (&read.manifest, &stack_manifest);
-            took = took_up(ctx, manifests, &would, (stack, path), ran).await?;
-            took.followed.unsettled.extend(unguarded);
+            took = took_up(ctx, manifests, &would, (stack, path), (ran, unguarded)).await?;
         } else {
             put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }

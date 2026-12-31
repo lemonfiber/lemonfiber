@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::model::Unsettled;
 use crate::plugin::running::Ran;
 use crate::plugin::Installed;
 use crate::seed::run::Followed;
@@ -21,7 +22,8 @@ pub(super) struct TookUp {
 
 /// What a recorded install of `would`, by its own `manifest`, takes up once it holds: its runs
 /// placed and owed, its guard journalled, its source kept, its conformance cleared, the steps
-/// after it taken and its claim recipes run after those in `recipes_ran`.
+/// after it taken and its claim recipes run after those in `recipes_ran`; `unguarded` is why
+/// its guard was not handed what it enforces, where it was not.
 ///
 /// # Errors
 ///
@@ -31,14 +33,15 @@ pub(super) async fn took_up(
     (manifest, stack_manifest): (&lemonfiber_plugin::Manifest, &lemonfiber_manifest::Manifest),
     would: &Installed,
     (stack, path): (&Path, &Path),
-    mut recipes_ran: Vec<Ran>,
+    (mut recipes_ran, unguarded): (Vec<Ran>, Option<Unsettled>),
 ) -> Result<TookUp, Box<Problem>> {
     crate::app::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
     crate::app::scheduled::owe(ctx, std::slice::from_ref(would), None);
     crate::app::plugins::guarding::journalled(ctx, stack_manifest, would)?;
     crate::app::plugins::kept::kept(ctx, would, &crate::plugin::root(path));
     let _ = crate::app::plugins::conformance::cleared(ctx, &would.plugin);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let mut followed = crate::seed::run::reinstalled(ctx).await;
+    followed.unsettled.extend(unguarded);
     let awaits = crate::app::plugins::proving::waiting(ctx, stack_manifest, would, stack).await;
     let ran = crate::app::plugins::claimed::recorded(ctx, manifest, would, stack_manifest).await;
     recipes_ran.extend(crate::seed::run::or_aloud(ctx, ran, followed.watched.as_deref()).await?);

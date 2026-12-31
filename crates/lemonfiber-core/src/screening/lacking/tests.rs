@@ -114,8 +114,11 @@ fn every_way_out_names_the_command_that_takes_it() {
             "lemonfiber plugin install door",
         ),
         (
-            Lacking::Route(Unrouted::Contested("one and two each guard".to_owned())),
-            "lemonfiber wiring fill",
+            Lacking::Route(Unrouted::Contested(crate::doctor::keeping_out::Contested {
+                said: "one and two each guard".to_owned(),
+                choosing: "lemonfiber wiring fill stream.guard one".to_owned(),
+            })),
+            "lemonfiber wiring fill stream.guard one",
         ),
         (
             Lacking::Route(Unrouted::Domain),
@@ -161,9 +164,12 @@ async fn two_guards_and_none_chosen_are_named_by_the_status_until_one_is_chosen(
         }),
         "{undecided:?}"
     );
-    assert_eq!(
-        lacking(&ctx).await,
-        undecided.map(|said| Lacking::Route(Unrouted::Contested(said)))
+    let lacks = lacking(&ctx).await;
+    assert!(
+        matches!(&lacks, Some(Lacking::Route(Unrouted::Contested(one)))
+            if undecided.as_ref() == Some(&one.said)
+                && one.choosing.starts_with("lemonfiber wiring fill stream.guard ")),
+        "{lacks:?}"
     );
 
     assert!(

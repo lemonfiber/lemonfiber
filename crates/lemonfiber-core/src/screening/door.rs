@@ -12,6 +12,7 @@ use lemonfiber_contract::capabilities::stream::guard;
 
 use crate::app::Ctx;
 use crate::certificate::{self, Kept, Unkept};
+use crate::doctor::keeping_out::Contested;
 use crate::error::codes::play::{
     DOOR_UNREADY, MISNAMED, NO_BROWSER_ROUTE, NO_HOUSEHOLD_ADDRESS, UNDECLARED,
 };
@@ -203,7 +204,7 @@ pub(crate) enum Unrouted {
     /// The guard in front of the media server publishes no route through the proxy.
     Guard,
     /// Several guards could stand there and none is chosen, as the operator is told it.
-    Contested(String),
+    Contested(Contested),
     /// No domain a network resolves is configured.
     Domain,
 }
@@ -216,7 +217,7 @@ impl Unrouted {
             Self::Unread => UNREAD,
             Self::Proxy => NO_PROXY,
             Self::Guard => UNROUTED,
-            Self::Contested(why) => why,
+            Self::Contested(contested) => &contested.said,
             Self::Domain => NO_DOMAIN,
         }
     }
@@ -241,8 +242,8 @@ pub(crate) fn routed(ctx: &Ctx) -> Result<String, Unrouted> {
         return Err(Unrouted::Proxy);
     }
     let managed = crate::app::targets::managed_fillers(ctx, &manifest, None);
-    if let Some(why) = crate::app::keeping_out::undecided(&managed) {
-        return Err(Unrouted::Contested(why));
+    if let Some(contested) = crate::app::keeping_out::undecided(&managed) {
+        return Err(Unrouted::Contested(contested));
     }
     let label = fillers
         .filling(guard::CAPABILITY)

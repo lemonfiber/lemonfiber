@@ -51,6 +51,7 @@ mod picturing;
 pub(crate) mod program;
 mod reaching;
 mod readable;
+mod rebuilding;
 mod recipes;
 mod recorded;
 mod rehearsing;
@@ -232,6 +233,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         beside::beside(manifest, service, found);
         accounts::kept(manifest, service, found);
         picturing::shown(manifest, service, found);
+        rebuilding::named(service, found);
         replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);
     }

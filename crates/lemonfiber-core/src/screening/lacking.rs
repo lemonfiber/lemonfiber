@@ -62,9 +62,9 @@ impl Lacking {
             Self::Route(Unrouted::Guard) => {
                 installing("Install the door plugin", guard::CAPABILITY)
             }
-            Self::Route(Unrouted::Contested(_)) => {
+            Self::Route(Unrouted::Contested(contested)) => {
                 Remedy::new("Choose which one guards the media server's streams")
-                    .with_detail("lemonfiber wiring fill")
+                    .with_detail(contested.choosing.clone())
             }
             Self::Route(Unrouted::Domain) => Remedy::new(
                 "Record a domain whose addresses point at this machine",

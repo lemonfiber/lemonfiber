@@ -42,10 +42,7 @@ pub(in crate::app::engine::diagnosis) fn guarded_keys(
 /// Which guards there are, where several guard and none is chosen.
 async fn guard(ctx: &Ctx, fillers: &Fillers) -> Result<Option<Guard>, Contested> {
     let Some((guarding, _)) = fillers.filling(contract::CAPABILITY) else {
-        let contested = keeping_out::undecided(fillers).zip(keeping_out::choosing(fillers));
-        return contested.map_or(Ok(None), |(said, choosing)| {
-            Err(Contested { said, choosing })
-        });
+        return keeping_out::undecided(fillers).map_or(Ok(None), Err);
     };
     let keeps = keeping_out::keeps(guarding);
     let plugin = guarding.brought_by().map(str::to_owned);
