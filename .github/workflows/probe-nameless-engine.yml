@@ -10,7 +10,7 @@ permissions:
 jobs:
   engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: What the engine says of a volume without a name, and hands over of one
         run: |
@@ -64,3 +64,48 @@ jobs:
           printf 'services:\n  a:\n    image: probe-declares\n  b:\n    image: probe-declares\n    depends_on: [a]\n' > compose.yml
           docker compose -p r up --detach --scale=a=0 --no-recreate -- a b; echo "code $?"; docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
           docker compose -p r up --detach --scale=a=0 --no-recreate; echo "code $?"; docker ps -a --format '{{.Names}} {{.Status}}'; docker compose -p r down
+      - name: Another image, by the Compose of the runner
+        if: "!cancelled()"
+        run: |
+          set -uo pipefail
+          mkdir -p im && cd im
+          compose() { docker compose "$@"; }
+          compose version
+          for tag in one two three; do
+            volume='VOLUME /lib-a'; if [ "$tag" = three ]; then volume='LABEL without=it'; fi
+            printf 'FROM alpine:3.20\nLABEL is=%s\n%s\nCMD ["sleep","600"]\n' "$tag" "$volume" > Dockerfile
+            docker build -q -t "probe-image:$tag" . >/dev/null
+          done
+          vols() { docker inspect i-c-1 --format '{{.Image}} {{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}} {{end}}'; }
+          project() { printf 'services:\n  c:\n    image: probe-image:%s\n    labels: {v: "%s"}\n' "$1" "$1" > compose.yml; }
+          project one; compose -p i up --detach 2>&1 | tail -1; docker exec i-c-1 sh -c 'echo book > /lib-a/a.epub'; echo "== first"; vols
+          for tag in two three; do
+            project "$tag"; echo "== the image $tag"
+            compose -p i up --no-start --no-deps --force-recreate -- c; echo "code $?"; vols
+            compose -p i up --detach --no-recreate -- c 2>&1 | tail -1; docker exec i-c-1 sh -c 'cat /lib-a/a.epub'; echo "read $?"
+          done
+          compose -p i down 2>&1 | tail -1
+      - name: Another image, by the oldest Compose accepted
+        if: "!cancelled()"
+        run: |
+          set -uo pipefail
+          mkdir -p im && cd im
+          curl --fail --silent --show-error --location --proto '=https' -o oldest https://github.com/docker/compose/releases/download/v2.20.0/docker-compose-linux-x86_64
+          echo "b49e358d11c198fa228fb7eca2a177affd8e1e33e06d29940668668482f797cd  oldest" | sha256sum --check --strict
+          chmod +x oldest
+          compose() { ./oldest "$@"; }
+          compose version
+          for tag in one two three; do
+            volume='VOLUME /lib-a'; if [ "$tag" = three ]; then volume='LABEL without=it'; fi
+            printf 'FROM alpine:3.20\nLABEL is=%s\n%s\nCMD ["sleep","600"]\n' "$tag" "$volume" > Dockerfile
+            docker build -q -t "probe-image:$tag" . >/dev/null
+          done
+          vols() { docker inspect i-c-1 --format '{{.Image}} {{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}} {{end}}'; }
+          project() { printf 'services:\n  c:\n    image: probe-image:%s\n    labels: {v: "%s"}\n' "$1" "$1" > compose.yml; }
+          project one; compose -p i up --detach 2>&1 | tail -1; docker exec i-c-1 sh -c 'echo book > /lib-a/a.epub'; echo "== first"; vols
+          for tag in two three; do
+            project "$tag"; echo "== the image $tag"
+            compose -p i up --no-start --no-deps --force-recreate -- c; echo "code $?"; vols
+            compose -p i up --detach --no-recreate -- c 2>&1 | tail -1; docker exec i-c-1 sh -c 'cat /lib-a/a.epub'; echo "read $?"
+          done
+          compose -p i down 2>&1 | tail -1
