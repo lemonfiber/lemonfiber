@@ -45,4 +45,5 @@ jobs:
         run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
       - name: The repaired tests
         if: ${{ !cancelled() }}
-        run: cargo test -p lemonfiber-core --lib --locked --no-fail-fast -- app::boot:: app::restore:: app::hosting:: app::engine::launching:: app::engine::grounded:: app::watch::
+        run: |
+          cargo test -p lemonfiber-core --lib --locked --no-fail-fast -- app::boot:: app::restore:: app::hosting:: app::engine::launching:: app::engine::grounded:: app::watch::
