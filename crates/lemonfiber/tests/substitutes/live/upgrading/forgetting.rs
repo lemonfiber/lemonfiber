@@ -15,6 +15,22 @@ const OURS: &str = "label=com.docker.compose.project=lemonfiber";
 /// A volume of the project no service mounts, which nothing here may take.
 const KEPT: &str = "kept-by-the-clean-up";
 
+/// A project of the operator's own, one of its services called as one of the stack's is.
+const THEIRS: &str = "name: theirs
+services:
+  sonarr: {image: 'busybox:1.37', command: [sleep, '86400'], volumes: ['held:/held'], networks: [own]}
+  page: {image: 'busybox:1.37', command: [sleep, '86400']}
+networks: {own: {}}
+volumes: {held: {}}
+";
+
+/// Two services and their networks, brought up as the stack's for a clean-up of their own.
+const STANDING_IN: &str = "services:
+  sonarr: {image: 'busybox:1.37', command: [sleep, '86400'], networks: [own, shared]}
+  seerr: {image: 'busybox:1.37', command: [sleep, '86400'], networks: [shared]}
+networks: {own: {}, shared: {}}
+";
+
 /// How long the engine may take to answer again, with every container back that starts by itself.
 const BACK_WITHIN: Duration = Duration::from_secs(3 * 60);
 
@@ -57,21 +73,50 @@ fn engine(act: &str) {
     );
 }
 
-/// Run `command` as it is printed, in `shell`, from a directory that holds nothing of the stack.
-fn typed(shell: &[&str], command: &str) -> Option<Output> {
+/// Run `command` as it is printed, in `shell`, from the directory `within`, with the shell naming
+/// `file` as Compose's own where it does.
+fn typed(shell: &[&str], command: &str, (within, file): (&Path, Option<&Path>)) -> Option<Output> {
     let (program, args) = shell.split_first()?;
-    let ran = Command::new(program)
-        .args(args)
-        .arg(command)
-        .current_dir("/")
-        .output();
-    println!("{program} {command}: {ran:?}");
+    let mut typing = Command::new(program);
+    typing.args(args).arg(command).current_dir(within);
+    match file {
+        Some(file) => typing.env("COMPOSE_FILE", file),
+        None => typing.env_remove("COMPOSE_FILE"),
+    };
+    let ran = typing.output();
+    println!("{program} {command} in {within:?} with {file:?}: {ran:?}");
     ran.ok()
+}
+
+/// Bring the project written in `file` up, as `project` where it is named.
+fn brought_up(file: &Path, project: &[&str]) {
+    let at = file.display().to_string();
+    let named = ["compose", "--file", at.as_str()];
+    let up = [&named[..], project, &["up", "--detach"][..]].concat();
+    let ran = docker(&up);
+    assert!(ran.is_ok(), "{ran:?}");
+}
+
+/// The operator's own project: each container by its id, since when it runs, each network by its
+/// id, and each volume.
+fn theirs() -> [Vec<String>; 3] {
+    const LABEL: &str = "label=com.docker.compose.project=theirs";
+    let ids = lines(&["ps", "--quiet", "--filter", LABEL]);
+    let since = "{{.Id}} {{.State.Running}} {{.State.StartedAt}}";
+    let mut inspecting = vec!["inspect", "--format", since];
+    inspecting.extend(ids.iter().map(String::as_str));
+    [
+        lines(&inspecting),
+        lines(&["network", "ls", "--quiet", "--filter", LABEL]),
+        lines(&["volume", "ls", "--quiet", "--filter", LABEL]),
+    ]
 }
 
 /// Forget everything lemonfiber keeps beneath `root` while the engine is stopped, bring the engine
 /// back, and run the command that was printed: every container and network of the project goes and
-/// every volume stays, and it ends as well in every shell here with nothing left to remove.
+/// every volume stays, from a directory that holds a project of the operator's own and with
+/// `COMPOSE_FILE` naming that one, of which nothing stops or goes; and it ends as well in every
+/// shell here with nothing left to remove.
 ///
 /// # Panics
 ///
@@ -113,12 +158,45 @@ pub(super) fn gone(core: &Core, root: &Path) {
     assert_eq!(containers(), held, "what the engine holds when it is back");
     assert!(place.is_file(), "the engine made a directory of it");
 
-    let shells: [&[&str]; 2] = [&["sh", "-c"], &["pwsh", "-NoProfile", "-Command"]];
-    for shell in [shells[0], shells[0], shells[1]] {
-        let ran = typed(shell, &command);
-        assert!(ran.is_some_and(|ran| ran.status.success()), "{shell:?}");
-        assert_eq!(containers(), Vec::<String>::new());
-        assert_eq!(networks(), Vec::<String>::new());
-        assert_eq!(volumes(), kept, "the volumes");
+    let within = root.join("theirs");
+    let (file, standing_in) = (within.join("compose.yaml"), root.join("standing-in.yaml"));
+    assert!(std::fs::create_dir_all(&within).is_ok());
+    assert!(std::fs::write(&file, THEIRS).is_ok());
+    assert!(std::fs::write(&standing_in, STANDING_IN).is_ok());
+    brought_up(&file, &[]);
+    let (own, kept) = (theirs(), volumes());
+    let sizes = own.each_ref().map(Vec::len);
+    assert_eq!(sizes, [2, 2, 1], "{own:?}");
+
+    let (sh, powershell) = (["sh", "-c"], ["pwsh", "-NoProfile", "-Command"]);
+    let cleaned = |shell: &[&str], at: (&Path, Option<&Path>), what: &str| {
+        let ran = typed(shell, &command, at);
+        assert!(ran.is_some_and(|ran| ran.status.success()), "{what}");
+        assert_eq!(
+            containers(),
+            Vec::<String>::new(),
+            "{what}: containers left"
+        );
+        assert_eq!(theirs(), own, "{what}: the operator's own project");
+        assert_eq!(volumes(), kept, "{what}: the volumes");
+        assert_eq!(networks(), Vec::<String>::new(), "{what}: networks left");
+    };
+    let elsewhere = Path::new("/");
+    cleaned(&sh, (&within, None), "beside a compose.yaml");
+    cleaned(&sh, (elsewhere, None), "with nothing left");
+    cleaned(
+        &powershell,
+        (elsewhere, None),
+        "with nothing left, in PowerShell",
+    );
+    for shell in [&sh[..], &powershell[..]] {
+        brought_up(&standing_in, &["--project-name", "lemonfiber"]);
+        assert_eq!((containers().len(), networks().len()), (2, 2));
+        cleaned(shell, (&within, Some(&file)), "with COMPOSE_FILE");
     }
+    cleaned(
+        &sh,
+        (elsewhere, Some(&file)),
+        "with nothing left and COMPOSE_FILE",
+    );
 }
