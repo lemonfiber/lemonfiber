@@ -21416,7 +21416,7 @@
         "description": "A secret the operator entered for a service waiting for it, never with its value.",
         "properties": {
           "claimed": {
-            "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
+            "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running, unless a proof owed it\nstopped it again. On a rehearsal, each claim it would ask.",
             "items": {
               "$ref": "#/components/schemas/Wiring"
             },
@@ -23055,7 +23055,7 @@
             "type": "boolean"
           },
           "claimed": {
-            "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
+            "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running, unless a proof owed it\nstopped it again. On a rehearsal, each claim it would ask.",
             "items": {
               "$ref": "#/components/schemas/Wiring"
             },

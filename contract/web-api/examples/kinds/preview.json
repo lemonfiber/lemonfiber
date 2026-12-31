@@ -46,11 +46,11 @@
         "plugin": "request-gate"
       },
       {
-        "offer": "ec8befeaf71e9eded9a48ddf26aee3dc-57534884-90bd3b5a-f76e3866-d202ef8d-90bd3b5a",
+        "offer": "ec8befeaf71e9eded9a48ddf26aee3dc-57534884-78f4b0a5-f76e3866-d202ef8d-90bd3b5a",
         "plugin": "seerr"
       }
     ],
-    "offer": "47a753ae",
+    "offer": "8fd2ab1a",
     "profiles": [
       "media",
       "notify",
