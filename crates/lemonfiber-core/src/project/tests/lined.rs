@@ -183,10 +183,17 @@ fn everything_beside_the_line_is_written_and_placed_as_beside_the_server() {
 /// adapter reaching what stands in that one's place where `apart`.
 fn beside_a_gate(line: Option<&Line>, apart: bool) -> Project {
     let manifest: Manifest = carried();
+    let mut gate = a_contracted_gate();
+    for placed in &mut gate.services {
+        for asking in &mut placed.asks {
+            asking.native = None;
+        }
+    }
+    let chosen = format!("identity.source={MEDIA_ADAPTER},media.serve={MEDIA_ADAPTER}");
     generated(
         &manifest,
-        &[a_contracted_media_server(None), a_contracted_gate()],
-        &Chosen::read(None),
+        &[a_contracted_media_server(None), gate],
+        &Chosen::read(Some(&chosen)),
         &Reading {
             egress: Some(EGRESS),
             line: line.map(|line| (MEDIA_UPSTREAM, line)),
