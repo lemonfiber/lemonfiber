@@ -1,6 +1,7 @@
 //! `lemonfiber watcher`: what the outside watcher sees, beside what each of its monitors
 //! covers.
 
+use crate::app::here::Here;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -29,6 +30,8 @@ pub(crate) async fn watcher(ctx: &Ctx) -> Result<WatcherReport, Box<Problem>> {
     let (stack, fillers) = crate::seed::run::read_watched(ctx)?;
     let record = read(ctx)?;
     let read_at = ctx.seconds();
+    let here = crate::app::here::here(ctx, &stack).await?;
+    let stack = here.narrowing(stack);
     let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
     let covering = should
         .iter()
@@ -66,7 +69,7 @@ pub(crate) async fn watcher(ctx: &Ctx) -> Result<WatcherReport, Box<Problem>> {
         unreachable_because: None,
         monitors: monitors
             .iter()
-            .map(|monitor| watched(monitor, &record, stopped, read_at))
+            .map(|monitor| watched(monitor, &record, (stopped, &here), read_at))
             .collect(),
         uncovered,
     })
@@ -97,12 +100,21 @@ fn actively(record: &Kept, monitors: &[Monitor], covers: &Covers) -> bool {
 }
 
 /// One monitor as the read answers it, paired by the record alone.
-fn watched(monitor: &Monitor, record: &Kept, stopped: bool, now: u64) -> WatchedTarget {
+fn watched(
+    monitor: &Monitor,
+    record: &Kept,
+    (stopped, here): (bool, &Here),
+    now: u64,
+) -> WatchedTarget {
     let made = record.tagged(&monitor.id);
     let covers = made.and_then(|(tag, _)| Covers::read(tag));
     let made = made.map(|(_, made)| made);
+    let stopped = match &covers {
+        Some(Covers::Service(id) | Covers::EntryPoint(id)) => stopped || here.stopped(id),
+        Some(Covers::Job(_)) | None => false,
+    };
     WatchedTarget {
-        state: state(monitor, covers.as_ref(), made, stopped, now),
+        state: state(monitor, made, stopped, now),
         covers,
         name: monitor.name.clone(),
         kind: monitor.kind,
@@ -119,20 +131,15 @@ fn watched(monitor: &Monitor, record: &Kept, stopped: bool, now: u64) -> Watched
     }
 }
 
-/// What a monitor sees: expected down where the stack it covers is stopped on purpose,
+/// What a monitor sees: expected down where what it covers is `stopped` on purpose, alone
+/// or with the whole stack,
 /// not reporting where it holds no reading newer than its interval and grace, and what
 /// the watcher says otherwise.
 ///
 /// A heartbeat's interval and grace are the watcher's; a check lemonfiber made is held to
 /// the interval it was provisioned at, its grace one more interval. A monitor the operator
 /// made is held to neither, since nothing here knows how often it checks.
-fn state(
-    monitor: &Monitor,
-    covers: Option<&Covers>,
-    made: Option<&Made>,
-    stopped: bool,
-    now: u64,
-) -> WatchState {
+fn state(monitor: &Monitor, made: Option<&Made>, stopped: bool, now: u64) -> WatchState {
     let said = match monitor.state {
         MonitorState::Up => WatchState::Up,
         MonitorState::Down => WatchState::Down,
@@ -142,7 +149,7 @@ fn state(
     if !monitor.active {
         return said;
     }
-    if stopped && matches!(covers, Some(Covers::Service(_) | Covers::EntryPoint(_))) {
+    if stopped {
         return WatchState::ExpectedDown;
     }
     let allowed = monitor

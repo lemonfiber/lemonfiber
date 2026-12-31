@@ -8,8 +8,13 @@ fn two_servers() -> Option<lemonfiber_manifest::Manifest> {
     written(&format!(
         "{}{}\n[[wiring]]\nby = \"asker\"\nasks = \"media.serve\"\n",
         service("asker", ""),
-        service("jelly", "\"media.serve\"")
+        serving("jelly", "\"media.serve\"")
     ))
+}
+
+/// A service declaring what it provides, serving films.
+fn serving(id: &str, provides: &str) -> String {
+    format!("{}media_types = [\"movies\"]\n", service(id, provides))
 }
 
 /// A plugin bringing a media server behind its adapter.
@@ -17,7 +22,8 @@ fn a_fronted_server() -> crate::plugin::Installed {
     let mut adapter = crate::test_support::a_placed("server-adapter", &["media.serve"], Some(8080));
     adapter.speaks = vec!["media.serve@1".to_owned()];
     adapter.fronts = Some("server".to_owned());
-    let upstream = crate::test_support::a_placed("server", &[], Some(8096));
+    let mut upstream = crate::test_support::a_placed("server", &[], Some(8096));
+    upstream.media_types = vec!["movies".to_owned()];
     crate::test_support::an_installed("serving", vec![adapter, upstream])
 }
 
@@ -60,8 +66,8 @@ fn a_part_still_filling_another_ask_stays_in_its_form() {
         "{}{}{}\n[[wiring]]\nby = \"asker\"\nasks = \"media.serve\"\n\
          \n[[wiring]]\nby = \"asker\"\nasks = \"identity.source\"\n",
         service("asker", ""),
-        service("both", "\"media.serve\", \"identity.source\""),
-        service("other", "\"media.serve\"")
+        serving("both", "\"media.serve\", \"identity.source\""),
+        serving("other", "\"media.serve\"")
     ));
     assert_eq!(out(manifest, &[], "media.serve=other"), Some(Vec::new()));
 }

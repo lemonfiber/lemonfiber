@@ -175,7 +175,7 @@ fn needs_agreeing(agreement: &str, bytes: u64) -> Problem {
 }
 
 /// The agreement names a reading that is not the one standing now.
-pub(crate) fn another_reading(agreement: &str) -> Problem {
+fn another_reading(agreement: &str) -> Problem {
     Problem::new(
         ANOTHER_READING,
         "That agreement was given for a different reading of this machine",

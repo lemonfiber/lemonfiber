@@ -147,7 +147,7 @@ fn a_client_taken_back_says_so_in_both_tenses() {
     ]);
     let text = seeding(&report).text();
     assert!(
-        text.contains("q   taken back — nothing here answers where it pointed"),
+        text.contains("q   taken back — nothing here answers for it"),
         "{text}"
     );
     assert!(text.contains("r   would be taken back"), "{text}");

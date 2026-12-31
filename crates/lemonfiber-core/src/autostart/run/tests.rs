@@ -1,4 +1,4 @@
-use super::{load, noted, save};
+use super::{load, noted, save, stood};
 use crate::autostart::{Held, Returning};
 use crate::model::LifecycleReport;
 use crate::stack::closure::Plan;
@@ -28,7 +28,7 @@ fn ctx_at(name: &str) -> crate::app::Ctx {
 }
 
 /// A report for a run that ended the way `status` says.
-fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
+pub(super) fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
     LifecycleReport {
         action: "up".to_owned(),
         plan: Plan {
@@ -66,12 +66,14 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         swept: Vec::new(),
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
+        created_again: Vec::new(),
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
         still_going: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),
@@ -86,7 +88,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
 }
 
 /// The forms an operator names, as the engine takes them.
-fn named(forms: &[&str]) -> Vec<String> {
+pub(super) fn named(forms: &[&str]) -> Vec<String> {
     forms.iter().map(|form| (*form).to_owned()).collect()
 }
 
@@ -230,4 +232,18 @@ fn a_machine_with_nothing_configured_has_nowhere_to_keep_one() {
     noted(&ctx, &Action::Up, &named(&["films"]), &ran(Some(0), false));
 
     assert_eq!(load(&ctx), Returning::default());
+}
+
+#[test]
+fn only_a_start_of_whole_forms_somebody_asked_for_stands() {
+    let ctx = ctx_at("stood");
+    noted(&ctx, &Action::Up, &named(&["films"]), &ran(Some(0), false));
+
+    stood(&ctx, &Action::Start(named(&["sonarr"])));
+    stood(&ctx.clone().by_itself(), &Action::Up);
+    stood(&ctx.clone().rehearsing(), &Action::Up);
+    assert!(!load(&ctx).stands());
+
+    stood(&ctx, &Action::Up);
+    assert!(load(&ctx).stands());
 }

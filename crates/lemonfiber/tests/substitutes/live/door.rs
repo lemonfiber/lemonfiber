@@ -64,7 +64,7 @@ struct Session {
 
 /// The service each ask of `capability` settled on in what `wiring` said, of those `by`
 /// makes where it names one.
-fn settled(wiring: &Ran, by: Option<&str>, capability: &str) -> Option<String> {
+pub(super) fn settled(wiring: &Ran, by: Option<&str>, capability: &str) -> Option<String> {
     let text = |one: &serde_json::Value, at: &str| {
         one.pointer(at)
             .and_then(serde_json::Value::as_str)

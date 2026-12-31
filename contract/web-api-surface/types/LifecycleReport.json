@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "created_again": {
+      "type": [
+        "array[ref:CreatedAgain]"
+      ],
+      "required": false
+    },
     "fencing": {
       "type": [
         "null|string"
@@ -81,6 +87,12 @@
     "moves": {
       "type": [
         "array[ref:MoveOffered]"
+      ],
+      "required": false
+    },
+    "narrowed": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

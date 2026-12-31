@@ -12,6 +12,7 @@ mod keys;
 mod notifying;
 mod offered;
 mod restored;
+mod running;
 mod started;
 mod undone;
 mod watched;
@@ -20,29 +21,24 @@ mod watching;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
     AdoptReport, AlertReport, BesideReport, CatalogueReport, CataloguedService, DoctorReport,
-    FormsReport, HistoryReport, HostingReport, HouseholdReport, ImportReport, MigrationReport,
-    MusicReport, ProvenanceReport, QualityReport, RemovedService, ReplaceReport, ResetReport,
-    RunHealth, RunReport, ScheduledService, ServiceProvenance, StatusReport, StuckReport,
-    TraceReport, UpgradeReport, VersionReport,
+    HistoryReport, HostingReport, HouseholdReport, ImportReport, MigrationReport, MusicReport,
+    ProvenanceReport, QualityReport, RemovedService, ReplaceReport, ResetReport, ServiceProvenance,
+    StuckReport, TraceReport, UpgradeReport,
 };
-use lemonfiber_core::scheduled::kept::ScheduledRun;
 use lemonfiber_words::glossary::Vocabulary;
 
 use built::{
-    a_credential_inventory, a_front_door, a_reckoning, a_removal, a_repair, a_settings_report,
-    a_setup_part_way, a_shared_line, a_stack, a_substitution, a_walk, a_word, an_update, manifest,
-    plan, what_is_wired, what_leaves, where_this_copy_stands,
+    a_credential_inventory, a_front_door, a_reckoning, a_repair, a_settings_report, a_shared_line,
+    a_stack, a_substitution, a_word, manifest, what_is_wired, what_leaves,
 };
-use configured::the_configuration;
 use installed::what_is_installed;
 use invited::an_invitation;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
 use restored::{a_choice, a_leaver, foretold, staying_out};
-use started::a_start;
 use undone::an_undo;
-use watched::{a_guard_that_stopped, a_subtitle_finder, a_watcher};
+use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
@@ -50,9 +46,11 @@ use watching::{a_play, a_tune, the_channels, the_guide};
 ///
 /// Gathered from the lists of each part of what the product does.
 pub(crate) fn samples() -> Vec<Outcome> {
-    let mut every = running();
+    let mut every = running::samples();
     every.extend(diagnosing());
-    every.extend(serving());
+    every.extend(holding());
+    every.extend(household());
+    every.extend(reaching());
     every.extend(watched::automating());
     every.extend(viewing());
     every.extend(keeping());
@@ -60,67 +58,6 @@ pub(crate) fn samples() -> Vec<Outcome> {
     every.extend(authoring::samples());
     every.extend(dispatched::samples());
     every
-}
-
-/// What running the stack answers with.
-fn running() -> Vec<Outcome> {
-    vec![
-        Outcome::Version(VersionReport {
-            binary: "0.1.0".to_owned(),
-            supported_schema: vec![1],
-            stack: "0.1.0".to_owned(),
-            compose: None,
-            attestation_status: Some(lemonfiber_core::instant::Instant::from_seconds(
-                1_760_316_344,
-            )),
-            changelog: lemonfiber_core::changelog::Notes::unread(),
-        }),
-        Outcome::Forms(FormsReport { forms: Vec::new() }),
-        Outcome::Preview(lemonfiber_core::stack::closure::Plan {
-            running: lemonfiber_core::stack::closure::Running::Read(vec!["sonarr".to_owned()]),
-            ..plan()
-        }),
-        Outcome::from(a_start()),
-        Outcome::Config(the_configuration()),
-        Outcome::Status(StatusReport {
-            forms: Vec::new(),
-            active_forms: Vec::new(),
-            filtered: Vec::new(),
-            condition: lemonfiber_core::docker::Condition::Inactive,
-            undeclared: Vec::new(),
-            services: Vec::new(),
-            owed: Vec::new(),
-            since_restore: None,
-            disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
-            waiting: Vec::new(),
-            marked: Vec::new(),
-            nonconforming: Vec::new(),
-            scheduled: vec![a_scheduled_service()],
-        }),
-        Outcome::Ran(RunReport {
-            service: "configarr".to_owned(),
-            rehearsed: false,
-            due: true,
-            ran: Some(a_failed_run()),
-            skipped: 1,
-            held: Some("a run of it is still going".to_owned()),
-        }),
-        Outcome::Wizard(a_setup_part_way()),
-        Outcome::Watch(a_guard_that_stopped()),
-        Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {
-            line: Some(a_shared_line()),
-            unread: Some("the download client would not answer".to_owned()),
-            update: where_this_copy_stands(),
-            rehearsed: true,
-        }),
-        Outcome::Walkthrough(a_walk()),
-        // Every optional half filled, so the shape is compared whole: a version to
-        // move to, one asked for, a command, a probe that answered, and the
-        // sentence a downgrade is owed.
-        Outcome::from(an_update()),
-        Outcome::SelfUpdate(where_this_copy_stands()),
-        Outcome::Uninstall(a_removal()),
-    ]
 }
 
 /// What diagnosing and wiring the stack answers with.
@@ -151,6 +88,12 @@ fn diagnosing() -> Vec<Outcome> {
         Outcome::Wiring(what_is_wired()),
         Outcome::Substitution(a_substitution()),
         Outcome::Settings(a_settings_report()),
+    ]
+}
+
+/// What the stack holds, where it came from and what is new answer with.
+fn holding() -> Vec<Outcome> {
+    vec![
         Outcome::Catalogue(CatalogueReport {
             services: vec![CataloguedService {
                 id: "bazarr".to_owned(),
@@ -208,14 +151,11 @@ fn diagnosing() -> Vec<Outcome> {
         Outcome::PluginCatalogue(offered::listed()),
         Outcome::PluginCatalogue(offered::off()),
         Outcome::PluginCatalogue(offered::failed()),
-        // One service rather than a whole stack: every field of the entry is on
-        // it, which is all the shape comparison reads, and a listing of nineteen
-        // would be nineteen copies of the same schema.
     ]
 }
 
-/// What the household and the words answer with.
-fn serving() -> Vec<Outcome> {
+/// What the household watches, hears and asks for, and who is in it.
+fn household() -> Vec<Outcome> {
     vec![
         Outcome::Quality(QualityReport::default()),
         Outcome::Music(MusicReport::default()),
@@ -264,6 +204,12 @@ fn serving() -> Vec<Outcome> {
         }),
         a_leaver(),
         a_choice(),
+    ]
+}
+
+/// How the household reaches the stack, and the words, answer with.
+fn reaching() -> Vec<Outcome> {
+    vec![
         Outcome::FrontDoor(a_front_door()),
         Outcome::Stack(a_stack()),
         Outcome::Settled(lemonfiber_core::model::SettledReport {
@@ -456,30 +402,6 @@ fn keeping() -> Vec<Outcome> {
 
 /// A pause one client took and one nothing reached, with the caution a spent cap
 /// carries, so every optional half of the shape is compared.
-/// A run that exited non-zero, with the lines it wrote last.
-fn a_failed_run() -> ScheduledRun {
-    ScheduledRun {
-        started: lemonfiber_core::instant::Instant::from_seconds(1_759_400_000),
-        ended: lemonfiber_core::instant::Instant::from_seconds(1_759_400_042),
-        exit: Some(1),
-        log: vec!["sync failed: the quality guide could not be reached".to_owned()],
-    }
-}
-
-/// A run-and-exit service whose last run failed, every optional half filled.
-fn a_scheduled_service() -> ScheduledService {
-    let last = a_failed_run();
-    ScheduledService {
-        id: "configarr".to_owned(),
-        name: "Configarr".to_owned(),
-        running: false,
-        fired: true,
-        health: RunHealth::of(Some(&last)),
-        last: Some(last),
-        skipped: 2,
-    }
-}
-
 fn every_client_paused() -> lemonfiber_core::bandwidth::Pauses {
     use lemonfiber_core::bandwidth::{Paused, Pauses, Pausing, Pulling};
     Pauses {
@@ -682,7 +604,7 @@ fn a_boot() -> lemonfiber_core::model::BootReport {
             now: Some(51_999),
             pushed: false,
         }),
-        unsettled: built::what_did_not_follow(),
+        unsettled: started::what_did_not_follow(),
         said: Some("the stack came back and its tunnel did not: vpn.tunnel".to_owned()),
     };
     BootReport {

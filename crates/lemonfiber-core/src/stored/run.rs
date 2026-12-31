@@ -24,6 +24,7 @@ use crate::uninstall::{in_place, Backups};
 
 use crate::app::hosting::jobs;
 use crate::app::{engine, Ctx, Outcome};
+use crate::error::codes::gone::ANOTHER_READING;
 use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN, USE_UNKNOWN};
 
 /// The refusals of a removal that a client branches on.
@@ -64,7 +65,8 @@ async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
 }
 
 /// What `listed` names itself: eight hexadecimal digits over every directory, file and service it
-/// says would go, each with where it lies, and every job with whether it stays.
+/// says would go, each with where it lies, and every job with whether it stays, or that the jobs
+/// could not be read.
 fn naming(listed: &Stored) -> String {
     let mut words: Vec<&str> = listed.roots.iter().map(|root| root.at.as_str()).collect();
     for kept in &listed.kept {
@@ -73,6 +75,9 @@ fn naming(listed: &Stored) -> String {
     for service in &listed.services {
         words.push(&service.service);
         words.extend(service.at.iter().map(String::as_str));
+    }
+    if listed.jobs.is_none() {
+        words.push("jobs not read");
     }
     for job in listed.jobs.iter().flatten() {
         words.extend([job.name.as_str(), job.what.as_str()]);
@@ -261,12 +266,24 @@ pub(crate) async fn forget(
 fn agreed(before: &Stored, unseen: Option<&str>) -> Result<(), Box<Problem>> {
     let standing = naming(before);
     match unseen {
-        Some(given) if given != standing => {
-            Err(Box::new(crate::uninstall::run::another_reading(&standing)))
-        }
+        Some(given) if given != standing => Err(Box::new(another_listing())),
         None if before.running.is_none() => Err(Box::new(use_unknown(before, &standing))),
         None | Some(_) => Ok(()),
     }
+}
+
+/// The refusal for a name that is not the one the listing goes by as it stands.
+fn another_listing() -> Problem {
+    Problem::new(
+        ANOTHER_READING,
+        "That agreement was given for another listing of what lemonfiber keeps here",
+        "Nothing was removed. The name of a listing stands for every directory, file, service and \
+         job on it. What is kept on this machine now is not what was agreed to, so removing it \
+         would remove something nobody was shown.",
+        Remedy::new("Read what would go now, then agree to it by the name it gives")
+            .with_detail("lemonfiber forget"),
+    )
+    .in_state(State::Guided)
 }
 
 /// The refusal for a removal while nothing says whether a service still runs, `listed` being what

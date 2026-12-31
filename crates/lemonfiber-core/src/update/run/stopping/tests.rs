@@ -30,6 +30,7 @@ fn moving() -> Read {
         standing: Vec::new(),
         changes: Vec::new(),
         interrupts: vec!["sonarr".to_owned()],
+        watched: None,
     }
 }
 
@@ -42,6 +43,7 @@ fn moved(taken: bool) -> Moved {
         taken,
         why: None,
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 

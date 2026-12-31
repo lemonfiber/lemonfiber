@@ -17,6 +17,7 @@ use crate::error::Problem;
 use crate::error::{Diagnose, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};
 use crate::ports::docker::{LogLine, LogQuery};
+use crate::stack::compose::Action;
 
 /// How often the engine is asked whether anything has changed.
 const POLL: std::time::Duration = std::time::Duration::from_millis(500);
@@ -92,6 +93,7 @@ async fn settle(
         // still reports what it saw rather than reporting nothing at all.
         let now = ctx.seams.clock.now();
         if now >= deadline {
+            crate::autostart::run::fell_short(ctx, &waiting);
             let gone: Vec<String> = services
                 .iter()
                 .filter(|service| {
@@ -298,7 +300,7 @@ pub(crate) async fn settled_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
-    (addressed, before): (&[String], &Containers),
+    (action, addressed, before): (&Action, &[String], &Containers),
 ) -> Result<(), Box<Problem>> {
     crate::app::project::behind::rejoined(ctx, addressed).await;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
@@ -320,7 +322,9 @@ pub(crate) async fn settled_into(
         .await
         .as_ref()
         .map(crate::seed::run::Secured::said);
-    report.watched = crate::seed::run::remonitored(ctx).await;
+    crate::autostart::run::stood(ctx, action);
+    let monitored = crate::seed::run::remonitored(ctx).await;
+    report.watched = crate::seed::run::joined(report.watched.take(), monitored);
     let pass = super::super::forwarding::after_start(ctx, manifest).await;
     report.forwarding = pass
         .as_ref()

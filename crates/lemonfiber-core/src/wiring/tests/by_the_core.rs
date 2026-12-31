@@ -61,6 +61,53 @@ fn the_core_asks_nothing_nothing_here_claims() {
 }
 
 #[test]
+fn the_stacks_choice_for_what_only_the_core_asks_settles_its_one_ask() {
+    let manifest = written(&format!(
+        "{}{}\n[[wiring]]\nby = \"lemonfiber\"\nasks = \"quality.sync\"\n\
+         filled_by = \"recycler\"\nwhy = \"It is the stack's\"\n",
+        service("recycler", "\"quality.sync\""),
+        service("configurer", "\"quality.sync\"")
+    ));
+    let settled = |chosen: &Chosen| {
+        manifest
+            .as_ref()
+            .map(|manifest| settle(manifest, &[], chosen).len())
+            .zip(the_cores(manifest.as_ref(), chosen, "quality.sync"))
+            .map(|(asks, (_, services, settled))| (asks, services, settled))
+    };
+
+    assert_eq!(
+        settled(&Chosen::default()),
+        Some((
+            1,
+            vec!["recycler".to_owned()],
+            Settled::Chosen {
+                whose: Whose::Stack,
+                why: Some("It is the stack's".to_owned()),
+                over: vec!["configurer".to_owned()]
+            }
+        ))
+    );
+    assert_eq!(
+        settled(&Chosen::read(Some("quality.sync=configurer"))),
+        Some((
+            1,
+            vec!["configurer".to_owned()],
+            Settled::Chosen {
+                whose: Whose::Operator,
+                why: None,
+                over: vec!["recycler".to_owned()]
+            }
+        ))
+    );
+    assert_eq!(
+        settled(&Chosen::read(Some("quality.sync=gone"))),
+        settled(&Chosen::default()),
+        "a choice of a service that is gone is none"
+    );
+}
+
+#[test]
 fn two_claimants_of_what_only_the_core_asks_stand_contested_until_one_is_chosen() {
     let manifest = two_syncs();
     let contested = the_cores(manifest.as_ref(), &Chosen::default(), "quality.sync");
@@ -172,7 +219,7 @@ fn a_second_renderer_stands_contested_until_chosen_and_then_stops_the_first() {
     let contested = manifest.as_ref().map(|manifest| {
         crate::wiring::contested_by(
             manifest,
-            std::slice::from_ref(&first),
+            (std::slice::from_ref(&first), std::slice::from_ref(&first)),
             &second,
             &Chosen::default(),
         )

@@ -203,6 +203,15 @@ fn unfinished(report: &LifecycleReport) -> String {
     }
 }
 
+/// What a start would take from the outside watcher, said before anybody agrees to it.
+pub(crate) fn unwatching(report: &LifecycleReport) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(said) = &report.watched {
+        lines.spaced(said.clone());
+    }
+    lines
+}
+
 /// What a lifecycle command did, or would have done.
 pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     let mut lines = Lines::default();
@@ -276,6 +285,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     for why in report.fencing.iter().chain(&report.rendering) {
         lines.put(format!("not asked: {why}"));
     }
+    lines.extend(super::again::said(&report.created_again, report.rehearsed));
     lines.extend(super::waiting::waiting(&report.waiting));
 
     if let Some(condition) = report.condition {
@@ -287,7 +297,12 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     lines.extend(super::after_restore::after_restore(
         report.after_restore.as_ref(),
     ));
-    let said = [&report.secured, &report.forwarding, &report.watched];
+    let said = [
+        &report.secured,
+        &report.forwarding,
+        &report.watched,
+        &report.narrowed,
+    ];
     for said in said.into_iter().flatten() {
         lines.spaced(said.clone());
     }

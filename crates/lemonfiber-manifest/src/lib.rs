@@ -32,6 +32,9 @@ pub use validate::{is_core_name, is_digest, validate, Violation, GATEWAY_GRANT, 
 /// The manifest schema version this crate prefers.
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// What a choice of filler names as its asker where lemonfiber itself asks the capability.
+pub const ITSELF: &str = "lemonfiber";
+
 /// Every schema version this crate can read.
 ///
 /// The reader supports the current generation and exactly one predecessor, so a

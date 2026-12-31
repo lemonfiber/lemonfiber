@@ -20,6 +20,7 @@ use crate::model::{
 
 mod dashboards;
 mod drawing;
+mod lines;
 mod proving;
 pub mod querying;
 mod reading;
@@ -85,8 +86,8 @@ pub(crate) async fn answered(ctx: &Ctx, action: MetricsAction) -> Result<Outcome
 }
 
 /// The pipeline's kept proof, where the stack declares an exporter to scrape.
-pub(super) fn proof(ctx: &Ctx) -> Option<crate::model::Proof> {
-    let targets = targets::of(ctx).ok()?;
+pub(super) async fn proof(ctx: &Ctx) -> Option<crate::model::Proof> {
+    let targets = targets::of(ctx).await.ok()?;
     if targets.scraped.is_empty() {
         return None;
     }
@@ -104,13 +105,13 @@ fn dashboards_at(ctx: &Ctx) -> Option<std::path::PathBuf> {
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read.
-fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box<Problem>> {
-    let targets = targets::of(ctx)?;
-    let counters = store::at(ctx)
+async fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box<Problem>> {
+    let targets = targets::of(ctx).await?;
+    let emitted = store::at(ctx)
         .as_deref()
-        .map(store::counters)
+        .map(store::emitted)
         .unwrap_or_default();
-    Ok(dashboards::generated(&targets, &counters))
+    Ok(dashboards::generated(&targets, &emitted))
 }
 
 /// Write the dashboards again, putting back what was changed by hand, and provision the
@@ -122,7 +123,7 @@ fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box
 /// Where the stack or the record of what is installed cannot be read, or a dashboard's file
 /// cannot be written.
 async fn regenerated(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let generated = generated(ctx)?;
+    let generated = generated(ctx).await?;
     written(ctx, &generated, true)?;
     let _ = crate::seed::run::rerender(ctx).await;
     Ok(())
@@ -141,7 +142,7 @@ fn written(
 ) -> Result<(), Box<Problem>> {
     match dashboards_at(ctx).zip(store::at(ctx)) {
         Some((directory, store)) if !ctx.dry_run => {
-            dashboards::write(&directory, &store, generated, whole)
+            dashboards::write(&directory, &store, generated, whole).map(|_| ())
         }
         _ => Ok(()),
     }
@@ -159,7 +160,7 @@ pub(crate) async fn rendering_seeded(
     ),
     whole: bool,
 ) -> Result<lemonfiber_ports::service::Handed, String> {
-    let generated = generated(ctx).map_err(|problem| problem.summary)?;
+    let generated = generated(ctx).await.map_err(|problem| problem.summary)?;
     let _ = written(ctx, &generated, false);
     renderer::provisioned(ctx, renderer, &generated, whole).await
 }
@@ -176,7 +177,7 @@ async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
         return Ok(());
     };
     let report = report(ctx).await?;
-    let generated = generated(ctx)?;
+    let generated = generated(ctx).await?;
     let empty = proving::empty_panels(
         &reading::Kept {
             store: Some(store.clone()),
@@ -259,29 +260,36 @@ async fn rested(last: Option<tokio::time::Instant>) {
 }
 
 /// One wake: every target scraped at once and, where there is a store `kept` to, what each
-/// read appended to its day's file, why each that failed did kept, and every day older than
-/// the days kept deleted.
+/// read appended to its day's file, why each that failed did kept, the dashboards it changes
+/// written and handed to the renderer, and every day older than the days kept deleted. The
+/// dashboards stay as they are where what is in the stack here could not be read.
 ///
 /// Answers why it came to nothing where it did: a target that does not answer is no such
 /// reason, since what it failed by is kept for the reading to say.
 async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) -> Option<&'static str> {
-    let (targets, mut why) = match targets::of(ctx) {
+    let (targets, mut why) = match targets::of(ctx).await {
         Ok(targets) => (targets, None),
-        Err(problem) => (Targets::default(), Some(reason(&problem))),
+        Err(problem) => (
+            Targets {
+                unread: true,
+                ..Targets::default()
+            },
+            Some(reason(&problem)),
+        ),
     };
     let at = ctx.seams.clock.now();
     let now = Instant::of(at);
     let at_ms = milliseconds(at);
+    let mut emitted = kept.map(store::emitted).unwrap_or_default();
     let scrapes = futures_util::future::join_all(
         targets
             .scraped
             .iter()
-            .map(|target| scraping::scraped(ctx, target)),
+            .map(|target| scraping::scraped(ctx, target, emitted.get(&target.service))),
     )
     .await;
     if let Some((store, today)) = kept.zip(now.day()) {
         let mut failed = BTreeMap::new();
-        let mut counters = store::counters(store);
         for (target, scraped) in targets.scraped.iter().zip(scrapes) {
             if open
                 .append(store, &target.service, today, at_ms, &scraped.samples)
@@ -292,16 +300,20 @@ async fn woken(ctx: &Ctx, kept: Option<&Path>, open: &mut store::Open) -> Option
             if let Some(why) = scraped.failed {
                 failed.insert(target.service.clone(), why);
             }
-            if let Some(counted) = scraped.counters {
-                counters.insert(target.service.clone(), counted);
+            if let Some(read) = scraped.emitted {
+                emitted.insert(target.service.clone(), read);
             }
         }
-        counters.retain(|service, _| targets.scraped.iter().any(|one| &one.service == service));
+        if let Ok(every) = targets::every(ctx) {
+            emitted.retain(|service, _| every.scraped.iter().any(|one| &one.service == service));
+        }
         store::keep_failed(store, &failed);
-        store::keep_counters(store, &counters);
-        if let Some(directory) = dashboards_at(ctx) {
-            let generated = dashboards::generated(&targets, &counters);
-            let _ = dashboards::write(&directory, store, &generated, false);
+        store::keep_emitted(store, &emitted);
+        if let Some(directory) = dashboards_at(ctx).filter(|_| !targets.unread) {
+            let generated = dashboards::generated(&targets, &emitted);
+            if dashboards::write(&directory, store, &generated, false).unwrap_or(false) {
+                crate::seed::run::follow(ctx).await;
+            }
         }
         store::forget_older(store, today, crate::settings::metrics_keep_days(ctx));
         return why;
@@ -323,7 +335,7 @@ fn milliseconds(at: std::time::SystemTime) -> i64 {
 ///
 /// Where the stack or the record of what is installed cannot be read.
 async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
-    let targets = targets::of(ctx)?;
+    let targets = targets::of(ctx).await?;
     let store = store::at(ctx);
     let now = ctx.stamp();
     let today = now.day().unwrap_or(ctx.today());
@@ -352,8 +364,8 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
     let writable = store
         .as_deref()
         .is_some_and(|store| ctx.dry_run || store::writable(store));
-    let counters = store.as_deref().map(store::counters).unwrap_or_default();
-    let generated = dashboards::generated(&targets, &counters);
+    let emitted = store.as_deref().map(store::emitted).unwrap_or_default();
+    let generated = dashboards::generated(&targets, &emitted);
     let empty = proving::empty_panels(
         &reading::Kept {
             store: store.clone(),

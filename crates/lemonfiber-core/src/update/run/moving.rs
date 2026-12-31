@@ -18,6 +18,7 @@ use crate::app::plugins::{Consent, MoveOffered};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::{Install, Installed, Installs};
+use crate::seed::run::Followed;
 use crate::update::{Change, Earlier};
 
 /// A move in place this run took, or tried to take and could not.
@@ -41,6 +42,10 @@ pub struct Moved {
     /// answer says what is left of them once it ends.
     #[serde(skip)]
     pub unsettled: Vec<crate::model::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to it, or would on a rehearsal,
+    /// carried to the act that took it.
+    #[serde(skip)]
+    pub watched: Option<String>,
 }
 
 /// One move on offer, with the name its install's reading goes by or why it could not be
@@ -65,6 +70,8 @@ pub(crate) struct Read {
     pub(crate) changes: Vec<Change>,
     /// Each service of its own that taking it stops.
     pub(crate) interrupts: Vec<String>,
+    /// What the outside watcher would lose to it, where it would lose anything.
+    pub(crate) watched: Option<String>,
 }
 
 /// Every move on offer against `manifest`, narrowed to `service` where one is named, each
@@ -114,6 +121,7 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         .as_ref()
         .map_or_else(|_| Vec::new(), |installs| interrupting(&offered, installs));
     taking.retain(|one| !before.contains(&one.approval));
+    let watched = installs.as_ref().ok().and_then(|one| one.watched.clone());
     Read {
         offered,
         agreement: installs.map(|installs| installs.agreement.unwrap_or_default()),
@@ -123,6 +131,7 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         standing,
         changes,
         interrupts,
+        watched,
     }
 }
 
@@ -273,10 +282,26 @@ pub(super) fn words(read: &[Read]) -> Vec<String> {
         .collect()
 }
 
+/// What the outside watcher lost to each of `moved`, or on a `reading` would lose to each move
+/// `read` holds and to those.
+pub(super) fn unwatched<'a>(
+    read: &[Read],
+    reading: bool,
+    moved: impl Iterator<Item = &'a Moved>,
+) -> Option<String> {
+    let would = read
+        .iter()
+        .filter(|_| reading)
+        .map(|one| one.watched.clone())
+        .fold(None, crate::seed::run::joined);
+    crate::seed::run::lost(would, moved)
+}
+
 /// Take every move `read` holds, each answering its own install's offer and every
 /// approval it lists where `approved` gives each, and otherwise left on offer naming
-/// those it was not given. Each after the first is read again, since what an install or an
-/// update names is read off what is installed beside it, one put back included.
+/// those it was not given, and say what the outside watcher lost to each. Each after the
+/// first is read again, since what an install or an update names is read off what is
+/// installed beside it, one put back included.
 pub(crate) async fn taken(
     ctx: &Ctx,
     claim: &Claim,
@@ -304,15 +329,24 @@ pub(crate) async fn taken(
                 },
             ))
             .await
-            .and_then(|installs| held(&installs).map(|()| installs.unsettled)),
+            .and_then(|installs| {
+                held(&installs).map(|()| Followed {
+                    unsettled: installs.unsettled,
+                    watched: installs.watched,
+                })
+            }),
         };
+        let (taken, why) = (outcome.is_ok(), outcome.as_ref().err().cloned());
+        let Followed { unsettled, watched } = outcome.unwrap_or_default();
+        crate::seed::run::lost_aloud(ctx, watched.as_deref()).await;
         moved.push(Moved {
             plugin: one.offered.plugin.clone(),
             service: one.offered.service.clone(),
             from: one.offered.from.clone(),
-            taken: outcome.is_ok(),
-            why: outcome.as_ref().err().cloned(),
-            unsettled: outcome.unwrap_or_default(),
+            taken,
+            why,
+            unsettled,
+            watched,
         });
     }
     moved
@@ -335,6 +369,7 @@ pub(crate) async fn taken_alone(ctx: &Ctx, read: &[Read], approved: &[String]) -
                 taken: false,
                 why: Some(why.summary.clone()),
                 unsettled: Vec::new(),
+                watched: None,
             })
             .collect(),
     }

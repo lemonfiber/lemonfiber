@@ -207,11 +207,16 @@ pub struct Report {
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<Moved>,
-    /// Each step after the act that did not come through, with why and what to do about it. The
-    /// act held and is not undone for it. Absent where every such step came through, where the
-    /// act owed none, and on a rehearsal.
+    /// Each step after the act that did not come through, with why and what to do about it, a
+    /// container the stack no longer holds among them that the backup stopped and that does not
+    /// run again. The act held and is not undone for it. Absent where every such step came
+    /// through, where the act owed none, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to the act, its history with it,
+    /// or would lose on a reading, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
     /// Where the container engine keeps what the run pulled, as read before the pull:
     /// nothing for a run that pulled nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -268,6 +273,7 @@ impl Report {
             moved: Vec::new(),
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             pulled_into: None,
             first: crate::model::FirstStart::default(),
         }
@@ -347,8 +353,11 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         Vec::new()
     };
     let ports = Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
-    let mut unsettled = crate::seed::run::left(Vec::new(), guards.iter().chain(&moved));
+    let mut unsettled =
+        crate::seed::run::left(report.unsettled.clone(), guards.iter().chain(&moved));
     unsettled.extend(ports);
+    let reading = !asked.confirm || ctx.dry_run;
+    let watched = moving::unwatched(&moving_in, reading, guards.iter().chain(&moved));
     let left_stopped = if ctx.dry_run || report.halted.is_some() {
         Vec::new()
     } else {
@@ -376,6 +385,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         moved,
         guards,
         unsettled,
+        watched,
         ..report
     })
 }

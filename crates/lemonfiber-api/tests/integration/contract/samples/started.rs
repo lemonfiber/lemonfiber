@@ -2,7 +2,7 @@
 
 use lemonfiber_core::model::LifecycleReport;
 
-use super::built::{a_run_going, plan, what_did_not_follow};
+use super::built::plan;
 
 /// A start that met a port somebody else holds and left a run going.
 pub(super) fn a_start() -> LifecycleReport {
@@ -36,12 +36,14 @@ pub(super) fn a_start() -> LifecycleReport {
         swept: Vec::new(),
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
+        created_again: Vec::new(),
         passing: None,
         unwatched: None,
         left_over: Vec::new(),
         still_going: vec![a_run_going()],
         fencing: None,
         unfenced: Vec::new(),
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),
@@ -51,5 +53,23 @@ pub(super) fn a_start() -> LifecycleReport {
         unsettled: what_did_not_follow(),
         forwarded: None,
         first: lemonfiber_core::model::FirstStart::default(),
+    }
+}
+
+/// A step after an act that did not come through, with the command that tries it again.
+pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
+    vec![lemonfiber_core::model::Unsettled {
+        step: "The proxy's routes".to_owned(),
+        why: "caddy is not answering".to_owned(),
+        remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
+            .with_detail("lemonfiber seed"),
+    }]
+}
+
+/// A run of a scheduled service that goes on after a stop.
+pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
+    lemonfiber_core::model::StillGoing {
+        service: "configarr".to_owned(),
+        stop: "docker stop 1a2b3c4d5e6f".to_owned(),
     }
 }

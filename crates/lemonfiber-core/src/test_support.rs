@@ -25,10 +25,13 @@ mod unwritable;
 #[cfg(unix)]
 pub(crate) use unwritable::Unwritable;
 
+mod serving;
+pub(crate) use serving::a_media_server_of;
+
 mod recording;
 pub(crate) use recording::{
     a_plugin_act, aged, env_at, env_without_password, filed, given_secret, held_secret,
-    recorded_as, settings_recorded, woke,
+    recorded_as, settings_recorded, started_whole, woke,
 };
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]

@@ -40,6 +40,8 @@ pub enum Action {
     /// declared the service is about to go, and a container Compose no longer knows
     /// about is one nothing will ever take down.
     Remove(Vec<String>),
+    /// Create the containers named services are missing, starting none.
+    Create(Vec<String>),
     /// Restart named services, leaving the rest alone.
     Restart(Vec<String>),
     /// Fetch newer images without applying them, for named services or, where none
@@ -61,6 +63,7 @@ impl Action {
             Self::Down => "down",
             Self::Stop(_) => "stop",
             Self::Remove(_) => "rm",
+            Self::Create(_) => "create",
             Self::Restart(_) => "restart",
             Self::Pull(_) => "pull",
             Self::Once(_) => "run",
@@ -77,18 +80,16 @@ impl Action {
     /// nothing. A start creates only the containers that are missing: lemonfiber takes
     /// away first each one it creates again.
     pub(crate) fn argv(&self, registry: bool) -> Vec<String> {
-        let starting = || {
-            let mut argv = vec![
-                "up".to_owned(),
-                "--detach".to_owned(),
-                "--no-recreate".to_owned(),
-            ];
+        let creating = |words: &[&str]| {
+            let mut argv: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+            argv.push("--no-recreate".to_owned());
             if !registry {
                 argv.push("--pull".to_owned());
                 argv.push("never".to_owned());
             }
             argv
         };
+        let starting = || creating(&["up", "--detach"]);
         match self {
             Self::Up => starting(),
             Self::Start(services) => fenced(starting(), services),
@@ -101,6 +102,7 @@ impl Action {
                 vec!["rm".to_owned(), "--force".to_owned(), "--stop".to_owned()],
                 services,
             ),
+            Self::Create(services) => fenced(creating(&["create"]), services),
             Self::Restart(services) => fenced(vec!["restart".to_owned()], services),
             Self::Pull(services) => fenced(vec!["pull".to_owned()], services),
             Self::Once(service) => {
@@ -176,7 +178,7 @@ pub fn build(
     argv.push("--file".to_owned());
     argv.push(stack.join(crate::project::FILE).display().to_string());
 
-    if matches!(action, Action::Up | Action::Start(_)) {
+    if matches!(action, Action::Up | Action::Start(_) | Action::Create(_)) {
         argv.push("--file".to_owned());
         argv.push(stack.join(crate::project::LABELS).display().to_string());
     }

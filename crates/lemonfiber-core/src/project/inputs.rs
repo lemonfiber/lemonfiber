@@ -440,9 +440,10 @@ pub(crate) fn moving<'a>(
         .find(|one| crate::plugin::first_party::stands_for(trusted, one, service))
 }
 
-/// The one service that fills `capability`: none where the operator declined it, their
-/// choice where it names a service that claims it, and the only claimant otherwise. An adapter's place is its
-/// upstream's, so a capability an adapter fills is held by the service it fronts.
+/// The one service that fills `capability`: none where the operator declined it,
+/// the only claimant, and among several the operator's choice where it names one of them
+/// and the stack's otherwise. An adapter's place is its upstream's, so a capability an
+/// adapter fills is held by the service it fronts.
 pub(crate) fn filler(
     manifest: &Manifest,
     installed: &[Installed],
@@ -463,13 +464,16 @@ pub(crate) fn filler(
                 .map(|placed| (placed.service.clone(), placed.fronts.clone())),
         )
         .collect();
-    let picked = match chosen.filler(capability) {
-        Some(service) => claimants.iter().find(|(id, _)| id == service),
-        None => match claimants.as_slice() {
-            [one] => Some(one),
-            _ => None,
-        },
-    }?;
+    let picked = match claimants.as_slice() {
+        [one] => one,
+        several => {
+            let trusted = crate::plugin::first_party::TRUSTED;
+            let names: Vec<String> = several.iter().map(|(id, _)| id.clone()).collect();
+            let choice =
+                crate::wiring::choice(manifest, (installed, trusted), chosen, capability, &names)?;
+            several.iter().find(|(id, _)| *id == choice)?
+        }
+    };
     Some(picked.1.clone().unwrap_or_else(|| picked.0.clone()))
 }
 

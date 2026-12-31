@@ -27,7 +27,7 @@ mod trees;
 
 pub use destination::Destination;
 pub use held::{
-    Endpoint, EngineVolumes, Image, Images, Joining, Network, Networks, Shape, Uncopied,
+    Endpoint, EngineVolumes, Footing, Image, Images, Joining, Network, Networks, Shape, Uncopied,
     VolumeCopy, Wanted,
 };
 pub use locations::{Locations, Mount, Presence};

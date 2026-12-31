@@ -1,5 +1,6 @@
 //! The larger reports the samples are built from, one function each.
 
+use super::started::{a_run_going, what_did_not_follow};
 use lemonfiber_core::credential::Inventory;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
@@ -82,6 +83,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         ],
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        watched: None,
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"
@@ -257,12 +259,14 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         ended: Vec::new(),
         unvetted: None,
         noted: Vec::new(),
+        created_again: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
             leaves_unfilled: vec![Unfilled {
                 native: None,
                 files: None,
@@ -277,6 +281,8 @@ pub(super) fn a_substitution() -> SubstitutionReport {
             }],
             stops: vec!["prowlarr".to_owned()],
             starts: Vec::new(),
+            stops_called: vec!["Prowlarr".to_owned()],
+            starts_called: Vec::new(),
             setting: "indexer.search=nzbhydra2".to_owned(),
             why: Some("hydra searches the trackers prowlarr cannot".to_owned()),
         },
@@ -285,6 +291,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         guards: Vec::new(),
         signing_in: None,
         unsettled: what_did_not_follow(),
+        watched: None,
     }
 }
 
@@ -365,6 +372,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        watched: None,
     }
 }
 
@@ -551,24 +559,6 @@ pub(super) fn an_unseen() -> lemonfiber_core::uninstall::Unseen {
         said: "Docker does not answer".to_owned(),
         clean_up: "docker rm -f a-container".to_owned(),
         in_place: vec!["/home/op/.local/share/lemonfiber/stack/config/sonarr".to_owned()],
-    }
-}
-
-/// A step after an act that did not come through, with the command that tries it again.
-pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
-    vec![lemonfiber_core::model::Unsettled {
-        step: "The proxy's routes".to_owned(),
-        why: "caddy is not answering".to_owned(),
-        remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
-            .with_detail("lemonfiber seed"),
-    }]
-}
-
-/// A run of a scheduled service that goes on after a stop.
-pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
-    lemonfiber_core::model::StillGoing {
-        service: "configarr".to_owned(),
-        stop: "docker stop 1a2b3c4d5e6f".to_owned(),
     }
 }
 

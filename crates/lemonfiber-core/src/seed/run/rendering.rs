@@ -56,6 +56,14 @@ pub(super) async fn seed_renderer(
     Some(Wiring::settled(CONNECTION.to_owned(), state))
 }
 
+/// Hold the renderer to the dashboards the stack generates, as seeding does, where one fills
+/// `metrics.render` and can be asked.
+pub(crate) async fn follow(ctx: &Ctx) {
+    if let (Some((_, _, fillers)), Ok(reaching)) = (super::managed(ctx), every_here(ctx)) {
+        let _ = Box::pin(seed_renderer(ctx, &fillers, &reaching, false)).await;
+    }
+}
+
 /// Provision the renderer again from the dashboards the stack generates, as regenerating
 /// does, and say how that came out: nothing where the stack or the record of what is
 /// installed cannot be read, or nothing fills `metrics.render`.

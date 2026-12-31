@@ -285,6 +285,7 @@ fn answering(held: &Register, proof: Reproof, offer: String) -> Installs {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }

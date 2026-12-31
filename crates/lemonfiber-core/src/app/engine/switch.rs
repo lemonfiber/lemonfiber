@@ -92,11 +92,11 @@ async fn answered(
             .await?
             {
                 super::installing::Answered::Unanswered(offline) => {
-                    return Ok(super::installing::unstarted(
-                        SWITCH,
-                        super::estimating::counting(ctx, rehearsed.plan, &offline.coming),
-                        offline,
-                    ));
+                    let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
+                    return Ok(LifecycleReport {
+                        watched: rehearsed.watched,
+                        ..super::installing::unstarted(SWITCH, plan, offline)
+                    });
                 }
                 super::installing::Answered::Installed(brought) => installed = *brought,
             }
@@ -112,6 +112,10 @@ async fn answered(
     report.after_restore =
         crate::model::AfterRestore::telling(report.after_restore, installed.household);
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
+    if !ctx.dry_run {
+        let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
+        report.watched = crate::seed::run::joined(earlier, report.watched.take());
+    }
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         let plan = report.plan.clone();
@@ -212,8 +216,7 @@ async fn moving(
 
     let running = standing(ctx, &manifest).await?;
     let switched = stopping_off(ctx, (&project, &stack), &running, (&plan, &addressed));
-    let stopping = switched.stop_command.clone();
-    let leaving_behind = switched.stopped.clone();
+    let (stopping, leaving_behind) = (switched.stop_command.clone(), switched.stopped.clone());
 
     // Only what is about to start. A service the switch keeps running already holds
     // its port and cannot clash with itself, and one it is stopping is giving a port
@@ -246,6 +249,7 @@ async fn moving(
         guards,
         installing: Vec::new(),
         restarts: Vec::new(),
+        created_again: crate::app::project::loose(ctx, &addressed, &networking.taken(&sweep)).await,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
         still_going: Vec::new(),
@@ -256,6 +260,7 @@ async fn moving(
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced: super::fenced::held_back(&Action::Up, &project)?,
+        narrowed: None,
         outside_fence: Vec::new(),
         unegressed: super::egressed::held_back(&Action::Up, &project)?,
         waiting: super::holding::wanting(ctx, &manifest),
@@ -269,6 +274,7 @@ async fn moving(
     if ctx.dry_run {
         report.first = super::first::rehearsed(ctx, &addressed).await;
         report.after_restore = crate::app::restore::owing::rehearsed(ctx);
+        report.watched = crate::seed::run::unwatching(ctx, forms, &leaving_behind).await;
         return Ok(report);
     }
     super::before(ctx, &Action::Up, &addressed)?;
@@ -296,7 +302,8 @@ async fn moving(
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
+    let settling = (&Action::Up, addressed.as_slice(), &held);
+    settled_into(ctx, &manifest, &mut report, settling).await?;
     Ok(report)
 }
 

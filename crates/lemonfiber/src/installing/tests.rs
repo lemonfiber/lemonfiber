@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use lemonfiber_core::app::{offline, Ctx, InstallOffered, InstallsAgreed};
+use lemonfiber_core::app::{offline, Command, Ctx, InstallOffered, InstallsAgreed};
 
 use super::{agreed, answered, approving, asking_to_approve, is_yes, Agreed, ASK_TO_INSTALL};
 
@@ -45,7 +45,13 @@ async fn asked(ctx: &Ctx, interactive: bool, says: &str) -> (Option<Agreed>, Vec
         put.borrow_mut().push(question.to_owned());
         says.to_owned()
     };
-    let agreed = agreed(ctx, &library(), interactive, &ask).await.ok();
+    let start = Command::Up {
+        forms: library(),
+        offer: None,
+    };
+    let agreed = agreed(ctx, &library(), &start, interactive, &ask)
+        .await
+        .ok();
     (agreed, put.into_inner())
 }
 

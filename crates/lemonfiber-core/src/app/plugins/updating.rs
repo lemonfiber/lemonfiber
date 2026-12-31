@@ -74,7 +74,7 @@ pub(crate) async fn update(
         .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
     let mut without = held.clone();
     without.forget(&was.plugin);
-    let mut wiring = super::standing::standing(ctx, &stack_manifest, &without, &would);
+    let mut wiring = super::standing::standing(ctx, &stack_manifest, (&held, &without), &would);
     let served = crate::seed::run::served(ctx).await;
     unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
     let trusted = crate::plugin::first_party::TRUSTED;
@@ -85,6 +85,7 @@ pub(crate) async fn update(
     let changes = crate::plugin::changes(&planned);
     let held_back = super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     wiring.restarts = super::interrupting::restarts(ctx, &would, Some(&was), &held_back).await;
+    wiring.idle = super::standing::met(ctx, without.installed(), wiring.idle).await;
     let offer = super::offering::updating(&read.digest, &was, &would, &changes, &wiring);
     let (acting, taking) =
         super::offering::answered(ctx, consent, &would, &offer, &super::offering::UPDATING)?;
@@ -126,8 +127,8 @@ pub(crate) async fn update(
     };
     match swapping::swapped(ctx, &swapping, (&was, &mut would), &mut account).await? {
         Swapped::On {
-            after, unsettled, ..
-        } => claimed(ctx, &swapping, &would, account, (after, unsettled), offer).await,
+            after, followed, ..
+        } => claimed(ctx, &swapping, &would, account, (after, followed), offer).await,
         Swapped::Back(_) => Ok(answering(held.installed().to_vec(), account, offer)),
     }
 }
@@ -138,22 +139,28 @@ pub(crate) async fn update(
 ///
 /// # Errors
 ///
-/// Where a guard's cannot be journalled, and the problem a claim recipe that did not hold is said as; the record stays as it is.
+/// Where a guard's cannot be journalled, and the problem a claim recipe that did not hold is
+/// said as; the record stays as it is, and what the outside watcher lost is said aloud.
 async fn claimed(
     ctx: &Ctx,
     swapping: &Swapping<'_>,
     would: &Installed,
     mut account: Update,
-    (after, unsettled): (Register, Vec<crate::model::Unsettled>),
+    (after, followed): (Register, crate::seed::run::Followed),
     offer: String,
 ) -> Result<Installs, Box<Problem>> {
     let (manifest, stack) = (swapping.manifest, swapping.stack_manifest);
-    super::guarding::journalled(ctx, stack, would)?;
-    let ran = super::claimed::recorded(ctx, manifest, would, stack).await?;
+    let ran = async {
+        super::guarding::journalled(ctx, stack, would)?;
+        super::claimed::recorded(ctx, manifest, would, stack).await
+    }
+    .await;
+    let ran = crate::seed::run::or_aloud(ctx, ran, followed.watched.as_deref()).await?;
     account.install.recipes_ran.extend(ran);
     account.install.core = super::granting::reaching::let_in(ctx, would, &[]).await;
     Ok(Installs {
-        unsettled,
+        unsettled: followed.unsettled,
+        watched: followed.watched,
         ..answering(after.installed().to_vec(), account, offer)
     })
 }
@@ -183,6 +190,7 @@ pub(super) fn started(
             verified: None,
             restarts: wiring.restarts,
             contests: wiring.contests,
+            standing_by: wiring.idle,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(manifest),
             reversed: None,
@@ -271,6 +279,7 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         sources: Vec::new(),
         unvetted: None,
         unsettled: Vec::new(),
+        watched: None,
         guards: Vec::new(),
         unproxied: false,
     }
