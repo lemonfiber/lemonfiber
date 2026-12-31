@@ -1,0 +1,47 @@
+name: probe-kit-memory
+on:
+  push:
+    branches: [probe/kit-memory]
+permissions:
+  contents: read
+concurrency:
+  group: probe-kit-memory
+  cancel-in-progress: true
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Room for the build
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - name: clippy
+        id: clippy
+        continue-on-error: true
+        run: cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings
+      - name: The generated files, written anew
+        run: |
+          cargo run --quiet --locked --example contracts -p lemonfiber-contract
+          cargo run --quiet --locked --example contract -p lemonfiber-api
+          git status --short
+          git add -A contract
+          git diff --cached --binary > "$RUNNER_TEMP/generated.patch"
+          git diff --cached --stat | tail -5
+          echo "::group::generated.patch"
+          gzip -9 < "$RUNNER_TEMP/generated.patch" | base64 -w 200
+          echo "::endgroup::"
+      - name: tests, with those files
+        run: cargo test -p lemonfiber-ports -p lemonfiber-contract -p lemonfiber-adapter-kit --all-features --locked --no-fail-fast
+      - name: tests of every crate, with those files
+        if: always()
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: clippy was clean
+        if: always()
+        run: test "${{ steps.clippy.outcome }}" = success
