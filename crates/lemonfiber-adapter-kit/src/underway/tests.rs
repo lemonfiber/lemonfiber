@@ -68,8 +68,8 @@ const SOLVING: Asked<'static> = Asked {
     body: b"{}",
 };
 
-fn made(what: &str) -> Result<Answer, Refusal> {
-    Ok(Answer::Json(what.as_bytes().to_vec()))
+fn made(what: &str) -> Answer {
+    Answer::Json(what.as_bytes().to_vec())
 }
 
 fn failed() -> Result<Answer, Refusal> {
@@ -113,7 +113,7 @@ fn every_operation_has_twice_as_long_as_the_core_waits_for_it() {
 #[tokio::test(start_paused = true)]
 async fn an_operation_runs_to_its_end_where_its_asker_goes_away() {
     let carrying = Carrying::default();
-    given_up(carrying.out(READING, TAKES, made("read"))).await;
+    given_up(carrying.out(READING, TAKES, Ok(made("read")))).await;
 
     tokio::time::sleep(TAKES).await;
 
@@ -123,7 +123,7 @@ async fn an_operation_runs_to_its_end_where_its_asker_goes_away() {
 #[tokio::test(start_paused = true)]
 async fn an_operation_whose_answer_is_for_its_asker_alone_ends_with_it() {
     let carrying = Carrying::default();
-    given_up(carrying.out(SOLVING, TAKES, made("a page"))).await;
+    given_up(carrying.out(SOLVING, TAKES, Ok(made("a page")))).await;
 
     tokio::time::sleep(AT_MOST).await;
 
@@ -133,12 +133,12 @@ async fn an_operation_whose_answer_is_for_its_asker_alone_ends_with_it() {
 #[tokio::test(start_paused = true)]
 async fn an_operation_nobody_ends_is_dropped_and_the_log_names_it_without_what_it_was_asked() {
     let carrying = Carrying::default();
-    given_up(carrying.out(adding(b"a key"), AT_MOST * 2, made("late"))).await;
+    given_up(carrying.out(adding(b"a key"), AT_MOST * 2, Ok(made("late")))).await;
     tokio::time::sleep(AT_MOST * 2).await;
     assert_eq!((carrying.began(), carrying.ended()), (1, 0));
     assert_eq!(carrying.holds(), 0);
 
-    let waited = carrying.out(READING, AT_MOST * 2, made("late")).await;
+    let waited = carrying.out(READING, AT_MOST * 2, Ok(made("late"))).await;
 
     assert_eq!(waited.map_err(|refusal| refusal.kind), Err(Kind::Refused));
     assert_eq!(
@@ -150,15 +150,17 @@ async fn an_operation_nobody_ends_is_dropped_and_the_log_names_it_without_what_i
 #[tokio::test(start_paused = true)]
 async fn the_same_thing_asked_again_while_it_is_made_is_made_once_and_answered_alike() {
     let carrying = Carrying::default();
-    given_up(carrying.out(adding(b"one"), TAKES, made("the first"))).await;
+    given_up(carrying.out(adding(b"one"), TAKES, Ok(made("the first")))).await;
 
-    let again = carrying.out(adding(b"one"), TAKES, made("a second")).await;
+    let again = carrying
+        .out(adding(b"one"), TAKES, Ok(made("a second")))
+        .await;
 
-    assert_eq!(again, made("the first"));
+    assert_eq!(again, Ok(made("the first")));
     assert_eq!(carrying.began(), 1);
     assert_eq!(carrying.holds(), 0);
-    let later = carrying.out(adding(b"one"), TAKES, made("later")).await;
-    assert_eq!(later, made("later"));
+    let later = carrying.out(adding(b"one"), TAKES, Ok(made("later"))).await;
+    assert_eq!(later, Ok(made("later")));
 }
 
 #[tokio::test(start_paused = true)]
@@ -167,10 +169,10 @@ async fn the_same_thing_asked_again_is_carried_out_where_the_first_failed() {
 
     let (first, second) = tokio::join!(
         carrying.out(adding(b"one"), TAKES, failed()),
-        carrying.out(adding(b"one"), TAKES, made("the second")),
+        carrying.out(adding(b"one"), TAKES, Ok(made("the second"))),
     );
 
-    assert_eq!((first, second), (failed(), made("the second")));
+    assert_eq!((first, second), (failed(), Ok(made("the second"))));
     assert_eq!(carrying.holds(), 0);
 }
 
@@ -187,11 +189,14 @@ async fn an_ask_that_does_not_name_whose_it_is_waits_and_is_carried_out_itself()
     let started = tokio::time::Instant::now();
 
     let (first, second) = tokio::join!(
-        carrying.out(asking, TAKES, made("the first")),
-        carrying.out(asking, TAKES, made("the second")),
+        carrying.out(asking, TAKES, Ok(made("the first"))),
+        carrying.out(asking, TAKES, Ok(made("the second"))),
     );
 
-    assert_eq!((first, second), (made("the first"), made("the second")));
+    assert_eq!(
+        (first, second),
+        (Ok(made("the first")), Ok(made("the second")))
+    );
     assert_eq!(started.elapsed(), TAKES * 2);
     assert_eq!(carrying.holds(), 0);
 }
@@ -202,10 +207,10 @@ async fn other_things_and_what_is_only_read_wait_for_nothing() {
     let started = tokio::time::Instant::now();
 
     let _ = tokio::join!(
-        carrying.out(adding(b"one"), TAKES, made("one")),
-        carrying.out(adding(b"two"), TAKES, made("two")),
-        carrying.out(READING, TAKES, made("read")),
-        carrying.out(READING, TAKES, made("read")),
+        carrying.out(adding(b"one"), TAKES, Ok(made("one"))),
+        carrying.out(adding(b"two"), TAKES, Ok(made("two"))),
+        carrying.out(READING, TAKES, Ok(made("read"))),
+        carrying.out(READING, TAKES, Ok(made("read"))),
     );
 
     assert_eq!(carrying.began(), 4);
@@ -217,7 +222,7 @@ async fn other_things_and_what_is_only_read_wait_for_nothing() {
 async fn what_nobody_waits_for_any_more_is_not_begun() {
     let carrying = Carrying::default();
     given_up(carrying.out(adding(b"one"), TAKES, failed())).await;
-    given_up(carrying.out(adding(b"one"), TAKES, made("a second"))).await;
+    given_up(carrying.out(adding(b"one"), TAKES, Ok(made("a second")))).await;
 
     tokio::time::sleep(AT_MOST).await;
 
@@ -230,7 +235,7 @@ async fn an_operation_that_was_stopped_at_is_refused_and_keeps_nothing_waiting()
     let carrying = Carrying::default();
     let stopping = async {
         assert_eq!(carrying_nothing(), 1, "the adapter stops here");
-        made("never")
+        Ok(made("never"))
     };
 
     let stopped = carrying

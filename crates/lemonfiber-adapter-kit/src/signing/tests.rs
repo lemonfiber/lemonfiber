@@ -101,7 +101,7 @@ async fn a_refusal_the_upstream_forgot_holds_nothing_back() {
     let word = a_password();
     let _ = upstream.asked(&word, Judged::Refused).await;
 
-    advance(DAY - Duration::from_secs(1)).await;
+    advance(DAY.saturating_sub(Duration::from_secs(1))).await;
     let before = upstream.asked(&word, Judged::Refused).await;
     advance(Duration::from_secs(1)).await;
     let after = upstream.asked(&word, Judged::Refused).await;
@@ -399,7 +399,7 @@ async fn an_account_not_shown_yet_is_told_how_long_until_there_is_room_for_it() 
     else {
         unreachable!("there is no room for it: {held:?}");
     };
-    assert!(wait < DAY && wait > DAY - MINUTE * 5, "{wait:?}");
+    assert!(wait < DAY && wait + MINUTE * 5 > DAY, "{wait:?}");
     advance(wait).await;
 
     let then = upstream.asked("five", Judged::Taken).await;
