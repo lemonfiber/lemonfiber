@@ -24,7 +24,7 @@ pub struct Reading<'a> {
     /// nothing on its network.
     pub unopened: &'a BTreeSet<String>,
     /// Each service of an install that was begun and is not done, by id: the stack's own of that
-    /// id is held back, and publishes on this machine alone.
+    /// id is held back.
     pub unfinished: &'a BTreeSet<String>,
     /// The project's name, which Compose labels everything it makes for it with.
     pub name: &'a str,

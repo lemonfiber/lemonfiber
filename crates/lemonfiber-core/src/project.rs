@@ -143,12 +143,6 @@ pub fn generated(
         &topology,
         (&owing, &unfinished),
     );
-    let closed = reading
-        .unopened
-        .iter()
-        .chain(&unfinished)
-        .cloned()
-        .collect();
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);
@@ -169,14 +163,18 @@ pub fn generated(
         operator: reading.operator,
         owner: reading.owner,
     };
-    let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting, &closed);
+    let proxying = proxying::Proxying::of(
+        (manifest, installed, chosen),
+        reading.setting,
+        reading.unopened,
+    );
     let requested = installed
         .iter()
         .flat_map(crate::plugin::Installed::requested)
         .collect();
     let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
         .into_iter()
-        .map(|unit| entry::unopened(unit, &closed, &requested))
+        .map(|unit| entry::unopened(unit, reading.unopened, &requested))
         .map(|unit| match &proxying {
             Some(proxying) => proxying.published(unit),
             None => unit,

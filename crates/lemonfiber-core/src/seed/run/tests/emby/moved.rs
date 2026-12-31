@@ -360,6 +360,15 @@ async fn a_replacement_the_server_refuses_is_said_again_and_not_made_again() {
         matches!(password(&next), Some(State::Failed { .. })),
         "{next:?}"
     );
+    let advised = next
+        .iter()
+        .find(|one| one.connection.contains("administrator password"))
+        .map(|one| &one.severity);
+    assert!(
+        matches!(advised, Some(crate::seed::Severity::Warning { remediation, .. })
+            if remediation.contains("itself") && !remediation.contains("rotate")),
+        "lemonfiber cannot sign in to change it: {advised:?}"
+    );
 }
 
 /// A rehearsal says where the request service would move from and to, and hands over nothing.

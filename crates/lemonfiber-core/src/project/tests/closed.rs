@@ -108,9 +108,9 @@ fn a_request_service_that_speaks_for_itself_keeps_the_port_it_speaks_on() {
     );
 }
 
-/// **What closes a part closes it under the id it really has**, whether it runs in the place of the
-/// stack's service of that id or an install of it was cut off and the stack's own stands there: no
-/// port of it is on the network.
+/// **What closes a part closes it under the id it really has**: no port of one running in the place
+/// of the stack's service of that id is on the network, and the stack's own is held back while an
+/// install of it is cut off.
 #[test]
 fn a_part_of_the_bundle_is_closed_under_the_id_the_stack_has_too() {
     for part in ["audiobookshelf", "seerr"] {
@@ -140,7 +140,7 @@ fn a_part_of_the_bundle_is_closed_under_the_id_the_stack_has_too() {
             ..Reading::bare()
         };
         let (held, unfinished) = written(&[], &cut_off);
-        assert!(!lan(&held) && !held.is_empty(), "{part}: {held:?}");
+        assert!(!held.is_empty(), "{part}: it is held back as it is written");
         assert_eq!(unfinished, [part]);
         let (_, unfinished) = written(&installed, &cut_off);
         assert!(unfinished.is_empty(), "the part itself is no stack service");

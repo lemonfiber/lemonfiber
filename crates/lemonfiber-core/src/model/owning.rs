@@ -146,7 +146,7 @@ impl Ownerless {
                 Some("lemonfiber seed")
             }
             Self::Reachable => Some("lemonfiber up"),
-            Self::Unrecorded => Some("lemonfiber update"),
+            Self::Unrecorded => Some("lemonfiber update stack"),
             Self::Silent => Some("lemonfiber status"),
             Self::Nobodys | Self::Unguarded => None,
         }
