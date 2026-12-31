@@ -28,7 +28,7 @@ async fn each_service_that_refuses_the_name_is_named_with_the_address_and_the_co
     assert!(
         matches!(findings.as_slice(), [one] if matches!(&one.verdict, Verdict::Warn(problem)
             if problem.meaning.contains("komga at den.local:25600")
-                && problem.remedy.detail.as_deref() == Some("lemonfiber up"))),
+                && problem.remedies.iter().any(|one| one.detail.as_deref() == Some("lemonfiber up")))),
         "{findings:?}"
     );
 }
