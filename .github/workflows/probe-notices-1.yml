@@ -1,0 +1,45 @@
+name: probe-notices
+on:
+  push:
+    branches: [probe/notices]
+concurrency:
+  group: probe-notices
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  held:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy
+        run: cargo clippy --all-targets -p lemonfiber-core --locked -- -D warnings
+      - name: The locks and what is at work
+        run: |
+          cargo test --locked -p lemonfiber-core --lib -- config::held app::at_work | tee out
+          grep -E "^test .*a_reader_meeting_another_reader_sees_no_command \.\.\. ok" out
+      - name: With one look only, two readers take each other for a command
+        run: |
+          python - <<'P'
+          at = "crates/lemonfiber-core/src/config/held.rs"
+          text = open(at).read()
+          assert text.count("            held()\n        }") == 1
+          open(at, "w").write(text.replace("            held()\n        }", "            true\n        }"))
+          P
+          status=0; cargo test --locked -p lemonfiber-core --lib -- config::held > out 2>&1 || status=$?
+          tail -5 out; [ "$status" -ne 0 ] && grep "a_reader_meeting_another_reader_sees_no_command ... FAILED" out
