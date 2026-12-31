@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "no": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "yes": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

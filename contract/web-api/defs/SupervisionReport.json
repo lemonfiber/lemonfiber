@@ -10,6 +10,13 @@
         "type": "string"
       }
     },
+    "guards_again": {
+      "description": "The command that starts the guard itself again, where the operator has it installed: it\nends once it stopped them, and the next start they ask for starts it again too.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "outside": {
       "description": "Each service outside the forms that still mounts the lost data location, left running.",
       "type": "array",

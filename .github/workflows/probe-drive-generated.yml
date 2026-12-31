@@ -46,4 +46,4 @@ jobs:
       - name: The repaired tests
         if: ${{ !cancelled() }}
         run: |
-          cargo test -p lemonfiber-core --lib --locked --no-fail-fast -- app::boot:: app::restore:: app::hosting:: app::engine::launching:: app::engine::grounded:: app::watch::
+          cargo test -p lemonfiber-core --lib --locked --no-fail-fast -- app::boot:: app::restore:: app::hosting:: app::engine::launching:: app::engine::grounded:: app::watch:: seed::run::subtitles::forgetting::

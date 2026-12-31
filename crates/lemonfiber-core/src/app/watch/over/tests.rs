@@ -142,10 +142,17 @@ async fn a_drive_that_stays_away_with_nothing_over_it_is_waited_for() {
     looks.push(Presence::On(9));
     let drive = Drive::playing(looks);
 
-    let ended = guarding(&machine.ctx, &drive).await;
+    let waiting = guarding(&machine.ctx, &drive);
+    let ended = tokio::time::timeout(Duration::from_secs(7_200), waiting).await;
 
+    assert!(ended.is_err(), "it goes on");
     assert!(drive.looked() > 500, "it looked on");
-    assert!(ended.is_ok_and(|one| one.reason.contains("no longer present")));
+    let said = machine.heard.said();
+    assert!(
+        said.last()
+            .is_some_and(|one| one.starts_with("nothing runs over it")),
+        "it guarded the drive, and that went again: {said:?}"
+    );
 }
 
 /// A drive that turns up behind what the engine started has each of the guard's own services
