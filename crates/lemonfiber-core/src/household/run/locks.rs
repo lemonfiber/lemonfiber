@@ -48,7 +48,7 @@ pub(super) async fn gathered(
 
 /// What the decline service of this stack answered about locks, not needed where the stack
 /// runs none.
-async fn here(ctx: &Ctx) -> Asked {
+pub(crate) async fn here(ctx: &Ctx) -> Asked {
     let runs_one = ctx
         .stack
         .checked_manifest(ctx.today())
