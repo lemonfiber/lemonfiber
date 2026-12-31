@@ -1,0 +1,169 @@
+name: probe-never-locked-3
+# The generated contract, clippy over every target, and every test with the coverage gate.
+on:
+  push:
+    branches: [probe/never-locked-3]
+permissions:
+  contents: read
+concurrency:
+  group: probe-never-locked-3
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: clippy on Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Long paths, and files as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --keep-going --locked -- -D warnings
+
+  check:
+    name: clippy and generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+      - name: Generated files
+        if: "!cancelled()"
+        run: |
+          just codes
+          just contract
+          just surface
+          just extension-points
+          just reference
+          just plugin-schema
+          just shapes
+          just stack-schema
+          git add -A contract reference
+          git diff --cached --binary > generated.patch
+          git reset -q
+          git apply --stat generated.patch || true
+          test ! -s generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: generated.patch
+
+  probe:
+    name: tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov,cargo-nextest,just
+      - name: Stack a command needs
+        if: "!cancelled()"
+        run: cargo run --release --locked --example held -p lemonfiber-api
+      - name: Room
+        if: "!cancelled()"
+        run: sudo rm -rf target /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Tests
+        if: "!cancelled()"
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage
+        if: "!cancelled()"
+        run: |
+          SKIPPED=$(cat .config/coverage-skipped)
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info || {
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+            python3 scripts/counted_but_not_named.py < report.json
+            cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines | tail -60
+            exit 1
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "failure()"
+        with:
+          name: coverage-report
+          path: report.json
+          if-no-files-found: ignore
+
+  red:
+    name: red without each change (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-nextest
+        with:
+          tool: cargo-nextest
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Each change taken away by itself
+        run: |
+          # Each change taken away by itself: the tests named for it fail, and pass with it.
+          set -uo pipefail
+          core=crates/lemonfiber-core/src; bad=0; at=0
+          judged() { # name, file, sed expression, package, test
+            local name=$1 file=$2 how=$3 package=$4 test=$5
+            at=$((at + 1)); [ $((at % 2)) = "${{ matrix.part }}" ] || return 0
+            cargo nextest run --locked -p "$package" -E "test(/$test\$/)" --no-tests=fail >green.log 2>&1 || { echo "NOT GREEN WITH IT: $name"; tail -40 green.log; bad=1; return; }
+            sed -i -E "$how" "$file"
+            if git diff --quiet; then echo "NOTHING TAKEN AWAY: $name"; bad=1; return; fi
+            if ! cargo nextest run --locked -p "$package" -E "test(/$test\$/)" --no-run >built.log 2>&1; then echo "DOES NOT BUILD: $name"; tail -40 built.log; bad=1
+            elif cargo nextest run --locked -p "$package" -E "test(/$test\$/)" >red.log 2>&1; then echo "STILL GREEN WITHOUT IT: $name"; bad=1
+            else echo "RED WITHOUT IT: $name ($test)"; grep -E '^ +FAIL|panicked at' red.log | sort -u | head -4; fi
+            git checkout -q -- "$file"
+          }
+          judged "an account never locked is named" $core/doctor/never_locked.rs 's/one\.locks == Some\(Locks::Never\)\);/one.locks == Some(Locks::Unable));/' lemonfiber-core each_account_that_is_never_locked_is_named_an_administrators_first
+          judged "an administrator's comes first" $core/doctor/never_locked.rs 's/accounts\.sort_by_key\(\|one\| !one\.access\.administrator\);//' lemonfiber-core each_account_that_is_never_locked_is_named_an_administrators_first
+          judged "lemonfiber's own is left out" $core/doctor/never_locked.rs 's/!one\.access\.disabled \&\& !is_lemonfibers_own\(\&one\.name\)/{ let _ = is_lemonfibers_own; !one.access.disabled }/' lemonfiber-core each_account_that_is_never_locked_is_named_an_administrators_first
+          judged "an open invitation is left out" $core/doctor/never_locked.rs 's/one\.locks == Some\(Locks::Never\) \&\& inviting\.of\(one\)/one.locks == Some(Locks::Never) \&\& inviting.of(one) \&\& false/' lemonfiber-core an_account_whose_invitation_is_open_is_named_only_where_it_administers_the_server
+          judged "an administrator's open invitation is not" $core/doctor/never_locked.rs 's/^        !account\.access\.administrator/        true/' lemonfiber-core an_account_whose_invitation_is_open_is_named_only_where_it_administers_the_server
+          judged "one just over is left out" $core/doctor/never_locked.rs 's/over\.later\(SECONDS_TO_PUT_BACK\) > self\.now/over.later(SECONDS_TO_PUT_BACK * 0) > self.now/' lemonfiber-core an_account_whose_invitation_was_just_over_is_left_to_the_decline_service
+          judged "one being made is left out" $core/doctor/never_locked.rs 's/not_yet \|\| self\.offers\.being_made\(account, self\.now\)/not_yet || (self.offers.being_made(account, self.now) \&\& false)/' lemonfiber-core an_account_an_invitation_is_making_is_left_out_until_that_was_cut_off
+          judged "nobody is named where the service does not say" $core/doctor/never_locked.rs 's/^            \(_, false\) => Err\(\(/            (_, false) if false => Err((/;s/^            \(held, true\) =>/            (held, _) =>/' lemonfiber-core nobody_is_named_where_who_just_chose_a_password_is_not_known
+          judged "an invitation made since stops the repair" $core/doctor/never_locked.rs 's/if !inviting\.is_ok_and\(\|inviting\| !inviting\.of\(account\)\) \{/if inviting.is_ok_and(|inviting| inviting.of(account) \&\& false) {/' lemonfiber-core an_invitation_made_since_the_look_stops_the_repair
+          judged "a number written since stays" $core/doctor/never_locked.rs 's/Some\(Locks::After \{ \.\. \}\) => return Attempt::carried\(\),/Some(Locks::After { .. }) => {}/' lemonfiber-core a_number_never_put_back_is_reported_and_one_written_meanwhile_stays
+          judged "the lock is read back" $core/doctor/never_locked.rs 's/if matches!\(now, Some\(Locks::After \{ \.\. \}\)\) \{/if now.is_some() || now.is_none() {/' lemonfiber-core an_account_is_locked_after_five_and_read_back
+          judged "a repair is offered where no number helps" $core/doctor/never_locked.rs 's/found\.push\(\(CHECK\.to_owned\(\), Verdict::Warn\(locks_nobody\(\&unable, step\)\)\)\);/let _ = locks_nobody(\&unable, step);/' lemonfiber-core nothing_is_offered_where_no_number_helps_or_it_is_not_known
+          judged "an update that brings another version is named" $core/doctor/never_locked.rs 's/locks_nobody\(\&unable, step\)/locks_nobody(\&unable, step.filter(|_| false))/' lemonfiber-core an_update_is_named_only_where_one_brings_another_version
+          judged "a step no update takes is not named" $core/app/plugins/moving_in.rs 's/\.filter\(\|step\| !step\.refused\)//' lemonfiber-core an_update_is_named_only_where_one_brings_another_version
+          judged "whether it opens again by itself is said" $core/doctor/never_locked.rs 's/let after = if let_in_again \{/let after = if let_in_again \&\& false {/' lemonfiber-core what_is_agreed_to_says_whether_a_locked_account_is_let_in_again
+          judged "a repair goes with what is wrong" $core/doctor/never_locked.rs 's/finding\.check == repair\.check \&\& matches!\(finding\.verdict, Verdict::Warn\(_\)\)/finding.check == repair.check/' lemonfiber-core a_repair_nothing_answers_to_changes_nothing
+          judged "it is left out for six minutes" $core/invitation.rs 's/SECONDS_TO_PUT_BACK: u64 = 6 \* 60;/SECONDS_TO_PUT_BACK: u64 = 2 * 60;/' lemonfiber-core an_account_whose_invitation_was_just_over_is_left_to_the_decline_service
+          exit $bad
