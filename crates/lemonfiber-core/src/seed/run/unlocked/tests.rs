@@ -67,13 +67,18 @@ async fn the_limit_is_taken_off_our_own_account_and_no_other() {
     assert_eq!(asked, ["1"]);
 }
 
-/// Nothing is said or written where there is no limit and where the account does not administer
-/// the server.
+/// Nothing is said or written where there is no limit to take off, a server that locks by a rule
+/// of its own among those, and where the account does not administer the server.
 #[tokio::test]
 async fn an_account_without_a_limit_is_left_alone() {
     let mut member = own(LIMITED);
     member.access.administrator = false;
-    for left in [own(Some(Locks::Never)), own(None), member] {
+    for left in [
+        own(Some(Locks::Never)),
+        own(Some(Locks::OwnRule)),
+        own(None),
+        member,
+    ] {
         let (state, asked) = seeded(&[left], media::taken(), false).await;
 
         assert_eq!(state, None);
