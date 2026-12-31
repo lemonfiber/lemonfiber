@@ -44,6 +44,7 @@ def main() -> int:
     wrong = len(every) - len(green)
     if wrong:
         print(said[-6000:])
+        return 1
     for what, changes, tests in CASES:
         before = {path: pathlib.Path(path).read_text() for path, _, _ in changes}
         for path, old, new in changes:
