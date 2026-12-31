@@ -151,3 +151,42 @@ async fn a_change_of_the_domain_names_the_addresses_the_changed_file_may_serve_s
     );
     assert!(failing(&made.unsettled));
 }
+
+/// With nothing on record, taking a plugin off the machine that the household never reached
+/// fails nothing, and taking one that it did cannot tell whether its address is closed.
+#[tokio::test]
+async fn only_the_removal_of_a_plugin_that_had_an_address_is_not_done() {
+    let quiet = || {
+        let placed = crate::test_support::a_placed("quiet", &[], Some(8080));
+        crate::test_support::an_installed("quiet", vec![placed])
+    };
+    for (plugin, fails) in [("quiet", false), ("comics", true)] {
+        let project =
+            lemonfiber_fixtures::scratch::Scratch::new(&format!("front-changed-gone-{plugin}"));
+        let everything = installed(true).into_iter().chain([quiet()]).collect();
+        let mut ctx = proxied_beside(&project, changed(false), everything);
+        ctx.settings.stack_dir = Some(project.join("data").join("stack"));
+        let at = crate::app::project::directory(&ctx).unwrap_or_default();
+        let key = crate::plugin::key_file(&at, "proxy");
+        assert!(std::fs::create_dir_all(key.parent().unwrap_or(&key)).is_ok());
+        assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
+        let removing = |agreement: Option<String>| crate::app::plugins::Asked::Remove {
+            plugin: plugin.to_owned(),
+            consent: crate::app::plugins::Consent {
+                agreement,
+                ..crate::app::plugins::Consent::default()
+            },
+        };
+        let read = crate::app::plugins::plugins(&ctx, &removing(None)).await;
+        let read = read.unwrap_or_else(|why| unreachable!("the removal was not read: {why:?}"));
+
+        let gone = crate::app::plugins::plugins(&ctx, &removing(read.agreement)).await;
+
+        let gone = gone.unwrap_or_else(|why| unreachable!("the removal was refused: {why:?}"));
+        assert!(gone.removal.is_some_and(|one| one.removed), "{plugin}");
+        let routes = |one: &&Unsettled| one.step == "The proxy's routes";
+        let said: Vec<Unsettled> = gone.unsettled.iter().filter(routes).cloned().collect();
+        assert_eq!(said.len(), 1, "{plugin}: {:?}", gone.unsettled);
+        assert_eq!(failing(&said), fails, "{plugin}: {said:?}");
+    }
+}

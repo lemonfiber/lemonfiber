@@ -11,6 +11,7 @@ use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
 use crate::error::{Problem, Remedy};
 use crate::model::Unsettled;
+use crate::plugin::Installed;
 use crate::seed::State;
 use crate::update::run::Moved;
 
@@ -94,6 +95,18 @@ pub(crate) enum Addresses {
     Brought,
     /// It takes one away, so it is not done while that one may answer still.
     Closed,
+}
+
+impl Addresses {
+    /// What taking `going` off the machine does to them: nothing where the household reached
+    /// none of its services at one.
+    pub(crate) fn gone_with(going: &Installed) -> Self {
+        if crate::plugin::household_routes(std::slice::from_ref(going), "").is_empty() {
+            Self::Brought
+        } else {
+            Self::Closed
+        }
+    }
 }
 
 /// Hold the proxy to its routes after an act that did `did` to its addresses: why it did not
