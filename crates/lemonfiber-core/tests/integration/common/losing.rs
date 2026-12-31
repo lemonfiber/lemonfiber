@@ -17,7 +17,7 @@ use lemonfiber_core::ports::process::Output;
 use lemonfiber_core::ports::service::{Member, Signed};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{stamp, Chance, HOUR};
+use lemonfiber_fixtures::ports::{stamp, Chance, Stopped, HOUR};
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{refused, Question, Recording, Reporting};
 use lemonfiber_sidecar::TokenHash;
@@ -385,6 +385,12 @@ impl Home {
     pub fn unadministered(self) -> Self {
         let written = std::fs::write(&self.env, "");
         assert!(written.is_ok(), "{written:?}");
+        self
+    }
+
+    /// The same house, `seconds` into the day it stands on otherwise.
+    pub fn later(mut self, seconds: u64) -> Self {
+        self.ctx.seams.clock = Stopped::into_today(seconds);
         self
     }
 

@@ -7,10 +7,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
+use crate::common::losing::Home;
 use lemonfiber_core::app::{dispatch, Command, Outcome};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, MemberStanding};
+use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Lapsed, LeftBecause, Member, TakenBack};
 use lemonfiber_core::stack::Source;
@@ -192,4 +194,66 @@ async fn an_account_somebody_has_been_in_is_switched_off_by_the_sweep_not_remove
     assert!(media::asked_about(&read.sent, "withdraw").is_empty());
     assert_eq!(media::asked_about(&read.sent, "suspend"), ["9"]);
     assert_eq!(ana(read.report.as_ref()), Some(MemberStanding::Expired));
+}
+
+/// An hour past the window of an offer made as the day begins.
+const PAST_THE_WINDOW: u64 = 49 * 60 * 60;
+
+/// Ana's account, which nobody was ever seen in, with a password where `claimed`.
+fn ana_never_in(claimed: bool) -> Member {
+    Member {
+        last_seen: None,
+        ..media::member("9", "ana", claimed)
+    }
+}
+
+/// What the media server was asked to remove and to switch off by a reading of the household in
+/// `home` once an offer made in it ran out.
+async fn at_the_end(home: Home) -> (Vec<String>, Vec<String>) {
+    let home = home.later(PAST_THE_WINDOW);
+    let listed = home.run(Command::Household { member: None }).await;
+    assert!(listed.is_ok(), "{listed:?}");
+    (home.asked("withdraw"), home.asked("suspend"))
+}
+
+/// An account lemonfiber did not make is never removed for an offer it made on it: whether it was
+/// reset or invited, it is switched off and kept where nobody takes the offer up.
+#[tokio::test]
+async fn an_account_made_by_hand_is_switched_off_and_never_removed() {
+    for (tag, reset) in [("by-hand-reset", true), ("by-hand-invited", false)] {
+        let home = Home::of(tag, Lifecycle::Running, Vec::new(), &[ana_never_in(reset)]);
+        let offered = if reset {
+            home.reset(false, false).await
+        } else {
+            home.invite().await
+        };
+        assert!(offered.is_ok(), "{tag}: {offered:?}");
+        assert!(home.offered(), "{tag}");
+
+        let (removed, switched_off) = at_the_end(home).await;
+
+        assert_eq!(removed, Vec::<String>::new(), "{tag}");
+        assert_eq!(switched_off, ["9"], "{tag}");
+    }
+}
+
+/// An account lemonfiber made for an invitation is removed where nobody takes that up.
+#[tokio::test]
+async fn an_account_made_for_an_invitation_is_removed() {
+    let nobody: [Member; 0] = [];
+    let household = vec![(
+        media::identity("household"),
+        vec![
+            media::answered(&nobody),
+            media::answered(&[ana_never_in(true)]),
+        ],
+    )];
+    let home = Home::of("made-here", Lifecycle::Running, household, &[]);
+    let offered = home.invite().await;
+    assert!(offered.is_ok(), "{offered:?}");
+
+    let (removed, switched_off) = at_the_end(home).await;
+
+    assert_eq!(removed, ["9"]);
+    assert_eq!(switched_off, Vec::<String>::new());
 }
