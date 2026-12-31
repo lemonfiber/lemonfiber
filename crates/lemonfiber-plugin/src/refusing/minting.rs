@@ -1,13 +1,15 @@
 //! The secrets lemonfiber mints for a plugin, and the fields an adapter is handed them in.
 
+use lemonfiber_contract::adapter::UPSTREAM_USERNAME;
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_manifest::container::Minted;
 
 use crate::schema::{Manifest, Service};
 use crate::seeding::owned;
 use crate::Violation;
 
-/// Whether every minted secret is one of the plugin's own services' and nothing captures
-/// it.
+/// Whether every minted secret is one of the plugin's own services', nothing captures it,
+/// and one minted as an account name is handed to an adapter as that and nothing else.
 pub(super) fn minted(manifest: &Manifest, found: &mut Vec<Violation>) {
     for secret in manifest.secrets.iter().filter(|secret| secret.minted.is()) {
         let at = format!("secret {}", secret.id);
@@ -37,7 +39,29 @@ pub(super) fn minted(manifest: &Manifest, found: &mut Vec<Violation>) {
                     .to_owned(),
             });
         }
+        if secret.minted == Minted::Name && !names_an_account(manifest, &secret.id) {
+            found.push(Violation {
+                location: format!("secret {}.minted", secret.id),
+                message: format!(
+                    "is minted as an account name, and an adapter's upstream has to hand it as \
+                     {UPSTREAM_USERNAME} and as nothing else"
+                ),
+            });
+        }
     }
+}
+
+/// Whether `secret` is handed to an adapter's upstream as the name of an account, and as
+/// nothing else.
+fn names_an_account(manifest: &Manifest, secret: &str) -> bool {
+    let mut fields = manifest
+        .services
+        .iter()
+        .flat_map(|service| &service.upstream)
+        .filter(|(_, handed)| handed.secret == secret)
+        .map(|(field, _)| field.as_str())
+        .peekable();
+    fields.peek().is_some() && fields.all(|field| field == UPSTREAM_USERNAME)
 }
 
 /// Whether each secret stood in for when recorded is one lemonfiber does not mint, and

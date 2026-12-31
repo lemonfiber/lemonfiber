@@ -4,16 +4,19 @@
 //! is read change for different reasons: these move when a source answers in a new
 //! shape, and the gather moves when the screen's rhythm does.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use lemonfiber_manifest::Manifest;
 
+use crate::app::at_work::Working;
 use crate::app::Ctx;
 use crate::condition::Conditions;
 use crate::dashboard::{eta, Hardlink, Panel, Queue, Reading, Snapshot, Storage, Transfer, Vpn};
 use crate::docker::{survey_beside, Service};
 use crate::doctor::vpn::{read_vpn, Grant, Told, Up, VpnReading};
 use crate::error::Diagnose;
+use crate::health::observed::check_of;
 use crate::health::{observed, Egress, Reach, Summary};
 use crate::model::FrontDoorReport;
 use crate::ports::service::QueueDepth;
@@ -21,6 +24,17 @@ use crate::queue::run::Answered;
 use crate::storage::{test_link, Linked};
 
 use crate::app::targets::{curator_targets, download_targets, host_fillers, read_transfers};
+
+/// What the engine said of the stack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Engine {
+    /// Every service the stack declares, and every plugin's.
+    pub(super) services: Vec<Service>,
+    /// The containers running under the project that nothing declares.
+    pub(super) undeclared: Vec<crate::docker::Undeclared>,
+    /// The id of each service a command of lemonfiber's own was bringing up or down.
+    pub(super) on_their_way: BTreeSet<String>,
+}
 
 /// What the household has asked for, for the panel beside the door.
 ///
@@ -111,15 +125,28 @@ pub(super) fn downloading(transfers: &Panel<Vec<Transfer>>) -> Vec<(String, u8, 
 /// one that has been down all morning — and the summary grades them differently.
 /// Read and written each refresh: the file is small, and a refresh that is not
 /// remembered is one the next one has to guess about.
+///
+/// Each service of `on_their_way` neither raises nor clears anything: how it stands is
+/// read once the command bringing it up or down is done.
 pub(super) fn summarise(
     ctx: &Ctx,
     reach: Reach,
     services: &[Service],
     egress: Egress,
+    on_their_way: &BTreeSet<String>,
     conditions: &mut Conditions,
 ) -> Summary {
     let now = ctx.stamp();
-    for (check, fault) in observed(services, egress) {
+    let unproven: Vec<String> = services
+        .iter()
+        .filter(|service| on_their_way.contains(&service.id))
+        .map(check_of)
+        .collect();
+    let looked = observed(services, egress);
+    for (check, fault) in looked
+        .into_iter()
+        .filter(|(check, _)| !unproven.contains(check))
+    {
         conditions.observe(&check, fault.as_ref(), now);
     }
     // Everything the store knows, not only what is raised: a fault that has been
@@ -418,26 +445,36 @@ pub(super) fn hardlink_of(linked: &Linked) -> Hardlink {
 pub(super) async fn observe(
     ctx: &Ctx,
     manifest: Result<&Manifest, &String>,
-) -> Result<(Vec<Service>, Vec<crate::docker::Undeclared>), String> {
+) -> Result<Engine, String> {
     let manifest = manifest.map_err(Clone::clone)?;
     let profiles: Vec<String> = manifest.profile_ids();
+    let working = Working::now(ctx);
     let containers = ctx
         .seams
         .engine
         .list(&ctx.settings.project)
         .await
         .map_err(|err| err.problem().summary)?;
+    let working = working.or_now(ctx);
     let halted = crate::app::engine::halted::load(ctx);
     let beside = crate::app::plugins::read_beside(ctx, manifest);
-    Ok((
-        survey_beside(
+    let mut services = survey_beside(
+        manifest,
+        &beside,
+        &profiles,
+        &containers,
+        &halted,
+        ctx.settings.supported(),
+    );
+    let on_their_way = working.on_their_way(&mut services);
+    Ok(Engine {
+        services,
+        undeclared: crate::docker::undeclared_beside(
             manifest,
-            &beside,
-            &profiles,
+            &beside.services,
             &containers,
             &halted,
-            ctx.settings.supported(),
         ),
-        crate::docker::undeclared_beside(manifest, &beside.services, &containers, &halted),
-    ))
+        on_their_way,
+    })
 }

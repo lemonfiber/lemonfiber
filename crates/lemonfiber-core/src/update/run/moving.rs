@@ -16,6 +16,7 @@ use serde::Serialize;
 use crate::app::engine::{self, Claim};
 use crate::app::plugins::{Consent, MoveOffered};
 use crate::app::Ctx;
+use crate::doctor::{Finding, Verdict};
 use crate::error::Problem;
 use crate::plugin::{Install, Installed, Installs};
 use crate::seed::run::Followed;
@@ -407,7 +408,8 @@ fn account(installs: &Installs) -> Option<&Install> {
 }
 
 /// Whether what `installs` accounts for was recorded, or why not: what stopped it, or each
-/// of its proofs that did not hold and each check of the stack's it broke.
+/// of its proofs that did not hold and each check of the stack's it broke, with what that
+/// check found.
 fn held(installs: &Installs) -> Result<(), String> {
     let install = account(installs).ok_or_else(|| UNRECORDED.to_owned())?;
     if install.recorded {
@@ -420,17 +422,17 @@ fn held(installs: &Installs) -> Result<(), String> {
     {
         return Err(format!("its update was put back: {why}{}", down(installs)));
     }
-    let unheld: Vec<&str> = install
+    let unheld: Vec<String> = install
         .proofs
         .iter()
         .filter(|proving| proving.came_to != Some(crate::plugin::Verdict::Passed))
-        .map(|proving| proving.proof.as_str())
+        .map(|proving| proving.proof.clone())
         .chain(
             install
                 .verified
                 .iter()
                 .flat_map(|verified| &verified.broke)
-                .map(|broke| broke.now.check.as_str()),
+                .map(|broke| found(&broke.now)),
         )
         .collect();
     let what = if installs.update.is_some() {
@@ -443,6 +445,16 @@ fn held(installs: &Installs) -> Result<(), String> {
         unheld.join(", "),
         down(installs)
     ))
+}
+
+/// The check `finding` is of, with what is wrong where it says so.
+fn found(finding: &Finding) -> String {
+    match &finding.verdict {
+        Verdict::Warn(problem) | Verdict::Fail(problem) => {
+            format!("{} ({})", finding.check, problem.summary)
+        }
+        _ => finding.check.clone(),
+    }
 }
 
 /// What is said where an update that was put back did not leave the copy it replaced

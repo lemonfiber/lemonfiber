@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 mod deferring;
 
+pub(crate) use deferring::locked_out;
+
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
 use crate::doctor::environment::EnvironmentCheck;
@@ -427,6 +429,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
+    checks.extend(crate::doctor::keeping::checked(ctx, manifest));
     checks.extend(who_gets_in(ctx, manifest));
     checks.extend(waiting_on_the_operator(ctx, manifest));
     checks.extend(crate::doctor::standing::on_their_feet(ctx));

@@ -7,7 +7,7 @@ use serde::Deserialize;
 /// A reading of the bare word a request carries, for the reason [`Disturbing`] is
 /// one: `--dry-run` on a command line and `dry_run` in a request body are one word
 /// that is there or is not, and which way round it reads is decided here, once.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(from = "bool")]
 pub enum Running {
     /// Carried out, which is what an action does unless asked otherwise.
@@ -36,7 +36,7 @@ impl Running {
 }
 
 /// Whether a one-time code is given beside a personal link.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(from = "bool")]
 pub enum Coded {
     /// The link alone.
@@ -65,7 +65,7 @@ impl Coded {
 }
 
 /// Whether a device of whoever is given a new way in is lost.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(from = "bool")]
 pub enum Device {
     /// None was said to be.
@@ -94,7 +94,7 @@ impl Device {
 }
 
 /// Whether a run-and-exit service runs when one of its times falls due, or at once.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(from = "bool")]
 pub enum Timing {
     /// When one of its times falls due or a run is owed.
@@ -129,7 +129,7 @@ impl Timing {
 /// word, and which way round it reads is decided here, once. A surface that read it the
 /// other way round would drop the default route out from under a stack nobody asked it
 /// to disturb.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(from = "bool")]
 pub enum Disturbing {
     /// Not said at all, which every action but one that only disturbs reads as left out.

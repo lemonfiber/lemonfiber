@@ -30,7 +30,7 @@ async fn written(ctx: &Ctx, services: &[String]) {
         return;
     };
     let action = Action::Stop(services.to_vec());
-    super::super::engine::halted::after(ctx, &action, services).await;
+    super::super::engine::halted::after(ctx, &action, services, Vec::new()).await;
     let changes: Vec<Change> = services
         .iter()
         .map(|service| Change {

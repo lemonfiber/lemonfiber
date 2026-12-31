@@ -29,19 +29,6 @@ use super::{
     writing,
 };
 
-/// What the stack's own checks make of `would` once its proofs held: the reading taken
-/// before it, `before`, against one taken again now.
-async fn verified(
-    ctx: &Ctx,
-    (standing, before): (&crate::app::engine::Stack, &[crate::doctor::Finding]),
-    would: &Installed,
-) -> crate::plugin::Verification {
-    let after = verifying::again(ctx, standing).await;
-    let own = crate::plugin::brought(would);
-    let own: Vec<&str> = own.iter().map(String::as_str).collect();
-    crate::plugin::against(before, &after, &own)
-}
-
 /// Each of `would`'s services held back until the operator gives what it needs, beside
 /// the stack and every plugin `held` records, with each of `stated` asked of one of them
 /// recorded in `would` as owed.
@@ -194,7 +181,7 @@ pub(super) async fn install(
         // already failed is a run being put back, and asking a machine mid-reversal
         // what it makes of itself would produce an account of neither state.
         if proving::held_but_owed(&stated, &would.owed) {
-            checked = Some(verified(ctx, (&standing, &before), &would).await);
+            checked = Some(verifying::verified(ctx, (&standing, &before), &would).await);
         }
 
         // Recorded where both halves held, and put back where either did not. One

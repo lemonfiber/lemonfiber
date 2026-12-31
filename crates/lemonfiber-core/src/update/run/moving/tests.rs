@@ -1,4 +1,4 @@
-use super::{held, stepped, taken_alone, unwatched, updates, Read, UNRECORDED};
+use super::{found, held, stepped, taken_alone, unwatched, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
@@ -151,6 +151,25 @@ fn an_install_taken_back_names_each_check_it_broke() {
         held(&installs),
         Err("its install was taken back over service.door".to_owned())
     );
+}
+
+/// What a check found is said with its name, so whoever reads why nothing moved need not run
+/// the check again to learn it.
+#[test]
+fn a_check_an_update_broke_is_named_with_what_it_found() {
+    let problem = crate::error::Problem::new(
+        crate::error::codes::lockout::UNLOOKED,
+        "the decline service does not answer",
+        "nothing is known of it",
+        crate::error::Remedy::new("Start it again"),
+    );
+    let finding = |verdict| {
+        Finding::in_category(Category::Services, "services.locked-out", "locked", verdict)
+    };
+
+    let said = "services.locked-out (the decline service does not answer)";
+    assert_eq!(found(&finding(Verdict::Warn(problem.clone()))), said);
+    assert_eq!(found(&finding(Verdict::Fail(problem))), said);
 }
 
 /// An update that was stopped says why, and that the version it replaced does not run where

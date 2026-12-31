@@ -1,14 +1,17 @@
 use std::sync::Arc;
 
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::asked_for;
 use crate::accesses::{on_record, Accesses, Answered, OnRecord, Tried};
-use crate::app::{Ctx, Diagnosing};
+use crate::app::{dispatch, Command, Ctx, Diagnosing};
 use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Category, Narrowing};
+use crate::household::run::household;
 use crate::instant::Instant;
+use crate::model::WayIn;
 use crate::ports::service::{Member, Opening, Untried};
 use crate::test_support::{a_context, blocking, media};
 
@@ -72,6 +75,13 @@ fn kept(ctx: &Ctx, id: &str) -> Option<Tried> {
     on_record(ctx)
         .of(id)
         .and_then(|access| access.tried.clone())
+}
+
+/// How the household listing says the one account there is got in to, and when that was tried.
+async fn listed(ctx: &Ctx) -> Option<(WayIn, Instant)> {
+    let report = household(ctx, None).await.ok()?;
+    let entry = report.members.into_iter().next()?.entry;
+    Some((entry.way_in?, entry.tried_at?))
 }
 
 /// A try that opens is kept with what the server said of the account's use before it, and what
@@ -166,9 +176,10 @@ async fn only_a_run_somebody_started_tries_anybody() {
         let (mut ctx, http) = machine(tag, &accounts, &accounts, answer);
         ctx.dry_run = dry_run;
 
-        asked_for(&ctx, &asked(narrowing, by_hand)).await;
+        let named = asked_for(&ctx, &asked(narrowing, by_hand)).await;
 
         assert_eq!(!tried(&http).is_empty(), tries, "{tag}");
+        assert_eq!(named == ["somebody-1"], tries, "{tag}");
     }
 }
 
@@ -245,6 +256,64 @@ async fn an_account_is_tried_again_after_an_hour() {
         kept(&ctx, "1").map(|one| one.answered),
         Some(Answered::Asks)
     );
+}
+
+/// Where the answer has to be one document, that accounts are tried is said beside it.
+#[tokio::test]
+async fn that_accounts_are_tried_is_said_beside_an_answer_that_is_one_document() {
+    let accounts = [somebody("1", 10)];
+    let answer = media::answered(&Opening::Asks);
+    let (ctx, http) = machine("beside", &accounts, &accounts, answer);
+    let (narrated, aside) = (Arc::new(Heard::default()), Arc::new(Heard::default()));
+    let ctx = ctx
+        .with_narrator(narrated.clone())
+        .with_aside(aside.clone());
+    let asked = asked(
+        Narrowing::Check("services.open-accounts.1".to_owned()),
+        true,
+    );
+
+    let told = dispatch(Command::Doctor(asked), &ctx).await;
+
+    assert!(told.is_ok(), "{told:?}");
+    assert_eq!(tried(&http), ["1"]);
+    let said = aside.said();
+    assert!(
+        said.iter().any(
+            |line| line.contains("each account is tried once without one")
+                && line.contains("counts at the media server as a sign-in")
+        ),
+        "{said:?}"
+    );
+    assert!(narrated.said().is_empty(), "{:?}", narrated.said());
+}
+
+/// The household listing says what the newest try came to and when that was, and tries nobody
+/// itself.
+#[tokio::test]
+async fn the_listing_says_the_newest_try_with_its_time_and_tries_nobody() {
+    let accounts = [somebody("1", 10)];
+    let answer = media::answered(&Opening::Asks);
+    let (ctx, http) = machine("listed", &accounts, &accounts, answer);
+    let mut held = Accesses::default();
+    held.accounts.entry("1".to_owned()).or_default().tried = Some(Tried {
+        at: ctx.hours_ago(2),
+        answered: Answered::Opens,
+        because: None,
+        signed_in_before: Some(at(3)),
+        active_before: Some(at(4)),
+        left: Some(at(10)),
+    });
+    crate::app::record::keep_beside(&ctx, ACCESSES, &held);
+
+    let before = listed(&ctx).await;
+    assert!(tried(&http).is_empty(), "tried by the listing");
+    asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
+    let after = listed(&ctx).await;
+
+    assert_eq!(before, Some((WayIn::Open, ctx.hours_ago(2))));
+    assert_eq!(after, Some((WayIn::Password, ctx.stamp())));
+    assert_eq!(tried(&http), ["1"], "once, by the doctor");
 }
 
 /// Nobody is tried whose account a service outside the stack holds.

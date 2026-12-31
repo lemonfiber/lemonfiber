@@ -63,7 +63,7 @@ mod unmet;
 mod waiting;
 
 pub use diagnosis::diagnose;
-pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
+pub(crate) use diagnosis::{assembled, assembling, examined, locked_out, Stack};
 pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
@@ -448,6 +448,7 @@ async fn worked(
         super::project::created_anew(ctx, &addressed).await?;
     }
     let command = &command;
+    let working = super::at_work::begun(ctx, action, &addressed);
     let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {
@@ -463,7 +464,7 @@ async fn worked(
     let output = first::ran_or_judged(ctx, ran, judging).await?;
     report.status = output.status;
     report.compose_said = failing::said(ctx, &output);
-    halted::after(ctx, action, &addressed).await;
+    halted::after(ctx, action, &addressed, working).await;
     report.still_going = super::scheduled::still_going(ctx, forms, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
         .then(|| super::project::topology(ctx, &manifest).ok())

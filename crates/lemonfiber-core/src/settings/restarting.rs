@@ -318,6 +318,6 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         )),
         Err(why) => Err(why.to_string()),
     };
-    crate::app::engine::halted::after(ctx, &action, &invocation.addressed).await;
+    crate::app::engine::halted::after(ctx, &action, &invocation.addressed, Vec::new()).await;
     said
 }

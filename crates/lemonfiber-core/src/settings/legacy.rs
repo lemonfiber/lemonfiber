@@ -91,15 +91,27 @@ pub(crate) fn of_a_service(name: &str) -> bool {
     keyed(name).is_none() && held_as(name).is_some()
 }
 
-/// The environment file at `env` without the line an earlier release wrote for the
-/// credential `key`, once the secret store holds it or it is forgotten, so the file is
-/// never a second home for it.
+/// The environment file at `env` without its line for the credential `key`, once another value
+/// was entered in its place or it is forgotten.
 ///
 /// # Errors
 ///
 /// Where the file cannot be read, or cannot be written without the line.
 pub(crate) fn unfiled(env: &Path, key: &str) -> Result<(), Failure> {
     if crate::config::store::read(env)?.written(key).is_none() {
+        return Ok(());
+    }
+    crate::config::store::unset(env, key)
+}
+
+/// The environment file at `env` without its line for the credential `key` where that line
+/// says `value`, which the secret store holds: one that differs is somebody's and stays.
+///
+/// # Errors
+///
+/// Where the file cannot be read, or cannot be written without the line.
+pub(crate) fn settled(env: &Path, key: &str, value: &str) -> Result<(), Failure> {
+    if crate::config::store::read(env)?.get(key) != Some(value) {
         return Ok(());
     }
     crate::config::store::unset(env, key)
@@ -180,9 +192,10 @@ pub(crate) fn entered(
 }
 
 /// `file` without a line for any name a setting or a secret the core holds was read
-/// into: lemonfiber's own lines, which hold neither.
+/// into, and without one for any credential: lemonfiber's own lines, which hold none of them.
 #[must_use]
-pub fn unstored(mut file: EnvFile) -> EnvFile {
+pub fn unstored(file: EnvFile) -> EnvFile {
+    let mut file = without_credentials(file);
     for row in &TABLE {
         file.remove(row.key);
     }
@@ -197,9 +210,24 @@ pub fn overlaid(ctx: &Ctx, file: EnvFile) -> EnvFile {
     answered(&super::Stores::of(ctx), file)
 }
 
+/// `file` without a line for any credential, which is read from the secret store alone.
+fn without_credentials(mut file: EnvFile) -> EnvFile {
+    let credentials: Vec<String> = file
+        .keys()
+        .into_iter()
+        .filter(|key| held_as(key).is_some())
+        .map(str::to_owned)
+        .collect();
+    for key in &credentials {
+        file.remove(key);
+    }
+    file
+}
+
 /// `file` with each name a setting or a secret the core holds was read into answering
 /// only what `stores` hold for it.
-pub(crate) fn answered(stores: &super::Stores, mut file: EnvFile) -> EnvFile {
+pub(crate) fn answered(stores: &super::Stores, file: EnvFile) -> EnvFile {
+    let mut file = without_credentials(file);
     for row in &TABLE {
         let held = if row.secret {
             stores.secrets.value(row.name)

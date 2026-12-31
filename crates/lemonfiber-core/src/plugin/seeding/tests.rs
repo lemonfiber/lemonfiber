@@ -460,6 +460,22 @@ fn a_minted_email_is_a_key_at_the_plugins_own_invalid_domain() {
 }
 
 #[test]
+fn a_minted_name_is_sixteen_hexadecimal_characters() {
+    assert_eq!(
+        minted_as(
+            &Chance::exactly(Some(vec![0xab; 8])),
+            Minted::Name,
+            "trackarr"
+        ),
+        Some("ab".repeat(8))
+    );
+    assert_eq!(
+        minted_as(&Chance::exactly(None), Minted::Name, "trackarr"),
+        None
+    );
+}
+
+#[test]
 fn a_minted_email_is_one_an_adapter_reads_from_its_upstream() {
     for plugin in ["komga", "plugin-2"] {
         let random = Chance::exactly(Some(

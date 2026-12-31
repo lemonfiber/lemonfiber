@@ -3,6 +3,10 @@
 //! where the server publishes to this machine alone and at its own port where it lets the
 //! household in itself.
 
+mod elsewhere;
+
+pub use self::elsewhere::refused_elsewhere;
+
 use std::path::PathBuf;
 use std::time::Duration;
 

@@ -369,12 +369,7 @@ async fn on(
     if !proving::held_but_owed(&install.proofs, &coming.would.owed) {
         return Came::NotHeld;
     }
-    let own = crate::plugin::brought(coming.would);
-    let checked = crate::plugin::against(
-        coming.before,
-        &verifying::again(ctx, coming.standing).await,
-        &own.iter().map(String::as_str).collect::<Vec<_>>(),
-    );
+    let checked = verifying::verified(ctx, (coming.standing, coming.before), coming.would).await;
     let held = checked.held();
     install.verified = Some(checked);
     if !held {
