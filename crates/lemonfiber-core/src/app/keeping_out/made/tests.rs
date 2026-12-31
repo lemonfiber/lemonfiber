@@ -111,7 +111,7 @@ fn what_was_remembered_before_a_restore_is_remembered_after_it_and_the_guard_is_
     let before = before_a_restore(&config);
     assert!(remember(&["both", "archived"]).is_ok());
 
-    assert!(after_a_restore(&config, before).is_ok());
+    assert!(after_a_restore(&config, before, false).is_ok());
 
     let record = kept(&ctx);
     assert_eq!(
@@ -143,5 +143,17 @@ fn a_record_that_will_not_read_is_left_and_said() {
         .err()
         .unwrap_or_default();
     assert!(said.contains("could not remember the keys"), "{said}");
-    assert!(after_a_restore(&config, Record::default()).is_err());
+    assert!(after_a_restore(&config, Record::default(), false).is_err());
+}
+
+/// A restore that brings no key and no guard leaves nothing behind; one that brings a guard
+/// leaves it owed what it enforces, though no key is known.
+#[test]
+fn a_restore_with_no_key_is_written_down_only_where_a_guard_came_back() {
+    for guarded in [false, true] {
+        let (ctx, config) = machine(&format!("made-restored-bare-{guarded}"));
+        assert!(after_a_restore(&config, Record::default(), guarded).is_ok());
+        assert_eq!(config.join(super::RECORD).exists(), guarded);
+        assert_eq!(kept(&ctx).owed, guarded);
+    }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
 
-use super::closed;
+use super::{closed, guarded};
 use crate::app::Ctx;
 use crate::backup::{Grounds, Scope};
 use crate::config::paths::Paths;
@@ -145,4 +145,15 @@ async fn a_setup_taken_over_brings_no_guard() {
     };
     closed(&ctx, &grounds, &scope).await;
     assert!(envelope(&grounds).exists() && heard.said().is_empty());
+}
+
+#[test]
+fn a_guard_is_here_where_a_plugin_brings_one_or_nobody_can_say() {
+    let (ctx, _, _) = machine("closing-guarded", &[ENVELOPE], false, true);
+    assert!(guarded(&ctx));
+    let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(&kept, "not a register").is_ok());
+    assert!(guarded(&ctx));
+    assert!(std::fs::remove_file(&kept).is_ok());
+    assert!(!guarded(&ctx));
 }

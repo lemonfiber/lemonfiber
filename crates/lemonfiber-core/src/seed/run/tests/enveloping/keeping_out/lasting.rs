@@ -183,3 +183,49 @@ async fn an_older_key_the_guard_is_told_of_no_more_is_said() {
         "{wirings:?}"
     );
 }
+
+/// A lock that cannot be written leaves the guard as it is, and the seed says why.
+#[tokio::test(start_paused = true)]
+async fn an_envelope_that_gets_no_turn_is_not_handed_over() {
+    let http = filing(&["one"], &[Answer::reply(200, "null")]);
+    let (ctx, project) = machine("lasting-no-turn", Arc::clone(&http), false);
+    let locks = crate::app::targets::beside_env(&ctx, crate::config::paths::RUN_LOCKS);
+    let lock = locks.unwrap_or_default().join("media-server-keys.turn");
+    assert!(std::fs::create_dir_all(lock).is_ok());
+
+    let wirings = seeded(&ctx, &project, &at_minor(&project, 1)).await;
+
+    assert!(
+        matches!(state(&wirings, ENVELOPE), Some(State::Skipped { reason })
+            if reason.contains("cannot be written")),
+        "{wirings:?}"
+    );
+    assert!(!http.asked_for(guarding()) && !http.asked_for(guard()));
+}
+
+/// What a seed that makes a key has to say of a guard that is told nothing is said aloud.
+#[tokio::test]
+async fn a_key_made_past_an_unmanaged_guard_is_said_aloud() {
+    let http = filing(&["one"], &[Answer::reply(200, "null")]);
+    let (mut ctx, project) = machine("lasting-aloud", Arc::clone(&http), false);
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    ctx.narrator = Arc::clone(&heard) as _;
+    let fillers = at_minor(&project, 1).leaving([GUARD.to_owned()].into());
+    let new = New {
+        app: DECLINE_APP,
+        server: &server(&project),
+        key: "two",
+    };
+    let Ok(turn) = turn(&ctx).await else {
+        unreachable!("nobody else holds the turn");
+    };
+
+    let kept = crate::seed::run::minted::kept_out(&ctx, &fillers, &new, &turn).await;
+
+    assert_eq!(kept, Ok(()));
+    let said = heard.said().join("\n");
+    assert!(
+        said.contains("unmanaged") && said.contains(&sha256("two")),
+        "{said}"
+    );
+}

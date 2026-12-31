@@ -649,12 +649,20 @@ async fn the_guarded_keys_check_asks_the_server_watched_from_and_the_one_signed_
     ] {
         let filed = [vec![answered(&["one"]), none()], second].concat();
         let others = vec![crate::test_support::a_contracted_media_server(None)];
-        let findings = findings_over(
+        let set_up = |ctx: &mut crate::app::Ctx| {
+            crate::test_support::recorded_as(
+                &ctx.settings.env_file.clone().unwrap_or_default(),
+                "PLUGIN_CONTRACTED_MEDIA__UPSTREAM_ADMIN_PASSWORD",
+                "held",
+            );
+        };
+        let findings = findings_with(
             name,
             1,
             (Some(choice.to_owned()), true),
             &["one"],
             (others, filed),
+            (&set_up, Vec::new()),
         )
         .await;
         found.push(

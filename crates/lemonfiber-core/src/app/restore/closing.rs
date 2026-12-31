@@ -39,6 +39,14 @@ pub(super) async fn closed(ctx: &Ctx, grounds: &Grounds, scope: &Scope) {
     }
 }
 
+/// Whether a plugin here brings a stream guard, or which plugins are here cannot be read.
+pub(super) fn guarded(ctx: &Ctx) -> bool {
+    crate::app::plugins::read(ctx).map_or(true, |register| {
+        let mut placed = register.installed().iter().flat_map(|one| &one.services);
+        placed.any(guards)
+    })
+}
+
 /// Whether `placed` could be the stream guard.
 pub(crate) fn guards(placed: &Placed) -> bool {
     placed.provides.iter().any(|one| one == guard::CAPABILITY)

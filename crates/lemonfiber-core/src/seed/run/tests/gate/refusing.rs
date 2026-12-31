@@ -133,3 +133,21 @@ fn refused() -> String {
     }
     .to_string()
 }
+
+/// A key that cannot be remembered is neither replaced nor revoked, since a restore could
+/// bring it back past the guard.
+#[tokio::test]
+async fn a_key_that_cannot_be_remembered_is_left_and_said() {
+    let http = serving(&["stray"], "fresh", true, true);
+    let (ctx, at, gate) = gate_ctx("gate-unremembered", true, CURATORS, None, http.clone());
+    assert!(std::fs::write(at.join(crate::config::paths::MADE_KEYS), "not a record").is_ok());
+
+    let (state, revoked) = seeded(&ctx, &http, true, &at).await;
+
+    assert!(
+        matches!(&state, Some(State::Failed { detail }) if detail.contains("could not remember")),
+        "{state:?}"
+    );
+    assert!(!minted_on(&http) && revoked.is_empty(), "{revoked:?}");
+    assert!(gate.routes().is_empty());
+}

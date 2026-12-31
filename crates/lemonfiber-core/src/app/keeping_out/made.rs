@@ -200,13 +200,21 @@ pub(crate) fn handed(ctx: &Ctx) {
 }
 
 /// Remember beneath `config`, beside what a restore put back, each key of `before` too, and
-/// that the guard is owed what it enforces.
+/// that the guard is owed what it enforces. Nothing is written where no key is remembered on
+/// either side and no plugin brings a stream guard, as `guarded` says: nothing is owed then.
 ///
 /// # Errors
 ///
 /// Why it cannot be written.
-pub(crate) fn after_a_restore(config: &Path, before: Record) -> Result<(), Box<Problem>> {
+pub(crate) fn after_a_restore(
+    config: &Path,
+    before: Record,
+    guarded: bool,
+) -> Result<(), Box<Problem>> {
     let at = config.join(RECORD);
+    if !guarded && before == Record::default() && !at.exists() {
+        return Ok(());
+    }
     let mut record: Record = crate::app::record::kept(Some(&at));
     record.joined(before);
     record.owed = true;

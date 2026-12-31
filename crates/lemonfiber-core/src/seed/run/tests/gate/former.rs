@@ -13,7 +13,7 @@ use crate::wiring::{Chosen, Fillers};
 fn both(ctx: &Ctx, project: &std::path::Path, chosen: &str) -> Fillers {
     let installed: Vec<crate::plugin::Installed> = media::moved()
         .into_iter()
-        .chain([crate::test_support::a_contracted_media_server(None)])
+        .chain([crate::test_support::a_media_server_of(&["movies", "tv"])])
         .collect();
     let trusted: Vec<_> = crate::test_support::first_party("contracted")
         .iter()

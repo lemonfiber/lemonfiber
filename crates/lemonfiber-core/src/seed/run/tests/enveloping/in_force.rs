@@ -14,6 +14,11 @@ const KEY_OF_ANOTHER: &str = "another-key";
 /// A household with a media server and two guards installed, the guards answering what they
 /// enforce as `held` in turn, with the other one chosen.
 fn house(name: &str, held: &[Answer]) -> (Ctx, Arc<Fake>) {
+    house_over(name, held, crate::test_support::embedded())
+}
+
+/// [`house`], standing on `stack`.
+fn house_over(name: &str, held: &[Answer], stack: crate::stack::Source) -> (Ctx, Arc<Fake>) {
     let http = Fake::by_path_in_turn(vec![
         (
             media::serve("declared"),
@@ -35,7 +40,7 @@ fn house(name: &str, held: &[Answer]) -> (Ctx, Arc<Fake>) {
         .engine(Arc::new(
             crate::test_support::contracted_engine(&[GUARD, ANOTHER]).alongside(media::running()),
         ))
-        .over(crate::test_support::embedded())
+        .over(stack)
         .settings(crate::config::Settings {
             env_file: Some(env.clone()),
             stack_dir: Some(root.join("data").join("stack")),
@@ -235,7 +240,11 @@ async fn a_guard_a_removal_puts_in_force_is_handed_what_it_enforces() {
         kept_out: listed(),
         ..lemonfiber_fixtures::upstream::stream::guarded()
     };
-    let (ctx, http) = house("in-force-removed", &[media::answered(&enforcing)]);
+    let (ctx, http) = house_over(
+        "in-force-removed",
+        &[media::answered(&enforcing)],
+        crate::test_support::doorless(),
+    );
     unchosen(&ctx);
     assert_eq!(crate::seed::run::guard_in_force(&ctx), None);
 
@@ -272,7 +281,7 @@ async fn a_media_server_is_not_chosen_while_no_guard_is() {
     unchosen(&ctx);
     let mut register = crate::app::plugins::read(&ctx).unwrap_or_default();
     assert!(register
-        .record(crate::test_support::a_contracted_media_server(None))
+        .record(crate::test_support::a_media_server_of(&["movies", "tv"]))
         .is_ok());
     let kept = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
@@ -303,9 +312,12 @@ fn restored(ctx: &Ctx) {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let config = env.parent().map(std::path::Path::to_path_buf);
     let before = crate::app::keeping_out::made::Record::default();
-    assert!(
-        crate::app::keeping_out::made::after_a_restore(&config.unwrap_or_default(), before).is_ok()
-    );
+    assert!(crate::app::keeping_out::made::after_a_restore(
+        &config.unwrap_or_default(),
+        before,
+        true
+    )
+    .is_ok());
 }
 
 /// The first start after a restore hands the guard what it enforces, the old keys among it,

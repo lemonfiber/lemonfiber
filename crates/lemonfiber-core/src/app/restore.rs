@@ -214,7 +214,8 @@ async fn put_back(
         Err(refused) if !refused.overwrote => return Err(refused.problem),
         landed => landed,
     };
-    let remembered = made::after_a_restore(archives.paths.config_dir(), made);
+    let guarded = closing::guarded(ctx);
+    let remembered = made::after_a_restore(archives.paths.config_dir(), made, guarded);
     if let Ok(report) = &landed {
         let grounds = Grounds::of(ctx, &archives.paths);
         closing::closed(ctx, &grounds, &report.scope).await;

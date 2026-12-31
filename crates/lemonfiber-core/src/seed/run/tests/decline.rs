@@ -726,3 +726,22 @@ async fn no_key_is_made_while_another_run_changes_them() {
     assert_eq!(state, Some(State::Wired));
     assert_eq!(decline.key().as_deref(), Some("fresh"));
 }
+
+/// A key that cannot be remembered is neither replaced nor revoked, whether the service runs
+/// or not, since a restore could bring it back past the guard.
+#[tokio::test]
+async fn a_key_that_cannot_be_remembered_is_left_and_said() {
+    for declining in [true, false] {
+        let http = serving(&["stray"], "fresh", true);
+        let (ctx, at, _) = decline_ctx("decline-unremembered", true, None, http.clone());
+        assert!(std::fs::write(at.join(crate::config::paths::MADE_KEYS), "not a record").is_ok());
+
+        let (state, revoked) = seeded(&ctx, &http, declining, &at).await;
+
+        assert!(
+            matches!(&state, Some(State::Failed { detail }) if detail.contains("could not remember")),
+            "{declining}: {state:?}"
+        );
+        assert!(!minted_on(&http) && revoked.is_empty(), "{revoked:?}");
+    }
+}

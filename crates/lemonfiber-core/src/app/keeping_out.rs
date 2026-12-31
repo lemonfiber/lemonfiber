@@ -47,14 +47,11 @@ pub(crate) fn choose(one: &Filler) -> String {
 }
 
 /// Why no stream guard is told anything while several could be and none is chosen, naming
-/// each, with the command that chooses the first: nothing where one is, where none is here,
-/// and where one of them is the operator's own to run.
+/// each, with the command that chooses the first: nothing where one is, and where
+/// lemonfiber manages fewer than two.
 pub(crate) fn undecided(fillers: &Fillers) -> Option<Contested> {
     let contesting = fillers.contesting(guard::CAPABILITY);
     let choosing = choose(contesting.first()?);
-    if guards_unmanaged(fillers).next().is_some() {
-        return None;
-    }
     let named: Vec<&str> = contesting.iter().map(|one| one.id.as_str()).collect();
     let said = format!(
         "{} each guard the media server's streams and none is chosen; choose one of them, as \

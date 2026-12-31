@@ -1,6 +1,10 @@
 //! Keys filed under the gate's name that no gate holds any more: at a media server no gate
 //! routes, and at one the gate was routed to before another took its place.
 
+use std::sync::Arc;
+
+use lemonfiber_contract::capabilities::media::serve;
+
 use super::super::Ctx;
 use super::{minted, settled, CONNECTION};
 use crate::app::keeping_out::{made, set_up, stopped, turn::turn};
@@ -51,15 +55,7 @@ pub(in crate::seed::run) async fn seed_former_keys(
                 continue;
             }
         };
-        let filed = match server.administering(ctx).await {
-            Some(client) => client
-                .filed_as(GATE_APP)
-                .await
-                .ok()
-                .map(|keys| (client, keys)),
-            None => None,
-        };
-        if let Some((client, filed)) = filed {
+        if let Some((client, filed)) = filed(ctx, &server).await {
             let of = (&server, GATE_APP);
             wirings.extend(minted::retired(ctx, client.as_ref(), of, &connection, &filed).await);
         } else if made::kept(ctx).may_hold(server.id(), GATE_APP) {
@@ -68,6 +64,14 @@ pub(in crate::seed::run) async fn seed_former_keys(
         }
     }
     wirings
+}
+
+/// The keys `server` lists under the gate's name, with the server as its administrator;
+/// nothing where it does not list them.
+async fn filed(ctx: &Ctx, server: &MediaServer) -> Option<(Arc<dyn serve::Fills>, Vec<String>)> {
+    let client = server.administering(ctx).await?;
+    let keys = client.filed_as(GATE_APP).await.ok()?;
+    Some((client, keys))
 }
 
 /// `server`, which does not list its keys, may hold one made for the gate that nothing uses:

@@ -21,7 +21,7 @@ fn between(project: &std::path::Path, chosen: &str, linked: bool) -> Fillers {
     let installed: Vec<crate::plugin::Installed> = media::moved()
         .into_iter()
         .chain([
-            crate::test_support::a_contracted_media_server(None),
+            crate::test_support::a_media_server_of(&["movies", "tv"]),
             crate::test_support::a_stream_guard(1),
         ])
         .collect();

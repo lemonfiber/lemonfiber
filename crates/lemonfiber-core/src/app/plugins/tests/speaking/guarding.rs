@@ -42,7 +42,7 @@ async fn an_install_and_an_update_say_a_guard_was_not_handed_what_it_enforces() 
         Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
             .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
     );
-    let newer = manifest.replace(r#"version     = "1.0.0""#, r#"version     = "1.0.1""#);
+    let newer = manifest.replace(r#"version     = "1.2.0""#, r#"version     = "1.2.1""#);
 
     let installed = installing(&ctx, &source(name, &manifest)).await;
     let updated = updating(&ctx, &source("guard-unhanded-next", &newer)).await;
@@ -58,5 +58,5 @@ async fn an_install_and_an_update_say_a_guard_was_not_handed_what_it_enforces() 
             "{unsettled:?}"
         );
     }
-    assert_eq!(on(&ctx).await.as_deref(), Some("1.0.1"));
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.1"));
 }

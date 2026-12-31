@@ -100,10 +100,6 @@ async fn answered(
     let unguarded = std::mem::take(&mut report.unsettled);
     report.unsettled = crate::seed::run::left(installed.unsettled, report.guards.iter());
     report.unsettled.extend(unguarded);
-    if report.unsettled.is_empty() {
-        let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
-        report.unsettled.extend(unguarded);
-    }
     if !ctx.dry_run {
         let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
         report.watched = crate::seed::run::joined(earlier, report.watched.take());
@@ -284,8 +280,7 @@ async fn moving(
     crate::app::scheduled::started(ctx, &Action::Up, &report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
-        report.first = super::first::started(ctx, &held, &addressed).await;
-        return Ok(report);
+        return Ok(fell_short(ctx, report, (&held, &addressed)).await);
     }
 
     // Waited for last rather than inside a branch, because what a switch started is
@@ -293,6 +288,20 @@ async fn moving(
     let settling = (&Action::Up, addressed.as_slice(), &held);
     settled_into(ctx, &manifest, &mut report, settling).await?;
     Ok(report)
+}
+
+/// `report`, of a switch that did not start all of `addressed`, which stood as `before`: what
+/// it first started and how that came out, and whether the stream guard was handed what a
+/// restore left it owed, since it may run.
+async fn fell_short(
+    ctx: &Ctx,
+    mut report: LifecycleReport,
+    (before, addressed): (&super::Containers, &[String]),
+) -> LifecycleReport {
+    report.first = super::first::started(ctx, before, addressed).await;
+    let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
+    report.unsettled.extend(unguarded);
+    report
 }
 
 /// Each service the new closure holds: each in `addressed`, which the switch starts, and

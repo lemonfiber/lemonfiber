@@ -66,7 +66,7 @@ pub(crate) use filled::{stack_fillers, stack_fillers_choosing};
 
 mod stacks;
 pub(crate) use lemonfiber_fixtures::typing::Typing;
-pub(crate) use stacks::{embedded, unmetered, STACKLET};
+pub(crate) use stacks::{doorless, embedded, unmetered, STACKLET};
 mod conforming;
 mod contracting;
 mod declining;

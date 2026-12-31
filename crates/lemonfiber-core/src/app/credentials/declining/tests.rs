@@ -675,3 +675,27 @@ async fn a_rotation_past_an_unmanaged_guard_lands_and_names_the_key_to_refuse() 
         "{said}"
     );
 }
+
+/// A key that cannot be remembered is not replaced.
+#[tokio::test]
+async fn a_rotation_that_cannot_remember_the_key_makes_none() {
+    let http = serving((200, "fresh"), &["old"], 204, 204);
+    let (ctx, at, decline) = scene(
+        "decline-rotate-unremembered",
+        true,
+        decline(Some("old")),
+        http.clone(),
+    );
+    let listed = listed(&ctx, &at).await;
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::MADE_KEYS);
+    assert!(record.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+
+    let rotation = rotated(&ctx, &listed, &at).await;
+
+    assert!(
+        unproven(&rotation.settled).is_some_and(|said| said.contains("could not remember")),
+        "{rotation:?}"
+    );
+    assert!(!minted(&http));
+    assert_eq!(decline.key().as_deref(), Some("old"));
+}
