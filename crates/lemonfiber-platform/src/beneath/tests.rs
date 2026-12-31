@@ -2,8 +2,7 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use super::{
-    bytes, created, lies, made, make, moved, removed, replaced, staging, steps, unpacked_directory,
-    unpacked_file, Kept, Lies, Refusal,
+    bytes, created, lies, made, make, moved, removed, replaced, staging, steps, Kept, Lies, Refusal,
 };
 use crate::fs::{OWNER_DIRECTORY, OWNER_FILE, SHARED_DIRECTORY, SHARED_FILE};
 use crate::scratch::Scratch;
@@ -119,23 +118,6 @@ fn what_is_moved_lands_once_and_never_over_what_is_there() {
     assert!(
         matches!(moved(within, &to, within), Err(Refusal::Said(why)) if why.contains("itself"))
     );
-}
-
-#[test]
-fn an_unpacked_file_is_made_new_beneath_and_never_over_one_there() {
-    let dir = Scratch::new("beneath");
-    let root = dir.path();
-    let above = [OsStr::new("config")];
-
-    assert!(unpacked_directory(root, &above, SHARED_DIRECTORY).is_ok());
-    assert!(unpacked_file(root, &above, OsStr::new("kept"), SHARED_FILE, b"kept").is_ok());
-
-    assert_eq!(
-        std::fs::read(root.join("config").join("kept")).ok(),
-        Some(b"kept".to_vec())
-    );
-    let again = unpacked_file(root, &above, OsStr::new("kept"), SHARED_FILE, b"again");
-    assert!(matches!(again, Err(Refusal::Said(why)) if why.contains("was not written")));
 }
 
 #[test]

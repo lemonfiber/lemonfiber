@@ -1,25 +1,42 @@
-use bollard::models::MountType;
+use std::path::PathBuf;
 
-use super::{bounded, reaching, FROM};
+use bollard::models::{ContainerInspectResponse, MountPoint};
 
-#[test]
-fn the_container_reaching_a_volume_mounts_it_read_only_and_reaches_no_network() {
-    let body = reaching("lemonfiber_caddy_data", "ghcr.io/lemonfiber/caddy:1");
+use super::{had, Nameless};
 
-    let host = body.host_config.unwrap_or_default();
-    let mounts = host.mounts.unwrap_or_default();
-    assert_eq!(body.image.as_deref(), Some("ghcr.io/lemonfiber/caddy:1"));
-    assert_eq!(body.network_disabled, Some(true));
-    assert_eq!(host.network_mode.as_deref(), Some("none"));
-    assert!(matches!(mounts.as_slice(), [one]
-        if one.typ == Some(MountType::VOLUME)
-            && one.source.as_deref() == Some("lemonfiber_caddy_data")
-            && one.target.as_deref() == Some(FROM)
-            && one.read_only == Some(true)));
+/// A mount of the kind `typ`, called `name`, at `at`.
+fn mount(typ: &str, name: Option<&str>, at: Option<&str>) -> MountPoint {
+    MountPoint {
+        typ: Some(typ.to_owned()),
+        name: name.map(str::to_owned),
+        destination: at.map(str::to_owned),
+        ..MountPoint::default()
+    }
 }
 
 #[test]
-fn an_archive_larger_than_is_copied_is_refused_and_one_at_the_bound_is_not() {
-    assert!(bounded(10, 10).is_ok());
-    assert!(bounded(11, 10).is_err());
+fn only_a_volume_the_engine_named_itself_is_one_nobody_named() {
+    let given = "0a".repeat(32);
+    let described = ContainerInspectResponse {
+        mounts: Some(vec![
+            mount("volume", Some(&given), Some("/library")),
+            mount("volume", Some("lemonfiber_caddy_data"), Some("/data")),
+            mount("volume", Some(&"0A".repeat(32)), Some("/upper")),
+            mount("volume", Some(&"0a".repeat(31)), Some("/short")),
+            mount("bind", Some(&given), Some("/config")),
+            mount("volume", None, Some("/unnamed")),
+            mount("volume", Some(&given), Some("")),
+            mount("volume", Some(&given), None),
+        ]),
+        ..ContainerInspectResponse::default()
+    };
+
+    assert_eq!(
+        had(described),
+        [Nameless {
+            volume: given,
+            at: PathBuf::from("/library"),
+        }]
+    );
+    assert_eq!(had(ContainerInspectResponse::default()), []);
 }

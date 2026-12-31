@@ -14,9 +14,7 @@ use rustix::fs::{
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
-use super::{
-    ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal,
-};
+use super::{ends, staging, steps, unmoved, unread, unremoved, unwritten, Kept, Lies, Refusal};
 use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 
 mod owning;
@@ -386,56 +384,6 @@ fn unmade(path: &Path, within: &Path, why: &str) -> Refusal {
         path.display(),
         within.display()
     ))
-}
-
-/// Make the directory `names` lead to beneath `root`, with `mode`, each step made where
-/// it is missing and opened through the handle of the one above it, never through a
-/// link.
-///
-/// # Errors
-///
-/// Where a step is a link or is refused.
-pub fn unpacked_directory(root: &Path, names: &[&OsStr], mode: u32) -> Result<(), Refusal> {
-    unpacked_walk(root, names, mode).map(drop)
-}
-
-/// Make the file `last` in the directory `above` leads to beneath `root`, new, with
-/// `mode`, holding `contents`.
-///
-/// # Errors
-///
-/// Where a step is a link, something already stands at its name, or the write fails.
-pub fn unpacked_file(
-    root: &Path,
-    above: &[&OsStr],
-    last: &OsStr,
-    mode: u32,
-    contents: &[u8],
-) -> Result<(), Refusal> {
-    let names = [above, &[last]].concat();
-    let here = unpacked_walk(root, above, PERMISSION_BITS)?;
-    openat(
-        &here,
-        last,
-        OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        permitted(mode),
-    )
-    .and_then(|made| inherited(&made, &here).map(|()| File::from(made)))
-    .map_err(std::io::Error::from)
-    .and_then(|mut made| made.write_all(contents))
-    .map_err(|error| unpacked(root, &names, &error.to_string()))
-}
-
-/// The directory `names` lead to beneath `root`, each step made where it is missing and
-/// opened through the handle of the one above it, never through a link.
-fn unpacked_walk(root: &Path, names: &[&OsStr], mode: u32) -> Result<OwnedFd, Refusal> {
-    let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let unmade = |error: Errno| unpacked(root, names, &error.to_string());
-    let mut here = openat(CWD, root, opening | OFlags::NOFOLLOW, Mode::empty()).map_err(unmade)?;
-    for name in names {
-        here = stepped(&here, name, opening, Some(mode)).map_err(unmade)?;
-    }
-    Ok(here)
 }
 
 /// `mode` as the permission bits a file or directory is made with, none beyond

@@ -266,8 +266,5 @@ const fn kept(readable: Readable) -> Kept {
     }
 }
 
-mod unpacking;
-pub(crate) use unpacking::{unpacked, UNPACKED_AT_MOST};
-
 #[cfg(test)]
 mod tests;

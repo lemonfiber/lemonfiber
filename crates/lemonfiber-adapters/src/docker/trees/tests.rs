@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use bollard::models::MountType;
 
-use super::{named, reaching, settled, Leaving, GONE, LABEL, NOTHING};
+use super::{bound, named, reaching, settled, Leaving, GONE, LABEL, NOTHING};
 use lemonfiber_ports::docker::Owner;
 
 fn owner() -> Owner {
@@ -19,7 +19,7 @@ fn the_container_reaching_a_services_directories_mounts_those_and_can_do_nothing
         PathBuf::from("/srv/mounts/sonarr"),
     ];
     for reading in [true, false] {
-        let body = reaching(&owner(), &trees, reading);
+        let body = reaching(&owner(), bound(&trees, reading), reading);
 
         assert_eq!(body.image.as_deref(), Some(NOTHING));
         assert_eq!(body.network_disabled, Some(true));

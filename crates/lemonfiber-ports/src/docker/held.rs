@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 
-use super::Failure;
+use super::{Failure, Owner, Taking, Unmoved};
 
 /// One image this machine has pulled, and what is standing on it.
 ///
@@ -199,46 +199,35 @@ pub trait Networks: Send + Sync {
     async fn footing(&self, container: &str) -> Result<Footing, Failure>;
 }
 
-/// One volume to copy out of the engine, and where to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct VolumeCopy<'a> {
-    /// The volume, by the engine's name.
-    pub name: &'a str,
-    /// The image of the container created to reach it.
-    pub image: &'a str,
-    /// The directory its files go to, reached through no link.
-    pub into: &'a std::path::Path,
-    /// The directory `into` is beneath.
-    pub within: &'a std::path::Path,
-    /// Whether the engine fetches the image first where it does not hold it.
-    pub pull: bool,
+/// How many characters the name the engine gives a volume nobody named has, each a digit or
+/// a lowercase letter of a hexadecimal number.
+const GIVEN: usize = 64;
+
+/// A volume nobody named, and where a container has it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Nameless {
+    /// The volume, by the name the engine gave it.
+    pub volume: String,
+    /// The path inside the container it is mounted at.
+    pub at: std::path::PathBuf,
 }
 
-/// A volume could not be copied out.
-#[derive(Debug, thiserror::Error)]
-pub enum Uncopied {
-    /// The engine does not hold the image, and was not to fetch it.
-    #[error("the container engine does not hold the image {image}")]
-    NoImage {
-        /// The image, as it was asked for.
-        image: String,
-    },
-    /// The engine could not fetch the image, so it created no container.
-    #[error("the container engine could not fetch the image: {reason}")]
-    Unfetched {
-        /// The engine's own words.
-        reason: String,
-    },
-    /// The engine could not be reached or refused, or what it handed over could not be
-    /// written.
-    #[error(transparent)]
-    Failed(#[from] Failure),
+impl Nameless {
+    /// Whether `name` is one the engine gives a volume nobody named.
+    #[must_use]
+    pub fn is_given(name: &str) -> bool {
+        name.len() == GIVEN
+            && name
+                .bytes()
+                .all(|one| one.is_ascii_digit() || (b'a'..=b'f').contains(&one))
+    }
 }
 
-/// Reading the volumes the engine keeps on a service's behalf, and copying one out.
+/// Reading the volumes the engine keeps on a service's behalf. None of it writes a volume or
+/// takes one away.
 ///
-/// A trait of its own for the reason [`Networks`] is: one step asks it, before a start,
-/// and nothing else does.
+/// A trait of its own for the reason [`Networks`] is: what comes before a container goes and
+/// before a start asks it, and nothing else does.
 #[async_trait]
 pub trait EngineVolumes: Send + Sync {
     /// Whether the engine keeps a volume named `name`.
@@ -248,13 +237,26 @@ pub trait EngineVolumes: Send + Sync {
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn kept(&self, name: &str) -> Result<bool, Failure>;
 
-    /// Copy every plain file and directory the volume `copy` names holds to where it says,
-    /// through a container that is created to reach the volume and never started. The
-    /// volume is left as it was.
+    /// Each volume nobody named that the container `id` has, none where it is not there.
     ///
     /// # Errors
     ///
-    /// Returns [`Uncopied`] where the engine does not hold or cannot fetch the image, cannot
-    /// be reached or refuses, and where what it hands over cannot be written.
-    async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied>;
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
+    async fn nameless(&self, id: &str) -> Result<Vec<Nameless>, Failure>;
+
+    /// Each volume nobody named that no container has.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
+    async fn adrift(&self) -> Result<Vec<String>, Failure>;
+
+    /// Hand `taking` the archive of the volume `name`, which `owner` keeps its files in, as
+    /// [`Trees::read`](super::Trees::read) hands over the first of a list of directories.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unmoved`] where the engine cannot be reached or refuses, where it keeps no
+    /// such volume, and where `taking` fails.
+    async fn read(&self, owner: &Owner, name: &str, taking: Taking) -> Result<(), Unmoved>;
 }

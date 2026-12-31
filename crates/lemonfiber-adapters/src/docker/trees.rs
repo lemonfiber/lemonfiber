@@ -82,8 +82,19 @@ async fn read(
     trees: &[PathBuf],
     taking: Taking,
 ) -> Result<(), Unmoved> {
+    read_through(daemon, owner, bound(trees, true), taking).await
+}
+
+/// Hand `taking` the archive of what `mounts` bring, each of them read-only, through a
+/// container removed after.
+pub(super) async fn read_through(
+    daemon: &Daemon,
+    owner: &Owner,
+    mounts: Vec<Mount>,
+    taking: Taking,
+) -> Result<(), Unmoved> {
     let docker = daemon.client().await?;
-    let id = held(daemon, docker, owner, &reaching(owner, trees, true)).await?;
+    let id = held(daemon, docker, owner, &reaching(owner, mounts, true)).await?;
     let taken = taken(daemon, docker, &id, taking).await;
     let_go(docker, &id).await;
     taken
@@ -97,7 +108,13 @@ async fn write(
     giving: Giving,
 ) -> Result<(), Unmoved> {
     let docker = daemon.client().await?;
-    let id = held(daemon, docker, owner, &reaching(owner, trees, false)).await?;
+    let id = held(
+        daemon,
+        docker,
+        owner,
+        &reaching(owner, bound(trees, false), false),
+    )
+    .await?;
     let given = given(daemon, docker, &id, giving).await;
     let_go(docker, &id).await;
     given
@@ -108,10 +125,9 @@ fn named(owner: &Owner) -> String {
     format!("{}-files-{}", owner.project, owner.service)
 }
 
-/// The container reaching `trees` and nothing else: no network, no capability, and nothing
-/// of its own to write where it only reads.
-fn reaching(owner: &Owner, trees: &[PathBuf], reading: bool) -> ContainerCreateBody {
-    let mounts = trees
+/// The mounts that bring each of `trees`, read-only where `reading`.
+fn bound(trees: &[PathBuf], reading: bool) -> Vec<Mount> {
+    trees
         .iter()
         .enumerate()
         .map(|(place, tree)| Mount {
@@ -121,7 +137,12 @@ fn reaching(owner: &Owner, trees: &[PathBuf], reading: bool) -> ContainerCreateB
             read_only: Some(reading),
             ..Mount::default()
         })
-        .collect();
+        .collect()
+}
+
+/// The container reaching what `mounts` bring and nothing else: no network, no capability,
+/// and nothing of its own to write where it only reads.
+fn reaching(owner: &Owner, mounts: Vec<Mount>, reading: bool) -> ContainerCreateBody {
     ContainerCreateBody {
         image: Some(NOTHING.to_owned()),
         cmd: Some(vec![NEVER.to_owned()]),

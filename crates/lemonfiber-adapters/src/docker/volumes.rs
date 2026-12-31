@@ -1,28 +1,28 @@
-//! The volumes the engine keeps for a service, asked after and copied out over the
-//! Engine API.
+//! The volumes the engine keeps for a service, asked after and read over the Engine API.
 //!
-//! A volume is reached through a container, so one is created with the volume mounted
-//! read-only, never started, asked for an archive of the mount, and removed. The volume
-//! itself is never written and never removed. The image the container is created from is
-//! the service's own, fetched first where the engine does not hold it and may.
+//! A volume is reached as a service's directories are: through a container made of nothing but
+//! what is read, never started and removed after. The volume itself is never written and never
+//! removed.
+
+use std::collections::HashMap;
 
 use async_trait::async_trait;
-use bollard::models::{ContainerCreateBody, HostConfig, Mount, MountType};
-use bollard::query_parameters::{
-    CreateImageOptionsBuilder, DownloadFromContainerOptionsBuilder, RemoveContainerOptionsBuilder,
-};
-use bollard::Docker;
-use tokio_stream::StreamExt as _;
+use bollard::models::{ContainerInspectResponse, Mount, MountType};
+use bollard::query_parameters::{InspectContainerOptions, ListVolumesOptionsBuilder};
 
-use lemonfiber_ports::docker::{EngineVolumes, Failure, Uncopied, VolumeCopy};
+use lemonfiber_ports::docker::{EngineVolumes, Failure, Nameless, Owner, Taking, Unmoved, TREES};
 
-use super::Daemon;
+use super::{trees, Daemon};
 
-/// Where the volume is mounted in the container that reaches it.
-const FROM: &str = "/from";
-
-/// The status the engine answers a volume or an image it has not got with.
+/// The status the engine answers a volume or a container it has not got with.
 const NOT_THERE: u16 = 404;
+
+/// What the engine calls a mount that is one of its own volumes.
+const VOLUME: &str = "volume";
+
+/// What is put after a service's id in the name of the container that reads a volume of its,
+/// which no id holds: another may be writing the service's directories at the same time.
+const READING: &str = ".volume";
 
 #[async_trait]
 impl EngineVolumes for Daemon {
@@ -30,13 +30,16 @@ impl EngineVolumes for Daemon {
         kept(self, name).await
     }
 
-    async fn copied(&self, copy: &VolumeCopy<'_>) -> Result<(), Uncopied> {
-        let archive = handed_over(self, copy).await?;
-        crate::filesystem::unpacked(&archive, copy.into, copy.within).map_err(|fault| {
-            Uncopied::Failed(Failure::Unreachable {
-                reason: fault.message,
-            })
-        })
+    async fn nameless(&self, id: &str) -> Result<Vec<Nameless>, Failure> {
+        nameless(self, id).await
+    }
+
+    async fn adrift(&self) -> Result<Vec<String>, Failure> {
+        adrift(self).await
+    }
+
+    async fn read(&self, owner: &Owner, name: &str, taking: Taking) -> Result<(), Unmoved> {
+        read(self, owner, name, taking).await
     }
 }
 
@@ -52,110 +55,80 @@ async fn kept(daemon: &Daemon, name: &str) -> Result<bool, Failure> {
     }
 }
 
-/// The archive of the volume `copy` names, read through a container that is created for it,
-/// fetching its image first where the engine does not hold it and may, and removed after.
-async fn handed_over(daemon: &Daemon, copy: &VolumeCopy<'_>) -> Result<Vec<u8>, Uncopied> {
-    let docker = daemon.client().await?;
-    let created = match create(docker, copy.name, copy.image).await {
+/// Each volume nobody named that the container `id` has.
+async fn nameless(daemon: &Daemon, id: &str) -> Result<Vec<Nameless>, Failure> {
+    let asked = daemon
+        .client()
+        .await?
+        .inspect_container(id, None::<InspectContainerOptions>)
+        .await;
+    match asked {
+        Ok(described) => Ok(had(described)),
         Err(bollard::errors::Error::DockerResponseServerError {
             status_code: NOT_THERE,
             ..
-        }) => {
-            if !copy.pull {
-                return Err(Uncopied::NoImage {
-                    image: copy.image.to_owned(),
-                });
-            }
-            pulled(docker, copy.image)
-                .await
-                .map_err(|error| Uncopied::Unfetched {
-                    reason: super::wording(&error),
-                })?;
-            create(docker, copy.name, copy.image).await
-        }
-        other => other,
+        }) => Ok(Vec::new()),
+        Err(error) => Err(daemon.refused(&error)),
     }
-    .map_err(|error| daemon.refused(&error))?;
-    let archive = archived(daemon, docker, &created.id).await;
-    let options = RemoveContainerOptionsBuilder::default().force(true).build();
-    let _ = docker.remove_container(&created.id, Some(options)).await;
-    Ok(archive?)
 }
 
-/// Create the container that reaches the volume `name`, unstarted.
-async fn create(
-    docker: &Docker,
-    name: &str,
-    image: &str,
-) -> Result<bollard::models::ContainerCreateResponse, bollard::errors::Error> {
-    docker
-        .create_container(
-            None::<bollard::query_parameters::CreateContainerOptions>,
-            reaching(name, image),
-        )
+/// Each volume nobody named among the mounts of the container `described`.
+fn had(described: ContainerInspectResponse) -> Vec<Nameless> {
+    described
+        .mounts
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|mount| mount.typ.as_deref() == Some(VOLUME))
+        .filter_map(|mount| {
+            Some(Nameless {
+                volume: mount.name.filter(|name| Nameless::is_given(name))?,
+                at: mount.destination.filter(|at| !at.is_empty())?.into(),
+            })
+        })
+        .collect()
+}
+
+/// Each volume nobody named that no container has.
+async fn adrift(daemon: &Daemon) -> Result<Vec<String>, Failure> {
+    let filters = HashMap::from([("dangling", vec!["true"])]);
+    let options = ListVolumesOptionsBuilder::default()
+        .filters(&filters)
+        .build();
+    let listed = daemon
+        .client()
+        .await?
+        .list_volumes(Some(options))
         .await
+        .map_err(|error| daemon.refused(&error))?;
+    Ok(listed
+        .volumes
+        .unwrap_or_default()
+        .into_iter()
+        .map(|volume| volume.name)
+        .filter(|name| Nameless::is_given(name))
+        .collect())
 }
 
-/// The container that reaches the volume `name`: created from `image`, the volume
-/// mounted read-only, and no network.
-fn reaching(name: &str, image: &str) -> ContainerCreateBody {
-    ContainerCreateBody {
-        image: Some(image.to_owned()),
-        network_disabled: Some(true),
-        host_config: Some(HostConfig {
-            mounts: Some(vec![Mount {
-                typ: Some(MountType::VOLUME),
-                source: Some(name.to_owned()),
-                target: Some(FROM.to_owned()),
-                read_only: Some(true),
-                ..Mount::default()
-            }]),
-            network_mode: Some("none".to_owned()),
-            ..HostConfig::default()
-        }),
-        ..ContainerCreateBody::default()
-    }
-}
-
-/// Pull `image`, waiting for the engine to finish.
-pub(super) async fn pulled(docker: &Docker, image: &str) -> Result<(), bollard::errors::Error> {
-    let options = CreateImageOptionsBuilder::default()
-        .from_image(image)
-        .build();
-    let mut progress = docker.create_image(Some(options), None, None);
-    while let Some(step) = progress.next().await {
-        step?;
-    }
-    Ok(())
-}
-
-/// The archive of what the container `id` sees at the volume's mount, refused where it
-/// is larger than lemonfiber unpacks.
-async fn archived(daemon: &Daemon, docker: &Docker, id: &str) -> Result<Vec<u8>, Failure> {
-    let options = DownloadFromContainerOptionsBuilder::default()
-        .path(FROM)
-        .build();
-    let mut chunks = docker.download_from_container(id, Some(options));
-    let mut archive = Vec::new();
-    while let Some(chunk) = chunks.next().await {
-        archive.extend_from_slice(&chunk.map_err(|error| daemon.refused(&error))?);
-        bounded(archive.len(), ARCHIVED_AT_MOST)?;
-    }
-    Ok(archive)
-}
-
-/// The most an archive of a volume may hold before it is refused: room for the headers
-/// and padding beside everything lemonfiber unpacks.
-const ARCHIVED_AT_MOST: u64 = crate::filesystem::UNPACKED_AT_MOST.saturating_mul(2);
-
-/// Refuse an archive of `held` bytes where it is more than `at_most`.
-fn bounded(held: usize, at_most: u64) -> Result<(), Failure> {
-    if held as u64 > at_most {
-        return Err(Failure::Unreachable {
-            reason: "the volume holds more than lemonfiber copies".to_owned(),
+/// Hand `taking` the archive of the volume `name`. The engine makes a volume it has not got
+/// for a container that names it, so it is asked for it first.
+async fn read(daemon: &Daemon, owner: &Owner, name: &str, taking: Taking) -> Result<(), Unmoved> {
+    if !kept(daemon, name).await? {
+        return Err(Unmoved::Here {
+            reason: format!("the container engine keeps no volume {name}"),
         });
     }
-    Ok(())
+    let reader = Owner {
+        project: owner.project.clone(),
+        service: format!("{}{READING}", owner.service),
+    };
+    let mount = Mount {
+        typ: Some(MountType::VOLUME),
+        source: Some(name.to_owned()),
+        target: Some(format!("/{TREES}/0")),
+        read_only: Some(true),
+        ..Mount::default()
+    };
+    trees::read_through(daemon, &reader, vec![mount], taking).await
 }
 
 #[cfg(test)]

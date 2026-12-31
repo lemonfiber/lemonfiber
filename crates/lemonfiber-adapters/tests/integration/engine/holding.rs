@@ -5,10 +5,9 @@
 
 use super::fake;
 use lemonfiber_adapters::Daemon;
-use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{
-    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Networks as _, Uncopied,
-    VolumeCopy,
+    Endpoint, EngineVolumes as _, Failure, Images as _, Joining, Nameless, Networks as _, Owner,
+    Taking, Unmoved,
 };
 
 /// Two networks the project made, and one Compose did not name.
@@ -390,39 +389,107 @@ async fn whether_a_volume_is_kept_is_answered_and_an_engine_that_fails_says_so()
     engine.stop().await;
 }
 
-/// The proxy's volume copied `into` a directory beneath `within`, its image fetched first
-/// where the engine does not hold it.
-fn copying<'a>(into: &'a std::path::Path, within: &'a std::path::Path) -> VolumeCopy<'a> {
-    VolumeCopy {
-        name: "lemonfiber_caddy_data",
-        image: "caddy:2",
-        into,
-        within,
-        pull: true,
+/// The name the engine gave a volume nobody named.
+fn given() -> String {
+    "0a".repeat(32)
+}
+
+/// What a container with a volume nobody named, one the project named and a directory of this
+/// machine is described as.
+fn with_a_nameless_volume() -> String {
+    format!(
+        concat!(
+            r#"{{"Id":"c1","Mounts":["#,
+            r#"{{"Type":"volume","Name":"{}","Source":"/v/_data","Destination":"/library"}},"#,
+            r#"{{"Type":"volume","Name":"lemonfiber_caddy_data","Destination":"/data"}},"#,
+            r#"{{"Type":"bind","Source":"/srv/config","Destination":"/config"}}]}}"#
+        ),
+        given()
+    )
+}
+
+#[tokio::test]
+async fn the_volumes_nobody_named_are_read_off_the_container_that_has_them() {
+    let engine = fake::engine(
+        "nameless",
+        vec![
+            (
+                "containers/c1/json",
+                fake::Reply::Body(200, with_a_nameless_volume()),
+            ),
+            (
+                "containers/broken/json",
+                fake::Reply::Body(500, r#"{"message":"down"}"#.to_owned()),
+            ),
+        ],
+    );
+    let daemon = Daemon::at(&engine.socket);
+
+    assert_eq!(
+        daemon.nameless("c1").await.ok(),
+        Some(vec![Nameless {
+            volume: given(),
+            at: "/library".into(),
+        }])
+    );
+    assert_eq!(daemon.nameless("gone").await.ok(), Some(Vec::new()));
+    assert!(matches!(
+        daemon.nameless("broken").await,
+        Err(Failure::Unreachable { .. })
+    ));
+    engine.stop().await;
+}
+
+#[tokio::test]
+async fn the_volumes_no_container_has_are_listed_where_nobody_named_them() {
+    let volume = |name: &str| {
+        format!(
+            r#"{{"Name":"{name}","Driver":"local","Mountpoint":"/v","Labels":{{}},"Options":{{}},"Scope":"local"}}"#
+        )
+    };
+    let listed = format!(
+        r#"{{"Volumes":[{},{}],"Warnings":[]}}"#,
+        volume(&given()),
+        volume("lemonfiber_caddy_data")
+    );
+    let mut engine = fake::engine("adrift", vec![("volumes?", fake::Reply::Body(200, listed))]);
+
+    let adrift = Daemon::at(&engine.socket).adrift().await;
+
+    assert_eq!(adrift.ok(), Some(vec![given()]));
+    let asked = engine.asked_for();
+    assert!(
+        asked.iter().any(|path| path.contains("dangling")),
+        "{asked:?}"
+    );
+    engine.stop().await;
+
+    let broken = fake::engine(
+        "adrift-broken",
+        vec![(
+            "volumes?",
+            fake::Reply::Body(500, r#"{"message":"down"}"#.to_owned()),
+        )],
+    );
+    assert!(Daemon::at(&broken.socket).adrift().await.is_err());
+    broken.stop().await;
+}
+
+/// The service whose volume is read.
+fn owner() -> Owner {
+    Owner {
+        project: "lemonfiber".to_owned(),
+        service: "books".to_owned(),
     }
 }
 
-/// The archive the engine hands over for a volume holding one file.
-fn archived() -> String {
-    let mut out = tar::Builder::new(Vec::new());
-    let mut header = tar::Header::new_ustar();
-    header.set_size(5);
-    header.set_mode(0o600);
-    header.set_cksum();
-    let _ = out.append_data(&mut header, "from/kept.db", "state".as_bytes());
-    String::from_utf8(out.into_inner().unwrap_or_default()).unwrap_or_default()
-}
-
 #[tokio::test]
-async fn a_volume_is_copied_out_through_a_container_that_is_removed_after() {
-    let dir = Scratch::new("engine-copied");
-    let within = dir.join("stack");
-    let into = within.join("mounts").join("caddy").join("data");
-    let _ = std::fs::create_dir_all(&within);
+async fn a_volume_is_read_through_a_container_never_started_that_is_removed_after() {
     let mut engine = fake::engine(
-        "copied",
+        "volume-read",
         vec![
-            ("/archive", fake::Reply::Body(200, archived())),
+            ("volumes/kept", fake::Reply::Body(200, VOLUME.to_owned())),
+            ("/archive", fake::Reply::Body(200, "an archive".to_owned())),
             (
                 "containers/create",
                 fake::Reply::Body(201, r#"{"Id":"c1","Warnings":[]}"#.to_owned()),
@@ -430,19 +497,43 @@ async fn a_volume_is_copied_out_through_a_container_that_is_removed_after() {
             ("containers/c1", fake::Reply::Body(204, String::new())),
         ],
     );
+    let read = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let into = std::sync::Arc::clone(&read);
+    let taking: Taking = Box::new(move |archive| {
+        let mut text = String::new();
+        archive.read_to_string(&mut text)?;
+        let _ = into.lock().map(|mut into| *into = text);
+        Ok(())
+    });
 
-    let copied = Daemon::at(&engine.socket)
-        .copied(&copying(&into, &within))
+    let taken = Daemon::at(&engine.socket)
+        .read(&owner(), "kept", taking)
         .await;
 
-    assert!(copied.is_ok(), "{copied:?}");
+    assert!(taken.is_ok(), "{taken:?}");
     assert_eq!(
-        std::fs::read_to_string(into.join("kept.db"))
-            .ok()
-            .as_deref(),
-        Some("state")
+        read.lock().map(|read| read.clone()).ok().as_deref(),
+        Some("an archive")
+    );
+    let bodies: Vec<String> = engine
+        .sent()
+        .into_iter()
+        .map(|body| String::from_utf8_lossy(&body).into_owned())
+        .collect();
+    assert!(
+        bodies.iter().any(|body| body.contains(r#""Source":"kept""#)
+            && body.contains(r#""Target":"/trees/0""#)
+            && body.contains(r#""ReadOnly":true"#)),
+        "{bodies:?}"
     );
     let asked = engine.asked_for();
+    assert!(!asked.iter().any(|path| path.contains("/start")));
+    assert!(
+        asked
+            .iter()
+            .any(|path| path.contains("name=lemonfiber-files-books.volume")),
+        "{asked:?}"
+    );
     assert!(
         asked.iter().any(|path| path.contains("containers/c1?")),
         "removed: {asked:?}"
@@ -451,169 +542,21 @@ async fn a_volume_is_copied_out_through_a_container_that_is_removed_after() {
 }
 
 #[tokio::test]
-async fn an_image_the_engine_has_not_got_is_pulled_before_the_container_is_made_again() {
-    let dir = Scratch::new("engine-pulled");
-    let within = dir.join("stack");
-    let _ = std::fs::create_dir_all(&within);
-    let mut engine = fake::engine(
-        "pulled",
-        vec![
-            (
-                "containers/create",
-                fake::Reply::Body(404, r#"{"message":"No such image"}"#.to_owned()),
-            ),
-            (
-                "images/create",
-                fake::Reply::Body(200, r#"{"status":"pulled"}"#.to_owned()),
-            ),
-        ],
-    );
+async fn a_volume_the_engine_has_not_got_is_refused_and_not_made() {
+    let mut engine = fake::engine("volume-gone", Vec::new());
 
-    let copied = Daemon::at(&engine.socket)
-        .copied(&copying(&within.join("data"), &within))
-        .await;
-
-    assert!(copied.is_err());
-    let asked = engine.asked_for();
-    assert!(
-        asked.iter().any(|path| path.contains("images/create")),
-        "{asked:?}"
-    );
-    assert_eq!(
-        asked
-            .iter()
-            .filter(|path| path.contains("containers/create"))
-            .count(),
-        2,
-        "{asked:?}"
-    );
-    engine.stop().await;
-}
-
-#[tokio::test]
-async fn an_archive_that_cannot_be_written_where_it_goes_is_refused() {
-    let dir = Scratch::new("engine-unwritten");
-    let within = dir.join("stack");
-    let _ = std::fs::create_dir_all(&within);
-    let engine = fake::engine(
-        "unwritten",
-        vec![
-            ("/archive", fake::Reply::Body(200, archived())),
-            (
-                "containers/create",
-                fake::Reply::Body(201, r#"{"Id":"c1","Warnings":[]}"#.to_owned()),
-            ),
-            ("containers/c1", fake::Reply::Body(204, String::new())),
-        ],
-    );
-
-    let copied = Daemon::at(&engine.socket)
-        .copied(&copying(&dir.join("elsewhere"), &within))
-        .await;
-
-    assert!(copied.is_err());
-    engine.stop().await;
-}
-
-#[tokio::test]
-async fn an_image_that_cannot_be_pulled_is_refused_without_a_second_container() {
-    let dir = Scratch::new("engine-unpulled");
-    let within = dir.join("stack");
-    let _ = std::fs::create_dir_all(&within);
-    let mut engine = fake::engine(
-        "unpulled",
-        vec![
-            (
-                "containers/create",
-                fake::Reply::Body(404, r#"{"message":"No such image"}"#.to_owned()),
-            ),
-            (
-                "images/create",
-                fake::Reply::Body(500, r#"{"message":"registry down"}"#.to_owned()),
-            ),
-        ],
-    );
-
-    let copied = Daemon::at(&engine.socket)
-        .copied(&copying(&within.join("data"), &within))
+    let taken = Daemon::at(&engine.socket)
+        .read(&owner(), "gone", Box::new(|_| Ok(())))
         .await;
 
     assert!(
-        matches!(&copied, Err(Uncopied::Unfetched { reason }) if reason.contains("registry down")),
-        "{copied:?}"
-    );
-    let asked = engine.asked_for();
-    assert_eq!(
-        asked
-            .iter()
-            .filter(|path| path.contains("containers/create"))
-            .count(),
-        1,
-        "{asked:?}"
-    );
-    engine.stop().await;
-}
-
-#[tokio::test]
-async fn an_image_that_may_not_be_fetched_is_named_and_asked_of_no_registry() {
-    let dir = Scratch::new("engine-unpulling");
-    let within = dir.join("stack");
-    let _ = std::fs::create_dir_all(&within);
-    let mut engine = fake::engine(
-        "unpulling",
-        vec![(
-            "containers/create",
-            fake::Reply::Body(404, r#"{"message":"No such image"}"#.to_owned()),
-        )],
-    );
-
-    let copied = Daemon::at(&engine.socket)
-        .copied(&VolumeCopy {
-            pull: false,
-            ..copying(&within.join("data"), &within)
-        })
-        .await;
-
-    assert!(
-        matches!(&copied, Err(Uncopied::NoImage { image }) if image == "caddy:2"),
-        "{copied:?}"
+        matches!(&taken, Err(Unmoved::Here { reason }) if reason.contains("gone")),
+        "{taken:?}"
     );
     let asked = engine.asked_for();
     assert!(
-        !asked.iter().any(|path| path.contains("images/create")),
+        !asked.iter().any(|path| path.contains("containers/create")),
         "{asked:?}"
-    );
-    engine.stop().await;
-}
-
-#[tokio::test]
-async fn an_archive_cut_off_half_way_is_refused_and_its_container_removed() {
-    let dir = Scratch::new("engine-cut");
-    let within = dir.join("stack");
-    let into = within.join("mounts").join("caddy").join("data");
-    let _ = std::fs::create_dir_all(&within);
-    let mut engine = fake::engine(
-        "cut",
-        vec![
-            ("/archive", fake::Reply::Short(archived())),
-            (
-                "containers/create",
-                fake::Reply::Body(201, r#"{"Id":"c1","Warnings":[]}"#.to_owned()),
-            ),
-            ("containers/c1", fake::Reply::Body(204, String::new())),
-        ],
-    );
-
-    let copied = Daemon::at(&engine.socket)
-        .copied(&copying(&into, &within))
-        .await;
-
-    assert!(copied.is_err(), "{copied:?}");
-    assert!(!into.join("kept.db").exists());
-    let asked = engine.asked_for();
-    assert!(
-        asked.iter().any(|path| path.contains("containers/c1?")),
-        "removed: {asked:?}"
     );
     engine.stop().await;
 }
