@@ -1,8 +1,20 @@
 {
   "fields": {
+    "left_out": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "missing": {
       "type": [
         "array[string]"
+      ],
+      "required": true
+    },
+    "of_roots": {
+      "type": [
+        "integer/uint64"
       ],
       "required": true
     },

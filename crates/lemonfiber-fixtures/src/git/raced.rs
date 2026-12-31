@@ -49,6 +49,22 @@ impl Raced {
         read(&self.outcome)
     }
 
+    /// How `argv` ended, run with `env`: a fetch from the repository here, and what is done after
+    /// it, or git as it was asked for.
+    fn answered(&self, argv: &[String], env: &[(String, String)]) -> Output {
+        let asked = asked_of(argv);
+        let words: Vec<&str> = asked.iter().map(String::as_str).collect();
+        let ["-C", at, "fetch", ..] = words.as_slice() else {
+            let whole: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
+            return self.git(&whole, env);
+        };
+        let from = self.from.display().to_string();
+        let fetched = self.git(&["-C", at, "fetch", "-q", &from, "HEAD"], &[]);
+        let meddled = (self.meddling)(Path::new(at));
+        crate::noted(&self.outcome, (fetched.status == Some(0), meddled));
+        fetched
+    }
+
     /// Git, started with `args` and `env`, and how it ended.
     fn git(&self, args: &[&str], env: &[(String, String)]) -> Output {
         let mut git = Command::new("git");
@@ -70,17 +86,7 @@ impl Runner for Raced {
     }
 
     async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
-        let asked = asked_of(argv);
-        let words: Vec<&str> = asked.iter().map(String::as_str).collect();
-        let ["-C", at, "fetch", ..] = words.as_slice() else {
-            let whole: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
-            return Ok(self.git(&whole, env));
-        };
-        let from = self.from.display().to_string();
-        let fetched = self.git(&["-C", at, "fetch", "-q", &from, "HEAD"], &[]);
-        let meddled = (self.meddling)(Path::new(at));
-        crate::noted(&self.outcome, (fetched.status == Some(0), meddled));
-        Ok(fetched)
+        Ok(self.answered(argv, env))
     }
 }
 

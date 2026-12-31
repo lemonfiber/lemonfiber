@@ -183,6 +183,18 @@ fn a_file_of_roots_with_another_name_is_told_apart_and_given_back_with_nothing()
     );
 }
 
+/// Where nobody can be told to own anything, nothing is named.
+#[test]
+fn nothing_is_named_where_no_owner_can_be_read() {
+    let dir = Scratch::new("left-ownerless");
+    let home = real(&dir).join("home");
+    made(&home, &[("held", "root")]);
+
+    let looked = left_by_root(&home, &[], |_| None);
+
+    assert!(looked.left.is_empty() && looked.unread.is_empty());
+}
+
 /// A directory that cannot be looked into is said, unless it is root's and named already.
 #[cfg(unix)]
 #[test]

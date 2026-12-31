@@ -85,7 +85,9 @@ async fn root_runs_nothing_the_operator_puts_in_a_checkout_while_it_is_fetched()
     if let Some(paths) = crate::app::targets::layout(&ctx) {
         assert!(std::fs::create_dir_all(paths.data_dir()).is_ok());
         if as_root() {
-            assert!(chown(paths.data_dir(), Some(OPERATOR.0), Some(OPERATOR.1)).is_ok());
+            for theirs in [paths.config_dir(), paths.data_dir()] {
+                assert!(chown(theirs, Some(OPERATOR.0), Some(OPERATOR.1)).is_ok());
+            }
         }
     }
 

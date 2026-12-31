@@ -328,6 +328,31 @@ fn a_file_of_lemonfibers_own_that_is_gone_is_not_brought_back() {
     assert!(!gone.exists());
 }
 
+/// What stands where a file of lemonfiber's own was and is no file is not written over, and the
+/// refusal names it.
+#[test]
+fn what_is_no_file_among_lemonfibers_own_is_not_written_back() {
+    let dir = Scratch::unmade("own-no-file");
+    let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
+    let at = paths.config_dir().join("a-directory");
+    assert!(std::fs::create_dir_all(&at).is_ok());
+    let rewind = undoing(Action::Rewind {
+        path: said(&at),
+        previous: "before".to_owned(),
+        written: 0,
+    });
+
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &[rewind],
+        &Reach::of(&paths),
+        Vec::new(),
+    );
+
+    assert_eq!(carried.err().map(|problem| problem.code), Some(NOT_REWOUND));
+    assert!(at.is_dir());
+}
+
 /// A file the journal names outside lemonfiber's own directories is not opened to be told from
 /// what a reversal would write.
 #[cfg(unix)]

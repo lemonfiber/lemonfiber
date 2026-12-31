@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "records": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"
