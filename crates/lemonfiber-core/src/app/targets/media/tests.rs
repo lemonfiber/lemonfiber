@@ -222,6 +222,43 @@ fn the_gate_routes_to_a_contracted_servers_upstream_where_it_speaks_its_api() {
     );
 }
 
+/// A connected server is forwarded to at every major one can be connected at, whichever the
+/// image lemonfiber ships is of.
+#[test]
+fn the_gate_forwards_to_a_connected_server_at_every_major_it_is_connected_at() {
+    let chosen = Chosen::read(Some("identity.source=media-adapter"));
+    let mut server = a_contracted_media_server(Some(ApiKind::Jellyfin.name()));
+    for placed in &mut server.services {
+        placed.fields.own = Some(lemonfiber_manifest::container::Own {
+            from: "10.11".to_owned(),
+            majors: vec![10, 12],
+            told_at: lemonfiber_manifest::container::ToldAt {
+                path: "/about".to_owned(),
+                id: "/id".to_owned(),
+                version: "/version".to_owned(),
+                name: "/name".to_owned(),
+            },
+        });
+    }
+    let installed: Vec<Installed> = std::iter::once(server).chain(the_gate()).collect();
+    let ours = shipped(&installed, &chosen, |_| ());
+    let theirs = ours.clone().with_operated(
+        MEDIA_UPSTREAM,
+        &crate::wiring::Operated {
+            server: "4815162342".to_owned(),
+            account: Some("lemonfiber-a1b2c3".to_owned()),
+        },
+    );
+    let forwarded = |fillers| {
+        let server = MediaServer::of(fillers);
+        let pairing = server.as_ref().and_then(MediaServer::gated);
+        pairing.map(|pairing| pairing.majors.clone())
+    };
+
+    assert_eq!(forwarded(&ours), Some(vec![1]));
+    assert_eq!(forwarded(&theirs), Some(vec![10, 12]));
+}
+
 /// A contracted media server is spoken to over its contracts alone, and another service
 /// signs the household in through the upstream its adapter fronts, in the API that
 /// upstream names; the request gate, which asks the identity source in no API of that
