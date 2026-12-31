@@ -225,8 +225,7 @@ fn taking(
 /// `ctx` with the television curator's adapter running and keyed beside those it has already,
 /// so that it can be asked whether the curator takes the key it is given.
 fn asked_of(mut ctx: Ctx) -> Ctx {
-    let beside = crate::test_support::adapted::running(&[TELEVISION, REQUESTS]);
-    ctx.seams.engine = Arc::new(media::running().alongside(beside));
+    ctx.seams.engine = Arc::new(TELEVISION.running().over(Arc::clone(&ctx.seams.engine)));
     ctx.seams.confined =
         media::holding_keys(Arc::clone(&ctx.seams.confined), &[TELEVISION.adapter]);
     ctx
