@@ -41,6 +41,7 @@ pub(super) fn cross_seed(report: &CrossSeedReport) -> Lines {
         crossing(report.state)
     ));
     proved_by(&mut lines, PROOF, &report.proof);
+    unread(&mut lines, &report.unread);
     match &report.client {
         ClientStanding::Accepted => lines.put("The torrent client takes its credential."),
         ClientStanding::Halted { why } => lines.put(format!("Additions are halted: {why}")),
@@ -109,6 +110,7 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
         announcing(report.state)
     ));
     proved_by(&mut lines, PROOF, &report.proof);
+    unread(&mut lines, &report.unread);
     for one in &report.channels {
         lines.put(channel(one));
     }
@@ -243,6 +245,13 @@ fn leaving(one: &FilterLeaving) -> String {
             "The announce watcher still holds the removed filter {}.",
             one.name
         ),
+    }
+}
+
+/// Each of `unread`, what could not be read of an automation and why.
+fn unread(lines: &mut Lines, unread: &[String]) {
+    for one in unread {
+        lines.put(format!("Not read: {one}"));
     }
 }
 

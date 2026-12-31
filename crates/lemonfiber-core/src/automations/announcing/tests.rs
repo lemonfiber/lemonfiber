@@ -705,3 +705,31 @@ async fn a_filter_made_while_the_watcher_did_not_say_what_it_holds_is_refused_as
     });
     assert_eq!(asked(&ctx, save).await, Err(announce::WATCHER_UNANSWERED));
 }
+
+/// A match held or a line left unparsed that cannot be read is said, never shown as none.
+#[tokio::test]
+async fn what_the_watcher_does_not_answer_is_said_and_not_shown_as_nothing() {
+    for (path, what) in [
+        (CHANNELS, "the channels"),
+        (FILTERS, "the filters"),
+        ("/lemonfiber/release.announce/v1/held", "the matches held"),
+        (
+            "/lemonfiber/release.announce/v1/unparsed",
+            "the lines left unparsed",
+        ),
+        (DESTINATIONS, "the destinations"),
+    ] {
+        let project = Scratch::new("announce-not-read");
+        let ctx = machine(&project, watcher_but(path, Answer::reply(500, "")));
+
+        let report = asked(&ctx, AnnounceAction::Show)
+            .await
+            .unwrap_or_else(|code| unreachable!("refused with {code}"));
+
+        assert!(
+            matches!(report.unread.as_slice(), [one] if one.starts_with(what)),
+            "{what}: {:?}",
+            report.unread
+        );
+    }
+}

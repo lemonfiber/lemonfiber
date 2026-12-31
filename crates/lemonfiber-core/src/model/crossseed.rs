@@ -26,6 +26,10 @@ pub struct CrossSeedReport {
     pub client: ClientStanding,
     /// Each indexer's credential.
     pub indexers: Vec<IndexerCredential>,
+    /// What could not be read of it, each with why, in words: absent from the rest, and not
+    /// read as nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unread: Vec<String>,
     /// What asking a pass came to; absent where none was asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searched: Option<Searched>,

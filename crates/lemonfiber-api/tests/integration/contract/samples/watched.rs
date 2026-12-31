@@ -503,6 +503,7 @@ fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
             name: "IPTorrents".to_owned(),
             credential: CredentialTaken::Accepted,
         }],
+        unread: Vec::new(),
         searched: Some(Searched::Started),
         testing: true,
         rehearsed: false,
@@ -629,6 +630,7 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
             name: "qbittorrent".to_owned(),
             credential: CredentialTaken::Accepted,
         }],
+        unread: Vec::new(),
         reloaded: Some(Reloaded::Loaded { filters: 1 }),
         replayed: Some(Replayed::Caught {
             filter: "films".to_owned(),
