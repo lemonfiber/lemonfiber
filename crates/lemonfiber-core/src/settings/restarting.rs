@@ -315,15 +315,17 @@ async fn brought(
         }
     }
     let restart = crate::patience::RESTART.longest();
-    let bounded = ctx.bounded(if claiming {
+    let whole = if claiming {
         restart.max(ctx.patience)
     } else {
         restart
-    });
+    };
+    let bounded = if again {
+        crate::app::project::behind::bounded(ctx, services, whole).await
+    } else {
+        ctx.bounded(whole)
+    };
     let ctx: &Ctx = &bounded;
-    if again {
-        crate::app::project::behind::rejoined(ctx, services).await;
-    }
     let (first, halted) = claimed(ctx, &before, services, claiming).await;
     let manifest = match ctx.stack.manifest() {
         Ok(manifest) => manifest,

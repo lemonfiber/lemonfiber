@@ -143,7 +143,7 @@ fn reading_takes_nothing_away_and_says_nothing() {
 
 #[test]
 fn a_bounded_length_is_said_in_the_one_place_a_length_becomes_words() {
-    let said = sentence(Disturbance::Bounded(WAITED));
+    let said = sentence(Situation::Stopping, Disturbance::Bounded(WAITED));
 
     assert!(
         said.contains(&crate::doctor::disturbing_for(WAITED)),
@@ -151,9 +151,33 @@ fn a_bounded_length_is_said_in_the_one_place_a_length_becomes_words() {
     );
 }
 
+/// A start says what its length covers: fetching comes before it, and it counts from when the
+/// containers are started. One that also stops services says that too.
+#[test]
+fn a_start_says_what_its_length_covers() {
+    for (situation, away) in [
+        (Situation::Starting, false),
+        (Situation::Restarting, true),
+        (Situation::Switching, true),
+    ] {
+        let said = sentence(situation, situation.takes(WAITED));
+        assert_eq!(said.contains("takes services away"), away, "{said}");
+        assert!(
+            said.ends_with(
+                "images this machine does not have yet are fetched first, and once their \
+                 containers are started, services get up to 41 seconds to come up"
+            ),
+            "{said}"
+        );
+    }
+}
+
 #[test]
 fn an_unbounded_operation_says_what_it_is_waiting_for() {
-    let said = sentence(Disturbance::Until(Awaiting::Downloads));
+    let said = sentence(
+        Situation::StoppingAfterDownloads,
+        Disturbance::Until(Awaiting::Downloads),
+    );
 
     assert!(
         said.contains("coming down"),
@@ -175,7 +199,7 @@ fn fetching_a_forms_images_is_open_ended_on_the_images_coming_down_the_line() {
         of(&command, WAITED),
         Some(Disturbance::Until(Awaiting::Images))
     );
-    let said = sentence(Disturbance::Until(Awaiting::Images));
+    let said = sentence(Situation::Fetching, Disturbance::Until(Awaiting::Images));
     assert!(said.contains("images have come down the line"), "{said}");
     assert!(!said.contains("seconds"), "{said}");
     assert_eq!(

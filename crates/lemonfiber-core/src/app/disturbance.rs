@@ -104,6 +104,11 @@ impl Situation {
         }
     }
 
+    /// Whether services are started in this situation, whatever is stopped before.
+    const fn starts(self) -> bool {
+        matches!(self, Self::Starting | Self::Restarting | Self::Switching)
+    }
+
     /// How long this situation lasts.
     ///
     /// The patience is handed in because it is a knob: an operator on a slow disk
@@ -117,6 +122,8 @@ impl Situation {
             // start that has to fetch an image spends that time before this one
             // begins, and it is narrated as it happens rather than promised in
             // advance.
+            // It counts from when the last container is started, so what starts only once
+            // another is up has as long as any.
             Self::Starting | Self::Restarting | Self::Switching => Disturbance::Bounded(patience),
             Self::Stopping => Disturbance::Bounded(GRACE),
             // A teardown told to let the downloads finish is the one operation
@@ -171,20 +178,35 @@ const fn situation(command: &Command) -> Option<Situation> {
 /// real run would cost, and a rehearsal silent about it would leave the one
 /// question the flag exists to answer unanswered.
 pub async fn said(command: &Command, ctx: &Ctx) {
-    let Some(disturbance) = of(command, ctx.patience) else {
+    let Some(situation) = situation(command) else {
         return;
     };
 
-    ctx.narrator.say(&sentence(disturbance)).await;
+    let said = sentence(situation, situation.takes(ctx.patience));
+    ctx.narrator.say(&said).await;
 }
 
 /// The one place a disturbance is put into words.
 ///
-/// The bounded arm reaches for the same phrasing a disturbing check uses, so the
+/// The bounded arm of a stop reaches for the same phrasing a disturbing check uses, so the
 /// two kinds of length an operator meets read the same way and neither can drift
-/// into a number typed into a sentence.
-fn sentence(disturbance: Disturbance) -> String {
+/// into a number typed into a sentence. A start's says what its length covers: the wait for
+/// services whose containers are started, and neither fetching images nor starting one service
+/// behind another.
+fn sentence(situation: Situation, disturbance: Disturbance) -> String {
     match disturbance {
+        Disturbance::Bounded(bound) if situation.starts() => {
+            let away = if matches!(situation, Situation::Starting) {
+                ""
+            } else {
+                "this takes services away; "
+            };
+            format!(
+                "{away}images this machine does not have yet are fetched first, and once their \
+                 containers are started, services get up to {} seconds to come up",
+                bound.as_secs()
+            )
+        }
         Disturbance::Bounded(bound) => format!(
             "this takes services away {}",
             crate::doctor::disturbing_for(bound)

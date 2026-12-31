@@ -295,16 +295,15 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
 /// each service whose container is another than `before` held, until it answers. Each
 /// service held back or owed a proof is first-started before that, each part claimed as
 /// soon as it is ready, and none it stopped again is waited on. All of it together takes no
-/// longer than the patience a start has.
+/// longer than the patience a start has, from when the last of it was started.
 pub(crate) async fn settled_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     report: &mut LifecycleReport,
     (action, addressed, before): (&Action, &[String], &Containers),
 ) -> Result<(), Box<Problem>> {
-    let bounded = ctx.bounded(ctx.patience);
+    let bounded = crate::app::project::behind::bounded(ctx, addressed, ctx.patience).await;
     let ctx: &Ctx = &bounded;
-    crate::app::project::behind::rejoined(ctx, addressed).await;
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let (first, halted) = super::first::halting(ctx, before, addressed).await;
     let waited = (addressed, report.waiting.as_slice(), &halted);

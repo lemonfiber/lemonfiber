@@ -5,7 +5,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 
-use super::{read, rejoined, Behind, Networks};
+use super::{bounded, read, rejoined, Behind, Networks};
 use crate::app::Ctx;
 use crate::fence::asking::Engine;
 use crate::ports::docker::{Health, Lifecycle};
@@ -279,4 +279,35 @@ async fn a_service_left_behind_a_guard_still_coming_up_waits_until_it_is_ready()
             .any(|line| line.contains("so client is started again")),
         "{said:?}"
     );
+}
+
+/// A service that had to wait for the guard it runs behind has the whole bound from when it was
+/// started; where nothing was started again, the bound counts from the start, and a guard that
+/// used it up leaves none.
+#[tokio::test(start_paused = true)]
+async fn a_service_that_waited_for_its_guard_has_as_long_as_any_other() {
+    let whole = std::time::Duration::from_secs(60);
+    let held = |health| {
+        Reporting::holding(&["guard", "client"], Lifecycle::Running, health)
+            .within("client", "id-guard")
+    };
+    for (name, engine, took, left) in [
+        ("waited", held(Health::Starting).settling_after(21), 10, 60),
+        ("in-vain", held(Health::Starting), 60, 0),
+    ] {
+        let runner = obeying();
+        let addresses = [("id-guard", HELD), ("id-client", GONE)];
+        let (mut ctx, _) = machine(name, engine, &addresses, &runner);
+        ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+        let began = tokio::time::Instant::now();
+
+        let ctx = bounded(&ctx, &["guard".to_owned()], whole).await;
+
+        assert_eq!(
+            (began.elapsed().as_secs(), ctx.left().as_secs()),
+            (took, left),
+            "{name}"
+        );
+        assert_eq!(runner.seen().is_empty(), left == 0, "{name}");
+    }
 }
