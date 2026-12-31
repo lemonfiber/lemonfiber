@@ -290,7 +290,8 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
 }
 
 /// Forget, in the baseline, every record of who holds a service of `installed` that names no
-/// install, but that who does is to be asked again, where it is not a rehearsal and the baseline reads.
+/// install, but that who does is to be asked again, where it is not a rehearsal and the baseline
+/// reads.
 ///
 /// # Errors
 ///
