@@ -15,8 +15,9 @@ const THEN: &str = "--";
 /// What is named in place of the addresses where nobody is to be asked.
 const NOBODY: &str = "-";
 
-/// How long a login is given to open its tunnel.
-pub(crate) const OPENS_WITHIN: Duration = Duration::from_secs(60);
+/// How long a login is given to open its tunnel: long enough for `OpenVPN`, which gives a server
+/// that does not answer 60 seconds, to be started again at another one.
+pub(crate) const OPENS_WITHIN: Duration = Duration::from_secs(120);
 
 /// What `OpenVPN` writes where the provider refused the login. `WireGuard` writes nothing:
 /// it answers no key it does not know.

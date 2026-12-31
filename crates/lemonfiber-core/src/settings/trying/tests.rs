@@ -157,6 +157,28 @@ async fn a_login_that_opens_no_tunnel_leaves_the_one_in_force() {
     }
 }
 
+/// A machine without the device a tunnel is made with is told so, and not that its login or its
+/// images are at fault.
+#[tokio::test]
+async fn a_machine_that_cannot_make_a_tunnel_is_told_what_it_lacks() {
+    let refused = Err(Unran::Refused {
+        reason: "error gathering device information while adding custom device \"/dev/net/tun\": \
+                 no such file or directory"
+            .to_owned(),
+    });
+    let (ctx, _) = dialling("no-device", refused);
+
+    let problem = entering(&ctx, SECRET).await.err();
+
+    assert_eq!(problem.as_ref().map(|one| one.code), Some(GIVEN_UNANSWERED));
+    let said = format!("{:?}", problem.map(|one| one.remedies));
+    assert!(
+        said.contains("/dev/net/tun") && said.contains("modprobe tun"),
+        "{said}"
+    );
+    assert_eq!(kept(&ctx), None);
+}
+
 #[tokio::test]
 async fn half_a_login_is_refused_naming_both_and_tries_nothing() {
     let (ctx, program) = dialling("half", Proving::exited(0, "taken\n"));

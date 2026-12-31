@@ -12,7 +12,7 @@ fn the_guards_own_start_follows_what_is_watched_for_and_no_value_is_among_them()
         arguments(&words(&["https://one.example"]), &words(&["/init", "run"])),
         words(&[
             "try",
-            "60",
+            "120",
             "AUTH_FAILED",
             "https://one.example",
             "--",
@@ -26,7 +26,7 @@ fn the_guards_own_start_follows_what_is_watched_for_and_no_value_is_among_them()
 fn nobody_is_asked_where_no_address_is_named() {
     assert_eq!(
         arguments(&[], &words(&["/init"])),
-        words(&["try", "60", "AUTH_FAILED", "-", "--", "/init"])
+        words(&["try", "120", "AUTH_FAILED", "-", "--", "/init"])
     );
 }
 

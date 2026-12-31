@@ -143,7 +143,7 @@ impl Dialling {
             .map_err(|why| Box::new(untried(secret, &why)))?;
         let ran = one_off(ctx.seams.program.as_ref(), ctx.fetching(), &run)
             .await
-            .map_err(|why| Box::new(untried(secret, &why.to_string())))?;
+            .map_err(|why| Box::new(self.unstarted(secret, &why.to_string())))?;
         let came_to = matches!(ran.ended, Ended::Exited(_))
             .then(|| read(&String::from_utf8_lossy(&ran.stdout)))
             .flatten();
@@ -161,6 +161,28 @@ impl Dialling {
                 secret,
                 &format!("{} did not say what became of its tunnel", self.guard),
             ))),
+        }
+    }
+
+    /// The engine did not start the container `secret` was to be tried in, for the reason `why`.
+    fn unstarted(&self, secret: &str, why: &str) -> Problem {
+        let lacking = self
+            .alone
+            .devices
+            .iter()
+            .filter_map(|passed| passed.split(':').next())
+            .find(|device| why.contains(device));
+        let refused = untried(secret, why);
+        match lacking {
+            Some(device) => Problem {
+                remedies: vec![Remedy::new(format!(
+                    "This machine does not give the container engine {device}, which a VPN \
+                     needs. On Linux, load it, then enter it again"
+                ))
+                .with_detail("sudo modprobe tun")],
+                ..refused
+            },
+            None => refused,
         }
     }
 
@@ -287,7 +309,8 @@ fn unopened(secret: &str, why: &str) -> Problem {
         ),
     )
     .or_try(Remedy::new(
-        "Or wait until your provider answers, then enter it again",
+        "Or enter it again: your provider may have several servers, and the one dialled may be \
+         the one that does not answer",
     ))
     .with_detail(why.to_owned())
 }
