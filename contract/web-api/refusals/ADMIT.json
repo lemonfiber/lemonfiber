@@ -69,6 +69,11 @@
     "status": 503,
     "description": "Raised when the service that sets an invited person's password did not answer."
   },
+  "ADMIT-24": {
+    "name": "RESET_UNFINISHED",
+    "status": 403,
+    "description": "Raised when somebody signs in to an account whose reset was not finished."
+  },
   "ADMIT-4": {
     "name": "NOT_ADMITTED",
     "status": 403,
