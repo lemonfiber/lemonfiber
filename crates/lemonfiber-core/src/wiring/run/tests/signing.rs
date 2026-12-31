@@ -200,7 +200,9 @@ async fn the_choice_a_connected_server_stands_in_is_not_put_back() {
         .map(|change| change.at);
     crate::test_support::connected_as(&ctx, "server");
 
-    let back = crate::app::putting_back::undo(&ctx, stamp).await;
+    let back =
+        crate::app::putting_back::undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+            .await;
 
     assert_eq!(
         back.err().map(|problem| problem.code),
@@ -249,7 +251,9 @@ async fn the_choice_of_a_connected_servers_adapter_is_not_put_back() {
         .map(|change| change.at);
     assert!(stamp.is_some());
 
-    let back = crate::app::putting_back::undo(&ctx, stamp).await;
+    let back =
+        crate::app::putting_back::undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+            .await;
 
     assert_eq!(
         back.err().map(|problem| problem.code),

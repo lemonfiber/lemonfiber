@@ -155,7 +155,9 @@ async fn an_install_without_a_secret_standing_for_their_server_is_not_put_back()
     assert!(stamp.is_some());
     crate::test_support::connected_as(&ctx, "komga");
 
-    let undone = crate::app::putting_back::undo(&ctx, stamp).await;
+    let undone =
+        crate::app::putting_back::undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+            .await;
 
     assert_eq!(
         undone.err().map(|problem| problem.code),

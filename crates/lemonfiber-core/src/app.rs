@@ -482,7 +482,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             disruptive,
         } => mended(ctx, &consent, disruptive).await,
         Command::Undo { run, agreed } => putting_back::undone(ctx, run, &agreed).await,
-        Command::Credentials(asked) => inventoried(ctx, asked).await,
+        Command::Credentials(asked) => Box::pin(inventoried(ctx, asked)).await,
         Command::Stored => stored::listing(ctx).await.map(Outcome::Stored),
         Command::Plugins(_) | Command::PluginCatalogue => plugins::routed(ctx, command).await,
         Command::Authoring(asked) => authoring::answered(ctx, asked).await,

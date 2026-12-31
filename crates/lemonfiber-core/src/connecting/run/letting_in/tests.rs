@@ -38,6 +38,9 @@ async fn an_account_that_was_not_made_is_not_named_on_giving_up() {
     assert_eq!(left, Some(Vec::new()));
 }
 
+/// What another run does to the record.
+type Change = fn(&mut Connected);
+
 /// An account is asked for only at the server that is connected, while nobody leaves it and
 /// nobody was let in to it already.
 #[tokio::test(start_paused = true)]
@@ -58,7 +61,7 @@ async fn an_account_is_asked_for_only_while_the_same_connection_stands() {
     assert!(asking(ID).is_ok());
     assert_eq!(asked(), Some(1));
     assert_eq!(refused("another"), Some(codes::ALREADY_CONNECTED));
-    let changes: [(fn(&mut Connected), Code); 3] = [
+    let changes: [(Change, Code); 3] = [
         (|one| one.account = Some(own()), codes::ALREADY_CONNECTED),
         (
             |one| (one.account, one.leaving) = (None, Some(Vec::new())),

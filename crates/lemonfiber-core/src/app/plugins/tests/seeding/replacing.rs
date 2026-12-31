@@ -420,12 +420,12 @@ fn seeded_in(ctx: &Ctx) -> Option<crate::journal::Change> {
 /// minute apart, so the second is a run of nothing but the replacement: the key it
 /// replaced and the one that replaced it.
 async fn replaced(name: &str) -> (Ctx, String, String) {
-    let (mut ctx, _) = installed(name).await;
+    let (mut ctx, _) = Box::pin(installed(name)).await;
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
-    let _ = rotating(&ctx).await;
+    let _ = Box::pin(rotating(&ctx)).await;
     let before = minted(&ctx).unwrap_or_default();
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(120);
-    let _ = rotating(&ctx).await;
+    let _ = Box::pin(rotating(&ctx)).await;
     let after = minted(&ctx).unwrap_or_default();
     (ctx, before, after)
 }

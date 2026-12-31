@@ -115,6 +115,16 @@ pub(super) fn watching(outcome: &Outcome) -> Lines {
     }
 }
 
+/// Live television: the channels, the guide, or one stream of it.
+pub(super) fn live(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Channels(report) => channels(report),
+        Outcome::Guide(report) => guide(report),
+        Outcome::Tuned(report) => tuned(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What a browser's playlist, or a device let in by the code it showed, came to.
 pub(super) fn played(outcome: &Outcome) -> Lines {
     match outcome {
@@ -183,7 +193,7 @@ fn subtitle_languages(report: &SubtitleLanguagesReport) -> Lines {
 }
 
 /// The channels a member may watch, a line each with what is on now.
-pub(super) fn channels(report: &ChannelsReport) -> Lines {
+fn channels(report: &ChannelsReport) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!("{} — live TV", report.member));
     for channel in &report.channels {
@@ -208,7 +218,7 @@ pub(super) fn channels(report: &ChannelsReport) -> Lines {
 
 /// The guide a member may watch: a line for each channel, then one for each programme on
 /// it from now with when it starts and ends, and where the guide ends.
-pub(super) fn guide(report: &GuideReport) -> Lines {
+fn guide(report: &GuideReport) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!("{} — live TV guide", report.member));
     for channel in &report.channels {
@@ -241,7 +251,7 @@ pub(super) fn guide(report: &GuideReport) -> Lines {
 }
 
 /// A live stream opened, kept or closed, and where it is served, each also as a code.
-pub(super) fn tuned(report: &TunedReport) -> Lines {
+fn tuned(report: &TunedReport) -> Lines {
     let mut lines = Lines::default();
     if let Some(why) = &report.unlocated {
         lines.put(format!("! {why}"));

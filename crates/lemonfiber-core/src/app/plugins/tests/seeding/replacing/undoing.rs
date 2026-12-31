@@ -246,10 +246,10 @@ async fn a_service_reading_the_key_from_its_environment_alone_is_started_again_o
 /// A context whose upstream reads its key from its environment alone, that key replaced
 /// once, with the key it replaced, the one that replaced it and the stamp.
 async fn environment_replaced(name: &str) -> (Ctx, String, String, Option<Instant>) {
-    let (mut ctx, before) = environment_alone(name).await;
+    let (mut ctx, before) = Box::pin(environment_alone(name)).await;
     started(&ctx).await;
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
-    let _ = rotating(&ctx).await;
+    let _ = Box::pin(rotating(&ctx)).await;
     let after = minted(&ctx).unwrap_or_default();
     assert_ne!(after, before);
     let run = journalled(&ctx).last().map(|change| change.at);

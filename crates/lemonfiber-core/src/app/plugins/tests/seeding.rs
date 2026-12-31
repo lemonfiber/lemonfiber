@@ -214,7 +214,9 @@ async fn an_install_standing_for_the_operators_own_server_is_not_put_back() {
         .map(|change| change.at);
     crate::test_support::connected_as(&ctx, "komga");
 
-    let undone = crate::app::putting_back::undo(&ctx, stamp).await;
+    let undone =
+        crate::app::putting_back::undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+            .await;
 
     assert_eq!(
         undone.err().map(|problem| problem.code),
