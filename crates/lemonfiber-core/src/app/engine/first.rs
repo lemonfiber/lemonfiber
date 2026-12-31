@@ -449,11 +449,15 @@ pub(crate) async fn asked_alone(ctx: &Ctx, verb: &[&str], ids: &[String]) -> Res
     let mut command = ctx.settings.docker.command();
     command.extend(verb.iter().map(|word| (*word).to_owned()));
     command.extend(ids.iter().cloned());
-    match ctx.seams.runner.run(&command).await {
+    done(ctx, &command, verb.first().copied().unwrap_or_default()).await
+}
+
+/// Nothing where `command` ran and did to what it names as `verb` says, or why not.
+async fn done(ctx: &Ctx, command: &[String], verb: &str) -> Result<(), String> {
+    match ctx.seams.runner.run(command).await {
         Ok(output) if output.succeeded() => Ok(()),
         Ok(refused) => Err(format!(
-            "the container engine would not {} it: {}",
-            verb.first().copied().unwrap_or_default(),
+            "the container engine would not {verb} it: {}",
             refused.stderr.trim()
         )),
         Err(why) => Err(why.to_string()),
@@ -494,7 +498,7 @@ async fn stopped(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String> {
     let invocation = super::invocation(ctx, &[], &action)
         .await
         .map_err(|problem| problem.summary)?;
-    let said = stopping(ctx, &invocation.command)
+    let said = done(ctx, &invocation.command, "stop")
         .await
         .map(|()| invocation.addressed.clone());
     super::halted::after(ctx, &action, &invocation.addressed).await;
