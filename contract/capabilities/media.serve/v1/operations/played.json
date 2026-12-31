@@ -107,10 +107,6 @@
                       "description": "The identifier the server files the account it played under by.",
                       "type": "string"
                     },
-                    "device": {
-                      "description": "What the device it played on calls itself.",
-                      "type": "string"
-                    },
                     "item": {
                       "$ref": "#/$defs/PlayedItem",
                       "description": "What it played."
@@ -133,6 +129,15 @@
                         "null"
                       ]
                     },
+                    "seconds": {
+                      "description": "How many seconds of it were played, where reported.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "started": {
                       "$ref": "#/$defs/Instant",
                       "description": "When it started."
@@ -141,8 +146,7 @@
                   "required": [
                     "account",
                     "item",
-                    "started",
-                    "device"
+                    "started"
                   ],
                   "type": "object"
                 },

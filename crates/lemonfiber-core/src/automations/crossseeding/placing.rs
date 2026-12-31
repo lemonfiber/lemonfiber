@@ -12,18 +12,9 @@ use crate::wiring::Filler;
 /// linked between: the first source root on another filesystem, or a path the survey cannot
 /// place; nothing where every root shares the link directory's filesystem.
 pub(super) async fn apart(ctx: &Ctx, filler: &Filler, paths: &CrossSeedPaths) -> Option<String> {
-    let mounts = match ctx.seams.engine.list(&ctx.settings.project).await {
-        Ok(containers) => containers
-            .into_iter()
-            .find(|container| container.service == filler.id)
-            .map(|container| container.mounts),
-        Err(failure) => return Some(format!("its mounts could not be read: {failure}")),
-    };
-    let Some(mounts) = mounts else {
-        return Some(format!(
-            "{} is not running, so its mounts could not be read",
-            filler.id
-        ));
+    let mounts = match mounts(ctx, filler).await {
+        Ok(mounts) => mounts,
+        Err(why) => return Some(why),
     };
     let link = &paths.link_directory;
     let linked = match placed(ctx, &mounts, link).await {
@@ -43,6 +34,26 @@ pub(super) async fn apart(ctx: &Ctx, filler: &Filler, paths: &CrossSeedPaths) ->
         }
     }
     None
+}
+
+/// What is mounted into `filler`'s container, or why it cannot be read.
+pub(super) async fn mounts(ctx: &Ctx, filler: &Filler) -> Result<Vec<Mounted>, String> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .map_err(|failure| format!("its mounts could not be read: {failure}"))?;
+    containers
+        .into_iter()
+        .find(|container| container.service == filler.id)
+        .map(|container| container.mounts)
+        .ok_or_else(|| {
+            format!(
+                "{} is not running, so its mounts could not be read",
+                filler.id
+            )
+        })
 }
 
 /// The point the filesystem holding `path`, as the container sees it, is mounted at on this

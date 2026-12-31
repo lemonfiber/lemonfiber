@@ -12,6 +12,30 @@
       ],
       "required": true
     },
+    "deleted": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "deletion": {
+      "type": [
+        "anyOf(null,ref:HistoryDeletion)"
+      ],
+      "required": false
+    },
+    "forgetting": {
+      "type": [
+        "anyOf(null,ref:HistoryForgetting)"
+      ],
+      "required": false
+    },
+    "history_unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "hosted": {
       "type": [
         "boolean"

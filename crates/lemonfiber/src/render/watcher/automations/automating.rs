@@ -30,6 +30,9 @@ pub(super) fn cross_seed(report: &CrossSeedReport) -> Lines {
         Some(Searched::Unanswered { why }) => lines.put(format!("No pass started: {why}")),
         None => {}
     }
+    if report.testing {
+        lines.put("Another test is running, so this one did not run: the proof below is the last one kept.");
+    }
     lines.put(format!(
         "Cross-seeding by {} is {}.",
         report.tool,

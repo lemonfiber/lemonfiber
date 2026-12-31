@@ -1,0 +1,156 @@
+{
+  "post": {
+    "operationId": "test_match",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "turn": {
+                "description": "The port's `turn`.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "turn"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What searching for an item the torrent client holds came to.",
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "description": "An indexer answered a torrent of the item's data.",
+                  "properties": {
+                    "directory": {
+                      "description": "The directory the item is in, as the upstream sees it.",
+                      "type": "string"
+                    },
+                    "indexer": {
+                      "description": "The indexer that answered it.",
+                      "type": "string"
+                    },
+                    "item": {
+                      "description": "The item, as the torrent client names it.",
+                      "type": "string"
+                    },
+                    "state": {
+                      "const": "matched",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "item",
+                    "indexer",
+                    "directory"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "No indexer did.",
+                  "properties": {
+                    "item": {
+                      "description": "The item, as the torrent client names it.",
+                      "type": "string"
+                    },
+                    "state": {
+                      "const": "unmatched",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "item"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "The torrent client holds nothing to search for.",
+                  "properties": {
+                    "state": {
+                      "const": "nothing-held",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "No indexer was searched.",
+                  "properties": {
+                    "state": {
+                      "const": "unsearched",
+                      "type": "string"
+                    },
+                    "why": {
+                      "description": "Why, in the tool's words.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "why"
+                  ],
+                  "type": "object"
+                }
+              ],
+              "title": "CrossSeedTested"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 90,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

@@ -36,6 +36,8 @@ impl Grounds {
                 paths.stack(),
                 paths.backups(),
                 paths.copying(),
+                paths.playback(),
+                paths.cleanup(),
                 paths.config_dir().join(LOCKFILE),
                 paths.run_locks(),
             ],

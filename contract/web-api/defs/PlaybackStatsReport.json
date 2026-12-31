@@ -14,6 +14,46 @@
         "$ref": "PlaybackDay.json"
       }
     },
+    "deleted": {
+      "description": "When the viewing history kept per member was last deleted; absent where it never was.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deletion": {
+      "description": "Whether that deletion was finished; absent where it never was deleted.",
+      "anyOf": [
+        {
+          "$ref": "HistoryDeletion.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "forgetting": {
+      "description": "What deleting the viewing history kept per member came to; absent where that was not\nasked.",
+      "anyOf": [
+        {
+          "$ref": "HistoryForgetting.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "history_unread": {
+      "description": "Why members' viewing history counts as off, where whether it is on cannot be read.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "hosted": {
       "description": "Whether this machine runs the recorder.",
       "type": "boolean"
@@ -40,7 +80,7 @@
       "$ref": "Proof.json"
     },
     "rehearsed": {
-      "description": "Whether this was a rehearsal: a backfill asked for asks nothing.",
+      "description": "Whether this was a rehearsal: a backfill asked for asks nothing, and nothing is\ndeleted.",
       "type": "boolean"
     },
     "stale": {

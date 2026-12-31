@@ -16,14 +16,20 @@ pub(super) fn moves_monitors(moves: impl Fn(&str) -> bool) -> bool {
 }
 
 /// Bring what is made from a setting `changing` moves in step with it: the dashboard's panels
-/// with the search, the proxy's routes with the domain, and the outside watcher's monitors
-/// with the domain and the household's host.
+/// with the search, the indexers a cross-seed tool is handed with those left out, the proxy's
+/// routes with the domain, and the outside watcher's monitors with the domain and the
+/// household's host.
 pub(super) async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>) -> Followed {
     let mut followed = Followed::default();
     if changing.contains_key(own::DASHBOARD_SEARCH) {
         followed
             .unsettled
             .extend(crate::seed::run::reshown(ctx).await);
+    }
+    if changing.contains_key(own::CROSS_SEED_EXCLUDED) {
+        followed
+            .unsettled
+            .extend(Box::pin(crate::seed::run::rehanded(ctx)).await);
     }
     if changing.contains_key(own::DOMAIN) {
         followed
@@ -44,19 +50,13 @@ pub(super) async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>)
 ///
 /// # Errors
 ///
-/// Where what was turned off cannot be cleared, or a service first started is refused.
+/// Where a service first started is refused.
 pub(super) async fn started(
     ctx: &Ctx,
     change: &mut SettingChange,
     changing: &BTreeMap<&str, Option<&str>>,
     watched: &mut Option<String>,
 ) -> Result<(), Box<Problem>> {
-    if changing
-        .get(own::MEMBER_HISTORY)
-        .is_some_and(|value| !value.is_none_or(crate::config::reads_as_on))
-    {
-        crate::automations::turned_off(ctx)?;
-    }
     let seeded = if changing.contains_key(crate::plex_link::SETTING) {
         Box::pin(crate::seed::run::seeded(ctx, false)).await.ok()
     } else {

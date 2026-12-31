@@ -11,7 +11,10 @@
 
 use std::sync::Arc;
 
+mod awaiting;
 mod deferring;
+
+pub(crate) use deferring::locked_out;
 
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
@@ -426,8 +429,9 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
+    checks.extend(crate::doctor::keeping::checked(ctx, manifest));
     checks.extend(who_gets_in(ctx, manifest));
-    checks.extend(waiting_on_the_operator(ctx, manifest));
+    checks.extend(awaiting::waiting_on_the_operator(ctx, manifest));
     checks.extend(crate::doctor::standing::on_their_feet(ctx));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlaid(ctx)));
@@ -448,22 +452,6 @@ fn who_gets_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> [Box<dyn 
             ctx.clone(),
         )),
         Box::new(crate::doctor::owed_right::OwedRightCheck::new(ctx.clone())),
-    ]
-}
-
-/// What waits on the operator: each secret a service is held back for, and each credential
-/// of theirs a third-party plugin's service waits to be granted.
-fn waiting_on_the_operator(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-) -> [Box<dyn Check>; 2] {
-    [
-        Box::new(crate::doctor::waiting::WaitingCheck::new(Arc::new(
-            crate::settings::run::HeldBack::of(ctx, manifest),
-        ))),
-        Box::new(crate::doctor::withheld::WithheldCheck::new(Arc::new(
-            crate::app::plugins::granting::OperatorsWaiting::of(ctx, manifest),
-        ))),
     ]
 }
 

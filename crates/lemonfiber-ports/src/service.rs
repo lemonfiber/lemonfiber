@@ -72,8 +72,8 @@ pub use addressing::{Address, Addressing};
 pub use aggregators::{Aggregator, AggregatorAt, Aggregators, KnownAggregator, PullsIndexers};
 pub use announcing::{
     AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
-    AnnounceDestinations, AnnounceFilter, AnnounceLastMatched, AnnounceReplay, AnnounceTarget,
-    AnnounceUncaught, AnnounceUnparsed, Announcing, GrabCap, HeldBecause, HeldMatch,
+    AnnounceDestinations, AnnounceFilter, AnnounceReplay, AnnounceTarget, AnnounceTested,
+    AnnounceUncaught, AnnounceUnparsed, Announcing, GrabCap, HeldBecause, HeldMatch, TEST_FILTER,
 };
 pub use applications::{AppSync, Application, ApplicationKind, RegisteredApplication};
 pub use applying::{may_restart, on_restart, Applied, Handed, Restart};
@@ -93,10 +93,11 @@ pub use collecting::{
     MusicAsk, MusicCurating, MusicUnit, Profile,
 };
 pub use crossseeding::{
-    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedIndexer,
-    CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass, CrossSeedPaths,
-    CrossSeedProved, CrossSeedStarted, CrossSeeding, IndexerAnswered, IndexerCredential, Inoded,
-    MatchDecision, MatchedItem, TorznabFeed,
+    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedFileTested,
+    CrossSeedIndexer, CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass,
+    CrossSeedPaths, CrossSeedStarted, CrossSeedTestFile, CrossSeedTested, CrossSeeding,
+    IndexerAnswered, IndexerCredential, MatchDecision, MatchedItem, TestFileMatch, TorznabFeed,
+    CROSS_SEED_TEST_FILE,
 };
 pub use curator_id::{CuratorId, TextFrom, SUBTITLE_TEXT_IDS, TEXT_IDS};
 pub use declaring::{
@@ -111,7 +112,7 @@ pub use declining::{
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
-pub use failure::{not_yet, updating, Failure, ASK_FOR_REPAIRS, NOT_ASKED_AGAIN};
+pub use failure::{not_yet, told, updating, Failure, ASK_FOR_REPAIRS, NOT_ASKED_AGAIN};
 pub use fetching::{Fetching, Pulling};
 pub use filing::{Filed, Filing};
 pub use fronting::{Allowing, AppKeys, Astray, Dated, Fronted, OutsideAccount, OutsideServer};
@@ -148,7 +149,7 @@ pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
 pub use recorded::{Invited, PasswordChanged, PasswordsChanged};
 pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
 pub use rendering::{Dashboard, Datasource, Panel, Provisioning, Rendering};
-pub use reporting::{Played, PlayedItem, Reporting, Streaming};
+pub use reporting::{LastPlay, Played, PlayedItem, Reporting, Streaming, TitleAsked, TitlePlays};
 pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,
     Requesting, Requests, Telling,

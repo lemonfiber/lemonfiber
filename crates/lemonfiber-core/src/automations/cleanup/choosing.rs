@@ -3,6 +3,7 @@
 //! of it within the idle days, no request for its title is open and nobody who asked for it
 //! has left it unfinished within them.
 
+use super::super::playback::called;
 use crate::instant::Instant;
 use crate::model::{CleanupCandidate, CleanupEvidence, CleanupFile, CleanupRule, CleanupTitle};
 use crate::ports::media::Kind;
@@ -19,13 +20,16 @@ pub(super) struct Played {
     /// When it was last heard.
     pub(super) heard: Instant,
     /// The account it played under.
-    pub(super) account: Option<String>,
+    pub(super) account: String,
     /// Whether it was finished.
     pub(super) finished: bool,
 }
 
-/// One play the media server no longer says the title of, by the name it was played under.
+/// One play the media server did not say the title of when it played, by the name it was
+/// played under.
 pub(super) struct Unplaced {
+    /// The kind of media it was.
+    pub(super) kind: Kind,
     /// The film's name, or the series' name for an episode.
     pub(super) name: String,
     /// When it was last heard.
@@ -70,7 +74,7 @@ pub(super) struct Weighed<'a> {
     pub(super) idle: u64,
     /// Every play placed on its title.
     pub(super) played: &'a [Played],
-    /// Every play whose title the media server no longer says.
+    /// Every play whose title the media server did not say.
     pub(super) unplaced: &'a [Unplaced],
     /// Every request.
     pub(super) asked: &'a [Asked],
@@ -97,10 +101,11 @@ pub(super) fn chosen(weighed: &Weighed<'_>, held: &[Held]) -> Vec<CleanupTitle> 
 
 /// `title` with its candidates, where it holds any.
 fn weighed_title(weighed: &Weighed<'_>, title: &Held) -> Option<CleanupTitle> {
-    let unplaced = weighed
-        .unplaced
-        .iter()
-        .any(|play| weighed.recent(play.heard) && play.name.eq_ignore_ascii_case(&title.title));
+    let unplaced = weighed.unplaced.iter().any(|play| {
+        play.kind == title.kind
+            && weighed.recent(play.heard)
+            && called(&play.name) == called(&title.title)
+    });
     let asked: Vec<&Asked> = weighed
         .asked
         .iter()
@@ -188,7 +193,7 @@ fn unfinished(
 ) -> bool {
     let theirs: Vec<&&Played> = plays
         .iter()
-        .filter(|play| asked.member.is_some() && play.account == asked.member)
+        .filter(|play| asked.member.as_ref() == Some(&play.account))
         .collect();
     let finished = asked.member.is_some()
         && items.iter().all(|item| {

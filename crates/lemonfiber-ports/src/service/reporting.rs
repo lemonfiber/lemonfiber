@@ -5,6 +5,7 @@ use async_trait::async_trait;
 
 use super::{EpisodeNumbers, Failure, Medium};
 use crate::instant::Instant;
+use crate::media::Kind;
 
 /// What one play was of, as the server holds it.
 #[derive(
@@ -47,10 +48,6 @@ pub struct Streaming {
     pub runtime: Option<u64>,
     /// Whether it is paused rather than playing.
     pub paused: bool,
-    /// What the device it plays on calls itself.
-    pub device: String,
-    /// The app it plays in.
-    pub client: String,
 }
 
 /// One play the server's playback reporting holds.
@@ -71,8 +68,60 @@ pub struct Played {
     /// How long the item runs, in whole seconds, where the server knows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<u64>,
-    /// What the device it played on calls itself.
-    pub device: String,
+    /// How many seconds of it were played, where reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u64>,
+}
+
+/// A film or a series asked after.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct TitleAsked {
+    /// The kind of media it is.
+    pub kind: Kind,
+    /// Its catalogue reference.
+    pub reference: i64,
+    /// What it is called.
+    pub title: String,
+}
+
+/// When each account last played a title, as the media server keeps it.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct TitlePlays {
+    /// Each account it speaks for, one switched off included, by the identifier the server
+    /// files it by.
+    pub accounts: Vec<String>,
+    /// Whether that is every account it holds.
+    pub whole: bool,
+    /// Each episode it holds of the series by that reference; none for a film.
+    pub episodes: Vec<EpisodeNumbers>,
+    /// When each account last started each item; an account it speaks for that is not here for
+    /// an item it holds has no play of it.
+    pub plays: Vec<LastPlay>,
+}
+
+/// When one account last started one item of a title, finished or not.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct LastPlay {
+    /// The identifier the server files the account by.
+    pub account: String,
+    /// The episode; none for a film.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode: Option<EpisodeNumbers>,
+    /// When it was last started.
+    pub at: Instant,
+    /// Whether it was of an item the server holds no catalogue reference for, that goes by the
+    /// title's name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_name: bool,
 }
 
 /// What a media server reports of what is played on it.
@@ -92,4 +141,14 @@ pub trait Reporting: Send + Sync {
     ///
     /// Returns [`Failure`] when the server is unreachable or refuses.
     async fn played(&self, since: Instant, most: u32) -> Result<Option<Vec<Played>>, Failure>;
+
+    /// When each account last played each of `titles`, in their order: a film, or every episode
+    /// of a series, in whichever copy the server holds of it; nothing for a title it holds
+    /// none of by its reference. Plays of an item without a reference that goes by the title's
+    /// name are answered as plays of it too, each saying so.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses.
+    async fn last_played(&self, titles: &[TitleAsked]) -> Result<Vec<Option<TitlePlays>>, Failure>;
 }

@@ -79,14 +79,6 @@ pub(crate) fn renamed(ctx: &Ctx) -> Result<(), Failure> {
     regranted(ctx, env, &pairs)
 }
 
-/// Every name two credentials of the stack here would both take.
-pub(crate) fn clashing(ctx: &Ctx) -> Vec<String> {
-    ctx.stack
-        .checked_manifest(ctx.today())
-        .map(|manifest| crate::app::targets::fillers_here(ctx, &manifest).clashing())
-        .unwrap_or_default()
-}
-
 /// Every credential of a service here whose name an earlier release spelled from the
 /// service's id, as that name and the one it is kept under now, a rotation's pending
 /// replacement's beside each.

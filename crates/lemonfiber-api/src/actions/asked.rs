@@ -40,7 +40,7 @@ use serde::Deserialize;
 
 /// What an `only` names: one group of checks or one check on a diagnosis, and a list of
 /// categories on `space`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(untagged)]
 pub enum Only {
     /// One name.
@@ -53,7 +53,7 @@ pub enum Only {
 ///
 /// Its schema is what the contract publishes as each argument's type, so the type a
 /// client generates is the one this deserialises.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Hash, Deserialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 #[schemars(rename = "ActionArguments")]
 pub struct Arguments {
@@ -408,7 +408,7 @@ impl Arguments {
 
 /// A pass handed back, a code another device shows or a password given again, never
 /// written where it is debugged.
-#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(transparent)]
 pub struct Handed(pub String);
 

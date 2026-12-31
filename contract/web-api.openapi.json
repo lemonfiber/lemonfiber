@@ -3748,7 +3748,7 @@
             "description": "When it was applied."
           },
           "files": {
-            "description": "Each file it asked a curator to remove, and what that came to.",
+            "description": "Each file it asked a curator to remove, and what that came to; none where the viewing\nhistory was deleted while it ran, the change journal naming each.",
             "items": {
               "$ref": "#/components/schemas/CleanedFile"
             },
@@ -3845,6 +3845,33 @@
         ],
         "type": "object"
       },
+      "CleanupHeldBack": {
+        "additionalProperties": false,
+        "description": "The titles a plan leaves out for one reason: a play of them may have been missed, and the\nmedia server does not settle it.",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "The day from which a plan can hold them again."
+          },
+          "titles": {
+            "description": "What each is called, as its curator holds it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "Why, in the operator's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "titles",
+          "from"
+        ],
+        "type": "object"
+      },
       "CleanupPlan": {
         "additionalProperties": false,
         "description": "A cleanup plan: every candidate, by the title it is of, with the space each reclaims,\nthe rule that chose it and its evidence.",
@@ -3853,9 +3880,23 @@
             "$ref": "#/components/schemas/Instant",
             "description": "When it was drawn."
           },
+          "held_back": {
+            "description": "Each title held back because a play of it may have been missed, by why.",
+            "items": {
+              "$ref": "#/components/schemas/CleanupHeldBack"
+            },
+            "type": "array"
+          },
           "id": {
             "description": "The SHA-256 of its candidates with each one's files, sizes and evidence, in\nlower-case hexadecimal: what `cleanup-apply` takes.",
             "type": "string"
+          },
+          "limit": {
+            "description": "What the media server cannot tell of its titles, in the operator's words, where it was\nasked because a play may have been missed.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reclaims": {
             "description": "How many bytes applying it reclaims.",
@@ -5402,6 +5443,10 @@
           "state": {
             "$ref": "#/components/schemas/CrossSeedState",
             "description": "Where it stands."
+          },
+          "testing": {
+            "description": "Whether the proof asked for did not run, because another one was running: the proof\nanswered is the last one kept.",
+            "type": "boolean"
           },
           "tool": {
             "description": "The tool, by the service id it runs under.",
@@ -7530,6 +7575,21 @@
         ],
         "type": "object"
       },
+      "Forgetting": {
+        "description": "Whether the viewing history kept per member was deleted.",
+        "oneOf": [
+          {
+            "const": "unconfirmed",
+            "description": "Nothing was deleted: it was not agreed to, or this was a rehearsal.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "It was deleted, for good; each day's totals stay.",
+            "type": "string"
+          }
+        ]
+      },
       "FormReport": {
         "description": "One form the stack declares, as a listing shows it.\n\nThe manifest's own words rather than lemonfiber's: forms come from the stack, so a\nstack of somebody's own names and describes them however it likes, and a listing that\nparaphrased would be describing a different stack from the one being run.",
         "properties": {
@@ -8827,6 +8887,59 @@
           "available",
           "findings",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "HistoryDeletion": {
+        "description": "Whether the last deletion of the viewing history kept per member was finished.",
+        "oneOf": [
+          {
+            "const": "finished",
+            "description": "All of it went.",
+            "type": "string"
+          },
+          {
+            "const": "cut-off",
+            "description": "It was cut off: the recorder finishes it at its next wake.",
+            "type": "string"
+          }
+        ]
+      },
+      "HistoryForgetting": {
+        "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
+        "properties": {
+          "cleaned": {
+            "description": "Of how many titles library cleanup deleted the change journal said when they were last\nplayed, which went or would go too. Their title, path and the rule that chose them stay.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cleanup_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when library cleanup can draw a plan again once they are gone; absent where it can\nat once."
+          },
+          "plays": {
+            "description": "How many plays kept per member went, or would go.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/Forgetting",
+            "description": "Whether it was deleted."
+          }
+        },
+        "required": [
+          "state",
+          "plays",
+          "cleaned"
         ],
         "type": "object"
       },
@@ -15377,6 +15490,46 @@
             },
             "type": "array"
           },
+          "deleted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the viewing history kept per member was last deleted; absent where it never was."
+          },
+          "deletion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryDeletion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether that deletion was finished; absent where it never was deleted."
+          },
+          "forgetting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryForgetting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What deleting the viewing history kept per member came to; absent where that was not\nasked."
+          },
+          "history_unread": {
+            "description": "Why members' viewing history counts as off, where whether it is on cannot be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "hosted": {
             "description": "Whether this machine runs the recorder.",
             "type": "boolean"
@@ -15403,7 +15556,7 @@
             "description": "Whether the record is proved against the media server."
           },
           "rehearsed": {
-            "description": "Whether this was a rehearsal: a backfill asked for asks nothing.",
+            "description": "Whether this was a rehearsal: a backfill asked for asks nothing, and nothing is\ndeleted.",
             "type": "boolean"
           },
           "stale": {
@@ -40285,6 +40438,58 @@
             "application/json": {
               "schema": {
                 "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/playback-stats-forget": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "confirm": {
+                    "default": false,
+                    "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  }
+                },
                 "type": "object"
               }
             }

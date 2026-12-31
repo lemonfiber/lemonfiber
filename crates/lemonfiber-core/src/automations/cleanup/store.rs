@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::super::Proved;
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::instant::Instant;
 use crate::model::{CleanupApplied, CleanupPlan};
 
 /// What cleanup keeps of its plans.
@@ -99,12 +100,41 @@ pub(super) fn keep(ctx: &Ctx, kept: &Kept) -> Result<(), Box<Problem>> {
     crate::app::record::keep(file(ctx, KEPT).as_deref(), kept)
 }
 
+/// Let go of every plan drawn and of what the last apply came to, each of which names what
+/// was played, or where a deletion made at `until` is finished only where either is from
+/// before it; an apply under way stays one. What cleanup keeps is dropped where it cannot be
+/// read, since every plan in it can be drawn again.
+///
+/// # Errors
+///
+/// Where what cleanup keeps can neither be read nor dropped, or cannot be written.
+pub(crate) fn forget(ctx: &Ctx, until: Option<Instant>) -> Result<(), Box<Problem>> {
+    let held = match kept(ctx) {
+        Ok(held) => held,
+        Err(unread) => {
+            let dropped = std::fs::remove_file(file(ctx, KEPT).unwrap_or_default());
+            return dropped.map_err(|_| unread);
+        }
+    };
+    let before = |at: Instant| until.is_none_or(|until| at <= until);
+    let names = held.plan.as_ref().is_some_and(|plan| before(plan.drawn))
+        || held.applied.as_ref().is_some_and(|one| before(one.at));
+    if until.is_some() && !names {
+        return Ok(());
+    }
+    let nothing = Kept {
+        applying: held.applying,
+        ..Kept::default()
+    };
+    keep(ctx, &nothing)
+}
+
 /// Keep that the operator is told the plan `id` is ready, answering whether they were not
 /// told of it before and that is now kept.
 pub(super) fn first_told(ctx: &Ctx, id: &str) -> bool {
-    kept(ctx)
-        .ok()
-        .filter(|kept| kept.alerted.as_deref() != Some(id))
+    let held = super::super::playback::holding(ctx);
+    let kept = held.as_ref().ok().and_then(|_| kept(ctx).ok());
+    kept.filter(|kept| kept.alerted.as_deref() != Some(id))
         .is_some_and(|mut kept| {
             kept.alerted = Some(id.to_owned());
             keep(ctx, &kept).is_ok()

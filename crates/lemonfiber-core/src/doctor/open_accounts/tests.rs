@@ -7,7 +7,9 @@ use super::{OpenAccountsCheck, CHECK};
 use crate::accesses::{Accesses, Answered, Chosen, Tried, Way};
 use crate::app::Ctx;
 use crate::config::paths::{ACCESSES, INVITATIONS};
-use crate::doctor::{Check as _, Finding, Verdict};
+use crate::doctor::{Category, Check as _, Finding, Verdict};
+use crate::error::codes::open::TO_ANYBODY;
+use crate::error::{Problem, Remedy};
 use crate::invitation::{Offer, Offers};
 use crate::ports::service::Member;
 use crate::test_support::{a_context, media};
@@ -245,5 +247,63 @@ fn a_record_that_cannot_be_read_always_says_what_to_do() {
     assert_eq!(
         super::what_to_do(&problem).action,
         "Look at the file it names"
+    );
+}
+
+/// A run that tried accounts says so on what it found about them, whatever that is, and one that
+/// tried nobody says nothing.
+#[test]
+fn a_run_that_tried_accounts_says_so_on_what_it_found() {
+    let finding =
+        |check: &str, verdict| Finding::in_category(Category::Services, check, "accounts", verdict);
+    let remedy = || Remedy::new("look again");
+    let names = ["ana".to_owned(), "bo".to_owned()];
+    let sentence = "This run tried once without a password, which counts at the media server as a \
+                    sign-in: ana, bo";
+    for verdict in [
+        Verdict::Pass { note: None },
+        Verdict::Pass {
+            note: Some("nobody gets in".to_owned()),
+        },
+        Verdict::Warn(Problem::new(
+            TO_ANYBODY,
+            "open",
+            "Anybody gets in.",
+            remedy(),
+        )),
+        Verdict::Unverified {
+            reason: "not told".to_owned(),
+            remedy: remedy(),
+        },
+        Verdict::Skipped {
+            reason: "held elsewhere".to_owned(),
+        },
+    ] {
+        let mut findings = vec![
+            finding("services.fence", Verdict::Pass { note: None }),
+            finding("services.open-accounts.9", verdict),
+        ];
+        let before = findings.clone();
+
+        super::tried(&mut findings, &[]);
+        assert_eq!(findings, before);
+        super::tried(&mut findings, &names);
+
+        assert_eq!(findings.first(), before.first());
+        let said = findings.get(1).map(|one| format!("{:?}", one.verdict));
+        assert!(
+            said.as_deref().is_some_and(|said| said.contains(sentence)),
+            "{said:?}"
+        );
+        assert!(!said.unwrap_or_default().contains(".. This run"));
+    }
+
+    let mut none = Vec::new();
+    super::tried(&mut none, &names);
+    assert_eq!(
+        none.first().map(|one| &one.verdict),
+        Some(&Verdict::Pass {
+            note: Some(sentence.to_owned())
+        })
     );
 }

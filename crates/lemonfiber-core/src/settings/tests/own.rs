@@ -542,6 +542,31 @@ fn the_subtitle_providers_are_names_each_given_once_and_an_empty_or_repeated_one
 }
 
 #[test]
+fn the_indexers_kept_out_of_cross_seeding_are_names_each_given_once_in_any_case() {
+    use crate::settings::own::{cross_seed_excluded, CROSS_SEED_EXCLUDED};
+
+    assert!(is_core(CROSS_SEED_EXCLUDED));
+    assert_eq!(
+        cross_seed_excluded("A Source, another"),
+        Ok(vec!["A Source".to_owned(), "another".to_owned()])
+    );
+    assert_eq!(refusal(CROSS_SEED_EXCLUDED, "A Source"), None);
+    assert_eq!(
+        cross_seed_excluded(r#""Films, and more", "another""#),
+        Ok(vec!["Films, and more".to_owned(), "another".to_owned()])
+    );
+    for wrong in [
+        "",
+        "A Source,,",
+        "A Source,a source",
+        r#"A Source,"a source""#,
+    ] {
+        assert!(refusal(CROSS_SEED_EXCLUDED, wrong)
+            .is_some_and(|why| why.starts_with(CROSS_SEED_EXCLUDED)));
+    }
+}
+
+#[test]
 fn the_subtitle_settings_are_those_recorded_or_none_where_none_or_no_list_is() {
     use crate::settings::own::{SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS};
 

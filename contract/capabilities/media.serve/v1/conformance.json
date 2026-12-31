@@ -48,6 +48,7 @@
     {"asked":{"address":"https://core.conformance.invalid/api/notify/events","every":60,"key":"00000000000000000000000000000000","pin":"0000000000000000000000000000000000000000000000000000000000000000"},"case":"events-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"events","since":3},
     {"asked":{},"case":"sessions-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sessions","since":11},
     {"asked":{"most":10,"since":0},"case":"played-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"played","since":11},
+    {"asked":{"titles":[{"kind":"movies","reference":0,"title":"conformance"}]},"case":"last_played-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"last_played","since":12},
     {"asked":{"member":"{identity.source@1/household-answers#/0/id}"},"case":"channels-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"channels","since":4},
     {"asked":{"hours":12,"member":"{identity.source@1/household-answers#/0/id}"},"case":"guide-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"guide","since":5},
     {"asked":{"channel":"00000000000000000000000000000000","member":"{identity.source@1/household-answers#/0/id}"},"case":"tune-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"tune","since":4},

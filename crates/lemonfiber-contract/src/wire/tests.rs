@@ -79,6 +79,19 @@ fn what_only_a_contract_can_refuse_is_read_as_refused() {
     );
 }
 
+/// A tool quotes the address it failed on, and the key in it is no part of what the core reads.
+#[test]
+fn a_refusal_is_read_without_the_key_its_words_carry() {
+    let said = "http://prowlarr:9696/1/api?t=search&apikey=s3cr3tk3y timed out";
+    for kind in [Kind::Refused, Kind::Unsupported, Kind::Disallowed] {
+        let read = Refusal::new(kind, said).failure("adapter").to_string();
+        assert!(
+            read.contains("timed out") && !read.contains("s3cr3tk3y"),
+            "{read}"
+        );
+    }
+}
+
 /// An operation of a major the adapter speaks that it does not know is read as not offered
 /// until it is updated, and one its upstream cannot perform as not offered.
 #[test]

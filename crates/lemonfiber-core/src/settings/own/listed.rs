@@ -3,17 +3,17 @@
 
 use super::{
     Unset, ANNOUNCE_SILENCE, BACKUP_LIMIT, BROWSER_PUSH, CLEANUP, CLEANUP_IDLE, CLEANUP_ON,
-    CODES_BY_ADDRESS, CODE_COUNTS, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_BROWSER_PUSH,
-    DEFAULT_BY_ADDRESS, DEFAULT_DOMAIN, DEFAULT_GUIDE_HOURS, DEFAULT_MEMBER_HISTORY,
-    DEFAULT_QUALITY_PRUNE, DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN,
-    GUIDE_HOURS, LOCALE, MEMBER_HISTORY, METRICS_KEEP, PLAYBACK_KEEP, PUBLISHED_FROM,
-    QUALITY_PRUNE, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS, SUBTITLE_SETTLE, UNLIMITED,
-    USENET_CONNECTIONS,
+    CODES_BY_ADDRESS, CODE_COUNTS, COPY_STALLED, CROSS_SEED_EXCLUDED, DASHBOARD_SEARCH,
+    DEFAULT_BROWSER_PUSH, DEFAULT_BY_ADDRESS, DEFAULT_DOMAIN, DEFAULT_GUIDE_HOURS,
+    DEFAULT_MEMBER_HISTORY, DEFAULT_QUALITY_PRUNE, DEFAULT_SEARCH, DEVICE_KEY_APPS,
+    DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS, LOCALE, MEMBER_HISTORY, METRICS_KEEP,
+    PLAYBACK_KEEP, PUBLISHED_FROM, QUALITY_PRUNE, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS,
+    SUBTITLE_SETTLE, UNLIMITED, USENET_CONNECTIONS,
 };
 
 /// The core's own settings, each with what it holds where nothing is recorded and what
 /// it is for, as a phrase [`described`] makes a sentence of.
-pub(crate) const CORE: [(&str, Unset, &str); 25] = [
+pub(crate) const CORE: [(&str, Unset, &str); 26] = [
     (
         DEVICE_KEY_APPS,
         Unset::Nothing,
@@ -81,6 +81,12 @@ pub(crate) const CORE: [(&str, Unset, &str); 25] = [
         Unset::Nothing,
         "the subtitle providers needing an account that you choose to use, by name, separated \
          by commas",
+    ),
+    (
+        CROSS_SEED_EXCLUDED,
+        Unset::Nothing,
+        "the indexers kept out of cross-seeding, by the name your indexer manager gives each, \
+         separated by commas",
     ),
     (
         SUBTITLE_SETTLE.0,

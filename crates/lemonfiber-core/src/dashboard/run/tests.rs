@@ -181,6 +181,7 @@ fn vpn_panel_with(egress_matches: bool) -> Panel<Vpn> {
     })
 }
 
+mod at_work;
 mod pacing;
 mod panels;
 mod refreshing;

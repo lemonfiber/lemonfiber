@@ -103,6 +103,13 @@ impl Failure {
     }
 }
 
+/// What a service `said` of why it failed, without any credential in it: an address it quotes
+/// may carry one.
+#[must_use]
+pub fn told(said: &str) -> String {
+    lemonfiber_error::withheld::withheld_text(said)
+}
+
 /// What is said of the installed `plugin` where it was made before what is asked of it.
 #[must_use]
 pub fn not_yet(plugin: &str) -> String {

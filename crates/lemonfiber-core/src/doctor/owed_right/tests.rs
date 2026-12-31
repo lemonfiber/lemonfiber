@@ -54,6 +54,39 @@ async fn an_account_left_without_its_right_is_named_with_what_gives_it_back() {
             && words.contains("1970-01-01")));
 }
 
+/// An account that is off is said to be, one that is on is said to be open to a sign-in, both
+/// with the same command, and nothing is said of either where the media server does not answer.
+#[tokio::test]
+async fn whether_the_account_is_off_is_said_where_the_media_server_says() {
+    const OFF: &str = "is switched off until then";
+    const ON: &str = "somebody may still be able to sign in to it";
+    let mut off = account("1", false);
+    off.access.disabled = true;
+    for (tag, accounts, off, on) in [
+        ("owed-off", Some(vec![off]), true, false),
+        ("owed-on", Some(vec![account("1", false)]), false, true),
+        ("owed-not-said", None, false, false),
+    ] {
+        let ctx = machine(tag, accounts.as_deref());
+        owing(&ctx, &["1"]);
+
+        let found = found(&ctx).await;
+
+        assert_eq!(found.len(), 1, "{tag}");
+        let words = found
+            .into_iter()
+            .map(|(_, words)| words)
+            .collect::<String>();
+        assert_eq!(words.contains(OFF), off, "{tag}");
+        assert_eq!(words.contains(ON), on, "{tag}");
+        assert_eq!(
+            words.contains("lemonfiber reissue somebody-1"),
+            off || on,
+            "{tag}"
+        );
+    }
+}
+
 /// Nobody is named where nothing is on record, nothing is owed, or whoever was owed the right has
 /// it.
 #[tokio::test]

@@ -63,7 +63,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::{dispatch, Automating, Command, Ctx};
 use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_error::Problem;
@@ -226,6 +226,9 @@ struct Held {
     by: Caller,
     /// Whether its name was let go of while the work runs on.
     forgotten: bool,
+    /// How many times the viewing history had been deleted when it began, for work whose
+    /// answer names what was played.
+    names_played: Option<u64>,
 }
 
 /// The work this run started, and where each piece of it got to.
@@ -301,6 +304,8 @@ impl Jobs {
     ) {
         let lease = leased(&command);
         let audience = Audience::of(by);
+        let names_played = matches!(command, Command::Automations(Automating::Cleanup(_)))
+            .then(|| ctx.history_deletions());
         let ctx = Arc::new(Ctx::clone(&ctx).as_job(job.as_str()));
         self.begin(job, action, lease, by, async move {
             // Nothing is invented for a payload that could not be rendered: an
@@ -315,6 +320,18 @@ impl Jobs {
             }
         })
         .await;
+        if let Some(entry) = self.0.lock().await.held.get_mut(job.as_str()) {
+            entry.names_played = names_played;
+        }
+    }
+
+    /// Let go of each finished piece of work whose answer names what was played, begun before
+    /// the viewing history was deleted for the `deletions`th time.
+    pub(crate) async fn unnamed(&self, deletions: u64) {
+        self.0.lock().await.held.retain(|_, entry| {
+            entry.work.standing == Standing::Running
+                || entry.names_played.is_none_or(|before| before == deletions)
+        });
     }
 
     /// Start any piece of work under a name, and stop holding on to it.
@@ -368,6 +385,7 @@ impl Jobs {
                 begun,
                 by: by.clone(),
                 forgotten: false,
+                names_played: None,
             },
         );
     }

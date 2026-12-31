@@ -6,7 +6,7 @@ use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::status::watch;
 
-use super::{fronting, gate, showing, watching, Ctx};
+use super::{automating, fronting, gate, showing, watching, Ctx};
 use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
 use crate::error::{Problem, Remedy};
@@ -93,6 +93,47 @@ pub(crate) async fn reshown(ctx: &Ctx) -> Option<Unsettled> {
         (show::CAPABILITY, show::MAJOR),
     )
     .await
+}
+
+/// Hand each cross-seed tool the indexers left after a change of which are left out, and what
+/// that left unsettled; where the stack cannot be read, that none was handed.
+pub(crate) async fn rehanded(ctx: &Ctx) -> Vec<Unsettled> {
+    let Some((_, _, fillers)) = super::managed(ctx) else {
+        return vec![Unsettled {
+            step: "the indexers cross-seeding searches".to_owned(),
+            why: "the stack could not be read, so a cross-seed tool goes on searching the \
+                  indexers it was handed before"
+                .to_owned()
+                .into(),
+            remedy: Remedy::new(
+                "Put right what keeps the stack from being read, then hand them over",
+            )
+            .with_detail(AGAIN),
+        }];
+    };
+    unfed(automating::hand_indexers(ctx, &fillers).await)
+}
+
+/// Each hand-over of `handed` that did not come through, and each name left out that no
+/// indexer carries.
+pub(super) fn unfed(handed: Vec<automating::Fed>) -> Vec<Unsettled> {
+    let mut unsettled = Vec::new();
+    for fed in handed {
+        let step = fed.wiring.connection;
+        unsettled.extend(fed.unknown.iter().map(|name| Unsettled {
+            step: step.clone(),
+            why: automating::unnamed(name).into(),
+            remedy: Remedy::new("Name it as your indexer manager does, and set it again"),
+        }));
+        unsettled.extend(
+            outstanding(fed.wiring.state).map(|(why, remedy)| Unsettled {
+                step,
+                why: why.into(),
+                remedy,
+            }),
+        );
+    }
+    unsettled
 }
 
 /// What an act leaves unsettled that left `earlier` before it `moved` plugins: the last one

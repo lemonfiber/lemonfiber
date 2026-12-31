@@ -1,7 +1,7 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 
-use super::{a_machine, journaled, kept, phone, told};
+use super::{a_machine, config, journaled, kept, password, phone, told};
 use crate::app::Ctx;
 use crate::device_keys::attestation::webauthn::Unmade;
 use crate::device_keys::authenticator::{trusted, SETTING};
@@ -9,7 +9,9 @@ use crate::device_keys::browser::{console, Registration, MODEL};
 use crate::device_keys::metadata::Unread;
 use crate::device_keys::run::browsing::{unmade, unread};
 use crate::device_keys::run::importing::{held, import_under, kept as metadata_kept, metadata_at};
-use crate::device_keys::run::{list, makers_changed, register, registering, Registering};
+use crate::device_keys::run::{
+    list, makers_changed, register, registering, restored, revoke, swept, Registering,
+};
 use crate::device_keys::service::{entry, payload, Service, Serving as _};
 use crate::device_keys::{encoded, Attestation, Backing};
 use crate::error::codes::device::{
@@ -429,4 +431,50 @@ async fn an_import_that_cannot_write_the_metadata_file_keeps_nothing() {
         Some(crate::error::Diagnose::problem(&unwritten).code)
     );
     assert!(matches!(held(&ctx), Ok(None)));
+}
+
+/// What ends a phone's device key ends a browser's: a revoke by its name, a changed password and
+/// a restore, each journaled and told with the keys it proved, which stay.
+#[tokio::test]
+async fn a_browsers_key_ends_by_name_with_the_password_and_by_a_restore_as_a_phones_does() {
+    for way in ["name", "password", "restore"] {
+        let (ctx, _, registration) = ready(&format!("browser-ends-by-{way}")).await;
+        let (console, attestation) = (console(), sent(&registration));
+        let registered = register(&ctx, "yubikey", browser(&attestation, &console)).await;
+        assert!(registered.is_ok(), "{way}: {registered:?}");
+        let operator = crate::keys::Minter::Operator;
+        let proved = Some("yubikey");
+        let minted =
+            crate::keys::run::mint(&ctx, "ha", "read", "home-assistant", &operator, proved).await;
+        assert!(minted.is_ok(), "{way}");
+
+        let ended = match way {
+            "name" => revoke(&ctx, "yubikey").await.map(drop),
+            "password" => {
+                password(&ctx, &lemonfiber_fixtures::passwords::another_password());
+                swept(&ctx).await
+            }
+            _ => restored(&ctx, &config(&ctx)).await,
+        };
+
+        assert!(ended.is_ok(), "{way}: {ended:?}");
+        assert!(kept(&ctx).active("yubikey").is_none(), "{way}");
+        assert!(
+            journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
+                name: "yubikey".to_owned()
+            }),
+            "{way}"
+        );
+        let outbox = crate::app::outbox::load(&ctx);
+        assert!(
+            outbox.history().iter().any(|alert| {
+                alert.summary.contains("yubikey") && alert.meaning.contains("the keys ha")
+            }),
+            "{way}"
+        );
+        let keys = crate::keys::run::at(&ctx)
+            .and_then(|path| crate::keys::Kept::at(&path).ok())
+            .unwrap_or_default();
+        assert_eq!(keys.proved_with("yubikey").len(), 1, "{way}");
+    }
 }

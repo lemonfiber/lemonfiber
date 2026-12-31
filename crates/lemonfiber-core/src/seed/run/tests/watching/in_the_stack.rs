@@ -181,7 +181,7 @@ async fn a_service_stopped_alone_keeps_its_monitor() {
     ctx.seams.engine =
         Arc::new(crate::test_support::contracted_engine(&[WATCHER]).alongside(stopped));
     let named = [LIBRARY.to_owned()];
-    halted::after(&ctx, &Action::Stop(named.to_vec()), &named).await;
+    halted::after(&ctx, &Action::Stop(named.to_vec()), &named, Vec::new()).await;
 
     let _ = all(&ctx, &project).await;
 

@@ -314,7 +314,7 @@ async fn a_service_stopped_alone_is_expected_down_and_one_beside_it_is_not() {
     ctx.seams.engine =
         Arc::new(crate::test_support::contracted_engine(&[PLUGIN]).alongside(stopped));
     let named = [alone];
-    halted::after(&ctx, &Action::Stop(named.to_vec()), &named).await;
+    halted::after(&ctx, &Action::Stop(named.to_vec()), &named, Vec::new()).await;
     let mut record = Kept::default();
     record.made.extend(
         ["1", "2", "3"]

@@ -20,4 +20,17 @@ codes! {
         remedy: "Provision the renderer again, so it is handed its key.",
         household: fault,
     }
+    /// Raised where deleting the viewing history left a day of it, or what the change journal
+    /// says of it.
+    HISTORY_LEFT = "AUTOMATION-3" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A day's file of the viewing history could not be read, or the change journal \
+            could not be rewritten, so what is named may still say what was watched. Every \
+            other day's was deleted for good.",
+        remedy: "Remove the file of each day named, or put right what kept the change journal, \
+            then delete the history again.",
+        household: fault,
+    }
 }

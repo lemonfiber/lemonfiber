@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::{after, before, load};
+use crate::app::at_work::Working;
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::ports::docker::{Container, Health, Lifecycle};
@@ -57,7 +58,7 @@ async fn a_stop_writes_down_the_containers_it_stopped() {
     let ctx = over("halted-a-stop-writes-down", engine);
     let gluetun = named(&["gluetun"]);
 
-    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun).await;
+    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun, Vec::new()).await;
 
     let halted = load(&ctx);
     assert!(halted.holds(&exited("gluetun")));
@@ -75,7 +76,7 @@ async fn a_start_lets_go_of_what_it_addresses() {
         Reporting::holding(&["gluetun", "sonarr"], Lifecycle::Exited, Health::None).exiting(1);
     let ctx = over("halted-a-start-lets-go", engine);
     let both = named(&["gluetun", "sonarr"]);
-    after(&ctx, &Action::Stop(Vec::new()), &both).await;
+    after(&ctx, &Action::Stop(Vec::new()), &both, Vec::new()).await;
 
     let curator = named(&["sonarr"]);
     before(&ctx, &Action::Start(curator.clone()), &curator);
@@ -96,13 +97,19 @@ async fn only_a_stop_is_written_and_a_stop_lets_nothing_go() {
     let ctx = over("halted-only-a-stop", engine);
     let gluetun = named(&["gluetun"]);
 
-    after(&ctx, &Action::Restart(gluetun.clone()), &gluetun).await;
+    after(
+        &ctx,
+        &Action::Restart(gluetun.clone()),
+        &gluetun,
+        Vec::new(),
+    )
+    .await;
     assert!(
         !load(&ctx).holds(&exited("gluetun")),
         "a restart stops nothing"
     );
 
-    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun).await;
+    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun, Vec::new()).await;
     for action in [
         Action::Stop(gluetun.clone()),
         Action::Pull(Vec::new()),
@@ -125,10 +132,44 @@ async fn only_a_container_that_is_down_is_written() {
     let running = Reporting::holding(&["gluetun"], Lifecycle::Running, Health::None);
     let ctx = over("halted-only-down", running);
     let gluetun = named(&["gluetun"]);
-    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun).await;
+    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun, Vec::new()).await;
     assert!(!load(&ctx).holds(&exited("gluetun")));
 
     let ctx = over("halted-unanswered", Reporting::absent());
-    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun).await;
+    after(&ctx, &Action::Stop(gluetun.clone()), &gluetun, Vec::new()).await;
     assert_eq!(load(&ctx), crate::docker::Halted::default());
+}
+
+/// Until a stop is written down, a container it stopped reads as one still on its way.
+#[tokio::test(start_paused = true)]
+async fn what_a_stop_stopped_is_written_down_before_compose_is_said_to_be_done() {
+    let listing = std::time::Duration::from_secs(1);
+    let mut ctx = over("halted-written-first", Reporting::absent());
+    ctx.seams.engine = Arc::new(lemonfiber_fixtures::support::Slowed {
+        engine: Reporting::holding(&["gluetun"], Lifecycle::Exited, Health::None).exiting(137),
+        listing,
+        inside: std::time::Duration::ZERO,
+    });
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(env
+        .parent()
+        .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()));
+    let gluetun = named(&["gluetun"]);
+    let action = Action::Stop(gluetun.clone());
+    let working = crate::app::at_work::begun(&ctx, &action, &gluetun);
+    assert_eq!(working.len(), 1);
+
+    let writing = after(&ctx, &action, &gluetun, working);
+    let meanwhile = async {
+        tokio::time::sleep(listing / 2).await;
+        (
+            Working::now(&ctx) != Working::default(),
+            load(&ctx).holds(&exited("gluetun")),
+        )
+    };
+    let ((), while_writing) = tokio::join!(writing, meanwhile);
+
+    assert_eq!(while_writing, (true, false));
+    assert_eq!(Working::now(&ctx), Working::default());
+    assert!(load(&ctx).holds(&exited("gluetun")));
 }

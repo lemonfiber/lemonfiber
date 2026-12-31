@@ -23,7 +23,8 @@ pub(super) fn automating() -> Vec<Outcome> {
 fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
     use lemonfiber_core::model::{
         Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupEvidence, CleanupFile,
-        CleanupPlan, CleanupReport, CleanupRule, CleanupState, CleanupTitle, Proof, ProofState,
+        CleanupHeldBack, CleanupPlan, CleanupReport, CleanupRule, CleanupState, CleanupTitle,
+        Proof, ProofState,
     };
     use lemonfiber_core::ports::media::Kind;
     use lemonfiber_core::ports::service::EpisodeNumbers;
@@ -70,6 +71,17 @@ fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
                     },
                 }],
             }],
+            held_back: vec![CleanupHeldBack {
+                titles: vec!["Sintel".to_owned()],
+                why: "nobody listened to the media server until 2025-11-07 07:06:40 UTC, and the \
+                      media server could not be asked when it was last played"
+                    .to_owned(),
+                from: Instant::from_seconds(1_770_336_000),
+            }],
+            limit: Some(
+                "the media server was asked whether these titles were played while nobody listened"
+                    .to_owned(),
+            ),
         }),
         nothing_matches: false,
         applied: Some(CleanupApplied {
@@ -127,6 +139,17 @@ fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
             seconds: 7_260,
         }],
         stale: false,
+        history_unread: Some(
+            "LEMONFIBER_MEMBER_HISTORY is on or off, and maybe is neither".to_owned(),
+        ),
+        forgetting: Some(lemonfiber_core::model::HistoryForgetting {
+            state: lemonfiber_core::model::Forgetting::Unconfirmed,
+            plays: 3,
+            cleaned: 2,
+            cleanup_from: Some(Instant::from_seconds(1_778_112_000)),
+        }),
+        deleted: Some(Instant::from_seconds(1_778_112_000)),
+        deletion: Some(lemonfiber_core::model::HistoryDeletion::CutOff),
         rehearsed: false,
     }
 }
@@ -481,6 +504,7 @@ fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
             credential: CredentialTaken::Accepted,
         }],
         searched: Some(Searched::Started),
+        testing: true,
         rehearsed: false,
     }
 }

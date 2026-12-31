@@ -96,3 +96,50 @@ async fn forgetting_finished_work_lets_go_of_it_at_once() {
     );
     assert_eq!(held(&jobs).await, 0);
 }
+
+/// An answer that names what was played is told until the viewing history is deleted; one that
+/// names nothing, and work still running, are left alone.
+#[tokio::test]
+async fn a_finished_answer_that_names_what_was_played_goes_once_the_history_is_deleted() {
+    let jobs = Jobs::default();
+    for (name, ends) in [("16171819", true), ("1a1b1c1d", true), ("1e1f2021", false)] {
+        let doing = async move {
+            if !ends {
+                std::future::pending::<()>().await;
+            }
+            Standing::Done("{}".to_owned())
+        };
+        jobs.begin(
+            &named(name),
+            "cleanup-plan",
+            Lease::Held,
+            &Caller::Machine,
+            doing,
+        )
+        .await;
+    }
+    for name in ["16171819", "1e1f2021"] {
+        if let Some(entry) = jobs.0.lock().await.held.get_mut(name) {
+            entry.names_played = Some(0);
+        }
+    }
+    for _ in 0..200 {
+        let register = jobs.0.lock().await;
+        let running = register.held.values();
+        if running
+            .filter(|one| one.work.standing == Standing::Running)
+            .count()
+            == 1
+        {
+            break;
+        }
+        drop(register);
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+
+    jobs.unnamed(0).await;
+    assert_eq!(held(&jobs).await, 3);
+    jobs.unnamed(1).await;
+    assert_eq!(held(&jobs).await, 2);
+    assert_eq!(jobs.about("16171819", &Caller::Machine).await, None);
+}

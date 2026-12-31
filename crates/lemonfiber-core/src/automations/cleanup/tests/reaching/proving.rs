@@ -4,10 +4,9 @@ use std::sync::Arc;
 
 use lemonfiber_contract::wire::Kind as Refusing;
 
-use super::{answering_first, asked, holding, moving, serving, stack};
+use super::{answering_first, asked, holding, moving, stack};
 use crate::app::{CleanupAction, Ctx};
 use crate::error::codes::cleanup::NO_WATCH_DATA;
-use crate::instant::DAY;
 use crate::model::{AutomationKind, CleanupState, ProofState};
 use crate::ports::service::{CuratorId, Deletion, FoundItem};
 use crate::test_support::adapted::{refused, unavailable};
@@ -131,11 +130,6 @@ async fn what_cannot_be_read_or_asked_leaves_cleanup_not_known_to_work_saying_wh
             let _ = std::fs::write(at.join("recorder.json"), "not a record");
         }
     };
-    let unkeyed = |ctx: &Ctx| {
-        if let Some(key) = media::key_at(ctx) {
-            let _ = std::fs::remove_file(key);
-        }
-    };
     let untouched = |_: &Ctx| {};
     for (name, first, made, why) in [
         (
@@ -143,12 +137,6 @@ async fn what_cannot_be_read_or_asked_leaves_cleanup_not_known_to_work_saying_wh
             Vec::new(),
             &unread as &dyn Fn(&Ctx),
             "the record of playback could not be read",
-        ),
-        (
-            "cleanup-server-unkeyed",
-            Vec::new(),
-            &unkeyed,
-            "the media server did not answer which title a play was of",
         ),
         (
             "cleanup-requests-failing",
@@ -173,45 +161,6 @@ async fn what_cannot_be_read_or_asked_leaves_cleanup_not_known_to_work_saying_wh
             "{name}"
         );
     }
-}
-
-#[tokio::test]
-async fn plays_the_media_server_no_longer_places_or_never_named_choose_nothing() {
-    let (_project, ctx) = stack(
-        "cleanup-unplaced",
-        serving(
-            8_000_000_000,
-            Deletion::Deleted,
-            crate::automations::fixtures::answered(&serde_json::Value::Null),
-        ),
-        200,
-    );
-    if let Some(at) = crate::app::targets::layout(&ctx).map(|paths| paths.playback()) {
-        let heard = ctx.stamp().seconds().saturating_sub(300 * DAY);
-        let day = crate::instant::Instant::from_seconds(heard)
-            .day()
-            .map(|day| day.to_string())
-            .unwrap_or_default();
-        let _ = std::fs::write(
-            at.join("days").join(format!("{day}.json")),
-            serde_json::json!({
-                "plays": { "s2": {
-                    "started": heard,
-                    "heard": heard,
-                    "furthest": 60,
-                    "runtime": 8160,
-                    "seconds": 60,
-                } },
-                "totals": { "plays": 1, "seconds": 60 },
-            })
-            .to_string(),
-        );
-    }
-    let planned = asked(&ctx, CleanupAction::Plan).await;
-    assert_eq!(
-        planned.map(|report| (report.plan.is_none(), report.nothing_matches)),
-        Ok((true, true))
-    );
 }
 
 #[tokio::test]
@@ -283,7 +232,7 @@ async fn a_title_another_film_or_one_holding_no_file_is_passed_over() {
         Ok(true)
     );
     assert!(!http.asked_for(curators::curating(curators::FILM, "files")));
-    assert!(http.asked_for(media::serve("title")));
+    assert!(!http.asked_for(media::serve("title")));
 }
 
 #[tokio::test]

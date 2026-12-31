@@ -89,6 +89,10 @@ pub(crate) async fn remove(
         return Err(Box::new(would_not_remove(&member.name)));
     }
     crate::screening::grants::forgotten(ctx, &member.id);
+    if let Err(problem) = crate::automations::taken_out(ctx, &member.id) {
+        cost.findings
+            .push(format!("{HISTORY_LEFT}. {}.", problem.summary));
+    }
     ctx.narrator.removed(&member.id).await;
     let revoked =
         also_from_the_request_service(asking.as_ref(), &cost.held, &mut cost.findings).await;
@@ -190,7 +194,11 @@ impl Cost {
             asks_through_the_request_service: matches!(self.held, Held::Account(_)),
             watch_history: self.outside.as_ref().map_or_else(
                 || watch_history(revoked).to_owned(),
-                |host| format!("What becomes of their watch history at {host} is not known."),
+                |host| {
+                    format!(
+                        "What becomes of their watch history at {host} is not known. {KEPT_HERE}"
+                    )
+                },
             ),
             own_account: self.outside,
             taken_out: self.taken_out,
@@ -201,10 +209,23 @@ impl Cost {
 }
 
 /// What removing somebody does to their watch history, before it is done.
-const HISTORY_GOES: &str = "Their watch history goes with the account, and cannot be got back.";
+const HISTORY_GOES: &str = "Their watch history goes with the account, and cannot be got back. \
+    lemonfiber takes them out of every play it keeps too: what stays is how much was watched each \
+    day, naming nobody.";
 
 /// What removing somebody did to their watch history, once the account is gone.
-const HISTORY_WENT: &str = "Their watch history went with the account, and cannot be got back.";
+const HISTORY_WENT: &str = "Their watch history went with the account, and cannot be got back. \
+    lemonfiber took them out of every play it kept too: what stays is how much was watched each \
+    day, naming nobody.";
+
+/// What is said of what the outside host keeps, before and after lemonfiber's own record.
+const KEPT_HERE: &str = "lemonfiber takes them out of every play it keeps: what stays is how much \
+    was watched each day, naming nobody.";
+
+/// What is said where their plays could not be taken out of lemonfiber's own record.
+const HISTORY_LEFT: &str = "They could not be taken out of every play lemonfiber keeps, so when \
+    they watched what may still be kept: lemonfiber playback-stats forget --confirm deletes it \
+    for everybody";
 
 /// What became of their watch history, read off how far the removal got.
 const fn watch_history(revoked: Revoked) -> &'static str {

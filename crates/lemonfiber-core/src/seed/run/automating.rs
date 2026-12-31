@@ -99,7 +99,9 @@ pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring
         let crossing = (crossseed::CAPABILITY, crossseed::MAJOR);
         if let Some(tool) = asked(ctx, fillers, answering, crossing).await {
             wirings.extend(client(ctx, &tool, &one, &held).await);
-            wirings.extend(indexers(ctx, fillers, &tool, &one).await);
+            if let Some(fed) = indexers(ctx, fillers, &tool, &one).await {
+                wirings.extend(fed.reported(&one.asker.name));
+            }
         }
         let announcing = (announce::CAPABILITY, announce::MAJOR);
         if let Some(watcher) = asked(ctx, fillers, answering, announcing).await {
@@ -107,6 +109,73 @@ pub(super) async fn seed_automations(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring
         }
     }
     wirings
+}
+
+/// Every indexer's feed handed to each cross-seed tool again, after what is left out of them
+/// changed: what each hand-over came to.
+pub(super) async fn hand_indexers(ctx: &Ctx, fillers: &Fillers) -> Vec<Fed> {
+    let mut handed = Vec::new();
+    for one in reaching(fillers) {
+        let answering = one.asker.answering();
+        let crossing = (crossseed::CAPABILITY, crossseed::MAJOR);
+        if !answering.contracted(crossing.0, crossing.1) || one.indexers.is_empty() {
+            continue;
+        }
+        handed.extend(match asked(ctx, fillers, answering, crossing).await {
+            Some(tool) => indexers(ctx, fillers, &tool, &one).await,
+            None => Some(Fed::kept_back(
+                searching(&one),
+                State::Skipped {
+                    reason: format!(
+                        "{} could not be asked, so it still searches what it was handed before",
+                        one.asker.name
+                    ),
+                },
+            )),
+        });
+    }
+    handed
+}
+
+/// What handing the tool of `one` every indexer's feed is called.
+fn searching(one: &Reaching<'_>) -> String {
+    format!("{} searching every indexer", one.asker.name)
+}
+
+/// What handing a cross-seed tool every indexer's feed came to.
+pub(super) struct Fed {
+    /// The hand-over.
+    pub(super) wiring: Wiring,
+    /// Each name the operator leaves out that no indexer carries.
+    pub(super) unknown: Vec<String>,
+}
+
+impl Fed {
+    /// Nothing handed over at `connection`, resting in `state`.
+    fn kept_back(connection: String, state: State) -> Self {
+        Self {
+            wiring: Wiring::settled(connection, state),
+            unknown: Vec::new(),
+        }
+    }
+
+    /// The hand-over to `asker`, and each name left out that no indexer carries.
+    fn reported(self, asker: &str) -> Vec<Wiring> {
+        let unknown = self.unknown.into_iter().map(|name| {
+            Wiring::settled(
+                format!("{asker} leaving out {name}"),
+                State::Skipped {
+                    reason: unnamed(&name),
+                },
+            )
+        });
+        std::iter::once(self.wiring).chain(unknown).collect()
+    }
+}
+
+/// What is said of `name`, left out of cross-seeding, that no indexer carries.
+pub(super) fn unnamed(name: &str) -> String {
+    format!("no indexer is named {name}, so none is left out for it")
 }
 
 /// `answering` over `capability` at `major`, where it speaks it and can be asked.
@@ -171,25 +240,39 @@ async fn client(ctx: &Ctx, tool: &Restarting, one: &Reaching<'_>, held: &Held) -
     ))
 }
 
-/// Every indexer's feed handed to the cross-seed tool, or nothing where it reaches no
-/// indexer.
+/// Every indexer's feed but those the operator leaves out handed to the cross-seed tool, or
+/// nothing where it reaches no indexer.
 async fn indexers(
     ctx: &Ctx,
     fillers: &Fillers,
     tool: &Restarting,
     one: &Reaching<'_>,
-) -> Option<Wiring> {
+) -> Option<Fed> {
     if one.indexers.is_empty() {
         return None;
     }
-    let connection = format!("{} searching every indexer", one.asker.name);
+    let connection = searching(one);
+    let excluded = match crate::settings::cross_seed_excluded(ctx) {
+        Ok(excluded) => excluded,
+        Err(why) => {
+            let detail = format!("no indexer is handed over: {why}");
+            return Some(Fed::kept_back(connection, State::Failed { detail }));
+        }
+    };
     let mut feeds = Vec::new();
     for indexer in &one.indexers {
         match fed(ctx, fillers, indexer).await {
             Ok(answered) => feeds.extend(answered),
-            Err(state) => return Some(Wiring::settled(connection, state)),
+            Err(state) => return Some(Fed::kept_back(connection, state)),
         }
     }
+    let (left_out, feeds): (Vec<TorznabFeed>, Vec<TorznabFeed>) = feeds
+        .into_iter()
+        .partition(|feed: &TorznabFeed| excluded.iter().any(|name| same_indexer(name, &feed.name)));
+    let unknown = excluded
+        .into_iter()
+        .filter(|name| !left_out.iter().any(|feed| same_indexer(name, &feed.name)))
+        .collect();
     let ours = feeds
         .iter()
         .map(|feed| feed.name.clone())
@@ -202,10 +285,15 @@ async fn indexers(
     let handed = crossseed::Adapter(tool.adapter().clone())
         .use_indexers(&given)
         .await;
-    Some(Wiring::settled(
-        connection,
-        settled(ctx, tool, handed, &ours).await,
-    ))
+    Some(Fed {
+        wiring: Wiring::settled(connection, settled(ctx, tool, handed, &ours).await),
+        unknown,
+    })
+}
+
+/// Whether the operator's `name` is the indexer's `named`, whichever case either is in.
+fn same_indexer(name: &str, named: &str) -> bool {
+    name.to_lowercase() == named.to_lowercase()
 }
 
 /// Each feed `indexer` answers, or why none is handed over.

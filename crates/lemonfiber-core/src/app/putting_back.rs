@@ -332,7 +332,7 @@ async fn carried_out(
     (at, leaving, containers): (&str, Option<&str>, Containers),
     agreed: &Agreed,
 ) -> Result<Reversal, Box<Problem>> {
-    let noted = judged(ctx, changes, run, at)?;
+    let mut noted = judged(ctx, changes, run, at)?;
 
     // Newest first, which is the order a reversal has to take and the order the
     // repair's own reversal already takes. A run that made a directory and then made
@@ -354,7 +354,6 @@ async fn carried_out(
     let read = leaving::read(ctx, run, (leaving, containers)).await;
     let deletes = deleting::read(ctx, &undos).await;
     if ctx.dry_run {
-        let mut noted = noted;
         noted.extend(read.as_ref().err().map(|unread| Noted {
             target: at.to_owned(),
             because: format!("a real run would put nothing back, since {}", unread.why).into(),
@@ -401,6 +400,18 @@ async fn carried_out(
         })
         .collect();
     let put = put_back(ctx, (paths, stack), run, (&undos, deletes), leaving).await;
+    let left_out = |undo: &Undo| {
+        matches!(&undo.action,
+        crate::journal::Action::Resettle { name, .. }
+            if name == crate::settings::own::CROSS_SEED_EXCLUDED)
+    };
+    if put.is_ok() && undos.iter().any(left_out) {
+        let still = Box::pin(crate::seed::run::rehanded(ctx)).await;
+        noted.extend(still.into_iter().map(|one| Noted {
+            target: one.step,
+            because: one.why.followed_by(&format!(". {}", one.remedy.action)),
+        }));
+    }
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
     leaving::settled(ctx, &reading, off, &returned, reversal)
 }

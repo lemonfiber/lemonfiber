@@ -119,14 +119,6 @@
                       "description": "The identifier the server files the account it plays under by.",
                       "type": "string"
                     },
-                    "client": {
-                      "description": "The app it plays in.",
-                      "type": "string"
-                    },
-                    "device": {
-                      "description": "What the device it plays on calls itself.",
-                      "type": "string"
-                    },
                     "item": {
                       "$ref": "#/$defs/PlayedItem",
                       "description": "What it plays."
@@ -162,9 +154,7 @@
                     "session",
                     "account",
                     "item",
-                    "paused",
-                    "device",
-                    "client"
+                    "paused"
                   ],
                   "type": "object"
                 }

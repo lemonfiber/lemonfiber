@@ -12,12 +12,13 @@
 //! their account.
 
 use lemonfiber_ports::instant::Instant;
-use lemonfiber_ports::media::{TitleKind, MEDIA};
+use lemonfiber_ports::media::{Kind, TitleKind, MEDIA};
 use lemonfiber_ports::service::{
     Allowing, AppKeys, Applied, Astray, Channel, Dated, Declared, Declaring, Encrypting, FiledAt,
     Fronted, Furnished, Furnishing, Heard, HowFar, Image, Item, ItemDetail, ItemProgress, Library,
     Listing, OutsideAccount, OutsideServer, Picture, Playback, Played, Recounting, Reporting,
-    Screening, SeriesHeld, Streaming, Tuned, Tuning, Upkeep, PICTURE_MOST, SERIES_MOST,
+    Screening, SeriesHeld, Streaming, TitleAsked, TitlePlays, Tuned, Tuning, Upkeep, PICTURE_MOST,
+    SERIES_MOST,
 };
 use serde_json::Value;
 
@@ -35,6 +36,9 @@ const SERIES_LINE: usize = 512;
 /// The most an answer of every series carries.
 const SERIES_ANSWER: usize = SERIES_MOST as usize * SERIES_LINE;
 
+/// The most an answer of when each account last played what was asked after carries.
+const TITLES_ANSWER: usize = 8 * crate::client::LARGEST;
+
 /// The device the conformance cases open a session for.
 const DEVICE: &str = "conformance-device";
 
@@ -46,6 +50,9 @@ const MOST: u32 = 10;
 
 /// How far into an item the conformance cases say a member got, in seconds.
 const POSITION: u64 = 60;
+
+/// A catalogue reference nothing goes by.
+const NO_REFERENCE: i64 = 0;
 
 /// A term no library holds anything for.
 const TERM: &str = "conformance";
@@ -213,6 +220,10 @@ crate::contract! {
             fn played(value since: Instant, value most: u32) -> Option<Vec<Played>> where since = 11, asks = Asked {
                 since: Instant::EPOCH,
                 most: MOST,
+            };
+            /// When each account last played each film or each episode of a series asked after, in whichever copy the library holds, or nothing for one it holds none of.
+            fn last_played(slice titles: &[TitleAsked] as TitleAsked) -> Vec<Option<TitlePlays>> where since = 12, largest = TITLES_ANSWER, asks = Asked {
+                titles: vec![TitleAsked { kind: Kind::Movies, reference: NO_REFERENCE, title: TERM.to_owned() }],
             };
         }
         impl Tuning {

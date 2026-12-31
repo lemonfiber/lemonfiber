@@ -443,6 +443,32 @@ async fn a_replacement_key_the_indexer_accepts_is_the_one_that_lands() {
     );
 }
 
+/// A key typed into the settings file by hand is taken by setting it, and its line goes.
+#[tokio::test]
+async fn setting_the_key_somebody_typed_into_the_file_puts_it_in_force_and_takes_the_line_away() {
+    let path = env_at(
+        "key-typed",
+        "INDEXER_URL=https://indexer.example/api\nINDEXER_APIKEY=old-key\n",
+    );
+    let ctx = reaching(path.to_path_buf(), Answer::reply(200, ANSWERED));
+    assert!(store::set(&path, INDEXER_APIKEY_KEY, "new-key").is_ok());
+    let ctx = crate::test_support::filed(ctx);
+    assert_eq!(
+        on_disk(&path, INDEXER_APIKEY_KEY).as_deref(),
+        Some("old-key")
+    );
+
+    let outcome = set(&ctx, Setting::to(INDEXER_APIKEY_KEY, "new-key")).await;
+
+    assert_eq!(stance(&outcome), Some(Stance::Applied));
+    assert_eq!(
+        on_disk(&path, INDEXER_APIKEY_KEY).as_deref(),
+        Some("new-key")
+    );
+    let file = store::read(&path).unwrap_or_default();
+    assert_eq!(file.written(INDEXER_APIKEY_KEY), None);
+}
+
 #[tokio::test]
 async fn a_replacement_key_the_indexer_refuses_never_reaches_the_file() {
     // The whole point of proving first: a bad paste must not cost the operator the

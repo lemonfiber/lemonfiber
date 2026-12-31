@@ -130,15 +130,46 @@ fn a_name_two_credentials_would_both_take_is_given_to_neither_and_named() {
         nzbhydra2.and_then(|one| named(&namings, &both_first, one, API_KEY_SUFFIX)),
         None
     );
+    let clashing = super::clashing(&namings, &both_first);
     assert_eq!(
-        super::clashing(&namings, &both_first),
+        clashing.keys().collect::<Vec<_>>(),
         [
+            "INDEXER_SEARCH_ADMIN_PASSWORD",
             "INDEXER_SEARCH_API_KEY",
             "INDEXER_SEARCH_PASSWORD",
-            "INDEXER_SEARCH_USERNAME",
-            "INDEXER_SEARCH_ADMIN_PASSWORD"
+            "INDEXER_SEARCH_USERNAME"
         ]
     );
+    for sharing in clashing.values() {
+        let mut sharing = sharing.clone();
+        sharing.sort();
+        assert_eq!(sharing, ["jackett", "nzbhydra2", "prowlarr"]);
+    }
+}
+
+#[test]
+fn services_holding_one_number_are_each_given_their_own_and_every_other_keeps_its_number() {
+    let mut services = stack();
+    services.push(Service::new("jackett", &["indexer.search"], &[]));
+    services.push(Service::new("fourth", &["indexer.search"], &[]));
+    let namings: Vec<Naming<'_>> = services.iter().map(Service::naming).collect();
+    let recorded = Ordinals::read(Some(
+        "fourth@indexer.search=2,gone@indexer.search=1,jackett@indexer.search=1,\
+         nzbhydra2@indexer.search=1,prowlarr@indexer.search=1",
+    ));
+
+    let apart = recorded.apart(&namings);
+
+    assert!(super::clashing(&namings, &apart).is_empty());
+    let mut numbers: Vec<Option<u32>> = ["jackett", "nzbhydra2", "prowlarr"]
+        .iter()
+        .map(|service| apart.of(service, "indexer.search"))
+        .collect();
+    numbers.sort_unstable();
+    assert_eq!(numbers, [Some(1), Some(3), Some(4)]);
+    assert_eq!(apart.of("fourth", "indexer.search"), Some(2));
+    assert_eq!(apart.of("gone", "indexer.search"), Some(1));
+    assert_eq!(apart.apart(&namings), apart);
 }
 
 #[test]

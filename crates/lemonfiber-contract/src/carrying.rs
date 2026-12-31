@@ -165,7 +165,6 @@ pub const CLEARED: &[(&str, &str)] = &[
     ("subtitles.fetch", "use_providers"),
     ("subtitles.fetch", "watching"),
     ("torrent.crossseed", "paths"),
-    ("torrent.crossseed", "proved"),
     ("torrent.crossseed", "search"),
 ];
 

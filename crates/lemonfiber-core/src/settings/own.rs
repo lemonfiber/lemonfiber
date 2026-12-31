@@ -96,6 +96,10 @@ pub(crate) const SUBTITLE_LANGUAGES: &str = "LEMONFIBER_SUBTITLE_LANGUAGES";
 /// comma-separated.
 pub(crate) const SUBTITLE_PROVIDERS: &str = "LEMONFIBER_SUBTITLE_PROVIDERS";
 
+/// The indexers kept out of cross-seeding, by the name the indexer manager gives each,
+/// comma-separated.
+pub(crate) const CROSS_SEED_EXCLUDED: &str = "LEMONFIBER_CROSS_SEED_EXCLUDED";
+
 /// How many minutes apart the libraries a subtitle finder watches are read, and how long an
 /// item stays missing before its subtitles are removed.
 pub(crate) const SUBTITLE_SETTLE: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
@@ -158,6 +162,11 @@ pub(crate) const USENET_CONNECTIONS: (&str, &str, std::ops::RangeInclusive<u32>,
 /// Whether each member's viewing history is kept.
 pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 
+/// What turning members' history off costs library cleanup, said beside the change.
+pub(crate) const MEMBER_HISTORY_NOTE: &str = "While members' history is off, library cleanup \
+    draws no plan. Once it is on again, it still draws none until every play counted without \
+    its title is older than LEMONFIBER_CLEANUP_IDLE_DAYS.";
+
 /// Whether each member's viewing history is kept where nothing is recorded.
 pub(crate) const DEFAULT_MEMBER_HISTORY: bool = true;
 
@@ -213,7 +222,9 @@ impl Unset {
 }
 
 mod listed;
+mod names;
 pub(crate) use listed::{described, unset, CORE};
+pub(crate) use names::{cross_seed_excluded, subtitle_providers};
 
 const OWN_PREFIX: &str = "LEMONFIBER_";
 
@@ -282,6 +293,9 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     }
     if name == SUBTITLE_PROVIDERS {
         return subtitle_providers(value).err();
+    }
+    if name == CROSS_SEED_EXCLUDED {
+        return cross_seed_excluded(value).err();
     }
     if let Some(counted) = [
         COPY_STALLED,
@@ -372,31 +386,6 @@ pub(crate) fn subtitle_languages(value: &str) -> Result<Vec<String>, String> {
     Err(format!(
         "{SUBTITLE_LANGUAGES} is the household's subtitle languages, ISO 639-1 codes such as \
          en or nl, comma-separated in preference order and each named once, and {} is not one",
-        entries(&wrong)
-    ))
-}
-
-/// The provider names `value` holds, in its order, where none is empty or named twice.
-///
-/// # Errors
-///
-/// Why `value` is not one, naming the setting.
-pub(crate) fn subtitle_providers(value: &str) -> Result<Vec<String>, String> {
-    let mut names: Vec<String> = Vec::new();
-    let mut wrong = Vec::new();
-    for entry in value.split(LISTED).map(str::trim) {
-        if entry.is_empty() || names.iter().any(|held| held == entry) {
-            wrong.push(entry);
-        } else {
-            names.push(entry.to_owned());
-        }
-    }
-    if wrong.is_empty() {
-        return Ok(names);
-    }
-    Err(format!(
-        "{SUBTITLE_PROVIDERS} is the subtitle providers needing an account that the household \
-         uses, by name, comma-separated and each named once, and {} is not one",
         entries(&wrong)
     ))
 }

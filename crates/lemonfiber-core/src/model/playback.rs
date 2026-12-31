@@ -28,8 +28,58 @@ pub struct PlaybackStatsReport {
     pub days: Vec<PlaybackDay>,
     /// Whether the figures are the last known while the media server does not answer.
     pub stale: bool,
-    /// Whether this was a rehearsal: a backfill asked for asks nothing.
+    /// Why members' viewing history counts as off, where whether it is on cannot be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_unread: Option<String>,
+    /// What deleting the viewing history kept per member came to; absent where that was not
+    /// asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forgetting: Option<HistoryForgetting>,
+    /// When the viewing history kept per member was last deleted; absent where it never was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted: Option<Instant>,
+    /// Whether that deletion was finished; absent where it never was deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deletion: Option<HistoryDeletion>,
+    /// Whether this was a rehearsal: a backfill asked for asks nothing, and nothing is
+    /// deleted.
     pub rehearsed: bool,
+}
+
+/// What deleting the viewing history kept per member came to, naming no member and no title.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct HistoryForgetting {
+    /// Whether it was deleted.
+    pub state: Forgetting,
+    /// How many plays kept per member went, or would go.
+    pub plays: u64,
+    /// Of how many titles library cleanup deleted the change journal said when they were last
+    /// played, which went or would go too. Their title, path and the rule that chose them stay.
+    pub cleaned: u64,
+    /// From when library cleanup can draw a plan again once they are gone; absent where it can
+    /// at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cleanup_from: Option<Instant>,
+}
+
+/// Whether the last deletion of the viewing history kept per member was finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum HistoryDeletion {
+    /// All of it went.
+    Finished,
+    /// It was cut off: the recorder finishes it at its next wake.
+    CutOff,
+}
+
+/// Whether the viewing history kept per member was deleted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Forgetting {
+    /// Nothing was deleted: it was not agreed to, or this was a rehearsal.
+    Unconfirmed,
+    /// It was deleted, for good; each day's totals stay.
+    Done,
 }
 
 /// Where playback statistics stand.

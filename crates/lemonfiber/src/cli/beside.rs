@@ -37,6 +37,11 @@ pub enum CleanupCommand {
     Show,
     /// Draw a plan: each file nobody has played within the idle days, with the space it
     /// reclaims, the rule that chose it and its evidence, removing nothing.
+    ///
+    /// Where nobody listened to the media server for a while, that server is asked when each
+    /// title was last played, and a title it cannot settle is left out. A title that was
+    /// watched for the first time in that while and marked as unplayed afterwards leaves no
+    /// trace there, so read the plan before you apply it.
     Plan,
     /// Apply the plan drawn as `id`, drawing it again first and removing nothing where it
     /// has changed.
@@ -81,6 +86,17 @@ pub enum PlaybackStatsCommand {
     /// Prove the record: the play recorded last read back and held against what the media
     /// server said of it.
     Prove,
+    /// Delete the viewing history kept of every member, for good.
+    ///
+    /// Each day's totals stay, and whether history is kept from here on is not changed. It
+    /// only says how many plays would go until `--confirm`. What the media server keeps of its
+    /// own is not touched, nor is a backup made before. A title playing meanwhile, and the next
+    /// one in its session where that runs exactly as long, count as one play.
+    Forget {
+        /// Go ahead and delete it, having seen how many plays would go.
+        #[arg(long)]
+        confirm: bool,
+    },
     /// Record what the media server plays, waking every 30 seconds for as long as it runs;
     /// what `hosting install playback` keeps running.
     Record,
@@ -94,8 +110,9 @@ pub enum CrossSeedCommand {
     Show,
     /// Start a pass, answering at once; with --dry-run, a pass that adds nothing.
     Search,
-    /// Prove the wiring: the tool's credentials, and a matched item searched again linked
-    /// to the file it seeds from.
+    /// Prove the wiring: the tool's credentials, an item the torrent client holds searched
+    /// for, and a file linked from where it is. Where the client holds nothing, with a small
+    /// file of lemonfiber's own, removed again.
     Prove,
 }
 

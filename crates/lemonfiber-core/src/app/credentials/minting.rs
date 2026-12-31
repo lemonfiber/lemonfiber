@@ -32,6 +32,8 @@ use crate::ports::filesystem::{Beneath, Readable};
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
 
+mod only_there;
+
 /// Where a rehearsal says a minted secret's new value is written beside the starting files
 /// that name it.
 const BESIDE: &str = "the service's secrets file and its adapter's upstream.json";
@@ -68,7 +70,8 @@ pub(crate) struct Amid<'a> {
 }
 
 /// Replace the minted secret `secret` of `installed` with a fresh value, everywhere it is
-/// written and in every copy another service holds, and restart what reads it.
+/// written and in every copy another service holds, and restart what reads it; stopped where
+/// only the service's own data holds it.
 pub(super) async fn rotate(
     ctx: &Ctx,
     held: &Held,
@@ -77,7 +80,10 @@ pub(super) async fn rotate(
     amid: &Amid<'_>,
 ) -> Rotation {
     if ctx.dry_run {
-        return would_rotate(held, &replacing(ctx, installed, &secret.id).await);
+        return match only_there::stopped(ctx, &held.name, installed, secret) {
+            Some(stopped) => stopped,
+            None => would_rotate(held, &replacing(ctx, installed, &secret.id).await),
+        };
     }
     replaced(ctx, &held.name, installed, secret, amid).await
 }
@@ -163,6 +169,9 @@ async fn replaced(
     declared: &Secret,
     amid: &Amid<'_>,
 ) -> Rotation {
+    if let Some(stopped) = only_there::stopped(ctx, name, installed, declared) {
+        return stopped;
+    }
     let secret = declared.id.as_str();
     let refused = |detail: Reason| Rotation::stopped(name, Settled::Refused { detail });
     let Some((stack, kept)) = crate::app::project::directory(ctx)

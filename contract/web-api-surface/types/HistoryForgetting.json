@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "cleaned": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "cleanup_from": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "plays": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:Forgetting"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

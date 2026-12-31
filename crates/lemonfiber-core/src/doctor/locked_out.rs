@@ -21,7 +21,7 @@ pub(crate) mod starting;
 mod wording;
 
 /// The name this check reports against, and what each account's finding begins with.
-const CHECK: &str = "services.locked-out";
+pub(crate) const CHECK: &str = "services.locked-out";
 
 /// The heading an operator reads this under.
 const TITLE: &str = "Accounts locked after wrong passwords";

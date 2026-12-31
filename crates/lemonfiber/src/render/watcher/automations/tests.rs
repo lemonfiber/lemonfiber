@@ -136,6 +136,10 @@ fn statistics(
             seconds: 5_400,
         }],
         stale: true,
+        history_unread: Some("the settings could not be read".to_owned()),
+        forgetting: None,
+        deleted: None,
+        deletion: None,
         rehearsed: false,
     }
 }
@@ -197,6 +201,14 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
             "A session was last heard ",
         ),
         (
+            |report| report.deleted = Some(Instant::from_seconds(0)),
+            "The viewing history was last deleted ",
+        ),
+        (
+            |report| report.deletion = Some(lemonfiber_core::model::HistoryDeletion::CutOff),
+            "That deletion was cut off",
+        ),
+        (
             |report| report.backfill.reporting = PlaybackReporting::Kept,
             "The backfill has reached the newest play the media server reports.",
         ),
@@ -225,6 +237,50 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
         ),
     ] {
         let text = said(change);
+        assert!(text.contains(line), "{line}: {text}");
+    }
+}
+
+#[test]
+fn deleting_the_history_says_what_goes_what_stays_and_from_when_cleanup_can_judge_again() {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{Forgetting, HistoryForgetting, PlaybackState};
+    let from = Some(Instant::from_seconds(0));
+    for (state, cleanup_from, line) in [
+        (
+            Forgetting::Unconfirmed,
+            None,
+            "Plays kept under a member: 3. Nothing was deleted. Deleting them cannot be undone",
+        ),
+        (
+            Forgetting::Done,
+            from,
+            "Deleted for good, plays kept under a member: 3.",
+        ),
+        (
+            Forgetting::Unconfirmed,
+            from,
+            "Once they are gone, library cleanup draws no plan before ",
+        ),
+        (
+            Forgetting::Unconfirmed,
+            None,
+            "were last played: 2. That would go too; the title, its path and the rule that chose it stay",
+        ),
+        (
+            Forgetting::Done,
+            None,
+            "were last played: 2. That went too; the title, its path and the rule that chose it stay",
+        ),
+    ] {
+        let mut report = statistics(PlaybackState::Ingesting);
+        report.forgetting = Some(HistoryForgetting {
+            state,
+            plays: 3,
+            cleaned: 2,
+            cleanup_from,
+        });
+        let text = beside(&Outcome::PlaybackStats(report)).text();
         assert!(text.contains(line), "{line}: {text}");
     }
 }
@@ -417,7 +473,7 @@ fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::mod
     use lemonfiber_core::instant::Instant;
     use lemonfiber_core::model::{
         Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupEvidence, CleanupFile,
-        CleanupPlan, CleanupReport, CleanupRule, CleanupTitle,
+        CleanupHeldBack, CleanupPlan, CleanupReport, CleanupRule, CleanupTitle,
     };
     use lemonfiber_core::ports::media::Kind;
     use lemonfiber_core::ports::service::EpisodeNumbers;
@@ -484,6 +540,14 @@ fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::mod
                     )],
                 },
             ],
+            held_back: vec![CleanupHeldBack {
+                titles: ["One", "Two", "Three", "Four", "Five", "Six", "Seven"]
+                    .map(str::to_owned)
+                    .into(),
+                why: "nobody listened".to_owned(),
+                from: Instant::from_seconds(0),
+            }],
+            limit: Some("it leaves no trace".to_owned()),
         }),
         nothing_matches: false,
         applied: Some(CleanupApplied {
@@ -519,6 +583,10 @@ fn cleanup_says_its_plan_each_candidate_with_its_evidence_and_what_the_last_appl
         ),
         "  Night Shift (sonarr):".to_owned(),
         "    S01E01, S01E02 /data/media/Night Shift - S01E01-E02.mkv (2.0 KiB)".to_owned(),
+        "Mind: it leaves no trace.".to_owned(),
+        "Titles left out of it: 7, because nobody listened: One, Two, Three, Four, Five and \
+         2 more, which `lemonfiber cleanup show --json` names."
+            .to_owned(),
         format!("The last apply, of plan def456, {when}:"),
         "  removed /data/media/Elephants Dream.mkv of Elephants Dream".to_owned(),
         "  kept /data/media/Big Buck Bunny.mkv of Big Buck Bunny: radarr refused".to_owned(),
@@ -565,6 +633,21 @@ fn cleanup_says_each_state_a_refusal_that_nothing_matches_and_that_a_rehearsal_k
         "Rehearsal: no plan was kept and nothing was removed.",
         "No plan was drawn: members' history is off.",
         "Nothing matches, so there is nothing to clean.",
+    ] {
+        assert!(text.contains(line), "{line} in {text}");
+    }
+    let mut emptied = cleaning(CleanupState::Idle);
+    for applied in &mut emptied.applied {
+        applied.files.clear();
+    }
+    let plans = emptied.plan.iter_mut();
+    for held_back in plans.flat_map(|plan| &mut plan.held_back) {
+        held_back.titles.truncate(2);
+    }
+    let text = beside(&Outcome::Cleanup(Box::new(emptied))).text();
+    for line in [
+        "the viewing history was deleted while it ran",
+        "Titles left out of it: 2, because nobody listened: One, Two.",
     ] {
         assert!(text.contains(line), "{line} in {text}");
     }

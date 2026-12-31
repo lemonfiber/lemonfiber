@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
+  "type": "object",
+  "properties": {
+    "cleaned": {
+      "description": "Of how many titles library cleanup deleted the change journal said when they were last\nplayed, which went or would go too. Their title, path and the rule that chose them stay.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "cleanup_from": {
+      "description": "From when library cleanup can draw a plan again once they are gone; absent where it can\nat once.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "plays": {
+      "description": "How many plays kept per member went, or would go.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "state": {
+      "description": "Whether it was deleted.",
+      "$ref": "Forgetting.json"
+    }
+  },
+  "required": [
+    "state",
+    "plays",
+    "cleaned"
+  ]
+}

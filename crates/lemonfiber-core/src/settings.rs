@@ -21,6 +21,7 @@ pub(crate) mod restarting;
 pub(crate) mod run;
 mod secrets;
 pub(crate) mod store;
+pub(crate) mod typed;
 pub(crate) mod undoing;
 mod view;
 pub(crate) mod waiting;
@@ -172,6 +173,32 @@ pub(crate) fn subtitle_providers(ctx: &Ctx) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// What is recorded under `name`, or none where nothing is.
+///
+/// # Errors
+///
+/// Why it is not known: the settings are there and cannot be read.
+fn known(ctx: &Ctx, name: &str) -> Result<Option<String>, String> {
+    let Some(env) = ctx.settings.env_file.as_deref() else {
+        return Ok(None);
+    };
+    let settings = store::Settings::at(&env.with_file_name(SETTINGS));
+    let settings = settings.map_err(|failure| crate::error::Diagnose::problem(&failure).summary)?;
+    let planned = || ctx.dry_run.then(|| recorded_value(ctx, name)).flatten();
+    Ok(settings.value(name).map(str::to_owned).or_else(planned))
+}
+
+/// The indexers the operator keeps out of cross-seeding: the names recorded, or none where
+/// nothing is.
+///
+/// # Errors
+///
+/// Why they are not known: what is recorded cannot be read, or is not a list of them.
+pub(crate) fn cross_seed_excluded(ctx: &Ctx) -> Result<Vec<String>, String> {
+    known(ctx, own::CROSS_SEED_EXCLUDED)?
+        .map_or_else(|| Ok(Vec::new()), |value| own::cross_seed_excluded(&value))
+}
+
 /// How many codes to sign a member in by each source may ask for and have waiting, over
 /// what period, and whether finishing must come from the address that asked: each as
 /// recorded, or its default where none is or what is recorded is not one.
@@ -241,13 +268,21 @@ pub(crate) fn metrics_keep_days(ctx: &Ctx) -> u32 {
     counted(ctx, &own::METRICS_KEEP)
 }
 
-/// Whether each member's viewing history is kept: what is recorded, or on where nothing is
-/// or what is recorded is neither on nor off.
+/// Whether each member's viewing history is kept: what is recorded, or on where nothing is.
+///
+/// # Errors
+///
+/// Why it is not known, where it counts as off: what is recorded cannot be read, or is neither
+/// on nor off.
+pub(crate) fn members_history(ctx: &Ctx) -> Result<bool, String> {
+    known(ctx, own::MEMBER_HISTORY)?.map_or(Ok(own::DEFAULT_MEMBER_HISTORY), |value| {
+        own::switched(own::MEMBER_HISTORY, &value)
+    })
+}
+
+/// The same, off where it is not known.
 pub(crate) fn member_history(ctx: &Ctx) -> bool {
-    recorded::Recorded::of(ctx)
-        .value(own::MEMBER_HISTORY)
-        .and_then(|value| own::switched(own::MEMBER_HISTORY, value).ok())
-        .unwrap_or(own::DEFAULT_MEMBER_HISTORY)
+    members_history(ctx).unwrap_or(false)
 }
 
 /// How many connections a Usenet account lemonfiber adds to a download client opens.

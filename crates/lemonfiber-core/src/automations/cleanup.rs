@@ -14,6 +14,7 @@ use crate::model::{CleanupPlan, CleanupReport, CleanupState, CleanupTitle, Proof
 use crate::wiring::Fillers;
 
 mod applying;
+mod asking;
 mod choosing;
 mod gathering;
 mod pressing;
@@ -64,7 +65,9 @@ enum Answered {
     Drawn(Option<CleanupPlan>),
 }
 
+pub(crate) use gathering::unplaceable_until;
 pub(crate) use pressing::pressed;
+pub(crate) use store::forget as forgotten;
 
 /// Whether this stack runs library cleanup.
 pub(crate) fn runs(fillers: &Fillers) -> bool {
@@ -119,8 +122,10 @@ pub(crate) async fn answered(ctx: &Ctx, action: CleanupAction) -> Result<Outcome
 /// Where what the household watched and asked cannot be read, or what cleanup keeps cannot
 /// be read or written.
 async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Box<Problem>> {
+    let drawn = drawn(ctx, fillers).await;
+    let _held = super::playback::holding(ctx)?;
     let mut kept = store::kept(ctx)?;
-    match drawn(ctx, fillers).await {
+    match drawn.and_then(|drawn| drawn.standing(ctx)) {
         Ok(plan) => {
             kept.drew(plan.clone());
             store::keep(ctx, &kept)?;
@@ -134,10 +139,42 @@ async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Bo
     }
 }
 
-/// A plan drawn now from what the household watched and asked, or nothing where nothing
-/// matches.
-async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, gathering::Gap> {
+/// Why nothing can be proposed where the record may be missing plays and holds none.
+const NO_PLAY_KEPT: &str = "the record holds no play it can place on a title";
+
+/// What a plan was drawn as, and how many times the history it was drawn from had been
+/// deleted.
+struct Drawn {
+    /// The plan, or nothing where nothing matches.
+    plan: Option<CleanupPlan>,
+    /// How many times the history had been deleted.
+    deletions: u64,
+}
+
+impl Drawn {
+    /// The plan, where the history it was drawn from was not deleted since.
+    ///
+    /// # Errors
+    ///
+    /// Where it was.
+    fn standing(self, ctx: &Ctx) -> Result<Option<CleanupPlan>, gathering::Gap> {
+        if super::playback::deletions(ctx) == Some(self.deletions) {
+            Ok(self.plan)
+        } else {
+            Err(gathering::Gap::short(DELETED_MEANWHILE.to_owned()))
+        }
+    }
+}
+
+/// A plan drawn now from what the household watched and asked.
+async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Drawn, gathering::Gap> {
     let read = gathering::read(ctx, fillers).await?;
+    drawn_from(ctx, &read).await
+}
+
+/// A plan drawn now from what was `read`, borne out by the media server where the record may
+/// be missing a play.
+async fn drawn_from(ctx: &Ctx, read: &gathering::Read) -> Result<Drawn, gathering::Gap> {
     let titles = choosing::chosen(
         &choosing::Weighed {
             now: ctx.stamp(),
@@ -148,11 +185,30 @@ async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, gath
         },
         &read.held,
     );
-    Ok((!titles.is_empty()).then(|| plan_of(ctx, titles)))
+    let stood = match &read.doubt {
+        Some(doubt) if read.played.is_empty() => {
+            return Err(gathering::Gap::short(doubt.said(NO_PLAY_KEPT)));
+        }
+        Some(doubt) => asking::borne_out(ctx, read, doubt, titles).await?,
+        None => asking::Stood {
+            titles,
+            held_back: Vec::new(),
+            limit: None,
+        },
+    };
+    Ok(Drawn {
+        plan: (!stood.titles.is_empty()).then(|| plan_of(ctx, stood)),
+        deletions: read.deletions,
+    })
 }
 
-/// The plan of `titles`, drawn now.
-fn plan_of(ctx: &Ctx, titles: Vec<CleanupTitle>) -> CleanupPlan {
+/// The plan of what `stood`, drawn now.
+fn plan_of(ctx: &Ctx, stood: asking::Stood) -> CleanupPlan {
+    let asking::Stood {
+        titles,
+        held_back,
+        limit,
+    } = stood;
     CleanupPlan {
         id: identified(&titles),
         drawn: ctx.stamp(),
@@ -162,6 +218,8 @@ fn plan_of(ctx: &Ctx, titles: Vec<CleanupTitle>) -> CleanupPlan {
             .map(|candidate| candidate.file.size)
             .sum(),
         titles,
+        held_back,
+        limit,
     }
 }
 
@@ -174,20 +232,25 @@ fn identified(titles: &[CleanupTitle]) -> String {
 /// What proving cleanup comes to now.
 async fn proved(ctx: &Ctx, fillers: &Fillers) -> Came {
     match gathering::read(ctx, fillers).await {
-        Err(gap) if gap.unasked => Came::Unknown { why: gap.why },
-        Err(gap) => Came::Unproven { why: gap.why },
+        Err(gap) => short_of(gap),
         Ok(read) => {
             let short = read.curators.iter().find(|gap| !gap.unasked);
             match short.or_else(|| read.curators.first()) {
-                None => Came::Working,
-                Some(gap) if gap.unasked => Came::Unknown {
-                    why: gap.why.clone(),
-                },
-                Some(gap) => Came::Unproven {
-                    why: gap.why.clone(),
-                },
+                None => drawn_from(ctx, &read)
+                    .await
+                    .map_or_else(short_of, |_| Came::Working),
+                Some(gap) => short_of(gap.clone()),
             }
         }
+    }
+}
+
+/// What a proof that fell short by `gap` comes to.
+fn short_of(gap: gathering::Gap) -> Came {
+    if gap.unasked {
+        Came::Unknown { why: gap.why }
+    } else {
+        Came::Unproven { why: gap.why }
     }
 }
 
@@ -233,6 +296,9 @@ fn report(ctx: &Ctx, drawn: Answered) -> Result<CleanupReport, Box<Problem>> {
         rehearsed: ctx.dry_run,
     })
 }
+
+/// Why no plan is drawn from a history deleted while it was read.
+const DELETED_MEANWHILE: &str = "the viewing history was deleted while the plan was drawn";
 
 /// The refusal of an apply while cleanup is held.
 fn held() -> Box<Problem> {

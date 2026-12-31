@@ -235,29 +235,6 @@ fn a_grant_naming_a_credential_by_its_earlier_name_is_rewritten_and_journalled()
                 .any(|change| matches!(change.kind, Kind::Rewritten { .. }))
         });
     assert!(rewritten);
-    assert!(super::clashing(&ctx).is_empty());
-}
-
-#[tokio::test]
-async fn two_credentials_that_would_share_a_name_are_named_when_settings_are_filed() {
-    let heard = std::sync::Arc::new(lemonfiber_fixtures::heard::Heard::default());
-    let ctx = holding(
-        "credentials-clashing",
-        &[(
-            crate::config::credentials::ORDINALS_KEY,
-            "nzbhydra2@indexer.search=1,prowlarr@indexer.search=1",
-        )],
-    )
-    .with_narrator(heard.clone());
-
-    crate::settings::filing::everything(&ctx).await;
-
-    let said = heard.said();
-    assert!(
-        said.iter()
-            .any(|line| line.contains("both be kept as INDEXER_SEARCH_API_KEY")),
-        "{said:?}"
-    );
 }
 
 #[test]

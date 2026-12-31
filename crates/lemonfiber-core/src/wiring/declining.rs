@@ -12,7 +12,7 @@ use crate::app::invite::declining::SERVICE;
 use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
 
-use super::settling::{plugins_ask, reached, stack_ask};
+use super::settling::{answering, held_for, plugins_ask, stack_ask};
 use super::{Chosen, Reaches, Wired};
 use crate::origin::Origin;
 
@@ -42,10 +42,10 @@ pub(super) fn acts_on(
     let filler = |capability: &str| {
         let ask = stack_ask(capability);
         let asked = plugins_ask(manifest, crate::PRODUCT, &ask);
-        match reached(manifest, (installed, trusted), &asked, &ask, chosen) {
-            Reaches::Asked { services, .. } => <[String; 1]>::try_from(services).ok(),
-            Reaches::ByName { .. } => None,
-        }
+        let parts = (installed, trusted);
+        let held = held_for(manifest, parts, &ask);
+        let (services, _) = answering(manifest, parts, (&asked, &held), &ask, chosen);
+        <[String; 1]>::try_from(services).ok()
     };
     let Some([accounts]) = filler(source::CAPABILITY) else {
         return ActsOn::Unsettled;

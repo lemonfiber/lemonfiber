@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "from": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "titles": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

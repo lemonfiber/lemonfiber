@@ -432,6 +432,30 @@
         }
       },
       {
+        "category": "credentials",
+        "check": "credentials.unfiled",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Credentials in the settings file",
+        "verdict": {
+          "note": "the settings file holds none",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "credentials",
+        "check": "credentials.sharing-a-name",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Credentials that would share a name",
+        "verdict": {
+          "note": "each service's are kept under names of its own",
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "services",
         "check": "services.locked-out",
         "origin": {
@@ -466,6 +490,18 @@
         "title": "Administrators a reset left without their right",
         "verdict": {
           "note": "no reset left anybody without it",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.unread-settings",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Settings that cannot be read",
+        "verdict": {
+          "note": null,
           "outcome": "pass"
         }
       },

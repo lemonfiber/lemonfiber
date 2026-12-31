@@ -107,11 +107,14 @@
     "/lemonfiber/torrent.crossseed/v1/paths": {
       "$ref": "operations/paths.json"
     },
-    "/lemonfiber/torrent.crossseed/v1/proved": {
-      "$ref": "operations/proved.json"
-    },
     "/lemonfiber/torrent.crossseed/v1/search": {
       "$ref": "operations/search.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/test_file": {
+      "$ref": "operations/test_file.json"
+    },
+    "/lemonfiber/torrent.crossseed/v1/test_match": {
+      "$ref": "operations/test_match.json"
     },
     "/lemonfiber/torrent.crossseed/v1/use_client": {
       "$ref": "operations/use_client.json"

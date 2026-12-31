@@ -44,6 +44,7 @@ async fn became(
     caller: Caller,
     Path(job): Path<String>,
 ) -> Response {
+    unnamed(&serving).await;
     answered(&job, serving.jobs.about(&job, &caller).await)
 }
 
@@ -57,6 +58,7 @@ async fn released(
     caller: Caller,
     Path(job): Path<String>,
 ) -> Response {
+    unnamed(&serving).await;
     answered(&job, serving.jobs.stop(&job, &caller).await)
 }
 
@@ -66,7 +68,14 @@ async fn forgotten(
     caller: Caller,
     Path(job): Path<String>,
 ) -> Response {
+    unnamed(&serving).await;
     answered(&job, serving.jobs.forget(&job, &caller).await)
+}
+
+/// Let go of each answer that names what was played, where the viewing history was deleted
+/// since.
+async fn unnamed(serving: &Serving) {
+    serving.jobs.unnamed(serving.ctx.history_deletions()).await;
 }
 
 /// Where the work a name stands for stands, or the refusal of a name with nothing

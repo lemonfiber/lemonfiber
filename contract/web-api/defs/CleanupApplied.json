@@ -8,7 +8,7 @@
       "$ref": "Instant.json"
     },
     "files": {
-      "description": "Each file it asked a curator to remove, and what that came to.",
+      "description": "Each file it asked a curator to remove, and what that came to; none where the viewing\nhistory was deleted while it ran, the change journal naming each.",
       "type": "array",
       "items": {
         "$ref": "CleanedFile.json"

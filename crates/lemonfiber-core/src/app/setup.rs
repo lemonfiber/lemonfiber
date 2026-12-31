@@ -7,7 +7,7 @@
 
 mod answering;
 mod guarding;
-mod proving;
+pub(crate) mod proving;
 
 pub use answering::{setup, SetupAction};
 pub(crate) use guarding::checking;

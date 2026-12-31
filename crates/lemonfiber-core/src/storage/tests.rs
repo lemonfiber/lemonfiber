@@ -40,8 +40,8 @@ async fn a_link_planted_where_a_probe_might_go_is_never_followed() {
 #[test]
 fn every_probe_takes_names_of_its_own() {
     let dir = std::path::Path::new("/data");
-    let (first, first_link) = super::names(dir);
-    let (second, _) = super::names(dir);
+    let (first, first_link) = super::names(dir, dir);
+    let (second, _) = super::names(dir, dir);
 
     assert_ne!(first, second);
     assert_eq!(
@@ -54,4 +54,33 @@ fn every_probe_takes_names_of_its_own() {
     assert!(first.file_name().is_some_and(|name| name
         .to_string_lossy()
         .starts_with(".lemonfiber-hardlink-probe")));
+}
+
+/// What another run left behind an hour ago is removed at the next probe; what is newer, and a
+/// file that only looks like one, stays.
+#[tokio::test]
+async fn a_probe_another_run_was_cut_off_in_is_cleared_away() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("probe-abandoned");
+    let long_ago = std::time::SystemTime::now() - super::ABANDONED * 2;
+    let made = |name: &str, old: bool| {
+        let at = dir.join(name);
+        let file = std::fs::File::create(&at);
+        assert!(file.is_ok_and(|file| !old || file.set_modified(long_ago).is_ok()));
+        at
+    };
+    let ours = format!(".lemonfiber-hardlink-probe-{}-900", std::process::id());
+    let gone = [
+        made(".lemonfiber-hardlink-probe-0-1", true),
+        made(".lemonfiber-hardlink-probe-0-1.link", true),
+    ];
+    let stays = [
+        made(".lemonfiber-hardlink-probe-0-2", false),
+        made(&ours, true),
+        made("film.mkv", true),
+    ];
+
+    let _ = super::test_link(&lemonfiber_adapters::Disk, dir.path()).await;
+
+    assert!(gone.iter().all(|at| !at.exists()));
+    assert!(stays.iter().all(|at| at.exists()));
 }

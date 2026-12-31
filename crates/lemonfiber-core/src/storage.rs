@@ -24,6 +24,9 @@ use crate::ports::filesystem::{FileSystem, Identity};
 /// recognises as lemonfiber's rather than a mystery file in their media.
 const PROBE: &str = ".lemonfiber-hardlink-probe";
 
+/// How long ago another run made a probe file before it is taken for one that was cut off.
+const ABANDONED: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
 /// What a location that cannot hardlink costs, in concrete terms — stated the
 /// same way wherever it is reported, at setup and in a later diagnosis, because
 /// "hardlinks unsupported" means nothing and this is what it means.
@@ -63,12 +66,25 @@ pub enum Linked {
 /// file is created new, which is refused through a link, because the directory is one
 /// containers can write to.
 pub(crate) async fn test_link(filesystem: &dyn FileSystem, dir: &Path) -> Linked {
-    let (probe, linked) = names(dir);
+    test_link_into(filesystem, dir, dir).await.0
+}
+
+/// The same test from `dir` into `into`: the file is made under the one and its second name
+/// under the other. Both must exist already. Answers with it each of the two that is still
+/// there after it was removed.
+pub(crate) async fn test_link_into(
+    filesystem: &dyn FileSystem,
+    dir: &Path,
+    into: &Path,
+) -> (Linked, Vec<PathBuf>) {
+    for beneath in [dir, into] {
+        swept(beneath);
+    }
+    let (probe, linked) = names(dir, into);
 
     if let Err(fault) = filesystem.touch(&probe).await {
-        return Linked::Unwritable {
-            message: fault.message,
-        };
+        let message = fault.message;
+        return (Linked::Unwritable { message }, Vec::new());
     }
 
     let original = filesystem.identify(&probe).await.ok();
@@ -86,21 +102,44 @@ pub(crate) async fn test_link(filesystem: &dyn FileSystem, dir: &Path) -> Linked
         }
     };
 
-    filesystem.remove(&linked).await;
-    filesystem.remove(&probe).await;
-    result
+    let mut left = Vec::new();
+    for made in [linked, probe] {
+        filesystem.remove(&made).await;
+        if filesystem.identify(&made).await.is_ok() {
+            left.push(made);
+        }
+    }
+    (result, left)
 }
 
-/// The probe file's name under `dir` and the second name it is linked to, both this
-/// run's own: named for this process and a count of the probes it has made.
-fn names(dir: &Path) -> (PathBuf, PathBuf) {
+/// Remove each file a probe that was cut off left in `dir`: one named as only a probe names
+/// its files, by another run than this one, more than [`ABANDONED`] ago.
+fn swept(dir: &Path) {
+    let ours = format!("{PROBE}-{}-", std::process::id());
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with(&format!("{PROBE}-")) || name.starts_with(&ours) {
+            continue;
+        }
+        let left = entry.metadata().ok().filter(std::fs::Metadata::is_file);
+        let age = left.and_then(|left| left.modified().ok()?.elapsed().ok());
+        if age.is_some_and(|age| age >= ABANDONED) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// The probe file's name under `dir` and the second name under `into` it is linked to, both
+/// this run's own: named for this process and a count of the probes it has made.
+fn names(dir: &Path, into: &Path) -> (PathBuf, PathBuf) {
     static MADE: AtomicU64 = AtomicU64::new(0);
     let name = format!(
         "{PROBE}-{}-{}",
         std::process::id(),
         MADE.fetch_add(1, Ordering::Relaxed)
     );
-    (dir.join(&name), dir.join(format!("{name}.link")))
+    (dir.join(&name), into.join(format!("{name}.link")))
 }
 
 /// Whether two entries name the same underlying file.

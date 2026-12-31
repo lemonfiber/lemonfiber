@@ -8,7 +8,7 @@ use lemonfiber_fixtures::confined::Keyed;
 use lemonfiber_fixtures::http::Fake;
 
 use super::super::super::store;
-use super::{answering_first, asked, drawn, holding, setting, stack};
+use super::{answering_first, asked, drawn, holding, journalled, setting, stack};
 use crate::app::{CleanupAction, Ctx};
 use crate::error::codes::cleanup::{NO_WATCH_DATA, PLAN_CHANGED};
 use crate::model::{Cleaned, CleanedFile, CleanupState};
@@ -222,4 +222,34 @@ async fn space_running_short_on_a_machine_running_no_cleanup_draws_nothing() {
 
     super::super::super::pressed(&ctx).await;
     assert!(crate::app::outbox::load(&ctx).history().is_empty());
+}
+
+/// A deletion finished after it was cut off takes out what was cleaned before it alone.
+#[tokio::test]
+async fn a_deletion_leaves_what_the_journal_says_was_watched_since_it_began() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-cleaned-since", http, 200);
+    let id = drawn(&ctx).await;
+    assert!(asked(&ctx, CleanupAction::Apply { id }).await.is_ok());
+    let said = journalled(&ctx);
+    let since = said.lines().find(|line| line.contains("last_played"));
+    let mut before: serde_json::Value =
+        serde_json::from_str(since.unwrap_or_default()).unwrap_or_default();
+    let began = ctx.stamp().earlier(60);
+    if let Some(at) = before.pointer_mut("/at") {
+        *at = serde_json::json!(began.earlier(60));
+    }
+    let journal = crate::app::targets::layout(&ctx).map(|paths| paths.journal());
+    let journal = journal.unwrap_or_default();
+    let both = format!("{before}\n{}\n", since.unwrap_or_default());
+    assert!(std::fs::write(&journal, both).is_ok());
+
+    let taken = crate::app::recover::unwatched_until(&journal, began);
+
+    assert_eq!(taken.ok(), Some(1));
+    let left: Vec<bool> = journalled(&ctx)
+        .lines()
+        .map(|line| line.contains("last_played"))
+        .collect();
+    assert_eq!(left, [false, true]);
 }
