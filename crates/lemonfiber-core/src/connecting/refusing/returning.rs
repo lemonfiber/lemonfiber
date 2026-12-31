@@ -106,12 +106,21 @@ pub(crate) fn there_still(name: &str, left: &[ConnectionLeft]) -> Problem {
     Problem::new(
         connect::THERE_STILL,
         format!("{name} answers, and not everything lemonfiber made there is out of it"),
-        format!("These are there still: {}.", left.join("; ")),
-        Remedy::new("Do this again").with_detail("lemonfiber media-server disconnect"),
+        format!(
+            "These are there still, with what stands in the way: {}. Nothing else in the stack is \
+             wired until they are out or you end the connection without that.",
+            left.join("; ")
+        ),
+        Remedy::new("Put right what stands in the way, and wire the stack, which tries again")
+            .with_detail("lemonfiber seed"),
     )
     .or_try(
-        Remedy::new("Or forget the connection, and remove those there yourself")
-            .with_detail("lemonfiber media-server disconnect --forget"),
+        Remedy::new(
+            "Or end the connection and leave those there. Then take them out yourself, signed in \
+             to that server as its administrator: each key among its API keys, each account among \
+             its users",
+        )
+        .with_detail("lemonfiber media-server disconnect --forget"),
     )
 }
 

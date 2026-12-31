@@ -297,7 +297,8 @@ codes! {
         since: "0.20.0",
         meaning: "Your own media server answers, and something lemonfiber made there could not be \
             taken out yet. The connection stays until it is.",
-        remedy: "Disconnect again, or forget the connection with --forget.",
+        remedy: "Wire the stack again, which tries again, or end the connection with --forget and \
+            take out by hand what the message names.",
         household: fault,
     }
     /// Said where a service beside the media server holds its credential and cannot be told to
