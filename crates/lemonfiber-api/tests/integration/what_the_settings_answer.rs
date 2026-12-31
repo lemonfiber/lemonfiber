@@ -19,6 +19,7 @@ use lemonfiber_api::router::Serving;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Settling};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::keys::Scope;
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{Chance, Stopped};
 
 /// A run over the stack this repository carries, keeping its settings in `named`.
@@ -467,6 +468,67 @@ async fn a_change_is_written_once_the_offer_of_its_review_is_sent_back() {
     assert_eq!(said["data"]["review"]["stance"], "applied", "{said}");
     assert!(said["data"]["review"]["offer"].is_null(), "{said}");
     assert!(held("off"), "{said}");
+}
+
+/// A credential its service refuses, or that nothing answers for, is not written however it is
+/// agreed to: the offer that stands goes as far as the service, the credential in force stays,
+/// and the answer says why without either value.
+#[tokio::test]
+async fn a_credential_no_service_accepts_is_not_written_with_the_offer_that_stands() {
+    for (named, answers, said_so) in [
+        (
+            "credential-refused",
+            Fake::always(Answer::reply(401, "")),
+            "the service refused the replacement",
+        ),
+        (
+            "credential-unproven",
+            Fake::silent(),
+            "the replacement could not be proven",
+        ),
+    ] {
+        let (ctx, env, at) = holding_settings(named);
+        let written = std::fs::write(
+            &env,
+            "INDEXER_URL=https://indexer.example/api\nINDEXER_APIKEY=k3pt-in-force\n",
+        );
+        assert!(written.is_ok(), "{written:?}");
+        let ctx = ctx.with_http(answers.clone());
+        let asked = serde_json::json!({ "key": "INDEXER_APIKEY", "value": "m1styped" });
+
+        let (status, read) = changing(&ctx, Caller::Operator, &asked).await;
+        let offer = &read["data"]["review"]["offer"];
+        assert_eq!(status, 200, "{named}: {read}");
+        assert!(offer.is_string(), "{named}: {read}");
+        assert!(
+            !answers.asked_for("indexer.example"),
+            "{named}: a review asked the service"
+        );
+        let before = everything(&at);
+
+        let agreed = serde_json::json!({
+            "key": "INDEXER_APIKEY", "value": "m1styped", "offer": offer,
+        });
+        let (status, said) = changing(&ctx, Caller::Operator, &agreed).await;
+        let review = &said["data"]["review"];
+        assert_eq!(status, 200, "{named}: {said}");
+        assert_eq!(review["stance"], "blocked", "{named}: {said}");
+        assert!(review["offer"].is_null(), "{named}: {said}");
+        let why = review["refusal"].to_string();
+        assert!(
+            why.contains(said_so) && why.contains("the one in force was kept"),
+            "{named}: {said}"
+        );
+        assert!(
+            answers.asked_for("indexer.example"),
+            "{named}: the service was never asked"
+        );
+        for value in ["k3pt-in-force", "m1styped"] {
+            assert!(!read.to_string().contains(value), "{named}: {read}");
+            assert!(!said.to_string().contains(value), "{named}: {said}");
+        }
+        assert_eq!(everything(&at), before, "{named}");
+    }
 }
 
 /// Each write refuses a name the other takes, saying which command takes it, and changes

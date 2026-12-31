@@ -156,11 +156,11 @@ impl Review {
 
     /// The same proposal, turned away with the file left as it was.
     ///
-    /// The sentence carries the way past it where there is one — a replacement
-    /// nothing could reach, or work still in flight, are the operator's own call and
-    /// each says how to make it. A refusal nobody may override says what to do
-    /// instead, because a refusal with no way past it is what people go and edit the
-    /// file to get around.
+    /// The sentence carries the way past it where there is one — work still in flight is
+    /// the operator's own call, and it says how to make it. A refusal nobody may
+    /// override, a replacement its service refused or nothing could reach among them,
+    /// says what to do instead, because a refusal with no way past it is what people go
+    /// and edit the file to get around.
     #[must_use]
     pub fn blocked(mut self, refusal: impl Into<crate::error::Reason>) -> Self {
         self.stance = Stance::Blocked;

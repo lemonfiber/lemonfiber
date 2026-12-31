@@ -287,14 +287,22 @@ pub(super) fn music_choice(choice: &MusicChoice) -> Lines {
 /// rehearsed and what became of applying it to the music service.
 pub(super) fn music(report: &MusicReport) -> Lines {
     let mut lines = music_choice(&report.choice);
+    let repeated = report.replaces.as_ref() == Some(&report.choice);
+    let told = |became: &str| {
+        if repeated {
+            report.changes.clone()
+        } else {
+            saved(became, Some(&report.changes))
+        }
+    };
     if matches!(
         report.disposition,
         Disposition::Rehearsed | Disposition::Pending
     ) {
-        lines.spaced(saved("Would save.", Some(&report.changes)));
+        lines.spaced(told("Would save."));
         return lines;
     }
-    lines.spaced(saved("Saved.", Some(&report.changes)));
+    lines.spaced(told("Saved."));
     match &report.outcome {
         None | Some(Triggered::Started) => {
             lines.put("Applied to the music service.");

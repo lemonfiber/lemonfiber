@@ -18,6 +18,10 @@ use crate::ports::media::MUSIC;
 use crate::ports::service::MusicQuality;
 use crate::reconfigure::Yes;
 
+/// What choosing the format on record already changes.
+const AGAIN: &str = "This format is the one on record already, so nothing on record changes: \
+                     it is only applied to the music service again.";
+
 /// Record the audio format for music and apply it to the music service, reporting what
 /// became of both.
 ///
@@ -35,6 +39,11 @@ pub(crate) async fn music(
     let replaces = selection
         .music_chosen()
         .then(|| super::quality::music_choice(selection.music()));
+    let changes = if selection.music_chosen() && selection.music() == format {
+        AGAIN
+    } else {
+        crate::quality::CHANGES
+    };
     let before = super::quality::said(&selection);
     selection.set_music(format);
     let words = [before.as_str(), &super::quality::said(&selection)];
@@ -54,7 +63,7 @@ pub(crate) async fn music(
             disposition,
             offer,
             outcome: None,
-            changes: crate::quality::CHANGES.to_owned(),
+            changes: changes.to_owned(),
         });
     }
 
@@ -67,7 +76,7 @@ pub(crate) async fn music(
         disposition: Disposition::Recorded,
         offer: None,
         outcome: Some(outcome),
-        changes: crate::quality::CHANGES.to_owned(),
+        changes: changes.to_owned(),
     })
 }
 

@@ -157,6 +157,32 @@ fn the_music_choice_reports_what_became_of_applying_it() {
     assert!(!text.contains("Applied"));
 }
 
+/// Choosing the format on record already says what that changes, and claims no save.
+#[test]
+fn a_format_on_record_already_is_not_said_to_be_saved() {
+    for disposition in [
+        Disposition::Rehearsed,
+        Disposition::Pending,
+        Disposition::Recorded,
+    ] {
+        let text = music(&MusicReport {
+            offer: None,
+            replaces: Some(music_pick()),
+            rehearsed: false,
+            choice: music_pick(),
+            disposition,
+            outcome: None,
+            changes: "nothing on record changes".to_owned(),
+        })
+        .text();
+        assert!(text.contains("nothing on record changes"), "{text}");
+        assert!(
+            !text.contains("Would save.") && !text.contains("Saved."),
+            "{text}"
+        );
+    }
+}
+
 #[test]
 fn an_upgrade_states_its_cost_before_it_is_confirmed() {
     let media = vec![UpgradeMedia {

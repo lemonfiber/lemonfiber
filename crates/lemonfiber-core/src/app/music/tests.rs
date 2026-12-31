@@ -144,6 +144,7 @@ async fn a_format_is_recorded_once_the_offer_of_its_review_is_sent_back() {
     let first = reviewed(Format::Lossless, Yes::Unsaid).await;
     assert_eq!(first.disposition, Disposition::Pending);
     assert!(first.outcome.is_none() && first.replaces.is_none());
+    assert_eq!(first.changes, crate::quality::CHANGES);
     let offer = first.offer.unwrap_or_default();
     assert!(!offer.is_empty());
 
@@ -161,8 +162,16 @@ async fn a_format_is_recorded_once_the_offer_of_its_review_is_sent_back() {
 
     let again = reviewed(Format::Lossless, Yes::Unsaid).await;
     assert_eq!(again.disposition, Disposition::Pending);
-    assert_eq!(
-        again.replaces.map(|choice| choice.format).as_deref(),
-        Some(Format::Lossless.label())
-    );
+    assert_eq!(again.replaces.as_ref(), Some(&again.choice));
+    assert_eq!(again.choice.format, Format::Lossless.label());
+    assert_eq!(again.changes, super::AGAIN);
+    let applied = reviewed(
+        Format::Lossless,
+        Yes::Offer(again.offer.unwrap_or_default()),
+    )
+    .await;
+    assert_eq!(applied.changes, super::AGAIN);
+    assert!(matches!(applied.outcome, Some(Triggered::Started)));
+    let changed = reviewed(other, Yes::Unsaid).await;
+    assert_eq!(changed.changes, crate::quality::CHANGES);
 }

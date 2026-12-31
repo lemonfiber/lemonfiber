@@ -23,6 +23,13 @@
 //! other by its code alone. [`MOVED`] is every code it carries, and the web API
 //! publishes the list among the refusals it answers with, each at the status its code
 //! is declared with, so a code added here reaches a client as a regenerated diff.
+//!
+//! **One setting changed over `config-set` and a quality choice over `quality-set` are the
+//! two that raise no such refusal.** What each answers without an offer is its review,
+//! which carries the offer that agrees to it, so an offer that no longer stands is
+//! answered with that review anew: nothing is written, and a client reads what stands
+//! now, and what agrees to it, from the answer it has rather than by asking again. A
+//! review still pending is how it knows that its offer was not spent.
 
 use crate::error::codes::{
     cred, gone, life, migrate, pair, plugin, rate, remove, repair, restore, setting, space, stack,

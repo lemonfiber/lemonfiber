@@ -6,9 +6,9 @@
 //!
 //! The two answers beyond the value are what the operator said about going ahead:
 //! reconfiguration weighs a change before it writes and turns away one it cannot show
-//! to be safe, and these are how that is answered. Both are words a surface already
-//! has — a `--confirm` on a command line and a `confirm` in a request body are one
-//! word, and so are the two `wait`s.
+//! to be safe, and these are how that is answered. Each surface has its own word for the
+//! first: a command line carries `--confirm`, and a request body the `offer` its review
+//! named itself by. The second is `wait` on both.
 
 use super::Waiting;
 use crate::reconfigure::Yes;
@@ -22,11 +22,11 @@ pub struct Setting {
     pub value: String,
     /// How far the operator has said yes to the change.
     ///
-    /// Having agreed answers three things, and they are one decision: a change setup
-    /// catalogued as consequential is not applied without it, a replacement credential no service
-    /// could be reached to prove is not stored without it, and a change found to be
+    /// Having agreed answers two things, and they are one decision: a change setup
+    /// catalogued as consequential is not applied without it, and a change found to be
     /// about to overwrite a hand-edit or interrupt a download is not carried out
-    /// without it.
+    /// without it. It says nothing for a replacement credential: one its service refused,
+    /// or that nothing could be reached to prove, is not stored whatever was agreed to.
     pub yes: Yes,
     /// Whether to let anything still coming down finish first.
     ///
