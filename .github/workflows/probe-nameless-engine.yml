@@ -19,20 +19,27 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' -o oldest https://github.com/docker/compose/releases/download/v2.20.0/docker-compose-linux-x86_64
           echo "b49e358d11c198fa228fb7eca2a177affd8e1e33e06d29940668668482f797cd  oldest" | sha256sum --check --strict || exit 1
           chmod +x oldest
-          latest() { docker compose "$@"; }
-          oldest() { ./oldest "$@"; }
+          printf '#!/bin/sh\nexec docker compose "$@"\n' > latest; chmod +x latest; PATH="$PWD:$PATH"
           standing() { docker ps -a --filter label=com.docker.compose.project=s --format '{{.Names}} {{.Status}}' | sort; }
           one='  %s:\n    image: alpine:3.20\n    command: [sleep, "600"]\n'
           for compose in latest oldest; do
             echo "######## $($compose version)"
-            for wants in none 'depends_on: [a]' 'depends_on: {a: {condition: service_started}}' 'depends_on: {a: {condition: service_started, required: false}}' 'network_mode: "service:a"'; do
-              { echo 'services:'; printf "$one" a; printf "$one" b; if [ "$wants" != none ]; then echo "    $wants"; fi; printf "$one" c; } > compose.yml
-              for named in '' '-- a b c'; do
-                echo "== b with $wants, up $named"
-                $compose -p s up --detach --scale=a=0 --no-recreate $named 2>&1 | grep -v -E 'Creating|Created|Starting|Pull'; echo "code ${PIPESTATUS[0]}"
-                standing
-                $compose -p s down --timeout 1 >/dev/null 2>&1
+            for wants in none 'depends_on: [a]' 'depends_on: {a: {condition: service_healthy}}' 'depends_on: {a: {condition: service_started, required: false}}' 'network_mode: "service:a"'; do
+              { echo 'services:'; printf "$one" a; echo '    healthcheck: {test: ["CMD", "true"], interval: 1s}'; printf "$one" b; if [ "$wants" != none ]; then echo "    $wants"; fi; printf "$one" c; printf "$one" d; echo '    profiles: [other]'; } > compose.yml
+              for scales in '--scale=a=0' '--scale=a=0 --scale=b=0'; do
+                for named in '' '-- a b c' '-- b c'; do
+                  echo "== b with $wants, up $scales $named"
+                  timeout 60 $compose -p s up --detach $scales --no-recreate $named > said 2>&1; code=$?
+                  grep -iE 'error|cannot|no such|depend' said; echo "code $code"
+                  standing
+                  docker ps -aq --filter label=com.docker.compose.project=s | xargs -r docker rm -f >/dev/null
+                done
               done
             done
+            echo "== leaving out one whose profile is not on"
+            $compose -p s up --detach --scale=d=0 --no-recreate -- c 2>&1 | tail -2; echo "code ${PIPESTATUS[0]}"
+            echo "== leaving out one that has a container"
+            $compose -p s up --detach --no-recreate -- a c >/dev/null 2>&1; $compose -p s up --detach --scale=a=0 --no-recreate -- a c 2>&1 | tail -2; standing
+            docker ps -aq --filter label=com.docker.compose.project=s | xargs -r docker rm -f >/dev/null
           done
           exit 0
