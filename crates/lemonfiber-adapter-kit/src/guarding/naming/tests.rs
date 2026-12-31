@@ -22,7 +22,7 @@ fn a_name_that_may_repeat_a_secret_is_left_out() {
         ("hun", &hunter),
         ("my-abc123", &short),
         ("abc%3123", &secret(&["abc", "1", "23"])),
-        ("YWJjMTIz", &short),
+        ("YWJjMTI0", &secret(&["abc", "124"])),
     ] {
         assert!(!is_said(name, &json!({ "password": password })), "{name}");
     }
