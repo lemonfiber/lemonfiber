@@ -1,4 +1,6 @@
-use lemonfiber_core::plugin::{CaseVerdict as Verdict, Conformed, Judged, Violation};
+use lemonfiber_core::plugin::{
+    AskedOf, CaseVerdict as Verdict, Conformed, Judged, Violation, Without,
+};
 
 use super::judged;
 
@@ -17,6 +19,7 @@ fn read(refusals: Vec<Violation>, cases: Vec<Judged>, conforms: bool) -> Conform
         id: "subber".to_owned(),
         refusals,
         cases,
+        asks: Vec::new(),
         conforms,
     }
 }
@@ -111,4 +114,63 @@ fn each_case_is_said_under_its_contract_and_the_whole_is_judged() {
     assert!(json.contains(r#""kind":"plugin-conformance""#), "{json}");
     assert!(json.contains(r#""api_version""#), "{json}");
     assert!(json.contains(r#""conforms":true"#), "{json}");
+}
+
+/// Each contract gets a line of its own, whether the plugin is older, at it, newer or speaks
+/// one this build does not know, and none of them changes what the whole comes to.
+#[test]
+fn what_is_asked_of_each_contract_is_said_and_fails_no_plugin() {
+    let one = |contract: &str, asked: Option<u32>, declared: u32| AskedOf {
+        service: "subber-adapter".to_owned(),
+        contract: contract.to_owned(),
+        asked,
+        declared,
+        short: asked.is_some_and(|asked| declared < asked),
+        without: Vec::new(),
+    };
+    let mut whole = read(Vec::new(), Vec::new(), true);
+    whole.cases = vec![case("subtitles.fetch@1", "watch-answers", Verdict::Passed)];
+    whole.asks = vec![
+        one("identity.source@1", Some(3), 1),
+        one("invite.decline@1", Some(2), 2),
+        AskedOf {
+            without: vec![
+                Without {
+                    operation: "sessions".to_owned(),
+                    field: None,
+                    from: 10,
+                },
+                Without {
+                    operation: "register".to_owned(),
+                    field: Some("folder".to_owned()),
+                    from: 11,
+                },
+            ],
+            ..one("media.serve@1", Some(0), 9)
+        },
+        one("made.up@7", None, 4),
+    ];
+
+    let text = said(&whole);
+
+    for (contract, line) in [
+        ("identity.source@1", "asks at least minor 3, it declares 1"),
+        ("invite.decline@1", "asks at least minor 2, it declares 2"),
+        (
+            "media.serve@1",
+            "asks at least minor 0, it declares 9; does without sessions (minor 10), \
+             folder of register (minor 11)",
+        ),
+        ("made.up@7", "this build does not know it, it declares 4"),
+    ] {
+        assert!(
+            text.lines()
+                .any(|one| one.trim_start().starts_with(contract) && one.ends_with(line)),
+            "{contract}: {text}"
+        );
+    }
+    assert!(
+        text.contains("It conforms to every contract it speaks."),
+        "{text}"
+    );
 }

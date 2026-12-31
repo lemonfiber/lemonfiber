@@ -4,15 +4,10 @@
 //! stopped. It is started again whatever that came to, and only a service that ended them and
 //! answers again is said to have signed anybody out.
 
-use lemonfiber_contract::capabilities::request::intake;
-
 use crate::app::Ctx;
 use crate::model::{ResetSignedOut, SignedOutHow, SignedOutOf};
 use crate::ports::service::Failure;
 use crate::wiring::{Filler, Fillers};
-
-/// The minor of `request.intake` every session can be ended from.
-const ENDS_SESSIONS_FROM: u32 = 4;
 
 /// What the request service came to, `how` they stand there and that in words.
 const fn came_to(how: SignedOutHow, said: String) -> ResetSignedOut {
@@ -48,9 +43,7 @@ fn cannot(served: &Filler) -> ResetSignedOut {
 
 /// Whether `filler` can end every session, by the contract it declares.
 fn ends(filler: &Filler) -> bool {
-    filler
-        .declares(intake::CAPABILITY, intake::MAJOR)
-        .is_some_and(|minor| minor >= ENDS_SESSIONS_FROM)
+    crate::app::needing::ENDS_SESSIONS.met_by(filler)
 }
 
 /// What ending every session at `served` would come to, said before it is agreed to. Whether

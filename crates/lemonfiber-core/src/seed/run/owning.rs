@@ -79,16 +79,9 @@ pub(crate) struct Claimable<'f> {
     pub(crate) speaker: &'f Filler,
 }
 
-/// Opting the account a part is claimed through out of what the outside service collects.
-pub(crate) const OPTING: crate::app::needing::Needed = crate::app::needing::Needed {
-    capability: claim::CAPABILITY,
-    major: claim::MAJOR,
-    operation: "opt_out",
-};
-
 /// Whether `speaker` declares a minor of `owner.claim` that holds `opt_out`.
 pub(crate) fn opts(speaker: &Filler) -> bool {
-    OPTING.reached_at(speaker.declares(claim::CAPABILITY, claim::MAJOR))
+    crate::app::needing::OPTING.met_by(speaker)
 }
 
 /// Every part here claimed over `owner.claim` that the operator's choices leave in its

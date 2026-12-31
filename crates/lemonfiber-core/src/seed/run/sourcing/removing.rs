@@ -11,20 +11,12 @@
 use lemonfiber_contract::capabilities::indexer::{search, SOURCE_TAG};
 
 use super::{field, Ctx, SOURCE_KEY};
-use crate::app::needing::Needed;
+use crate::app::needing::REMOVING;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{Failure, IndexerRemoval, IndexerRemoved, RemovesIndexers as _};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
-
-/// Taking an indexer back out, which the indexer search's contract gained after its first
-/// minor.
-const REMOVING: Needed = Needed {
-    capability: search::CAPABILITY,
-    major: search::MAJOR,
-    operation: "remove_indexer",
-};
 
 /// Ask `indexer` to take back out each indexer the core registered there and does not
 /// name among `offered`, each reported on its own.
@@ -43,7 +35,7 @@ pub(super) async fn taken_back(
         return Vec::new();
     }
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
-    if !REMOVING.reached_at(searching.declares(REMOVING.capability, REMOVING.major)) {
+    if !REMOVING.met_by(searching) {
         let why = format!("it does not declare {}", REMOVING.named());
         return gone
             .iter()

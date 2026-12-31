@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::invite::decline;
 
+use crate::app::needing::{LINKS, TOLD_WHOSE};
 use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
 use crate::error::{codes, Problem, Remedy};
@@ -23,31 +24,16 @@ use crate::wiring::Fillers;
 /// The decline service's id in the stack manifest.
 pub(crate) const SERVICE: &str = "decline";
 
-/// The minor of `invite.decline` an invitation carries its sealed password from, and the service
-/// is told which media server it acts on.
-const LINKS_FROM: u32 = 1;
-
-/// The minor of `invite.decline` the service is told from which accounts were there before an
-/// invitation, and removes none of those, and whose locks it may take over.
-const TOLD_WHOSE_FROM: u32 = 2;
-
 /// Whether `filler`, the decline service, speaks a contract from before personal links. One not
 /// asked over that contract is not told apart here.
 pub(crate) fn from_before_links(filler: &crate::wiring::Filler) -> bool {
-    from_before(filler, LINKS_FROM)
+    LINKS.before_it(filler)
 }
 
 /// Whether `filler`, the decline service, speaks a contract from before it is told which accounts
 /// to keep and whose locks it may take over.
 pub(crate) fn from_before_whose(filler: &crate::wiring::Filler) -> bool {
-    from_before(filler, TOLD_WHOSE_FROM)
-}
-
-/// Whether `filler`, the decline service, speaks its contract at a minor below `minor`.
-fn from_before(filler: &crate::wiring::Filler, minor: u32) -> bool {
-    filler
-        .declares(decline::CAPABILITY, decline::MAJOR)
-        .is_some_and(|declared| declared < minor)
+    TOLD_WHOSE.before_it(filler)
 }
 
 /// How long the page's own address may take to answer over HTTPS.

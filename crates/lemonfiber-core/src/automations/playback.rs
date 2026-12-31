@@ -11,7 +11,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use super::kept;
 use crate::app::ctx::Wakes;
 use crate::app::hosting::waking::reason;
-use crate::app::needing::Needed;
+use crate::app::needing::SESSIONS;
 use crate::app::{Ctx, Hostable, Outcome};
 use crate::config::held::Hold;
 use crate::error::Problem;
@@ -40,13 +40,6 @@ pub(crate) use watched::{hidden, watched};
 /// What the proof runs against.
 const AGAINST: &str = "the play recorded last";
 
-/// The operation a media server answers what is played on it from.
-pub(super) const SESSIONS: Needed = Needed {
-    capability: serve::CAPABILITY,
-    major: serve::MAJOR,
-    operation: "sessions",
-};
-
 /// What a playback-stats command asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlaybackStatsAction {
@@ -69,11 +62,7 @@ pub enum PlaybackStatsAction {
 /// Whether this stack runs playback statistics: a filler of `media.serve` declares the minor
 /// `sessions` came at.
 pub(crate) fn runs(fillers: &crate::wiring::Fillers) -> bool {
-    SESSIONS.reached_at(crate::app::targets::declared(
-        fillers,
-        serve::CAPABILITY,
-        serve::MAJOR,
-    ))
+    SESSIONS.met_among(fillers)
 }
 
 /// Whether this stack runs playback statistics, and the media server asked over

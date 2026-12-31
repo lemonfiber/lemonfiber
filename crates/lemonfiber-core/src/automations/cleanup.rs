@@ -5,8 +5,8 @@
 
 use lemonfiber_contract::capabilities::library::curate;
 
-use super::playback::SESSIONS;
 use super::{kept, Came, Proved};
+use crate::app::needing::SESSIONS;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::error::Problem;
@@ -33,8 +33,7 @@ const AUTOMATION: &str = "library cleanup";
 fn runs_on() -> String {
     format!(
         "{} at minor {} and library.curate for video",
-        SESSIONS.capability,
-        SESSIONS.since().unwrap_or_default()
+        SESSIONS.capability, SESSIONS.from
     )
 }
 

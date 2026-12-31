@@ -26,12 +26,12 @@
 use lemonfiber_contract::capabilities::indexer::{search, source, SOURCE_TAG};
 
 use super::Ctx;
-use crate::app::needing::Needed;
+use crate::app::needing::{ADDING, PROTOCOL, REKEYS};
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{
     AddsIndexers as _, Failure, IndexerAdded, IndexerProtocol, Sourcing as _, TorznabApi,
-    TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM,
+    TorznabIndexer,
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};
@@ -39,13 +39,6 @@ use crate::wiring::{Address, Filler, Fillers};
 mod caps;
 pub(crate) mod operators;
 mod removing;
-
-/// Registering a source, which the indexer search's contract gained after its first minor.
-const ADDING: Needed = Needed {
-    capability: search::CAPABILITY,
-    major: search::MAJOR,
-    operation: "add_indexer",
-};
 
 /// The field a source's key fingerprint is kept under in the indexer search's baseline,
 /// before the name the core registers the source as.
@@ -212,7 +205,7 @@ struct Handing<'a> {
 /// `add_indexer`, or what handing it `named` comes to where it declares none.
 fn adding(fillers: &Fillers, indexer: &Filler, named: &str) -> Result<Option<u32>, State> {
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
-    let declared = searching.declares(ADDING.capability, ADDING.major);
+    let declared = ADDING.declared_by(searching);
     if ADDING.reached_at(declared) {
         Ok(declared)
     } else {
@@ -239,9 +232,7 @@ async fn handed(
         api,
         protocol,
     } = handing;
-    if *protocol == IndexerProtocol::Usenet
-        && declared.is_none_or(|minor| minor < PROTOCOL_AND_REMOVAL_FROM)
-    {
+    if *protocol == IndexerProtocol::Usenet && !PROTOCOL.reached_at(declared) {
         return State::Unmatched {
             reason: format!(
                 "{} declares no minor that holds a Usenet indexer, so {named} is not handed to \
@@ -260,7 +251,7 @@ async fn handed(
         baseline.expected(&indexer.id, &field(registered_as)),
         &api.api_key,
     );
-    let rekeys = declared.is_some_and(|minor| minor >= REKEYED_FROM);
+    let rekeys = REKEYS.reached_at(declared);
     let given = TorznabIndexer {
         dry_run: ctx.dry_run,
         name: (*registered_as).to_owned(),

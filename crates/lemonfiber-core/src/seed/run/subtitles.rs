@@ -16,7 +16,7 @@ use super::connecting::{pairings, Cleared, Connection};
 use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::ports::media::Kind;
-use crate::ports::service::{CuratorId, Watched, SUBTITLE_TEXT_IDS};
+use crate::ports::service::{CuratorId, Watched};
 use crate::wiring::{Address, Filler, Fillers};
 
 mod fetching;
@@ -91,11 +91,7 @@ async fn watched_at(finder: &dyn fetch::Fills, which: Kind, at: &Address) -> boo
 /// the minor that takes them as text, and before it only an id its curator answered as an
 /// integer.
 fn takes(asker: Cleared<'_>, id: &CuratorId) -> bool {
-    id.answered_as_integer()
-        || asker
-            .answering()
-            .declares(fetch::CAPABILITY, fetch::MAJOR)
-            .is_some_and(|minor| minor >= SUBTITLE_TEXT_IDS)
+    id.answered_as_integer() || crate::app::needing::TEXT_IDS.met_by(asker.answering())
 }
 
 /// What holding a subtitle finder to the household's languages is called where it is

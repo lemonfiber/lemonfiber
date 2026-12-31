@@ -9,9 +9,7 @@ use super::{takes, Watching};
 use crate::config::held::Hold;
 use crate::model::{FetchOutcome, ItemFetched};
 use crate::ports::service::Pipeline as _;
-use crate::ports::service::{
-    Failure, SubtitleLanguages, SubtitledItem, SubtitlesFetched, SUBTITLE_TEXT_IDS,
-};
+use crate::ports::service::{Failure, SubtitleLanguages, SubtitledItem, SubtitlesFetched};
 use crate::wiring::Fillers;
 
 /// Where the hold a fetch takes while it runs is kept: nothing without an environment file.
@@ -122,9 +120,10 @@ async fn as_answered(
 /// Why an item the finder cannot be handed the id of is not fetched.
 fn untaken(item: &SubtitledItem) -> String {
     format!(
-        "the finder speaks subtitles.fetch below minor {SUBTITLE_TEXT_IDS}, which takes only an \
+        "the finder speaks subtitles.fetch below minor {}, which takes only an \
          id a curator answered as an integer, and no curator it watches answers {} item {} as \
          one",
+        crate::app::needing::TEXT_IDS.from,
         item.which.media_type(),
         item.id
     )

@@ -13,7 +13,7 @@ use super::{
     SCHEMA_VERSION_FIELD,
 };
 use crate::app::targets::{spoken, Spoken};
-use crate::ports::service::{Client as _, DownloadClient, RootFolder, COMPLETED_FROM};
+use crate::ports::service::{Client as _, DownloadClient, RootFolder};
 use crate::wiring::{Filler, Fillers};
 
 /// A service that files media, as the core asks it: the service itself, and the service
@@ -50,9 +50,7 @@ impl<'a> Curator<'a> {
     /// Whether it is handed the folder its downloads complete into: where the service asked
     /// for it declares `library.curate` at the minor that carries one.
     pub(crate) fn takes_completed(self) -> bool {
-        self.answering
-            .declares(curate::CAPABILITY, curate::MAJOR)
-            .is_some_and(|minor| minor >= COMPLETED_FROM)
+        crate::app::needing::COMPLETED.met_by(self.answering)
     }
 
     /// The curator over `library.curate`, through the service asked for it: nothing where

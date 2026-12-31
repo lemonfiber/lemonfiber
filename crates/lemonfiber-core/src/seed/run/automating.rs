@@ -13,7 +13,7 @@ use super::clients::{held, Held, Holder};
 use super::connecting::{pairings, Cleared, Connection};
 use super::restarting::Restarting;
 use super::Ctx;
-use crate::app::needing::Needed;
+use crate::app::needing::FEEDS;
 use crate::app::targets::{spoken, Spoken};
 use crate::ports::service::{
     AnnounceDestinations, AnnounceTarget, Announcing, Applied, Credential, CrossSeedClient,
@@ -21,13 +21,6 @@ use crate::ports::service::{
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};
-
-/// Every enabled indexer's feed, which a cross-seed tool is handed.
-const FEEDS: Needed = Needed {
-    capability: search::CAPABILITY,
-    major: search::MAJOR,
-    operation: "feeds",
-};
 
 /// One automation and everything it reaches.
 struct Reaching<'a> {
@@ -299,7 +292,7 @@ fn same_indexer(name: &str, named: &str) -> bool {
 /// Each feed `indexer` answers, or why none is handed over.
 async fn fed(ctx: &Ctx, fillers: &Fillers, indexer: &Filler) -> Result<Vec<TorznabFeed>, State> {
     let answering = fillers.fronting(indexer).unwrap_or(indexer);
-    if !FEEDS.reached_at(answering.declares(FEEDS.capability, FEEDS.major)) {
+    if !FEEDS.met_by(answering) {
         return Err(State::Skipped {
             reason: format!(
                 "{} does not declare {}, so no indexer is handed over",

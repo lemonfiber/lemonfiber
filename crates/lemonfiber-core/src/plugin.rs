@@ -91,7 +91,7 @@ pub use claimed::{
     claimed, read, read_digested, root, Asserted, Assertion, Claimed, Claiming, Contributed,
     Digested, Evidence, FailingAsDeclared, Ran, Unreadable, Verdict,
 };
-pub use conforming::{conformed, CaseVerdict, Conformed, Judged};
+pub use conforming::{conformed, AskedOf, CaseVerdict, Conformed, Judged, Without};
 pub(crate) use container::{
     holding, is_a_plugins, own_secret, reaches_host, secrets_file, services_of, unit, user_of,
     variables,

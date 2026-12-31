@@ -86,6 +86,18 @@ fn conformed() -> Conformed {
             },
             unshown: None,
         }],
+        asks: vec![lemonfiber_core::plugin::AskedOf {
+            service: "subber-adapter".to_owned(),
+            contract: "media.serve@1".to_owned(),
+            asked: Some(0),
+            declared: 9,
+            short: false,
+            without: vec![lemonfiber_core::plugin::Without {
+                operation: "sessions".to_owned(),
+                field: None,
+                from: 10,
+            }],
+        }],
         conforms: false,
     }
 }

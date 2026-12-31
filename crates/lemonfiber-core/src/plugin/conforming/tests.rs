@@ -446,3 +446,94 @@ async fn a_plugin_whose_starting_files_an_install_refuses_does_not_conform() {
         vec!["config/subber/app.conf"]
     );
 }
+
+/// What the core asks of the one contract a plugin speaking `spoken` names, and whether the
+/// plugin conforms.
+async fn asked(tag: &str, spoken: &str) -> (Vec<super::AskedOf>, bool) {
+    let manifest = MANIFEST.replace("subtitles.fetch@1", spoken);
+    let read = judged(&source(tag, &manifest, &conforming())).await;
+    (read.asks, read.conforms)
+}
+
+#[tokio::test]
+async fn each_contract_says_the_lowest_minor_asked_beside_the_one_declared() {
+    for (tag, spoken, contract, least, declared, short) in [
+        (
+            "older",
+            "subtitles.fetch@1",
+            "subtitles.fetch@1",
+            Some(3),
+            0,
+            true,
+        ),
+        (
+            "equal",
+            "subtitles.fetch@1.3",
+            "subtitles.fetch@1",
+            Some(3),
+            3,
+            false,
+        ),
+        (
+            "newer",
+            "subtitles.fetch@1.4",
+            "subtitles.fetch@1",
+            Some(3),
+            4,
+            false,
+        ),
+        ("unknown", "made.up@7.2", "made.up@7", None, 2, false),
+    ] {
+        let expected = super::AskedOf {
+            service: "subber-adapter".to_owned(),
+            contract: contract.to_owned(),
+            asked: least,
+            declared,
+            short,
+            without: Vec::new(),
+        };
+
+        assert_eq!(asked(tag, spoken).await.0, [expected], "{tag}");
+    }
+}
+
+/// A plugin older than what the core asks is somebody's own choice, and conforms.
+#[tokio::test]
+async fn a_plugin_asked_a_later_minor_than_it_declares_conforms_all_the_same() {
+    let (asks, conforms) = asked("short-conforms", "subtitles.fetch@1").await;
+
+    assert!(asks.iter().all(|one| one.short) && conforms, "{asks:?}");
+}
+
+/// An operation a service may go without raises no minor, and is named apart.
+#[tokio::test]
+async fn an_operation_the_core_does_without_is_named_and_asks_no_minor() {
+    let (asks, _) = asked("without", "media.serve@1.9").await;
+
+    let said: Vec<_> = asks
+        .iter()
+        .map(|one| (one.asked, one.short, one.without.clone()))
+        .collect();
+    let sessions = super::Without {
+        operation: "sessions".to_owned(),
+        field: None,
+        from: 10,
+    };
+    assert_eq!(said, [(Some(0), false, vec![sessions])]);
+}
+
+/// A field the core leaves out is named with the operation it belongs to.
+#[tokio::test]
+async fn a_field_the_core_leaves_out_is_named_with_its_operation() {
+    let (asks, _) = asked("left-out", "library.curate@1").await;
+
+    let left_out = super::Without {
+        operation: "register_download_client".to_owned(),
+        field: Some("completed".to_owned()),
+        from: 10,
+    };
+    assert!(
+        matches!(asks.as_slice(), [one] if !one.short && one.without == [left_out]),
+        "{asks:?}"
+    );
+}

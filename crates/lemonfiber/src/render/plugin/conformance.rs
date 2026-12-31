@@ -1,6 +1,6 @@
 //! What a plugin's recordings say about the contracts its adapters speak, on a terminal.
 
-use lemonfiber_core::plugin::{CaseVerdict, Conformed, Judged};
+use lemonfiber_core::plugin::{AskedOf, CaseVerdict, Conformed, Judged};
 
 use super::super::Lines;
 use super::counted;
@@ -29,6 +29,12 @@ pub(crate) fn judged(read: &Conformed) -> Lines {
         }
         lines.put(format!("    {:<26} {}", one.case, came_to(one)));
     }
+    if !read.asks.is_empty() {
+        lines.spaced("What this build asks of each contract, which fails no plugin:");
+        for one in &read.asks {
+            lines.put(format!("  {:<26} {}", one.contract, asked(one)));
+        }
+    }
     lines.spaced(if read.conforms && read.cases.is_empty() {
         "It speaks no contract, so there is nothing to judge."
     } else if read.conforms {
@@ -38,6 +44,27 @@ pub(crate) fn judged(read: &Conformed) -> Lines {
          none of that capability."
     });
     lines
+}
+
+/// The lowest minor asked of one contract beside the one declared, and what is done without.
+fn asked(one: &AskedOf) -> String {
+    let declared = one.declared;
+    let Some(least) = one.asked else {
+        return format!("this build does not know it, it declares {declared}");
+    };
+    let mut said = format!("asks at least minor {least}, it declares {declared}");
+    if !one.without.is_empty() {
+        let without: Vec<String> = one
+            .without
+            .iter()
+            .map(|one| match &one.field {
+                Some(field) => format!("{field} of {} (minor {})", one.operation, one.from),
+                None => format!("{} (minor {})", one.operation, one.from),
+            })
+            .collect();
+        said.push_str(&format!("; does without {}", without.join(", ")));
+    }
+    said
 }
 
 /// What one case's recording came to, in a few words.
