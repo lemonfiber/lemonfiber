@@ -169,6 +169,45 @@ async fn a_household_whose_accounts_are_locked_passes_and_says_how() {
     assert!(matches!(own_rule.as_slice(), [(_, "pass", words)] if words.contains("its own")));
 }
 
+/// lemonfiber's own account is named as the one that was not looked at, beside the others that
+/// are locked. Where a host outside the stack holds the accounts, one of that name is
+/// somebody's, and is looked at like any other.
+#[tokio::test]
+async fn lemonfibers_own_is_said_not_to_be_looked_at_and_is_somebodys_where_accounts_are_outside() {
+    for (tag, locks, says) in [
+        ("own-number", Locks::After { wrong: 9 }, "after a number"),
+        ("own-by-rule", Locks::OwnRule, "a rule of its own"),
+    ] {
+        let mut own = account("4", Some(Locks::Never));
+        own.name = "Admin".to_owned();
+        let (said, _) = of(tag, &[account("1", Some(locks)), own]).await;
+        assert!(
+            matches!(said.as_slice(), [(_, "pass", words)] if words.contains(says)
+                && words.contains("but lemonfiber's own, Admin, which was not looked at")),
+            "{said:?}"
+        );
+    }
+
+    let mut theirs = account("4", Some(Locks::Never));
+    theirs.name = "Admin".to_owned();
+    let accounts = [theirs];
+    let (ctx, _) = machine("outside", vec![media::answered(&accounts)], media::taken());
+    let Some(mut installed) = media::moved() else {
+        unreachable!("the bundle pins the media server")
+    };
+    for placed in &mut installed.services {
+        placed.fields.accounts_at = Some("accounts.example".to_owned());
+    }
+    media::MOVED.moved_in_as(&ctx, installed);
+
+    let said = said(&check(&ctx).run().await);
+
+    assert!(
+        matches!(said.as_slice(), [(check, "warn", _)] if check == "services.never-locked.4"),
+        "{said:?}"
+    );
+}
+
 /// A server that does not answer leaves it not known, and a stack without one has nobody.
 #[tokio::test]
 async fn a_server_that_does_not_answer_leaves_it_not_known() {

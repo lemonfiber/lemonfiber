@@ -15,6 +15,7 @@ use crate::accesses::judging::claims_read;
 use crate::accesses::OnRecord;
 use crate::app::members::{self, is_lemonfibers_own};
 use crate::app::plugins::moving_in::step_on_offer;
+use crate::app::targets::accounts_outside;
 use crate::app::Ctx;
 use crate::error::codes::lockout::{LOCKS_NOBODY, NEVER_LOCKED};
 use crate::error::{Problem, Remedy};
@@ -208,13 +209,21 @@ impl Inviting {
     }
 }
 
-/// The accounts somebody can guess at: every one that is switched on, but lemonfiber's own and
-/// each that is never locked on purpose for its invitation, which are named beside them.
+/// Who is left out of the accounts somebody can guess at, by name.
+struct LeftOut {
+    /// The account lemonfiber itself signs in as, where the media server holds one.
+    own: Option<String>,
+    /// Each account that is never locked on purpose for its invitation.
+    invited: Vec<String>,
+}
+
+/// The accounts somebody can guess at: every one that is switched on, and who is left out of
+/// them. Where a host outside the stack holds the accounts, none of them is lemonfiber's own.
 ///
 /// # Errors
 ///
 /// The verdict that stands for all of them, where that cannot be told.
-async fn accounts(ctx: &Ctx) -> Result<(Vec<Member>, Vec<String>), Verdict> {
+async fn accounts(ctx: &Ctx) -> Result<(Vec<Member>, LeftOut), Verdict> {
     let Some(server) = members::household(ctx).await else {
         return Err(Verdict::Skipped {
             reason: "there is no media server to ask who is in the household".to_owned(),
@@ -234,12 +243,17 @@ async fn accounts(ctx: &Ctx) -> Result<(Vec<Member>, Vec<String>), Verdict> {
         );
         Verdict::Unverified { reason, remedy }
     })?;
-    accounts.retain(|one| !one.access.disabled && !is_lemonfibers_own(&one.name));
-    let (left_out, accounts): (Vec<Member>, Vec<Member>) = accounts
+    let held_here = accounts_outside(ctx).is_none();
+    accounts.retain(|one| !one.access.disabled);
+    let own = accounts
+        .iter()
+        .position(|one| held_here && is_lemonfibers_own(&one.name))
+        .map(|at| accounts.remove(at).name);
+    let (invited, accounts): (Vec<Member>, Vec<Member>) = accounts
         .into_iter()
         .partition(|one| one.locks == Some(Locks::Never) && inviting.of(one));
-    let left_out = left_out.into_iter().map(|one| one.name).collect();
-    Ok((accounts, left_out))
+    let invited = invited.into_iter().map(|one| one.name).collect();
+    Ok((accounts, LeftOut { own, invited }))
 }
 
 /// The accounts of `accounts` that are never locked and can be, an administrator's first.
@@ -254,12 +268,11 @@ fn reported_as(account: &Member) -> String {
     format!("services.never-locked.{}", account.id)
 }
 
-/// What is known of `accounts`, each verdict by the name it is reported under, where those named
-/// in `left_out` are never locked on purpose for now and `step` is the update on offer of the
-/// media server.
+/// What is known of `accounts`, each verdict by the name it is reported under, where `left_out`
+/// says who is not among them and `step` is the update on offer of the media server.
 fn judged(
     accounts: &[Member],
-    left_out: &[String],
+    left_out: &LeftOut,
     step: Option<&Change>,
 ) -> Vec<(String, Verdict)> {
     let mut found: Vec<(String, Verdict)> = never(accounts.to_vec())
@@ -284,15 +297,24 @@ fn judged(
     }
     if found.is_empty() {
         let own_rule = accounts.iter().any(|one| one.locks == Some(Locks::OwnRule));
-        let note = if own_rule {
-            "the media server locks an account by a rule of its own, and keeps no number for each"
-        } else {
-            "every account is locked after a number of wrong passwords"
+        let note = match (&left_out.own, own_rule) {
+            (Some(own), true) => format!(
+                "the media server locks every account but lemonfiber's own, {own}, which was not \
+                 looked at, by a rule of its own, and keeps no number for each"
+            ),
+            (None, true) => "the media server locks every account by a rule of its own, and keeps \
+                             no number for each"
+                .to_owned(),
+            (Some(own), false) => format!(
+                "every account but lemonfiber's own, {own}, which was not looked at, is locked \
+                 after a number of wrong passwords"
+            ),
+            (None, false) => "every account is locked after a number of wrong passwords".to_owned(),
         };
-        let but = if left_out.is_empty() {
+        let but = if left_out.invited.is_empty() {
             String::new()
         } else {
-            let named = left_out.join(", ");
+            let named = left_out.invited.join(", ");
             format!(", but for one whose invitation is open, which is not, on purpose: {named}")
         };
         let note = Some(format!("{note}{but}"));
