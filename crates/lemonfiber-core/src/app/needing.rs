@@ -12,8 +12,10 @@ use lemonfiber_contract::capabilities::invite::decline;
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_contract::capabilities::subtitles::fetch;
+use lemonfiber_contract::capabilities::torrent::crossseed;
 use lemonfiber_contract::offering::Offered;
 
 use super::{Command, Ctx, Viewing};
@@ -130,9 +132,16 @@ pub(crate) const OPTING: Needed = whole(claim::CAPABILITY, claim::MAJOR, 2, "opt
 pub(crate) const APPROVING: Needed = whole(serve::CAPABILITY, serve::MAJOR, 9, "approve_code");
 /// What is played on a media server.
 pub(crate) const SESSIONS: Needed = whole(serve::CAPABILITY, serve::MAJOR, 11, "sessions");
+/// When each account last played a title.
+pub(crate) const LAST_PLAYED: Needed = whole(serve::CAPABILITY, serve::MAJOR, 12, "last_played");
+/// Searching for one item the torrent client holds, and testing with a file.
+pub(crate) const TESTS_MATCHES: Needed =
+    whole(crossseed::CAPABILITY, crossseed::MAJOR, 1, "test_match");
+/// Testing a known line of a tracker.
+pub(crate) const TESTS_LINES: Needed = whole(announce::CAPABILITY, announce::MAJOR, 1, "test_line");
 
 /// Everything the core asks of a contract that came after its first minor.
-pub const NEEDED: [Needed; 14] = [
+pub const NEEDED: [Needed; 17] = [
     PASSWORDS,
     LINKS,
     TOLD_WHOSE,
@@ -147,6 +156,9 @@ pub const NEEDED: [Needed; 14] = [
     OPTING,
     APPROVING,
     SESSIONS,
+    LAST_PLAYED,
+    TESTS_MATCHES,
+    TESTS_LINES,
 ];
 
 /// What the core asks of a service speaking `spoken`, stating it offers `offered` of it where it

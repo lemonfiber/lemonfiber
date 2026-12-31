@@ -11,7 +11,7 @@ use lemonfiber_contract::capabilities::torrent::crossseed;
 
 use super::placing::{mounts, on_host};
 use super::{kept, Came, For, Kept, Proved, Tries};
-use crate::app::needing::Needed;
+use crate::app::needing::TESTS_MATCHES;
 use crate::app::setup::proving::nearest_existing;
 use crate::app::Ctx;
 use crate::config::held::{beside, Hold};
@@ -25,14 +25,6 @@ use crate::ports::service::{
 };
 use crate::storage::{test_link_into, Linked};
 use crate::wiring::Filler;
-
-/// Searching for one item the client holds, which the contract gained after its first minor
-/// together with testing with a file.
-const TESTING: Needed = Needed {
-    capability: crossseed::CAPABILITY,
-    major: crossseed::MAJOR,
-    operation: "test_match",
-};
 
 /// What the file lemonfiber tests with holds, the same every time, so a torrent of it left
 /// behind is known again.
@@ -88,7 +80,8 @@ pub(super) async fn prove(
     }
     let before: Kept = kept::beside(ctx, crate::config::paths::CROSS_SEED);
     let began = ctx.seconds();
-    let untestable = crate::automations::untestable(filler, &TESTING);
+    let untestable = (!TESTS_MATCHES.met_by(filler))
+        .then(|| crate::automations::untestable(filler, &TESTS_MATCHES.named()));
     let tested = match (tool, untestable) {
         (Some(_), Some(came_to)) => Tested::untaken(came_to),
         (Some(tool), None) => {

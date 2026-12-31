@@ -10,7 +10,6 @@ use lemonfiber_contract::capabilities::quality::sync;
 use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::torrent::crossseed;
 
-use crate::app::needing::Needed;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::{self, automation::NOT_RUN};
 use crate::error::{Code, Problem};
@@ -65,25 +64,22 @@ const HOLDS_NONE: &str = "it holds no curator to a preset yet, so nothing has re
 /// What a quality sync's proof runs against where the preset chosen cannot be read.
 const THE_PRESET: &str = "the preset chosen";
 
-/// That `filler` cannot be tested, where it does not declare `needed`, the operation its test
+/// That `filler` cannot be tested, as it does not declare `needed`, the operation its test
 /// asks, and what brings its plugin to it.
-fn untestable(filler: &Filler, needed: &Needed) -> Option<Came> {
-    if needed.reached_at(filler.declares(needed.capability, needed.major)) {
-        return None;
-    }
+fn untestable(filler: &Filler, needed: &str) -> Came {
     let plugin = filler.brought_by().unwrap_or(&filler.id);
     let remedy = updating(plugin);
     let remedy: Vec<String> = std::iter::once(remedy.action)
         .chain(remedy.detail)
         .collect();
-    Some(Came::Unproven {
+    Came::Unproven {
         why: format!(
             "it cannot be tested: {}, as it declares no {}. {}",
             not_yet(plugin),
-            needed.named(),
+            needed,
             remedy.join(": ")
         ),
-    })
+    }
 }
 
 /// Test cross-seeding and announce-driven grabbing where this stack runs them, each only

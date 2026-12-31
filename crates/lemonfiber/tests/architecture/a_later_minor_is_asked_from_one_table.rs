@@ -72,8 +72,11 @@ struct Weighed {
     said: &'static [(&'static str, &'static str, &'static str)],
 }
 
+/// What is said of a tool that cannot be tested.
+const UNTESTABLE: &str = "it cannot be tested: ";
+
 /// Every entry of the table, with every act that weighs it.
-const WEIGHED: [Weighed; 14] = [
+const WEIGHED: [Weighed; 17] = [
     Weighed {
         entry: "PASSWORDS",
         through: None,
@@ -235,6 +238,33 @@ const WEIGHED: [Weighed; 14] = [
                 "{} at minor {}",
             ),
         ],
+    },
+    Weighed {
+        entry: "LAST_PLAYED",
+        through: None,
+        said: &[(
+            "automations/cleanup/asking.rs",
+            "automations/cleanup/asking.rs",
+            "is from before it could be asked when a title",
+        )],
+    },
+    Weighed {
+        entry: "TESTS_MATCHES",
+        through: None,
+        said: &[(
+            "automations/crossseeding/proving.rs",
+            "automations.rs",
+            UNTESTABLE,
+        )],
+    },
+    Weighed {
+        entry: "TESTS_LINES",
+        through: None,
+        said: &[(
+            "automations/announcing/proving.rs",
+            "automations.rs",
+            UNTESTABLE,
+        )],
     },
 ];
 

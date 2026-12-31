@@ -9,14 +9,20 @@ use lemonfiber_contract::capabilities::media::serve;
 use super::super::playback;
 use super::choosing::{Held, Played};
 use super::gathering::{Doubt, Gap, Read};
+use crate::app::needing::LAST_PLAYED;
 use crate::app::Ctx;
 use crate::instant::{Instant, DAY};
 use crate::model::{CleanupCandidate, CleanupHeldBack, CleanupTitle};
 use crate::ports::media::Kind;
 use crate::ports::service::{EpisodeNumbers, TitleAsked, TitlePlays};
+use crate::wiring::Fillers;
 
 /// Why a title is held back where the media server could not be asked.
 const UNREACHED: &str = "the media server could not be asked when it was last played";
+
+/// Why a title is held back where the media server's plugin cannot be asked for it yet.
+const NOT_ASKED: &str = "the media server's plugin is from before it could be asked when a title \
+    was last played; update it";
 
 /// Why a title is held back where the media server holds none of it.
 const NOT_HELD: &str = "the media server holds no title by its catalogue reference to say when it \
@@ -60,15 +66,15 @@ pub(super) struct Stood {
 /// Where it bears out none of them and does not say enough of one.
 pub(super) async fn borne_out(
     ctx: &Ctx,
-    read: &Read,
-    doubt: &Doubt,
+    fillers: &Fillers,
+    (read, doubt): (&Read, &Doubt),
     titles: Vec<CleanupTitle>,
 ) -> Result<Stood, Gap> {
     let asked: Vec<(CleanupTitle, &Held)> = titles
         .into_iter()
         .filter_map(|title| holding(read, &title).map(|held| (title, held)))
         .collect();
-    let (said, unasked) = said(ctx, &asked).await;
+    let (said, unasked) = said(ctx, fillers, &asked).await;
     let mut said = said.into_iter();
     let mut stood = Vec::new();
     let mut held_back: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -115,11 +121,15 @@ pub(super) async fn borne_out(
 /// why it did not answer the rest, where it did not.
 async fn said(
     ctx: &Ctx,
+    fillers: &Fillers,
     asked: &[(CleanupTitle, &Held)],
 ) -> (Vec<Option<TitlePlays>>, Option<String>) {
     let mut said = Vec::new();
     if asked.is_empty() {
         return (said, None);
+    }
+    if !LAST_PLAYED.met_among(fillers) {
+        return (said, Some(NOT_ASKED.to_owned()));
     }
     let Some(server) = playback::server(ctx).await else {
         return (said, Some(UNREACHED.to_owned()));

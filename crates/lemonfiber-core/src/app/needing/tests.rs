@@ -163,6 +163,6 @@ fn an_operation_gone_without_asks_for_no_minor_and_neither_does_a_field_of_it() 
     );
     assert_eq!(
         least("media.serve@1.3", None),
-        (0, vec!["approve_code", "sessions"])
+        (0, vec!["approve_code", "sessions", "last_played"])
     );
 }

@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use lemonfiber_contract::capabilities::release::announce;
 
 use super::{kept, Kept, Proved};
-use crate::app::needing::Needed;
+use crate::app::needing::TESTS_LINES;
 use crate::app::Ctx;
 use crate::automations::Came;
 use crate::ports::service::{
@@ -15,16 +15,10 @@ use crate::ports::service::{
 };
 use crate::wiring::Filler;
 
-/// Testing a known line of a tracker, which the contract gained after its first minor.
-const TESTING: Needed = Needed {
-    capability: announce::CAPABILITY,
-    major: announce::MAJOR,
-    operation: "test_line",
-};
-
 /// Run the proof against `watcher` and keep what it came to.
 pub(super) async fn prove(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>) {
-    let untestable = crate::automations::untestable(filler, &TESTING);
+    let untestable = (!TESTS_LINES.met_by(filler))
+        .then(|| crate::automations::untestable(filler, &TESTS_LINES.named()));
     let came_to = match (watcher, untestable) {
         (Some(_), Some(came_to)) => came_to,
         (Some(watcher), None) => proved(watcher).await,

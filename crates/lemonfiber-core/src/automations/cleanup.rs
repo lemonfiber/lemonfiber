@@ -165,12 +165,16 @@ impl Drawn {
 /// A plan drawn now from what the household watched and asked.
 async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Drawn, gathering::Gap> {
     let read = gathering::read(ctx, fillers).await?;
-    drawn_from(ctx, &read).await
+    drawn_from(ctx, fillers, &read).await
 }
 
 /// A plan drawn now from what was `read`, borne out by the media server where the record may
 /// be missing a play.
-async fn drawn_from(ctx: &Ctx, read: &gathering::Read) -> Result<Drawn, gathering::Gap> {
+async fn drawn_from(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    read: &gathering::Read,
+) -> Result<Drawn, gathering::Gap> {
     let titles = choosing::chosen(
         &choosing::Weighed {
             now: ctx.stamp(),
@@ -182,7 +186,7 @@ async fn drawn_from(ctx: &Ctx, read: &gathering::Read) -> Result<Drawn, gatherin
         &read.held,
     );
     let stood = match &read.doubt {
-        Some(doubt) => asking::borne_out(ctx, read, doubt, titles).await?,
+        Some(doubt) => asking::borne_out(ctx, fillers, (read, doubt), titles).await?,
         None => asking::Stood {
             titles,
             held_back: Vec::new(),
@@ -229,7 +233,7 @@ async fn proved(ctx: &Ctx, fillers: &Fillers) -> Came {
         Ok(read) => {
             let short = read.curators.iter().find(|gap| !gap.unasked);
             match short.or_else(|| read.curators.first()) {
-                None => drawn_from(ctx, &read)
+                None => drawn_from(ctx, fillers, &read)
                     .await
                     .map_or_else(short_of, |_| Came::Working),
                 Some(gap) => short_of(gap.clone()),

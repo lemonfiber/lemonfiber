@@ -10,7 +10,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::answered as cleaned;
 use super::super::pressing::ready as told_ready;
-use crate::app::needing::SESSIONS;
+use crate::app::needing::LAST_PLAYED;
 use crate::app::{CleanupAction, Ctx, Outcome};
 use crate::automations::fixtures::{answered, ready};
 use crate::config::Settings;
@@ -90,7 +90,7 @@ fn declaring(ctx: &Ctx) {
         let mut one = one.clone();
         for placed in &mut one.services {
             let (capability, minor) = if placed.service == media::ADAPTER {
-                (serve::CAPABILITY, SESSIONS.from)
+                (serve::CAPABILITY, LAST_PLAYED.from)
             } else if [curators::FILM.adapter, curators::TELEVISION.adapter]
                 .contains(&placed.service.as_str())
             {
