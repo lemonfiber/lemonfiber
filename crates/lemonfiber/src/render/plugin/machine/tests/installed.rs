@@ -19,6 +19,7 @@ pub(super) fn listing(installed: Vec<Installed>) -> Installs {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }
@@ -49,6 +50,7 @@ fn an_install_leads_with_what_it_recorded_and_says_what_it_joined() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -83,6 +85,7 @@ fn the_install_shows_the_container_that_is_written_for_it() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -120,6 +123,7 @@ fn a_rehearsal_is_shown_the_same_container_the_install_is() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
         .text()
@@ -158,6 +162,7 @@ fn a_rehearsal_states_every_change_every_proof_and_every_override() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -235,6 +240,7 @@ fn a_rehearsal_names_an_adapter_services_key_file_and_nothing_of_the_key() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -283,6 +289,7 @@ fn an_install_states_the_same_three_in_the_past_tense() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -317,6 +324,7 @@ fn a_plugin_that_proves_nothing_and_overrides_nothing_says_so() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -414,6 +422,7 @@ fn a_rehearsed_install_says_it_would_and_says_nothing_was_written() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -448,6 +457,7 @@ fn an_install_says_where_the_plugin_came_from_and_that_nobody_vouched_for_it() {
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
         .text();
@@ -481,6 +491,7 @@ fn a_rehearsed_install_on_an_empty_machine_still_says_none_are_installed() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -511,6 +522,7 @@ fn the_printer_reaches_this_renderer_for_this_outcome() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }))
     .text();

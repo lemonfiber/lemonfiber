@@ -265,6 +265,13 @@ async fn a_part_that_will_not_stop_is_said_to_run_still() {
         why.contains("the next start of a form that holds it asks again"),
         "{why}"
     );
+
+    assert!(std::fs::write(baseline_of(&ctx), "{").is_ok());
+    let (why, _) = stopped_open(&ctx, "komga", "it does not answer").await;
+    assert!(
+        why.contains(&baseline_of(&ctx).display().to_string()) && why.contains("could not be read"),
+        "{why}"
+    );
 }
 
 /// A code that cannot be entered at the keyboard fails the seed that asked for it.

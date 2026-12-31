@@ -39,6 +39,13 @@
         }
       ]
     },
+    "created_again": {
+      "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. With each, every service inside its network, of\nwhich one may still run. Empty for an action that starts nothing.",
+      "type": "array",
+      "items": {
+        "$ref": "CreatedAgain.json"
+      }
+    },
     "fencing": {
       "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
       "type": [
@@ -98,6 +105,13 @@
       "items": {
         "$ref": "MoveOffered.json"
       }
+    },
+    "narrowed": {
+      "description": "What a start that names fewer forms than the one before it stops lemonfiber looking\nafter, in words, with the start that keeps it. Absent where it leaves nothing out, and\nfor every other action.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "networks_created": {
       "description": "Every network of the project the engine held none of, by the engine's name: created\nbefore a start, or named and left uncreated by a rehearsal. Empty for every other\naction.",

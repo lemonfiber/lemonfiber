@@ -8,10 +8,16 @@
 //! for the same reason: an operator told afterwards that something stopped being
 //! filled has been told about a thing they can no longer choose.
 
+mod bringing;
 mod household;
+mod reasoning;
+mod unasked;
+mod unserved;
 
+use lemonfiber_contract::capabilities::{identity::source, media::serve};
 use lemonfiber_manifest::Manifest;
 
+use crate::app::plugins::writing;
 use crate::error::{Problem, Remedy};
 use crate::plugin::Installed;
 use crate::settings::restarting::Unrestarted;
@@ -20,8 +26,8 @@ use super::Refused;
 use crate::app::plugins::guarding::{rehearsed, taken};
 use crate::app::Ctx;
 use crate::error::codes::wire::{
-    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NOTHING_ASKS, NO_SUCH_FILLER,
-    UNREASONABLE, VPN_DECLINED, WIRING_MOVED,
+    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NO_SUCH_FILLER, VPN_DECLINED,
+    WIRING_MOVED,
 };
 use crate::error::Diagnose;
 use crate::model::{SubstitutionReport, WiringReport};
@@ -85,23 +91,14 @@ fn listed(ctx: &Ctx) -> Result<(Manifest, Vec<Installed>, WiringReport), Box<Pro
 ///
 /// The choice itself is one of them: an answer carried over to a different service or
 /// capability is not an answer to this reading, however much else it shares.
-const OFFERED: [&str; 4] = [
+const OFFERED: [&str; 6] = [
     "the choice itself",
     "what fills it now",
     "what asks for it",
     "what it would leave unfilled",
+    "where the household would watch and sign in",
+    "what it stops and starts",
 ];
-
-/// The reason given for a choice, where one was given and it can be recorded.
-///
-/// # Errors
-///
-/// Returns the [`Problem`] for a reason that cannot be recorded.
-fn reasoned(filling: &crate::app::Filling) -> Result<Option<&str>, Box<Problem>> {
-    let reason = filling.reason.as_deref().filter(|said| !said.is_empty());
-    reason.map(reasonable).transpose()?;
-    Ok(reason)
-}
 
 /// Choose which service fills a capability, and say what that costs.
 ///
@@ -120,7 +117,7 @@ async fn substituting(
     ctx: &Ctx,
     filling: &crate::app::Filling,
 ) -> Result<SubstitutionReport, Box<Problem>> {
-    let reason = reasoned(filling)?;
+    let reason = reasoning::reasoned(filling)?;
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -135,7 +132,7 @@ async fn substituting(
         &filling.capability,
         &filling.service,
     )
-    .map_err(|refused| Box::new(problem(&refused)))?;
+    .map_err(|refused| Box::new(problem(ctx, &refused, (&manifest, installed.installed()))))?;
     substitution.why = reason.map(str::to_owned);
     let bearing = household::bearing(
         ctx,
@@ -145,7 +142,6 @@ async fn substituting(
     )
     .await;
 
-    let standing = offer(&substitution, bearing.sign_in_unknown.as_deref());
     let unvetted = crate::overlay::unvetted(ctx);
     let chosen = held.recorded(&substitution.setting);
     let (lapsing, ending) = crate::app::plugins::granting::ending(
@@ -154,15 +150,22 @@ async fn substituting(
         (installed.installed(), installed.installed()),
         (&held, &chosen),
     );
-    let signing_in = signing_in(ctx, &manifest, &installed, &chosen);
+    let signing_in = signing_in(ctx, &manifest, &installed, (&filling.capability, &chosen));
+    let standing = offer(
+        &substitution,
+        (signing_in.as_deref(), bearing.sign_in_unknown.as_deref()),
+    );
+    let created_again = crate::app::project::loose(ctx, &substitution.starts, &[]).await;
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
         applied,
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
+        created_again: created_again.clone(),
         unran,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
+        watched: crate::seed::run::lost(None, guards.iter()),
         guards,
         ended: ending.clone(),
         requests_left: bearing.requests_left.clone(),
@@ -181,8 +184,7 @@ async fn substituting(
         )));
     }
     let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
-    let overwrites =
-        crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
+    let overwrites = writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
     if ctx.dry_run {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
     }
@@ -198,13 +200,11 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
-    let overwrites = crate::app::plugins::writing::networked(
-        ctx, &manifest, &installed, &chosen, resolved, overwrites,
-    )
-    .await?;
+    let overwrites =
+        writing::networked(ctx, &manifest, &installed, &chosen, resolved, overwrites).await?;
     let stamp = ctx.stamp();
     let (mut changes, writes) = changed(&substitution, &held, (&filling.capability, reason), stamp);
-    crate::app::plugins::writing::unmoved(&overwrites, crate::app::plugins::writing::WIRING)?;
+    writing::unmoved(&overwrites, writing::WIRING)?;
     changes.extend(
         overwrites
             .iter()
@@ -231,28 +231,29 @@ async fn substituting(
 fn recorded(
     ctx: &Ctx,
     path: &std::path::Path,
-    (writes, overwrites): (
-        Vec<(&'static str, String)>,
-        &[crate::app::plugins::writing::Overwrite],
-    ),
+    (writes, overwrites): (Vec<(&'static str, String)>, &[writing::Overwrite]),
 ) -> Result<(), Box<Problem>> {
     for (key, value) in writes {
         kept(path, key, &value)?;
     }
-    crate::app::plugins::writing::overwritten(ctx, overwrites, crate::app::plugins::writing::WIRING)
+    writing::overwritten(ctx, overwrites, writing::WIRING)
 }
 
-/// What `chosen` would mean for who signs in and who can be invited, where it leaves the
-/// household watching from a media server that holds none of the accounts lemonfiber makes.
+/// What `chosen`, a choice for `capability`, would mean for who signs in and who can be
+/// invited, where it leaves the household watching from a media server that holds none of the
+/// accounts lemonfiber makes; nothing where the choice is of neither.
 fn signing_in(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &crate::plugin::Register,
-    chosen: &super::Chosen,
+    (capability, chosen): (&str, &super::Chosen),
 ) -> Option<String> {
+    if ![serve::CAPABILITY, source::CAPABILITY].contains(&capability) {
+        return None;
+    }
     let fillers = super::Fillers::of(manifest, installed.installed(), chosen, None);
     crate::app::invite::itself::here(ctx, manifest, &fillers)
-        .map(|apart| format!("{}.", apart.said()))
+        .map(|apart| format!("{}.", apart.chosen()))
 }
 
 /// What `substitution` moves, moved in the project in `stack`: each part it stops with its
@@ -350,7 +351,11 @@ fn changed(
     (capability, reason): (&str, Option<&str>),
     stamp: crate::instant::Instant,
 ) -> (Vec<crate::journal::Change>, Vec<(&'static str, String)>) {
-    let reasons = held.reasons_with(capability, reason);
+    let reasons = substitution
+        .along
+        .iter()
+        .fold(held.clone(), |held, one| held.unsaid(&one.capability))
+        .reasons_with(capability, reason);
     let before = held.reasons();
     let mut changes = super::parted(substitution, stamp);
     changes.push(super::recorded(
@@ -376,9 +381,13 @@ fn kept(path: &std::path::Path, key: &str, value: &str) -> Result<(), Box<Proble
     crate::config::store::set(path, key, value).map_err(|err| Box::new(err.problem()))
 }
 
-/// What a reading of a choice names itself, part by part; `unknown` is the request service
-/// that does not say whether the household can sign in after it.
-fn offer(substitution: &crate::wiring::Substitution, unknown: Option<&str>) -> String {
+/// What a reading of a choice names itself, part by part: `signing_in` is what it says of a
+/// household it leaves watching from one server with its accounts in another, and `unknown` the
+/// request service that does not say whether the household can sign in after it.
+fn offer(
+    substitution: &crate::wiring::Substitution,
+    (signing_in, unknown): (Option<&str>, Option<&str>),
+) -> String {
     let choice = [substitution.capability.as_str(), substitution.now.as_str()];
     let was = [substitution.was.as_deref().unwrap_or_default()];
     let asked: Vec<&str> = substitution.asked_by.iter().map(String::as_str).collect();
@@ -389,28 +398,34 @@ fn offer(substitution: &crate::wiring::Substitution, unknown: Option<&str>) -> S
         .chain(unknown.map(str::to_owned))
         .collect();
     let left: Vec<&str> = left.iter().map(String::as_str).collect();
-    crate::agreement::parted(&[&choice, &was, &asked, &left])
-}
-
-/// A reason that can be recorded beside a choice: one line of printable text, and no
-/// longer than a reason may be.
-///
-/// A control character is refused with the line breaks, because the reason is printed
-/// back to a terminal, and one that carried an escape sequence would be rewriting the
-/// screen it is shown on.
-fn reasonable(said: &str) -> Result<(), Box<Problem>> {
-    let long = said.chars().count() > crate::wiring::REASON_MOST;
-    if long || said.chars().any(char::is_control) {
-        return Err(Box::new(unreasonable(long)));
-    }
-    Ok(())
+    let along = substitution.along.iter().flat_map(|one| {
+        [
+            one.capability.as_str(),
+            one.was.as_deref().unwrap_or_default(),
+        ]
+    });
+    let signing: Vec<&str> = along.chain(signing_in).collect();
+    let stops = substitution
+        .stops
+        .iter()
+        .map(|part| ["stops", part.as_str()]);
+    let starts = substitution
+        .starts
+        .iter()
+        .map(|part| ["starts", part.as_str()]);
+    let moving: Vec<&str> = stops.chain(starts).flatten().collect();
+    crate::agreement::parted(&[&choice, &was, &asked, &left, &signing, &moving])
 }
 
 /// A refusal in the form an operator can act on.
 ///
 /// Each is a different mistake with a different next step, so each gets
 /// its own code and its own remedy rather than one "that did not work".
-fn problem(refused: &Refused) -> Problem {
+fn problem(
+    ctx: &Ctx,
+    refused: &Refused,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &[crate::plugin::Installed]),
+) -> Problem {
     let listing = Remedy::new("See what this stack wires to what").with_detail("lemonfiber wiring");
     match refused {
         Refused::NoSuchService(service) => Problem::new(
@@ -434,13 +449,7 @@ fn problem(refused: &Refused) -> Problem {
                 .with_detail("lemonfiber plugin capabilities"),
         )
         .or_try(listing),
-        Refused::NothingAsks(capability) => Problem::new(
-            NOTHING_ASKS,
-            format!("nothing in this stack asks for {capability}"),
-            "Nothing was changed. Choosing who fills a capability nothing asks for \
-             would record a setting no wiring reads.",
-            listing,
-        ),
+        Refused::NothingAsks(capability) => unasked::problem(ctx, manifest, installed, capability),
         Refused::AlreadyFills {
             service,
             capability,
@@ -474,6 +483,11 @@ fn problem(refused: &Refused) -> Problem {
             Remedy::new("Choose a curator that files every media type the other one files")
                 .with_detail("lemonfiber wiring"),
         ),
+        Refused::LeavesUnserved {
+            service,
+            filler,
+            media,
+        } => unserved::problem(ctx, (manifest, installed), (service, filler), media),
     }
 }
 
@@ -505,27 +519,6 @@ fn offer_moved(capability: &str, moved: &[&str], standing: &str) -> Problem {
             .with_detail(format!("the offer standing now is {standing}")),
     )
     .in_state(crate::error::State::Guided)
-}
-
-/// A reason that cannot be recorded beside a choice.
-fn unreasonable(long: bool) -> Problem {
-    let why = if long {
-        format!(
-            "A reason is read on one line beside the choice it explains, and may be at most \
-             {} characters.",
-            crate::wiring::REASON_MOST
-        )
-    } else {
-        "A reason is read on one line beside the choice it explains, so it may hold no \
-         line break or other control character."
-            .to_owned()
-    };
-    Problem::new(
-        UNREASONABLE,
-        "That reason cannot be recorded with the choice",
-        format!("{why} Nothing was changed."),
-        Remedy::new("Say why in one shorter line, or make the choice with no reason"),
-    )
 }
 
 #[cfg(test)]

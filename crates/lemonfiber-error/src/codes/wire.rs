@@ -106,4 +106,20 @@ codes! {
             what files each with lemonfiber wiring.",
         household: fault,
     }
+    /// Raised where a media server is chosen that would leave media the one filling media.serve
+    /// serves with nothing to serve them to the household.
+    MEDIA_UNSERVED = "WIRE-10" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The guarded door, and what plays from the stack, reach the one media server \
+            chosen. The one filling it now serves a media type the one asked for does not, and \
+            no other media server the household reaches by itself serves it, so the choice would \
+            leave it with nothing to serve it. Nothing was changed; the message names both and \
+            the media types.",
+        remedy: "Choose a media server that serves every media type the other one serves, or \
+            install one that serves the rest first. One serving only music, books, comics, \
+            audiobooks or podcasts runs beside the one chosen and needs no choice.",
+        household: fault,
+    }
 }

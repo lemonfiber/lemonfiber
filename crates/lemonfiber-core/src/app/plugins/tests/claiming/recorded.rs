@@ -5,9 +5,7 @@ use std::sync::Arc;
 
 use super::super::{installing, removing, source, updating};
 use super::{answering_claims, asked, baseline_of, claimed_over, claiming, CLAIM};
-use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
-use lemonfiber_fixtures::support::{Recording, Reporting};
 
 /// A recipe run before the install is recorded, whose one call nothing answers.
 const PREPARING: &str = r#"

@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "candidate": {
+      "type": [
+        "ref:WiringCandidate"
+      ],
+      "required": true
+    },
+    "capability": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "filler": {
+      "type": [
+        "ref:WiringCandidate"
+      ],
+      "required": true
+    },
+    "running": {
+      "type": [
+        "boolean|null"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

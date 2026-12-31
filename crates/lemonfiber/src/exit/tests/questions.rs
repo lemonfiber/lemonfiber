@@ -302,6 +302,7 @@ fn an_unconfirmed_reset_that_found_edits_asks_to_be_confirmed() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert_ne!(
         format!("{:?}", settled(&Outcome::Reset(pending))),
@@ -317,6 +318,7 @@ fn an_unconfirmed_reset_that_found_edits_asks_to_be_confirmed() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert_eq!(
         format!("{:?}", settled(&Outcome::Reset(nothing))),

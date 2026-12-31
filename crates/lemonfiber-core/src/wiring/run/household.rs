@@ -42,8 +42,8 @@ pub(super) async fn bearing(
     chosen: &Chosen,
     substitution: &mut Substitution,
 ) -> Bearing {
-    let bears = [source::CAPABILITY, intake::CAPABILITY];
-    if !bears.contains(&substitution.capability.as_str()) {
+    let moved = moved(substitution);
+    if moved.is_none() && substitution.capability != intake::CAPABILITY {
         return Bearing::default();
     }
     let after = settle(manifest, installed, &chosen.recorded(&substitution.setting));
@@ -58,8 +58,7 @@ pub(super) async fn bearing(
         .leaves_unfilled
         .iter()
         .any(|one| one.instead.is_some());
-    let moves =
-        !parts && substitution.capability == source::CAPABILITY && substitution.was.is_some();
+    let moves = !parts && moved == Some(true);
     Bearing {
         requests_left: if moves {
             left(ctx, manifest, installed, chosen).await
@@ -68,6 +67,19 @@ pub(super) async fn bearing(
         },
         sign_in_unknown: signing_in::unknown(installed, &after),
     }
+}
+
+/// Whether the household signs in through one service before `substitution`; nothing where that
+/// is not what it changes, by itself or along with what it is chosen for.
+fn moved(substitution: &Substitution) -> Option<bool> {
+    if substitution.capability == source::CAPABILITY {
+        return Some(substitution.was.is_some());
+    }
+    substitution
+        .along
+        .iter()
+        .find(|one| one.capability == source::CAPABILITY)
+        .map(|one| one.was.is_some())
 }
 
 /// The requests each member leaves behind in the request service filling `request.intake` as

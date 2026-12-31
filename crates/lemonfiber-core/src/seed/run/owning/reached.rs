@@ -71,9 +71,7 @@ impl Seen {
             .iter()
             .filter(|id| {
                 self.open_at(id).next().is_some()
-                    || self.doorway(id).is_some_and(|(publisher, port)| {
-                        self.open_at(publisher).any(|one| one.port == port)
-                    })
+                    || self.doorway(id).is_some_and(|door| self.opens(door))
                     || routed.as_ref().unwrap_or(&named).contains(*id)
             })
             .cloned()
@@ -91,9 +89,8 @@ impl Seen {
             .map(|(part, _)| part.id.as_str())
             .filter(|id| reached.contains(id) && !closed.contains(*id) && self.runs(id))
             .filter(|id| {
-                self.doorway(id).is_some_and(|(publisher, port)| {
-                    self.runs(publisher) && !self.open_at(publisher).any(|one| one.port == port)
-                })
+                self.doorway(id)
+                    .is_some_and(|door| self.runs(door.0) && !self.opens(door))
             })
             .map(str::to_owned)
             .collect()
@@ -117,6 +114,11 @@ impl Seen {
             id
         };
         Some((publisher, *port))
+    }
+
+    /// Whether a container of `publisher` answers on `port` beyond this machine.
+    fn opens(&self, (publisher, port): (&str, u16)) -> bool {
+        self.open_at(publisher).any(|one| one.port == port)
     }
 
     /// Whether a container of `service` is up, or on its way there.

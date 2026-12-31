@@ -81,10 +81,10 @@ pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
             "  → {connection}   found already set — yours, would be adopted"
         )),
         SeedState::TakenBack => lines.put(format!(
-            "  ✓ {connection}   taken back — nothing here answers where it pointed"
+            "  ✓ {connection}   taken back — nothing here answers for it"
         )),
         SeedState::WouldTakeBack => lines.put(format!(
-            "  → {connection}   would be taken back — nothing here answers where it pointed"
+            "  → {connection}   would be taken back — nothing here answers for it"
         )),
         SeedState::Skipped { reason } => {
             lines.put(format!("  ? {connection}   skipped"));
