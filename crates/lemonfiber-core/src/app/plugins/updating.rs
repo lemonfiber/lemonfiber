@@ -160,7 +160,7 @@ pub(crate) async fn update(
     let coming = Coming {
         manifest: &read.manifest,
         waiting: &owing::owing(&mut would, &was, &account.install),
-        claimed: &crate::seed::run::owning::claimed_under(ctx, &was),
+        held: &crate::seed::run::owning::recorded_under(ctx, &was),
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -322,9 +322,9 @@ struct Coming<'a> {
     source: &'a Path,
     /// The stamp the whole update is journalled under.
     stamp: Instant,
-    /// Each service of the version replaced the baseline recorded lemonfiber holding under
-    /// its install before the update.
-    claimed: &'a [String],
+    /// What the baseline recorded of the services of the version replaced, under its install,
+    /// before the update.
+    held: &'a crate::seed::run::owning::Under,
     /// The stack as it was read before anything moved.
     standing: &'a super::super::engine::Stack,
     /// What the stack's own checks said then.
@@ -437,7 +437,7 @@ async fn unwinding(
 ) -> super::super::putting_back::Reversal {
     super::unupdated(
         ctx,
-        (coming.would, was, coming.claimed),
+        (coming.would, was, coming.held),
         coming.stack,
         coming.stamp,
     )

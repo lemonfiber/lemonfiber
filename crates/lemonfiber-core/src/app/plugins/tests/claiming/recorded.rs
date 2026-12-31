@@ -184,6 +184,37 @@ async fn a_part_whose_update_was_put_back_is_left_running_on_its_record_by_a_sta
     assert!(left_on_its_record(&mut ctx).await);
 }
 
+/// **A part whose update is the first to hear that somebody else holds it stays open** under the
+/// version that update is put back to.
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_put_back_found_somebody_elses_is_left_open() {
+    use crate::seed::run::owning::open;
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over("claim-recorded-theirs", &http);
+    let manifest = claiming();
+    let installed = installing(&ctx, &source("claim-recorded-theirs", &manifest)).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let opened = |ctx: &crate::app::Ctx| {
+        let register = crate::app::plugins::read_or_empty(ctx);
+        let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
+        let mut held = register.installed().iter();
+        held.any(|one| open(&baseline, "komga", one.installed_at))
+    };
+    assert!(opened(&ctx));
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    ctx.seams.http = answering_claims(&["theirs"], "theirs", 200) as Arc<dyn Http>;
+
+    let updated = updating(
+        &ctx,
+        &source("claim-recorded-theirs-next", &next(&manifest)),
+    )
+    .await;
+
+    assert!(updated.is_err(), "{updated:?}");
+    assert_eq!(recorded(&ctx).as_deref(), Some("not-ours"));
+    assert!(opened(&ctx));
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_part_first_claimed_by_an_update_that_was_put_back_is_left_with_no_record() {
     let http = answering_claims(&["", "ours"], "ours", 200);
@@ -386,6 +417,31 @@ async fn a_fresh_install_forgets_a_record_naming_no_install_that_its_part_was_le
     assert_eq!(asked(&http, CLAIM), 0, "the install asked no claim");
     assert_eq!(recorded(&ctx), None);
     assert!(stopped_unheld(&mut ctx).await);
+}
+
+/// **A fresh install starts closed over a record naming no install that its part was open**,
+/// whoever it says holds it.
+#[tokio::test(start_paused = true)]
+async fn a_fresh_install_forgets_a_record_naming_no_install_that_its_part_was_open() {
+    use crate::seed::run::owning::{ELSEWHERE, FIELD, OPEN};
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let ctx = claimed_over("claim-recorded-left-open", &http);
+    let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    for (field, value) in [
+        (FIELD, "not-ours"),
+        (ELSEWHERE, "somebody-else"),
+        (OPEN, "to-the-household"),
+    ] {
+        baseline.record("komga", field, value, ctx.stamp());
+    }
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    let unasked = held_back(&claiming(), |kept| kept);
+
+    let installed = installing(&ctx, &source("claim-recorded-left-open", &unasked)).await;
+
+    assert!(installed.is_ok(), "{installed:?}");
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    assert_eq!(baseline.expected("komga", OPEN), None);
 }
 
 /// The claiming plugin's manifest at the next version, held back, its part mounting more.

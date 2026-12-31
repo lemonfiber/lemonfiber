@@ -77,7 +77,7 @@ fn findings(unowned: &[Unowned]) -> Vec<Finding> {
 /// What an operator is told of `one`.
 fn problem(one: &Unowned) -> Problem {
     let (code, meaning) = match one.standing {
-        Ownerless::Closed => (
+        Ownerless::Closed | Ownerless::Unrecorded => (
             NOT_OPENED,
             "It runs, and it is published to nobody at home until lemonfiber holds it. \
              Everything else runs on.",

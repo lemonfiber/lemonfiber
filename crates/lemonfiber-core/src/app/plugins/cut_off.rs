@@ -21,7 +21,9 @@ use crate::error::codes::life::UNCLAIMED_RUNNING;
 use crate::error::{Problem, Remedy, State as Severity};
 use crate::plugin::Installed;
 use crate::seed::{State, Wiring};
-use crate::settings::before;
+use crate::settings::before::{self, Begun};
+
+pub(crate) mod moving;
 
 /// What the lock of an install is named for, after its plugin's id.
 const LOCK: &str = "lock";
@@ -130,7 +132,7 @@ fn shared(at: &Path) -> std::io::Result<Standing> {
 
 /// One install cut off, and what keeps another from beginning while it is stopped.
 struct CutOff {
-    installed: Installed,
+    begun: Begun,
     _lock: Option<File>,
 }
 
@@ -140,7 +142,10 @@ struct CutOff {
 ///
 /// Where a record of one cannot be read, or whether its install still runs cannot be told.
 fn found(ctx: &Ctx) -> Result<Vec<CutOff>, Box<Problem>> {
-    let kept = before::kept_again(ctx)
+    let begun = |plugin: &str| {
+        lock_of(ctx, plugin).is_some_and(|at| matches!(standing(&at), Standing::Runs))
+    };
+    let kept = before::kept_again(ctx, &begun)
         .and_then(|()| before::installing(ctx))
         .map_err(|why| Box::new(unread("a plugin", &readable(), &why.to_string())))?;
     let mut found = Vec::new();
@@ -152,12 +157,13 @@ fn found(ctx: &Ctx) -> Result<Vec<CutOff>, Box<Problem>> {
             Standing::Untold(why) => return Err(untold(&why)),
             Standing::CutOff(lock) => lock,
         };
-        let recorded = before::recorded(ctx, &plugin).map_err(|why| untold(&why))?;
+        let recorded = before::begun(ctx, &plugin).map_err(|why| untold(&why))?;
         let registered = super::read(ctx)?.holds(&plugin).is_some();
-        found.extend(recorded.filter(|_| !registered).map(|installed| CutOff {
-            installed,
-            _lock: lock,
-        }));
+        found.extend(
+            recorded
+                .filter(|_| !registered)
+                .map(|begun| CutOff { begun, _lock: lock }),
+        );
     }
     Ok(found)
 }
@@ -182,8 +188,9 @@ pub(crate) fn unfinished(ctx: &Ctx) -> BTreeSet<String> {
 }
 
 /// Each install cut off before the register held it, every service of it that runs stopped,
-/// whatever the stack calls its own; each said with the command that installs it again.
-/// Nothing on a rehearsal.
+/// whatever the stack calls its own; each said with the command that installs it again. One that
+/// was moving in place of a service is undone instead where the new one never ran, the service
+/// from before running on ([`moving`]). Nothing on a rehearsal.
 ///
 /// # Errors
 ///
@@ -195,7 +202,13 @@ pub(crate) async fn stopped(ctx: &Ctx) -> Result<Vec<Wiring>, Box<Problem>> {
     }
     let mut said = Vec::new();
     for one in &found(ctx)? {
-        let installed = &one.installed;
+        let installed = &one.begun.installed;
+        let met = moving::met(ctx, &one.begun)
+            .await
+            .map_err(|why| Box::new(unstopped(installed, &why)))?;
+        if met == moving::Met::Back {
+            continue;
+        }
         let services: Vec<String> = installed
             .services
             .iter()
@@ -207,27 +220,49 @@ pub(crate) async fn stopped(ctx: &Ctx) -> Result<Vec<Wiring>, Box<Problem>> {
         said.push(Wiring::settled(
             format!("{} kept stopped", named(installed)),
             State::LeftOff {
-                reason: format!(
-                    "its install was cut off before it was done, so nobody holds it for certain; \
-                     {} installs it again",
-                    command(installed)
-                ),
+                reason: if met == moving::Met::Waits {
+                    waits(installed)
+                } else {
+                    format!(
+                        "its install was cut off before it was done, so nobody holds it for \
+                         certain; {} installs it again",
+                        command(installed)
+                    )
+                },
             },
         ));
     }
     Ok(said)
 }
 
-/// What [`stopped`] says, a refusal of it said as one that did not come through.
+/// Why `installed`, whose move over the stack's own service was cut off, stays stopped, and both
+/// ways on.
+fn waits(installed: &Installed) -> String {
+    let at = installed.installed_at.unwrap_or_default().to_string();
+    format!(
+        "its move into a plugin was cut off, and the new one ran over its data or nothing tells \
+         which of the two stands there; {} finishes the move, and {} undo {} goes back to the one \
+         from before, with its data as it is now",
+        command(installed),
+        crate::PRODUCT,
+        crate::shell::typed(&at, crate::platform::HOST_OS)
+    )
+}
+
+/// What [`stopped`] says, each move it undid with it, and a refusal of it said as one that did
+/// not come through.
 pub(crate) async fn said(ctx: &Ctx) -> Vec<Wiring> {
-    stopped(ctx).await.unwrap_or_else(|refused| {
+    let stopped = stopped(ctx).await;
+    let mut said = stopped.unwrap_or_else(|refused| {
         vec![Wiring::settled(
             "An install that was cut off kept stopped".to_owned(),
             State::Failed {
                 detail: crate::app::engine::worded(&refused),
             },
         )]
-    })
+    });
+    said.extend(moving::told(ctx));
+    said
 }
 
 /// What `installed` calls itself, or its id where it says nothing.

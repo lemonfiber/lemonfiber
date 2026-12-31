@@ -30,6 +30,8 @@ pub enum Ownerless {
     /// To be closed to the household until lemonfiber holds it, while a port or a name of it is
     /// still served to the household, or may be.
     Reachable,
+    /// One of the stack's own, closed to the household since nothing records who holds it.
+    Unrecorded,
     /// Closed to the household, and somebody else holds it.
     Elsewhere,
     /// Open to the household as it was, while somebody else holds it, so lemonfiber no longer
@@ -77,6 +79,11 @@ impl Ownerless {
                 "The household may still reach {name}, though lemonfiber does not hold it yet: \
                  whoever signs in to it first becomes its owner"
             ),
+            Self::Unrecorded => format!(
+                "Nobody in the household can reach {name}: nothing here records who holds it, and \
+                 whoever signs in first becomes the owner of one that nobody holds. Its accounts \
+                 and its data are as they were"
+            ),
             Self::Elsewhere => format!(
                 "Somebody else holds {name}, so lemonfiber does not sign in to it and keeps it \
                  closed to the household"
@@ -114,6 +121,10 @@ impl Ownerless {
                 "Start the stack now, which closes it to the household, and do first what the \
                  start says is in the way"
             }
+            Self::Unrecorded => {
+                "Take its move into a plugin, which opens it once lemonfiber holds it; one that \
+                 already has an owner stays closed and keeps what it holds"
+            }
             Self::Lost => {
                 "Run the seed now, which sets it up again and keeps it closed to the household \
                  until lemonfiber holds it"
@@ -135,6 +146,7 @@ impl Ownerless {
                 Some("lemonfiber seed")
             }
             Self::Reachable => Some("lemonfiber up"),
+            Self::Unrecorded => Some("lemonfiber update"),
             Self::Silent => Some("lemonfiber status"),
             Self::Nobodys | Self::Unguarded => None,
         }

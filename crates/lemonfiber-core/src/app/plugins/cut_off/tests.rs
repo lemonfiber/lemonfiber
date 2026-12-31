@@ -11,6 +11,7 @@ use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::Runner;
 use crate::seed::State;
+use crate::settings::before::{Begun, Stood};
 use crate::test_support::{a_placed, an_installed};
 
 /// The plugin whose install was cut off, which this build carries.
@@ -41,7 +42,38 @@ fn cut_off(name: &str, runner: Arc<dyn Runner>, record: &[u8]) -> Ctx {
 
 /// [`installed`] as its install keeps it.
 fn kept() -> Vec<u8> {
-    serde_json::to_vec(&installed()).unwrap_or_default()
+    recorded(None)
+}
+
+/// The record of an install of [`PLUGIN`] that found `stood` in its place.
+fn recorded(stood: Option<Vec<Stood>>) -> Vec<u8> {
+    let begun = Begun {
+        installed: Installed {
+            installed_at: Some(crate::instant::Instant::from_seconds(100)),
+            ..installed()
+        },
+        stood,
+    };
+    serde_json::to_vec(&begun).unwrap_or_default()
+}
+
+/// The container `id` that ran as [`SERVICE`] before a move.
+fn before(id: &str) -> Option<Vec<Stood>> {
+    Some(vec![Stood {
+        id: id.to_owned(),
+        service: SERVICE.to_owned(),
+        ran: true,
+    }])
+}
+
+/// A runner that refuses `verb` and nothing else.
+fn refusing(verb: &str) -> Arc<Recording> {
+    let refused = crate::ports::process::Output {
+        status: Some(1),
+        stdout: String::new(),
+        stderr: "it is in use".to_owned(),
+    };
+    Arc::new(Recording::answering(Ok(spoke(""))).but(verb, refused))
 }
 
 fn recording() -> Arc<Recording> {
@@ -222,4 +254,90 @@ fn what_writes_a_record_anew_names_only_a_source_that_is_known() {
     let ctx = cut_off("cut-off-sourced", recording(), &kept());
     let named = super::again(&ctx, PLUGIN).detail;
     assert_eq!(named, Some(super::command(&installed())));
+}
+
+/// A move that was cut off changes nothing where the engine does not say what stands, or does not
+/// take away the new one made beside the one from before; one it does not start again is said.
+#[tokio::test]
+async fn a_move_cut_off_that_cannot_be_undone_is_said() {
+    let record = recorded(before("id-audiobookshelf"));
+    let mut unheard = cut_off("cut-off-moved-absent", recording(), &record);
+    unheard.seams.engine = Arc::new(Reporting::absent());
+    let refused = stopped(&unheard).await.err().map(|one| one.code);
+    assert_eq!(refused, Some(UNCLAIMED_RUNNING));
+
+    let beside = recorded(before("another"));
+    let mut kept = cut_off("cut-off-moved-kept", refusing("rm"), &beside);
+    let made = Reporting::holding(&[SERVICE], Lifecycle::Created, Health::Healthy);
+    let mut held = crate::ports::docker::Engine::list(&made, "lemonfiber")
+        .await
+        .unwrap_or_default();
+    let mut stood = held.clone();
+    for one in &mut stood {
+        one.id = "another".to_owned();
+    }
+    held.extend(stood);
+    kept.seams.engine = Arc::new(Reporting::of(held));
+    let refused = stopped(&kept).await.err().map(|one| one.code);
+    assert_eq!(refused, Some(UNCLAIMED_RUNNING));
+
+    let mut resting = cut_off("cut-off-moved-unstarted", refusing("start"), &record);
+    resting.seams.engine = Arc::new(Reporting::holding(
+        &[SERVICE],
+        Lifecycle::Exited,
+        Health::Healthy,
+    ));
+    let told = said(&resting).await;
+    assert!(
+        matches!(told.first().map(|one| &one.state), Some(State::Failed { detail })
+            if detail.contains("could not be started again")),
+        "{told:?}"
+    );
+    let again = super::moving::told(&resting);
+    assert!(again.is_empty(), "it is said once: {again:?}");
+}
+
+/// A move made over one that was cut off keeps what stood before the first; nothing is known of
+/// one whose record does not read, and what stands is asked of the engine where none was cut off.
+#[tokio::test]
+async fn a_move_over_one_cut_off_keeps_what_stood_before_the_first() {
+    let mut would = installed();
+    for placed in &mut would.services {
+        placed.replaces = Some(SERVICE.to_owned());
+    }
+    let first = cut_off("cut-off-stood", recording(), &recorded(before("the-first")));
+    let kept = super::moving::stood(&first, &would).await;
+    assert_eq!(kept, before("the-first"));
+
+    let unread = cut_off("cut-off-stood-unread", recording(), b"{");
+    assert_eq!(super::moving::stood(&unread, &would).await, None);
+
+    let at = crate::settings::before::record_of(&first, PLUGIN).unwrap_or_default();
+    assert!(std::fs::remove_file(at).is_ok());
+    let now = super::moving::stood(&first, &would).await;
+    assert_eq!(now, before("id-audiobookshelf"));
+
+    let mut rehearsing = first;
+    rehearsing.dry_run = true;
+    assert!(super::moving::told(&rehearsing).is_empty());
+}
+
+/// One from before the move that lemonfiber stopped itself since stays stopped.
+#[tokio::test]
+async fn a_service_stopped_on_purpose_since_its_move_was_cut_off_stays_stopped() {
+    let runner = recording();
+    let record = recorded(before("id-audiobookshelf"));
+    let mut ctx = cut_off("cut-off-moved-halted", runner.clone(), &record);
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &[SERVICE],
+        Lifecycle::Exited,
+        Health::Healthy,
+    ));
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::HALTED);
+    let halted = r#"{"services":{"audiobookshelf":["id-audiobookshelf"]}}"#;
+    assert!(std::fs::write(at.unwrap_or_default(), halted).is_ok());
+
+    assert!(stopped(&ctx).await.is_ok_and(|said| said.is_empty()));
+
+    assert!(!runner.ran("start"), "{:?}", runner.seen());
 }

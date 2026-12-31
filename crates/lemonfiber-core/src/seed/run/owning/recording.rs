@@ -286,8 +286,8 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
     super::super::written_baseline(ctx, &baseline).map_err(|why| Box::new(why.problem()))
 }
 
-/// Forget, in the baseline, every record that lemonfiber holds a service of `installed`
-/// that names no install, where it is not a rehearsal and the baseline reads.
+/// Forget, in the baseline, every record of who holds a service of `installed` that names no
+/// install, where it is not a rehearsal and the baseline reads.
 ///
 /// # Errors
 ///
@@ -304,35 +304,57 @@ pub(crate) fn unvouched(
         .services
         .iter()
         .map(|placed| placed.service.as_str())
-        .filter(|id| unstamped(&baseline, id))
+        .filter(|id| baseline.expected(id, UNDER).is_none())
+        .filter(|id| {
+            FIELDS
+                .iter()
+                .any(|field| baseline.expected(id, field).is_some())
+        })
         .collect();
     if lost || services.is_empty() {
         return Ok(());
     }
     for id in services {
-        baseline.forget(id, FIELD);
+        for field in FIELDS {
+            baseline.forget(id, field);
+        }
     }
     super::super::written_baseline(ctx, &baseline)
 }
 
-/// Each service of `installed` the baseline records lemonfiber holding under its install.
-pub(crate) fn claimed_under(ctx: &Ctx, installed: &Installed) -> Vec<String> {
+/// What the baseline records of the services of one install.
+#[derive(Debug, Default)]
+pub(crate) struct Under {
+    /// Each lemonfiber holds under it.
+    claimed: Vec<String>,
+    /// Each open to the household under it.
+    open: Vec<String>,
+}
+
+/// What the baseline records of the services of `installed` under its install.
+pub(crate) fn recorded_under(ctx: &Ctx, installed: &Installed) -> Under {
     let (baseline, _) = super::super::load_baseline(ctx).starting();
-    installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .filter(|id| ours(&baseline, id, installed.installed_at))
-        .collect()
+    let at = installed.installed_at;
+    let each = |recorded: fn(&Baseline, &str, Option<Instant>) -> bool| {
+        let services = installed.services.iter();
+        services
+            .map(|placed| placed.service.clone())
+            .filter(|id| recorded(&baseline, id, at))
+            .collect()
+    };
+    Under {
+        claimed: each(ours),
+        open: each(open),
+    }
 }
 
 /// Put back, in the baseline, what an update's new version `would` recorded of who holds
 /// its services and those of the version it replaced, `was`, where it is not a rehearsal
-/// and the baseline reads: each of `claimed`, recorded lemonfiber's under `was`'s install
-/// before the update, that is still recorded lemonfiber's is so again under that install,
-/// and every other recorded so is to be asked again. A record that
-/// one is not lemonfiber's is kept.
-pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), claimed: &[String]) {
+/// and the baseline reads: each recorded lemonfiber's under `was`'s install `before` the update
+/// that is still recorded lemonfiber's is so again under that install, and every other recorded
+/// so is to be asked again. A record that one is not lemonfiber's is kept, and one somebody else
+/// holds that was open `before` the update is open under `was`'s install again.
+pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), before: &Under) {
     if ctx.dry_run {
         return;
     }
@@ -349,12 +371,22 @@ pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), cl
         .collect();
     services.sort_unstable();
     services.dedup();
-    if lost || services.is_empty() {
+    let left: Vec<&String> = before
+        .open
+        .iter()
+        .filter(|id| !recorded_ours(&baseline, id))
+        .filter(|id| baseline.expected(id, ELSEWHERE).is_some())
+        .collect();
+    if lost || (services.is_empty() && left.is_empty()) {
         return;
     }
     let at = ctx.stamp();
+    for id in left {
+        baseline.record(id, OPEN, TO_THE_HOUSEHOLD, at);
+        record_under(&mut baseline, (id, was.installed_at), at);
+    }
     for id in services {
-        if claimed.iter().any(|one| one == id) {
+        if before.claimed.iter().any(|one| one == id) {
             record_ours(&mut baseline, (id, was.installed_at), at);
         } else {
             record_unknown(&mut baseline, id, at);

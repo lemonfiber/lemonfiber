@@ -150,3 +150,34 @@ async fn a_seed_that_cannot_read_the_record_hands_the_proxy_no_name() {
     assert!(!holds(&machine.answering.early));
     assert!(!machine.reached().1);
 }
+
+/// **A closed part somebody else holds that the household still reaches is said to be reachable**,
+/// not kept closed, until a start closes it.
+#[tokio::test(start_paused = true)]
+async fn a_closed_part_that_is_somebody_elses_and_still_served_is_said_to_be_reachable() {
+    use crate::seed::run::owning::{ELSEWHERE, FIELD};
+    let machine = claimed("theirs-served").await;
+    let (mut baseline, _) = crate::seed::run::load_baseline(&machine.ctx).starting();
+    for (field, value) in [(FIELD, "not-ours"), (ELSEWHERE, "somebody-else")] {
+        baseline.record(PART, field, value, machine.ctx.stamp());
+    }
+    crate::seed::run::save_baseline(&machine.ctx, &baseline);
+
+    assert!(machine.reached().1);
+    assert_eq!(machine.stands().await, Some(Ownerless::Reachable));
+}
+
+/// A closed part that does not run is not said to be reached by a name the proxy does not answer
+/// for.
+#[tokio::test(start_paused = true)]
+async fn a_closed_part_that_does_not_run_is_not_said_to_be_reached_by_its_name() {
+    let machine = claimed("theirs-stopped").await;
+    machine.record("not-ours");
+    machine.up().await;
+    make(&machine.answering.proxy, Answers::Never);
+    machine.engine.stop(PART);
+
+    let said = settled(&machine.ctx, &unopened_now(&machine.ctx)).await;
+
+    assert!(turned(&said, "closed to").is_empty(), "{said:?}");
+}

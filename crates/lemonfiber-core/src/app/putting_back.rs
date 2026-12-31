@@ -326,6 +326,7 @@ async fn carried_out(
                 .filter(|_| standing)
                 .map(leaving::noted),
         );
+        noted.extend(leaving::emptying(&reading).filter(|_| standing));
         noted.extend(reading.stopping.iter().map(|service| Noted {
             target: service.clone(),
             because: format!("{service} stops while its settings are written back, then starts"),
@@ -356,7 +357,11 @@ async fn carried_out(
         .collect();
     let put = put_back(ctx, (paths, stack), run, &undos, leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
-    leaving::settled(ctx, &reading, off, &returned, reversal)
+    let back = leaving::settled(ctx, &reading, off, &returned, reversal)?;
+    match run.first().filter(|_| containers == Containers::Standing) {
+        Some(first) => Ok(leaving::emptied(ctx, &reading, (first.at, stack), back).await),
+        None => Ok(back),
+    }
 }
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and

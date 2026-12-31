@@ -431,20 +431,29 @@ pub(crate) async fn stopped_alone(ctx: &Ctx, alone: &[String]) -> Result<(), Str
     if ids.is_empty() {
         return Ok(());
     }
-    let mut command = ctx.settings.docker.command();
-    command.push("stop".to_owned());
-    command.extend(ids);
-    let answered = stopping(ctx, &command).await;
+    let answered = asked_alone(ctx, &["stop"], &ids).await;
     super::halted::after(ctx, &Action::Stop(alone.to_vec()), alone).await;
     answered
 }
 
-/// Nothing where `command` ran and stopped what it names, or why not.
-async fn stopping(ctx: &Ctx, command: &[String]) -> Result<(), String> {
-    match ctx.seams.runner.run(command).await {
+/// The engine asked to do `verb` with each container of `ids`, without the project lemonfiber
+/// writes; nothing asked where there is none.
+///
+/// # Errors
+///
+/// Why not, where it would not.
+pub(crate) async fn asked_alone(ctx: &Ctx, verb: &[&str], ids: &[String]) -> Result<(), String> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut command = ctx.settings.docker.command();
+    command.extend(verb.iter().map(|word| (*word).to_owned()));
+    command.extend(ids.iter().cloned());
+    match ctx.seams.runner.run(&command).await {
         Ok(output) if output.succeeded() => Ok(()),
         Ok(refused) => Err(format!(
-            "the container engine would not stop it: {}",
+            "the container engine would not {} it: {}",
+            verb.first().copied().unwrap_or_default(),
             refused.stderr.trim()
         )),
         Err(why) => Err(why.to_string()),

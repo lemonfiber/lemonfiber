@@ -5,6 +5,7 @@
 //! between runs.
 
 use super::{Ctx, Path};
+use crate::config::held::Hold;
 use crate::config::store;
 
 /// How the expected-state record read: genuinely absent, read, or there but
@@ -71,7 +72,9 @@ pub(crate) fn save_baseline(ctx: &Ctx, baseline: &crate::baseline::Baseline) {
     let _ = written_baseline(ctx, baseline);
 }
 
-/// Write the baseline where the next run will read it, or say why it could not be.
+/// Write the baseline where the next run will read it, or say why it could not be: what
+/// `baseline` changed since it was read, over what another act kept there in between, held from
+/// that reading to the writing.
 ///
 /// # Errors
 ///
@@ -83,7 +86,25 @@ pub(crate) fn written_baseline(
     let Some(path) = baseline_path(ctx) else {
         return Ok(());
     };
-    store::write(&path, &serde_json::to_string(baseline).unwrap_or_default())
+    let _hold = held(&path)?;
+    let kept = match read_at(&path).0 {
+        Loaded::Formed(now) => baseline.over(now),
+        Loaded::Fresh | Loaded::Lost => baseline.clone(),
+    };
+    store::write(&path, &serde_json::to_string(&kept).unwrap_or_default())
+}
+
+/// The baseline kept at `path`, held against every other act that writes it for as long as this
+/// lives.
+///
+/// # Errors
+///
+/// Where it could not be held.
+pub(super) fn held(path: &std::path::Path) -> Result<Hold, store::Failure> {
+    Hold::taken(path).map_err(|why| store::Failure::NotWritten {
+        path: path.to_path_buf(),
+        reason: why.to_string(),
+    })
 }
 
 /// Where the baseline is kept: beside the environment file, in the configuration

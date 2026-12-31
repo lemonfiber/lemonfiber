@@ -602,3 +602,32 @@ async fn a_rehearsed_minute_in_a_form_the_last_start_did_not_run_records_nothing
 
 mod now;
 mod resting;
+
+/// **A scheduled run stops an install that was cut off, as every start does**, before it runs.
+#[tokio::test]
+async fn a_scheduled_run_stops_an_install_that_was_cut_off() {
+    let scratch = Scratch::new("scheduled-cut-off");
+    let (mut ctx, runner) = holding(&scratch, "@daily", true, spoke(""));
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["jellyfin", "audiobookshelf"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
+    let at = crate::settings::before::record_of(&ctx, "audiobookshelf").unwrap_or_default();
+    let _ = std::fs::create_dir_all(at.parent().unwrap_or(&at));
+    let part = crate::test_support::a_placed("audiobookshelf", &[], Some(80));
+    let begun = crate::settings::before::Begun {
+        installed: crate::test_support::an_installed("audiobookshelf", vec![part]),
+        stood: None,
+    };
+    assert!(std::fs::write(&at, serde_json::to_vec(&begun).unwrap_or_default()).is_ok());
+
+    let report = run(&ctx, "configarr", true).await;
+
+    assert!(report.is_ok_and(|one| one.ran.is_some()));
+    let stopped = runner.seen().into_iter().any(|argv| {
+        let said = |word: &str| argv.iter().any(|one| one == word);
+        said("stop") && said("id-audiobookshelf")
+    });
+    assert!(stopped, "{:?}", runner.seen());
+}

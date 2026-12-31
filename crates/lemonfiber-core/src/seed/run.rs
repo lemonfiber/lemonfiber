@@ -129,6 +129,7 @@ pub(crate) use withholding::{
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let mut closed = crate::app::plugins::beginning::begun(ctx).await?;
+    closed.extend(crate::app::plugins::cut_off::moving::told(ctx));
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     closed.extend(Box::pin(owning::shut(ctx, &|_| false)).await);
     closed.extend(Box::pin(crate::app::engine::first::uncoded_judged(ctx)).await);
@@ -312,8 +313,10 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(quality::seed_quality(ctx, &fillers).await);
     wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
 
-    let keeps = (!lost || adopt) && !ctx.dry_run;
-    if keeps {
+    // What this pass recorded is persisted as the baseline a later run compares against, unless
+    // the record was lost and this is not an adopt pass, which leaves the lost record as it is,
+    // or this run only said what it would do.
+    if (!lost || adopt) && !ctx.dry_run {
         save_baseline(ctx, &baseline);
     }
     let unrecorded = crate::baseline::Baseline::new();
@@ -332,13 +335,6 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
     wirings.extend(outside::kept(ctx));
-
-    // Persist what this pass recorded as the baseline a later run compares against, unless
-    // the record was lost and this is not an adopt pass, which leaves the lost record as it
-    // is, or this run only said what it would do.
-    if keeps {
-        save_baseline(ctx, &baseline);
-    }
 
     let assessment = if lost && !adopt {
         crate::seed::Assessment::Unassessable
