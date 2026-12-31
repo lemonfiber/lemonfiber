@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber/lemonfiber
-          ref: 84d1536ffac06749c997aace0095d7daa98fdab0
+          ref: 03efa2dfd86fac77011575b8871d07d2e743b7f8
           path: core
           persist-credentials: false
           submodules: recursive
