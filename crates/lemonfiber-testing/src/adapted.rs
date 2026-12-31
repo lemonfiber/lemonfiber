@@ -55,10 +55,7 @@ impl Adapted {
     /// contract in [`AT_LEAST`] declared at no less than the minor named there.
     #[must_use]
     pub fn installed(self) -> Option<Installed> {
-        let mut installed = lemonfiber_bundled::PINNED
-            .iter()
-            .find(|one| one.first_party.plugin == self.plugin)
-            .and_then(recorded)?;
+        let mut installed = self.carried()?;
         for placed in &mut installed.services {
             for (capability, major, minor) in AT_LEAST {
                 let declared =
@@ -73,6 +70,26 @@ impl Adapted {
             }
         }
         Some(installed)
+    }
+
+    /// The plugin as the bundle pins it, recorded as installed from its embedded tree.
+    fn carried(self) -> Option<Installed> {
+        lemonfiber_bundled::PINNED
+            .iter()
+            .find(|one| one.first_party.plugin == self.plugin)
+            .and_then(recorded)
+    }
+
+    /// Each contract the adapter speaks, exactly as the manifest the bundle pins declares it.
+    #[must_use]
+    pub fn speaks(self) -> Vec<String> {
+        let services = self.carried().map(|installed| installed.services);
+        services
+            .into_iter()
+            .flatten()
+            .find(|placed| placed.service == self.adapter)
+            .map(|placed| placed.speaks)
+            .unwrap_or_default()
     }
 
     /// The port the adapter speaks its contracts on in its container, as the bundle declares
