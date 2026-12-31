@@ -142,6 +142,28 @@ fn a_record_with_nowhere_to_be_kept_is_refused_saying_so() {
     );
 }
 
+/// A file beside the days that is no day's is not read as one, and a day is let go of where
+/// there is anywhere it could be kept.
+#[test]
+fn only_a_days_own_file_is_a_day_and_one_with_nowhere_to_be_is_let_go_of_quietly() {
+    let (_project, ctx) = recorded("playback-stray");
+    let on = at(0).day().unwrap_or_else(|| ctx.today());
+    let kept = record::days(&ctx).unwrap_or_default();
+    assert_eq!(kept.len(), 1);
+    let days = record::at(&ctx).unwrap_or_default().join("days");
+    for stray in ["notes", "notes.txt", "notes.json"] {
+        assert!(std::fs::write(days.join(stray), "{}").is_ok());
+    }
+
+    assert_eq!(record::days(&ctx).ok(), Some(kept));
+
+    let nowhere = crate::test_support::a_context()
+        .settings(Settings::default())
+        .build();
+    record::forget_day(&nowhere, on);
+    assert_eq!(record::days(&nowhere).ok(), Some(Vec::new()));
+}
+
 /// What `day` writes to its file.
 fn written(day: &Day) -> String {
     serde_json::to_string(day).unwrap_or_default()
