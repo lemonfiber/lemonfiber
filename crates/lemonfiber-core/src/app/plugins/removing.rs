@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Diagnose, Problem};
 use crate::plugin::{Installed, Register, Removal, Unfilled};
+use crate::seed::run::Addresses;
 
 use super::super::Ctx;
 use crate::error::codes::plugin::NOTHING_TO_REMOVE;
@@ -184,8 +185,7 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    let did = crate::seed::run::Addresses::gone_with(&going);
-    let followed = crate::seed::run::reinstalled(ctx, did).await;
+    let followed = crate::seed::run::reinstalled(ctx, Addresses::gone_with(&going)).await;
 
     Ok(answering(
         after.installed().to_vec(),

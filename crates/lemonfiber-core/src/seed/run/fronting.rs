@@ -102,7 +102,10 @@ async fn fronted(
         Err(said) => {
             let open = open::open(baseline, &itself, &routes);
             let unknown = open.is_none();
-            (Fronted::Changed(changed(ctx, &said, open)), unknown)
+            (
+                Fronted::Changed(changed(ctx, &said, open.as_deref())),
+                unknown,
+            )
         }
     };
     if serves && !ctx.dry_run {
@@ -113,10 +116,10 @@ async fn fronted(
 
 /// A changed configuration of which the proxy says `said`, with `open` as the addresses that
 /// ought to be closed, or nothing where none lemonfiber had it serve is on record.
-fn changed(ctx: &Ctx, said: &str, open: Option<Vec<Route>>) -> Changed {
+fn changed(ctx: &Ctx, said: &str, open: Option<&[Route]>) -> Changed {
     let at = crate::app::project::directory(ctx).unwrap_or_default();
     let mut said = format!("{said} The stack directory is {}.", at.display());
-    let left = match open.as_deref().map(open::said) {
+    let left = match open.map(open::said) {
         None => Left::Unknown,
         Some(None) => Left::Wanted,
         Some(Some(still)) => {
