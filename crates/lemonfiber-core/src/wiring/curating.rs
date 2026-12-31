@@ -21,7 +21,11 @@ pub(super) struct Straddling {
 
 /// The media `service` files: its own, or where it is an adapter, those of the upstream it
 /// fronts; none where it is no service here.
-fn files<'a>(manifest: &'a Manifest, installed: &'a [Installed], service: &str) -> &'a [String] {
+pub(super) fn files<'a>(
+    manifest: &'a Manifest,
+    installed: &'a [Installed],
+    service: &str,
+) -> &'a [String] {
     installed
         .iter()
         .find_map(|one| {
@@ -57,7 +61,7 @@ pub(super) fn passed_over(
 ) -> Vec<String> {
     let Some(chosen) = chose
         .filter(|_| capability == curate::CAPABILITY)
-        .and_then(|chose| super::settling::answering(installed, trusted, names, chose))
+        .and_then(|chose| super::choosing::answering(installed, trusted, names, chose))
     else {
         return Vec::new();
     };

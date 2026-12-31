@@ -8,19 +8,22 @@ Part of the [command reference](../commands.md).
 ```text
 Remove everything lemonfiber keeps on this machine.
 
-The two directories and everything under them, the services' own files and the backups too. Your library, your downloads and the containers stay. It makes no backup, is refused while a service runs, and only lists what would go until `--confirm`.
+The services' own files and the backups too, making no backup. Your library, downloads and containers stay. Refused while a service runs; only listed until `--confirm`.
 
 Usage: lemonfiber forget [OPTIONS]
 
 Options:
       --confirm
-          Go ahead and remove it, having seen what would go
+          Go ahead and remove it
 
       --json
           Print machine-readable output
 
       --dry-run
           Say what would happen, and change nothing
+
+      --unseen <NAME>
+          Go ahead though Docker does not answer, by the name the listing gives
 
       --force
           Take the stack from a run that claimed it and did not give it back

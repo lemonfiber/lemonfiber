@@ -53,6 +53,12 @@
         "array[ref:Unstopped]"
       ],
       "required": false
+    },
+    "watched": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

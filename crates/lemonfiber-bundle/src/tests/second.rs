@@ -681,6 +681,46 @@ fn a_choice_reads_an_ask_its_named_service_makes_and_a_filler_speaking_it() {
 }
 
 #[test]
+fn a_choice_for_lemonfiber_is_of_what_it_asks_one_filler_of_and_one_that_provides_it() {
+    let part = PART.replace("download.usenet", "quality.sync");
+    let choice = |end: &str| {
+        format!("{TABLES}\n[[wiring]]\nby = \"lemonfiber\"\n{end}why = \"The stack's choice\"\n")
+    };
+    let of = |capability: &str| {
+        choice(&format!(
+            "asks = \"{capability}\"\nfilled_by = \"sabnzbd\"\n"
+        ))
+    };
+    assert!(reads("itself", &part, &files(), &[], &of("quality.sync")));
+
+    for (at, tables, said) in [
+        (
+            "itself-unfilled",
+            of("subtitles.fetch"),
+            "chooses sabnzbd for subtitles.fetch, which no pinned service",
+        ),
+        (
+            "itself-unasked",
+            of("download.usenet"),
+            "chooses for download.usenet, which lemonfiber asks no one filler of",
+        ),
+        (
+            "itself-of-each",
+            of("indexer.source"),
+            "chooses for indexer.source, which lemonfiber asks no one filler of",
+        ),
+        (
+            "itself-by-name",
+            choice("to = \"sabnzbd\"\n"),
+            "names lemonfiber, which no pinned plugin declares",
+        ),
+    ] {
+        let broken = broken(at, &part, &files(), &[], &tables);
+        assert!(names(&broken, &[said]), "{at}: {broken:?}");
+    }
+}
+
+#[test]
 fn a_choice_needs_an_ask_made_once_by_a_known_asker() {
     let choice = format!("{TABLES}\n[[wiring]]\nby = \"sabnzbd\"\nasks = \"indexer.search\"\nfilled_by = \"sabnzbd\"\nwhy = \"The stack's choice\"\n");
     let unnamed = PART.replace(

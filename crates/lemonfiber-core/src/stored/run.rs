@@ -15,17 +15,19 @@ use std::path::Path;
 
 use crate::config::paths::Paths;
 use crate::error::{Code, Problem, Remedy, State};
+use crate::platform::HOST_OS;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
 use crate::uninstall::Backups;
 
 use crate::app::hosting::jobs;
-use crate::app::{engine, Ctx};
-use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN};
+use crate::app::{engine, Ctx, Outcome};
+use crate::error::codes::gone::ANOTHER_READING;
+use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN, USE_UNKNOWN};
 
 /// The refusals of a removal that a client branches on.
-pub const REFUSALS: [Code; 2] = [IN_USE, JOB_STAYS];
+pub const REFUSALS: [Code; 3] = [IN_USE, JOB_STAYS, USE_UNKNOWN];
 
 /// What forgetting is called where it holds the stack.
 const FORGET: &str = "forget";
@@ -48,10 +50,39 @@ async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
         running: running(ctx).await,
         ..stored(paths, removal)
     };
-    match crate::uninstall::run::backups(ctx).filter(|left| left.alone) {
+    let listed = match crate::uninstall::run::backups(ctx).filter(|left| left.alone) {
         Some(left) => only(left, listed),
         None => listed,
+    };
+    let is_unseen = listed.running.is_none() && !matches!(listed.removal, Removal::NotAsked);
+    Stored {
+        agreement: is_unseen.then(|| naming(&listed)),
+        ..listed
     }
+}
+
+/// What `listed` names itself: eight hexadecimal digits over every directory, file and service it
+/// says would go, each with where it lies, and every job with whether it stays, or that the jobs
+/// could not be read.
+fn naming(listed: &Stored) -> String {
+    let mut words: Vec<&str> = listed.roots.iter().map(|root| root.at.as_str()).collect();
+    for kept in &listed.kept {
+        words.extend([kept.what.as_str(), kept.at.as_str()]);
+    }
+    for service in &listed.services {
+        words.push(&service.service);
+        words.extend(service.at.iter().map(String::as_str));
+    }
+    if listed.jobs.is_none() {
+        words.push("jobs not read");
+    }
+    for job in listed.jobs.iter().flatten() {
+        words.extend([job.name.as_str(), job.what.as_str()]);
+        words.push(job.kept.as_deref().unwrap_or_default());
+    }
+    let only = listed.only_backups.as_ref();
+    words.extend(only.map(|left| left.at.as_str()));
+    crate::agreement::over(&words)
 }
 
 /// Each job this machine keeps running for lemonfiber, or nothing where they cannot be read.
@@ -125,6 +156,20 @@ pub(crate) async fn running(ctx: &Ctx) -> Option<Vec<String>> {
     Some(running)
 }
 
+/// What [`forget`] answers with, asked as a command asks it.
+///
+/// # Errors
+///
+/// As [`forget`] refuses.
+pub(crate) async fn forgotten(
+    ctx: &Ctx,
+    confirm: bool,
+    unseen: Option<String>,
+) -> Result<Outcome, Box<Problem>> {
+    let done = forget(ctx, confirm, unseen.as_deref()).await;
+    done.map(Outcome::Stored)
+}
+
 /// Remove everything lemonfiber keeps on this machine, or say what that would be.
 ///
 /// # Errors
@@ -132,11 +177,15 @@ pub(crate) async fn running(ctx: &Ctx) -> Option<Vec<String>> {
 /// Returns a [`Problem`] where this run could not resolve where its own files go, where
 /// another run holds the stack for longer than this one waits, where a service still runs,
 /// where a run of one on its schedule does not end in time, and where a job would not come
-/// off this machine, before any file goes. An engine that does not answer is no reason: this
-/// is how somebody whose engine is gone takes lemonfiber off the machine.
-pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Problem>> {
+/// off this machine, before any file goes. Where the engine does not say whether a service runs it
+/// is refused too, unless `unseen` names exactly the listing that stands.
+pub(crate) async fn forget(
+    ctx: &Ctx,
+    confirm: bool,
+    unseen: Option<&str>,
+) -> Result<Stored, Box<Problem>> {
     let paths = layout(ctx)?.clone();
-    if !confirm || ctx.dry_run {
+    if !(confirm || unseen.is_some()) || ctx.dry_run {
         return Ok(standing(ctx, &paths, Removal::Unconfirmed).await);
     }
     let claim = engine::claimed(ctx, FORGET).await?;
@@ -151,6 +200,10 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
     if let Some(running) = before.running.as_ref().filter(|names| !names.is_empty()) {
         engine::released(claim).await;
         return Err(Box::new(in_use(running)));
+    }
+    if let Err(refused) = agreed(&before, unseen) {
+        engine::released(claim).await;
+        return Err(refused);
     }
     if let Err(stays) = unhosted(ctx).await {
         engine::released(claim).await;
@@ -176,6 +229,73 @@ pub(crate) async fn forget(ctx: &Ctx, confirm: bool) -> Result<Stored, Box<Probl
         removal: Removal::Done { gone, left },
         ..before
     })
+}
+
+/// Whether what `before` lists may go: where the engine did not say whether a service runs, only
+/// under the name of that very listing, which a name that is given has to be in any case.
+///
+/// # Errors
+///
+/// The refusal where it may not.
+fn agreed(before: &Stored, unseen: Option<&str>) -> Result<(), Box<Problem>> {
+    let standing = naming(before);
+    match unseen {
+        Some(given) if given != standing => Err(Box::new(another_listing())),
+        None if before.running.is_none() => Err(Box::new(use_unknown(before, &standing))),
+        None | Some(_) => Ok(()),
+    }
+}
+
+/// The refusal for a name that is not the one the listing goes by as it stands.
+fn another_listing() -> Problem {
+    Problem::new(
+        ANOTHER_READING,
+        "That agreement was given for another listing of what lemonfiber keeps here",
+        "Nothing was removed. The name of a listing stands for every directory, file, service and \
+         job on it. What is kept on this machine now is not what was agreed to, so removing it \
+         would remove something nobody was shown.",
+        Remedy::new("Read what would go now, then agree to it by the name it gives")
+            .with_detail("lemonfiber forget"),
+    )
+    .in_state(State::Guided)
+}
+
+/// The refusal for a removal while nothing says whether a service still runs, `listed` being what
+/// would go and `agreement` its name.
+fn use_unknown(listed: &Stored, agreement: &str) -> Problem {
+    let services: Vec<&str> = listed
+        .services
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    let theirs = if services.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ", and each service's own files, its settings, accounts and history among them: {}",
+            services.join(", ")
+        )
+    };
+    Problem::new(
+        USE_UNKNOWN,
+        "Docker does not answer, so lemonfiber cannot tell whether a service still runs",
+        format!(
+            "Nothing was removed. A service that runs would go on writing to files that are being \
+             removed. What goes is lost for good: everything lemonfiber keeps on this machine, \
+             its backups too{theirs}."
+        ),
+        Remedy::new("Start Docker, then ask for the removal again")
+            .with_detail("lemonfiber forget --confirm"),
+    )
+    .or_try(
+        Remedy::new("Or remove it all the same, which is an answer of its own").with_detail(
+            format!(
+                "lemonfiber forget --unseen {}",
+                crate::shell::typed(agreement, HOST_OS)
+            ),
+        ),
+    )
+    .in_state(State::Guided)
 }
 
 /// Take each job this installation put on this machine off it.

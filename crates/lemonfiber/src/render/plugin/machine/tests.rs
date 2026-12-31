@@ -89,6 +89,7 @@ fn install(would: Installed, recorded: bool) -> Install {
         reversed: None,
         asks: Vec::new(),
         contests: Vec::new(),
+        standing_by: Vec::new(),
         recipes_ran: Vec::new(),
         awaits: Vec::new(),
         ended: Vec::new(),
@@ -174,6 +175,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }
