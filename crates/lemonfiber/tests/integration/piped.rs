@@ -226,11 +226,40 @@ fn a_setting_whose_value_is_left_out_takes_it_from_standard_input() {
     let nothing = set("");
     assert_eq!(nothing.as_ref().and_then(|ran| ran.status.code()), Some(2));
     let said = nothing.map(|ran| String::from_utf8_lossy(&ran.stderr).into_owned());
-    assert!(said.is_some_and(|said| said.contains("LEMONFIBER_EXPLANATIONS")));
+    let said = said.unwrap_or_default();
+    assert!(said.contains("waiting for the value of LEMONFIBER_EXPLANATIONS on standard input"));
+    assert!(said.contains("no value was given for LEMONFIBER_EXPLANATIONS"));
     let before = holds();
 
     let read = set("off\n");
     assert_eq!(read.as_ref().and_then(|ran| ran.status.code()), Some(0));
     assert!(holds().contains("off"), "{:?}", holds());
     assert_ne!(holds(), before);
+}
+
+/// A secret is waited for the same way, beside the answer a script parses, and never repeated.
+#[test]
+fn a_secret_that_is_waited_for_is_named_on_the_error_stream_and_never_repeated() {
+    let home = machine("awaited");
+    let sent = home.join("sent");
+    let secret = lemonfiber_fixtures::passwords::a_password();
+    assert!(std::fs::write(&sent, &secret).is_ok());
+
+    let ran = std::fs::File::open(&sent).ok().and_then(|given| {
+        let asked = ["settings", "secret", "wireguard:private-key", "--json"];
+        on(&home, &asked).stdin(given).output().ok()
+    });
+
+    let said = ran.map(|ran| (ran.stdout, ran.stderr)).unwrap_or_default();
+    let (out, beside) = (
+        String::from_utf8_lossy(&said.0),
+        String::from_utf8_lossy(&said.1),
+    );
+    let waiting = "waiting for the value of wireguard:private-key on standard input";
+    assert!(
+        beside.contains(waiting),
+        "it does not say what it waits for"
+    );
+    assert!(!out.contains(waiting));
+    assert!(!out.contains(&secret) && !beside.contains(&secret));
 }

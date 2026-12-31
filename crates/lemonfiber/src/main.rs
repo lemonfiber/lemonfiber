@@ -19,6 +19,7 @@ use lemonfiber_core::app::{
 
 mod acting;
 mod authoring;
+mod awaited;
 mod context;
 mod dashboard;
 mod engine;
