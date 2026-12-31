@@ -461,7 +461,8 @@ fn unheld(plugin: &str, held_back: &[String]) -> Problem {
 }
 
 /// Every proof among `proofs` that failed or could not be run, and every check `verified`
-/// says was broken.
+/// says was broken, what went wrong first: a sentence after `credentials.` and a colon reads
+/// as a setting, and loses its first word to what withholds one.
 pub(crate) fn shortfalls(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
     let proofs = proofs.iter().filter_map(|one| match &one.came_to {
         Some(ProofVerdict::Failed { faults }) => {
@@ -475,9 +476,9 @@ pub(crate) fn shortfalls(proofs: &[Proving], verified: Option<&Verification>) ->
         .flat_map(|verified| &verified.broke)
         .map(|broke| match &broke.now.verdict {
             Verdict::Fail(why) | Verdict::Warn(why) => {
-                format!("{}: {}", broke.now.check, why.summary)
+                format!("{} ({})", why.summary, broke.now.check)
             }
-            _ => format!("{}: {}", broke.now.check, broke.now.title),
+            _ => format!("{} ({})", broke.now.title, broke.now.check),
         });
     proofs.chain(checks).collect()
 }
