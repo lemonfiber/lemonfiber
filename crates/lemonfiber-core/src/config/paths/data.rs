@@ -68,6 +68,13 @@ impl Paths {
         self.data.join("restoring.json")
     }
 
+    /// The record of what a switch inside a mount point moves, from before its first rename to
+    /// its last. No service can write here, and each can write its own directory.
+    #[must_use]
+    pub fn switching(&self) -> PathBuf {
+        self.data.join("switching.json")
+    }
+
     /// What the last restores put back that has not been healthy since. Outside every tree a
     /// restore replaces.
     #[must_use]

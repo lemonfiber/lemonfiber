@@ -39,6 +39,7 @@ impl Grounds {
                 paths.backups(),
                 paths.copying(),
                 paths.restoring(),
+                paths.switching(),
                 paths.awaited(),
                 paths.restored(),
                 paths.household_owed(),

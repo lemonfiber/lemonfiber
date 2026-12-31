@@ -13,6 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use tar::EntryType;
 
+use super::switching::Place;
 use crate::copying::Meter;
 use crate::ports::docker::TREES;
 
@@ -88,13 +89,28 @@ impl Measured {
     }
 }
 
-/// Read what the engine's archive `from` of `trees` holds, copying nothing.
+/// Read what a copy takes of the engine's archive `from` of `trees`, copying nothing. What a
+/// switch left at the top of one of them is in no copy.
 ///
 /// # Errors
 ///
 /// Where it cannot be read, or holds an entry outside `trees` or a second name for a file it
 /// does not hold.
 pub fn measured(from: &mut dyn Read, trees: &[Tree]) -> Result<Measured> {
+    met(from, trees, |met| met.is_kept && !met.is_reserved)
+}
+
+/// Read all the engine's archive `from` of `trees` holds, what a switch left included.
+///
+/// # Errors
+///
+/// What [`measured`] returns.
+pub(super) fn everything(from: &mut dyn Read, trees: &[Tree]) -> Result<Measured> {
+    met(from, trees, |met| met.is_kept)
+}
+
+/// Read each entry of the engine's archive `from` of `trees` that `taking` answers yes to.
+fn met(from: &mut dyn Read, trees: &[Tree], taking: impl Fn(&Met) -> bool) -> Result<Measured> {
     let mut sizes = BTreeMap::new();
     let mut measured = Measured::default();
     for entry in tar::Archive::new(from).entries()? {
@@ -102,10 +118,11 @@ pub fn measured(from: &mut dyn Read, trees: &[Tree]) -> Result<Measured> {
         let Some(met) = Met::of(&entry, trees)? else {
             continue;
         };
+        let is_taken = taking(&met);
         let size = match &met.kind {
             Kind::Directory => None,
             Kind::Apart => {
-                if met.is_kept {
+                if is_taken {
                     measured.taken.apart.push(met.name);
                 }
                 continue;
@@ -120,7 +137,7 @@ pub fn measured(from: &mut dyn Read, trees: &[Tree]) -> Result<Measured> {
                 Some(size)
             }
         };
-        if met.is_kept {
+        if is_taken {
             measured
                 .taken
                 .entries
@@ -159,7 +176,7 @@ pub fn copied<W: Write>(
             copy(&mut entry, &mut kept)?;
             waiting.insert(met.engines.clone(), kept);
         }
-        if !met.is_kept {
+        if !met.is_kept || met.is_reserved {
             continue;
         }
         let first = match &met.kind {
@@ -269,6 +286,8 @@ struct Met {
     kind: Kind,
     /// Whether a copy takes it.
     is_kept: bool,
+    /// Whether it lies at or beneath a name a switch gives.
+    is_reserved: bool,
 }
 
 impl Met {
@@ -296,6 +315,7 @@ impl Met {
             _ => Kind::Apart,
         };
         let is_kept = !tree.left_out.iter().any(|left| rest.starts_with(left));
+        let is_reserved = is_reserved(&rest);
         let name = if rest.as_os_str().is_empty() {
             tree.kept_as.clone()
         } else {
@@ -306,6 +326,7 @@ impl Met {
             name,
             kind,
             is_kept,
+            is_reserved,
         }))
     }
 
@@ -319,6 +340,13 @@ impl Met {
             mode: header.mode()? & 0o7777,
         })
     }
+}
+
+/// Whether `rest`, a path beneath a directory, lies at or beneath a name a switch gives there.
+pub(super) fn is_reserved(rest: &Path) -> bool {
+    rest.components()
+        .next()
+        .is_some_and(|first| Place::is_reserved(first.as_os_str()))
 }
 
 /// `path` as plain names beneath the directory every tree lies in, and refused otherwise.

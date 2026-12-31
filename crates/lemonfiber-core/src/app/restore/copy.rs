@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+use crate::app::targets::layout;
 use crate::app::Ctx;
 use crate::archive::{Beside, Vault};
 use crate::backup::run::copied::service;
@@ -67,8 +68,9 @@ pub(super) async fn copied(
         services: Vec::new(),
         beside,
     };
+    let record = layout(ctx).map(|paths| paths.switching());
     for name in copy.beside.served.clone() {
-        let whose = service(project, &returning(grounds, &name));
+        let whose = service(project, &returning(grounds, &name), record.as_deref());
         match stage(engine, &whose, &opening, time, Arc::clone(&meter)).await {
             Ok(staged) => copy.services.push(staged),
             Err(why) => {
@@ -202,7 +204,7 @@ async fn weight(ctx: &Ctx, at: &Path) -> Option<u64> {
     let kept = Service {
         owner: whose(ctx),
         directories: vec![Directory {
-            place: Place::new(at.to_path_buf(), false),
+            place: Place::new(at.to_path_buf()),
             tree: Tree {
                 kept_as: PathBuf::from(RESTORED),
                 left_out: Vec::new(),

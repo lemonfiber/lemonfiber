@@ -243,8 +243,9 @@ async fn rewritten(
 /// The service `name` with each of its trees beneath `stack`, `left_out` left out of a copy of
 /// its configuration directory.
 fn service(ctx: &Ctx, stack: &Path, name: &str, left_out: &[PathBuf]) -> Service {
+    let record = crate::app::targets::layout(ctx).map(|paths| paths.switching());
     let directory = |tree: &str| Directory {
-        place: Place::of(&stack.join(tree).join(name)),
+        place: Place::of(&stack.join(tree).join(name), record.clone()),
         tree: Tree {
             kept_as: PathBuf::from(within(tree, name)),
             left_out: if tree == CONFIGURATION_TREE {

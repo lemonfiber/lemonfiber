@@ -181,6 +181,8 @@ async fn an_entry_that_may_not_be_written_refuses_the_whole_archive() {
             one,
         ),
         ("link", "config/link", "Symlink", all),
+        ("record", "config/.switching", "only a restore gives", all),
+        ("aside", "config/.replaced/x", "only a restore gives", all),
     ] {
         let (_root, paths, dest) = archived(&format!("staged-refused-{which}"), |builder| {
             regular(builder, "services/sonarr/config.xml", b"<Restored/>");

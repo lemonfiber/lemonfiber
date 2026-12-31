@@ -50,7 +50,7 @@ fn names(path: &Path) -> Vec<String> {
 /// either is there.
 fn sonarr(root: &Path) -> Service {
     let directory = |at: &str, kept_as: &str| Directory {
-        place: Place::new(root.join(at), false),
+        place: Place::new(root.join(at)),
         tree: Tree {
             kept_as: PathBuf::from(kept_as),
             left_out: vec![PathBuf::from("logs")],
@@ -307,6 +307,49 @@ async fn what_the_operator_may_not_empty_is_handed_over_first_and_answered_where
     assert_eq!(stays.is_empty(), !second.exists());
     let open = std::fs::Permissions::from_mode(0o700);
     let _ = std::fs::set_permissions(second.join("inside"), open);
+}
+
+/// A service can put a link where a switch had a directory, and the engine would empty what it
+/// leads to: it is never asked for one.
+#[cfg(unix)]
+#[tokio::test]
+async fn what_a_link_leads_to_is_never_emptied() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (scratch, engine, service) = laid_out("a-link-stands");
+    let elsewhere = scratch.path().join("elsewhere");
+    write(&elsewhere.join("file"), "theirs");
+    let shut = scratch.path().join("shut");
+    assert!(std::fs::create_dir(&shut).is_ok());
+    let link = shut.join(".discarded-7");
+    assert!(std::os::unix::fs::symlink(&elsewhere, &link).is_ok());
+    let mode = std::fs::Permissions::from_mode;
+    assert!(std::fs::set_permissions(&shut, mode(0o500)).is_ok());
+
+    let stays = deleted(engine.as_ref(), &service.owner, vec![link.clone()]).await;
+
+    assert_eq!(engine.asked(), Vec::new());
+    assert_eq!(stays.is_empty(), link.symlink_metadata().is_err());
+    assert_eq!(text(&elsewhere.join("file")).as_deref(), Some("theirs"));
+    let _ = std::fs::set_permissions(&shut, mode(0o700));
+}
+
+/// What a switch left at the top of a service's directory is in no copy of it, so a copy made
+/// with it there goes back.
+#[tokio::test]
+async fn what_a_switch_left_in_a_directory_is_in_no_copy_of_it() {
+    let (scratch, engine, service) = laid_out("left-out");
+    let config = scratch.path().join("config/sonarr");
+    write(&config.join(".kept-7/db"), "older");
+    write(&config.join("deep/.kept-7/db"), "theirs");
+    let archive = copy(&engine, &service).await;
+
+    let staged = stage(engine.as_ref(), &service, &archive, TIME, Arc::new(Unread)).await;
+
+    assert!(staged.is_ok(), "{staged:?}");
+    let staged = scratch.path().join("config/sonarr.restoring");
+    assert_eq!(names(&staged), ["db", "deep", "helper"]);
+    assert_eq!(names(&staged.join("deep")), [".kept-7"]);
 }
 
 #[tokio::test]

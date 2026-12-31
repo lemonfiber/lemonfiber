@@ -134,7 +134,7 @@ impl Landed {
             Ok(let_go) => discarded.extend(let_go),
             Err(_) => standing.extend(self.places.iter().map(Place::replaced)),
         }
-        standing.retain(|path| path.exists());
+        standing.retain(|path| path.symlink_metadata().is_ok());
         standing.extend(emptied(ctx, discarded).await);
         let _ = std::fs::remove_file(&self.record);
         standing

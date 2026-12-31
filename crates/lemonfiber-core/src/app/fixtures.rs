@@ -93,7 +93,7 @@ impl FakeArchive {
         }
         if self.unplaced {
             let nowhere = PathBuf::from("/lemonfiber/no/such/place");
-            beside.places.push(Place::new(nowhere, false));
+            beside.places.push(Place::new(nowhere));
         }
         let ours = areas.iter().find(|area| area.within == "config");
         if let (Some(settings), Some(area)) = (&self.settings, ours) {

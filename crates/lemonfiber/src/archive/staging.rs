@@ -224,6 +224,13 @@ fn judged<'a, R: Read>(entry: &tar::Entry<'_, R>, areas: &'a [Area]) -> Result<E
             "is a file where a service's own directory belongs",
         ));
     }
+    let mut within = rest.components();
+    if within
+        .next()
+        .is_some_and(|first| Place::is_reserved(first.as_os_str()))
+    {
+        return Err(refused(&name, "has a name only a restore gives"));
+    }
     if kind == EntryType::Regular && rest.as_os_str().is_empty() {
         return Err(refused(&name, "is a file where an area belongs"));
     }

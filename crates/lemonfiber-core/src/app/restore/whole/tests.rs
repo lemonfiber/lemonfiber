@@ -57,7 +57,7 @@ impl Machine {
         ctx.settings.env_file = Some(paths.env_file());
         ctx.settings.stack_dir = Some(paths.stack());
         let config = paths.config_dir().to_path_buf();
-        let service = |name: &str| Place::of(&paths.service_config().join(name));
+        let service = |name: &str| Place::of(&paths.service_config().join(name), None);
         let (was, new) = (service("sonarr"), service("radarr"));
         write(&was.at().join("db"), "old");
         write(&was.staged().join("db"), "restored");
@@ -373,10 +373,7 @@ fn a_restore_whose_record_cannot_be_written_leaves_everything_as_it_was() {
     assert_eq!(machine.holds(), some(["old", "", "old"]));
     assert!(std::fs::remove_dir(&at).is_ok());
 
-    let data = Place::new(
-        at.parent().map(Path::to_path_buf).unwrap_or_default(),
-        false,
-    );
+    let data = Place::new(at.parent().map(Path::to_path_buf).unwrap_or_default());
     write(&data.staged().join("restoring.json/in-the-way"), "");
 
     let refused = switched(

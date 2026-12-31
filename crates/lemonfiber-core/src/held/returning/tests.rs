@@ -251,3 +251,36 @@ fn a_file_of_no_tree_of_the_service_is_not_written() {
         assert_eq!(entries.ok(), Some(count), "{name}");
     }
 }
+
+/// A copy with a name a switch gives at the top of a directory is none lemonfiber made: put
+/// back into a mount point, it would lie where the switch keeps its own.
+#[test]
+fn an_entry_with_a_reserved_name_is_refused() {
+    let files = [
+        ".switching",
+        ".switching.writing",
+        ".replaced/db",
+        ".restoring/x",
+        ".kept-7/x",
+    ];
+    for name in files {
+        let name = format!("services/sonarr/{name}");
+        let planted = archive(&[(entry(&name, Some(4), 1000, 0o600), EntryType::Regular)]);
+
+        let refused = read(&mut &*planted, &trees()).err();
+        let given = given(&mut &*planted, &trees(), &mut Vec::new(), &Unread).err();
+
+        for refused in [refused, given] {
+            let said = refused.map(|why| why.to_string()).unwrap_or_default();
+            assert!(
+                said.contains(&name) && said.contains("only a restore gives"),
+                "{said}"
+            );
+        }
+    }
+    let deep = archive(&[(
+        entry("services/sonarr/deep/.switching", Some(4), 1000, 0o600),
+        EntryType::Regular,
+    )]);
+    assert!(read(&mut &*deep, &trees()).is_ok());
+}

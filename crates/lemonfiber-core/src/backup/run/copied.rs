@@ -45,10 +45,11 @@ impl Weighed {
     }
 }
 
-/// `served` as the engine is asked for it in `project`.
-pub(crate) fn service(project: &str, served: &Served) -> Service {
+/// `served` as the engine is asked for it in `project`, a switch of a mount point of it recorded
+/// in the file `record`.
+pub(crate) fn service(project: &str, served: &Served, record: Option<&Path>) -> Service {
     let directory = |item: &crate::backup::Item| Directory {
-        place: Place::of(&item.source),
+        place: Place::of(&item.source, record.map(Path::to_path_buf)),
         tree: Tree {
             kept_as: PathBuf::from(&item.archive_path),
             left_out: item.left_out.clone(),
@@ -78,7 +79,7 @@ impl<'a> Hands<'a> {
     ///
     /// Returns the refusal where the engine does not hand one over.
     pub(super) async fn weighed(&self, served: Served) -> Result<Weighed, Box<Problem>> {
-        let service = service(self.project, &served).standing();
+        let service = service(self.project, &served, None).standing();
         let taken = measured(self.engine, &service).await;
         let taken = taken.map_err(|why| Box::new(unhanded(&served.name, &why)))?;
         Ok(Weighed {

@@ -306,7 +306,9 @@ async fn unpacked(
 ) -> Result<(), Refused> {
     let (service, trees) = (&staged.service, staged.service.trees());
     for directory in service.staged() {
-        std::fs::create_dir_all(&directory).map_err(|error| Refused::here(&directory, &error))?;
+        std::fs::create_dir_all(crate::within::directory_of(&directory))
+            .and_then(|()| std::fs::create_dir(&directory))
+            .map_err(|error| Refused::here(&directory, &error))?;
     }
     let (opened, given) = (Arc::clone(opening), trees.clone());
     engine
@@ -351,11 +353,16 @@ pub fn switched(staged: &[Staged]) -> Result<Switched, Unswitched> {
 
 /// Delete each of `paths`, a directory of `owner`'s nothing needs any more, whoever owns what
 /// is in it: the engine hands its directories to the user who owns the one it lies in, and who
-/// may write a directory may empty it. Each that still stands afterwards is answered.
+/// may write a directory may empty it. The engine is asked for a directory alone and never for
+/// what a link leads to. Each that still stands afterwards is answered.
 pub async fn deleted(engine: &dyn Trees, owner: &Owner, paths: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut standing = Vec::new();
     for path in paths {
-        if std::fs::remove_dir_all(&path).is_ok() || !path.exists() {
+        if std::fs::remove_dir_all(&path).is_ok() || std::fs::symlink_metadata(&path).is_err() {
+            continue;
+        }
+        if !is_itself(&path) {
+            standing.push(path);
             continue;
         }
         let handed = handed(engine, owner, &path).await;
@@ -364,6 +371,16 @@ pub async fn deleted(engine: &dyn Trees, owner: &Owner, paths: Vec<PathBuf>) -> 
         }
     }
     standing
+}
+
+/// Whether `path` is a directory that lies where its name says, and no link to one.
+fn is_itself(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
+        && path
+            .canonicalize()
+            .ok()
+            .zip(crate::within::directory_of(path).canonicalize().ok())
+            .is_some_and(|(found, above)| found.parent() == Some(above.as_path()))
 }
 
 /// Hand every directory at and beneath `path` to the user who owns the one it lies in.
@@ -379,7 +396,7 @@ async fn handed(engine: &dyn Trees, owner: &Owner, path: &Path) -> Result<(), Un
     }];
     let (paths, called) = ([path.to_path_buf()], trees.clone());
     let held = taking(engine, owner, &paths, move |from| {
-        entries::measured(from, &called)
+        entries::everything(from, &called)
     })
     .await?;
     engine
