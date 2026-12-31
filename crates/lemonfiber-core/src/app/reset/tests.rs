@@ -420,6 +420,7 @@ fn a_guard_to_move_waits_for_a_yes_and_one_that_cannot_be_moved_does_not() {
             taken: false,
             why: why.map(str::to_owned),
             unsettled: Vec::new(),
+            watched: None,
         }],
         ..crate::model::ResetReport::default()
     };
