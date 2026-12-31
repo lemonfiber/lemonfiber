@@ -18,7 +18,7 @@ pub(crate) const CHECK: &str = "services.move-offered";
 const TITLE: &str = "Parts this release runs as plugins";
 
 /// The reading of the update that shows each move and, confirmed, takes it.
-const UPDATE: &str = "lemonfiber update stack";
+pub(super) const UPDATE: &str = "lemonfiber update stack";
 
 /// Where the moves on offer are read when the check runs.
 #[async_trait]

@@ -122,6 +122,45 @@ async fn nothing_is_offered_where_no_number_helps_or_it_is_not_known() {
     assert_eq!(offered, 0);
 }
 
+/// What to do about a version that locks nobody is an update only where one is on offer that
+/// brings another. Where this build ships the version that runs, or an older one no update goes
+/// back to, no command is named.
+#[tokio::test]
+async fn an_update_is_named_only_where_one_brings_another_version() {
+    for (tag, runs, updates) in [
+        ("behind", Some("10.0.1"), true),
+        ("level", None, false),
+        ("ahead", Some("999.0.0"), false),
+    ] {
+        let accounts = [account("1", Some(Locks::Unable))];
+        let (ctx, _) = machine(tag, vec![media::answered(&accounts)], media::taken());
+        let installed = media::moved().map(|mut installed| {
+            for placed in &mut installed.services {
+                if placed.service == media::PLUGIN {
+                    placed.tag = runs.map_or_else(|| placed.tag.clone(), str::to_owned);
+                }
+            }
+            installed
+        });
+        let Some(installed) = installed else {
+            unreachable!("the bundle pins the media server")
+        };
+        media::MOVED.moved_in_as(&ctx, installed);
+
+        let server = Some(media::ADAPTER.to_owned());
+        let found = NeverLockedCheck::new(ctx.clone(), server).run().await;
+
+        let said = said(&found);
+        assert!(
+            matches!(said.as_slice(), [(_, "warn", words)]
+                if words.contains("lemonfiber update stack") == updates
+                    && words.contains("brings no other version") != updates
+                    && words.contains("from 10.0.1 to ") == updates),
+            "{tag}: {said:?}"
+        );
+    }
+}
+
 /// Where every account is locked, by a number or by a rule of the server's own, the check
 /// passes and says which.
 #[tokio::test]
