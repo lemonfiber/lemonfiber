@@ -5,6 +5,7 @@ use std::net::IpAddr;
 use std::time::{Duration, SystemTime};
 
 use super::attempts::{Door, Ticket};
+use super::caller::signing_in_at;
 use super::claiming::claimed;
 use super::household::{named, opened, standing};
 use super::refused::{choose_first, no_session, not_the_password, reset_unfinished, short_choice};
@@ -60,6 +61,7 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
         .await
         .map_err(Caller::held)?;
     let random = ctx.seams.random.as_ref();
+    let server = signing_in_at(ctx);
     let (who, name) = if offered.claim.is_some() && shut(ctx) {
         return Err(changing());
     } else if let Some(secret) = offered.claim.as_deref() {
@@ -83,9 +85,13 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
         };
         (who, name)
     };
+    let at = match &who {
+        Opened::Member(_) => server?,
+        Opened::Operator(_) => None,
+    };
     admitting
         .sessions
-        .opened(random, now, who)
+        .opened_at(random, now, (who, at))
         .await
         .map(|opened| opened.called(name))
         .ok_or_else(no_session)

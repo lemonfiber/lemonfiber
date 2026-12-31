@@ -4,6 +4,7 @@ use std::net::IpAddr;
 
 use serde::Serialize;
 
+use super::caller::signing_in_at;
 use super::household::{named, opened, standing};
 use super::refused::{no_session, not_waiting, signs_in_by_password, too_many_codes};
 use super::sessions::Opened;
@@ -128,6 +129,7 @@ async fn finished(ctx: &Ctx, asker: &Asker, handle: String) -> Result<Outcome, B
         .codes
         .claimed(&handle, asker, &limits, ctx.seams.clock.now())
         .ok_or_else(not_waiting)?;
+    let server = signing_in_at(ctx)?;
     let household = opened(ctx).await.ok_or_else(Caller::unconfirmed)?;
     let signed = match household.signed_by_code(&finishing.id).await {
         Ok(Some(signed)) => signed,
@@ -150,10 +152,10 @@ async fn finished(ctx: &Ctx, asker: &Asker, handle: String) -> Result<Outcome, B
         .ok_or_else(Caller::unconfirmed)?;
     admitting
         .sessions
-        .opened(
+        .opened_at(
             ctx.seams.random.as_ref(),
             ctx.seams.clock.now(),
-            Opened::Member(signed),
+            (Opened::Member(signed), server),
         )
         .await
         .map(|opened| Outcome::Admitting(Answer::Admission(opened.called(Some(name)))))

@@ -6,9 +6,9 @@ use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::typing::Typing;
 
 use super::{signed_in, Offered};
-use crate::app::admitting::{Admitted, AtHand};
+use crate::app::admitting::{admitted, Admitted, Answer, Asked, AtHand, Coded};
 use crate::app::members::Stands;
-use crate::app::Ctx;
+use crate::app::{Ctx, Outcome};
 use crate::error::codes::admit::{CHOOSE_FIRST, NOT_THE_PASSWORD, RESET_UNFINISHED, UNCONFIRMED};
 use crate::error::Problem;
 use crate::ports::service::Household;
@@ -138,4 +138,57 @@ async fn nobody_is_let_in_where_no_name_can_be_drawn_for_the_sign_in() {
         answered.err().map(|refused| refused.code),
         Some(NOT_THE_PASSWORD)
     );
+}
+
+/// Whoever signs in at a connected server, with a password or by a code, comes back on that
+/// session as long as that server is the one that stands.
+#[tokio::test]
+async fn who_signs_in_at_a_connected_server_comes_back_on_that_session() {
+    let household = Recognising::by_code("a7f3");
+    household.approve();
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("signing-in-connected");
+    let env = scratch.join(".env");
+    let mut ctx = a_context()
+        .holding(scratch)
+        .build()
+        .with_random(Arc::new(Chance::cycling()))
+        .with_household(Arc::new(Standing {
+            household,
+            stands: Stands::In,
+        }))
+        .with_asking(Typing::answering_each(vec![a_password()]));
+    ctx.settings.env_file = Some(env);
+    crate::test_support::connected_as(&ctx, "jellyfin");
+    let theirs = crate::app::targets::connected::recorded(&ctx);
+    let theirs = theirs.ok().flatten().map(|one| one.server.id);
+    let offered = Offered {
+        name: Some("ana".to_owned()),
+        claim: None,
+        peer: None,
+    };
+    let code = |waiting| Coded {
+        session: None,
+        from: None,
+        waiting,
+    };
+
+    let by_password = signed_in(&ctx, &offered).await.map(|one| one.token);
+    let by_password = by_password.unwrap_or_else(|why| unreachable!("{}", why.summary));
+    let waiting = match admitted(&ctx, Asked::Code(code(None))).await {
+        Ok(Outcome::Admitting(Answer::SignInCode(code))) => code.waiting,
+        other => unreachable!("{other:?}"),
+    };
+    let by_code = match admitted(&ctx, Asked::Code(code(Some(waiting)))).await {
+        Ok(Outcome::Admitting(Answer::Admission(opened))) => opened.token,
+        other => unreachable!("{other:?}"),
+    };
+
+    let sessions = &ctx.admitting.sessions;
+    for (server, held) in [(theirs.as_deref(), true), (None, false)] {
+        sessions.only_at(server).await;
+        for token in [&by_password, &by_code] {
+            let opened = sessions.opened_for(Some(token), ctx.seams.clock.now());
+            assert_eq!(opened.await.is_some(), held, "{server:?}");
+        }
+    }
 }

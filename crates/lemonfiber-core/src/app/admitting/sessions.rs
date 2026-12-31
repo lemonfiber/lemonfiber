@@ -95,6 +95,9 @@ struct Session {
     until: SystemTime,
     who: Opened,
     wake: String,
+    /// The id of the connected media server a member signed in at, nothing where that is the one
+    /// lemonfiber runs.
+    server: Option<String>,
 }
 
 /// The sessions this run has opened.
@@ -105,12 +108,23 @@ pub struct Sessions {
 
 impl Sessions {
     /// A session opened for `who` at `now`; nothing where this machine supplies no
-    /// randomness.
+    /// randomness. A member's is one at the media server lemonfiber runs.
     pub async fn opened(
         &self,
         random: &dyn Random,
         now: SystemTime,
         who: Opened,
+    ) -> Option<Admitted> {
+        self.opened_at(random, now, (who, None)).await
+    }
+
+    /// [`Sessions::opened`], a member's being one at the connected media server with the id
+    /// `server` where there is one.
+    pub(crate) async fn opened_at(
+        &self,
+        random: &dyn Random,
+        now: SystemTime,
+        (who, server): (Opened, Option<String>),
     ) -> Option<Admitted> {
         let drawn = |random: &dyn Random| {
             random
@@ -129,7 +143,13 @@ impl Sessions {
         };
         let mut held = self.held.lock().await;
         held.retain(|_, session| session.until > now);
-        held.insert(token, Session { until, who, wake });
+        let session = Session {
+            until,
+            who,
+            wake,
+            server,
+        };
+        held.insert(token, session);
         Some(opened)
     }
 
@@ -168,6 +188,14 @@ impl Sessions {
         self.held.lock().await.retain(|_, session| {
             session.who.member().as_deref() != Some(member)
                 || Instant::of(session.until).seconds() > last
+        });
+    }
+
+    /// End every session a member opened at another media server than `server`: the id of the
+    /// connected one, nothing where it is the one lemonfiber runs.
+    pub(crate) async fn only_at(&self, server: Option<&str>) {
+        self.held.lock().await.retain(|_, session| {
+            matches!(session.who, Opened::Operator(_)) || session.server.as_deref() == server
         });
     }
 

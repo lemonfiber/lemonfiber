@@ -313,8 +313,9 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
             ..standing(&Connected { code, ..record })
         }),
         Err(why) => {
-            let left = Box::pin(returning::left(ctx, &candidate)).await;
+            let left = Box::pin(returning::left_as_seen(ctx, &candidate, &record)).await;
             Err(match left {
+                Ok(()) if recorded(ctx)?.is_some() => return read(ctx),
                 Ok(()) => {
                     let _ = leaving::wired_again(ctx).await;
                     why

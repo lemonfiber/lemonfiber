@@ -1,9 +1,11 @@
 //! What is not done to an account that was on the operator's own server before lemonfiber.
 
 use super::{machine, serving, who, ID};
+use crate::app::admitting::{admitted, Answer, Asked, Calling, Carried, Opened, KEPT_FOR};
 use crate::app::{dispatch, Allowance, AskedWhere, Command, Inviting, Outcome, Reissuing, Viewing};
 use crate::error::codes::{reissue::RUNS_THE_SERVER, seed::SERVICE_LEFT_TO_OPERATOR};
 use crate::model::InvitationStanding;
+use crate::ports::service::Signed;
 use crate::test_support::adapted::answered;
 use crate::test_support::media;
 
@@ -151,4 +153,59 @@ async fn a_person_called_as_lemonfibers_administrator_is_not_taken_for_it() {
         assert_eq!(refused, Some(code), "{name}");
     }
     assert!(!http.asked_for(media::identity("reset")));
+}
+
+/// A member's session counts at the media server it was opened at alone: what that one granted is
+/// offered to no other, whichever way the server changed, nor where it is not known which stands.
+#[tokio::test(start_paused = true)]
+async fn a_members_session_is_never_offered_to_another_server() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("sessions", &http, &crate::test_support::egress::ran());
+    let service = super::super::Candidate::here(&ctx).map(|one| one.server.id().to_owned());
+    http.from_now(media::identity("standing"), vec![answered(&true)]);
+    let opened = async |server: Option<&str>| {
+        let who = Opened::Member(Signed {
+            id: "9".to_owned(),
+            token: "granted-by-one-server".to_owned(),
+        });
+        let (random, now) = (ctx.seams.random.as_ref(), ctx.seams.clock.now());
+        let sessions = &ctx.admitting.sessions;
+        let opened = sessions.opened_at(random, now, (who, server.map(str::to_owned)));
+        opened.await.map(|one| one.token)
+    };
+    let back = async |token: &Option<String>| {
+        let carried = Carried {
+            offered: token.clone(),
+            arrived: None,
+            woken: false,
+        };
+        match admitted(&ctx, Asked::Caller(carried)).await {
+            Ok(Outcome::Admitting(Answer::Caller(calling))) => calling,
+            other => unreachable!("{other:?}"),
+        }
+    };
+    let opened_anew = || tokio::time::advance(KEPT_FOR);
+    let asked = || {
+        let at = media::identity("standing");
+        let requests = http.requests();
+        requests.iter().filter(|one| one.url.ends_with(at)).count()
+    };
+
+    let of_ours = opened(None).await;
+    assert!(matches!(back(&of_ours).await, Calling::Known { .. }));
+    crate::test_support::connected_as(&ctx, &service.unwrap_or_default());
+    opened_anew().await;
+    assert_eq!(back(&of_ours).await, Calling::Nobody);
+    assert_eq!(asked(), 1);
+
+    let of_theirs = opened(Some(ID)).await;
+    assert!(matches!(back(&of_theirs).await, Calling::Known { .. }));
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::CONNECTED);
+    let at = at.unwrap_or_default();
+    assert!(std::fs::write(&at, "not a record").is_ok());
+    assert_eq!(back(&of_theirs).await, Calling::Unconfirmed);
+    assert!(std::fs::write(&at, "null").is_ok());
+    opened_anew().await;
+    assert_eq!(back(&of_theirs).await, Calling::Nobody);
+    assert_eq!(asked(), 2);
 }

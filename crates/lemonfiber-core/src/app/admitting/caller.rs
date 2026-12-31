@@ -10,8 +10,9 @@ use super::keyring::{Holding, Keyring};
 use super::sessions::{still, Opened};
 use super::Door;
 use crate::accesses::{on_record, OnRecord};
-use crate::app::targets::connected::shut;
+use crate::app::targets::connected::{recorded, shut};
 use crate::app::Ctx;
+use crate::error::Problem;
 use crate::keys::{Record, Scope};
 use crate::ports::service::Signed;
 
@@ -121,7 +122,7 @@ pub(crate) async fn calling(ctx: &Ctx, carried: &Carried, now: SystemTime) -> Ca
     }
     let mut opened = found(ctx, carried, now).await;
     if matches!(opened, Some(Opened::Member(_))) {
-        if !ended_elsewhere(ctx).await {
+        if !ended_elsewhere(ctx).await || !left_behind(ctx).await {
             return Calling::Unconfirmed;
         }
         opened = found(ctx, carried, now).await;
@@ -154,6 +155,30 @@ async fn ended_elsewhere(ctx: &Ctx) -> bool {
         }
     }
     true
+}
+
+/// End every session a member opened at another media server than the one that stands now, so
+/// the access that one granted is never offered to this one. Whether that could be told; while
+/// the server is being changed, none is ended.
+async fn left_behind(ctx: &Ctx) -> bool {
+    if shut(ctx) {
+        return true;
+    }
+    let Ok(server) = signing_in_at(ctx) else {
+        return false;
+    };
+    ctx.admitting.sessions.only_at(server.as_deref()).await;
+    true
+}
+
+/// The id of the connected media server members sign in at, nothing where that is the one
+/// lemonfiber runs.
+///
+/// # Errors
+///
+/// Where the record of the connection cannot be read.
+pub(super) fn signing_in_at(ctx: &Ctx) -> Result<Option<String>, Box<Problem>> {
+    Ok(recorded(ctx)?.map(|connected| connected.server.id))
 }
 
 /// Who the session `opened` is for, where it still stands.

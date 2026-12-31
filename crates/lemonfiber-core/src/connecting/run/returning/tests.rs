@@ -197,3 +197,66 @@ async fn a_connection_that_was_ended_and_is_put_back_is_ended_by_the_next_wiring
     assert!(super::ended(&ctx));
     assert_eq!(handed(&ctx), of_ours);
 }
+
+/// A connection that did not come to stand goes on standing where another run was let in to it
+/// meanwhile, and the account that run has there is not forgotten.
+#[tokio::test(start_paused = true)]
+async fn a_connection_another_run_was_let_in_to_is_not_taken_back() {
+    let quiet = lemonfiber_fixtures::http::Answer::went_quiet("no answer");
+    let http = serving(quiet, &[]);
+    let ctx = machine("back-let-in", &http, &crate::test_support::egress::ran());
+    holding_ours(&ctx);
+    let account = crate::app::targets::connected::Account {
+        name: "lemonfiber-a1b2c3".to_owned(),
+        id: "ours".to_owned(),
+    };
+    let another_run = async {
+        while !kept(&ctx) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let made = super::super::changed(&ctx, &mut |connected| {
+            connected.account = Some(account.clone());
+        });
+        assert!(made.is_ok());
+        http.from_now(at("who"), vec![who("somebody-elses", true)]);
+    };
+
+    let (connected, ()) = tokio::join!(agreed(&ctx), another_run);
+
+    assert_eq!(
+        connected.map(|one| one.standing),
+        Ok(ConnectionStanding::Connected)
+    );
+    let stands = recorded(&ctx).ok().flatten();
+    assert!(!returning(&ctx));
+    assert_eq!(stands.and_then(|one| one.account), Some(account));
+    assert_eq!(handed(&ctx), json!({ "server": ID }));
+}
+
+/// One an account is being asked for in is not taken back either, and one that is as it was
+/// seen is.
+#[tokio::test(start_paused = true)]
+async fn a_connection_is_taken_back_only_as_it_was_seen() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-as-seen", &http, &crate::test_support::egress::ran());
+    let of_ours = holding_ours(&ctx);
+    assert!(agreed(&ctx).await.is_ok());
+    let candidate = Candidate::here(&ctx).unwrap_or_else(|why| unreachable!("{}", why.summary));
+    let seen = || {
+        let seen = recorded(&ctx).ok().flatten();
+        seen.unwrap_or_else(|| unreachable!("one is connected"))
+    };
+    let before = seen();
+    let begun = super::super::changed(&ctx, &mut |connected| {
+        connected.letting_in.push("lemonfiber-a1b2c3".to_owned());
+    });
+    assert!(begun.is_ok());
+    http.from_now(at("who"), vec![ours()]);
+
+    assert!(super::left_as_seen(&ctx, &candidate, &before).await.is_ok());
+    assert!(kept(&ctx) && !returning(&ctx));
+
+    assert!(super::left_as_seen(&ctx, &candidate, &seen()).await.is_ok());
+    assert!(!kept(&ctx));
+    assert_eq!(handed(&ctx), of_ours);
+}

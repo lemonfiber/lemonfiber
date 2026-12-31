@@ -39,9 +39,7 @@ pub(super) async fn let_in(
             name: named(&connected.mark, nth),
             password: password.clone(),
         };
-        changed(ctx, &mut |connected| {
-            begin(&mut connected.letting_in, &account.name);
-        })?;
+        asking_for(ctx, &connected.server.id, &account.name)?;
         let let_in = adapter
             .let_in(&by, &account)
             .await
@@ -75,6 +73,31 @@ pub(super) async fn let_in(
                 ..standing(&Connected { code, ..connected })
             })
         }
+    }
+}
+
+/// Write down that an account called `name` is asked for at the server with the id `server`,
+/// while that is the one connected and nobody began to leave it.
+///
+/// # Errors
+///
+/// Where it is not, and where the record cannot be written.
+fn asking_for(ctx: &Ctx, server: &str, name: &str) -> Result<(), Box<Problem>> {
+    let mut stands = false;
+    changed(ctx, &mut |connected| {
+        stands = connected.server.id == server
+            && connected.account.is_none()
+            && connected.leaving.is_none()
+            && !connected.returning;
+        if stands {
+            begin(&mut connected.letting_in, name);
+        }
+    })?;
+    if stands {
+        Ok(())
+    } else {
+        let now = standing_now(ctx)?;
+        Err(Box::new(refusing::already(&now.server.name)))
     }
 }
 

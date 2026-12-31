@@ -27,7 +27,32 @@ use crate::ports::service::Connecting as _;
 ///
 /// Why it could not, which leaves the rest for the next run.
 pub(super) async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
-    let Some(theirs) = returning(ctx, candidate)? else {
+    let theirs = returning(ctx, candidate, None)?;
+    back(ctx, candidate, theirs).await
+}
+
+/// [`left`], where no other run was let in or asked for an account there since the record was
+/// `seen`; the connection goes on standing otherwise.
+///
+/// # Errors
+///
+/// As [`left`].
+pub(super) async fn left_as_seen(
+    ctx: &Ctx,
+    candidate: &Candidate,
+    seen: &Connected,
+) -> Result<(), Box<Problem>> {
+    let theirs = returning(ctx, candidate, Some(seen))?;
+    back(ctx, candidate, theirs).await
+}
+
+/// Finish leaving the server with the id `theirs`, where one is left.
+async fn back(
+    ctx: &Ctx,
+    candidate: &Candidate,
+    theirs: Option<String>,
+) -> Result<(), Box<Problem>> {
+    let Some(theirs) = theirs else {
         return Ok(());
     };
     started(ctx, candidate).await?;
@@ -68,11 +93,20 @@ pub(crate) fn not_brought_back(ctx: &Ctx) -> Result<(), Box<Problem>> {
 }
 
 /// Take from the filler whatever it signs in with, and write down that the server lemonfiber
-/// runs takes its place again; the id of the one that is left, nothing where none is.
-fn returning(ctx: &Ctx, candidate: &Candidate) -> Result<Option<String>, Box<Problem>> {
+/// runs takes its place again; the id of the one that is left, nothing where none is. Where the
+/// record was `seen` before, one that says by now that another account was asked for or made
+/// there is not left.
+fn returning(
+    ctx: &Ctx,
+    candidate: &Candidate,
+    seen: Option<&Connected>,
+) -> Result<Option<String>, Box<Problem>> {
     let unwritten = |why: String| candidate.unwritten(&why);
     let _still = still(ctx).map_err(unwritten)?;
-    let Some(connected) = recorded(ctx)? else {
+    let as_seen = |one: &Connected| {
+        seen.is_none_or(|seen| one.account == seen.account && one.letting_in == seen.letting_in)
+    };
+    let Some(connected) = recorded(ctx)?.filter(as_seen) else {
         return Ok(None);
     };
     let theirs = connected.server.id.clone();
