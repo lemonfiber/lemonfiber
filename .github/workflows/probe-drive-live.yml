@@ -39,9 +39,9 @@ jobs:
           fell=0
           fails() { echo "FELL: $*"; fell=1; }
           there() { mountpoint -q $drive || sudo mount "$RUNNER_TEMP/drive.img" $drive; }
-          # Takes the drive away, leaving its folder, at the first event of the kind named.
+          # Takes the drive away, leaving its folder, at the first event of the kind named that a service of the stack has.
           away_at() {
-            ( timeout 600 docker events --filter type=container --filter "event=$1" --format '{{.Actor.Attributes.name}} {{.Action}}' | head -1 > "$RUNNER_TEMP/event"
+            ( timeout 600 docker events --filter type=container --filter "event=$1" --format '{{.Actor.Attributes.name}} {{.Action}}' | grep -m1 'lemonfiber-' > "$RUNNER_TEMP/event"
               sudo umount -l $drive; echo "$(date +%T) the drive went at $(cat "$RUNNER_TEMP/event")" ) &
             taking=$!
             sleep 2
@@ -102,16 +102,19 @@ jobs:
           for one in uncured cured; do
             there; docker ps -aq --filter status=exited | xargs -r docker start > /dev/null; sleep 5
             timeout 300 "$HOME/bin/$one" update stack --service sonarr --dry-run < /dev/null | tail -15
-            away_at die
+            away_at start
             timeout 1200 "$HOME/bin/$one" update stack --service sonarr --confirm --interrupt < /dev/null > "$RUNNER_TEMP/said" 2>&1; ended=$?
             kill $taking 2>/dev/null; wait $taking; sleep 5
             echo "== $one: exit $ended"; tail -30 "$RUNNER_TEMP/said"; echo "-- still over the folder:"; over
             echo "-- written beneath:"; beneath
             if [ $one = cured ]; then
-              [ -s "$RUNNER_TEMP/event" ] || fails "the update stopped nothing"
+              [ -s "$RUNNER_TEMP/event" ] || fails "the update started nothing"
+              grep -q "went away while services were starting" "$RUNNER_TEMP/said" || fails "the update does not say the drive went meanwhile"
               [ -z "$(over)" ] || fails "the update left something running over the folder"
               [ -z "$(beneath)" ] || fails "something was written beneath"
               grep -q "$drive" "$RUNNER_TEMP/said" || fails "the update does not say why"
+            else
+              [ -n "$(over)" ] || echo "NOTE: the uncured update left nothing running over the folder"
             fi
             docker ps -q | xargs -r docker stop > /dev/null
           done
@@ -123,7 +126,8 @@ jobs:
           away_at start
           systemctl --user start --no-block lemonfiber-boot.service
           wait $taking
-          for _ in $(seq 60); do sleep 2; [ -z "$(over)" ] && break; done
+          echo "-- over the folder as it went:"; over
+          for _ in $(seq 180); do sleep 2; [ -z "$(over)" ] && break; done
           echo "-- still over the folder:"; over
           [ -z "$(over)" ] || fails "the boot left something running over the folder"
           [ -z "$(beneath)" ] || fails "something was written beneath"
@@ -133,6 +137,7 @@ jobs:
             [ "$state" = inactive ] || [ "$state" = failed ] && break; sleep 5
           done
           echo "the job is $state"; find "$HOME/.local" -name 'boot*.log' -exec tail -40 {} +
+          grep -rq "trying again" "$HOME/.local/share/lemonfiber/hosted/boot.log" || fails "the boot was not hit in the middle"
           sees "$sonarr" || fails "$sonarr does not see the drive after the boot"
           cat "$config/boot.json"
           [ -z "$(beneath)" ] || fails "something was written beneath at the end"
