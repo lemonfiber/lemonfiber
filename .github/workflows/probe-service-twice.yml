@@ -1,0 +1,52 @@
+name: probe-service-twice
+on:
+  push:
+    branches: [probe/service-twice]
+concurrency:
+  group: probe-service-twice
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: As the code stands
+        run: cargo test -p lemonfiber-core --lib --locked project::tests::written
+      - name: With the rule of 0.19.2 put back
+        run: |
+          python3 - <<'PY'
+          p = "crates/lemonfiber-core/src/project/inputs.rs"
+          t = open(p).read()
+          def swap(old, new):
+              global t
+              assert t.count(old) == 1, (t.count(old), old)
+              t = t.replace(old, new)
+          swap("""    written_trusting(manifest, installed, crate::plugin::first_party::TRUSTED).filter(
+                  move |service| {
+                      installed
+                          .iter()
+                          .flat_map(|one| &one.services)
+                          .all(|placed| placed.service != service.id)
+                  },
+              )
+          """, "    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED)\n")
+          swap("""        .find(|one| crate::plugin::first_party::stands_for(trusted, one, service))
+          """, """        .filter(|one| crate::plugin::first_party::holds(trusted, one))
+                  .find(|one| crate::plugin::first_party::stands_for(trusted, one, service))
+          """)
+          open(p, "w").write(t)
+          PY
+          git diff
+          if cargo test -p lemonfiber-core --lib --locked project::tests::written > said.txt 2>&1; then
+            cat said.txt; echo "::error::the tests hold without the cure"; exit 1
+          fi
+          tail -n 60 said.txt
+          grep -q 'test project::tests::written::a_part_installed_from_another_copy_is_written_as_from_the_one_pinned ... FAILED' said.txt
