@@ -94,9 +94,9 @@ const SETTINGS: [&str; 8] = [
 
 /// The environment every command is run with.
 ///
-/// The system and global configuration files unread, configuration passed through
-/// the environment emptied, a new repository made from no template, every way of asking for a password switched off, and a
-/// large-file filter left unrun should one be configured anywhere git still looks.
+/// The system and global configuration files unread, configuration passed through the environment
+/// emptied, a new repository made from no template, every way of asking for a password switched
+/// off, and a large-file filter left unrun should one be configured anywhere git still looks.
 const ENVIRONMENT: [(&str, &str); 8] = [
     ("GIT_CONFIG_NOSYSTEM", "1"),
     ("GIT_CONFIG_GLOBAL", "/dev/null"),

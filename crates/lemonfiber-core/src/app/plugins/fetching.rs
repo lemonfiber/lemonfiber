@@ -320,12 +320,11 @@ const ROOTS: &str = "lemonfiber-checkout-";
 /// lemonfiber's data directory is the operator's. The install reads it there too, so what it
 /// checked is what it carries.
 ///
-/// Anybody else's is under lemonfiber's own data directory rather than the shared temporary one, where any
-/// other user of the machine could make the directory first and hold what is fetched
-/// into it. Named for the commit, this process and the checkouts it has named before,
-/// so no two installs share one: not two runs, and not two installs of one commit that
-/// one run is serving at once, where the first to finish would remove what the other is
-/// still reading.
+/// Anybody else's is under lemonfiber's own data directory rather than the shared temporary one,
+/// where any other user of the machine could make the directory first and hold what is fetched into
+/// it. Named for the commit, this process and the checkouts it has named before, so no two installs
+/// share one: not two runs, and not two installs of one commit that one run is serving at once,
+/// where the first to finish would remove what the other is still reading.
 pub(super) fn checkout(ctx: &Ctx, commit: &str) -> Option<PathBuf> {
     let paths = crate::app::targets::layout(ctx)?;
     let as_root = lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0);

@@ -128,7 +128,8 @@ pub(super) fn sole(
 }
 
 /// The file `name` in the directory `here`, opened with `flags` where [`sole`] opens the one
-/// that is there to be written, and made new with `mode` where nothing is.
+/// that is there to be written, and made new with `mode` where nothing is; one that somebody made
+/// between the two is opened as well.
 pub(super) fn held_or_new(
     (here, name): (&OwnedFd, &OsStr),
     flags: OFlags,
@@ -136,23 +137,16 @@ pub(super) fn held_or_new(
 ) -> rustix::io::Result<Result<OwnedFd, Unopened>> {
     let flags = flags | OFlags::RDWR | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let open = || openat(here, name, flags, Mode::empty());
-    let mut last = Errno::EXIST;
-    for _ in 0..AGAIN {
-        match sole((here, name), Names::Written.here(), &open) {
-            Err(Errno::NOENT) => {}
-            held => {
-                if let Ok(Ok(file)) = &held {
-                    inherited(file, here)?;
-                }
-                return held;
-            }
-        }
-        match new(here, name, mode, flags) {
-            Err(why @ Errno::EXIST) => last = why,
-            made => return made.map(|file| Ok(OwnedFd::from(file))),
-        }
+    let held = || match sole((here, name), Names::Written.here(), &open)? {
+        Ok(file) => inherited(&file, here).map(|()| Ok(file)),
+        refused => Ok(refused),
+    };
+    match held() {
+        Err(Errno::NOENT) => new(here, name, mode, flags)
+            .map(|file| Ok(OwnedFd::from(file)))
+            .or_else(|why| held().map_err(|_| why)),
+        held => held,
     }
-    Err(last)
 }
 
 /// Whether `found` belongs to whoever the directory `here` does, and, where that is root, nobody

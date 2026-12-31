@@ -234,11 +234,11 @@ pub(super) fn rewind(
 
 /// Remove a directory apply made, treating one already gone as already undone.
 ///
-/// Only ever an empty directory — apply records a directory the moment it makes
-/// it, before anything is put inside — so a plain [`lemonfiber_platform::fs::remove_directory`] is right:
-/// it removes the empty directory and refuses to walk into a populated one, so an
-/// operator's own location is never emptied by a reversal. A directory a stop left
-/// unmade is not there, and needs nothing done.
+/// Only ever an empty directory — apply records a directory the moment it makes it, before anything
+/// is put inside — so a plain [`lemonfiber_platform::fs::remove_directory`] is right: it removes
+/// the empty directory and refuses to walk into a populated one, so an operator's own location is
+/// never emptied by a reversal. A directory a stop left unmade is not there, and needs nothing
+/// done.
 ///
 /// # Errors
 ///

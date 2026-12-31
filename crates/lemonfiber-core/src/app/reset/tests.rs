@@ -314,9 +314,9 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
     assert_eq!(standing_back, [None, None]);
 }
 
-/// A project that is missing, one lemonfiber wrote that has fallen behind, and the profiles and
-/// the labels beside it are no edit to revert and are written all the same, so the reading names each, waits for a
-/// yes, and the reset that answers it names and writes the same files.
+/// A project that is missing, one lemonfiber wrote that has fallen behind, and the profiles and the
+/// labels beside it are no edit to revert and are written all the same, so the reading names each,
+/// waits for a yes, and the reset that answers it names and writes the same files.
 #[tokio::test]
 async fn a_reading_names_the_project_the_profiles_and_the_labels_a_reset_writes() {
     let (into, env) = scratch("project-writes");

@@ -361,8 +361,9 @@ async fn carried_out(
     leaving::settled(ctx, &reading, off, &returned, reversal)
 }
 
-/// `undos` carried out beside what `standing` would put back, newest first, and `run` recorded as put back: what went back and
-/// what did not, and each service whose secrets file was written.
+/// `undos` carried out, newest first, beside `standing`, which puts back every change that stays,
+/// and `run` recorded as put back: what went back and what did not, and each service whose
+/// secrets file was written.
 ///
 /// # Errors
 ///
