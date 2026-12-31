@@ -346,7 +346,7 @@ codes! {
         household: {
             said: "It is not certain that your password is set.",
             remedy: "First try to sign in with the password you just chose. If that doesn't work, \
-                open your invitation again and choose a password once more.",
+                open your invitation again and type the same password once more.",
         },
     }
     /// Raised when a claim offers another password than the one chosen before it.
