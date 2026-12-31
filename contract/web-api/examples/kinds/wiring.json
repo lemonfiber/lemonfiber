@@ -125,17 +125,6 @@
         }
       },
       {
-        "by": "decline",
-        "origin": {
-          "origin": "bundled"
-        },
-        "reaches": {
-          "how": "by-name",
-          "service": "jellyfin",
-          "why": "It makes three of Jellyfin's own calls, reading an account and its activity log and writing the account's policy back disabled, with a key lemonfiber minted for it alone. What it acts on is Jellyfin, not whatever serves identity."
-        }
-      },
-      {
         "by": "qbittorrent",
         "origin": {
           "origin": "bundled"
@@ -322,6 +311,17 @@
           "settled": {
             "settled": "each"
           }
+        }
+      },
+      {
+        "by": "decline",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "how": "by-name",
+          "service": "jellyfin",
+          "why": "It acts on the media server that holds the household's accounts, in that server's own API and with a key of its own there, so it follows whichever server that is."
         }
       }
     ]

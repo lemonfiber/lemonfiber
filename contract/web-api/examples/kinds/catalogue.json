@@ -47,10 +47,10 @@
       },
       {
         "criticality": "enhancing",
-        "describes": "Lets somebody you invited turn the invitation down, and switches the account off the moment they do",
+        "describes": "Lets somebody you invited choose their own password, or turn the invitation down",
         "id": "decline",
         "name": "Decline service",
-        "without_it": "An invitation carries no way to refuse it, and stays claimable until it lapses"
+        "without_it": "Nobody can be invited: an invitation needs the page this service serves"
       },
       {
         "criticality": "important",

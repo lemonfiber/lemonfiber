@@ -18,7 +18,7 @@
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "763a9ac96cde9ddc736e2d99e812cf5f-5aa95d08-78f4b0a5-12ef0c0a-d202ef8d-90bd3b5a",
+        "offer": "44a7be54f4be935c1f3b3841cea4dced-5aa95d08-78f4b0a5-12ef0c0a-d202ef8d-90bd3b5a",
         "plugin": "decline"
       },
       {
@@ -38,7 +38,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "d7d2e82d",
+    "offer": "ce9fbbc6",
     "plan": {
       "dropped": [],
       "filtered": [],

@@ -170,7 +170,7 @@
         "service": "sonarr"
       }
     ],
-    "offer": "6cecb357-d298c41c-0622ed83-d9c17884-80672422-56aa5647",
+    "offer": "a58e0a3c-d298c41c-0622ed83-d9c17884-80672422-56aa5647",
     "rehearsed": false,
     "stack_edits": [],
     "state": "updates-available"

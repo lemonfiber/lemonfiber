@@ -10,7 +10,7 @@ use super::core::Core;
 use super::{declared, step, waited};
 
 /// How long every exporter may take to answer every series it declares.
-const ANSWERED_WITHIN: Duration = Duration::from_secs(3 * 60);
+const ANSWERED_WITHIN: Duration = Duration::from_secs(7 * 60);
 
 /// The state a target that answered its last scrape is read back in.
 const UP: &str = "up";

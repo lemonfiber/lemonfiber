@@ -62,6 +62,12 @@ struct Session {
     user: String,
 }
 
+/// The header a player signed in under `token`, or signing in where it is empty, is read in, by
+/// the header's name and the scheme it is written under.
+fn presenting((header, scheme): (&str, &str), token: &str) -> String {
+    format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n")
+}
+
 /// The service each ask of `capability` settled on in what `wiring` said, of those `by`
 /// makes where it names one.
 pub(super) fn settled(wiring: &Ran, by: Option<&str>, capability: &str) -> Option<String> {
@@ -287,37 +293,51 @@ impl Behind {
         }
     }
 
-    /// `member` signed in there with `word` and answered as themselves. Nothing where the
-    /// household's members are not held by that server, or it is signed in to another way.
+    /// The header the server reads `member` in and the scheme it is written under. Nothing where
+    /// the household's members are not held by that server, or it is signed in to another way.
+    fn presented(&self, core: &Core, member: &str) -> Option<(&'static str, &'static str)> {
+        let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
+        let native = self.server.get("native").and_then(toml::Value::as_str);
+        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
+        let held = holding.as_deref() == Some(self.speaking.as_str());
+        let presented = api
+            .filter(|_| held)
+            .map(|(_, header, scheme)| (*header, *scheme));
+        if presented.is_none() {
+            println!("{member} is not held by {:?}", id(&self.server));
+        }
+        presented
+    }
+
+    /// What it answers `member` signing in with `word`, read as `presented` says.
+    fn signed(
+        &self,
+        presented: (&str, &str),
+        (member, word): (&str, &str),
+    ) -> Result<http::Answered, String> {
+        self.asked(
+            ("POST", "/Users/AuthenticateByName"),
+            &presenting(presented, ""),
+            &serde_json::json!({ "Username": member, "Pw": word }).to_string(),
+        )
+    }
+
+    /// `member` signed in there with `word` and answered as themselves. Nothing where they are
+    /// not [`Self::presented`].
     ///
     /// # Panics
     ///
     /// At the first of those that is not so, with what was answered.
     fn session(&self, core: &Core, member: &str, word: &str) -> Option<Session> {
-        let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
-        let native = self.server.get("native").and_then(toml::Value::as_str);
-        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
-        let (true, Some((_, header, scheme))) =
-            (holding.as_deref() == Some(self.speaking.as_str()), api)
-        else {
-            println!("{member} is not held by {:?}", id(&self.server));
-            return None;
-        };
-        let presenting =
-            |token: &str| format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n");
-        let signed = self.asked(
-            ("POST", "/Users/AuthenticateByName"),
-            &presenting(""),
-            &serde_json::json!({ "Username": member, "Pw": word }).to_string(),
-        );
-        let said = document(&signed, "signing in");
+        let presented = self.presented(core, member)?;
+        let said = document(&self.signed(presented, (member, word)), "signing in");
         let text = |at: &str| said.pointer(at).and_then(serde_json::Value::as_str);
         assert_eq!(text("/User/Name"), Some(member), "who signed in");
         let (Some(token), Some(user)) = (text("/AccessToken"), text("/User/Id")) else {
             unreachable!("signing in named no session");
         };
         let session = Session {
-            presenting: presenting(token),
+            presenting: presenting(presented, token),
             user: user.to_owned(),
         };
         let read = self.read(&session, "");
@@ -346,36 +366,40 @@ impl Behind {
         assert!(session.is_some(), "{member} cannot sign in");
     }
 
-    /// Have `member`, invited and with no password given yet, choose `word`.
+    /// The password `member`, whom `link` invites, chooses on its page, the server held to
+    /// refusing them without one before that and after. Nothing where they are not
+    /// [`Self::presented`].
     ///
     /// # Panics
     ///
-    /// Where that server does not hold them, or does not take it.
-    pub fn chooses(&self, core: &Core, member: &str, word: &str) {
-        let session = self.session(core, member, "");
-        assert!(session.is_some(), "{member} cannot sign in");
-        let Some(session) = session else {
-            return;
+    /// Where the server lets them in without one, or the page sets none.
+    pub fn chooses(&self, core: &Core, (member, link): (&str, &str)) -> Option<String> {
+        let presented = self.presented(core, member)?;
+        let refused = |when: &str| {
+            let signed = self.signed(presented, (member, ""));
+            let status = signed.map(|answered| answered.status);
+            assert_eq!(status, Ok(401), "{member} without a password, {when}");
         };
-        let chosen = self.asked(
-            ("POST", &format!("/Users/{}/Password", session.user)),
-            &session.presenting,
-            &serde_json::json!({ "CurrentPw": "", "NewPw": word }).to_string(),
-        );
-        let status = chosen.map(|answered| answered.status);
-        assert!(matches!(status, Ok(200..=299)), "choosing: {status:?}");
+        refused("before choosing one");
+        let chosen = super::invited::chosen(link, member);
+        refused("having chosen one");
+        Some(chosen)
     }
 
-    /// Hold `member`, invited and with no password given yet, to signing in there and being
-    /// answered as themselves, and, where `title` names one, to reading its page. Nothing
-    /// where the household's members are not held by that server, or it is signed in to
-    /// another way.
+    /// Hold `member`, whom `link` invites, to choosing a password on its page, signing in there
+    /// with it and being answered as themselves, and, where `title` names one, to reading its
+    /// page; and hold the server to refusing them without a password, before they chose one and
+    /// after. Nothing where the household's members are not held by that server, or it is
+    /// signed in to another way.
     ///
     /// # Panics
     ///
     /// At the first of those that is not so, with what was answered.
-    pub fn signs_in(&self, core: &Core, member: &str, title: Option<&str>) {
-        let Some((session, title)) = self.session(core, member, "").zip(title) else {
+    pub fn signs_in(&self, core: &Core, (member, link): (&str, &str), title: Option<&str>) {
+        let session = self
+            .chooses(core, (member, link))
+            .and_then(|chosen| self.session(core, member, &chosen));
+        let Some((session, title)) = session.zip(title) else {
             return;
         };
         let held = self.read(&session, "/Items?Recursive=true");
