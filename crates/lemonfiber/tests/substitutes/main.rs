@@ -620,6 +620,15 @@ fn a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it() {
 }
 
 #[test]
+fn a_download_goes_on_through_each_guard_chosen_for_it() {
+    let Some(tree) = std::env::var_os("SUBSTITUTES_SECOND_GUARD") else {
+        return;
+    };
+    let [films, ..] = &live::ASKED;
+    live::exchanging::run(&scratch("second-guard"), films.forms, Path::new(&tree));
+}
+
+#[test]
 fn an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_tunnel_alone() {
     let Some((arm, one, asked)) = standing_in(Runner::Guarding) else {
         return;

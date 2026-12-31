@@ -127,7 +127,7 @@ const TUNNEL: &str = "vpn.tunnel";
 
 /// How long the core may take to read the guard's tunnel up: past the guard's own wait
 /// for the bytes it receives to grow.
-const UP_WITHIN: Duration = Duration::from_secs(5 * 60);
+pub(super) const UP_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// How long what the client sends outside may take to arrive.
 const ARRIVES_WITHIN: Duration = Duration::from_secs(60);
@@ -142,14 +142,14 @@ const CONNECTS_WITHIN: &str = "5";
 
 /// The `WireGuard` peer, on this machine's own network, taken down where it is dropped.
 /// It is not debugged, since it holds the key it minted for the guard.
-struct Peer {
+pub(super) struct Peer {
     /// Its public key.
-    key: String,
+    pub(super) key: String,
     /// Where the guard dials it: this machine's address on the engine's default bridge,
     /// which the guard's container reaches, and the port it listens on.
-    endpoint: String,
+    pub(super) endpoint: String,
     /// The private key it minted for the guard.
-    minted: String,
+    pub(super) minted: String,
 }
 
 impl Peer {
@@ -159,7 +159,7 @@ impl Peer {
     ///
     /// Where this machine has no address on the engine's default bridge, or a step does
     /// not succeed.
-    fn started() -> Result<Self, String> {
+    pub(super) fn started() -> Result<Self, String> {
         let host = bridged().ok_or("this machine has no address on the default bridge")?;
         docker(&[
             "run",
@@ -219,7 +219,7 @@ pub(super) fn docker(args: &[&str]) -> Result<String, String> {
 
 /// What `script` printed, run in the peer's container with the tunnel's shape in its
 /// environment.
-fn in_peer(script: &str) -> Result<String, String> {
+pub(super) fn in_peer(script: &str) -> Result<String, String> {
     let shaped = [
         format!("LISTENS={LISTENS}"),
         format!("PEER={PEER_ADDRESS}"),
@@ -277,7 +277,7 @@ impl Heard {
 
 /// This machine's own address its default route leaves from, outside the stack and the
 /// tunnel alike.
-fn outward() -> Option<String> {
+pub(super) fn outward() -> Option<String> {
     let ran = Command::new("ip")
         .args(["-4", "route", "get", ROUTED])
         .output()
@@ -324,7 +324,7 @@ fn guard_of(substitution: &Substitution) -> Option<String> {
 
 /// The torrent client of the plugin the bundle fills the torrent download capability with:
 /// the service its provider of that capability fronts, or the provider where it fronts none.
-fn torrent_client() -> Option<String> {
+pub(super) fn torrent_client() -> Option<String> {
     let bundle = crate::read::<toml::Value>(&crate::root().join(crate::BUNDLE)).ok()?;
     let plugin = bundle
         .get("plugin")?
@@ -345,7 +345,7 @@ fn torrent_client() -> Option<String> {
 /// Whether the doctor, asking the guard over its contract, reads its tunnel up: it
 /// compared the tunnel's exit and reported nothing under [`TUNNEL_UP`], which it reports
 /// where the guard says its tunnel is down or cannot be asked.
-fn read_up(core: &Core) -> bool {
+pub(super) fn read_up(core: &Core) -> bool {
     let checks = strings_under(&core.run(&["doctor"], "").said, "check");
     checks.iter().any(|check| check == TUNNEL) && !checks.iter().any(|check| check == TUNNEL_UP)
 }

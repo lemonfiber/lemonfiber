@@ -16,6 +16,7 @@ mod album;
 pub mod applied;
 pub mod core;
 mod door;
+pub mod exchanging;
 mod fixture;
 pub mod guarding;
 mod http;
