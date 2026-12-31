@@ -143,9 +143,8 @@ impl Search<'_> {
         }
         let meta = std::fs::symlink_metadata(here)
             .map_err(|why| {
-                if why.kind() != std::io::ErrorKind::NotFound {
-                    self.unread.push(here.to_path_buf());
-                }
+                let there = why.kind() != std::io::ErrorKind::NotFound;
+                self.unread.extend(there.then(|| here.to_path_buf()));
             })
             .ok()?;
         let own = (self.whose)(&meta).filter(|_| self.volume == Some(volume(&meta)))?;

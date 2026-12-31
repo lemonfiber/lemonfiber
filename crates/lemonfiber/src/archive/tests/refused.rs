@@ -128,13 +128,12 @@ async fn an_area_that_is_a_file_is_refused_before_anything_is_moved() {
     write_file(&paths.config_dir().join("baseline.json"), "current");
     let dest = root.join("area.tar.gz");
     let _ = forge(&dest, |builder| {
-        regular(builder, "services/sonarr", b"<Restored/>");
+        regular(builder, "config", b"restored");
     });
     let (ready, ran) = watched();
+    let targets = backup::restored_areas(&Grounds::carried(&paths), &Scope::WholeStack);
 
-    let unpacked = Tar
-        .extract_when(&dest, &of_sonarr(&paths), unmetered(), ready)
-        .await;
+    let unpacked = Tar.extract_when(&dest, &targets, unmetered(), ready).await;
 
     assert!(unpacked.is_err_and(|fault| !fault.committed));
     assert!(!ran.load(Ordering::SeqCst));
