@@ -70,10 +70,7 @@ async fn a_changed_file_is_left_alone_and_said_and_fails_nothing() {
 async fn an_act_that_closes_an_address_the_changed_file_may_serve_is_not_done() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-changed-closed");
     let ctx = proxied_beside(&project, changed(true), installed(true));
-    assert_eq!(
-        refront(&ctx).await,
-        Some(Fronted::Held(State::AlreadyWired))
-    );
+    assert_eq!(refront(&ctx).await, Some(Fronted::Held(State::Wired)));
     assert!(found_changed(&ctx).await.is_some_and(|one| !one.open));
 
     now(&ctx, vec![the_proxy(true)]);
