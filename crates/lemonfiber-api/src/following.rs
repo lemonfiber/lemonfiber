@@ -65,7 +65,7 @@ pub(crate) async fn followed(
     serving
         .jobs
         .begin(&job, ASKED_FOR, Lease::WhileAsked, by, async move {
-            following(&ctx, live, forms, services, tail).await
+            Box::pin(following(&ctx, live, forms, services, tail)).await
         })
         .await;
     accepted(&job, ASKED_FOR)

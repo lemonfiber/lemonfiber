@@ -1,6 +1,6 @@
 use super::{listed, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE};
 use crate::app::{Filling, Linking, Outcome};
-use crate::error::codes::wire::{ALREADY_FILLS, NOTHING_ASKS};
+use crate::error::codes::wire::{ALREADY_FILLS, NOTHING_ASKS, UNREASONABLE};
 use crate::wiring::{Reaches, FILLS_KEY};
 
 /// A scratch layout with somewhere to keep a setting and somewhere to keep a
@@ -462,7 +462,7 @@ async fn a_reason_that_cannot_be_recorded_is_refused() {
         .err();
         assert_eq!(
             refused.as_ref().map(|problem| problem.code),
-            Some(super::UNREASONABLE)
+            Some(UNREASONABLE)
         );
         assert_eq!(refused.map(|problem| problem.status()), Some(400));
     }
