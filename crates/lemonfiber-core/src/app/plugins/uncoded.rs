@@ -45,8 +45,8 @@ pub(super) async fn stopped(ctx: &Ctx, would: &Installed, proofs: &[Proving]) ->
     said
 }
 
-/// Each code the plugin `installs` says was installed or updated waits for asked, as [`asked`] does,
-/// once that act is done and holds nothing; each part that waits no longer named no longer. What
+/// Each code the plugin `installs` says was installed or updated waits for asked, as [`asked`]
+/// does, once that act is done and holds nothing; each part that waits no longer named no longer. What
 /// could not be entered.
 pub(super) async fn asked_after(ctx: &Ctx, installs: &mut Installs) -> Vec<Unsettled> {
     let updated = installs.update.as_mut().map(|update| &mut update.install);

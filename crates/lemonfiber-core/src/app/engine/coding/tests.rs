@@ -64,8 +64,8 @@ async fn asked(name: &str, forms: &[&str], action: &Action, there: bool) -> (usi
     (before, typing.asked().len())
 }
 
-/// **A start asks for the codes of the parts it holds and for no other**, each once: before it runs,
-/// or after it for a part it installed itself.
+/// **A start asks for the codes of the parts it holds and for no other**, each once: before it
+/// runs, or after it for a part it installed itself.
 #[tokio::test]
 async fn a_start_asks_once_for_the_codes_of_the_parts_it_holds() {
     let start = |id: &str| Action::Start(vec![id.to_owned()]);

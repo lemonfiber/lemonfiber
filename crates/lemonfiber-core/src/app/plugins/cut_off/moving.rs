@@ -12,7 +12,6 @@ use crate::app::engine::first::asked_alone;
 use crate::app::plugins::reversing::{files_back, uninstalled};
 use crate::app::putting_back::Reversal;
 use crate::app::Ctx;
-use crate::docker::Halted;
 use crate::plugin::Installed;
 use crate::ports::docker::{Container, Lifecycle};
 use crate::seed::{State, Wiring};
