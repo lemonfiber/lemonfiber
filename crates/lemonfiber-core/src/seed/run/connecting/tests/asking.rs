@@ -8,9 +8,11 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::request::{gate, intake};
 use lemonfiber_contract::capabilities::stream::guard;
 
-use super::super::{CONTRACTED, CURATES, SOLVES};
-use crate::plugin::{Installed, Placed};
+use super::super::{pairings, CONTRACTED, CURATES, SEARCHES, SOLVES, TORRENT};
+use super::shipped;
+use crate::plugin::{Asking, Installed, Placed};
 use crate::test_support::adapted::Adapted;
+use crate::wiring::Chosen;
 
 /// What a service is reached with by its own ask outside [`CONTRACTED`]: the identity source
 /// the request service signs its people in against and the request gate judges by, and the
@@ -113,4 +115,53 @@ fn every_contract_something_is_handed_over_is_spoken_by_a_bundled_plugin() {
         .map(|(_, contract, _)| *contract)
         .collect();
     assert_eq!(unspoken, Vec::<&str>::new());
+}
+
+/// The cross-seed tool's adapter asks for what the tool asks for, since it looks at the
+/// credentials the tool was handed: the tool is told about each once.
+#[test]
+fn an_adapter_asking_beside_its_upstream_leaves_the_upstream_told_once() {
+    let tool = Adapted {
+        plugin: "cross-seed",
+        adapter: "cross-seed-adapter",
+        port: 0,
+    };
+    let mut installed = tool.installed().into_iter().collect::<Vec<_>>();
+    let asks = [TORRENT, SEARCHES].map(|capability| Asking {
+        native: None,
+        capability: capability.to_owned(),
+        each: false,
+        files: None,
+        media_types: Vec::new(),
+    });
+    for placed in installed.iter_mut().flat_map(|one| &mut one.services) {
+        if [tool.plugin, tool.adapter].contains(&placed.service.as_str()) {
+            placed.asks = asks.to_vec();
+        }
+    }
+
+    let fillers = shipped(&installed, &Chosen::default(), |_| ());
+
+    assert_eq!(
+        fillers
+            .asks()
+            .iter()
+            .filter(|ask| ask.by == tool.adapter)
+            .count(),
+        2,
+        "the adapter's asks are settled, so it reaches what fills them"
+    );
+    let pairings = pairings(&fillers);
+    let told: Vec<(&str, &str)> = pairings
+        .iter()
+        .filter(|pairing| pairing.asker.id.starts_with(tool.plugin))
+        .map(|pairing| (pairing.asker.id.as_str(), pairing.ask.capability.as_str()))
+        .collect();
+    let mut capabilities: Vec<&str> = told.iter().map(|(_, capability)| *capability).collect();
+    capabilities.dedup();
+    assert!(
+        told.iter().all(|(asker, _)| *asker == tool.plugin),
+        "{told:?}"
+    );
+    assert_eq!(capabilities, [TORRENT, SEARCHES], "{told:?}");
 }

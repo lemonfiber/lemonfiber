@@ -238,80 +238,42 @@ fn every_curation_ask_the_shipped_stack_makes_is_connected_or_said() {
         .map(|wiring| wiring.connection)
         .collect();
 
-    assert_eq!(
-        made,
-        vec![
-            (
-                "bazarr".to_owned(),
-                "radarr".to_owned(),
-                Some(Connection::Subtitles(Kind::Movies))
-            ),
-            (
-                "bazarr".to_owned(),
-                "sonarr".to_owned(),
-                Some(Connection::Subtitles(Kind::Tv))
-            ),
-            (
-                "prowlarr".to_owned(),
-                "lidarr".to_owned(),
-                Some(Connection::Application(ApplicationKind::Music))
-            ),
-            (
-                "prowlarr".to_owned(),
-                "radarr".to_owned(),
-                Some(Connection::Application(ApplicationKind::Movies))
-            ),
-            (
-                "prowlarr".to_owned(),
-                "sonarr".to_owned(),
-                Some(Connection::Application(ApplicationKind::Tv))
-            ),
-            (
-                "recyclarr".to_owned(),
-                "radarr".to_owned(),
-                Some(Connection::Quality(Kind::Movies))
-            ),
-            (
-                "recyclarr".to_owned(),
-                "sonarr".to_owned(),
-                Some(Connection::Quality(Kind::Tv))
-            ),
-            (
-                "seerr".to_owned(),
-                "radarr".to_owned(),
-                Some(Connection::Fulfilment { kind: Kind::Movies })
-            ),
-            (
-                "seerr".to_owned(),
-                "sonarr".to_owned(),
-                Some(Connection::Fulfilment { kind: Kind::Tv })
-            ),
-            (
-                "unpackerr".to_owned(),
-                "lidarr".to_owned(),
-                Some(Connection::Extraction {
-                    media: "music".to_owned(),
-                    category: "music".to_owned(),
-                })
-            ),
-            (
-                "unpackerr".to_owned(),
-                "radarr".to_owned(),
-                Some(Connection::Extraction {
-                    media: "movies".to_owned(),
-                    category: "movies".to_owned(),
-                })
-            ),
-            (
-                "unpackerr".to_owned(),
-                "sonarr".to_owned(),
-                Some(Connection::Extraction {
-                    media: "tv".to_owned(),
-                    category: "tv".to_owned(),
-                })
-            ),
-        ]
-    );
+    let extracted = |media: &str| Connection::Extraction {
+        media: media.to_owned(),
+        category: media.to_owned(),
+    };
+    let expected = [
+        ("bazarr", "radarr", Connection::Subtitles(Kind::Movies)),
+        ("bazarr", "sonarr", Connection::Subtitles(Kind::Tv)),
+        (
+            "prowlarr",
+            "lidarr",
+            Connection::Application(ApplicationKind::Music),
+        ),
+        (
+            "prowlarr",
+            "radarr",
+            Connection::Application(ApplicationKind::Movies),
+        ),
+        (
+            "prowlarr",
+            "sonarr",
+            Connection::Application(ApplicationKind::Tv),
+        ),
+        ("recyclarr", "radarr", Connection::Quality(Kind::Movies)),
+        ("recyclarr", "sonarr", Connection::Quality(Kind::Tv)),
+        (
+            "seerr",
+            "radarr",
+            Connection::Fulfilment { kind: Kind::Movies },
+        ),
+        ("seerr", "sonarr", Connection::Fulfilment { kind: Kind::Tv }),
+        ("unpackerr", "lidarr", extracted("music")),
+        ("unpackerr", "radarr", extracted("movies")),
+        ("unpackerr", "sonarr", extracted("tv")),
+    ]
+    .map(|(asker, filler, made)| (asker.to_owned(), filler.to_owned(), Some(made)));
+    assert_eq!(made, expected);
     assert_eq!(
         said,
         vec![

@@ -340,6 +340,7 @@ fn asked(
             .contains(&ask.capability.as_str())
             .then(|| fillers.service(&ask.by))
             .flatten()
+            .filter(|asker| !beside::asked_behind(fillers, asker, &ask.capability))
             .and_then(|asker| {
                 let answering = fillers.fronting(asker).unwrap_or(asker);
                 asking(answering, &ask.capability).map(|contract| (asker, answering, contract))
@@ -537,6 +538,7 @@ fn reason(pairing: &Pairing<'_>, why: Unmade) -> String {
     }
 }
 
+mod beside;
 mod withheld;
 pub(crate) use withheld::carried;
 
