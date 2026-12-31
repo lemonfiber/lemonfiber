@@ -30249,7 +30249,7 @@
         "description": "That containers of the stack may be left which lemonfiber can neither see nor stop.",
         "properties": {
           "clean_up": {
-            "description": "The command that removes the containers and their networks and no volume, to run in any shell once Docker answers, whether or not a container is left.",
+            "description": "The command that removes the containers and their networks and no volume, to run in any\nshell once Docker answers, whether or not a container is left.",
             "type": "string"
           },
           "in_place": {

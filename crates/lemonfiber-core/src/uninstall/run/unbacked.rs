@@ -7,6 +7,20 @@ use crate::error::codes::gone::NOT_BACKED_UP;
 use crate::error::{Problem, Remedy, State};
 use crate::uninstall::{in_place, Backups, Tier, Unbacked};
 
+/// Why a removal removed nothing.
+pub(super) enum Refused {
+    /// This is lost for good with it, and nobody agreed to going on without a backup.
+    Unbacked(Unbacked),
+    /// Anything else that stands in its way.
+    Otherwise(Box<Problem>),
+}
+
+impl From<Box<Problem>> for Refused {
+    fn from(why: Box<Problem>) -> Self {
+        Self::Otherwise(why)
+    }
+}
+
 /// What a removal of `tier` without a backup loses, where Docker does not answer and there is
 /// more to lose than the backups `left`.
 pub(super) async fn standing(ctx: &Ctx, tier: Tier, left: Option<&Backups>) -> Option<Unbacked> {

@@ -484,6 +484,8 @@ async fn worked(
     if starts(action) {
         if output.succeeded() {
             settled_into(ctx, &manifest, &mut report, (action, &addressed, &held)).await?;
+            let left = (&mut report.unsettled, &mut report.watched);
+            Box::pin(crate::seed::run::again(ctx, left)).await;
         } else {
             fell_short_into(ctx, &manifest, &mut report, &addressed).await;
             report.first = first::started(ctx, &held, &addressed).await;

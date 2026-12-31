@@ -23,7 +23,7 @@ fn stack(name: &str) -> (Scratch, PathBuf, Ctx) {
     );
     write(&stack.join("mounts/caddy/site/Caddyfile"), "respond ok");
     let mut ctx = crate::test_support::a_context().build();
-    ctx.settings.stack_dir = Some(stack.clone());
+    ctx.stack = crate::stack::Source::External(Box::leak(stack.clone().into_boxed_path()));
     (scratch, stack, ctx)
 }
 

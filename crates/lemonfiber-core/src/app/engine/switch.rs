@@ -115,6 +115,10 @@ async fn answered(
     if !ctx.dry_run {
         let earlier = crate::seed::run::lost(installed.watched, report.guards.iter());
         report.watched = crate::seed::run::joined(earlier, report.watched.take());
+        if report.status == Some(0) {
+            let left = (&mut report.unsettled, &mut report.watched);
+            Box::pin(crate::seed::run::again(ctx, left)).await;
+        }
     }
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);

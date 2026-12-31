@@ -98,7 +98,7 @@ pub(crate) use fenced::told_the_core;
 use fenced::unopened;
 pub(crate) use filing::completed;
 pub(crate) use following::{
-    aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
+    again, aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
     rewatched, Followed,
 };
 pub(crate) use fronting::{proxying, republished_since, served};

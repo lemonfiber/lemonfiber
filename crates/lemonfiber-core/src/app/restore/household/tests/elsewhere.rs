@@ -24,10 +24,8 @@ fn installed_at(machine: &Machine) -> std::path::PathBuf {
 #[tokio::test(start_paused = true)]
 async fn an_answer_that_names_no_administrator_is_not_taken_for_the_household() {
     let house = Household::new();
-    let told = vec![
-        answered(&[media::member("d1d1", "Dirk", true)]),
-        answered(&house.then),
-    ];
+    let dirk = || answered(&[media::member("d1d1", "Dirk", true)]);
+    let told = vec![dirk(), dirk(), answered(&house.then)];
     let machine = Machine::answering("restored-unruled", told, false);
     assert_eq!(removals::leaving(&machine.ctx, &bea()), None);
 
@@ -95,6 +93,9 @@ async fn a_restore_over_one_not_done_with_the_household_takes_over_who_was_in_it
     let owed = reading(&machine.ctx, None);
     assert!(owed.is_some_and(|one| one.back.is_empty() && one.kept_out.is_empty()));
     let before = machine.starts().len();
+    let stop = crate::stack::compose::Action::Stop(Vec::new());
+    let stopped = crate::app::engine::lifecycle(&machine.ctx, &[], &stop).await;
+    assert!(stopped.is_ok(), "{stopped:?}");
 
     let done = machine.restored().await.household;
 

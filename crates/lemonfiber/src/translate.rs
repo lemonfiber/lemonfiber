@@ -363,9 +363,8 @@ pub(crate) fn letting(download: String, offer: Option<String>) -> Command {
 /// and the core's own refusal for an unrecognised removal belongs to the surface that
 /// takes one as free text.
 ///
-/// Nothing typed is nothing agreed to, for the reason [`letting`] drops an empty
-/// offer: a flag given empty is an answer to no listing, and carrying it would be a
-/// name the core goes and fails to match.
+/// Nothing typed is nothing agreed to, for the reason [`letting`] drops an empty offer: a flag
+/// given empty names no listing, and carrying it would be a name the core fails to match.
 pub(crate) fn removing(asked: RawRemoving) -> Command {
     let tier = match asked.tier {
         RawRemoval::Stop => Tier::Stop,

@@ -341,9 +341,8 @@ pub enum Command {
     ComesBack(crate::model::Choosing),
     /// Take somebody out of the household, the media server and the request service both.
     ///
-    /// Because it throws away what cannot be got back — their watch history goes with
-    /// the account, and the request service destroys what they asked for — it says
-    /// what would go, and does nothing until its offer is answered.
+    /// Their watch history goes with the account and cannot be got back, and the request service
+    /// destroys what they asked for, so it does nothing until its offer is answered.
     Remove {
         /// Whose account to take away.
         name: String,

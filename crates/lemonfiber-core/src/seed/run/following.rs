@@ -109,6 +109,28 @@ pub(crate) fn left<'a>(
     earlier
 }
 
+/// Try each of `unsettled` that holds the stack to what is installed once more, now that what the
+/// act started runs, and keep what is left: a guard that moved before the start could ask nothing
+/// that was off. What the outside watcher loses to it is said in `lost` too.
+pub(crate) async fn again(
+    ctx: &Ctx,
+    (unsettled, lost): (&mut Vec<Unsettled>, &mut Option<String>),
+) {
+    for step in std::mem::take(unsettled) {
+        let left = match step.step.as_str() {
+            fronting::CONNECTION => rerouted(ctx).await,
+            gate::CONNECTION => regated(ctx).await,
+            watching::CONNECTION => {
+                let (left, watched) = rewatched(ctx).await;
+                *lost = watching::joined(lost.take(), watched);
+                left
+            }
+            _ => Some(step),
+        };
+        unsettled.extend(left);
+    }
+}
+
 /// What the outside watcher lost in an act that lost `earlier` before it `moved` plugins,
 /// each act's own said in turn.
 pub(crate) fn lost<'a>(

@@ -198,17 +198,15 @@ async fn asked(ctx: &Ctx, proved: &Installed, mut proof: Reproof) -> Result<Repr
     for stated in &mut proof.proofs {
         stated.came_to = known(first, stated);
     }
-    for (placed, stated) in speaking(proved).zip(proof.proofs.iter_mut()) {
-        if stated.came_to.is_none() {
-            let asked = proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await;
-            stated.came_to = Some(asked);
-        }
+    let spoken = speaking(proved).zip(proof.proofs.iter_mut());
+    for (placed, stated) in spoken.filter(|(_, stated)| stated.came_to.is_none()) {
+        let asked = proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await;
+        stated.came_to = Some(asked);
     }
     let reran = proof.proofs.iter_mut().skip(count);
-    for (run, stated) in proved.run_proofs.iter().zip(reran) {
-        if stated.came_to.is_none() {
-            stated.came_to = Some(rerun(ctx, proved, run).await);
-        }
+    let reran = proved.run_proofs.iter().zip(reran);
+    for (run, stated) in reran.filter(|(_, stated)| stated.came_to.is_none()) {
+        stated.came_to = Some(rerun(ctx, proved, run).await);
     }
     let is_settled = proof.unstarted.is_none()
         && first.stopped.is_empty()

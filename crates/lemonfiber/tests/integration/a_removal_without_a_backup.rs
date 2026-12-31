@@ -111,11 +111,10 @@ async fn without_a_yes_of_its_own_it_is_refused_naming_what_is_lost_and_both_way
     });
     assert_eq!(named, Some(vec!["caddy", "radarr", "sonarr"]));
 
-    let name = read.manifest.agreement;
-    for yes in [
-        configuration().confirmed(true),
-        configuration().confirmed(true).agreeing(Some(name.clone())),
-    ] {
+    let mut name = read.manifest.agreement;
+    for is_named in [false, true] {
+        let yes = configuration().confirmed(true);
+        let yes = yes.agreeing(is_named.then(|| name.clone()));
         let refused = asked(&machine, yes).await.err();
         let Some(refused) = refused else {
             unreachable!("the ordinary yes took the only copy")
@@ -134,6 +133,8 @@ async fn without_a_yes_of_its_own_it_is_refused_naming_what_is_lost_and_both_way
             .iter()
             .filter_map(|remedy| remedy.detail.as_deref())
             .collect();
+        let now = asked(&machine, configuration()).await;
+        name = now.map(|now| now.manifest.agreement).unwrap_or_default();
         assert_eq!(
             ways,
             [
@@ -251,7 +252,8 @@ async fn the_files_go_with_the_first_act_that_finds_no_container_left() {
     let held = Reporting::holding(&["sonarr"], Lifecycle::Running, Health::None);
     let machine = over(machine, held);
     let held = asked(&machine, configuration().confirmed(true)).await;
-    assert!(held.is_ok_and(|report| report.unseen.is_some()));
+    let unseen = held.as_ref().ok().and_then(|report| report.unseen.as_ref());
+    assert!(unseen.is_some(), "{held:?}");
     assert_eq!(standing(&machine), PLACES);
 
     let none = Reporting::holding(&[], Lifecycle::Exited, Health::None);

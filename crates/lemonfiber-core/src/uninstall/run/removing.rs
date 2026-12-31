@@ -31,7 +31,7 @@ use crate::platform::Environment;
 use crate::stack::compose::Action;
 use crate::uninstall::{in_place, Backups, Left, Manifest, Removal, Sort, Tier, Unseen};
 
-use super::unbacked;
+use super::unbacked::{self, Refused};
 
 /// What a removal is called where it holds the stack.
 const REMOVAL: &str = "uninstall";
@@ -77,7 +77,8 @@ impl Went {
 /// # Errors
 ///
 /// Returns a [`Problem`] where a tier that destroys configuration could not have a
-/// backup taken before it. Nothing has been removed when it does.
+/// backup taken before it. Nothing has been removed when it does, and one that names a listing
+/// to agree to names the one that stands after it.
 pub(super) async fn remove(
     ctx: &Ctx,
     asked: &Removing,
@@ -90,7 +91,14 @@ pub(super) async fn remove(
     let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;
     let removed = removed(ctx, &claim, asked, manifest).await;
     crate::app::engine::released(claim).await;
-    removed
+    match removed {
+        Ok(came) => Ok(came),
+        Err(Refused::Otherwise(why)) => Err(why),
+        Err(Refused::Unbacked(lost)) => {
+            let now = super::survey(ctx, asked.tier).await;
+            Err(Box::new(unbacked::refused(&lost, &now.agreement)))
+        }
+    }
 }
 
 /// Stop the stack and remove what this manifest describes, with the stack held from before
@@ -104,9 +112,10 @@ async fn removed(
     claim: &Claim,
     asked: &Removing,
     manifest: &Manifest,
-) -> Result<Came, Box<Problem>> {
+) -> Result<Came, Refused> {
     let tier = asked.tier;
     let mut went = Went::default();
+    let stood_in = stood_in(ctx);
     let alone = backups(ctx).is_some_and(|left| left.alone);
     let rested = match tier {
         Tier::Stop | Tier::Services => None,
@@ -124,13 +133,13 @@ async fn removed(
         Tier::Stop => {}
         Tier::Services => pulled(ctx, manifest, &mut went).await,
         Tier::Configuration | Tier::Media => {
-            let copied = copied(ctx, claim, asked, manifest, alone).await;
+            let copied = copied(ctx, claim, asked, alone).await;
             went.not_backed_up = !copied.inspect_err(|_| halted(ctx))?;
             if tier == Tier::Configuration {
                 unhosted(ctx, &mut went).await;
             }
             drop(rested);
-            let places = held_open(ctx, tier).await;
+            let places = held_open(ctx, tier, stood_in).await;
             paths(ctx, claim, manifest, alone, &mut went).await;
             if let Some(places) = places {
                 unseen(ctx, &places, &mut went).await;
@@ -161,14 +170,8 @@ async fn removed(
 /// Take the backup that comes before a removal, unless the backups are all there is, and note
 /// the newest one for a new install where the settings go: whether what there was to copy is
 /// copied.
-async fn copied(
-    ctx: &Ctx,
-    claim: &Claim,
-    asked: &Removing,
-    manifest: &Manifest,
-    alone: bool,
-) -> Result<bool, Box<Problem>> {
-    let copied = alone || captured(ctx, claim, asked, manifest).await?;
+async fn copied(ctx: &Ctx, claim: &Claim, asked: &Removing, alone: bool) -> Result<bool, Refused> {
+    let copied = alone || captured(ctx, claim, asked).await?;
     if asked.tier == Tier::Configuration {
         newest_noted(ctx)?;
     }
@@ -197,43 +200,46 @@ async fn unhosted(ctx: &Ctx, went: &mut Went) {
 /// Take the backup that comes before a removal: whether one was made. None is where there was
 /// no file of the configuration to copy, or where Docker does not answer and going on without
 /// one was agreed to.
-async fn captured(
-    ctx: &Ctx,
-    claim: &Claim,
-    asked: &Removing,
-    manifest: &Manifest,
-) -> Result<bool, Box<Problem>> {
+async fn captured(ctx: &Ctx, claim: &Claim, asked: &Removing) -> Result<bool, Refused> {
     match crate::backup::run::behind(ctx, claim, None).await {
         Ok(_) => Ok(true),
         Err(problem) if problem.code == NOTHING_TO_KEEP => Ok(false),
         Err(problem) => {
             if !(asked.tier.touches_configuration() && unbacked::is_unanswered(ctx, &problem).await)
             {
-                return Err(Box::new(not_backed_up(&problem.summary)));
+                return Err(Refused::from(Box::new(not_backed_up(&problem.summary))));
             }
             if asked.without_backup.is_some() {
                 return Ok(false);
             }
             let left = backups(ctx);
             let lost = unbacked::standing(ctx, asked.tier, left.as_ref()).await;
-            Err(Box::new(lost.map_or_else(
-                || not_backed_up(&problem.summary),
-                |lost| unbacked::refused(&lost, &manifest.agreement),
-            )))
+            Err(lost.map_or_else(
+                || Refused::from(Box::new(not_backed_up(&problem.summary))),
+                Refused::Unbacked,
+            ))
         }
     }
 }
 
 /// Each place a directory of a service's own files is in, where a removal of `tier` takes them
-/// and Docker does not say that no container is left to be given an empty one there.
-async fn held_open(ctx: &Ctx, tier: Tier) -> Option<BTreeSet<PathBuf>> {
+/// and Docker does not say that no container is left to be given an empty one there: it is silent,
+/// or holds some still and nothing but the files of an earlier removal `stood_in` them.
+async fn held_open(ctx: &Ctx, tier: Tier, stood_in: bool) -> Option<BTreeSet<PathBuf>> {
     let paths = &ctx.archives.as_ref()?.paths;
     if !tier.touches_configuration() {
         return None;
     }
     let is_silent = !unbacked::answers(ctx).await;
-    let is_open = is_silent || (in_place::alone(&paths.stack()) && !unheld(ctx).await);
+    let is_open = is_silent || (stood_in && !unheld(ctx).await);
     is_open.then(|| in_place::places(ctx, &paths.stack()))
+}
+
+/// Whether the stack is nothing but the files an earlier removal left in the place of its
+/// directories. Stopping it writes the project out beside them.
+fn stood_in(ctx: &Ctx) -> bool {
+    let archives = ctx.archives.as_ref();
+    archives.is_some_and(|archives| in_place::alone(&archives.paths.stack()))
 }
 
 /// What the containers that may be left are called.

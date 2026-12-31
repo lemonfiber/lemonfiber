@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{left, lost, moved_aloud, or_aloud, outstanding, HELD_TO_WHAT_IS_INSTALLED};
+use super::{again, left, lost, moved_aloud, or_aloud, outstanding, HELD_TO_WHAT_IS_INSTALLED};
 use crate::error::Remedy;
 use crate::model::Unsettled;
 use crate::seed::State;
@@ -163,4 +163,21 @@ async fn what_the_watcher_lost_before_a_refusal_is_said_aloud() {
 
     assert!(refused.is_err());
     assert_eq!(heard.said(), ["its history"]);
+}
+
+/// Once what a start started runs, each step that holds the stack to what is installed is tried
+/// again, and what is left of it is what that came to; every other step stays as it was left.
+#[tokio::test]
+async fn a_start_tries_what_a_move_before_it_left_once_more() {
+    let ctx = crate::test_support::a_context().build();
+    let steps = HELD_TO_WHAT_IS_INSTALLED
+        .into_iter()
+        .chain(["The dashboard"]);
+    let mut steps: Vec<Unsettled> = steps.map(|step| unsettled(step, "it was off")).collect();
+    let mut lost = Some("first".to_owned());
+
+    again(&ctx, (&mut steps, &mut lost)).await;
+
+    assert_eq!(steps, [unsettled("The dashboard", "it was off")]);
+    assert_eq!(lost.as_deref(), Some("first"));
 }
