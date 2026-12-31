@@ -53,6 +53,9 @@ struct Held {
 /// The files a run stores before the update, and after it.
 const STORED: [&str; 2] = ["before-the-update", "after-the-update"];
 
+/// What a run says last, once everything in it held, which the job looks for.
+pub const HELD: &str = "The update was undone, and the undo of it too.";
+
 /// Update the plugin at `earlier` to `later` in a stack this build sets up beneath `root`,
 /// undo the update, and undo that.
 ///
@@ -95,6 +98,7 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         "the undo undone",
     );
     assert_eq!(held(&core), after);
+    println!("{HELD}");
 }
 
 /// Every image on this machine, by its digest.

@@ -267,6 +267,7 @@ fn asked_in_the_bundle() -> BTreeSet<String> {
     stack()
         .wirings
         .iter()
+        .filter(|wiring| wiring.by != lemonfiber_manifest::ITSELF)
         .filter_map(|wiring| wiring.asks.clone())
         .chain(
             lemonfiber_testing::adapted::installed_parts()

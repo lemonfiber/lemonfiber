@@ -10,6 +10,7 @@ use lemonfiber_manifest::Date;
 use lemonfiber_metrics::day::{Day, Written};
 use lemonfiber_metrics::labels::Labels;
 
+use super::scraping::Declared;
 use crate::app::Ctx;
 use crate::config::held::Hold;
 
@@ -22,8 +23,8 @@ const SCRAPER: &str = "scraper.lock";
 /// Why each target's last scrape failed, where it did.
 const FAILED: &str = "failed.json";
 
-/// Each target's declared series its exporter types `counter`, as its last answer typed them.
-const COUNTERS: &str = "counters.json";
+/// What each target's last answer said of every series it declares.
+const EMITTED: &str = "emitted.json";
 
 /// The last proof of the pipeline.
 const PROVED: &str = "proved.json";
@@ -133,18 +134,15 @@ pub(super) fn keep_failed(store: &Path, failed: &BTreeMap<String, String>) {
     let _ = crate::app::record::keep(Some(&store.join(FAILED)), failed);
 }
 
-/// Each target's declared series its exporter typed `counter` when it last answered.
-pub(super) fn counters(store: &Path) -> BTreeMap<String, std::collections::BTreeSet<String>> {
-    crate::app::record::kept(Some(&store.join(COUNTERS)))
+/// What each target said of every series it declares when it last answered.
+pub(super) fn emitted(store: &Path) -> BTreeMap<String, Declared> {
+    crate::app::record::kept(Some(&store.join(EMITTED)))
 }
 
-/// Keep each target's declared series its exporter typed `counter`, where they changed.
-pub(super) fn keep_counters(
-    store: &Path,
-    counters: &BTreeMap<String, std::collections::BTreeSet<String>>,
-) {
-    if &self::counters(store) != counters {
-        let _ = crate::app::record::keep(Some(&store.join(COUNTERS)), counters);
+/// Keep what each target said of every series it declares, where that changed.
+pub(super) fn keep_emitted(store: &Path, emitted: &BTreeMap<String, Declared>) {
+    if &self::emitted(store) != emitted {
+        let _ = crate::app::record::keep(Some(&store.join(EMITTED)), emitted);
     }
 }
 

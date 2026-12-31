@@ -60,6 +60,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         lines.put(format!("    from {}", listed::origin(&install.would)));
         lines.extend(services(&install.would, report.unproxied));
         lines.extend(contesting(&install.contests, install.recorded));
+        lines.extend(wired::standing_by(&install.standing_by));
         lines.extend(asking(&install.asks, install.recorded));
         lines.extend(changes(&install.changes, acted));
         lines.extend(proving(&install.proofs, install.against, acted));
@@ -138,6 +139,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
     }
     lines.extend(crate::render::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(crate::render::moving::guards(&report.guards));
+    lines.extend(crate::render::left_over::watched(report.watched.as_deref()));
     lines.extend(crate::render::left_over::unsettled(&report.unsettled));
     for one in &report.installed {
         lines.spaced(format!("  {}", named(one)));

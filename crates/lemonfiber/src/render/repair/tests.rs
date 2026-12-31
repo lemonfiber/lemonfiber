@@ -395,6 +395,7 @@ fn putting_back(reversed: Vec<Undo>, left: Vec<Left>) -> Reversal {
         ended: Vec::new(),
         given: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 
@@ -554,9 +555,11 @@ fn a_rehearsed_reversal_says_what_would_go_back_rather_than_what_did() {
         ended: Vec::new(),
         given: Vec::new(),
         unsettled: Vec::new(),
+        watched: Some("The outside watcher would lose its monitor of komga".to_owned()),
     })
     .text();
 
+    assert!(said.contains("would lose its monitor of komga"), "{said}");
     assert!(said.contains("Would put back:"), "{said}");
     assert!(said.contains("PORT back to 8080"), "{said}");
     assert!(said.contains("Would depend on something else:"), "{said}");

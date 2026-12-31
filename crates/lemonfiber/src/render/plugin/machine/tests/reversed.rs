@@ -134,6 +134,7 @@ fn taking(
                 ended: Vec::new(),
                 given: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
             },
         }),
         update: None,
@@ -142,6 +143,7 @@ fn taking(
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }
@@ -308,6 +310,7 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
                 ended: Vec::new(),
                 given: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
             }),
             ..install(one, false)
         })),
@@ -317,6 +320,7 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -370,6 +374,7 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
                 ended: Vec::new(),
                 given: Vec::new(),
                 unsettled: Vec::new(),
+                watched: None,
             }),
             ..install(one, false)
         })),
@@ -379,6 +384,7 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();

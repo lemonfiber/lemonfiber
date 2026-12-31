@@ -366,7 +366,7 @@ fn tables(bundle: &Bundle, parts: &BTreeMap<&str, Part>, broken: &mut Vec<String
 }
 
 /// Every rule one bundle wiring breaks: it is a choice of filler or a link by name, and
-/// names only the pinned parts' services.
+/// names only the pinned parts' services, save a choice for what lemonfiber itself asks.
 fn wired(
     wiring: &lemonfiber_manifest::Wiring,
     parts: &BTreeMap<&str, Part>,
@@ -374,7 +374,8 @@ fn wired(
     broken: &mut Vec<String>,
 ) {
     let at = format!("wiring by {}", wiring.by);
-    if !services.contains_key(wiring.by.as_str()) {
+    let itself = wiring.by == lemonfiber_manifest::ITSELF && wiring.filled_by.is_some();
+    if !itself && !services.contains_key(wiring.by.as_str()) {
         broken.push(format!(
             "{at} names {}, which no pinned plugin declares",
             wiring.by
@@ -394,17 +395,23 @@ fn wired(
     }
     match (&wiring.asks, &wiring.filled_by, &wiring.to) {
         (Some(capability), Some(filler), None) => {
+            let by = &wiring.by;
+            if itself && !lemonfiber_contract::asked::of_one(capability) {
+                broken.push(format!(
+                    "{at} chooses for {capability}, which {by} asks no one filler of for its own \
+                     use"
+                ));
+            }
             let asked = parts.values().any(|part| {
                 part.asks.iter().any(|ask| {
                     ask.capability == *capability
                         && !ask.each
-                        && asker(part, ask).is_some_and(|by| by == wiring.by)
+                        && asker(part, ask).is_some_and(|asker| asker == by)
                 })
             });
-            if !asked {
+            if !itself && !asked {
                 broken.push(format!(
-                    "{at} chooses for {capability}, which {} does not ask once in its [[ask]]",
-                    wiring.by
+                    "{at} chooses for {capability}, which {by} does not ask once in its [[ask]]"
                 ));
             }
             let fills = services.get(filler.as_str()).is_some_and(|one| {

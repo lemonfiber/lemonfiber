@@ -226,6 +226,8 @@ pub(super) async fn withdrawn(
     })?);
     if !out.shut.is_empty() {
         let before = Containers::read(ctx).await;
+        let let_go = crate::app::project::let_go(ctx, &out.shut).await;
+        let_go.map_err(|why| why.summary)?;
         proving::as_it_lies(ctx, stack, &out.shut, Action::Start).await?;
         let (shut, patience) = (&out.shut, crate::patience::RESTART);
         came_up_within(ctx, manifest, &before, shut, patience, &BTreeSet::new()).await;

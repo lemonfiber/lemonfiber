@@ -128,7 +128,7 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
             proof: cleanup::proof(ctx),
         });
     }
-    if let Some(proof) = metrics::proof(ctx) {
+    if let Some(proof) = metrics::proof(ctx).await {
         automations.push(Automation {
             kind: AutomationKind::Metrics,
             name: crate::PRODUCT.to_owned(),

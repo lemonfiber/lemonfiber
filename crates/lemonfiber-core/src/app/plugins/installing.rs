@@ -11,6 +11,7 @@ use crate::doctor::BUNDLED_CHECKS;
 use crate::error::codes::plugin::UNCONFORMING;
 use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
+use crate::plugin::first_party::TRUSTED;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
 
 mod taking_up;
@@ -120,7 +121,6 @@ pub(super) async fn install(
     let stamp = ctx.stamp();
     let stack_manifest = writing::stack_manifest(ctx)?;
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
-    let trusted = crate::plugin::first_party::TRUSTED;
     would.granted = super::granting::asking(ctx, &stack_manifest, &held, &would, stamp);
     let mut after = beside(&held, &would, &named)?;
     admitted(&would, held.installed(), &stack_manifest)?;
@@ -173,7 +173,7 @@ pub(super) async fn install(
         let networking = super::ahead::installing(ctx, &stack_manifest, &would, &waiting).await?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         cleared(ctx, &would, stack, stamp)?;
-        super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
+        super::minting::minted(ctx, &would, &read.manifest, stamp, TRUSTED)?;
         carry_out(ctx, &would, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
 
@@ -249,6 +249,7 @@ pub(super) async fn install(
             verified: checked,
             restarts: wiring.restarts,
             contests: wiring.contests,
+            standing_by: wiring.idle,
             asks: wiring.asks,
             overrides: crate::plugin::overrides(&read.manifest),
             reversed: put_back,
@@ -259,8 +260,7 @@ pub(super) async fn install(
             taking,
         })),
         agreement: Some(offer),
-        unsettled: took.unsettled,
-        ..Installs::default()
+        ..took.followed.into()
     })
 }
 
@@ -280,9 +280,12 @@ async fn stood(
     would: &Installed,
 ) -> standing::Standing {
     let waiting = standing::waiting(ctx, manifest, held.installed(), would);
+    let stands = standing::standing(ctx, manifest, (held, held), would);
     standing::Standing {
         restarts: super::interrupting::restarts(ctx, would, None, &waiting).await,
-        ..standing::standing(ctx, manifest, held, would)
+        idle: standing::met(ctx, held.installed(), stands.idle).await,
+        contests: stands.contests,
+        asks: stands.asks,
     }
 }
 

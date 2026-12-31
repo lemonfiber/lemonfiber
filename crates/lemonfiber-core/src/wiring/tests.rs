@@ -162,18 +162,22 @@ fn a_declined_ask_reaches_nothing_and_names_every_claimant_it_passed_over() {
     assert_eq!(nothing_fills(manifest, &declined), Some(Vec::new()));
 }
 
-/// Several claimants and a link asking for one, with nobody having chosen:
-/// refused, with every candidate named so the choice is made from a list.
-#[test]
-fn several_claimants_and_no_choice_is_contested_and_names_each() {
-    let manifest = written(&format!(
+/// A service asking for one of two that claim what it asks, the stack having chosen neither.
+fn two_claimants() -> Option<Manifest> {
+    written(&format!(
         "{}{}{}\n[[wiring]]\nby = \"asker\"\nasks = \"media.serve\"\n",
         service("asker", ""),
         service("one", "\"media.serve\""),
         service("two", "\"media.serve\"")
-    ));
+    ))
+}
+
+/// Several claimants and a link asking for one, with nobody having chosen:
+/// refused, with every candidate named so the choice is made from a list.
+#[test]
+fn several_claimants_and_no_choice_is_contested_and_names_each() {
     assert_eq!(
-        came(manifest, &Chosen::default(), "asker"),
+        came(two_claimants(), &Chosen::default(), "asker"),
         Some(Reaches::Asked {
             native: None,
             files: None,
@@ -235,13 +239,18 @@ fn the_operator_s_choice_is_over_the_stack_s() {
     );
 }
 
-/// A choice naming a service that no longer claims it is not a choice any more.
-/// Reading it as one would wire everything that asked to a service whose own
-/// declaration says it cannot answer.
+/// A choice naming a service that no longer claims it is not a choice any more: the stack's
+/// settles the ask, and where the stack made none the contest stands. Reading it as one would
+/// wire everything that asked to a service whose own declaration says it cannot answer.
 #[test]
-fn a_choice_of_something_that_stopped_claiming_it_leaves_the_contest_standing() {
-    let chosen = Chosen::read(Some("indexer.search=sabnzbd"));
-    let reaches = asked(stack(), &chosen, "bindery", "indexer.search");
+fn a_choice_of_something_that_stopped_claiming_it_is_none() {
+    let gone = Chosen::read(Some("indexer.search=sabnzbd,media.serve=gone"));
+    let default = Chosen::default();
+    let of = |chosen: &Chosen| asked(stack(), chosen, "bindery", "indexer.search");
+    assert_eq!(of(&gone), of(&default));
+    assert!(of(&gone).is_some());
+
+    let reaches = asked(two_claimants(), &gone, "asker", "media.serve");
     assert!(
         reaches.as_ref().is_some_and(|one| matches!(
             one,
@@ -343,6 +352,7 @@ fn a_substitution_names_the_capability_both_services_and_everything_that_asked()
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
             leaves_unfilled: Vec::new(),
             leaves_behind: vec![
                 LeftBehind {
@@ -358,6 +368,8 @@ fn a_substitution_names_the_capability_both_services_and_everything_that_asked()
             ],
             stops: vec!["prowlarr".to_owned()],
             starts: Vec::new(),
+            stops_called: vec!["Prowlarr".to_owned()],
+            starts_called: Vec::new(),
             setting: "indexer.search=nzbhydra2".to_owned(),
             why: None,
         }))
@@ -742,6 +754,9 @@ mod moved;
 mod native;
 
 mod replacing;
+mod serving;
+mod signing;
+mod standing;
 
 /// What nothing asks for is filled by the one service providing it, or among several by
 /// the one the operator chose; several and no choice among them fill nothing.

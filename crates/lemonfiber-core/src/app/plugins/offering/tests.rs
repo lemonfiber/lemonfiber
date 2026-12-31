@@ -363,3 +363,35 @@ fn a_grant_the_reading_names_is_decided_by_its_setting_and_its_plugin() {
     assert!(matches!(answer(&[decline.as_str()]), Ok(true)));
     assert_eq!(refused(&answer(&[])), Some("PLUGIN-26"));
 }
+
+#[test]
+fn an_offer_moves_with_who_fills_a_capability_and_not_with_whether_that_one_runs() {
+    let would = crate::test_support::an_installed("komga", Vec::new());
+    let named = |service: &str| crate::wiring::Candidate {
+        service: service.to_owned(),
+        called: service.to_owned(),
+    };
+    let behind = |filler: &str, running: Option<bool>| Standing {
+        idle: vec![crate::wiring::StandingBy {
+            capability: "proxy.front".to_owned(),
+            candidate: named("komga"),
+            filler: named(filler),
+            running,
+        }],
+        ..Standing::default()
+    };
+    let read = super::installing("aaaa", &would, &[], &behind("caddy", Some(false)));
+
+    assert_eq!(
+        read,
+        super::installing("aaaa", &would, &[], &behind("caddy", Some(true)))
+    );
+    assert_eq!(
+        crate::agreement::differs(
+            &read,
+            &super::installing("aaaa", &would, &[], &behind("traefik", Some(false))),
+            &INSTALLING
+        ),
+        vec!["who fills what it can fill"]
+    );
+}

@@ -9,6 +9,7 @@ use super::restarting::Restarting;
 use crate::app::plugins::granting::reaching::{every_here, reached, Reaching};
 use crate::app::targets::{spoken, Spoken};
 use crate::app::{engine, Ctx};
+use crate::error::Problem;
 use crate::listener::Drawing;
 use crate::ports::service::Applied;
 use crate::seed::{State, Wiring};
@@ -57,29 +58,49 @@ pub(super) async fn seed_renderer(
     Some(Wiring::settled(CONNECTION.to_owned(), state))
 }
 
-/// What provisioning the renderer again is called where it holds the stack.
+/// What provisioning the renderer is called where it holds the stack.
 const RENDERING: &str = "metrics";
 
-/// Provision the renderer again from the dashboards the stack generates, as regenerating
-/// does, and say how that came out: nothing where the stack or the record of what is
-/// installed cannot be read, or nothing fills `metrics.render`. The stack is held while a key is
-/// made, as [`super::fenced::seeded`] holds it.
-pub(crate) async fn rerender(ctx: &Ctx) -> Option<State> {
-    let (_, _, fillers) = super::managed(ctx)?;
-    let _served = Box::pin(super::listening::served(ctx, Drawing::First)).await;
-    let claim = match engine::claimed(ctx, RENDERING).await {
-        Ok(claim) => claim,
-        Err(held) => {
-            return Some(State::Failed {
-                detail: held.summary,
-            })
-        }
-    };
-    let fillers = &fillers;
+/// Hold the renderer to the dashboards the stack generates, as seeding does, where one fills
+/// `metrics.render` and can be asked, and where nothing else holds the stack longer than this
+/// waits.
+pub(crate) async fn follow(ctx: &Ctx) {
+    if let Some((_, _, fillers)) = super::managed(ctx) {
+        let _ = Box::pin(rendered(ctx, &fillers, false)).await;
+    }
+}
+
+/// [`seed_renderer`], with the stack held from before the record of what may reach the core is
+/// read until the renderer's key is made, as [`super::fenced::seeded`] holds it: nothing where
+/// that record cannot be read.
+///
+/// # Errors
+///
+/// Where another act holds the stack longer than this waits.
+async fn rendered(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    whole: bool,
+) -> Result<Option<Wiring>, Box<Problem>> {
+    let claim = engine::claimed(ctx, RENDERING).await?;
     let seeded = every_here(ctx).ok().map(|reaching| {
-        Box::pin(async move { seed_renderer(ctx, fillers, &reaching, true).await })
+        Box::pin(async move { seed_renderer(ctx, fillers, &reaching, whole).await })
     });
     let wiring = OptionFuture::from(seeded).await.flatten();
     engine::released(claim).await;
-    wiring.map(|wiring| wiring.state)
+    Ok(wiring)
+}
+
+/// Provision the renderer again from the dashboards the stack generates, as regenerating
+/// does, and say how that came out: nothing where the stack or the record of what is
+/// installed cannot be read, or nothing fills `metrics.render`.
+pub(crate) async fn rerender(ctx: &Ctx) -> Option<State> {
+    let (_, _, fillers) = super::managed(ctx)?;
+    let _served = Box::pin(super::listening::served(ctx, Drawing::First)).await;
+    match rendered(ctx, &fillers, true).await {
+        Ok(wiring) => wiring.map(|wiring| wiring.state),
+        Err(held) => Some(State::Failed {
+            detail: held.summary,
+        }),
+    }
 }

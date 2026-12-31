@@ -382,6 +382,9 @@ pub enum Authoring {
         /// Exits non-zero naming each recording that differs and each conformance
         /// recording no case asks. An identifier or a moment the service makes afresh on
         /// each run is held to its shape alone.
+        ///
+        /// An adapter listing a release of its upstream that an install would refuse is
+        /// refused here too, naming what departs from the manifest.
         #[arg(long)]
         check: bool,
         /// Start each adapter from this image the engine holds, in place of its pin.

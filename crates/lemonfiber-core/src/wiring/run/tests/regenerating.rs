@@ -12,7 +12,7 @@ fn a_plugin_media_server(ctx: &crate::app::Ctx) -> std::path::PathBuf {
 }
 
 /// The same, its media server changed by `change` first.
-fn a_plugin_media_server_as(
+pub(super) fn a_plugin_media_server_as(
     ctx: &crate::app::Ctx,
     change: impl FnOnce(&mut crate::plugin::Placed),
 ) -> std::path::PathBuf {
@@ -47,7 +47,7 @@ fn recorded_as_installed(
 }
 
 /// Every change the journal holds.
-fn journal(ctx: &crate::app::Ctx) -> Vec<Change> {
+pub(super) fn journal(ctx: &crate::app::Ctx) -> Vec<Change> {
     crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .map(|journal| journal.changes().to_vec())
@@ -215,7 +215,7 @@ async fn a_choice_moving_a_fenced_service_writes_the_project_the_next_start_writ
 async fn a_choice_of_another_media_server_moves_the_doors_fixed_subnet_to_its_network() {
     let [before, after] = chosen_while_running(
         "guarded-choice",
-        crate::test_support::a_contracted_media_server(None),
+        crate::test_support::a_media_server_of(&["movies", "tv"]),
         ("media.serve", crate::test_support::MEDIA_ADAPTER),
     )
     .await;

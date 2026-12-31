@@ -99,6 +99,10 @@ pub struct Reversal {
     /// Each step that follows putting these changes back and did not come through.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to it, its history with it, or
+    /// would lose on a rehearsal, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
 }
 
 /// One change a reversal did not put back, and why it did not.

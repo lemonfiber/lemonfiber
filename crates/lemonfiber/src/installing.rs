@@ -25,14 +25,16 @@ pub(crate) enum Agreed {
 }
 
 /// Put the installs a start of `forms` offers to the operator, where `interactive` says
-/// there is one to `ask`.
+/// there is one to `ask`, beside what `unanswered`, the start itself, would take from the
+/// outside watcher.
 ///
 /// # Errors
 ///
-/// Where the forms cannot be resolved.
+/// Where the forms cannot be resolved, or the start cannot be rehearsed.
 pub(crate) async fn agreed(
     ctx: &Ctx,
     forms: &[String],
+    unanswered: &Command,
     interactive: bool,
     ask: &dyn Fn(&str) -> String,
 ) -> Result<Agreed, Box<Problem>> {
@@ -53,6 +55,11 @@ pub(crate) async fn agreed(
     crate::render::moving::installing(&plan.installing, None).print();
     crate::render::moving::restarting(&plan.restarts).print();
     crate::engine::name_coming_down(ctx, &plan.restarts).await;
+    if let Outcome::Lifecycle(rehearsed) =
+        dispatch(unanswered.clone(), &ctx.clone().rehearsing()).await?
+    {
+        crate::render::stack::unwatching(&rehearsed).print();
+    }
     if !is_yes(&ask(ASK_TO_INSTALL)) {
         return Ok(Agreed::No);
     }
@@ -99,7 +106,11 @@ pub(crate) async fn answered(
     interactive: bool,
     ask: &dyn Fn(&str) -> String,
 ) -> Option<InstallsAgreed> {
-    match agreed(ctx, forms, interactive, ask).await {
+    let unanswered = Command::Up {
+        forms: forms.to_vec(),
+        offer: None,
+    };
+    match agreed(ctx, forms, &unanswered, interactive, ask).await {
         Ok(Agreed::Yes(offer)) => Some(offer),
         Ok(Agreed::Nothing | Agreed::No) | Err(_) => None,
     }

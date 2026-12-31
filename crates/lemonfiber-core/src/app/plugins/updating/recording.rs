@@ -7,12 +7,12 @@ use crate::app::Ctx;
 use crate::credential::Ended;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::model::Unsettled;
 use crate::plugin::{Installed, Register, Update};
+use crate::seed::run::Followed;
 
 /// Record the new version in place of the one it replaced, and put the front door in
 /// step with what the update wrote and withdrew. Answers the record as it stands after with
-/// each step after it that did not come through, or the update stopped by why it could not
+/// what the steps after it came to, or the update stopped by why it could not
 /// be written.
 pub(super) async fn recorded(
     ctx: &Ctx,
@@ -20,7 +20,7 @@ pub(super) async fn recorded(
     was: &Installed,
     coming: &Coming<'_>,
     account: &mut Update,
-) -> Result<(Register, Vec<Unsettled>), Came> {
+) -> Result<(Register, Followed), Came> {
     let would = coming.would;
     let mut after = held.clone();
     after.replace(would.clone());
@@ -46,22 +46,23 @@ pub(super) async fn recorded(
     }
     account.install.ended = super::super::granting::unkept(was, &would.granted);
     let run = (coming.stack_manifest, coming.stamp);
-    let Finished { lapsed, unsettled } =
+    let Finished { lapsed, followed } =
         finished(ctx, (was, would), (held, &mut after), run).await?;
     account.install.ended.extend(lapsed);
-    super::super::aside::journalled(ctx, coming.aside)?;
+    let journalled = super::super::aside::journalled(ctx, coming.aside);
+    crate::seed::run::or_aloud(ctx, journalled, followed.watched.as_deref()).await?;
     super::super::aside::held(ctx, coming.aside);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
-    Ok((after, unsettled))
+    Ok((after, followed))
 }
 
 /// What finishing an update came to.
 pub(in crate::app::plugins) struct Finished {
     /// Each grant it ended.
     pub(in crate::app::plugins) lapsed: Vec<Ended>,
-    /// Each step after it that did not come through.
-    pub(in crate::app::plugins) unsettled: Vec<Unsettled>,
+    /// What the steps after it came to.
+    pub(in crate::app::plugins) followed: Followed,
 }
 
 /// Finish the update of `was` to `would` once the record holds it: end each grant lapsing
@@ -88,7 +89,7 @@ pub(in crate::app::plugins) fn finished<'a>(
         hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
         scheduled::owe(ctx, std::slice::from_ref(would), None);
         let _ = super::super::conformance::cleared(ctx, &would.plugin);
-        let unsettled = crate::seed::run::reinstalled(ctx).await;
-        Ok(Finished { lapsed, unsettled })
+        let followed = crate::seed::run::reinstalled(ctx).await;
+        Ok(Finished { lapsed, followed })
     })
 }
