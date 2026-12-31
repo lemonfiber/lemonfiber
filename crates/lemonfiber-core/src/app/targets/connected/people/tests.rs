@@ -29,7 +29,8 @@ fn connected(tag: &str, answer: Answer) -> (Scratch, Ctx, Arc<Fake>, source::Ada
     let mut ctx = crate::test_support::a_context().build();
     ctx.settings.env_file = Some(kept.join(".env"));
     let fake = Fake::always(answer);
-    let adapter = Contracted::new(fake.clone(), "http://127.0.0.1:8080", SERVER, "the-key");
+    let adapter = Contracted::new(fake.clone(), "http://127.0.0.1:8080", SERVER, "the-key")
+        .declaring(&["identity.source@1.4".to_owned()]);
     let Some(permit) = permit(&ctx, SERVER, true) else {
         unreachable!("the record names the server");
     };
@@ -102,14 +103,13 @@ async fn an_account_that_was_there_before_is_never_changed_whatever_it_is_called
             left(&server.claimable(id, &Allowed::default()).await),
             "{id}"
         );
-        assert!(left(&server.unclaim(id).await), "{id}");
+        assert!(left(&server.lock_after(id, 5).await), "{id}");
         assert!(left(&server.suspend(id).await), "{id}");
         assert!(left(&server.withdraw(id).await), "{id}");
         assert!(left(&server.reset(id, "a-password", false).await), "{id}");
         assert!(left(&server.unhold(id, &aside()).await), "{id}");
         assert!(left(&server.opens_without_password(id).await), "{id}");
     }
-    assert!(left(&server.claim("ana", "a-password", "a-phone").await));
 
     assert!(fake.requests().is_empty(), "nothing is sent");
     assert_eq!(written(&ctx), before);

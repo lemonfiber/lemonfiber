@@ -45,10 +45,6 @@ impl Ledger<'_> {
                 let asked: source::invite::Asked = posted(call.asked)?;
                 self.change(&|connected| begin(&mut connected.inviting, &asked.name))
             }
-            "claim" => {
-                let asked: source::claim::Asked = posted(call.asked)?;
-                self.one_of_ours(&|one| one.name == asked.name)
-            }
             "reset" => {
                 let asked: source::reset::Asked = posted(call.asked)?;
                 if asked.owed {
