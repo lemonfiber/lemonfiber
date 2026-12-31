@@ -280,6 +280,8 @@ async fn moving(
     crate::app::scheduled::started(ctx, &Action::Up, &report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
+        let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
+        report.unsettled.extend(unguarded);
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
     }

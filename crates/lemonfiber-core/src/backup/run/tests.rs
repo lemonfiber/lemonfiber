@@ -791,3 +791,5 @@ fn what_an_installed_plugins_service_rebuilds_is_read_as_that_service_and_the_pa
         ]
     );
 }
+
+mod guarding;

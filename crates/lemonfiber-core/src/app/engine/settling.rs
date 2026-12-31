@@ -354,6 +354,8 @@ pub(crate) async fn fell_short_into(
     let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
         return;
     };
+    let unguarded = Box::pin(crate::seed::run::guarded_after_a_restore(ctx)).await;
+    report.unsettled.extend(unguarded);
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let beside = crate::app::plugins::read_beside(ctx, manifest);
     let read = started_here(

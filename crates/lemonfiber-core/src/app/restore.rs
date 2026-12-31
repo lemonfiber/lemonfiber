@@ -29,6 +29,7 @@ use crate::error::{Diagnose as _, Problem};
 use super::keeping_out::made;
 use super::{engine, quiesced, Ctx};
 
+mod closing;
 mod consent;
 mod forgetting;
 mod location;
@@ -36,6 +37,7 @@ mod naming;
 mod refusals;
 
 use crate::error::codes::restore::STILL_RUNNING;
+pub(crate) use closing::guards;
 pub use consent::Consent;
 pub use location::DataLocation;
 
@@ -213,6 +215,10 @@ async fn put_back(
         landed => landed,
     };
     let remembered = made::after_a_restore(archives.paths.config_dir(), made);
+    if let Ok(report) = &landed {
+        let grounds = Grounds::of(ctx, &archives.paths);
+        closing::closed(ctx, &grounds, &report.scope).await;
+    }
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
     if report.scope == Scope::WholeStack {

@@ -331,6 +331,16 @@ fn rebuilt(known: &[(String, Vec<String>)]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Each path beneath its configuration directory `placed` rebuilds: none for a stream guard the
+/// operator declared unmanaged, which nothing here would hand what it enforces again.
+fn left_out(ctx: &Ctx, placed: &crate::plugin::Placed) -> Vec<String> {
+    let theirs = crate::unmanaged::covers(&ctx.settings.unmanaged, &placed.service);
+    if theirs && crate::app::restore::guards(placed) {
+        return Vec::new();
+    }
+    placed.fields.rebuilt.clone()
+}
+
 /// Every service of the stack and of every installed plugin, with each path beneath its
 /// configuration directory its manifest says it rebuilds.
 fn known(ctx: &Ctx) -> Vec<(String, Vec<String>)> {
@@ -351,7 +361,7 @@ fn known(ctx: &Ctx) -> Vec<(String, Vec<String>)> {
                 .installed()
                 .iter()
                 .flat_map(|one| &one.services)
-                .map(|placed| (placed.service.clone(), placed.fields.rebuilt.clone()))
+                .map(|placed| (placed.service.clone(), left_out(ctx, placed)))
                 .collect()
         })
         .unwrap_or_default();
