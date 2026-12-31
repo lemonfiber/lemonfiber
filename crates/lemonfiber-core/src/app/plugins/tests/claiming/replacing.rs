@@ -95,6 +95,43 @@ async fn a_rehearsal_says_a_password_only_the_service_holds_is_not_replaced() {
 }
 
 #[tokio::test]
+async fn a_password_only_the_adapter_reads_is_not_set_on_the_service_and_not_replaced() {
+    let manifest = administered().replacen(
+        r#"fronts      = "komga""#,
+        "fronts      = \"komga\"\nenv         = { KOMGA_PASSWORD = { secret = \"admin-password\" } }",
+        1,
+    );
+    let ctx = installed("claimed-unreplaced-beside", &manifest, None).await;
+    let (before, handed) = (held(&ctx), upstream(&ctx));
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(stopped(rotated.as_ref()), "{rotated:?}");
+    assert_eq!(held(&ctx), before);
+    assert_eq!(upstream(&ctx), handed);
+}
+
+#[tokio::test]
+async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
+    let ctx = installed("claimed-unreplaced-unread", &administered(), None).await;
+    let before = held(&ctx);
+    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::remove_dir_all(kept).is_ok());
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(
+        rotated.as_ref().is_some_and(|one| matches!(
+            &one.settled,
+            Settled::Refused { detail } if detail.why().contains("could not be read")
+                && !detail.why().contains("in its own data")
+        )),
+        "{rotated:?}"
+    );
+    assert_eq!(held(&ctx), before);
+}
+
+#[tokio::test]
 async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
     let starting = "komga:\n  password: {{secret:admin-password}}\n";
     let ctx = installed("claimed-replaced-file", &administered(), Some(starting)).await;
