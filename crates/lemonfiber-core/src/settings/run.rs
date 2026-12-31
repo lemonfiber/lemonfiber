@@ -26,7 +26,8 @@ pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box
     }
     let claim = claimed(ctx, super::OPERATION).await?;
     let came = async {
-        let now = claim.working(&ctx.as_it_stands(false).await?);
+        let now = ctx.as_it_stands(false).await?;
+        let now = claim.working(&now);
         Box::pin(settled(&now, asked)).await
     }
     .await;

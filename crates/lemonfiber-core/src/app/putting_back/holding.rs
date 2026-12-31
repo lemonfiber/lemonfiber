@@ -33,7 +33,8 @@ pub(super) async fn held(
     let agreed = asked.as_ref().unwrap_or(agreed);
     let claim = claimed(ctx, OPERATION).await?;
     let undone = Box::pin(async {
-        let now = claim.working(&ctx.as_it_stands(false).await?);
+        let now = ctx.as_it_stands(false).await?;
+        let now = claim.working(&now);
         let owners = written_at(&now, at)?;
         let _rested = rested(&now, &claim, OPERATION, Some(&owners)).await?;
         named(&now, at, Containers::Standing, agreed).await

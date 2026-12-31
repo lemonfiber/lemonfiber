@@ -38,7 +38,8 @@ pub(crate) async fn reset(
     }
     let claim = claimed(ctx, OPERATION).await?;
     let put_back = async {
-        let now = claim.working(&ctx.as_it_stands(false).await?);
+        let now = ctx.as_it_stands(false).await?;
+        let now = claim.working(&now);
         Box::pin(read(&now, agreement)).await
     }
     .await;
