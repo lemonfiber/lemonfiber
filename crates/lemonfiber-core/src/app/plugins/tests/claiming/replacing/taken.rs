@@ -234,3 +234,31 @@ async fn an_adapter_that_answers_late_is_waited_for_and_nothing_is_put_back_mean
     let events = events.lock().map(|events| events.clone());
     assert_eq!(events.unwrap_or_default(), ["stop", "up", "up"]);
 }
+
+/// A run is known by its second, and undoing one undoes all of the plugin's in it. A password
+/// refused in the second the plugin was installed in stays in force, said with why, and the
+/// install stays.
+#[tokio::test(start_paused = true)]
+async fn a_password_refused_in_the_second_of_another_change_is_not_put_back_with_it() {
+    let mut ctx = installed("claimed-untaken-second", &administered(), Some(STARTING)).await;
+    let second = Arc::clone(&ctx.seams.clock);
+    answering(&mut ctx, &["theirs"]);
+    ctx.seams.clock = second;
+    let before = held(&ctx);
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(
+        rotated.as_ref().is_some_and(|one| matches!(&one.settled,
+            Settled::ReplacedUnproven { detail }
+                if detail.contains("could not be put back")
+                    && detail.contains("in the same second"))),
+        "{rotated:?}"
+    );
+    assert!(!same(&held(&ctx), &before));
+    assert_eq!(
+        counted(reading(&ctx).await),
+        Some(1),
+        "it is still installed"
+    );
+}

@@ -37,6 +37,7 @@
         "const:\"rehearsed\"",
         "const:\"replaced\"",
         "const:\"replaced-unproven\"",
+        "const:\"unchecked\"",
         "const:\"unknown\"",
         "const:\"unproven\""
       ],
@@ -49,6 +50,7 @@
     "\"rehearsed\"",
     "\"replaced\"",
     "\"replaced-unproven\"",
+    "\"unchecked\"",
     "\"unknown\"",
     "\"unproven\""
   ]
