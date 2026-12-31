@@ -98,32 +98,13 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
             });
             kept = true;
         } else {
-            let stands = match stopped(ctx, &one, &stack, &ours).await {
-                Ok(()) => {
-                    owing.stopped.extend(ours.iter().cloned());
-                    Stands::Stopped
-                }
-                Err(because) => {
-                    owing
-                        .unstopped
-                        .extend(ours.iter().map(|service| crate::model::Unstopped {
-                            service: service.clone(),
-                            because: because.clone(),
-                        }));
-                    Stands::Running {
-                        because: Some(because),
-                    }
-                }
-            };
-            let marks = marks(&ours, &stands, &proved);
-            register.changing(&one.plugin, |one| {
-                for proof in marks.iter().flat_map(|mark| mark.proofs.iter().flatten()) {
-                    if !one.owed.contains(&proof.proof) {
-                        one.owed.push(proof.proof.clone());
-                    }
-                }
-                one.mark(marks);
-            });
+            unheld(
+                ctx,
+                &mut register,
+                (&one, &stack, &ours, &proved),
+                &mut owing,
+            )
+            .await;
             marked = true;
         }
         owing.proved.extend(proved);
@@ -142,6 +123,43 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
             });
     }
     owing
+}
+
+/// `services` of `one`, whose proofs `proved` did not all hold, stopped again and said so in
+/// `owing`, or said still running with why; each marked in `register`, and each proof that did
+/// not hold owed.
+async fn unheld(
+    ctx: &Ctx,
+    register: &mut crate::plugin::Register,
+    (one, stack, services, proved): (&Installed, &Path, &[String], &[Proving]),
+    owing: &mut Owing,
+) {
+    let stands = match stopped(ctx, one, stack, services).await {
+        Ok(()) => {
+            owing.stopped.extend(services.iter().cloned());
+            Stands::Stopped
+        }
+        Err(because) => {
+            owing
+                .unstopped
+                .extend(services.iter().map(|service| crate::model::Unstopped {
+                    service: service.clone(),
+                    because: because.clone(),
+                }));
+            Stands::Running {
+                because: Some(because),
+            }
+        }
+    };
+    let marks = marks(services, &stands, proved);
+    register.changing(&one.plugin, |one| {
+        for proof in marks.iter().flat_map(|mark| mark.proofs.iter().flatten()) {
+            if !one.owed.contains(&proof.proof) {
+                one.owed.push(proof.proof.clone());
+            }
+        }
+        one.mark(marks);
+    });
 }
 
 /// Each part of `one` that is `disputed`, somebody else's, and is among `started` or claimed by

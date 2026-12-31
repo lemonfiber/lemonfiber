@@ -58,9 +58,9 @@ pub(super) async fn bearing(
         .leaves_unfilled
         .iter()
         .any(|one| one.instead.is_some());
-    let moves = !parts && moved == Some(true);
+    let requests_stay = !parts && moved == Some(true);
     Bearing {
-        requests_left: if moves {
+        requests_left: if requests_stay {
             left(ctx, manifest, installed, chosen).await
         } else {
             None

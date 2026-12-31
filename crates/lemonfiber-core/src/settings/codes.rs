@@ -10,7 +10,8 @@ use crate::plugin::Installed;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Code {
     /// The part it claims may be held: it is recorded so, by lemonfiber or by somebody else, or
-    /// who holds it is to be asked again; and no proof owed it stopped it for being somebody else's.
+    /// who holds it is to be asked again; and no proof owed it stopped it for being somebody
+    /// else's.
     Settled,
     /// It was entered, and the seconds it holds have not passed.
     Entered,

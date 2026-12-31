@@ -14,12 +14,12 @@ use crate::seed::run::owning;
 /// either of them that is one of `started`, is waited on within install's patience, and
 /// its claim asked as soon as its own wait ends, one open to the household that answers that
 /// nobody owns it closed to it first and opened again once lemonfiber holds it, each of
-/// `revoked` taken as not lemonfiber's; a wait that runs out stops the part again with why, but one the baseline
-/// records as lemonfiber's, whose adapter is asked who holds it: claimed as any other
-/// where it answers for certain, and left running, said unchecked, where it does not.
-/// Every proof owed what is left running is asked once each claim is. Beside it, each
-/// service a stop addressed, and each the engine, asked after a stop, says no longer runs
-/// of those `live` held running when the start ended.
+/// `revoked` taken as not lemonfiber's; a wait that runs out stops the part again with why, but
+/// one the baseline records as lemonfiber's, whose adapter is asked who holds it: claimed as
+/// any other where it answers for certain, and left running, said unchecked, where it does not.
+/// Every proof owed what is left running is asked once each claim is. Beside it, each service a
+/// stop addressed, and each the engine, asked after a stop, says no longer runs of those `live`
+/// held running when the start ended.
 pub(super) async fn claimed_as_ready(
     ctx: &Ctx,
     manifest: &Manifest,

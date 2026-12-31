@@ -406,8 +406,6 @@ fn a_substitution_that_would_leave_something_unfilled_says_so_before_it_is_appli
         "both still declares identity.source, so nothing stopped being filled"
     );
 
-    // The same change where the service being stood down claims nothing else: it
-    // is still the one that answers what it declares, so the cost is still none.
     let losing = written(&format!(
         "{}{}{}\n[[wiring]]\nby = \"asker\"\nasks = \"media.serve\"\n",
         service("asker", ""),

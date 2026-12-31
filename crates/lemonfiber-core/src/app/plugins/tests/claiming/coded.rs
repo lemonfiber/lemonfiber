@@ -162,9 +162,9 @@ async fn a_part_that_runs_on_a_record_nobody_can_read_stays_closed_and_is_stoppe
 }
 
 /// **A part that was held and is to be asked again runs closed and is asked**, every proof of it
-/// having held: opened where it is lemonfiber's, left running where it is somebody else's, stopped and waiting for its code from
-/// then on where it is nobody's, and stopped and asked again by the next start where nothing
-/// answers.
+/// having held: opened where it is lemonfiber's, left running where it is somebody else's,
+/// stopped and waiting for its code from then on where it is nobody's, and stopped and asked
+/// again by the next start where nothing answers.
 #[tokio::test(start_paused = true)]
 async fn a_part_to_be_asked_again_is_judged_by_the_start_that_runs_it() {
     use crate::seed::run::owning::{to_ask, ELSEWHERE, UNKNOWN};

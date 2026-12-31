@@ -114,7 +114,7 @@ pub(crate) use telling::reported;
 /// error: declining is the correct answer to three of the four questions in front of
 /// it, and the report says which.
 pub(crate) async fn at_boot(ctx: &Ctx) -> Result<LifecycleReport, Box<Problem>> {
-    waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN).await
+    Box::pin(waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN)).await
 }
 
 /// `report` less what its start left unsettled, which the run at boot keeps with what it came

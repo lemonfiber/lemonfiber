@@ -32,10 +32,6 @@ use super::Ctx;
 use crate::error::{Problem, Remedy, State};
 use crate::plugin::{Installs, Register};
 
-// Starting what the writing placed, asking it what the manifest said it would
-// answer, and taking it back where it did not. Its own file because the one thing
-// here that reaches a service and a container engine should be the one thing a
-// reader has to hold a seam in mind for.
 mod absent;
 mod bringing_back;
 mod reversing;
@@ -45,22 +41,11 @@ pub(crate) mod cut_off;
 mod demanding;
 mod proving;
 pub(crate) use proving::removed as containers_off;
-// Asking the stack's own checks what they make of the machine, before the writes and
-// again after them. Apart from the proving because the two answer different
-// questions: one asks the plugin whether it works, the other asks the stack whether
-// it still does.
-mod verifying;
-// Taking a plugin off the machine. Its own file because a removal is the rollback
-// layer's work with a name on it, and what is here is only the three things that are
-// not a journal entry: the containers, the register, and what the machine is left
-// without.
 pub(crate) mod conformance;
 mod removing;
 mod reproving;
-// Carrying the writes out, and journalling each before it is made. Its own file
-// because the deciding and the touching are two concerns, and only one of them has a
-// disk under it.
 mod standing;
+mod verifying;
 // Installing from a git source: the revision resolved, the commit fetched as data.
 mod fetching;
 // Installing a plugin the bundle installs: its tree read from this build, nothing fetched.
