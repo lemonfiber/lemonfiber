@@ -273,11 +273,7 @@ async fn moving(
     let held = renewal.carried_out(ctx).await?.installing(installed);
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
-    report.status = started.status;
-    report.compose_said = super::failing::said(ctx, &started);
-    crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
-    crate::app::scheduled::started(ctx, &Action::Up, &report);
-    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
+    came_up(ctx, (&manifest, forms), &started, &mut report).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
@@ -288,6 +284,20 @@ async fn moving(
     let settling = (&Action::Up, addressed.as_slice(), &held);
     settled_into(ctx, &manifest, &mut report, settling).await?;
     Ok(report)
+}
+
+/// What the start `started` came to, noted in `report` and for the next start of `forms`.
+async fn came_up(
+    ctx: &Ctx,
+    (manifest, forms): (&Manifest, &[String]),
+    started: &crate::ports::process::Output,
+    report: &mut LifecycleReport,
+) {
+    report.status = started.status;
+    report.compose_said = super::failing::said(ctx, started);
+    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
+    crate::app::scheduled::started(ctx, &Action::Up, report);
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, manifest).await;
 }
 
 /// Each service the new closure holds: each in `addressed`, which the switch starts, and
