@@ -218,14 +218,12 @@ fn still_there(left: &[PathBuf], deleted: u64) -> Problem {
 ///
 /// Where the journal cannot be read or written.
 fn journalled(ctx: &Ctx, deletes: bool, until: Option<Instant>) -> Result<u64, store::Failure> {
-    let Some(paths) = crate::app::targets::layout(ctx) else {
-        return Ok(0);
-    };
-    match until {
-        _ if !deletes => journal_at(&paths.journal()).map(|journal| watched(journal.changes())),
-        None => unwatched(&paths.journal()),
-        Some(until) => unwatched_until(&paths.journal(), until),
-    }
+    let journal = crate::app::targets::layout(ctx).map(|paths| paths.journal());
+    journal.map_or(Ok(0), |at| match until {
+        _ if !deletes => journal_at(&at).map(|journal| watched(journal.changes())),
+        None => unwatched(&at),
+        Some(until) => unwatched_until(&at, until),
+    })
 }
 
 /// The refusal of a deletion that `deleted` so many plays and left what the change journal

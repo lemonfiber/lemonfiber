@@ -19,6 +19,10 @@ async fn a_served_capability_dispatches_to_what_fills_it_and_says_what_it_speaks
     let answered = served.dispatch("rescan", b"{}".to_vec()).await;
     assert!(answered.is_ok(), "{answered:?}");
     assert_eq!(upstream.told(), ["rescan"]);
+    let titles = br#"{"titles":[{"kind":"movies","reference":45745,"title":"Sintel"},
+        {"kind":"tv","reference":1,"title":"Another"}]}"#;
+    let last = served.dispatch("last_played", titles.to_vec()).await;
+    assert!(last.is_ok(), "{last:?}");
     let refused = served.dispatch("nothing", b"{}".to_vec()).await;
     assert!(refused.is_err());
 }

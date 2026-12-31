@@ -75,8 +75,7 @@ async fn forgotten(
 /// Let go of each answer that names what was played, where the viewing history was deleted
 /// since.
 async fn unnamed(serving: &Serving) {
-    let deletions = lemonfiber_core::app::history_deletions(&serving.ctx);
-    serving.jobs.unnamed(deletions).await;
+    serving.jobs.unnamed(serving.ctx.history_deletions()).await;
 }
 
 /// Where the work a name stands for stands, or the refusal of a name with nothing

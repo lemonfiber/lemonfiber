@@ -273,3 +273,14 @@ async fn an_episode_the_server_does_not_hold_is_left_out_and_said_beside_the_pla
     );
     assert_eq!(held_back.from.said(), from(&ctx, now() - 9 * DAY));
 }
+
+/// A media server that is not running says nothing of a play the record may be missing.
+#[tokio::test]
+async fn a_media_server_that_is_not_there_draws_no_plan_where_a_play_may_be_missing() {
+    let (_project, mut ctx, _) = doubted("cleanup-server-gone", None);
+    ctx.seams.engine = Arc::new(crate::test_support::adapted::running(&MOVED));
+
+    let why = refused(&ctx).await.unwrap_or_default();
+
+    assert!(why.contains("the media server could not be asked"), "{why}");
+}

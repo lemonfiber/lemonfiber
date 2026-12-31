@@ -19,12 +19,10 @@ impl Change {
         None
     }
 
-    /// This change without what it says the household watched.
-    #[must_use]
-    pub(crate) fn unwatched(mut self) -> Self {
+    /// Take what it says the household watched out of this change.
+    pub(crate) fn unwatch(&mut self) {
         if let Kind::Cleaned { evidence, .. } = &mut self.kind {
             *evidence = None;
         }
-        self
     }
 }

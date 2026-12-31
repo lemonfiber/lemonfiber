@@ -636,6 +636,21 @@ fn cleanup_says_each_state_a_refusal_that_nothing_matches_and_that_a_rehearsal_k
     ] {
         assert!(text.contains(line), "{line} in {text}");
     }
+    let mut emptied = cleaning(CleanupState::Idle);
+    for applied in &mut emptied.applied {
+        applied.files.clear();
+    }
+    let plans = emptied.plan.iter_mut();
+    for held_back in plans.flat_map(|plan| &mut plan.held_back) {
+        held_back.titles.truncate(2);
+    }
+    let text = beside(&Outcome::Cleanup(Box::new(emptied))).text();
+    for line in [
+        "the viewing history was deleted while it ran",
+        "Titles left out of it: 2, because nobody listened: One, Two.",
+    ] {
+        assert!(text.contains(line), "{line} in {text}");
+    }
     let mut quiet = cleaning(CleanupState::Idle);
     quiet.plan = None;
     quiet.applied = None;

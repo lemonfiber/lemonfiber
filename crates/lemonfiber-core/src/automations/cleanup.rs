@@ -139,6 +139,9 @@ async fn planned(ctx: &Ctx, fillers: &Fillers) -> Result<Option<CleanupPlan>, Bo
     }
 }
 
+/// Why nothing can be proposed where the record may be missing plays and holds none.
+const NO_PLAY_KEPT: &str = "the record holds no play it can place on a title";
+
 /// What a plan was drawn as, and how many times the history it was drawn from had been
 /// deleted.
 struct Drawn {
@@ -183,6 +186,9 @@ async fn drawn_from(ctx: &Ctx, read: &gathering::Read) -> Result<Drawn, gatherin
         &read.held,
     );
     let stood = match &read.doubt {
+        Some(doubt) if read.played.is_empty() => {
+            return Err(gathering::Gap::short(doubt.said(NO_PLAY_KEPT)));
+        }
         Some(doubt) => asking::borne_out(ctx, read, doubt, titles).await?,
         None => asking::Stood {
             titles,

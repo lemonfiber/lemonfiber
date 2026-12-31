@@ -132,12 +132,9 @@ pub(crate) fn forget(ctx: &Ctx, until: Option<Instant>) -> Result<(), Box<Proble
 /// Keep that the operator is told the plan `id` is ready, answering whether they were not
 /// told of it before and that is now kept.
 pub(super) fn first_told(ctx: &Ctx, id: &str) -> bool {
-    let Ok(_held) = super::super::playback::holding(ctx) else {
-        return false;
-    };
-    kept(ctx)
-        .ok()
-        .filter(|kept| kept.alerted.as_deref() != Some(id))
+    let held = super::super::playback::holding(ctx);
+    let kept = held.as_ref().ok().and_then(|_| kept(ctx).ok());
+    kept.filter(|kept| kept.alerted.as_deref() != Some(id))
         .is_some_and(|mut kept| {
             kept.alerted = Some(id.to_owned());
             keep(ctx, &kept).is_ok()

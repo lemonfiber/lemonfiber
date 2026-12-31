@@ -310,11 +310,13 @@ pub(crate) fn deletions(ctx: &Ctx) -> Option<u64> {
     Some(record::recorder(ctx).ok()?.deletions)
 }
 
-/// How many times the history kept per member was deleted, for a surface that holds an answer
-/// naming what was played: once this moves, that answer is told no more.
-#[must_use]
-pub fn history_deletions(ctx: &Ctx) -> u64 {
-    deletions(ctx).unwrap_or_default()
+impl Ctx {
+    /// How many times the history kept per member was deleted, for a surface that holds an answer
+    /// naming what was played: once this moves, that answer is told no more.
+    #[must_use]
+    pub fn history_deletions(&self) -> u64 {
+        deletions(self).unwrap_or_default()
+    }
 }
 
 /// The record held until what is answered is let go of, so nothing is recorded or deleted

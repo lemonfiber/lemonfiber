@@ -160,6 +160,9 @@ async fn a_member_taken_out_is_taken_out_of_every_play_and_stays_out() {
     other.account = "b8".to_owned();
     heard_at(&mut ctx, 0, &[session(300, false), other]).await;
     assert!(super::super::hidden(&ctx, ACCOUNT, true).is_ok());
+    let quiet = ctx.stamp().earlier(2 * DAY).day();
+    let quiet = quiet.unwrap_or_else(|| ctx.today());
+    assert!(record::keep_day(&ctx, quiet, &record::Day::default()).is_ok());
     let totals = |ctx: &Ctx| record::day(ctx, ctx.today()).unwrap_or_default().totals;
     let before = totals(&ctx);
 
@@ -178,7 +181,9 @@ async fn a_member_taken_out_is_taken_out_of_every_play_and_stays_out() {
 
     heard_at(&mut ctx, 0, &[session(330, false)]).await;
     assert_eq!(accounts(&ctx), ["b8"], "a wake under way");
-    heard_at(&mut ctx, HOUR, &[session(30, false)]).await;
+    let mut again = session(30, false);
+    again.session = "ps3".to_owned();
+    heard_at(&mut ctx, HOUR, &[again]).await;
     assert!(
         accounts(&ctx).contains(&ACCOUNT.to_owned()),
         "invited again"

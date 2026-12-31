@@ -644,16 +644,13 @@ async fn a_stack_recording_no_playback_answers_cleanup_unconfigured_and_refuses_
 }
 
 #[tokio::test]
-async fn a_media_server_that_does_not_answer_is_named_and_no_plan_is_drawn() {
+async fn a_plan_drawn_from_plays_placed_as_they_were_heard_asks_the_media_server_nothing() {
     let (_project, ctx) = stack(
         "cleanup-unreached",
         serving(8_000_000_000, Deletion::Deleted, media::unavailable()),
         200,
     );
-    assert_eq!(
-        asked(&ctx, CleanupAction::Plan).await.err(),
-        Some(NO_WATCH_DATA)
-    );
+    assert!(!drawn(&ctx).await.is_empty());
     let proved = asked(&ctx, CleanupAction::Prove).await.ok();
     assert!(proved
         .and_then(|report| report.proof.why)

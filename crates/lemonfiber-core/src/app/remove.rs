@@ -224,7 +224,7 @@ const KEPT_HERE: &str = "lemonfiber takes them out of every play it keeps: what 
 
 /// What is said where their plays could not be taken out of lemonfiber's own record.
 const HISTORY_LEFT: &str = "They could not be taken out of every play lemonfiber keeps, so when \
-    they watched what may still be kept: `lemonfiber playback-stats forget --confirm` deletes it \
+    they watched what may still be kept: lemonfiber playback-stats forget --confirm deletes it \
     for everybody";
 
 /// What became of their watch history, read off how far the removal got.

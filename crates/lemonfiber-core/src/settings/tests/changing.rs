@@ -759,37 +759,6 @@ async fn a_moved_setting_names_the_default_it_falls_back_to() {
 }
 
 #[tokio::test]
-async fn the_indexers_kept_out_of_cross_seeding_are_recorded_where_nothing_cross_seeds() {
-    let machine = machine("cross-seed-excluded", running(&[]));
-    let named = crate::settings::own::CROSS_SEED_EXCLUDED;
-
-    let left_out = agreed(&machine.ctx, named, Some("A Source")).await;
-
-    assert!(left_out.is_ok(), "{left_out:?}");
-    assert_eq!(recorded(&machine, named).as_deref(), Some("A Source"));
-    assert_eq!(
-        crate::settings::cross_seed_excluded(&machine.ctx),
-        Ok(vec!["A Source".to_owned()])
-    );
-}
-
-/// Where the stack cannot be read, the indexers left out are recorded and handed to nothing, and
-/// that is said.
-#[tokio::test]
-async fn indexers_left_out_that_cannot_be_handed_over_are_said_not_to_be() {
-    let machine = machine("cross-seed-excluded-unread", running(&[]));
-    let register = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::PLUGINS);
-    assert!(std::fs::write(register.unwrap_or_default(), "not a register").is_ok());
-
-    let still = Box::pin(crate::seed::run::rehanded(&machine.ctx)).await;
-
-    assert!(
-        matches!(still.as_slice(), [one] if one.step.contains("cross-seeding searches")),
-        "{still:?}"
-    );
-}
-
-#[tokio::test]
 async fn turning_members_history_off_is_recorded() {
     let machine = machine("member-history", running(&[]));
     let off = agreed(

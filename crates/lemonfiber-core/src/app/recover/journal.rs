@@ -132,18 +132,10 @@ fn without(path: &Path, goes: &dyn Fn(&Change) -> bool) -> Result<u64, store::Fa
     let held = journal_at(path)?;
     let titles = watched(held.changes().iter().filter(|change| goes(change)));
     if titles > 0 {
-        let without: Vec<Change> = held
-            .changes()
-            .iter()
-            .cloned()
-            .map(|change| {
-                if goes(&change) {
-                    change.unwatched()
-                } else {
-                    change
-                }
-            })
-            .collect();
+        let mut without = held.changes().to_vec();
+        for change in without.iter_mut().filter(|change| goes(change)) {
+            change.unwatch();
+        }
         written(path, &without)?;
     }
     Ok(titles)

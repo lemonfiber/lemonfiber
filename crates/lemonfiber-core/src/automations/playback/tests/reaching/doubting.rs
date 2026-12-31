@@ -155,3 +155,32 @@ async fn what_a_write_cut_off_left_goes_at_the_next_wake_and_an_old_day_put_asid
         .collect();
     assert_eq!(left, [format!("{today}.json.unread")]);
 }
+
+/// A stretch let go of while the media server says what was played in it: the page counts
+/// nothing, and what is asked for by then is asked next.
+#[tokio::test]
+async fn a_page_of_a_stretch_that_is_gone_meanwhile_counts_nothing() {
+    let (_project, ctx) = machine_reporting("playback-stretch-gone");
+    listening(&ctx, false);
+    let since = lemonfiber_fixtures::ports::moment(0);
+    let page = serde_json::to_value(vec![played(since.earlier(HOUR))]).unwrap_or_default();
+    let inner = Fake::by_path(vec![ready(), (media::serve("played"), answered(&page))]);
+    let deciding = ctx.clone();
+    let asked = ctx.clone().with_http(Fake::handing(move |request| {
+        let (inner, ctx) = (Arc::clone(&inner), deciding.clone());
+        Box::pin(async move {
+            if request.url.ends_with(media::serve("played")) {
+                let mut gone = kept(&ctx);
+                gone.unheard.clear();
+                assert!(record::keep_recorder(&ctx, &gone).is_ok());
+            }
+            crate::ports::Http::send(inner.as_ref(), &request).await
+        })
+    }));
+    let server = served(&asked).await;
+
+    assert_eq!(paged(&asked, server.as_ref()).await.ok(), Some(true));
+
+    let days = record::days(&ctx).unwrap_or_default();
+    assert!(days.is_empty(), "{days:?}");
+}

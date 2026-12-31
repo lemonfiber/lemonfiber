@@ -63,7 +63,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use lemonfiber_core::app::{dispatch, history_deletions, Automating, Command, Ctx};
+use lemonfiber_core::app::{dispatch, Automating, Command, Ctx};
 use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_error::Problem;
@@ -305,7 +305,7 @@ impl Jobs {
         let lease = leased(&command);
         let audience = Audience::of(by);
         let names_played = matches!(command, Command::Automations(Automating::Cleanup(_)))
-            .then(|| history_deletions(&ctx));
+            .then(|| ctx.history_deletions());
         let ctx = Arc::new(Ctx::clone(&ctx).as_job(job.as_str()));
         self.begin(job, action, lease, by, async move {
             // Nothing is invented for a payload that could not be rendered: an

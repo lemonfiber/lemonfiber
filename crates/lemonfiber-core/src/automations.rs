@@ -38,7 +38,7 @@ pub use metrics::querying as metrics_query;
 pub(crate) use metrics::rendering_seeded;
 pub use metrics::MetricsAction;
 pub(crate) use playback::taken_out;
-pub use playback::{history_deletions, PlaybackStatsAction};
+pub use playback::PlaybackStatsAction;
 
 /// Every refusal an automation's request can be answered with.
 pub const REFUSALS: [Code; 12] = [

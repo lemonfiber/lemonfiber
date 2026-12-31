@@ -185,10 +185,11 @@ pub(super) fn reported(
 /// be read is left as it is.
 fn unmarked(ctx: &Ctx) -> Result<(), Box<Problem>> {
     for on in record::days(ctx)? {
-        let Ok(mut day) = record::day(ctx, on) else {
-            continue;
-        };
-        if day.reported.take().is_some() {
+        let marked = record::day(ctx, on)
+            .ok()
+            .filter(|day| day.reported.is_some());
+        if let Some(mut day) = marked {
+            day.reported = None;
             record::keep_day(ctx, on, &day)?;
         }
     }
