@@ -65,6 +65,17 @@ pub(crate) struct Asked {
     pub(crate) with_code: bool,
 }
 
+/// Nothing where the account `already` there administers the media server, a rehearsal included:
+/// the program signs in as one, and an offer would write a household member's limits on it.
+fn refused_where_it_administers(
+    already: Option<&Member>,
+) -> Result<(), Box<crate::error::Problem>> {
+    match already.filter(|member| member.access.administrator) {
+        Some(member) => Err(Box::new(runs_the_server(&member.name))),
+        None => Ok(()),
+    }
+}
+
 /// Offer somebody an account, and withdraw any nobody claimed in time.
 ///
 /// What they may watch is chosen here rather than left for somebody to go and set in
@@ -102,14 +113,7 @@ pub(crate) async fn offer(
 
     let held = held(ctx, server).await?;
     let already = already_here(&held, &name).cloned();
-    // Refused before anything else, a rehearsal included. This is the account the program
-    // signs in as, and an offer would write a household member's limits on it.
-    if let Some(member) = already
-        .as_ref()
-        .filter(|member| member.access.administrator)
-    {
-        return Err(Box::new(runs_the_server(&member.name)));
-    }
+    refused_where_it_administers(already.as_ref())?;
     let going = going(ctx, &manifest, &held, already, asked.with_code).await?;
     // The one being offered again is not among the ones taken back. This is the account
     // the offer is *for* — so the sweep goes around it, and everybody else's expired

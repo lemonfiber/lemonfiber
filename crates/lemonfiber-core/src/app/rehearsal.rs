@@ -143,6 +143,14 @@ const CREDENTIALS: &[Kind] = &[kind::CREDENTIALS];
 /// What changing what the household may ask for, or deciding what it asked, reports under.
 const HOUSEHOLD: &[Kind] = &[kind::HOUSEHOLD];
 
+/// What a reset answers with: a new way in, a password for the administrator, or a lost device
+/// shut out where nothing could be reset.
+const RESETTING: &[Kind] = &[
+    kind::INVITATION,
+    kind::ADMINISTRATOR_RESET,
+    kind::DEVICE_SHUT_OUT,
+];
+
 /// What each way of moving in beside a setup already here reports under.
 const MOVING_IN: &[Kind] = &[
     kind::ADOPTION,
@@ -376,14 +384,7 @@ const fn described(command: &Command) -> Asked {
         Command::Expiring(_) => reports("expiring", HOUSEHOLD),
         Command::Hosting(_) => reports("hosting", &[kind::HOSTING]),
         Command::Invite(_) => reports("invite", &[kind::INVITATION]),
-        Command::Reissue(_) => reports(
-            "reissue",
-            &[
-                kind::INVITATION,
-                kind::ADMINISTRATOR_RESET,
-                kind::DEVICE_SHUT_OUT,
-            ],
-        ),
+        Command::Reissue(_) => reports("reissue", RESETTING),
         Command::Handoff { .. } => reports("household handoff", &[kind::HANDOFF]),
         Command::Forget { .. } => reports("forget", &[kind::STORED]),
         Command::Space(_) => reports("space", &[kind::SPACE]),

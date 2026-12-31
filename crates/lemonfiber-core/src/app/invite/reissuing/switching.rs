@@ -379,15 +379,13 @@ fn would(name: &str, why: Problem) -> Problem {
 /// What of `name`'s, whose account `whose` tells, is ended at lemonfiber alone, as a reading says
 /// it.
 fn ends_here(ctx: &Ctx, name: &str, whose: &Whose<'_>) -> String {
-    match whose {
-        Whose::Theirs { .. } => {
-            format!("{name} is signed out of lemonfiber, and every key made for them is revoked.")
-        }
-        _ => {
-            let (here, watching) = held_here(ctx, whose);
-            format!("The media server does not say who is in the household, so {here}{watching}.")
-        }
+    if let Whose::Theirs { .. } = whose {
+        return format!(
+            "{name} is signed out of lemonfiber, and every key made for them is revoked."
+        );
     }
+    let (here, watching) = held_here(ctx, whose);
+    format!("The media server does not say who is in the household, so {here}{watching}.")
 }
 
 /// What agreeing ends at lemonfiber where the media server does not say who is in the household,

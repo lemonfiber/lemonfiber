@@ -746,6 +746,7 @@ fn a_reset_carries_each_word_it_was_given() {
                 lost,
                 confirm,
                 asked: AskedWhere::Terminal,
+                agreement: None,
             })
         );
     }
