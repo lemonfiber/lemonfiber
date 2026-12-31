@@ -420,7 +420,8 @@ impl super::VpnCheck {
                  putting it back",
             );
         }
-        if !self.set_link(gateway, &carrying.device, false).await {
+        let until = Instant::now() + PROBE_BUDGET;
+        if self.stays_up(gateway, &carrying.device, until).await {
             return not_attempted(true, "the tunnel device could not be taken down");
         }
 
@@ -433,7 +434,6 @@ impl super::VpnCheck {
         // with the tunnel gone is the entire test. A client cut off with the tunnel
         // is also the likeliest thing in this check to stop answering altogether,
         // which is why the asking is bounded, and a bound reached proves nothing.
-        let until = Instant::now() + PROBE_BUDGET;
         let left = timeout_at(until, self.left(client, &aims))
             .await
             .unwrap_or(Left::Unasked);
@@ -464,7 +464,8 @@ impl super::VpnCheck {
     /// which reaches the operator; waiting on it does not.
     async fn restored(&self, gateway: &Container, carrying: &Carrying) -> bool {
         timeout(RESTORE_BUDGET, async {
-            let mut back = self.set_link(gateway, &carrying.device, true).await;
+            let up = set_link(&carrying.device, true);
+            let mut back = self.carried_out(gateway, &up).await;
             for command in &carrying.back {
                 back &= self.carried_out(gateway, command).await;
             }
@@ -507,10 +508,12 @@ impl super::VpnCheck {
         Some(output.stdout)
     }
 
-    /// Take the gateway's tunnel device down, or put it back. Whether the engine
-    /// carried the command out at all.
-    async fn set_link(&self, gateway: &Container, device: &str, up: bool) -> bool {
-        self.carried_out(gateway, &set_link(device, up)).await
+    /// Take the gateway's tunnel `device` down, and say whether the gateway refused. An engine
+    /// that gives no answer before `until` may have taken it down, so that is no refusal.
+    async fn stays_up(&self, gateway: &Container, device: &str, until: Instant) -> bool {
+        let down = set_link(device, false);
+        let asked = timeout_at(until, self.engine.exec(&gateway.id, &down)).await;
+        matches!(asked, Ok(Ok(output)) if output.status.is_some_and(|status| status != 0))
     }
 
     /// Whether the engine ran `command` in the gateway and it succeeded.

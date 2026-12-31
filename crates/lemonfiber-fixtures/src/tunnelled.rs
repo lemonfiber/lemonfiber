@@ -65,6 +65,17 @@ pub enum Probe {
     Refuses,
 }
 
+/// How the tunnel container answers being asked to take the device down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Moving {
+    /// The device goes down.
+    Works,
+    /// The command is refused.
+    Refused,
+    /// The device goes down, and the command never answers.
+    Silent,
+}
+
 /// How the tunnel container answers being asked to put the device back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Restore {
@@ -82,8 +93,8 @@ pub enum Restore {
 pub struct Link {
     /// The device traffic to the internet leaves by, or nothing where there is no route.
     pub device: Option<&'static str>,
-    /// Whether `ip link set` succeeds.
-    pub movable: bool,
+    /// How taking the device down is answered.
+    pub moving: Moving,
     /// How putting the device back up is answered.
     pub restore: Restore,
     /// What the device is like once it was taken down.
@@ -108,7 +119,7 @@ impl Link {
     pub const fn holding() -> Self {
         Self {
             device: Some("tun0"),
-            movable: true,
+            moving: Moving::Works,
             restore: Restore::Works,
             returning: Returning::Whole,
             leaks_as: None,
@@ -210,7 +221,7 @@ impl Fake {
             std::sync::atomic::Ordering::Relaxed,
         );
         let up = argv.last().is_some_and(|arg| arg == "up");
-        if !link.movable || (up && link.restore != Restore::Works) {
+        if link.moving == Moving::Refused || (up && link.restore != Restore::Works) {
             return ExecOutput {
                 status: Some(2),
                 stdout: String::new(),
@@ -375,7 +386,12 @@ async fn exec(fake: &Fake, container: &str, argv: &[String]) -> Result<ExecOutpu
         })?;
     if argv.first().is_some_and(|arg| arg == "ip") {
         fake.dawdle(argv).await;
-        return Ok(fake.answer_ip(argv));
+        let answered = fake.answer_ip(argv);
+        let silent = fake.link.is_some_and(|link| link.moving == Moving::Silent);
+        if silent && argv.last().is_some_and(|arg| arg == "down") {
+            std::future::pending::<()>().await;
+        }
+        return Ok(answered);
     }
     if argv.first().is_some_and(|arg| arg == "getent") {
         return Ok(looked_up(argv));

@@ -189,7 +189,7 @@ async fn a_tunnel_that_cannot_be_dropped_disturbs_nothing_and_proves_nothing() {
             ..Link::holding()
         },
         Link {
-            movable: false,
+            moving: Moving::Refused,
             ..Link::holding()
         },
     ];
@@ -316,6 +316,29 @@ async fn a_probe_that_outlasts_the_budget_leaves_the_tunnel_up_all_the_same() {
         unverified_reason(&report.findings, "vpn.killswitch")
             .is_some_and(|reason| reason.contains("could not be asked")),
         "a client that never answered proves nothing: {report:?}"
+    );
+}
+
+/// An engine that took the tunnel away and never said so leaves it up all the same.
+#[tokio::test(start_paused = true)]
+async fn a_tunnel_taken_away_without_an_answer_is_put_back() {
+    let engine = Arc::new(Fake::linked(
+        contained(),
+        Link {
+            moving: Moving::Silent,
+            ..Link::holding()
+        },
+    ));
+
+    let report = suite_over(&engine).await;
+
+    assert!(
+        engine.was_dropped() && !engine.is_dropped(),
+        "the tunnel was taken away and never put back: {report:?}"
+    );
+    assert!(
+        finding(&report.findings, "vpn.tunnel-restored").is_none(),
+        "{report:?}"
     );
 }
 

@@ -11,7 +11,7 @@ use lemonfiber_core::doctor::vpn::VpnCheck;
 use lemonfiber_core::doctor::vpn::{Asked, Grant, Pair, Up};
 use lemonfiber_core::doctor::{Finding, Verdict};
 use lemonfiber_core::error::Problem;
-pub use lemonfiber_fixtures::tunnelled::{Behavior, Fake, Link, Probe, Restore, Returning};
+pub use lemonfiber_fixtures::tunnelled::{Behavior, Fake, Link, Moving, Probe, Restore, Returning};
 use lemonfiber_manifest::Manifest;
 
 /// The stack this repository carries, whose torrent pair the check resolves.

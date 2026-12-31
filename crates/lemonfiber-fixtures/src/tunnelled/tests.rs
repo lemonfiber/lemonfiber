@@ -105,7 +105,7 @@ fn a_missing_ip_a_fixed_device_and_a_failing_restore_each_refuse() {
     let fixed = Fake::linked(
         vpn(),
         Link {
-            movable: false,
+            moving: Moving::Refused,
             ..Link::holding()
         },
     );
