@@ -1,7 +1,11 @@
+use std::time::Duration;
+
 use super::{describe, form_encoded, Endpoint};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::{Method, Request, Response};
 use lemonfiber_ports::service::Failure;
+
+use crate::signing::Held;
 
 fn answered(status: u16, body: impl Into<String>) -> Response {
     Response {
@@ -23,6 +27,44 @@ fn asking(url: String) -> Request {
         body: None,
         pinned: None,
         deadline: None,
+    }
+}
+
+/// A credential refused earlier is a refused one, and an upstream left alone for now is not
+/// answering.
+#[test]
+fn a_sign_in_held_back_is_told_as_what_held_it() {
+    let refused = unanswered().held(Held::Refused);
+    assert!(
+        matches!(&refused, Failure::Remembered { service } if service == "upstream"),
+        "{refused:?}"
+    );
+    for held in [Held::Shut, Held::TooOften] {
+        let failure = unanswered().held(held);
+        assert!(
+            matches!(failure, Failure::Unavailable { .. }),
+            "{failure:?}"
+        );
+    }
+}
+
+/// An account that waits for room was judged by nobody: it is told as not asked about, with what
+/// makes room.
+#[test]
+fn an_account_that_waits_for_room_is_not_told_as_refused_and_says_until_when() {
+    let hour = Duration::from_secs(60 * 60);
+    for (clears_in, until) in [
+        (Some(hour / 4), "in 15 minutes"),
+        (Some(hour * 24), "in 24 hours"),
+        (None, "Start upstream again with its adapter"),
+    ] {
+        let failure = unanswered().held(Held::Full { clears_in });
+        assert!(!failure.is_unauthorised(), "{failure:?}");
+        assert!(
+            matches!(&failure, Failure::Refused { detail, .. }
+                if detail.contains("was not asked about this account") && detail.contains(until)),
+            "{failure:?}"
+        );
     }
 }
 

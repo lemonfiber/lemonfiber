@@ -31,6 +31,27 @@ fn a_rejected_credential_is_answered_by_the_check_that_names_it_and_what_gives_o
 }
 
 #[test]
+fn a_credential_that_was_not_asked_about_again_says_so() {
+    let remembered = Failure::Remembered {
+        service: "sonarr".to_owned(),
+    };
+    let problem = remembered.problem();
+
+    assert!(remembered.is_unauthorised());
+    assert_eq!(problem.code.as_str(), "SEED-2");
+    assert!(
+        problem.summary.contains("earlier") && problem.summary.contains("not asked again"),
+        "{}",
+        problem.summary
+    );
+    let remedy = problem.remedies.first();
+    assert_eq!(
+        remedy.and_then(|remedy| remedy.detail.as_deref()),
+        Some("lemonfiber doctor")
+    );
+}
+
+#[test]
 fn an_unrecognised_answer_admits_ignorance_rather_than_guessing() {
     let problem = Failure::Refused {
         service: "sonarr".to_owned(),
@@ -108,6 +129,9 @@ fn every_failure_names_the_service_it_is_about() {
             service: "sonarr".to_owned(),
         },
         Failure::Unauthorised {
+            service: "sonarr".to_owned(),
+        },
+        Failure::Remembered {
             service: "sonarr".to_owned(),
         },
         Failure::Refused {

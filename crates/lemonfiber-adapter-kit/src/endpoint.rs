@@ -4,9 +4,12 @@
 //! shortened.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::Failure;
+
+use crate::signing::Held;
 
 /// The most of an upstream's own words a refusal carries.
 const DETAIL_LIMIT: usize = 200;
@@ -85,6 +88,19 @@ impl Endpoint {
     pub fn unauthorised(&self) -> Failure {
         Failure::Unauthorised {
             service: self.service.clone(),
+        }
+    }
+
+    /// Why the upstream was not signed in to: a credential it refused earlier, that it is not
+    /// answering this caller for now, or that it was not shown one, which is no refusal of it.
+    #[must_use]
+    pub fn held(&self, held: Held) -> Failure {
+        match held {
+            Held::Refused => Failure::Remembered {
+                service: self.service.clone(),
+            },
+            Held::Shut | Held::TooOften => self.unavailable(),
+            Held::Full { clears_in } => self.refused(&full(&self.service, clears_in)),
         }
     }
 
@@ -169,6 +185,24 @@ fn fitted(text: &str, width: usize) -> String {
     let back: String = text.chars().skip(counted - tail).collect();
     format!("{front}{MARKER}{back}")
 }
+
+/// What is said of an account `service` was not shown, since one more it refuses could shut
+/// lemonfiber out, there being room for it in `clears_in`.
+fn full(service: &str, clears_in: Option<Duration>) -> String {
+    let until = match clears_in {
+        Some(wait) if wait <= A_FEW_HOURS => {
+            format!("Try again in {} minutes", wait.as_secs().div_ceil(60))
+        }
+        Some(wait) => format!("Try again in {} hours", wait.as_secs().div_ceil(60 * 60)),
+        None => format!("Start {service} again with its adapter, then try again"),
+    };
+    format!(
+        "{service} was not asked about this account, so whether it takes it is not known: it \
+         refused others, and shuts lemonfiber out once it refuses one more. {until}"
+    )
+}
+
+const A_FEW_HOURS: Duration = Duration::from_secs(2 * 60 * 60);
 
 #[cfg(test)]
 mod tests;

@@ -111,7 +111,7 @@ pub use declining::{
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
-pub use failure::{not_yet, updating, Failure, ASK_FOR_REPAIRS};
+pub use failure::{not_yet, updating, Failure, ASK_FOR_REPAIRS, NOT_ASKED_AGAIN};
 pub use fetching::{Fetching, Pulling};
 pub use filing::{Filed, Filing};
 pub use fronting::{Allowing, AppKeys, Astray, Dated, Fronted, OutsideAccount, OutsideServer};

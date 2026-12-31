@@ -380,7 +380,7 @@ impl Contracted {
                 service: self.service.clone(),
             }),
             status if is_problem(fetched) => match serde_json::from_str::<Refusal>(body) {
-                Ok(refusal) if refusal.kind.status() == status => {
+                Ok(refusal) if refusal.kind.status() == status && refusal.is_declared() => {
                     if refusal.kind == wire::Kind::Unauthorised {
                         self.witness.credential_refused(operation);
                     }

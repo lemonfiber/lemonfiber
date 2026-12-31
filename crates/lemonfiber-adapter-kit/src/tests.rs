@@ -12,6 +12,8 @@ use tower::ServiceExt as _;
 
 use super::{key_in, same_secret, serve, serving, upstream_in, Kit, UPSTREAM_MOST};
 
+mod signing_in;
+
 pub(crate) const KEY: &str = "the-plugins-key";
 
 /// What the adapter of these tests speaks.

@@ -33,6 +33,14 @@ pub enum Failure {
         /// The service that refused.
         service: String,
     },
+    /// The service refused the credential earlier and was not asked again: the adapter in front
+    /// of it answered from memory, since a service shuts out whoever presents a wrong one too
+    /// often. It is a refused credential as [`Self::Unauthorised`] is, and never no answer.
+    #[error("{service} refused the credential earlier and was not asked again")]
+    Remembered {
+        /// The service that refused it.
+        service: String,
+    },
     /// The service answered with something unexpected.
     #[error("{service} answered unexpectedly: {detail}")]
     Refused {
@@ -71,7 +79,19 @@ pub enum Failure {
 /// adapter kit answers such an operation itself, with why, and never asks for this.
 const WITHHELD: &str = "the adapter states that it does not offer this";
 
+/// What is said where a credential refused earlier was not presented again, after the
+/// service's name.
+pub const NOT_ASKED_AGAIN: &str =
+    "refused the credential earlier and was not asked again, since a service shuts out whoever \
+     presents a wrong one too often. Enter the one it takes";
+
 impl Failure {
+    /// Whether the service refused the credential, just now or earlier.
+    #[must_use]
+    pub const fn is_unauthorised(&self) -> bool {
+        matches!(self, Self::Unauthorised { .. } | Self::Remembered { .. })
+    }
+
     /// The body of an operation an adapter states it refuses whatever is asked.
     #[must_use]
     pub fn withheld() -> Self {
@@ -110,6 +130,13 @@ impl Diagnose for Failure {
                 SERVICE_UNAUTHORISED,
                 format!("{service} rejected the credential"),
                 "The credential lemonfiber holds no longer matches the one the service expects, usually because it was changed in the service's own interface.",
+                Remedy::new("Have lemonfiber check the credentials it holds: it names the one that is refused, and what gives one that works")
+                    .with_detail("lemonfiber doctor"),
+            ),
+            Self::Remembered { service } => Problem::new(
+                SERVICE_UNAUTHORISED,
+                format!("{service} refused the credential earlier and was not asked again"),
+                "A service shuts out whoever presents a wrong credential too often, so one it refused is not presented to it again by itself. Whether it would take it now is not known.",
                 Remedy::new("Have lemonfiber check the credentials it holds: it names the one that is refused, and what gives one that works")
                     .with_detail("lemonfiber doctor"),
             ),

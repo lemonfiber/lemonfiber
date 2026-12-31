@@ -26,7 +26,7 @@ use crate::app::targets::{last_refused, recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
 use crate::error::{Problem, Remedy, State};
-use crate::ports::service::Failure;
+use crate::ports::service::{Failure, NOT_ASKED_AGAIN};
 use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
 
 /// The media server's administrator, as lemonfiber holds the password of it.
@@ -184,6 +184,9 @@ async fn verdict(administrator: &Administrator) -> Verdict {
         match held_is_taken(administrator, asked.as_ref()).await {
             Ok(true) => {}
             Ok(false) => return Verdict::Fail(refused(administrator)),
+            Err(failure) if failure.is_unauthorised() => {
+                return Verdict::Fail(refused(administrator))
+            }
             Err(_) => return unproven(administrator),
         }
     }
@@ -193,6 +196,9 @@ async fn verdict(administrator: &Administrator) -> Verdict {
             Verdict::Pass { note: None }
         }
         Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
+        Err(Failure::Remembered { .. }) => Verdict::Fail(
+            refused(administrator).with_detail(format!("{} {NOT_ASKED_AGAIN}", administrator.name)),
+        ),
         Err(_) => unproven(administrator),
     }
 }

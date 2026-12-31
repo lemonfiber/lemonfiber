@@ -22,8 +22,10 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
+mod acting;
 mod session;
 
+pub(crate) use acting::for_the_operator;
 pub use session::Session;
 
 /// How many sign-ins an upstream lets through within a time, good ones counted too.
@@ -350,6 +352,9 @@ impl Signing {
     fn begun(&self, mark: Mark) -> Result<(), Held> {
         let now = Instant::now();
         let mut known = self.known();
+        if let Some(past) = known.past.get_mut(&mark.account) {
+            past.is_asked_for |= acting::taken_up();
+        }
         if let Some(held) = known.holds(mark, self.limits, now) {
             return Err(held);
         }

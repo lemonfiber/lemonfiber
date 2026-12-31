@@ -45,6 +45,7 @@ fn a_client_that_refused_is_not_one_that_did_not_answer() {
             Failure::Unauthorised { service: service() },
             Because::Refused,
         ),
+        (Failure::Remembered { service: service() }, Because::Refused),
         (
             Failure::Refused {
                 service: service(),

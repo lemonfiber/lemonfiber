@@ -5,6 +5,7 @@
 //! than one per operation.
 
 use super::{client_field, Baselines, DownloadClient, Failure};
+use crate::ports::service::NOT_ASKED_AGAIN;
 use serde::Serialize;
 
 use crate::instant::Instant;
@@ -371,6 +372,9 @@ pub(super) fn unreached(failure: &Failure) -> State {
         Failure::Unauthorised { service } => State::Failed {
             detail: format!("{service} refused the credential"),
         },
+        Failure::Remembered { service } => State::Failed {
+            detail: format!("{service} {NOT_ASKED_AGAIN}"),
+        },
         Failure::Refused { detail, .. } | Failure::Disallowed { detail, .. } => State::Failed {
             detail: detail.clone(),
         },
@@ -395,7 +399,7 @@ pub(super) fn unreached(failure: &Failure) -> State {
 /// have shown, and a rehearsal that guesses at the half it could not see has done its
 /// one job wrong. Every other failure is the failure it is, in both tenses.
 pub(super) fn unread(failure: &Failure, rehearsing: bool) -> State {
-    if rehearsing && matches!(failure, Failure::Unauthorised { .. }) {
+    if rehearsing && failure.is_unauthorised() {
         return State::Skipped {
             reason: NOT_SET_UP.to_owned(),
         };

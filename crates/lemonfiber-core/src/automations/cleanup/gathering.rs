@@ -15,6 +15,7 @@ use crate::app::Ctx;
 use crate::ports::media::Kind;
 use crate::ports::service::{
     CuratorId, EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,
+    NOT_ASKED_AGAIN,
 };
 use crate::wiring::Fillers;
 
@@ -312,6 +313,7 @@ fn curator_gap(name: &str, failure: &Failure) -> Gap {
         Failure::Unauthorised { .. } => {
             Gap::short(format!("{name} refused the key lemonfiber holds for it"))
         }
+        Failure::Remembered { .. } => Gap::short(format!("{name} {NOT_ASKED_AGAIN}")),
         _ => Gap::unasked(format!("{name} did not answer: {failure}")),
     }
 }

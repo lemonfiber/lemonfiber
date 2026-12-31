@@ -443,3 +443,25 @@ async fn a_password_changed_after_others_were_refused_does_not_reach_the_number_
     let refused = upstream.sent() - 1;
     assert!(refused < FIVE_FOR_WHOEVER_ASKS.shuts_out_at, "{refused}");
 }
+
+/// An act of the operator's presents one refused account once more, and nothing outside it does.
+#[tokio::test(start_paused = true)]
+async fn what_answers_an_act_of_the_operators_presents_a_refused_account_once_more() {
+    let upstream = Upstream::shutting(FIVE_A_DAY);
+    let word = a_password();
+    let _ = upstream.asked(&word, Judged::Refused).await;
+
+    let both = super::for_the_operator(async {
+        let first = upstream.asked(&word, Judged::Refused).await;
+        (first, upstream.asked(&word, Judged::Refused).await)
+    })
+    .await;
+    let after = upstream.asked(&word, Judged::Refused).await;
+
+    assert_eq!(both, (Ok(Judged::Refused), Err(Held::Refused)));
+    assert_eq!(after, Err(Held::Refused));
+    for _ in 0..20 {
+        let _ = super::for_the_operator(upstream.asked(&word, Judged::Refused)).await;
+    }
+    assert_eq!(upstream.sent(), FIVE_A_DAY.at_most());
+}

@@ -41,7 +41,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
 use lemonfiber_contract::adapter::{about_path, ready_path, Statement, KEY_FILE, UPSTREAM_FILE};
-use lemonfiber_contract::wire::{Answer, JSON, PROBLEM};
+use lemonfiber_contract::wire::{Answer, ACT, JSON, OPERATORS, PROBLEM};
 use lemonfiber_contract::{Refusal, Served};
 use tokio::net::TcpListener;
 
@@ -265,7 +265,8 @@ async fn operation(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    match gate::caller(&kit, &headers) {
+    let caller = gate::caller(&kit, &headers);
+    match caller {
         gate::Caller::Core => {}
         gate::Caller::Gate if gate::admits(&capability, &major, &operation) => {}
         gate::Caller::Gate => return refused(&gate::disallowed(&operation)),
@@ -284,11 +285,24 @@ async fn operation(
     {
         return refused(&withheld);
     }
-    match served.dispatch(&operation, body.to_vec()).await {
+    let answering = served.dispatch(&operation, body.to_vec());
+    let answer = if caller == gate::Caller::Core && carries_an_act(&headers) {
+        signing::for_the_operator(answering).await
+    } else {
+        answering.await
+    };
+    match answer {
         Ok(Answer::Json(answer)) => answered(StatusCode::OK, Some(JSON), answer),
         Ok(Answer::Reset) => answered(StatusCode::RESET_CONTENT, None, Vec::new()),
         Err(refusal) => refused(&refusal),
     }
+}
+
+/// Whether `headers` say that the request is for an act of the operator's.
+fn carries_an_act(headers: &HeaderMap) -> bool {
+    headers
+        .get(ACT)
+        .is_some_and(|value| value.as_bytes() == OPERATORS.as_bytes())
 }
 
 /// The key a request carries as its bearer, or nothing.

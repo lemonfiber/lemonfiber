@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::library::curate;
-use lemonfiber_contract::wire::Kind;
+use lemonfiber_contract::wire::{Kind, PROBLEM};
 use lemonfiber_core::doctor::credentials::{CredentialsCheck, Target};
 use lemonfiber_core::doctor::{Category, Check, Verdict};
 use lemonfiber_core::error::codes::cred::CREDENTIAL_REJECTED;
@@ -82,6 +82,28 @@ async fn a_service_that_refuses_its_key_is_a_failure() {
             && problem.severity == Severity::Error
             && !problem.remedies.is_empty()),
         "a rejected key must fail, as an error carrying a remedy"
+    );
+}
+
+/// A key the service refused earlier is a refused key, said with that it was not asked again.
+#[tokio::test]
+async fn a_key_refused_earlier_and_not_asked_about_again_is_a_failure_that_says_so() {
+    let refusal = r#"{"type":"unauthorised","detail":"x","remembered":true}"#;
+    let answer = Answer::served(Kind::Unauthorised.status(), PROBLEM, refusal);
+
+    let verdict = only(television(answer).0).await;
+
+    let Verdict::Fail(problem) = verdict else {
+        unreachable!("a refused key fails: {verdict:?}");
+    };
+    assert_eq!(problem.code, CREDENTIAL_REJECTED);
+    assert!(
+        problem
+            .detail
+            .as_ref()
+            .is_some_and(|said| said.contains("not asked again")),
+        "{:?}",
+        problem.detail
     );
 }
 

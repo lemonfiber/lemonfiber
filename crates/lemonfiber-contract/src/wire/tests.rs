@@ -12,6 +12,9 @@ fn a_failure_crosses_and_is_read_back_as_itself() {
         Failure::Unauthorised {
             service: "upstream".to_owned(),
         },
+        Failure::Remembered {
+            service: "upstream".to_owned(),
+        },
         Failure::Refused {
             service: "upstream".to_owned(),
             detail: "odd".to_owned(),
@@ -33,6 +36,32 @@ fn a_failure_crosses_and_is_read_back_as_itself() {
             std::mem::discriminant(&failure)
         );
     }
+}
+
+/// A refusal from memory says so beside `unauthorised`, one the upstream gave just now leaves it
+/// out, and one of another type that says it is none the contract declares.
+#[test]
+fn a_refusal_from_memory_crosses_as_unauthorised_and_says_it_is_one() {
+    let service = "upstream".to_owned();
+    let remembered = Refusal::from(&Failure::Remembered {
+        service: service.clone(),
+    });
+    let just_now = Refusal::from(&Failure::Unauthorised { service });
+    assert_eq!(
+        serde_json::to_string(&remembered).unwrap_or_default(),
+        r#"{"type":"unauthorised","detail":"upstream refused the credential earlier and was not asked again","remembered":true}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&just_now).unwrap_or_default(),
+        r#"{"type":"unauthorised","detail":"upstream rejected the credential"}"#
+    );
+
+    let read = |written: &str| serde_json::from_str::<Refusal>(written).ok();
+    let without = read(r#"{"type":"unauthorised","detail":"x"}"#);
+    assert!(without
+        .is_some_and(|refusal| matches!(refusal.failure("adapter"), Failure::Unauthorised { .. })));
+    let astray = read(r#"{"type":"refused","detail":"x","remembered":true}"#);
+    assert_eq!(astray.map(|refusal| refusal.is_declared()), Some(false));
 }
 
 /// A call nobody declared and a body that does not read are refused, and read as refused.
