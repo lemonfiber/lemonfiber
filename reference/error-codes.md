@@ -390,6 +390,8 @@ that it is a fault of the stack.
 | `LOCKOUT-3` | `STAYS_CLOSED` | warning | 1 | 500 | 0.20.0 | Raised where an account stays closed because what closed it could not be told. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LOCKOUT-4` | `GUESSED_AT` | warning | 1 | 500 | 0.20.0 | Raised where one account was locked three times or more within a day. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LOCKOUT-5` | `UNLOOKED` | warning | 1 | 500 | 0.20.0 | Raised where the stack cannot tell which accounts the media server locked. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LOCKOUT-6` | `NEVER_LOCKED` | warning | 1 | 500 | 0.20.0 | Raised where the media server never locks an account, however often its password is guessed at. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LOCKOUT-7` | `LOCKS_NOBODY` | warning | 1 | 500 | 0.20.0 | Raised where this version of the media server locks no account, whatever it is told. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 
