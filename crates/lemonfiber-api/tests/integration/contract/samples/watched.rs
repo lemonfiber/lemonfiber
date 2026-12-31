@@ -629,6 +629,7 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
         destinations: vec![AnnounceDestination {
             name: "qbittorrent".to_owned(),
             credential: CredentialTaken::Accepted,
+            left: false,
         }],
         unread: Vec::new(),
         reloaded: Some(Reloaded::Loaded { filters: 1 }),

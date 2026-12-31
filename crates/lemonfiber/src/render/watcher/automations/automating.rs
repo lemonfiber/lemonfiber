@@ -133,7 +133,13 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
         ));
     }
     for destination in &report.destinations {
-        if let CredentialTaken::Refused { why } = &destination.credential {
+        if destination.left {
+            lines.put(format!(
+                "lemonfiber delivers to {} no more and left it there, as somebody may have made it \
+                 by hand: remove it in {} if nobody uses it",
+                destination.name, report.watcher
+            ));
+        } else if let CredentialTaken::Refused { why } = &destination.credential {
             lines.put(format!(
                 "{} refuses its credential: {why}",
                 destination.name

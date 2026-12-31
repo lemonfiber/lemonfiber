@@ -403,6 +403,7 @@ async fn a_proved_watcher_reads_its_channels_its_destinations_and_its_caps() {
         credential: CredentialTaken::Refused {
             why: "401".to_owned(),
         },
+        left: false,
     }];
     let working = ProofState::Working;
     let up = AnnounceChannelState::Connected;
@@ -429,6 +430,11 @@ async fn a_proved_watcher_reads_its_channels_its_destinations_and_its_caps() {
     assert_eq!(
         state(&ctx, working, &[channel(up, None)], &[], &refusing),
         AnnounceState::Degraded
+    );
+    let left = refusing.map(|one| AnnounceDestination { left: true, ..one });
+    assert_eq!(
+        state(&ctx, working, &[channel(up, None)], &[], &left),
+        AnnounceState::Ready
     );
     assert_eq!(
         state(&ctx, working, &[channel(up, None)], &[filter(true)], &[]),
@@ -617,6 +623,24 @@ async fn every_way_the_proof_falls_short_is_kept_with_why() {
         let why = report.proof.why.unwrap_or_default();
         assert!(why.contains(said), "case {n}: {why}");
     }
+}
+
+/// A destination lemonfiber let go of and left in the watcher is delivered to no more, so
+/// whether it takes its credential proves nothing.
+#[tokio::test]
+async fn a_destination_left_in_the_watcher_does_not_stand_in_the_way_of_the_proof() {
+    let left = json!([{
+        "name": "qbittorrent", "credential": { "state": "refused", "why": "401" }, "left": true
+    }]);
+    let project = Scratch::new("announce-proof-left");
+    let ctx = machine(&project, watcher_but(DESTINATIONS, answered(&left)));
+
+    let report = asked(&ctx, AnnounceAction::Prove)
+        .await
+        .unwrap_or_else(|code| unreachable!("refused with {code}"));
+
+    assert_eq!(report.proof.state, ProofState::Working);
+    assert_eq!(report.destinations.len(), 1);
 }
 
 #[tokio::test]

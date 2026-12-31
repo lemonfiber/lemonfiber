@@ -62,8 +62,8 @@ async fn proved(watcher: &announce::Adapter) -> Came {
         Err(failure) => return unknown(failure),
     };
     if let Some((name, why)) = destinations.iter().find_map(|one| match &one.credential {
-        CredentialTaken::Refused { why } => Some((&one.name, why)),
-        CredentialTaken::Accepted => None,
+        CredentialTaken::Refused { why } if !one.left => Some((&one.name, why)),
+        CredentialTaken::Refused { .. } | CredentialTaken::Accepted => None,
     }) {
         return Came::Unproven {
             why: format!("the destination {name} refuses its credential: {why}"),

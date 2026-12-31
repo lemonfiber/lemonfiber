@@ -169,6 +169,10 @@ pub struct AnnounceDestination {
     pub name: String,
     /// Whether its credential is taken.
     pub credential: CredentialTaken,
+    /// Whether lemonfiber delivers to it no more and left it there, as it took it over from
+    /// somebody who may have made it by hand.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub left: bool,
 }
 
 /// An announce line to decide.

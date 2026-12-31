@@ -379,7 +379,7 @@ fn state(
     } else if channels.iter().any(|channel| !connected(&channel))
         || destinations
             .iter()
-            .any(|one| matches!(one.credential, CredentialTaken::Refused { .. }))
+            .any(|one| !one.left && matches!(one.credential, CredentialTaken::Refused { .. }))
     {
         AnnounceState::Degraded
     } else if filters.iter().any(|one| one.filter.capped) {

@@ -241,10 +241,17 @@ fn a_watcher_says_each_channel_filter_hold_and_refused_destination() {
             AnnounceDestination {
                 name: "qbittorrent".to_owned(),
                 credential: refused("401"),
+                left: false,
+            },
+            AnnounceDestination {
+                name: "transmission".to_owned(),
+                credential: refused("403"),
+                left: true,
             },
             AnnounceDestination {
                 name: "sabnzbd".to_owned(),
                 credential: CredentialTaken::Accepted,
+                left: false,
             },
         ],
         reloaded: Some(Reloaded::Loaded { filters: 2 }),
@@ -270,11 +277,14 @@ fn a_watcher_says_each_channel_filter_hold_and_refused_destination() {
         "Held for films: Sintel, its filter holds at its cap",
         "Held for films: Tears, qbittorrent did not answer: refused",
         "qbittorrent refuses its credential: 401",
+        "lemonfiber delivers to transmission no more and left it there",
+        "remove it in autobrr if nobody uses it",
         "3 lines left unparsed.",
     ] {
         assert!(said.contains(expected), "{expected} in {said}");
     }
     assert!(!said.contains("sabnzbd refuses"), "{said}");
+    assert!(!said.contains("transmission refuses"), "{said}");
 }
 
 #[test]
