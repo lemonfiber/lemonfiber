@@ -1,8 +1,7 @@
 //! When a value an install recipe asks for is asked: before the stack is held, and only for an
 //! act nothing else refuses.
 
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{spoke, Recording};
 
@@ -12,58 +11,16 @@ use crate::app::engine::{claimed, released, LOCKFILE};
 use crate::app::plugins::Consent;
 use crate::app::Ctx;
 use crate::error::codes::plugin::PLUGIN_OFFER_MOVED;
-use crate::ports::asking::Asking;
+use crate::ports::asking::Asking as _;
 use crate::test_support::Typing;
 
-/// Somebody at a keyboard, noting at each question whether the stack is held.
-struct Looking {
-    /// Where a run that holds the stack says so.
-    lock: PathBuf,
-    /// Whether it was held, at each question in turn.
-    held: Mutex<Vec<bool>>,
-}
-
-impl Looking {
-    /// Somebody looking at the stack `ctx` runs.
-    fn at(ctx: &Ctx) -> Arc<Self> {
-        let env = ctx.settings.env_file.clone().unwrap_or_default();
-        Arc::new(Self {
-            lock: env.with_file_name(LOCKFILE),
-            held: Mutex::new(Vec::new()),
-        })
-    }
-
-    /// Whether the stack was held at each question asked.
-    fn seen(&self) -> Vec<bool> {
-        self.held
-            .lock()
-            .map(|held| held.clone())
-            .unwrap_or_default()
-    }
-}
-
-impl Asking for Looking {
-    fn present(&self) -> bool {
-        true
-    }
-
-    fn ask(&self, question: &str) -> String {
-        self.secret(question)
-    }
-
-    fn secret(&self, _question: &str) -> String {
-        if let Ok(mut held) = self.held.lock() {
-            held.push(self.lock.exists());
-        }
-        "1234".to_owned()
-    }
-}
-
-/// A stack whose claim recipe answers, and whoever is at its keyboard.
-fn watched(name: &str) -> (Ctx, Arc<Looking>) {
+/// A stack whose claim recipe answers, and whoever is at its keyboard, looking at each question
+/// whether a run holds the stack.
+fn watched(name: &str) -> (Ctx, Arc<Typing>) {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = proving(name, runner, claiming(200, r#"{"token":"t"}"#));
-    let looking = Looking::at(&ctx);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let looking = Typing::looking_for(&env.with_file_name(LOCKFILE), "1234");
     (ctx.with_asking(looking.clone()), looking)
 }
 

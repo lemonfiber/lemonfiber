@@ -60,8 +60,8 @@ pub(super) fn still_administers(name: &str) -> Problem {
         Remedy::new(format!(
             "If {name} is not to administer it any more, switch the account on and take that right \
              away on the media server's own page, in one save where that page allows it: the \
-             server may refuse to take the right while the account stays off. Then run this again straight away: until that is done, \
-             the password they had opens the account"
+             server may refuse to take the right while the account stays off. Then run this again \
+             straight away: until that is done, the password they had opens the account"
         ))
         .with_detail(reissue(name)),
     )

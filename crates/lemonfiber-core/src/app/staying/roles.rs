@@ -162,7 +162,8 @@ fn by_hand(plugin: &str, name: &str) -> String {
     format!(
         "On {plugin}'s own page, switch the account on and take the role from them, in one save \
          where that page allows it: {plugin} may refuse to take the role while the account stays \
-         off. Then run lemonfiber reissue {name} straight away: until that is done, the password that data holds opens the account"
+         off. Then run lemonfiber reissue {name} straight away: until that is done, the password \
+         that data holds opens the account"
     )
 }
 
