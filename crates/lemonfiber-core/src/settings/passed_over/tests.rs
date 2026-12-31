@@ -61,6 +61,11 @@ async fn a_setting_typed_into_the_file_is_told_of_once_for_each_value_and_stays(
         assert_eq!(said(&ctx).await.len(), 1, "{tag}: another value is said");
         let file = store::read(&env).unwrap_or_default();
         assert_eq!(file.get("VPN_COUNTRIES"), Some("Norway"), "{tag}");
+
+        assert!(store::unset(&env, "VPN_COUNTRIES").is_ok());
+        assert!(said(&ctx).await.is_empty(), "{tag}: the line is gone");
+        assert!(store::set(&env, "VPN_COUNTRIES", "Norway").is_ok());
+        assert_eq!(said(&ctx).await.len(), 1, "{tag}: it was written again");
     }
 }
 

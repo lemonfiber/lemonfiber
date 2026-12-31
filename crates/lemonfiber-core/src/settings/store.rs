@@ -59,28 +59,29 @@ pub(crate) fn recorded(
 }
 
 /// Note that somebody is told of each of `lines`, a key of the environment file and what its line
-/// says, and answer the keys nobody was told of before.
+/// says, answer the keys nobody was told of before, and forget what was noted of every other line.
 ///
 /// # Errors
 ///
 /// Where the store cannot be read or written.
 pub(crate) fn told(path: &Path, lines: &[(&str, &str)]) -> Result<Vec<String>, Failure> {
     let known = Settings::at(path)?.told;
-    let untold: Vec<(&str, &str)> = lines
+    let telling: BTreeMap<String, String> = lines
         .iter()
-        .copied()
-        .filter(|(key, value)| known.get(*key).map(String::as_str) != Some(*value))
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect();
-    if untold.is_empty() {
+    if telling == known {
         return Ok(Vec::new());
     }
     super::kept::changed(path, &mut |settings: &mut Settings| {
-        for (key, value) in &untold {
-            let _ = settings.told.insert((*key).to_owned(), (*value).to_owned());
-        }
+        settings.told.clone_from(&telling);
         Ok(())
     })?;
-    Ok(untold.iter().map(|(key, _)| (*key).to_owned()).collect())
+    Ok(telling
+        .into_iter()
+        .filter(|(key, value)| known.get(key) != Some(value))
+        .map(|(key, _)| key)
+        .collect())
 }
 
 pub(crate) fn forgotten(path: &Path, namespace: &str) -> Result<(), Failure> {

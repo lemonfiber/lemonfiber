@@ -61,15 +61,10 @@ pub(crate) fn passed_over(ctx: &Ctx) -> Vec<PassedOver> {
 /// What is said of each of those lines that nobody was told of yet. A rehearsal says it and
 /// notes nothing, and one that could not be noted is said again.
 pub(super) fn untold(ctx: &Ctx) -> Vec<String> {
-    let lines = passed_over(ctx);
-    let Some(env) = ctx
-        .settings
-        .env_file
-        .as_deref()
-        .filter(|_| !lines.is_empty())
-    else {
+    let Some(env) = ctx.settings.env_file.as_deref() else {
         return Vec::new();
     };
+    let lines = passed_over(ctx);
     let told: Vec<(&str, &str)> = lines
         .iter()
         .map(|one| (one.key.as_str(), one.value.as_str()))
