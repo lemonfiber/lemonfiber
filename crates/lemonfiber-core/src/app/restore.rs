@@ -203,8 +203,8 @@ pub async fn run(
     })
 }
 
-/// The archive at `path` put back with the stack held, and every device key revoked once
-/// anything was overwritten.
+/// The archive at `path` put back with the stack held, every device key revoked once anything
+/// was overwritten, and a media server that was left since not connected again.
 async fn put_back(
     ctx: &Ctx,
     claim: &engine::Claim,
@@ -214,16 +214,23 @@ async fn put_back(
 ) -> Result<Report, Box<Problem>> {
     let _rested = super::scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
+    let ended = crate::connecting::run::ended(ctx);
     let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),
         landed => landed,
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
+    let stays_ended = if ended {
+        crate::connecting::run::not_brought_back(ctx)
+    } else {
+        Ok(())
+    };
     let report = landed.map_err(|refused| refused.problem)?;
     if report.scope == Scope::WholeStack {
         spared::settled(&archives.paths.backups());
     }
     revoked?;
+    stays_ended?;
     Ok(report)
 }
 

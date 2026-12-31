@@ -45,6 +45,28 @@ pub(super) async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Pro
     handed_back(ctx)
 }
 
+/// Whether a connection was ended on this machine: a record of one is kept, and it names none.
+pub(crate) fn ended(ctx: &Ctx) -> bool {
+    targets::beside_env(ctx, CONNECTED).is_some_and(|at| at.is_file())
+        && matches!(recorded(ctx), Ok(None))
+}
+
+/// Have the connection a backup put back, which was ended on this machine since, stand as one
+/// that is left: nothing is handed over or asked for it, and the next time the stack is wired
+/// the server lemonfiber runs takes its place again.
+///
+/// # Errors
+///
+/// Why that could not be written down.
+pub(crate) fn not_brought_back(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| {
+        if let Some(connected) = kept {
+            (connected.returning, connected.reach) = (true, Reach::Apart);
+            connected.code = None;
+        }
+    })
+}
+
 /// Take from the filler whatever it signs in with, and write down that the server lemonfiber
 /// runs takes its place again; the id of the one that is left, nothing where none is.
 fn returning(ctx: &Ctx, candidate: &Candidate) -> Result<Option<String>, Box<Problem>> {

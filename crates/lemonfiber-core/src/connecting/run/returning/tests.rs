@@ -168,3 +168,32 @@ async fn disconnecting_again_finishes_a_leave_that_waits_for_the_stacks_own() {
     assert!(!kept(&ctx));
     assert_eq!(handed(&ctx), of_ours);
 }
+
+/// A connection a backup puts back after it was ended hands nothing over and asks nobody for
+/// anything, and the next wiring of the stack ends it.
+#[tokio::test(start_paused = true)]
+async fn a_connection_that_was_ended_and_is_put_back_is_ended_by_the_next_wiring() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-put-back", &http, &crate::test_support::egress::ran());
+    let of_ours = holding_ours(&ctx);
+    assert!(agreed(&ctx).await.is_ok());
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::CONNECTED);
+    let at = at.unwrap_or_default();
+    let stood = std::fs::read_to_string(&at).unwrap_or_default();
+    assert!(!super::ended(&ctx));
+    http.from_now(super::super::tests::at("who"), vec![ours()]);
+    assert_eq!(left(&ctx).await, Ok(ConnectionStanding::None));
+    assert!(super::ended(&ctx));
+
+    assert!(std::fs::write(&at, stood).is_ok());
+    assert!(super::not_brought_back(&ctx).is_ok());
+    let read = told(&ctx, &Owning::Read).await.map(|one| one.standing);
+    assert_eq!(read, Ok(ConnectionStanding::Returning));
+    let start = Action::Start(Vec::new());
+    assert!(crate::app::engine::before(&ctx, &start, &[]).is_ok());
+    assert_eq!(handed(&ctx), json!({ "server": ID }));
+
+    assert!(resumed(&ctx).await.is_ok());
+    assert!(super::ended(&ctx));
+    assert_eq!(handed(&ctx), of_ours);
+}
