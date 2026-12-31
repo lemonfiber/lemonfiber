@@ -1,0 +1,56 @@
+name: probe-nameless-names
+on:
+  push:
+    branches: [probe/nameless-names]
+concurrency:
+  group: probe-nameless-names
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: A start that names every service but those left out
+        run: |
+          set +e -uo pipefail
+          mkdir -p s && cd s
+          curl --fail --silent --show-error --location --proto '=https' -o oldest https://github.com/docker/compose/releases/download/v2.20.0/docker-compose-linux-x86_64
+          echo "b49e358d11c198fa228fb7eca2a177affd8e1e33e06d29940668668482f797cd  oldest" | sha256sum --check --strict || exit 1
+          chmod +x oldest
+          printf '#!/bin/sh\nexec docker compose "$@"\n' > latest; chmod +x latest; PATH="$PWD:$PATH"
+          mine() { docker ps -aq --filter label=com.docker.compose.project=s; }
+          standing() { mine | xargs -r docker inspect --format '{{.Name}} {{printf "%.12s" .Id}} {{.State.Status}} {{.State.StartedAt}} {{.HostConfig.NetworkMode}}' | sort; }
+          clear() { mine | xargs -r docker rm -f >/dev/null; }
+          said() { "$@" > out 2>&1; echo "code $?"; grep -iE 'error|cannot|no such|depend|missing' out; standing; }
+          one() { printf '  %s:\n    image: alpine:3.20\n    init: true\n    command: [sleep, "600"]\n' "$1"; }
+          { echo 'services:'
+            one guard; one client; printf '    network_mode: "service:guard"\n    volumes: [/kept]\n'
+            one first; printf '    healthcheck: {test: ["CMD-SHELL", "[ -e /tmp/up ] || { sleep 4; touch /tmp/up; }"], interval: 1s, timeout: 10s, retries: 20}\n'
+            one second; printf '    depends_on: {first: {condition: service_healthy}}\n'
+            one wants; printf '    depends_on: {client: {condition: service_started}, first: {condition: service_healthy}}\n'
+            one other; printf '    profiles: [on]\n'
+          } > compose.yml
+          for compose in latest oldest; do
+            echo "######## $($compose version)"
+            up="$compose --profile on -p s up --detach --no-recreate"
+            echo "== guard and client have no container, all others named, with what they need"
+            said timeout 90 $up -- first second other; clear
+            echo "== the same, and the one that needs the client, without what is not named"
+            said timeout 90 $up --no-deps -- first second wants other; clear
+            echo "== the client stopped, its guard made again, all others named, without what is not named"
+            $compose --profile on -p s up --detach >/dev/null 2>&1
+            $compose -p s exec -T client sh -c 'echo book > /kept/book'
+            kept=$(docker inspect --format '{{range .Mounts}}{{.Name}}{{end}}' s-client-1)
+            $compose -p s stop -- client >/dev/null 2>&1; $compose -p s rm --stop --force -- guard second >/dev/null 2>&1
+            standing
+            said timeout 90 $up --no-deps -- guard first second wants other
+            docker run --rm -v "$kept":/from:ro alpine:3.20 cat /from/book
+            echo "== then the client created again by itself, and a start of all"
+            said timeout 90 $compose -p s up --no-start --no-deps --force-recreate -- client
+            said timeout 90 $up
+            $compose -p s exec -T client cat /kept/book
+            clear
+          done
+          exit 0
