@@ -91,6 +91,7 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
     let again = core.run(&["undo", &updated(&core, PLUGIN)], "");
     step(&again, "the undo undone");
     assert_eq!(reached(&core, &behind), after);
+    println!("{}", super::HELD);
 }
 
 /// The image each service of the plugin runs, once the household is answered at its address
