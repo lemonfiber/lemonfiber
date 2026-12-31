@@ -15,6 +15,7 @@ use bollard::query_parameters::ListNetworksOptionsBuilder;
 use lemonfiber_ports::docker::{
     Endpoint, Failure, Footing, Joining, Network, Networks, Shape, Wanted,
 };
+use lemonfiber_ports::program::SHORT_ID;
 
 use super::{Daemon, PROJECT_LABEL};
 
@@ -29,9 +30,6 @@ const MASQUERADE: &str = "com.docker.network.bridge.enable_ip_masquerade";
 
 /// What [`MASQUERADE`] holds where it translates none.
 const NO_MASQUERADE: &str = "false";
-
-/// The fewest characters of a container's id the engine abbreviates it to.
-const SHORT_ID: usize = 12;
 
 #[async_trait]
 impl Networks for Daemon {

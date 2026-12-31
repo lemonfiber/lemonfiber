@@ -14,6 +14,7 @@ pub(super) mod asking;
 mod building;
 mod joining;
 mod minting;
+mod scrubbing;
 mod standing_in;
 
 /// The fence image every recording in a test is held inside.
@@ -57,6 +58,15 @@ async fn ran(
     at: &Path,
     program: &dyn Program,
 ) -> Result<super::Recorded, super::super::claimed::Unreadable> {
+    ran_minting(at, program, None).await
+}
+
+/// [`ran`], every secret minted from `bytes`.
+async fn ran_minting(
+    at: &Path,
+    program: &dyn Program,
+    bytes: Option<Vec<u8>>,
+) -> Result<super::Recorded, super::super::claimed::Unreadable> {
     let serving = Serves::refusing(Unran::Unreachable {
         reason: "no engine in a test".to_owned(),
     });
@@ -68,7 +78,7 @@ async fn ran(
             program,
             serving: &serving,
             transport: &silent,
-            random: &lemonfiber_fixtures::support::FixedRandom(None),
+            random: &lemonfiber_fixtures::support::FixedRandom(bytes),
             taking: &crate::plugin::Retaking::default(),
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),

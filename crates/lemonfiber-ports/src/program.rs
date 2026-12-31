@@ -87,7 +87,13 @@ pub struct Ran {
     pub ended: Ended,
     /// What it wrote to standard output, up to the most the run reads.
     pub stdout: Vec<u8>,
+    /// The id of the container it ran in.
+    pub container: String,
 }
+
+/// The characters of a container's id its short form keeps, which is also the name it
+/// knows itself by unless it is given another.
+pub const SHORT_ID: usize = 12;
 
 /// How a run ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,4 +149,12 @@ pub trait Program: Send + Sync {
     /// [`Unran`] where the engine cannot be reached, does not hold or cannot fetch the
     /// image, or refuses the container; nothing is left behind in any of them.
     async fn run(&self, run: &Run) -> Result<Ran, Unran>;
+
+    /// The name, kernel version and operating system the engine reports for the machine it
+    /// runs on, each that it names: what a recording never holds.
+    ///
+    /// # Errors
+    ///
+    /// [`Unran`] where the engine cannot be reached or will not say.
+    async fn machine(&self) -> Result<Vec<String>, Unran>;
 }

@@ -4,6 +4,7 @@ use std::path::Path;
 
 use lemonfiber_plugin::{Manifest, Run};
 
+use super::scrubbed::{called, Scrub};
 use super::written::{before, written, Varying};
 use super::{placed, Recorder, Retaking, Taken, Took};
 use crate::plugin::program::{performed_from, pinned, recorded, Asking, Came, Operator, Starting};
@@ -73,7 +74,7 @@ pub(super) async fn taken(
                 .taking
                 .built_for(&manifest.plugin.id, &placed)
                 .unwrap_or(&pin);
-            let came = performed_from(
+            let (came, made) = performed_from(
                 recorder.program,
                 &placed,
                 image,
@@ -86,7 +87,22 @@ pub(super) async fn taken(
                 recorder.random,
             )
             .await;
-            kept(root, fixture, &pin, running.run, &came, recorder.taking)
+            match recorder.program.machine().await {
+                Ok(machine) => {
+                    let mut hidden = made.values;
+                    hidden.extend(made.container.iter().flat_map(|id| called(id)));
+                    hidden.extend(machine);
+                    let ran = Ran {
+                        run: running.run,
+                        came: &came,
+                        hidden: &hidden,
+                    };
+                    kept(root, fixture, &pin, &ran, recorder.taking)
+                }
+                Err(unran) => Took::Unrecorded {
+                    why: crate::text::plain(&unran.to_string()),
+                },
+            }
         }
         _ => Took::Unrecorded {
             why: "names no fixture, or no one service of this plugin, so there is nowhere to \
@@ -101,17 +117,25 @@ pub(super) async fn taken(
     }
 }
 
-/// What a run came to, written to `fixture` beneath `root` where it ended.
-fn kept(
-    root: &Path,
-    fixture: &str,
-    pinned: &str,
-    run: &Run,
-    came: &Came,
-    taking: &Retaking,
-) -> Took {
+/// A run as it was performed.
+struct Ran<'a> {
+    /// The run.
+    run: &'a Run,
+    /// What it came to.
+    came: &'a Came,
+    /// Every value a recording of it may not hold.
+    hidden: &'a [String],
+}
+
+/// What a run came to, written to `fixture` beneath `root` where it ended, scrubbed of
+/// everything made for it and of what names the machine.
+fn kept(root: &Path, fixture: &str, pinned: &str, ran: &Ran<'_>, taking: &Retaking) -> Took {
+    let Ran { run, came, hidden } = *ran;
     let result = match came {
-        Came::Ended(result) => recorded(result),
+        Came::Ended(result) => match scrubbed(result, hidden) {
+            Ok(result) => recorded(&result),
+            Err(refused) => return refused,
+        },
         Came::Overran(seconds) => return Took::Overran { seconds: *seconds },
         Came::Unproven(why) => return Took::Unrecorded { why: why.clone() },
     };
@@ -146,6 +170,26 @@ fn kept(
         &[],
         Varying::NOWHERE,
     )
+}
+
+/// `result` with every value in `hidden` written as what stands for it.
+///
+/// # Errors
+///
+/// That nothing is written, where what the run wrote still holds one of them.
+pub(super) fn scrubbed(result: &RunResult, hidden: &[String]) -> Result<RunResult, Took> {
+    let scrub = Scrub::of(hidden, None);
+    let stdout_starts_with = scrub.text(&result.stdout_starts_with);
+    if scrub.holds(&stdout_starts_with) {
+        return Err(Took::Unrecorded {
+            why: "what it wrote still holds a credential once scrubbed, so nothing is written"
+                .to_owned(),
+        });
+    }
+    Ok(RunResult {
+        stdout_starts_with,
+        ..result.clone()
+    })
 }
 
 /// How a recording of this same run of this same image differs from what the run wrote,

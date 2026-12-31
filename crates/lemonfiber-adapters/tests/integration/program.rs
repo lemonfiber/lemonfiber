@@ -79,8 +79,16 @@ async fn a_run_reports_what_it_wrote_and_how_it_ended_and_leaves_nothing_behind(
         .await;
 
     assert_eq!(
-        ran.map(|ran| (ran.ended, String::from_utf8_lossy(&ran.stdout).into_owned())),
-        Ok((Ended::Exited(3), "v8.7.3 (Branch.master)\n".to_owned()))
+        ran.map(|ran| (
+            ran.ended,
+            String::from_utf8_lossy(&ran.stdout).into_owned(),
+            ran.container
+        )),
+        Ok((
+            Ended::Exited(3),
+            "v8.7.3 (Branch.master)\n".to_owned(),
+            "p1".to_owned()
+        ))
     );
     let asked = engine.asked_for();
     assert_eq!(removed(&asked), 1, "{asked:?}");
@@ -326,4 +334,24 @@ async fn a_pull_the_registry_refuses_is_the_runs_refusal() {
         "{ran:?}"
     );
     engine.stop().await;
+}
+
+#[tokio::test]
+async fn the_machine_a_run_is_made_on_is_told_as_the_engine_reports_it() {
+    let said = r#"{"Name":"recording-host","KernelVersion":"7.0.14","OperatingSystem":""}"#;
+    for (status, told) in [
+        (
+            200,
+            Some(vec!["recording-host".to_owned(), "7.0.14".to_owned()]),
+        ),
+        (500, None),
+    ] {
+        let reply = fake::Reply::Body(status, said.to_owned());
+        let mut engine = fake::engine("program-machine", vec![("/info", reply)]);
+
+        let machine = Daemon::at(&engine.socket).machine().await;
+
+        assert_eq!(machine.ok(), told);
+        engine.stop().await;
+    }
 }

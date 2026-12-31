@@ -6,6 +6,12 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lemonfiber_ports::program::{Ended, Joined, Program, Ran, Run, Unran};
 
+/// The container every run is made in.
+pub const CONTAINER: &str = "c0ffee00c0ffee11c0ffee22c0ffee33c0ffee44c0ffee55c0ffee66c0ffee77";
+
+/// The machine the engine runs on.
+pub const MACHINE: &str = "proving-host";
+
 /// Answers every run the same way, or by its first argument where it is told to, once each
 /// answer it was given to start with is spent, and keeps every run it was asked for.
 pub struct Proving {
@@ -26,6 +32,7 @@ impl Proving {
         Ok(Ran {
             ended: Ended::Exited(exit),
             stdout: stdout.as_bytes().to_vec(),
+            container: CONTAINER.to_owned(),
         })
     }
 
@@ -41,6 +48,7 @@ impl Proving {
         Self::answering(Ok(Ran {
             ended: Ended::Overran,
             stdout: stdout.as_bytes().to_vec(),
+            container: CONTAINER.to_owned(),
         }))
     }
 
@@ -158,5 +166,9 @@ impl Proving {
 impl Program for Proving {
     async fn run(&self, run: &Run) -> Result<Ran, Unran> {
         self.answering_to(run)
+    }
+
+    async fn machine(&self) -> Result<Vec<String>, Unran> {
+        self.answer.clone().map(|_| vec![MACHINE.to_owned()])
     }
 }

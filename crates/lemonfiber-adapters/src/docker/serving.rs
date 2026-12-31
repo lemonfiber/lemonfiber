@@ -47,15 +47,18 @@ pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unr
     started
 }
 
+/// What the engine says of the machine it runs on, as [`machine`] reads it.
+pub(super) async fn beneath(daemon: &Daemon) -> Result<Vec<String>, Unran> {
+    let said = engine(daemon).await?.info().await;
+    said.map(|info| machine(&info))
+        .map_err(|error| refused(&error))
+}
+
 /// Make a network of its own, with nothing on it, read back as the engine made it, or
 /// removed again where the engine names no subnet and gateway for it.
 pub(super) async fn networked(daemon: &Daemon) -> Result<Network, Unran> {
     let docker = engine(daemon).await?;
-    let machine = docker
-        .info()
-        .await
-        .map(|info| machine(&info))
-        .map_err(|error| refused(&error))?;
+    let machine = beneath(daemon).await?;
     super::program::swept(docker).await;
     swept(docker, SystemTime::now()).await;
     let name = named(SystemTime::now());

@@ -221,7 +221,9 @@ pub(crate) async fn performed(
     asking: Asking<'_>,
     random: &dyn crate::ports::random::Random,
 ) -> Came {
-    performed_from(program, placed, &pinned(placed), asking, random).await
+    performed_from(program, placed, &pinned(placed), asking, random)
+        .await
+        .0
 }
 
 /// What a run is asked as: the run, who it runs as, and the starting files it is given.
@@ -236,15 +238,25 @@ pub(crate) struct Asking<'a> {
     pub(crate) confined: &'a dyn crate::ports::filesystem::Confined,
 }
 
+/// What was made for a run.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Made {
+    /// Each secret and certificate's fingerprint.
+    pub(crate) values: Vec<String>,
+    /// The id of the container it ran in, where one was made.
+    pub(crate) container: Option<String>,
+}
+
 /// Run a run for the service `placed` records, from `image`, with a throwaway copy of
-/// its starting files, and say what it came to.
+/// its starting files, and say what it came to, with every value made for the run and the id
+/// of the container it ran in, which whatever is written of it is to be scrubbed of.
 pub(crate) async fn performed_from(
     program: &dyn Program,
     placed: &Placed,
     image: &str,
     asking: Asking<'_>,
     random: &dyn crate::ports::random::Random,
-) -> Came {
+) -> (Came, Made) {
     let Asking {
         run,
         operator,
@@ -253,24 +265,34 @@ pub(crate) async fn performed_from(
     } = asking;
     let copy = match throwaway::Throwaway::of(starting, random) {
         Ok(copy) => copy,
-        Err(why) => return Came::Unproven(why),
+        Err(why) => return (Came::Unproven(why), Made::default()),
     };
-    let lent = laid(placed.fields.certificate.clone(), &copy, confined)
-        .and_then(|_| super::adapting::lent_whole(copy.path(), copy.owner(), operator.pair()));
+    let mut made = Made {
+        values: copy.made().map(str::to_owned).collect(),
+        container: None,
+    };
+    let lent = laid(placed.fields.certificate.clone(), &copy, confined).and_then(|fingerprint| {
+        made.values.extend(fingerprint);
+        super::adapting::lent_whole(copy.path(), copy.owner(), operator.pair())
+    });
     if let Err(why) = lent {
-        return Came::Unproven(why);
+        return (Came::Unproven(why), made);
     }
     let asked = settled(placed, image, run, operator, Some(copy.path()));
-    match program.run(&asked).await {
-        Ok(ran) => match ran.ended {
-            Ended::Exited(exit) => Came::Ended(RunResult {
-                exit,
-                stdout_starts_with: String::from_utf8_lossy(&ran.stdout).into_owned(),
-            }),
-            Ended::Overran => Came::Overran(limit(run)),
-        },
+    let came = match program.run(&asked).await {
+        Ok(ran) => {
+            made.container = Some(ran.container);
+            match ran.ended {
+                Ended::Exited(exit) => Came::Ended(RunResult {
+                    exit,
+                    stdout_starts_with: String::from_utf8_lossy(&ran.stdout).into_owned(),
+                }),
+                Ended::Overran => Came::Overran(limit(run)),
+            }
+        }
         Err(unran) => Came::Unproven(unproven(&unran)),
-    }
+    };
+    (came, made)
 }
 
 /// A throwaway certificate and its key written into `copy` where and as the core writes the

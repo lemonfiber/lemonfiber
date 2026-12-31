@@ -143,9 +143,13 @@ fn a_proof_that_failed_says_how_and_one_that_established_nothing_says_why() {
     })
     .text();
     assert!(
-        said.contains("did not hold: status was 503, not 200"),
+        said.contains(
+            "did not hold: status was 503, not 200\n        A value shown here can be a secret, \
+             so do not post it in public."
+        ),
         "{said}"
     );
+    assert_eq!(said.matches("can be a secret").count(), 1, "{said}");
     assert!(
         said.contains("established nothing: nothing answered on port 25600"),
         "{said}"

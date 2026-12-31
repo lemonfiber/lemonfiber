@@ -7,6 +7,7 @@ use lemonfiber_contract::conformance::MINTED_HASH;
 use serde_json::Value;
 
 use crate::plugin::recorded::Answer;
+use crate::ports::program::SHORT_ID;
 use crate::ports::serving::Served;
 
 /// What each scrubbed value is written as.
@@ -15,10 +16,6 @@ pub(super) const REDACTED: &str = "<redacted>";
 /// The fewest characters a value has to have to be scrubbed, so that an empty or a
 /// one-letter value never stands for every place that letter appears.
 const SHORTEST: usize = 4;
-
-/// The characters of a container's id its short form keeps, which is also the name it
-/// knows itself by unless it is given another.
-const SHORT_ID: usize = 12;
 
 /// Every spelling of every value a recording run must not write.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -32,8 +29,7 @@ impl Scrub {
     pub(super) fn of(credentials: &[String], served: Option<&Served>) -> Self {
         let mut values: Vec<String> = credentials.to_vec();
         if let Some(served) = served {
-            values.push(served.container.clone());
-            values.extend(served.container.get(..SHORT_ID).map(str::to_owned));
+            values.extend(called(&served.container));
             values.push(served.hostname.clone());
             values.extend(served.addresses.iter().cloned());
             values.extend(served.machine.iter().cloned());
@@ -123,6 +119,14 @@ impl Scrub {
             other => other,
         }
     }
+}
+
+/// What the container `id` is called: its id, and the short form of it.
+pub(super) fn called(id: &str) -> impl Iterator<Item = String> + '_ {
+    [Some(id), id.get(..SHORT_ID)]
+        .into_iter()
+        .flatten()
+        .map(str::to_owned)
 }
 
 /// `value` as made, and as a URL, a form, base64 in both alphabets with and without

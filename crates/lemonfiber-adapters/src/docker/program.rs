@@ -165,10 +165,12 @@ async fn watched(docker: &Docker, id: &str, run: &Run) -> Result<Ran, Unran> {
         Ok(exit) => exit.map(|code| Ran {
             ended: Ended::Exited(code),
             stdout,
+            container: id.to_owned(),
         }),
         Err(_) => Ok(Ran {
             ended: Ended::Overran,
             stdout,
+            container: id.to_owned(),
         }),
     }
 }

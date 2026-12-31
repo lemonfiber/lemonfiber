@@ -208,6 +208,10 @@ impl lemonfiber_ports::program::Program for Daemon {
     ) -> Result<lemonfiber_ports::program::Ran, Unran> {
         program::ran(self, run).await
     }
+
+    async fn machine(&self) -> Result<Vec<String>, Unran> {
+        serving::beneath(self).await
+    }
 }
 
 #[async_trait]

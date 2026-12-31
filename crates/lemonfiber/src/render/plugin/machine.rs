@@ -214,6 +214,9 @@ fn unanswered(verb: &str, report: &Installs, install: &lemonfiber_core::plugin::
     )
 }
 
+/// What is said under an answer that is not the declared one, which is shown as it was given.
+const UNPOSTED: &str = "A value shown here can be a secret, so do not post it in public.";
+
 /// Every proof that has to hold, and on a run that asked them, what each came to.
 ///
 /// A plugin that declares none says so rather than showing a heading with nothing
@@ -246,6 +249,9 @@ pub(super) fn proving(proofs: &[Proving], against: Option<Evidence>, recorded: b
         lines.put(format!("        why  {}", one.why));
         if let Some(verdict) = &one.came_to {
             lines.put(format!("        {}", came_to(verdict)));
+            if matches!(verdict, Verdict::Failed { .. }) {
+                lines.put(format!("        {UNPOSTED}"));
+            }
             lines.extend(said(&one.said));
         }
     }
