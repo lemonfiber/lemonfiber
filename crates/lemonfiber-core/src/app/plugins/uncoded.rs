@@ -46,11 +46,11 @@ pub(super) async fn stopped(ctx: &Ctx, would: &Installed, proofs: &[Proving]) ->
 }
 
 /// Each code the plugin `installs` says was installed or updated waits for asked, as [`asked`]
-/// does, once that act is done and holds nothing; each part that waits no longer named no longer. What
-/// could not be entered.
+/// does, once that act is done and holds nothing; each part that waits no longer named no longer.
+/// What could not be entered.
 pub(super) async fn asked_after(ctx: &Ctx, installs: &mut Installs) -> Vec<Unsettled> {
     let updated = installs.update.as_mut().map(|update| &mut update.install);
-    let done = installs.install.as_mut().or(updated);
+    let done = installs.install.as_deref_mut().or(updated);
     let Some(install) = done.filter(|one| one.recorded) else {
         return Vec::new();
     };
