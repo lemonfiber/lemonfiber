@@ -1,0 +1,133 @@
+//! Replacing the password of the administrator a part was claimed for.
+
+use super::*;
+use crate::credential::{Rotation, Settled};
+
+/// The administrator's password, as the credential a message names it by.
+const PASSWORD: &str = "komga:admin-password";
+
+/// The claiming manifest, its adapter handed the minted password of its administrator.
+fn administered() -> String {
+    claiming().replace(
+        r#"fronts      = "komga""#,
+        "fronts      = \"komga\"\nupstream    = { password = { secret = \"admin-password\" } }",
+    ) + "\n[[secret]]\nid     = \"admin-password\"\nof     = \"komga\"\nminted = true\nwhy    = \
+         \"The password of the administrator Komga is claimed for\"\n"
+}
+
+/// A context the plugin of `manifest` is installed into, its part claimed, with `starting`
+/// among the files it ships for its upstream where it is given.
+async fn installed(name: &str, manifest: &str, starting: Option<&str>) -> Ctx {
+    let ctx = claimed_over(name, &answering_claims(&["", "ours"], "ours", 200));
+    let at = source(name, manifest);
+    if let Some(starting) = starting {
+        let _ = std::fs::create_dir_all(at.join("config/komga"));
+        let _ = std::fs::write(at.join("config/komga/application.yml"), starting);
+    }
+    let outcome = installing(&ctx, &at).await;
+    assert!(outcome.is_ok(), "{outcome:?}");
+    assert_eq!(counted(reading(&ctx).await), Some(1));
+    ctx
+}
+
+/// The password the store holds.
+fn held(ctx: &Ctx) -> Option<String> {
+    crate::settings::secrets_at(ctx)
+        .and_then(|at| crate::settings::Secrets::at(&at).ok())
+        .and_then(|held| held.value(PASSWORD).map(str::to_owned))
+}
+
+/// What the adapter signs in with.
+fn upstream(ctx: &Ctx) -> String {
+    read(&stack_of(ctx).join("config/komga-adapter/upstream.json"))
+}
+
+/// What replacing the password comes to.
+async fn rotating(ctx: &Ctx) -> Option<Rotation> {
+    crate::app::credentials::credentials(
+        ctx,
+        crate::app::command::Asking::Rotate {
+            credential: PASSWORD.to_owned(),
+            agreement: None,
+        },
+    )
+    .await
+    .ok()
+    .and_then(|inventory| inventory.rotated)
+}
+
+/// Whether `rotation` was stopped saying that only Komga's own data holds the password, and
+/// how a new one is come by.
+fn stopped(rotation: Option<&Rotation>) -> bool {
+    rotation.is_some_and(|one| {
+        matches!(&one.settled, Settled::Elsewhere { detail }
+            if detail.contains("komga keeps this one in its own data")
+                && detail.contains("Nothing was replaced")
+                && detail.contains("lemonfiber plugin remove komga"))
+    })
+}
+
+#[tokio::test]
+async fn a_password_only_the_service_holds_is_not_replaced_and_the_adapter_keeps_its_own() {
+    let ctx = installed("claimed-unreplaced", &administered(), None).await;
+    let (before, handed) = (held(&ctx), upstream(&ctx));
+    let changes = journalled(&ctx).len();
+    assert!(before.as_ref().is_some_and(|one| handed.contains(one)));
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(stopped(rotated.as_ref()), "{rotated:?}");
+    assert_eq!(held(&ctx), before);
+    assert_eq!(upstream(&ctx), handed);
+    assert_eq!(journalled(&ctx).len(), changes);
+}
+
+#[tokio::test]
+async fn a_rehearsal_says_a_password_only_the_service_holds_is_not_replaced() {
+    let mut ctx = installed("claimed-unreplaced-rehearsed", &administered(), None).await;
+    ctx.dry_run = true;
+
+    let rehearsed = rotating(&ctx).await;
+
+    assert!(stopped(rehearsed.as_ref()), "{rehearsed:?}");
+}
+
+#[tokio::test]
+async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
+    let starting = "komga:\n  password: {{secret:admin-password}}\n";
+    let ctx = installed("claimed-replaced-file", &administered(), Some(starting)).await;
+    let before = held(&ctx);
+
+    let rotated = rotating(&ctx).await;
+
+    let after = held(&ctx).unwrap_or_default();
+    assert!(
+        rotated
+            .as_ref()
+            .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
+        "{rotated:?}"
+    );
+    assert_ne!(Some(&after), before.as_ref());
+    assert!(upstream(&ctx).contains(&after));
+}
+
+#[tokio::test]
+async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced() {
+    let manifest = administered().replacen(
+        "config_path = \"/app/data\"\n",
+        "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_PASSWORD = { secret = \"admin-password\" }\n",
+        1,
+    );
+    let ctx = installed("claimed-replaced-environment", &manifest, None).await;
+    let before = held(&ctx);
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(
+        rotated
+            .as_ref()
+            .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
+        "{rotated:?}"
+    );
+    assert_ne!(held(&ctx), before);
+}
