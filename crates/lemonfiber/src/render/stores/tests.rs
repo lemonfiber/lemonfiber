@@ -211,6 +211,7 @@ fn a_release_no_running_form_holds_says_the_next_start_of_its_form_starts_it() {
                 namespace: "trackarr".to_owned(),
             },
             held: true,
+            tried: Some("the tunnel opened".to_owned()),
             restarts: Vec::new(),
             starts: Vec::new(),
             deferred: vec!["trackarr-adapter".to_owned()],
@@ -228,6 +229,9 @@ fn a_release_no_running_form_holds_says_the_next_start_of_its_form_starts_it() {
         "Not started, as no form holding it is running; the next start of one starts it: \
          trackarr-adapter"
     ));
+    assert!(super::settings(&entered)
+        .text()
+        .contains("tried        the tunnel opened"));
 }
 
 #[test]
@@ -521,6 +525,7 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
                 namespace: "wireguard".to_owned(),
             },
             held,
+            tried: None,
             restarts: Vec::new(),
             starts: vec!["wireguard".to_owned()],
             deferred: Vec::new(),
@@ -612,6 +617,7 @@ fn a_secret_entered_says_what_each_owed_proof_came_to_and_what_was_stopped_or_le
                     namespace: "wireguard".to_owned(),
                 },
                 held: true,
+                tried: None,
                 restarts: Vec::new(),
                 starts: vec!["wireguard-adapter".to_owned()],
                 deferred: Vec::new(),
@@ -665,6 +671,7 @@ fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
                 namespace: "wireguard".to_owned(),
             },
             held: true,
+            tried: None,
             restarts: Vec::new(),
             starts: vec!["wireguard-adapter".to_owned()],
             deferred: Vec::new(),

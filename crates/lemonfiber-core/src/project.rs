@@ -5,6 +5,7 @@
 //! A pure function of the stack's manifest, the plugin register, the operator's filler
 //! choices and what [`Reading`] answers. Nothing here touches the disk or the engine.
 
+mod alone;
 mod answering;
 pub(crate) mod belonging;
 pub(crate) mod document;
@@ -40,6 +41,7 @@ use crate::model::MovedReport;
 use crate::plugin::{self, Installed};
 use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
+pub(crate) use alone::{alone, Alone};
 use document::{Document, Services};
 use entry::{configuration, entry, literal, Unit, Values};
 pub use guarded::{guarded, Guarded};

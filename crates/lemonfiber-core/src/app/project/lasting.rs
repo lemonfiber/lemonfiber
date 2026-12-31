@@ -87,6 +87,8 @@ async fn taken(ctx: &Ctx, image: &str, family: Family) -> bool {
             .iter()
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect(),
+        devices: Vec::new(),
+        tmpfs: std::collections::BTreeMap::new(),
         pids_limit: i64::from(PROCESSES),
         read_only: false,
         memory: Some(MEMORY),

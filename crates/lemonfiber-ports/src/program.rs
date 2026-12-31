@@ -41,6 +41,10 @@ pub struct Run {
     pub cap_add: Vec<String>,
     /// The kernel settings its network starts with, by name.
     pub sysctls: BTreeMap<String, String>,
+    /// Each device on the engine's machine passed into it, as `host:container`.
+    pub devices: Vec<String>,
+    /// Each path it holds in memory, with the options it is mounted under.
+    pub tmpfs: BTreeMap<String, String>,
     /// How many processes it may hold.
     pub pids_limit: i64,
     /// Whether its root filesystem is read-only.
@@ -92,6 +96,9 @@ pub enum Joined {
     /// None at all, as every proof's run.
     #[default]
     Nothing,
+    /// The engine's own bridge, for the run that tries what a tunnel is opened with and has to
+    /// reach where the tunnel ends.
+    Outside,
     /// The engine host's own, for the run that reads the host's addresses and holds no
     /// capability.
     Host,

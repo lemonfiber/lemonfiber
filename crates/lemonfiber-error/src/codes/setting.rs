@@ -203,4 +203,16 @@ codes! {
             name or an IP address, with or without a port, and a comma between them.",
         household: fault,
     }
+    /// Raised where one part of a login is entered while another part of it is not held.
+    HALF_A_LOGIN = "SETTING-17" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A VPN login is tried before it is kept, and a tunnel opens only with every \
+            part of it. Another part has not been given yet, so this one could not be tried. \
+            Nothing was changed.",
+        remedy: "Give every part in one act: lemonfiber settings set takes the name of each, \
+            and asks for the values. The message names them.",
+        household: fault,
+    }
 }

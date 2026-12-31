@@ -22,6 +22,8 @@ fn run() -> Run {
         cap_drop: vec!["ALL".to_owned()],
         cap_add: Vec::new(),
         sysctls: std::collections::BTreeMap::new(),
+        devices: Vec::new(),
+        tmpfs: std::collections::BTreeMap::new(),
         pids_limit: 1024,
         read_only: true,
         memory: Some(256 * 1024 * 1024),
@@ -173,6 +175,7 @@ fn a_proofs_container_has_no_network_no_shell_and_only_what_the_run_settled() {
     );
     assert_eq!(host.binds, None);
     assert_eq!(host.devices, None);
+    assert_eq!(host.tmpfs, None);
     let mounts = host.mounts.unwrap_or_default();
     assert_eq!(mounts.len(), 1);
     let mount = mounts.into_iter().next().unwrap_or_default();
@@ -192,6 +195,31 @@ fn what_a_run_is_handed_opens_its_standard_input_once_and_is_in_nothing_the_engi
     assert_eq!(asked.open_stdin, Some(true));
     assert_eq!(asked.stdin_once, Some(true));
     assert!(!format!("{asked:?}").contains("a-secret"));
+}
+
+#[test]
+fn a_run_that_reaches_outside_has_its_devices_and_what_it_holds_in_memory() {
+    let asked = body(&Run {
+        devices: vec!["/dev/net/tun:/dev/net/tun".to_owned()],
+        tmpfs: [("/run".to_owned(), "exec".to_owned())].into(),
+        network: Joined::Outside,
+        ..run()
+    });
+    assert_eq!(asked.network_disabled, Some(false));
+    let host = asked.host_config.unwrap_or_default();
+    assert_eq!(host.network_mode.as_deref(), Some("bridge"));
+    assert_eq!(host.extra_hosts, None);
+    assert_eq!(
+        host.tmpfs,
+        Some(HashMap::from([("/run".to_owned(), "exec".to_owned())]))
+    );
+    let device = host.devices.unwrap_or_default().into_iter().next();
+    assert_eq!(
+        device
+            .and_then(|device| device.path_in_container)
+            .as_deref(),
+        Some("/dev/net/tun")
+    );
 }
 
 #[test]

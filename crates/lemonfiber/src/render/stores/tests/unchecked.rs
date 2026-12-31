@@ -46,6 +46,7 @@ fn a_secret_entered_says_each_part_it_left_running_unchecked() {
                 namespace: "trackarr".to_owned(),
             },
             held: true,
+            tried: None,
             restarts: Vec::new(),
             starts: vec!["trackarr".to_owned()],
             deferred: Vec::new(),

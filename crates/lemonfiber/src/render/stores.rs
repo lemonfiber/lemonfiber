@@ -182,6 +182,9 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
             entered.secret
         ));
     }
+    if let Some(tried) = &entered.tried {
+        lines.put(format!("  tried        {tried}"));
+    }
     lines.put(format!(
         "  restarts     {}",
         listed_or(

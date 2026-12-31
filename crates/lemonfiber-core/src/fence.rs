@@ -16,6 +16,7 @@ use crate::topology::Topology;
 pub(crate) mod asking;
 mod covering;
 pub mod lasting;
+pub(crate) mod trying;
 mod waiting;
 
 pub use covering::{Covered, Looked};

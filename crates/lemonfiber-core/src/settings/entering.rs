@@ -1,5 +1,6 @@
 //! The value of a secret only the operator holds, entered for a service waiting for it:
-//! only what is missing is taken, so this replaces nothing.
+//! only what is missing is taken, and what can be tried before it is kept, which may replace a
+//! value held.
 
 use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_manifest::Manifest;
@@ -30,7 +31,8 @@ pub(super) enum Holder {
 }
 
 /// Enter `value` as `secret`, where an installed service reads it, only the operator holds
-/// it, it holds no value and a service waits for it or an adapter runs without it: kept in
+/// it, and either it holds no value and a service waits for it or an adapter runs without it,
+/// or it can be tried, which it then is before anything is written: kept in
 /// the secret store, journalled by the fingerprints of what it replaces and of itself, every
 /// file reading it written again, and every running service reading it restarted with
 /// every service it releases. A rehearsal says what it would come to and keeps nothing.
@@ -68,16 +70,20 @@ pub(super) async fn entered(
     if let Some(holder) = holder(secret, &manifest, installed) {
         return Err(Box::new(not_entered(secret, holder)));
     }
-    if read.as_ref().is_some_and(|one| one.held) {
-        return Err(Box::new(held(secret)));
-    }
+    let proof = super::trying::proven_by(ctx, (&manifest, installed), &resolved, secret);
     let before = super::run::waiting(ctx, &manifest, installed);
-    if !waited_for(&before, secret) && !offered(installed, secret, reading) {
-        return Err(Box::new(not_waited_for(secret)));
+    if proof.is_none() {
+        let wanted = waited_for(&before, secret) || offered(installed, secret, reading);
+        only_missing(secret, read.is_some_and(|one| one.held), wanted)?;
     }
     if value.as_str().is_empty() || !crate::config::env::is_one_line(value.as_str()) {
         return Err(Box::new(unwritable(secret)));
     }
+    let tried = match &proof {
+        Some(proof) if ctx.dry_run => Some(proof.said(ctx, secret)),
+        Some(proof) => Some(proof.tried(ctx, secret, value).await?),
+        None => None,
+    };
     let after = super::run::waiting_entered(ctx, &manifest, installed, secret);
     let (starts, deferred) =
         super::forming::parted(ctx, &manifest, installed, released(&before, &after)).await;
@@ -94,6 +100,7 @@ pub(super) async fn entered(
         secret: secret.to_owned(),
         whose: readers::whose(secret),
         held: false,
+        tried,
         restarts,
         starts,
         deferred,
@@ -131,6 +138,18 @@ pub(super) async fn entered(
         entered: Some(entering),
         ..listing::report(ctx, &manifest, installed, None)
     })
+}
+
+/// Refuse `secret`, which nothing tries, where it `holds` a value already or none is `wanted`.
+fn only_missing(secret: &str, holds: bool, wanted: bool) -> Result<(), Box<Problem>> {
+    if holds {
+        return Err(Box::new(held(secret)));
+    }
+    if wanted {
+        Ok(())
+    } else {
+        Err(Box::new(not_waited_for(secret)))
+    }
 }
 
 /// `value` kept as `secret`, the secret and each entry `overwrites` regenerates journalled

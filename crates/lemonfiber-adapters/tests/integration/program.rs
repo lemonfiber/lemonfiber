@@ -21,6 +21,8 @@ fn run(within: Duration) -> Run {
         cap_drop: vec!["ALL".to_owned()],
         cap_add: Vec::new(),
         sysctls: std::collections::BTreeMap::new(),
+        devices: Vec::new(),
+        tmpfs: std::collections::BTreeMap::new(),
         pids_limit: 1024,
         read_only: true,
         memory: None,

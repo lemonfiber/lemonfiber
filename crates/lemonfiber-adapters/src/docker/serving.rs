@@ -341,8 +341,7 @@ pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
             pids_limit: Some(serve.pids_limit),
             readonly_rootfs: Some(serve.read_only),
             memory: serve.memory,
-            devices: (!serve.devices.is_empty())
-                .then(|| serve.devices.iter().filter_map(|one| device(one)).collect()),
+            devices: (!serve.devices.is_empty()).then(|| mapped(&serve.devices)),
             privileged: Some(false),
             publish_all_ports: Some(false),
             tmpfs: Some(
@@ -499,6 +498,11 @@ pub(super) fn left_behind(names: &[String], now: SystemTime) -> Vec<String> {
         })
         .cloned()
         .collect()
+}
+
+/// Each device of `passed` as the engine maps it.
+pub(super) fn mapped(passed: &[String]) -> Vec<DeviceMapping> {
+    passed.iter().filter_map(|one| device(one)).collect()
 }
 
 /// The device `passed`, written `host:container`, as the engine maps it: read, written and

@@ -69,6 +69,8 @@ pub(crate) async fn resolvers(ctx: &Ctx) -> Result<Vec<IpAddr>, String> {
         cap_drop: DROPPED.map(str::to_owned).to_vec(),
         cap_add: Vec::new(),
         sysctls: std::collections::BTreeMap::new(),
+        devices: Vec::new(),
+        tmpfs: std::collections::BTreeMap::new(),
         pids_limit: i64::from(PROCESSES),
         read_only: true,
         memory: Some(MEMORY),

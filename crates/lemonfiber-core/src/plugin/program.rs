@@ -196,6 +196,8 @@ pub(crate) fn settled(
         cap_drop,
         cap_add,
         sysctls: std::collections::BTreeMap::new(),
+        devices: Vec::new(),
+        tmpfs: std::collections::BTreeMap::new(),
         pids_limit,
         read_only,
         memory,

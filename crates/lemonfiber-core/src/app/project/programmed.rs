@@ -59,6 +59,23 @@ pub(super) async fn readied(ctx: &Ctx, images: &Mounting, image: Option<&str>) -
         .or(unwritten)
 }
 
+/// The volume holding the fence's own program, filled where it was not yet.
+///
+/// # Errors
+///
+/// Why it does not hold it.
+pub(crate) async fn volume(ctx: &Ctx) -> Result<Source, String> {
+    let image = lemonfiber_bundled::FENCE.ok_or("this lemonfiber pins no fence image")?;
+    placed(ctx, image).await.map_err(Unplaced::why)?;
+    crate::fence::volume(&ctx.settings.project, image)
+        .map(|name| Source::Volume {
+            name,
+            project: ctx.settings.project.clone(),
+            declared: VOLUME.to_owned(),
+        })
+        .ok_or_else(|| format!("{image} is pinned by no digest a volume can be named after"))
+}
+
 /// Why the waiting program does not stand in its volume.
 enum Unplaced {
     /// The fence image has no such program.
@@ -197,7 +214,7 @@ async fn asked(ctx: &Ctx, images: &Mounting) -> Told {
 /// # Errors
 ///
 /// Why it is not known.
-async fn started(ctx: &Ctx, image: &str) -> Result<Start, String> {
+pub(crate) async fn started(ctx: &Ctx, image: &str) -> Result<Start, String> {
     let pull = ctx.fetching().is_some();
     let why = match ctx.seams.images.started(image, pull).await {
         Ok(Some(start)) if !start.is_empty() => return Ok(start),

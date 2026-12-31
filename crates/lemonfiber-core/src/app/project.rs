@@ -246,8 +246,9 @@ pub(crate) fn nftables_held(ctx: &Ctx) -> bool {
 }
 
 pub(crate) use programmed::{
-    lying as lying_answered, shown as program_shown, starts as starts_answered,
-    taken_down as programs_taken_down, unused as programs_unused,
+    lying as lying_answered, shown as program_shown, started as image_started,
+    starts as starts_answered, taken_down as programs_taken_down, unused as programs_unused,
+    volume as program_volume,
 };
 
 /// What the project holds on disk, where it is there.

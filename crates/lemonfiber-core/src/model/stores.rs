@@ -82,7 +82,7 @@ pub struct SecretRead {
     pub held: bool,
 }
 
-/// A secret the operator entered for a service waiting for it, never with its value.
+/// A secret the operator entered, never with its value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SecretEntered {
     /// The secret, as the settings read names it.
@@ -91,6 +91,10 @@ pub struct SecretEntered {
     pub whose: Owner,
     /// Whether a value is held now: false only on a rehearsal, which keeps nothing.
     pub held: bool,
+    /// What trying the value before it was kept was seen to do, or on a rehearsal what would
+    /// be done to try it. Absent where nothing tries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<String>,
     /// Every running service that reads it, restarted to read it.
     pub restarts: Vec<String>,
     /// Every service held back that it starts, having given the last thing it waited for.
