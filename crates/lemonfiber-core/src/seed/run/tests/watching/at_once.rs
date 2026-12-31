@@ -188,12 +188,13 @@ async fn a_watcher_silent_over_every_monitor_is_said_so_once() {
     assert_eq!(kept::held(&ctx), Kept::default());
 }
 
-#[tokio::test]
-async fn a_watcher_that_takes_none_told_at_once_keeps_the_record_and_is_not_asked_one_by_one() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-at-once-silent");
+/// The record holds what it held, and nothing is asked one by one, where the watcher answers
+/// every monitor told at once with `answer`, `project` naming the run.
+async fn kept_and_failed(project: &str, answer: Answer) {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(project);
     let http = Fake::by_path(vec![
         (MONITORS, Answer::reply(200, "[]")),
-        (PROVISION_ALL, Answer::reply(503, "")),
+        (PROVISION_ALL, answer),
         (PROVISION, Answer::reply(200, PROVISIONED)),
         (RETIRE, Answer::reply(204, "")),
     ]);
@@ -206,8 +207,22 @@ async fn a_watcher_that_takes_none_told_at_once_keeps_the_record_and_is_not_aske
     let state = seeded(&ctx, &project).await;
 
     assert!(matches!(state, Some(State::Failed { .. })), "{state:?}");
+    assert_eq!(told_at_once(&http).len(), 1);
     assert!(provisioned(&http).is_empty());
+    assert!(retired(&http).is_empty());
     assert_eq!(kept::held(&ctx), record);
+}
+
+#[tokio::test]
+async fn a_watcher_that_takes_none_told_at_once_keeps_the_record_and_is_not_asked_one_by_one() {
+    kept_and_failed("watcher-at-once-silent", Answer::reply(503, "")).await;
+}
+
+#[tokio::test]
+async fn a_watcher_that_does_not_speak_the_contract_is_a_failure_and_not_asked_one_by_one() {
+    let refusal = Refusal::unknown_operation("provision_all");
+    assert_eq!(refusal.kind.status(), 404);
+    kept_and_failed("watcher-at-once-unspoken", refusing(&refusal)).await;
 }
 
 /// The monitor `id` named `name` as the watcher answers it, holding `tag`.

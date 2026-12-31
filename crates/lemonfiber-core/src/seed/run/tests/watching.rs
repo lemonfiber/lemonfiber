@@ -6,6 +6,7 @@ use super::*;
 use crate::app::watcher::kept::{self, Kept, Made};
 use crate::ports::hosting::{Manager, Standing};
 use crate::ports::service::{Covers, MonitorKind, Provision};
+use lemonfiber_contract::Refusal;
 use lemonfiber_fixtures::hosting::Hosting;
 
 mod at_once;
@@ -31,13 +32,15 @@ const RETIRE: &str = "/lemonfiber/status.watch/v1/retire";
 /// Where the watcher is told every monitor at once.
 const PROVISION_ALL: &str = "/lemonfiber/status.watch/v1/provision_all";
 
+/// The adapter's answer refusing the call it was asked with `refusal`.
+fn refusing(refusal: &Refusal) -> Answer {
+    let body = serde_json::to_string(refusal).unwrap_or_default();
+    Answer::served(refusal.kind.status(), crate::ports::http::PROBLEM, body)
+}
+
 /// A watcher that takes one monitor a call, told them all at once.
 fn one_a_call() -> Answer {
-    Answer::served(
-        500,
-        crate::ports::http::PROBLEM,
-        r#"{"type":"unsupported","detail":"it takes one monitor a call"}"#,
-    )
+    refusing(&Refusal::not_known("provision_all"))
 }
 
 /// What the watcher answers every provision with.

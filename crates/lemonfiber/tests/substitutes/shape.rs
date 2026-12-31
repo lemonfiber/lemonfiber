@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{
-    bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned,
-    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SERVES,
-    SOURCES, TREE, WORKFLOW,
+    bundled_at, downloading, fills, installed_by_no_arm, live, pinned_in, read, read_with, root,
+    strings, Pinned, APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED,
+    OFFERED, ORIGINS, SERVES, SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -349,4 +349,50 @@ fn every_exporter_the_bundle_declares_is_scraped_by_an_arm() {
         .map(str::to_owned)
         .collect();
     assert_eq!(scraped, declared);
+}
+
+#[test]
+fn a_plugin_is_installed_by_no_arm_until_one_names_it() {
+    let read = read_with(&root().join(BUNDLE));
+    assert!(read.is_ok(), "{read:?}");
+    let Ok((mut pinned, bundle)) = read else {
+        return;
+    };
+    for id in installed_by_no_arm(&pinned, &bundle) {
+        assert!(
+            pinned_in(&bundle, "offered", &id).is_some(),
+            "{id} is not offered"
+        );
+        assert!(
+            pinned
+                .substitute
+                .iter()
+                .all(|one| one.plugin != id && one.other() != id),
+            "an arm installs {id}"
+        );
+    }
+    let before = installed_by_no_arm(&pinned, &bundle);
+    pinned.substitute.clear();
+    let without_arms = installed_by_no_arm(&pinned, &bundle);
+    assert!(without_arms.len() > before.len(), "{without_arms:?}");
+    assert!(before.iter().all(|id| without_arms.contains(id)));
+}
+
+#[test]
+fn one_step_of_the_workflow_installs_every_offered_plugin() {
+    let written = std::fs::read_to_string(root().join(WORKFLOW)).unwrap_or_default();
+    let workflow: serde_norway::Value = serde_norway::from_str(&written).unwrap_or_default();
+    let installing = workflow
+        .get("jobs")
+        .and_then(serde_norway::Value::as_mapping)
+        .into_iter()
+        .flat_map(|jobs| jobs.values())
+        .filter_map(|job| job.get("steps")?.as_sequence())
+        .flatten()
+        .filter(|step| {
+            step.get("env")
+                .is_some_and(|env| env.get(OFFERED).is_some())
+        })
+        .count();
+    assert_eq!(installing, 1, "{WORKFLOW}");
 }

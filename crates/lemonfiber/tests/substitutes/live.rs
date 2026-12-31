@@ -24,6 +24,7 @@ mod importing;
 mod member;
 pub mod metered;
 mod news;
+pub mod offering;
 mod refusing;
 pub mod serving;
 mod site;

@@ -5,7 +5,8 @@
 //! the bundle offers for a capability only the core asks, and a pin a checkout can be made
 //! at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm and
 //! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
-//! what the arm says the substitute is.
+//! what the arm says the substitute is. Run with `SUBSTITUTES_OFFERED` set, it installs every
+//! plugin the bundle offers that no arm installs.
 
 mod covered;
 mod live;
@@ -17,6 +18,9 @@ use std::path::{Path, PathBuf};
 
 /// The arm the job runs, where it runs one.
 const ARM: &str = "SUBSTITUTE_ARM";
+
+/// Set where the job installs every plugin the bundle offers that no arm installs.
+const OFFERED: &str = "SUBSTITUTES_OFFERED";
 
 /// Where the job checked the arm's substitute out.
 const TREE: &str = "SUBSTITUTE_TREE";
@@ -424,6 +428,40 @@ fn pinned_in<'a>(bundle: &'a toml::Value, table: &str, id: &str) -> Option<&'a s
         .find(|plugin| plugin.get("id").and_then(toml::Value::as_str) == Some(id))
         .and_then(|plugin| plugin.get("revision"))
         .and_then(toml::Value::as_str)
+}
+
+/// Every plugin `bundle` offers that no arm of `pinned` installs, neither as its
+/// substitute, nor as what that stands in for or runs beside, nor as its curator.
+fn installed_by_no_arm(pinned: &Pinned, bundle: &toml::Value) -> Vec<String> {
+    let installed: Vec<&str> = pinned
+        .substitute
+        .iter()
+        .flat_map(|one| [one.plugin.as_str(), one.other()])
+        .chain(pinned.curator.iter().map(|one| one.plugin.as_str()))
+        .collect();
+    bundle
+        .get("offered")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("id").and_then(toml::Value::as_str))
+        .filter(|id| !installed.contains(id))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn every_offered_plugin_no_arm_installs_is_installed_and_taken_off_again() {
+    if std::env::var_os(OFFERED).is_none() {
+        return;
+    }
+    let read = read_with(&root().join(BUNDLE));
+    assert!(read.is_ok(), "{read:?}");
+    let Ok((pinned, bundle)) = read else {
+        return;
+    };
+    let plugins = installed_by_no_arm(&pinned, &bundle);
+    live::offering::run(&scratch("offered"), &plugins);
 }
 
 #[test]
