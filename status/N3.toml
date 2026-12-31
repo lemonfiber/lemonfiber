@@ -2,5 +2,5 @@
 # status_check.py and the release gate.
 
 requirement = [
-  { id = "N3-R10", state = "done", evidence = ["crates/lemonfiber-api/src/faulted.rs", "crates/lemonfiber-api/src/faulted/tests/answered.rs::a_fault_inside_any_answer_is_told_to_the_operator", "crates/lemonfiber-api/src/faulted/tests/answered.rs::an_answer_holding_a_fault_clears_nothing"] },
+  { id = "N3-R10", state = "done", evidence = ["crates/lemonfiber-api/src/faulted.rs", "crates/lemonfiber-api/src/faulted/tests/answered.rs::a_fault_inside_any_answer_is_told_to_the_operator", "crates/lemonfiber-api/src/faulted/tests/answered.rs::an_answer_holding_a_fault_clears_nothing", "crates/lemonfiber-core/src/app/member_faults.rs", "crates/lemonfiber-core/src/app/member_faults/tests.rs::nobody_is_said_to_be_told_where_nothing_can_tell_them", "crates/lemonfiber-api/src/faulted/tests/answered.rs::a_member_is_asked_to_tell_the_operator_only_where_the_fault_was_not_kept", "crates/lemonfiber-api/src/events/theirs/tests.rs::a_member_is_asked_to_tell_the_operator_where_nothing_could", "crates/lemonfiber-error/src/household/tests.rs::a_sentence_whose_promise_was_not_kept_asks_the_member_to_tell_them"] },
 ]
