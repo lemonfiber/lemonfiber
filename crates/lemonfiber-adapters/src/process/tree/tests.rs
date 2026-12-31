@@ -408,7 +408,7 @@ fn what_a_run_that_is_gone_left_is_what_carries_its_mark_as_this_user_since_it_b
 
 #[tokio::test]
 async fn what_this_run_started_is_found_by_the_number_of_this_run() {
-    let started = running("echo ready; read held").await;
+    let started = running("sleep 300 >/dev/null 2>&1 & echo ready; wait").await;
     assert!(started.is_some());
     let Some(mut started) = started else { return };
     let _ready = said(&mut started).await;

@@ -281,3 +281,37 @@ fn a_run_told_to_end_while_it_asks_ends_at_once_and_the_next_one_takes_the_stack
 
     next_one_takes_it(&root);
 }
+
+/// Whoever read what a run says can be gone before the run is over, as a terminal can: the run
+/// does what it was asked to all the same.
+#[test]
+fn a_run_whose_words_nobody_takes_does_its_work_to_the_end() {
+    let root = machine("unread");
+    let docker = root.join("bin/docker");
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in *\" pull \"*)\n\
+         for each in 1 2 3 4 5; do echo pulled a layer; sleep 0.2; done\n\
+         echo on > '{}/went-on';;\nesac\n",
+        root.path().display()
+    );
+    assert!(std::fs::write(&docker, script).is_ok());
+    let run = binary(&root)
+        .args(["pull", "tv"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+    assert!(run.is_ok(), "{run:?}");
+    let Ok(mut run) = run else { return };
+    drop(run.stdout.take());
+
+    let mut ended = None;
+    assert!(in_time(|| {
+        ended = run.try_wait().ok().flatten();
+        ended.is_some()
+    }));
+
+    assert_eq!(ended.and_then(|status| status.code()), Some(0));
+    assert!(root.join("went-on").exists(), "the pull was cut off");
+    assert!(!claim(&root).exists(), "the stack is held by nobody");
+}
