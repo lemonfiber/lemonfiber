@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "media.serve/v1/openapi.json",
-      "sha256": "681a5ec2eb6cfb27b67f3dcc2761d963155c0bbd4517b6e6b61e2036b8b2e7c7"
+      "sha256": "1a2fd68628237e384a6d27bda484050048805c0e0f19d724712dff9539210a83"
     },
     {
       "path": "media.serve/v1/operations/signed_in.json",
@@ -131,11 +131,15 @@
     },
     {
       "path": "media.serve/v1/operations/sessions.json",
-      "sha256": "4f3a26b7a5b3ee4aaad0cf5bfb5caac7fb71a35aebbc9ab82315d2b0ff4c7792"
+      "sha256": "c58b468b139bc9ee86517d3205c7d10034a1b460ac49fc838c8216d0c27fbd9e"
     },
     {
       "path": "media.serve/v1/operations/played.json",
-      "sha256": "b61ba5f3e3887724c954684999a705afd54f6144214970a6a0824c170b559841"
+      "sha256": "e354c87717e39c05cf4a5692641314d01051649802f2dfaeda27c75be154324b"
+    },
+    {
+      "path": "media.serve/v1/operations/last_played.json",
+      "sha256": "26560f03a90d8be361840e31d4a8352fa69f989922c33971e7a504a6f636899c"
     },
     {
       "path": "media.serve/v1/operations/channels.json",
@@ -159,7 +163,7 @@
     },
     {
       "path": "media.serve/v1/conformance.json",
-      "sha256": "597d0d66aaf48f3a5d9d1e4a6895323c40c5eeebc256acc3102bd8446e293435"
+      "sha256": "c669cfbeb9e450f9c9ea2ff9b7fcac96b74d5b06fa5d7a26d04b63a24630dc14"
     }
   ],
   "major": 1

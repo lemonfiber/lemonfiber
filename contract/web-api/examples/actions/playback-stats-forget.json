@@ -11,7 +11,10 @@
         "reporting": "unasked"
       },
       "days": [],
+      "deleted": 1893456000,
+      "deletion": "finished",
       "forgetting": {
+        "cleaned": 0,
         "plays": 0,
         "state": "done"
       },

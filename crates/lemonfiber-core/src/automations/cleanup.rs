@@ -14,6 +14,7 @@ use crate::model::{CleanupPlan, CleanupReport, CleanupState, CleanupTitle, Proof
 use crate::wiring::Fillers;
 
 mod applying;
+mod asking;
 mod choosing;
 mod gathering;
 mod pressing;
@@ -165,6 +166,12 @@ impl Drawn {
 /// A plan drawn now from what the household watched and asked.
 async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Drawn, gathering::Gap> {
     let read = gathering::read(ctx, fillers).await?;
+    drawn_from(ctx, &read).await
+}
+
+/// A plan drawn now from what was `read`, borne out by the media server where the record may
+/// be missing a play.
+async fn drawn_from(ctx: &Ctx, read: &gathering::Read) -> Result<Drawn, gathering::Gap> {
     let titles = choosing::chosen(
         &choosing::Weighed {
             now: ctx.stamp(),
@@ -175,14 +182,27 @@ async fn drawn(ctx: &Ctx, fillers: &Fillers) -> Result<Drawn, gathering::Gap> {
         },
         &read.held,
     );
+    let stood = match &read.doubt {
+        Some(doubt) => asking::borne_out(ctx, read, doubt, titles).await?,
+        None => asking::Stood {
+            titles,
+            held_back: Vec::new(),
+            limit: None,
+        },
+    };
     Ok(Drawn {
-        plan: (!titles.is_empty()).then(|| plan_of(ctx, titles)),
+        plan: (!stood.titles.is_empty()).then(|| plan_of(ctx, stood)),
         deletions: read.deletions,
     })
 }
 
-/// The plan of `titles`, drawn now.
-fn plan_of(ctx: &Ctx, titles: Vec<CleanupTitle>) -> CleanupPlan {
+/// The plan of what `stood`, drawn now.
+fn plan_of(ctx: &Ctx, stood: asking::Stood) -> CleanupPlan {
+    let asking::Stood {
+        titles,
+        held_back,
+        limit,
+    } = stood;
     CleanupPlan {
         id: identified(&titles),
         drawn: ctx.stamp(),
@@ -192,6 +212,8 @@ fn plan_of(ctx: &Ctx, titles: Vec<CleanupTitle>) -> CleanupPlan {
             .map(|candidate| candidate.file.size)
             .sum(),
         titles,
+        held_back,
+        limit,
     }
 }
 
@@ -204,20 +226,25 @@ fn identified(titles: &[CleanupTitle]) -> String {
 /// What proving cleanup comes to now.
 async fn proved(ctx: &Ctx, fillers: &Fillers) -> Came {
     match gathering::read(ctx, fillers).await {
-        Err(gap) if gap.unasked => Came::Unknown { why: gap.why },
-        Err(gap) => Came::Unproven { why: gap.why },
+        Err(gap) => short_of(gap),
         Ok(read) => {
             let short = read.curators.iter().find(|gap| !gap.unasked);
             match short.or_else(|| read.curators.first()) {
-                None => Came::Working,
-                Some(gap) if gap.unasked => Came::Unknown {
-                    why: gap.why.clone(),
-                },
-                Some(gap) => Came::Unproven {
-                    why: gap.why.clone(),
-                },
+                None => drawn_from(ctx, &read)
+                    .await
+                    .map_or_else(short_of, |_| Came::Working),
+                Some(gap) => short_of(gap.clone()),
             }
         }
+    }
+}
+
+/// What a proof that fell short by `gap` comes to.
+fn short_of(gap: gathering::Gap) -> Came {
+    if gap.unasked {
+        Came::Unknown { why: gap.why }
+    } else {
+        Came::Unproven { why: gap.why }
     }
 }
 

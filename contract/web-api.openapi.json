@@ -3748,7 +3748,7 @@
             "description": "When it was applied."
           },
           "files": {
-            "description": "Each file it asked a curator to remove, and what that came to.",
+            "description": "Each file it asked a curator to remove, and what that came to; none where the viewing\nhistory was deleted while it ran, the change journal naming each.",
             "items": {
               "$ref": "#/components/schemas/CleanedFile"
             },
@@ -3845,6 +3845,33 @@
         ],
         "type": "object"
       },
+      "CleanupHeldBack": {
+        "additionalProperties": false,
+        "description": "The titles a plan leaves out for one reason: a play of them may have been missed, and the\nmedia server does not settle it.",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "The day from which a plan can hold them again."
+          },
+          "titles": {
+            "description": "What each is called, as its curator holds it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "Why, in the operator's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "titles",
+          "from"
+        ],
+        "type": "object"
+      },
       "CleanupPlan": {
         "additionalProperties": false,
         "description": "A cleanup plan: every candidate, by the title it is of, with the space each reclaims,\nthe rule that chose it and its evidence.",
@@ -3853,9 +3880,23 @@
             "$ref": "#/components/schemas/Instant",
             "description": "When it was drawn."
           },
+          "held_back": {
+            "description": "Each title held back because a play of it may have been missed, by why.",
+            "items": {
+              "$ref": "#/components/schemas/CleanupHeldBack"
+            },
+            "type": "array"
+          },
           "id": {
             "description": "The SHA-256 of its candidates with each one's files, sizes and evidence, in\nlower-case hexadecimal: what `cleanup-apply` takes.",
             "type": "string"
+          },
+          "limit": {
+            "description": "What the media server cannot tell of its titles, in the operator's words, where it was\nasked because a play may have been missed.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reclaims": {
             "description": "How many bytes applying it reclaims.",
@@ -5402,6 +5443,10 @@
           "state": {
             "$ref": "#/components/schemas/CrossSeedState",
             "description": "Where it stands."
+          },
+          "testing": {
+            "description": "Whether the proof asked for did not run, because another one was running: the proof\nanswered is the last one kept.",
+            "type": "boolean"
           },
           "tool": {
             "description": "The tool, by the service id it runs under.",
@@ -8845,9 +8890,30 @@
         ],
         "type": "object"
       },
+      "HistoryDeletion": {
+        "description": "Whether the last deletion of the viewing history kept per member was finished.",
+        "oneOf": [
+          {
+            "const": "finished",
+            "description": "All of it went.",
+            "type": "string"
+          },
+          {
+            "const": "cut-off",
+            "description": "It was cut off: the recorder finishes it at its next wake.",
+            "type": "string"
+          }
+        ]
+      },
       "HistoryForgetting": {
         "description": "What deleting the viewing history kept per member came to, naming no member and no title.",
         "properties": {
+          "cleaned": {
+            "description": "Of how many titles library cleanup deleted the change journal said when they were last\nplayed, which went or would go too. Their title, path and the rule that chose them stay.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "cleanup_from": {
             "anyOf": [
               {
@@ -8872,7 +8938,8 @@
         },
         "required": [
           "state",
-          "plays"
+          "plays",
+          "cleaned"
         ],
         "type": "object"
       },
@@ -15422,6 +15489,28 @@
               "$ref": "#/components/schemas/PlaybackDay"
             },
             "type": "array"
+          },
+          "deleted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the viewing history kept per member was last deleted; absent where it never was."
+          },
+          "deletion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryDeletion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether that deletion was finished; absent where it never was deleted."
           },
           "forgetting": {
             "anyOf": [

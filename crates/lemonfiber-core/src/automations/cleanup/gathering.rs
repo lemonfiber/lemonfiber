@@ -19,11 +19,12 @@ use crate::wiring::Fillers;
 /// Why history being off keeps cleanup from choosing.
 const HISTORY_OFF: &str = "members' history is off, so whose plays protect an item cannot be told";
 
-/// Why plays that name no title or were not heard keep cleanup from choosing, before the day
-/// it can again.
-const UNNAMED: &str = "plays were heard that name no title, or may have been missed, so whether \
-    one was of a film or an episode that looks unwatched cannot be told; a plan can be drawn \
-    again from";
+/// What makes the record doubtful where no stretch nobody listened in does.
+const UNNAMED: &str = "plays were heard that name no title, or may have been missed";
+
+/// What a doubtful record keeps from being told, before the day it can again.
+const DOUBTED: &str = "so whether one was of a film or an episode that looks unwatched cannot be \
+    told; a plan can be drawn again from";
 
 /// Why a play of a title no curator holds under that name keeps cleanup from choosing, before
 /// the day it can again.
@@ -75,6 +76,37 @@ impl Gap {
     }
 }
 
+/// Plays within the idle days that the record may be missing, or holds without a title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Doubt {
+    /// The stretch nobody listened in, from and until, where that is why.
+    pub(super) unheard: Option<(Instant, Instant)>,
+    /// When every such play is past the idle days.
+    pub(super) from: Instant,
+}
+
+impl Doubt {
+    /// Why it keeps a plan back where the media server cannot settle it, for which `why` is
+    /// the reason.
+    pub(super) fn said(&self, why: &str) -> String {
+        let cause = match self.unheard {
+            None => UNNAMED.to_owned(),
+            Some((from, until)) => {
+                let since = if from == Instant::EPOCH {
+                    String::new()
+                } else {
+                    format!("from {} ", from.said())
+                };
+                format!(
+                    "nobody listened to the media server {since}until {}",
+                    until.said()
+                )
+            }
+        };
+        format!("{cause}, and {why}, {DOUBTED} {}", self.from.said())
+    }
+}
+
 /// Everything cleanup weighs, and each curator it could not read whole.
 pub(super) struct Read {
     /// Every play placed on its title.
@@ -87,6 +119,10 @@ pub(super) struct Read {
     pub(super) held: Vec<Held>,
     /// Each curator that could not be read whole, and why.
     pub(super) curators: Vec<Gap>,
+    /// Each account a play is kept under.
+    pub(super) accounts: BTreeSet<String>,
+    /// The plays the record may be missing, where any would be within the idle days.
+    pub(super) doubt: Option<Doubt>,
     /// How many times the history it was read from had been deleted.
     pub(super) deletions: u64,
 }
@@ -125,9 +161,12 @@ pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
     }
     let plays = playback::plays(ctx).map_err(|_| Gap::unasked(UNREADABLE.to_owned()))?;
     heard(plays.listening)?;
-    if let Some(from) = unplaceable_until(ctx, plays.unsure) {
-        return Err(Gap::short(format!("{UNNAMED} {}", from.said())));
-    }
+    let doubt = unplaceable_until(ctx, plays.unsure).map(|from| Doubt {
+        unheard: plays.unheard,
+        from,
+    });
+    let accounts = plays.named.iter().map(|play| play.account.clone());
+    let accounts = accounts.collect();
     let (played, unplaced) = placed(plays.named);
     let asked = asked(ctx, fillers).await?;
     let shelves = shelves(ctx, fillers, &played).await;
@@ -140,6 +179,8 @@ pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
         asked,
         held: shelves.held,
         curators: shelves.gaps,
+        accounts,
+        doubt,
         deletions: plays.deletions,
     })
 }
@@ -202,7 +243,7 @@ fn placed(plays: Vec<playback::PlayKept>) -> (Vec<Played>, Vec<Unplaced>) {
                 reference: place.reference,
                 episode: place.episode,
                 heard: play.heard,
-                account: Some(play.account),
+                account: play.account,
                 finished: play.finished,
             }),
             None => unplaced.push(Unplaced {

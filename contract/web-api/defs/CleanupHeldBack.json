@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The titles a plan leaves out for one reason: a play of them may have been missed, and the\nmedia server does not settle it.",
+  "type": "object",
+  "properties": {
+    "from": {
+      "description": "The day from which a plan can hold them again.",
+      "$ref": "Instant.json"
+    },
+    "titles": {
+      "description": "What each is called, as its curator holds it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "why": {
+      "description": "Why, in the operator's words.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "why",
+    "titles",
+    "from"
+  ]
+}

@@ -37,6 +37,11 @@ pub enum CleanupCommand {
     Show,
     /// Draw a plan: each file nobody has played within the idle days, with the space it
     /// reclaims, the rule that chose it and its evidence, removing nothing.
+    ///
+    /// Where nobody listened to the media server for a while, that server is asked when each
+    /// title was last played, and a title it cannot settle is left out. A title that was
+    /// watched for the first time in that while and marked as unplayed afterwards leaves no
+    /// trace there, so read the plan before you apply it.
     Plan,
     /// Apply the plan drawn as `id`, drawing it again first and removing nothing where it
     /// has changed.

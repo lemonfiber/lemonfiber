@@ -26,7 +26,7 @@ fn played(kind: Kind, reference: i64, episode: Option<EpisodeNumbers>, ago: u64)
         reference,
         episode,
         heard: days_ago(ago),
-        account: Some("ana".to_owned()),
+        account: "ana".to_owned(),
         finished: true,
     }
 }
@@ -277,6 +277,8 @@ fn a_plan_is_applied_once_and_one_never_drawn_is_not_applied() {
         drawn: days_ago(0),
         reclaims: 1,
         titles: Vec::new(),
+        held_back: Vec::new(),
+        limit: None,
     };
     let mut kept = Kept::default();
     kept.drew(Some(plan("a")));

@@ -3,20 +3,20 @@
 use super::*;
 
 /// What the recorder keeps of itself on `ctx`'s machine, written as `kept`.
-fn recorder(ctx: &Ctx, kept: &serde_json::Value) {
+pub(super) fn recorder(ctx: &Ctx, kept: &serde_json::Value) {
     let at = crate::app::targets::layout(ctx).map(|paths| paths.playback().join("recorder.json"));
     assert!(std::fs::write(at.unwrap_or_default(), kept.to_string()).is_ok());
 }
 
 /// Why no plan is drawn on `ctx`'s machine, or nothing where one is.
-async fn refused(ctx: &Ctx) -> Option<String> {
+pub(super) async fn refused(ctx: &Ctx) -> Option<String> {
     let problem = cleaned(ctx, CleanupAction::Plan).await.err()?;
     assert_eq!(problem.code, NO_WATCH_DATA);
     problem.detail.clone()
 }
 
 /// When a plan can be drawn again where the record is not known to be whole until `at`.
-fn from(ctx: &Ctx, at: u64) -> String {
+pub(super) fn from(ctx: &Ctx, at: u64) -> String {
     let idle = u64::from(crate::settings::cleanup_idle_days(ctx));
     crate::instant::Instant::from_seconds(at / DAY * DAY + (idle + 1) * DAY).said()
 }

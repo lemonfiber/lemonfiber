@@ -146,6 +146,9 @@
     "/lemonfiber/media.serve/v1/known_proxies": {
       "$ref": "operations/known_proxies.json"
     },
+    "/lemonfiber/media.serve/v1/last_played": {
+      "$ref": "operations/last_played.json"
+    },
     "/lemonfiber/media.serve/v1/listed_as": {
       "$ref": "operations/listed_as.json"
     },

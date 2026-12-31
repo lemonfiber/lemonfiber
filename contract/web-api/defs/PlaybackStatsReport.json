@@ -14,6 +14,28 @@
         "$ref": "PlaybackDay.json"
       }
     },
+    "deleted": {
+      "description": "When the viewing history kept per member was last deleted; absent where it never was.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deletion": {
+      "description": "Whether that deletion was finished; absent where it never was deleted.",
+      "anyOf": [
+        {
+          "$ref": "HistoryDeletion.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "forgetting": {
       "description": "What deleting the viewing history kept per member came to; absent where that was not\nasked.",
       "anyOf": [

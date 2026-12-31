@@ -224,7 +224,7 @@ async fn a_wake_takes_a_page_of_the_backfill_while_it_has_time_left_and_rests_ou
             started: lemonfiber_fixtures::ports::moment(0).earlier(1_000 - second),
             position: Some(60),
             runtime: Some(888),
-            device: "Phone".to_owned(),
+            seconds: None,
         })
         .collect();
     let (_project, ctx) = reporting(
@@ -507,7 +507,7 @@ fn played(started: crate::instant::Instant) -> crate::ports::service::Played {
         started,
         position: Some(60),
         runtime: Some(888),
-        device: "Phone".to_owned(),
+        seconds: None,
     }
 }
 

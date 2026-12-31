@@ -70,6 +70,26 @@ pub struct CleanupPlan {
     pub reclaims: u64,
     /// Each title a candidate is of, whole.
     pub titles: Vec<CleanupTitle>,
+    /// Each title held back because a play of it may have been missed, by why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_back: Vec<CleanupHeldBack>,
+    /// What the media server cannot tell of its titles, in the operator's words, where it was
+    /// asked because a play may have been missed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<String>,
+}
+
+/// The titles a plan leaves out for one reason: a play of them may have been missed, and the
+/// media server does not settle it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CleanupHeldBack {
+    /// Why, in the operator's words.
+    pub why: String,
+    /// What each is called, as its curator holds it.
+    pub titles: Vec<String>,
+    /// The day from which a plan can hold them again.
+    pub from: Instant,
 }
 
 /// One title the plan holds candidates of, each answered on its own.
