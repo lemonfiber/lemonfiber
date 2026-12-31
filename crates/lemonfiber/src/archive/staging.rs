@@ -7,6 +7,7 @@
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flate2::read::GzDecoder;
 use lemonfiber_core::archive::{Beside, Fault};
@@ -33,20 +34,21 @@ enum Entry<'a> {
 }
 
 /// Read the archive at `src` to its end, and stage each entry that is not a service's own
-/// inside the target of its area, as [`lemonfiber_core::archive::Reader::staged`] says.
+/// inside the target of its area, as [`lemonfiber_core::archive::Reader::staged`] says. Once
+/// whoever waited for it has `left` it stops before the next entry, with what it staged gone.
 pub(super) fn staged(
     src: &Path,
     areas: &[Area],
     time: u64,
-    meter: &dyn Meter,
+    (meter, left): (&dyn Meter, &AtomicBool),
 ) -> Result<Beside, Fault> {
-    let whole = weighed(src)?;
+    let whole = weighed(src, left)?;
     for area in areas {
         has_room(&area.target, whole)?;
     }
     meter.whole(whole);
     let mut beside = Beside::default();
-    let unpacked = unpacked(src, areas, time, meter, &mut beside);
+    let unpacked = unpacked(src, areas, time, (meter, left), &mut beside);
     beside.discarded.retain(|gone| remove_any(gone).is_err());
     if let Err(fault) = unpacked {
         for place in &beside.places {
@@ -57,6 +59,18 @@ pub(super) fn staged(
     let order = |place: &Place| areas.iter().position(|area| area.target == place.at());
     beside.places.sort_by_key(order);
     Ok(beside)
+}
+
+/// Whether anybody waits for it still.
+///
+/// # Errors
+///
+/// Where whoever did has `left`.
+fn waited_for(left: &AtomicBool) -> Result<(), Fault> {
+    if left.load(Ordering::Relaxed) {
+        return Err(Fault::new("the restore was ended"));
+    }
+    Ok(())
 }
 
 /// Whether the volume `target` is on has room for `whole` bytes.
@@ -74,13 +88,14 @@ pub(super) fn has_room(target: &Path, whole: u64) -> Result<(), Fault> {
 }
 
 /// The bytes of every file the archive at `src` holds beside its manifest.
-fn weighed(src: &Path) -> Result<u64, Fault> {
+fn weighed(src: &Path, left: &AtomicBool) -> Result<u64, Fault> {
     let file = File::open(src).map_err(fault)?;
     let mut whole: u64 = 0;
     for entry in tar::Archive::new(GzDecoder::new(file))
         .entries()
         .map_err(fault)?
     {
+        waited_for(left)?;
         let entry = entry.map_err(fault)?;
         if entry.path().map_err(fault)? != Path::new(MANIFEST) {
             whole = whole.saturating_add(entry.size());
@@ -95,7 +110,7 @@ fn unpacked(
     src: &Path,
     areas: &[Area],
     time: u64,
-    meter: &dyn Meter,
+    (meter, left): (&dyn Meter, &AtomicBool),
     beside: &mut Beside,
 ) -> Result<(), Fault> {
     let file = File::open(src).map_err(fault)?;
@@ -103,6 +118,7 @@ fn unpacked(
     archive.set_mask(0o077);
     let mut holds_file = false;
     for entry in archive.entries().map_err(fault)? {
+        waited_for(left)?;
         let mut entry = entry.map_err(fault)?;
         let judged = judged(&entry, areas)?;
         let is_file = entry.header().entry_type() == EntryType::Regular;

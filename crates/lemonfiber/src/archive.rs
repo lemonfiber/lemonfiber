@@ -16,6 +16,7 @@
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -295,6 +296,19 @@ where
     tokio::task::spawn_blocking(work).await.map_err(fault)?
 }
 
+/// Whoever waits for an operation on another thread, which cannot be ended from outside it and is
+/// told here that nobody waits any more.
+#[derive(Default)]
+struct Waiting {
+    left: Arc<AtomicBool>,
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.left.store(true, Ordering::Relaxed);
+    }
+}
+
 /// Every archive already in a directory, newest last.
 fn listed(dir: &Path) -> Result<Vec<Existing>, Fault> {
     let entries = match fs::read_dir(dir) {
@@ -421,7 +435,12 @@ impl Reader for Tar {
     ) -> Result<Beside, Fault> {
         let src = src.to_path_buf();
         let areas = areas.to_vec();
-        away(move || staging::staged(&src, &areas, time, meter.as_ref())).await
+        let waiting = Waiting::default();
+        let left = Arc::clone(&waiting.left);
+        let work = move || staging::staged(&src, &areas, time, (meter.as_ref(), &left));
+        let staged = away(work).await;
+        drop(waiting);
+        staged
     }
 
     fn opening(&self, src: &Path) -> Opening {

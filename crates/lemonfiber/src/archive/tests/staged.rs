@@ -3,11 +3,15 @@
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use flate2::write::GzEncoder;
 use lemonfiber_core::archive::{Beside, Fault, Reader};
 use lemonfiber_core::backup::{self, Area, Grounds, Scope};
 use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::copying::Meter;
 use lemonfiber_core::held::switching::Place;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -362,4 +366,58 @@ fn a_failure_to_unpack_is_told_from_an_archive_that_does_not_read() {
     ] {
         assert_eq!(unpacking(kind.into()).writing, writing, "{kind:?}");
     }
+}
+
+/// A meter that keeps each entry it is told of, says so, and goes on once it is let.
+struct Halting {
+    entries: Mutex<Vec<String>>,
+    told: tokio::sync::Notify,
+    let_on: Mutex<Receiver<()>>,
+}
+
+impl Meter for Halting {
+    fn whole(&self, _: u64) {}
+
+    fn writing(&self, entry: &str) {
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.push(entry.to_owned());
+        }
+        self.told.notify_one();
+        let _ = self.let_on.lock().map(|let_on| let_on.recv());
+    }
+
+    fn wrote(&self, _: u64) {}
+}
+
+/// A restore that is ended while it unpacks writes no further entry, and leaves none of the copy.
+#[tokio::test]
+async fn unpacking_that_nobody_waits_for_any_more_stops_before_the_next_entry() {
+    let (_root, paths, dest) = archived("staged-ended", |builder| {
+        regular(builder, "config/first", b"one");
+        regular(builder, "config/second", b"two");
+    });
+    let (go_on, let_on) = channel();
+    let meter = Arc::new(Halting {
+        entries: Mutex::default(),
+        told: tokio::sync::Notify::new(),
+        let_on: Mutex::new(let_on),
+    });
+    let areas = everywhere(&paths);
+
+    let ended = tokio::select! {
+        _ = Tar.staged(&dest, &areas, TIME, Arc::clone(&meter) as Arc<dyn Meter>) => false,
+        () = meter.told.notified() => true,
+    };
+    drop(go_on);
+    for _ in 0..500 {
+        if Arc::strong_count(&meter) == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+
+    assert!(ended && Arc::strong_count(&meter) == 1);
+    let entries = meter.entries.lock().map(|entries| entries.clone());
+    assert_eq!(entries.unwrap_or_default(), ["config/first"]);
+    assert_eq!(left(&paths), Vec::<PathBuf>::new());
 }
