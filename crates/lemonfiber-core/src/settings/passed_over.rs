@@ -42,8 +42,10 @@ pub(crate) fn passed_over(ctx: &Ctx) -> Vec<PassedOver> {
     };
     let file = store::read(env).unwrap_or_default();
     let kept = Settings::at(&env.with_file_name(SETTINGS)).unwrap_or_default();
+    let mut named = std::collections::BTreeSet::new();
     file.keys()
         .into_iter()
+        .filter(|key| named.insert(*key))
         .filter_map(|key| {
             let name = super::fences::setting_of(key)?;
             let value = file.get(key).filter(|value| !value.is_empty())?;

@@ -91,3 +91,19 @@ async fn what_cannot_be_noted_is_said_again() {
     assert_eq!(said(&ctx).await.len(), 1);
     assert_eq!(said(&ctx).await.len(), 1);
 }
+
+/// A key written twice is one setting, which says what its last line does.
+#[test]
+fn a_setting_written_twice_is_named_once() {
+    let ctx = holding("twice", &[]);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let lines = "VPN_COUNTRIES=Sweden\nVPN_COUNTRIES=Norway\n";
+    assert!(std::fs::write(env, lines).is_ok());
+
+    let values: Vec<String> = super::passed_over(&ctx)
+        .into_iter()
+        .map(|one| one.value)
+        .collect();
+
+    assert_eq!(values, ["Norway"]);
+}
