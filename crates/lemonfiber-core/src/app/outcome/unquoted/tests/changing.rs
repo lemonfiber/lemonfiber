@@ -41,7 +41,7 @@ fn reversal() -> Reversal {
 }
 
 /// `outcome` quotes `lines` to the operator and none to a key or a member.
-fn assert_operators(outcome: &Outcome, lines: usize) {
+pub(super) fn assert_operators(outcome: &Outcome, lines: usize) {
     let [key, member, operator] = told(outcome);
     assert_eq!(
         operator.matches("a line it wrote").count(),
@@ -215,11 +215,9 @@ fn a_part_chosen_a_reset_and_an_undo_reach_a_key_without_the_lines_they_quote() 
     assert_unquoted(&Outcome::Undo(reversal()), 1);
 }
 
-/// **An install, an update, a removal and a plugin proved again quote a service's lines to the
-/// operator alone.**
-#[test]
-fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
-    let install = || Install {
+/// An install with a proof and a reversal, each quoting a line.
+pub(super) fn an_install() -> Install {
+    Install {
         would: an_installed("reader", Vec::new()),
         recorded: false,
         changes: Vec::new(),
@@ -240,17 +238,23 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
         awaits: Vec::new(),
         ended: Vec::new(),
         secured: None,
-    };
+    }
+}
+
+/// **An install, an update, a removal and a plugin proved again quote a service's lines to the
+/// operator alone.**
+#[test]
+fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
     let (unsettled, guards) = left();
     let installs = Installs {
-        install: Some(Box::new(install())),
+        install: Some(Box::new(an_install())),
         update: Some(Box::new(Update {
             plugin: "reader".to_owned(),
             from: "1.0.0".to_owned(),
             to: "1.1.0".to_owned(),
             interrupts: Vec::new(),
             went_back: reversal(),
-            install: install(),
+            install: an_install(),
             reshipped: Vec::new(),
             stopped: None,
             restored: None,
